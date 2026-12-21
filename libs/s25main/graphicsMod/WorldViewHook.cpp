@@ -153,13 +153,13 @@ void DrawScope::endObjects()
     // The map of the far view onto the world with its look
     mapLook::apply(frame::current());
     // The threads of the goods and roads view over the map
-    const farViewHooks::ViewsState& views = farViewHooks::getViewsState();
+    farViewHooks::ViewsState& views = farViewHooks::getViewsState();
     views.threads.draw(frame::current(), view_.getWorld());
     mapLook::endObjects();
     // The symbols of the troops of the military view over the map (after the sprites of the map look are collected)
     farView::militaryPlan::drawTroops(frame::current());
     // The lights of the chain, the gauges of the productivity and its causes over the workshops of the economy view
-    farView::chainFlow::draw(frame::current(), views.threads);
+    farView::chainFlow::draw(frame::current(), views.threads, views.chainGlide);
     farView::workshopCauses::draw(frame::current(), PointF(view_.viewPosToMap(VIDEODRIVER.getMousePos())));
     drawReachUnderMouse(view_, views.reachHover.getLine());
     profile_.emplace(frameProfile::Gui);

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "graphicsMod/farview/FarViewChainFlow.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewReachHover.h"
 #include "graphicsMod/farview/FarViewThreads.h"
@@ -19,6 +20,8 @@ struct ViewsState
     farView::goods::Threads threads;
     /// The clock of the pulses and the work areas of the workshops view
     farView::workshops::ViewState workshops;
+    /// How far the lights along the chain of the economy view have glided
+    farView::chainFlow::Glide chainGlide;
     /// The building under the mouse and the line of its reach
     farView::reachHover::Hover reachHover;
     /// The ground of the map table under the grid and the zones
