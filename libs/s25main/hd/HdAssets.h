@@ -141,6 +141,9 @@ struct Texture
     /// ground drawn under them, both in the layout of the texture
     unsigned groundBodyTexture = 0;
     unsigned groundShadeTexture = 0;
+    /// Field "aufsatz_versatz" of the entry of the body (not the shadow): what the game draws on top of the sprite (the
+    /// catapult on the roof of the catapult house) is moved by this many pixels of the original to sit on the HD body
+    std::optional<PointF> attachmentOffset;
 };
 
 /// G-buffer (fields "hoehe" and "normale" next to "licht"): height of every texel

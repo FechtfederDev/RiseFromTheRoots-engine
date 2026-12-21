@@ -108,6 +108,8 @@ private:
     std::optional<lavaFoot::NodeScope> lavaFoot_;
     /// A tree leaning in the gusts
     std::optional<forestWind::TreeScope> wind_;
+    /// The idle catapult on the roof of a catapult house sits on its HD body
+    std::optional<spriteHook::AttachmentScope> attachment_;
     bool isObjectDrawn_;
     UnwindCheck unwind_;
 };
@@ -132,6 +134,8 @@ private:
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     /// The sails of the mill of a working miller turn smoothly
     std::optional<millSails::SailsScope> sails_;
+    /// The catapult a working catapult man turns on the roof sits on the HD body of the catapult house
+    std::optional<spriteHook::AttachmentScope> attachment_;
 };
 
 /// GameWorldView::Draw: the object in the fog of war at node pt, drawn at pos

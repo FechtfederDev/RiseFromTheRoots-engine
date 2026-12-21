@@ -44,6 +44,24 @@ private:
     std::optional<Position> prev_;
 };
 
+/// While an instance exists, the single player bitmaps drawn are an attachment on top of body (the catapult on the roof
+/// of the catapult house): they move by the attachment offset of the HD texture of body (hdAssets::Texture), so they
+/// sit on its HD platform. Without HD graphics or without the field they stay where the original draws them.
+class AttachmentScope
+{
+public:
+    explicit AttachmentScope(const glSmartBitmap& body);
+    ~AttachmentScope();
+    AttachmentScope(const AttachmentScope&) = delete;
+    AttachmentScope& operator=(const AttachmentScope&) = delete;
+
+private:
+    PointF prev_;
+};
+/// glArchivItem_Bitmap_Player::Draw: how far the bitmap is moved in pixels of the original, (0, 0) outside of an
+/// AttachmentScope
+PointF getAttachmentShift();
+
 /// An effect of the mod drawn instead of single bitmaps of the original (the smoke and the fire of the objects in the
 /// world, set by the object hook of the adapter around an object that has them)
 class Replacement

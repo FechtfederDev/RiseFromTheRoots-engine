@@ -79,6 +79,10 @@ void glArchivItem_Bitmap_Player::draw(Rect dstArea, Rect srcArea, unsigned color
     vertices[2].x = vertices[3].x = GLfloat(dstArea.right);
     vertices[0].y = vertices[3].y = GLfloat(dstArea.top);
     vertices[1].y = vertices[2].y = GLfloat(dstArea.bottom);
+    // Graphics mod: an attachment moved onto its HD body
+    const Point<GLfloat> shift = graphicsMod::spriteHook::getAttachmentShift();
+    for(unsigned i = 0; i < 4; i++)
+        vertices[i] += shift;
 
     // Graphics mod: texture or its HD replacement (same vertices)
     const graphicsMod::spriteHook::Texture tex = graphicsMod::spriteHook::getTexture(*this, origin);

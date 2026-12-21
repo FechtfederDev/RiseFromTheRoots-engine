@@ -31,6 +31,7 @@ namespace {
     constexpr GLsizei QUAD_VERTICES = 4;
     Replacement* currentReplacement = nullptr;
     std::optional<Position> currentFoot;
+    PointF currentAttachmentShift(0.f, 0.f);
 
     /// Alpha test of a sprite in the colours of the map look: without the shadow of the original drawn into it
     float getColourMinAlpha(const Texture& texture, const castShadow::SpriteUse use)
@@ -89,6 +90,25 @@ FootScope::FootScope(const Position& foot) : prev_(currentFoot)
 FootScope::~FootScope()
 {
     currentFoot = prev_;
+}
+
+AttachmentScope::AttachmentScope(const glSmartBitmap& body) : prev_(currentAttachmentShift)
+{
+    currentAttachmentShift = PointF(0.f, 0.f);
+    if(!hdAssets::isActive())
+        return;
+    if(const hdAssets::Texture* hdTex = hdAssets::getTexture(body))
+        currentAttachmentShift = hdTex->attachmentOffset.value_or(PointF(0.f, 0.f));
+}
+
+AttachmentScope::~AttachmentScope()
+{
+    currentAttachmentShift = prev_;
+}
+
+PointF getAttachmentShift()
+{
+    return currentAttachmentShift;
 }
 
 ReplaceScope::ReplaceScope(Replacement& replacement) : prev_(currentReplacement)

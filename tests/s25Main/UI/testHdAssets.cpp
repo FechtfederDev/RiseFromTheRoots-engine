@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/ObjectHook.h"
+#include "graphicsMod/SpriteHook.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "hd/HdPng.h"
@@ -1268,6 +1269,75 @@ BOOST_AUTO_TEST_CASE(GroundColorOfSprites)
     }
     hdAssets::unload();
     BOOST_TEST(hdAssets::getNumGroundColors() == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(AttachmentMovesOntoTheBodyWithTheField)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    writePackage(dir, withField(entry("bodyarch", 1, "img.png", 2), "aufsatz_versatz", "[1.5, -3]") + ", "
+                        + entry("plainarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const std::array<const char*, 2> names = {"bodyarch", "plainarch"};
+    std::vector<std::unique_ptr<libsiedler2::Archiv>> archives;
+    for(const char* name : names)
+    {
+        archives.push_back(makeArchive());
+        hdAssets::onArchiveLoaded(ResourceId(name), *archives.back());
+    }
+    glSmartBitmap body, plain;
+    body.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[0])[1]));
+    plain.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[1])[1]));
+    const auto isShift = [](const float x, const float y) {
+        const PointF shift = graphicsMod::spriteHook::getAttachmentShift();
+        return shift.x == x && shift.y == y;
+    };
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* bodyTex = hdAssets::getTexture(body);
+        const hdAssets::Texture* plainTex = hdAssets::getTexture(plain);
+        BOOST_TEST_REQUIRE(bodyTex);
+        BOOST_TEST_REQUIRE(plainTex);
+        BOOST_TEST_REQUIRE(bodyTex->attachmentOffset.has_value());
+        BOOST_TEST(bodyTex->attachmentOffset->x == 1.5f);
+        BOOST_TEST(bodyTex->attachmentOffset->y == -3.f);
+        BOOST_TEST(!plainTex->attachmentOffset);
+        // Outside of a scope and on a body without the field the attachment stays where the original draws it
+        BOOST_TEST(isShift(0.f, 0.f));
+        {
+            const graphicsMod::spriteHook::AttachmentScope onBody(body);
+            BOOST_TEST(isShift(1.5f, -3.f));
+            {
+                const graphicsMod::spriteHook::AttachmentScope onPlain(plain);
+                BOOST_TEST(isShift(0.f, 0.f));
+            }
+            BOOST_TEST(isShift(1.5f, -3.f));
+        }
+        BOOST_TEST(isShift(0.f, 0.f));
+        // The original body is drawn: the attachment too
+        hdAssets::setShown(false);
+        {
+            const graphicsMod::spriteHook::AttachmentScope onBody(body);
+            BOOST_TEST(isShift(0.f, 0.f));
+        }
+        hdAssets::setShown(true);
+    }
+    body.reset();
+    plain.reset();
+    hdAssets::unload();
+}
+
+BOOST_AUTO_TEST_CASE(BrokenAttachmentOffsetIsRejected)
+{
+    writePackage(dir, withField(entry("bodyarch", 1, "img.png", 2), "aufsatz_versatz", "[-16, 16]"));
+    BOOST_TEST(hdAssets::load(dir.get().string()) == hdAssets::isPngSupported());
+    hdAssets::unload();
+    for(const std::string value : {"[1]", "[1, 2, 3]", "[16.5, 0]", "[0, \"x\"]", "2"})
+    {
+        writePackage(dir, withField(entry("bodyarch", 1, "img.png", 2), "aufsatz_versatz", value));
+        BOOST_TEST(!hdAssets::load(dir.get().string()), value);
+        hdAssets::unload();
+    }
 }
 
 BOOST_AUTO_TEST_CASE(WallLightRange)

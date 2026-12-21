@@ -241,6 +241,12 @@ namespace {
         return key;
     }
 
+    /// The sprite of the catapult house of a nation: the catapult on its roof is an attachment on it
+    const glSmartBitmap& getCatapultHouse(const Nation nation)
+    {
+        return LOADER.building_cache[nation][BuildingType::Catapult].building;
+    }
+
     /// A fire drawn by the rendered fire instead of its sprites
     bool isRenderedFire(const noBase& obj) { return obj.getGOT() == GO_Type::Fire && fire::isActive(frameContext()); }
 
@@ -557,6 +563,12 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         wind_.emplace(pt.x, pt.y, world.getWidth(), world.getHeight());
     if(captureMask::layerOf(obj) == captureMask::Layer::Nature)
         lavaFoot_.emplace(world, pt);
+    if(obj.getGOT() == GO_Type::NobUsual)
+    {
+        const auto& building = *checkedCast<const noBuilding*>(&obj);
+        if(building.getBuildingType() == BuildingType::Catapult)
+            attachment_.emplace(getCatapultHouse(building.getNation()));
+    }
     if(canSmoke(obj))
     {
         objectEffects().beginSmoke(checkedCast<const noCoordBase*>(&obj)->getPos());
@@ -634,6 +646,14 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
 {
     if(castShadow::isActive())
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
+    if(figure.getGOT() == GO_Type::NofCatapultman)
+    {
+        using State = nofBuildingWorker::State;
+        const auto& catapultMan = *checkedCast<const nofBuildingWorker*>(&figure);
+        const State state = catapultMan.getState();
+        if(state == State::CatapultTargetBuilding || state == State::CatapultBackoff)
+            attachment_.emplace(getCatapultHouse(world.getPlayer(catapultMan.getPlayer()).nation));
+    }
     if(figure.getGOT() != GO_Type::NofMiller || millSails::getStage() == 0 || !hdAssets::isActive())
         return;
     const auto& miller = *checkedCast<const nofBuildingWorker*>(&figure);

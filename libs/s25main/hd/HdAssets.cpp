@@ -8,6 +8,7 @@
 #include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/GlContext.h"
+#include "graphicsMod/core/JsonNumber.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "helpers/containerUtils.h"
 #include "ogl/glBitmapItem.h"
@@ -92,6 +93,8 @@ namespace {
         bool groundFoot = false;
         /// Field "schatten_flach": the object lies on the ground, its shadow is flat (DirectTexture::flatShadow)
         bool flatShadow = false;
+        /// Field "aufsatz_versatz" (Texture::attachmentOffset)
+        std::optional<PointF> attachmentOffset;
         bool isShadow = false;
         /// Shadow only: index in State::specs of the building layer of the same entry (-1: none). The shadow is bound
         /// only while that layer is bound, so several variants of the same graphic (an addon replaces the archive with
@@ -505,6 +508,27 @@ namespace {
         }
     };
 
+    /// Largest move of an attachment in pixels of the original (field "aufsatz_versatz"): the platform of an HD body
+    /// lies a few pixels off that of the original, a larger value is a broken entry
+    constexpr float MAX_ATTACHMENT_OFFSET = 16.f;
+
+    /// Field "aufsatz_versatz": [dx, dy] in pixels of the original
+    PointF readAttachmentOffset(const boost::property_tree::ptree& node)
+    {
+        std::vector<float> values;
+        for(const auto& child : node)
+            values.push_back(graphicsMod::jsonNumber::get<float>(child.second));
+        if(values.size() != 2 || std::any_of(values.begin(), values.end(), [](const float value) {
+               return !(std::abs(value) <= MAX_ATTACHMENT_OFFSET);
+           }))
+        {
+            const std::string limit = std::to_string(static_cast<int>(MAX_ATTACHMENT_OFFSET));
+            throw std::runtime_error("'aufsatz_versatz' must be [dx, dy] with values in [-" + limit + ", " + limit
+                                     + "]");
+        }
+        return PointF(values[0], values[1]);
+    }
+
     LayerSpec readLayer(const boost::property_tree::ptree& node, const boost::filesystem::path& dir,
                         const std::string& imageKey)
     {
@@ -878,6 +902,7 @@ namespace {
         GeometryMaps geometry(bufSize);
         HalfMap groundColor = makeGroundColorMap(bufSize);
         bool groundFoot = false;
+        std::optional<PointF> attachmentOffset;
 
         // Same composition as glSmartBitmap::drawTo, in HD
         for(const glBitmapItem& item : bmp.getItems())
@@ -899,6 +924,8 @@ namespace {
             if(item.type != glBitmapItemType::ShadowBitmap)
             {
                 groundFoot = groundFoot || (spec && spec->groundFoot);
+                if(spec && spec->attachmentOffset)
+                    attachmentOffset = spec->attachmentOffset;
                 geometry.put(layers.height, layers.normal, layers.ground, offset + layers.lightPos);
                 if(layers.groundColor)
                     groundColor.put(*layers.groundColor, offset + layers.lightPos);
@@ -951,6 +978,7 @@ namespace {
             result.groundFootMap = makeGroundMap(std::move(geometry.ground), result.geometryScale);
         if(groundColor.used)
             uploadGroundColor(buffer, groundColor, result);
+        result.attachmentOffset = attachmentOffset;
 
         // Layout as in glSmartBitmap::generateTexture:
         //  0--3  4--7
@@ -1232,6 +1260,8 @@ namespace {
             readPath("bodenfarbe", spec.groundColorMap);
             spec.groundFoot = entry.get<bool>("fuss_ohne_boden", false);
             spec.flatShadow = entry.get<bool>("schatten_flach", false);
+            if(const auto offset = entry.get_child_optional("aufsatz_versatz"))
+                spec.attachmentOffset = readAttachmentOffset(*offset);
             std::optional<LayerSpec> shadow;
             if(const auto shadowNode = entry.get_child_optional("schatten"))
             {
