@@ -251,6 +251,8 @@ namespace {
         float lengthScale = 1.f;
         /// Decoration under a DecoScope: its low sprites cast a longer shadow (getDecoLength, DECO_TALL)
         bool decoOn = false;
+        /// Sprites under an Unshaded scope: drawn as they are
+        bool unshadedOn = false;
         /// The objects take on the shadows of the others in this frame (getReceiveRamp): every visible sprite in the
         /// order drawn, the vertices of the receive pass
         bool receiving = false;
@@ -1887,6 +1889,16 @@ Receiver::~Receiver()
     state().receiverOn = prevOn_;
 }
 
+Unshaded::Unshaded() : prevOn_(state().unshadedOn)
+{
+    state().unshadedOn = true;
+}
+
+Unshaded::~Unshaded()
+{
+    state().unshadedOn = prevOn_;
+}
+
 float getRockLength()
 {
     constexpr float percent = 100.f;
@@ -1984,7 +1996,7 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
                    const frame::SpriteArrays* arrays, const bool groundShaded)
 {
     State& s = state();
-    if(!s.active)
+    if(!s.active || s.unshadedOn)
         return SpriteUse::Draw;
     // A shadow of the original drawn on its own: the object casts its own (Caster, OwnShadowScope, baked)
     // A ship keeps the rows of its shadow bitmap at the waterline as a pad (Foot::Hull).

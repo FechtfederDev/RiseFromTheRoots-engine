@@ -135,4 +135,15 @@ private:
     bool open_;
 };
 
+/// While an instance exists, the sprites drawn are not recorded: what is drawn over the world as a help to the player
+/// stays out of the mask pass
+class Unrecorded
+{
+public:
+    Unrecorded();
+    ~Unrecorded();
+    Unrecorded(const Unrecorded&) = delete;
+    Unrecorded& operator=(const Unrecorded&) = delete;
+};
+
 } // namespace graphicsMod::objectList

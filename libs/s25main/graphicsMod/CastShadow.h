@@ -196,6 +196,20 @@ private:
     bool prevOn_;
 };
 
+/// What is drawn over the world as a help to the player (the building qualities): while an instance exists, the sprites
+/// drawn neither cast nor take on shadows, as in the original. Without cast shadows it does nothing.
+class Unshaded
+{
+public:
+    Unshaded();
+    ~Unshaded();
+    Unshaded(const Unshaded&) = delete;
+    Unshaded& operator=(const Unshaded&) = delete;
+
+private:
+    bool prevOn_;
+};
+
 /// Setting "cast_shadow_rock_length": length of the shadow of a rock relative to that of other objects, in percent
 /// (never shorter). The sheared silhouette of a low, wide rock lies mostly behind it, a longer one reaches the ground
 /// to its right as the shadow of a tree does.

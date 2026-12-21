@@ -184,6 +184,21 @@ private:
     gbuffer::FigureScope gbuffer_;
 };
 
+/// GameWorldView::drawConstructionAid: the symbols of the building qualities are a help over the world, not a part of
+/// it: they neither cast nor take on shadows (castShadow::Unshaded) and stay out of the mask pass
+/// (objectList::Unrecorded)
+class ConstructionAidScope
+{
+public:
+    ConstructionAidScope() = default;
+    ConstructionAidScope(const ConstructionAidScope&) = delete;
+    ConstructionAidScope& operator=(const ConstructionAidScope&) = delete;
+
+private:
+    castShadow::Unshaded shadow_;
+    objectList::Unrecorded list_;
+};
+
 /// GameWorldView::Draw: the flying stone of a catapult (mask layer of the other objects)
 class CatapultScope
 {

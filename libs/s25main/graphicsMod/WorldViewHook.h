@@ -94,6 +94,7 @@ using smoothZoom::getNextZoom;
 
 using objectHook::BorderScope;
 using objectHook::CatapultScope;
+using objectHook::ConstructionAidScope;
 using objectHook::FigureScope;
 using objectHook::FowScope;
 using objectHook::NodeScope;

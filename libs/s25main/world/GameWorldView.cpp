@@ -562,6 +562,7 @@ void GameWorldView::drawConstructionAid(const MapPoint& pt, const DrawPoint& cur
     BuildingQuality bq = gwv.getBQ(pt);
     if(bq != BuildingQuality::Nothing)
     {
+        const graphicsMod::worldViewHook::ConstructionAidScope modScope;
         constexpr auto bqImgs = getBqImgs();
         auto* bm = LOADER.getMapTexture(bqImgs[bq]);
         // Draw building quality icon

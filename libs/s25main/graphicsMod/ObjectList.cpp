@@ -38,6 +38,8 @@ namespace {
         std::vector<Open> open;
         /// Number of open scopes drawn again: what they draw is not recorded
         unsigned redraws = 0;
+        /// Number of open Unrecorded scopes
+        unsigned unrecorded = 0;
         /// Buffer object with the vertex data of the list (none yet: invalid), holding the list recorded last if
         /// uploaded
         gl::Buffer buffer;
@@ -119,7 +121,7 @@ void endImage()
 bool isRecording()
 {
     const State& s = state();
-    return s.recording && !s.redraws;
+    return s.recording && !s.redraws && !s.unrecorded;
 }
 
 bool isUsable(const Key& key)
@@ -271,6 +273,17 @@ Scope::~Scope()
         e.kind = Kind::End;
         s.entries.push_back(e);
     }
+}
+
+Unrecorded::Unrecorded()
+{
+    state().unrecorded++;
+}
+
+Unrecorded::~Unrecorded()
+{
+    RTTR_Assert(state().unrecorded > 0);
+    state().unrecorded--;
 }
 
 } // namespace graphicsMod::objectList
