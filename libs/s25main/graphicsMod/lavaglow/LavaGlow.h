@@ -4,9 +4,12 @@
 
 #pragma once
 
-#include "graphicsMod/clouds/CloudShadow.h"
 #include <cstdint>
 #include <vector>
+
+namespace graphicsMod::frame {
+struct WorldOnScreen;
+}
 
 /// Glow of the lava on its surroundings (graphics mod, prototype): the ground, rocks, buildings and figures close to
 /// lava take on a warm orange-red light that flickers slowly and calmly, strongest at the lava and fading out over a
@@ -83,6 +86,6 @@ bool isWanted();
 
 /// worldLook::DrawScope::finish: adds the glow to the world just drawn into the bound framebuffer of width x height
 /// pixels (viewport at 0, 0). Does nothing if switched off, without lava or unavailable.
-void apply(const cloudShadow::View& view, unsigned width, unsigned height);
+void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height);
 
 } // namespace graphicsMod::lavaGlow

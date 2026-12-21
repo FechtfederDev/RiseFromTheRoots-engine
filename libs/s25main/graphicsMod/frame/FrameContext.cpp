@@ -130,6 +130,12 @@ std::array<float, 3> getSunLight(const float yScale) noexcept
     return {{v[0] * k, v[1] * k, v[2] * k}};
 }
 
+unsigned getPatternCells(const float mapPx, const float cellPx)
+{
+    RTTR_Assert(cellPx > 0.f);
+    return std::max(1u, static_cast<unsigned>(std::lround(std::max(mapPx, 0.f) / cellPx)));
+}
+
 double getWindSeconds()
 {
     if(reg::value(reg::Key::cloud_shadow_still) != 0)

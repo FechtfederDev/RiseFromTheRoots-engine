@@ -181,7 +181,7 @@ bool isWanted()
     return reg::value(reg::Key::lava_glow) != 0 && !reg::isFailed(reg::Key::lava_glow) && !field().data.empty();
 }
 
-void apply(const cloudShadow::View& view, unsigned width, unsigned height)
+void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height)
 {
     if(!isWanted() || !width || !height || view.mapSize.x <= 0.f || view.mapSize.y <= 0.f || view.screenPerWorld <= 0.f)
         return;
@@ -219,8 +219,8 @@ void apply(const cloudShadow::View& view, unsigned width, unsigned height)
     glUniform4f(g.fieldMap, 1.f / frame::NODE_DX, 1.f / (terrainLavaGround::NODE_DY * frame::GROUND_Y_SCALE),
                 1.f / static_cast<float>(f.width), 1.f / static_cast<float>(f.height));
     glUniform2f(g.mapInvSize, 1.f / view.mapSize.x, 1.f / view.mapSize.y);
-    glUniform2f(g.cells, static_cast<float>(cloudShadow::getCells(view.mapSize.x, PHASE_CELL_PX)),
-                static_cast<float>(cloudShadow::getCells(view.mapSize.y * frame::GROUND_Y_SCALE, PHASE_CELL_PX)));
+    glUniform2f(g.cells, static_cast<float>(frame::getPatternCells(view.mapSize.x, PHASE_CELL_PX)),
+                static_cast<float>(frame::getPatternCells(view.mapSize.y * frame::GROUND_Y_SCALE, PHASE_CELL_PX)));
     glUniform3f(g.glow, p.reachNodes, getPeakGain(p), p.flickerDepth);
     glUniform3f(g.tint, TINT[0], TINT[1], TINT[2]);
     glUniform2f(g.time, getTurns(seconds, p.flickerPeriodSec),

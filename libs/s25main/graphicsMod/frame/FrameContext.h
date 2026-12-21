@@ -46,6 +46,23 @@ constexpr float GROUND_Y_SCALE = 1.7320508f;
 /// Distance of two nodes in a row of the map in world pixels (on the screen and on the ground plane)
 constexpr float NODE_DX = 56.f;
 
+/// Where the world is on the screen in the frame drawn now, for the patterns fixed to the world of the passes over the
+/// whole screen (the shadows of the clouds, the glow of the lava)
+struct WorldOnScreen
+{
+    /// World pixel at the centre of the view (GameWorldView offset plus half its size)
+    PointF worldCenter;
+    /// Centre of the view in pixels of the framebuffer (x right, y up)
+    PointF screenCenter;
+    /// Screen pixels per world pixel (zoom times the DPI scale)
+    float screenPerWorld = 1.f;
+    /// Size of the map in world pixels
+    PointF mapSize;
+};
+/// Number of cells of a pattern along a side of the map of mapPx world pixels: about mapPx / cellPx, at least 1, so
+/// the pattern repeats exactly with the map
+unsigned getPatternCells(float mapPx, float cellPx);
+
 /// The sun as the shear of the cast shadows: a point h pixels above the ground casts its shadow to (x * h, -y * h) on
 /// the screen
 struct Sun

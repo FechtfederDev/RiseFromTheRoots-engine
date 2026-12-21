@@ -49,10 +49,10 @@ BOOST_AUTO_TEST_CASE(SubtleByDefaultAndLimitedDarkening)
 BOOST_AUTO_TEST_CASE(PatternRepeatsWithTheMap)
 {
     // About one cell per CELL_PX, at least one, so the pattern wraps with the map without a seam
-    BOOST_TEST(cs::getCells(MAP_SIZE.x, cs::CELL_PX) == 3u);
-    BOOST_TEST(cs::getCells(10.f * cs::CELL_PX, cs::CELL_PX) == 10u);
-    BOOST_TEST(cs::getCells(100.f, cs::CELL_PX) == 1u);
-    BOOST_TEST(cs::getCells(0.f, cs::CELL_PX) == 1u);
+    BOOST_TEST(frame::getPatternCells(MAP_SIZE.x, cs::CELL_PX) == 3u);
+    BOOST_TEST(frame::getPatternCells(10.f * cs::CELL_PX, cs::CELL_PX) == 10u);
+    BOOST_TEST(frame::getPatternCells(100.f, cs::CELL_PX) == 1u);
+    BOOST_TEST(frame::getPatternCells(0.f, cs::CELL_PX) == 1u);
 }
 
 BOOST_AUTO_TEST_CASE(DriftWrapsIntoTheMap)

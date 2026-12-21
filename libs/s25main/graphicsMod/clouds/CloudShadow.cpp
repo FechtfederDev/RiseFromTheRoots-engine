@@ -97,12 +97,6 @@ float getStrength(unsigned level)
     return strengths[std::min(level, MAX_LEVEL)];
 }
 
-unsigned getCells(float mapPx, float cellPx)
-{
-    RTTR_Assert(cellPx > 0.f);
-    return std::max(1u, static_cast<unsigned>(std::lround(std::max(mapPx, 0.f) / cellPx)));
-}
-
 PointF getDrift(double seconds, const PointF& velocity, const PointF& mapSize)
 {
     RTTR_Assert(mapSize.x > 0.f && mapSize.y > 0.f);
@@ -115,7 +109,7 @@ bool isWanted()
     return getLevel() > 0 && !reg::isFailed(reg::Key::cloud_shadow);
 }
 
-void apply(const View& view, unsigned width, unsigned height)
+void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height)
 {
     if(!isWanted() || !width || !height || view.mapSize.x <= 0.f || view.mapSize.y <= 0.f || view.screenPerWorld <= 0.f)
         return;
@@ -137,8 +131,8 @@ void apply(const View& view, unsigned width, unsigned height)
     glUniform2f(g.screenCenter, view.screenCenter.x, view.screenCenter.y);
     glUniform1f(g.worldPerScreen, 1.f / view.screenPerWorld);
     glUniform2f(g.mapInvSize, 1.f / view.mapSize.x, 1.f / view.mapSize.y);
-    glUniform2f(g.cells, static_cast<float>(getCells(view.mapSize.x, CELL_PX)),
-                static_cast<float>(getCells(view.mapSize.y * frame::GROUND_Y_SCALE, CELL_PX)));
+    glUniform2f(g.cells, static_cast<float>(frame::getPatternCells(view.mapSize.x, CELL_PX)),
+                static_cast<float>(frame::getPatternCells(view.mapSize.y * frame::GROUND_Y_SCALE, CELL_PX)));
     glUniform2f(g.driftLarge, driftLarge.x, driftLarge.y);
     glUniform2f(g.driftSmall, driftSmall.x, driftSmall.y);
     glUniform1f(g.strength, getStrength(getLevel()));

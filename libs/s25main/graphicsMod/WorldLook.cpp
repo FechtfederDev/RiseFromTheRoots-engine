@@ -134,18 +134,18 @@ namespace {
     /// Where the world of view lies in a framebuffer of the given height (the projection of GameWorldView::Draw: the
     /// world pixel offset + size / 2 sits at the centre of the view, zoom times DPI scale screen pixels per world
     /// pixel)
-    graphicsMod::cloudShadow::View getCloudView(const GameWorldView& view, unsigned height)
+    graphicsMod::frame::WorldOnScreen getWorldOnScreen(const GameWorldView& view, unsigned height)
     {
         const PointF viewCenter = PointF(view.getPos()) + PointF(view.getSize()) / 2.f;
         const auto screenCenter = VIDEODRIVER.getGuiScale().viewToScreen<PointF>(viewCenter);
         const GameWorldBase& world = view.getWorld();
-        graphicsMod::cloudShadow::View cloudView;
-        cloudView.worldCenter = PointF(view.getOffset()) + PointF(view.getSize()) / 2.f;
-        cloudView.screenCenter = PointF(screenCenter.x, static_cast<float>(height) - screenCenter.y);
-        cloudView.screenPerWorld = view.getZoomFactor() * VIDEODRIVER.getDpiScale();
-        cloudView.mapSize =
+        graphicsMod::frame::WorldOnScreen onScreen;
+        onScreen.worldCenter = PointF(view.getOffset()) + PointF(view.getSize()) / 2.f;
+        onScreen.screenCenter = PointF(screenCenter.x, static_cast<float>(height) - screenCenter.y);
+        onScreen.screenPerWorld = view.getZoomFactor() * VIDEODRIVER.getDpiScale();
+        onScreen.mapSize =
           PointF(static_cast<float>(world.getWidth() * TR_W), static_cast<float>(world.getHeight() * TR_H));
-        return cloudView;
+        return onScreen;
     }
 
     /// Side of the dither pattern of the far view in the mask (the pattern of glPolygonStipple)
@@ -765,7 +765,7 @@ void DrawScope::finish()
         {
             const graphicsMod::frameProfile::Scope profileClouds(graphicsMod::frameProfile::CloudShadow);
             const auto size = s.chain->getSize();
-            graphicsMod::cloudShadow::apply(getCloudView(view_, size[1]), size[0], size[1]);
+            graphicsMod::cloudShadow::apply(getWorldOnScreen(view_, size[1]), size[0], size[1]);
         }
         // Reflections of the shore in the water (after the object shadows, they are part of what is mirrored)
         if(s.waterReflection)
@@ -798,7 +798,7 @@ void DrawScope::finish()
         {
             const graphicsMod::frameProfile::Scope profileLavaGlow(graphicsMod::frameProfile::LavaGlow);
             const auto size = s.chain->getSize();
-            graphicsMod::lavaGlow::apply(getCloudView(view_, size[1]), size[0], size[1]);
+            graphicsMod::lavaGlow::apply(getWorldOnScreen(view_, size[1]), size[0], size[1]);
         }
         // Colour balance of the classes of the world, after the passes of the look
         if(graphicsMod::colourBalance::isWanted() && s.chain->hasMask())

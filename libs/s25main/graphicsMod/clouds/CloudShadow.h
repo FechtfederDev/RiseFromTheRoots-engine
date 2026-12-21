@@ -6,6 +6,10 @@
 
 #include "Point.h"
 
+namespace graphicsMod::frame {
+struct WorldOnScreen;
+}
+
 /// Shadows of clouds (graphics mod): large soft patches of shade that drift slowly with the wind over the whole world,
 /// the terrain as well as buildings, trees and figures, but not over the interface. The clouds themselves are not
 /// drawn, they would hide the game.
@@ -36,31 +40,15 @@ constexpr float CELL_PX = 1200.f;
 /// drifts slower
 constexpr float WIND_SPEED_PX = 30.f;
 
-/// Number of cells of a layer along a side of the map of mapPx world pixels: about mapPx / cellPx, at least 1, so the
-/// pattern repeats exactly with the map
-unsigned getCells(float mapPx, float cellPx);
 /// Shift of a layer drifting with velocity (world pixels per second) after seconds, wrapped into the map
 /// [0, mapSize); in double, so a long session keeps its precision
 PointF getDrift(double seconds, const PointF& velocity, const PointF& mapSize);
-
-/// Where the world is on the screen in the frame drawn now
-struct View
-{
-    /// World pixel at the centre of the view (GameWorldView offset plus half its size)
-    PointF worldCenter;
-    /// Centre of the view in pixels of the framebuffer (x right, y up)
-    PointF screenCenter;
-    /// Screen pixels per world pixel (zoom times the DPI scale)
-    float screenPerWorld = 1.f;
-    /// Size of the map in world pixels
-    PointF mapSize;
-};
 
 /// True if the next frame wants the pass: switched on and not failed
 bool isWanted();
 
 /// worldLook::DrawScope::finish: multiplies the cloud shadows onto the world just drawn into the bound framebuffer of
 /// width x height pixels (viewport at 0, 0). Does nothing if switched off or unavailable.
-void apply(const View& view, unsigned width, unsigned height);
+void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height);
 
 } // namespace graphicsMod::cloudShadow
