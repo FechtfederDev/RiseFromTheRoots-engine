@@ -42,6 +42,12 @@ const char* getAreaName(Area area);
 /// Area from its name in the package or nullopt
 std::optional<Area> parseAreaName(const std::string& name);
 
+/// An entry may be for one landscape (field "landschaft": "gruen", "oed" or "winter"): it replaces its graphic only on
+/// maps of that landscape and there takes the place of the entries for every landscape at the same graphic.
+/// Set the landscape of the map by the name of its description (LandscapeDesc::name: "greenland", "wasteland",
+/// "winterworld"; any other name: only the entries for every landscape). A change maps the entries again.
+void setLandscape(const std::string& landscapeName);
+
 struct Texture
 {
     unsigned texture = 0;

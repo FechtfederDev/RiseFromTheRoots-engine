@@ -9,6 +9,7 @@
 #include "RttrForeachPt.h"
 #include "addons/const_addons.h"
 #include "files.h"
+#include "hd/HdAssets.h"
 #include "helpers/containerUtils.h"
 #include <set>
 #include <utility>
@@ -76,6 +77,7 @@ bool GameLoader::loadTextures()
     }
 
     const LandscapeDesc& lt = game->world_.getDescription().get(game->world_.getLandscapeType());
+    hdAssets::setLandscape(lt.name);
     if(!loader.loadFilesAtGame(lt.mapGfxPath, lt.isWinter, usedNations, enabledAddons) || !loader.loadFiles(textures))
         return false;
 

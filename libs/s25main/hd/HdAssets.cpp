@@ -7,6 +7,7 @@
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/GlContext.h"
+#include "helpers/containerUtils.h"
 #include "ogl/glBitmapItem.h"
 #include "ogl/glSmartBitmap.h"
 #include "resources/ResourceId.h"
@@ -21,12 +22,14 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <locale>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -41,6 +44,9 @@ namespace {
     constexpr unsigned PLAYER_GAP = 32;
     /// Transparent pixels get the color of their neighbours up to this distance (no dark fringes when filtering)
     constexpr unsigned BLEED_STEPS = 4;
+    /// Landscapes of the game data (LandscapeDesc::name) and their names in the package (field "landschaft")
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 3> LANDSCAPE_NAMES = {
+      {{"greenland", "gruen"}, {"wasteland", "oed"}, {"winterworld", "winter"}}};
 
     /// One HD layer: replaces the original bitmap archive[index]
     struct LayerSpec
@@ -65,9 +71,12 @@ namespace {
         /// another building bitmap but the shadow stays pixel-identical) get the shadow of the matching variant only
         int owner = -1;
         Area area = Area::World;
+        /// Landscape of the entry in the names of the package, empty: every landscape
+        std::string landscape;
         /// Resource id of the archive, nullopt if the name is invalid
         std::optional<ResourceId> resId;
-        /// Loaded original bitmap this layer replaces (nullptr: not loaded or not matching)
+        /// Loaded original bitmap this layer matches (nullptr: not loaded or not matching). It replaces it if it is for
+        /// the landscape of the map (State::byBitmap).
         const libsiedler2::ArchivItem_BitmapBase* bitmap = nullptr;
         mutable bool warned = false;
 
@@ -98,6 +107,8 @@ namespace {
         /// Area drawn right now (WorldScope)
         Area currentArea = Area::Ui;
         unsigned numEntries = 0;
+        /// Landscape of the map in the names of the package (field "landschaft"), empty if it has none there
+        std::string landscape;
         /// Not resized after loading, the maps below point to its elements
         std::vector<LayerSpec> specs;
         PerArea<SpecMap> byBitmap;
@@ -872,18 +883,27 @@ namespace {
             return;
         }
         spec.bitmap = bmp;
-        state().byBitmap[idx(spec.area)][bmp] = &spec;
     }
 
-    void unresolveSpec(LayerSpec& spec)
+    /// Let the matching layers replace their bitmaps: those for every landscape, then those for the landscape of the
+    /// map, which take the place of the others at the same graphic
+    void bindSpecs()
     {
-        if(!spec.bitmap)
+        State& s = state();
+        for(SpecMap& byBitmap : s.byBitmap)
+            byBitmap.clear();
+        for(const LayerSpec& spec : s.specs)
+        {
+            if(spec.bitmap && spec.landscape.empty())
+                s.byBitmap[idx(spec.area)][spec.bitmap] = &spec;
+        }
+        if(s.landscape.empty())
             return;
-        SpecMap& byBitmap = state().byBitmap[idx(spec.area)];
-        const auto it = byBitmap.find(spec.bitmap);
-        if(it != byBitmap.end() && it->second == &spec)
-            byBitmap.erase(it);
-        spec.bitmap = nullptr;
+        for(const LayerSpec& spec : s.specs)
+        {
+            if(spec.bitmap && spec.landscape == s.landscape)
+                s.byBitmap[idx(spec.area)][spec.bitmap] = &spec;
+        }
     }
 } // namespace
 
@@ -938,6 +958,13 @@ bool load(const std::string& dir)
             if(!area)
                 throw std::runtime_error("'bereich' must be 'welt' or 'ui'");
             spec.area = *area;
+            if(const auto landscape = entry.get_optional<std::string>("landschaft"))
+            {
+                if(!helpers::containsIf(LANDSCAPE_NAMES,
+                                        [&landscape](const auto& names) { return names.second == *landscape; }))
+                    throw std::runtime_error("'landschaft' must be 'gruen', 'oed' or 'winter'");
+                spec.landscape = *landscape;
+            }
             if(const auto player = entry.get_optional<std::string>("ebenen.spieler"))
                 spec.player = (dirPath / *player).string();
             // Wall light (optional): on the top level of the entry, not in "ebenen"
@@ -969,6 +996,7 @@ bool load(const std::string& dir)
                 LayerSpec shadow = readLayer(*shadowNode, dirPath, "bild");
                 shadow.factor = spec.factor;
                 shadow.area = spec.area;
+                shadow.landscape = spec.landscape;
                 shadow.isShadow = true;
                 shadow.owner = static_cast<int>(specs.size()) - 1;
                 specs.push_back(shadow);
@@ -1005,6 +1033,7 @@ bool load(const std::string& dir)
         if(const libsiedler2::Archiv* archive = LOADER.findArchive(*spec.resId))
             resolveSpec(spec, *archive);
     }
+    bindSpecs();
     LOG.write("HD assets: %1% entries from %2%, the HD key switches HD on and off\n") % s.numEntries % descPath;
     return true;
 }
@@ -1163,13 +1192,35 @@ void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive)
     {
         if(spec.resId != id)
             continue;
-        unresolveSpec(spec);
+        spec.bitmap = nullptr;
         resolveSpec(spec, archive);
         found = true;
     }
     // HD textures may be made from bitmaps of the replaced archive: create them again (preload or on first use)
     if(found)
+    {
+        bindSpecs();
         deleteTextures();
+    }
+}
+
+void setLandscape(const std::string& landscapeName)
+{
+    State& s = state();
+    std::string landscape;
+    for(const auto& [name, packageName] : LANDSCAPE_NAMES)
+    {
+        if(name == landscapeName)
+            landscape = packageName;
+    }
+    if(landscape == s.landscape)
+        return;
+    s.landscape = landscape;
+    if(!s.loaded)
+        return;
+    // The textures of the sprites belong to the layers bound so far: create them again (preload or on first use)
+    bindSpecs();
+    deleteTextures();
 }
 
 void preload(const std::vector<glSmartBitmap*>& sprites)

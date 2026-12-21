@@ -159,6 +159,13 @@ std::string withLight(std::string entryJson, const std::string& light)
     return entryJson + ", \"licht\": \"" + light + "\"}";
 }
 
+/// The entry (JSON object) with another field, its value as JSON
+std::string withField(std::string entryJson, const std::string& field, const std::string& valueJson)
+{
+    entryJson.pop_back();
+    return entryJson + ", \"" + field + "\": " + valueJson + "}";
+}
+
 std::string entry(const std::string& archive, unsigned index, const std::string& image, unsigned factor,
                   const std::string& area = "", unsigned width = 4, unsigned height = 3, int nx = 1, int ny = 2)
 {
@@ -201,6 +208,7 @@ struct HdFixture : uiHelper::Fixture
     ~HdFixture()
     {
         hdAssets::unload();
+        hdAssets::setLandscape("");
         hdAssets::setAreaEnabled(hdAssets::Area::World, true);
         hdAssets::setAreaEnabled(hdAssets::Area::Ui, true);
     }
@@ -531,6 +539,58 @@ BOOST_AUTO_TEST_CASE(ShadowsDrawnOnTheirOwn)
     BOOST_TEST(dst.bottom == 24);
     BOOST_TEST(src.left == -1);
     BOOST_TEST(src.right == 5);
+}
+
+BOOST_AUTO_TEST_CASE(EntriesForALandscape)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // The variant for wasteland is told apart by its ground mask
+    writePng(dir / "ground.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    const std::string forWasteland =
+      withField(withField(entry("testarch", 1, "img.png", 2), "bodenmaske", "\"ground.png\""), "landschaft", "\"oed\"");
+    enum class Shown
+    {
+        Original,
+        ForEveryLandscape,
+        ForWasteland
+    };
+    const auto shown = [](const libsiedler2::ArchivItem_BitmapBase& bmp) {
+        const hdAssets::WorldScope world;
+        const hdAssets::DirectTexture* tex = hdAssets::getDirectTexture(bmp);
+        if(!tex)
+            return Shown::Original;
+        return tex->groundTexture ? Shown::ForWasteland : Shown::ForEveryLandscape;
+    };
+
+    // Listed before the entry for every landscape, which it replaces on wasteland only
+    writePackage(dir, forWasteland + ", " + entry("testarch", 1, "img.png", 2));
+    hdAssets::setLandscape("greenland");
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const auto archive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    BOOST_TEST((shown(getBitmap(*archive)) == Shown::ForEveryLandscape));
+    // A new map binds the loaded archives again
+    hdAssets::setLandscape("wasteland");
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    BOOST_TEST((shown(getBitmap(*archive)) == Shown::ForWasteland));
+    for(const std::string other : {"winterworld", "an unknown landscape"})
+    {
+        hdAssets::setLandscape(other);
+        BOOST_TEST((shown(getBitmap(*archive)) == Shown::ForEveryLandscape), other);
+    }
+
+    // Without an entry for every landscape the others keep the original
+    writePackage(dir, forWasteland);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST((shown(getBitmap(*archive)) == Shown::Original));
+    hdAssets::setLandscape("wasteland");
+    BOOST_TEST((shown(getBitmap(*archive)) == Shown::ForWasteland));
+
+    writePackage(dir, withField(entry("testarch", 1, "img.png", 2), "landschaft", "\"wasteland\""));
+    BOOST_TEST(!hdAssets::load(dir.get().string()));
 }
 
 BOOST_AUTO_TEST_CASE(WallLightMaps)
