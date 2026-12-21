@@ -614,6 +614,91 @@ BOOST_AUTO_TEST_CASE(EntriesForALandscape)
     BOOST_TEST(!hdAssets::load(dir.get().string()));
 }
 
+BOOST_AUTO_TEST_CASE(ContentMd5OfTheOriginal)
+{
+    // Same values as computed by the tools that write packages: B, G, R, A per pixel, transparent ones as zeros
+    BOOST_TEST(hdAssets::getContentMd5(getBitmap(*makeArchive())) == "a0457c757db2168b2a627072f6c434b9");
+    PixelBufferBGRA buffer(40, 30);
+    for(uint16_t y = 0; y < buffer.getHeight(); y++)
+    {
+        for(uint16_t x = 0; x < buffer.getWidth(); x++)
+        {
+            const auto alpha = static_cast<uint8_t>((x + y) % 7 == 0 ? 0 : 255);
+            buffer.set(
+              x, y,
+              ColorBGRA(static_cast<uint8_t>(x * 6), static_cast<uint8_t>(y * 8), static_cast<uint8_t>(x + y), alpha));
+        }
+    }
+    libsiedler2::ArchivItem_Bitmap_Raw bmp;
+    BOOST_TEST_REQUIRE(bmp.create(buffer) == 0);
+    BOOST_TEST(hdAssets::getContentMd5(bmp) == "b808258009aaf3a77af1604c0233ba25");
+}
+
+BOOST_AUTO_TEST_CASE(PixelsTellApartGraphicsOfTheSameSizeAndOrigin)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // An addon replaces the archive: same index, size and origin, other pixels (one transparent)
+    const auto original = makeArchive();
+    auto replaced = makeArchive();
+    PixelBufferBGRA buffer(4, 3, ColorBGRA(0xFF405060));
+    buffer.set(0, 0, ColorBGRA(0x00ABCDEF));
+    auto bmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Raw>();
+    BOOST_TEST_REQUIRE(bmp->create(buffer) == 0);
+    bmp->setNx(1);
+    bmp->setNy(2);
+    replaced->set(1, std::move(bmp));
+    const std::string originalMd5 = hdAssets::getContentMd5(getBitmap(*original));
+    const std::string replacedMd5 = hdAssets::getContentMd5(getBitmap(*replaced));
+    BOOST_TEST(replacedMd5 == "d03d4ad36be4cff100218f0b9fee1c39");
+
+    // The entry for the replaced graphic is told apart by its ground mask
+    writePng(dir / "ground.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    const std::string forReplaced =
+      withField(withField(entry("testarch", 1, "img.png", 2), "bodenmaske", "\"ground.png\""), "inhalt_md5",
+                "\"" + replacedMd5 + "\"");
+    const std::string forOriginal =
+      withField(entry("testarch", 1, "img.png", 2), "inhalt_md5", "\"" + originalMd5 + "\"");
+    enum class Shown
+    {
+        Original,
+        ForOriginal,
+        ForReplaced
+    };
+    const auto shown = [](const libsiedler2::ArchivItem_BitmapBase& bmp) {
+        const hdAssets::WorldScope world;
+        const hdAssets::DirectTexture* tex = hdAssets::getDirectTexture(bmp);
+        if(!tex)
+            return Shown::Original;
+        return tex->groundTexture ? Shown::ForReplaced : Shown::ForOriginal;
+    };
+    for(const std::string& entries : {forOriginal + ", " + forReplaced, forReplaced + ", " + forOriginal})
+    {
+        writePackage(dir, entries);
+        BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+        hdAssets::onArchiveLoaded(ResourceId("testarch"), *original);
+        BOOST_TEST(hdAssets::getNumResolved() == 1u);
+        BOOST_TEST((shown(getBitmap(*original)) == Shown::ForOriginal));
+        hdAssets::onArchiveLoaded(ResourceId("testarch"), *replaced);
+        BOOST_TEST(hdAssets::getNumResolved() == 1u);
+        BOOST_TEST((shown(getBitmap(*replaced)) == Shown::ForReplaced));
+    }
+
+    // Only the entry with the other pixels: the original stays
+    writePackage(dir, forReplaced);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *original);
+    BOOST_TEST(hdAssets::getNumResolved() == 0u);
+    BOOST_TEST((shown(getBitmap(*original)) == Shown::Original));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("testarch[1] 4x3 uses the original: pixels differ from the original", false);
+
+    for(const std::string invalid : {"\"A0457C757DB2168B2A627072F6C434B9\"", "\"a0457c\"", "5"})
+    {
+        writePackage(dir, withField(entry("testarch", 1, "img.png", 2), "inhalt_md5", invalid));
+        BOOST_TEST(!hdAssets::load(dir.get().string()), invalid);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(VariantsOfAGraphic)
 {
     if(!hdAssets::isPngSupported())

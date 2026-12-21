@@ -21,6 +21,7 @@
 #include "libsiedler2/ArchivItem_Bob.h"
 #include "libsiedler2/ArchivItem_Palette.h"
 #include "s25util/Log.h"
+#include "s25util/md5.hpp"
 #include "s25util/strAlgos.h"
 #include <glad/glad.h>
 #include <boost/filesystem/path.hpp>
@@ -99,6 +100,9 @@ namespace {
         std::string landscape;
         /// Variant of the graphic (field "variante"), 0: the graphic without variants
         unsigned variant = 0;
+        /// MD5 of the pixels of the original (field "inhalt_md5", getContentMd5), empty: any pixels. Tells apart
+        /// graphics of the same size and origin at the same index (an addon replaces the archive)
+        std::string contentMd5;
         /// Resource id of the archive, nullopt if the name is invalid
         std::optional<ResourceId> resId;
         /// Loaded original bitmap this layer matches (nullptr: not loaded or not matching). It replaces it if it is for
@@ -1091,6 +1095,11 @@ namespace {
             spec.warn("size or origin differ from the original");
             return;
         }
+        if(!spec.contentMd5.empty() && getContentMd5(*bmp) != spec.contentMd5)
+        {
+            spec.warn("pixels differ from the original");
+            return;
+        }
         spec.bitmap = bmp;
     }
 
@@ -1201,6 +1210,14 @@ namespace {
                 if(variant < 0 || std::cmp_greater(variant, MAX_VARIANT))
                     throw std::runtime_error("'variante' must be in [0, " + std::to_string(MAX_VARIANT) + "]");
                 spec.variant = static_cast<unsigned>(variant);
+            }
+            if(const auto contentMd5 = entry.get_optional<std::string>("inhalt_md5"))
+            {
+                if(contentMd5->size() != 32 || !std::all_of(contentMd5->begin(), contentMd5->end(), [](char c) {
+                       return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                   }))
+                    throw std::runtime_error("'inhalt_md5' must be 32 lower case hexadecimal digits");
+                spec.contentMd5 = *contentMd5;
             }
             if(const auto player = entry.get_optional<std::string>("ebenen.spieler"))
                 spec.player = (dirPath / *player).string();
@@ -1576,6 +1593,24 @@ WorldScope::WorldScope() : prevArea_(state().currentArea)
 WorldScope::~WorldScope()
 {
     state().currentArea = prevArea_;
+}
+
+std::string getContentMd5(const libsiedler2::ArchivItem_BitmapBase& bmp)
+{
+    std::vector<uint8_t> pixels;
+    pixels.reserve(static_cast<size_t>(bmp.getWidth()) * bmp.getHeight() * 4u);
+    for(uint16_t y = 0; y < bmp.getHeight(); y++)
+    {
+        for(uint16_t x = 0; x < bmp.getWidth(); x++)
+        {
+            const libsiedler2::ColorBGRA clr = bmp.getPixel(x, y);
+            if(clr.getAlpha() == 0)
+                pixels.insert(pixels.end(), 4, 0);
+            else
+                pixels.insert(pixels.end(), {clr.getBlue(), clr.getGreen(), clr.getRed(), clr.getAlpha()});
+        }
+    }
+    return s25util::md5(pixels.data(), pixels.size()).toString();
 }
 
 void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive)

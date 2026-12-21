@@ -277,6 +277,9 @@ void repeatPreload();
 const Texture* getTexture(const glSmartBitmap& bmp);
 /// HD texture for a single bitmap in the current area or nullptr (draw the original then)
 const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& bmp);
+/// MD5 of the pixels of the bitmap as the field "inhalt_md5" of an entry names them (32 lower case hexadecimal digits):
+/// the rows from top to bottom, each pixel as blue, green, red, alpha, a transparent one as 4 zeros
+std::string getContentMd5(const libsiedler2::ArchivItem_BitmapBase& bmp);
 /// The bitmap is reset or destroyed: drop its HD texture
 void forget(const glSmartBitmap& bmp);
 /// Extend the areas of a draw call by the margin of the texture at the edges of the sprite (size)
