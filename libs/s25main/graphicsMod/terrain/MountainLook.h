@@ -15,7 +15,7 @@ class MapView;
 ///    rock on the land (the soft transition of the terrain surface, as at beaches), and stones rolled down from the
 ///    rock lie on the land at its foot (the pebbles of the ground decoration, denser and larger close to the rock);
 ///  - material: the rock by its height and slope, from the field of the heights (terrainMountain::Field): lighter,
-///    bare rock on tops and ridges, layers of rock along the contour lines on steep slopes, darker scree in hollows and
+///    bare rock on tops and ridges, darker scree in hollows and
 ///    at the foot towards the land. Brightness and tone only, the pattern of the ground texture stays.
 /// Display only: what the game shows does not change.
 namespace graphicsMod::mountainLook {
