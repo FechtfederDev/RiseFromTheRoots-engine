@@ -12,8 +12,8 @@
 /// in a minute, drawn like a plan (buildings as outlines, roads, the border dotted, carriers as points), fades and the
 /// next chronicle follows, one after the other through all files of the chronicles folder.
 /// While it is shown, the column of buttons of the main menu stands at the left edge. The chronicle takes the room
-/// right of it (ui_menu_chronicle_full 0) or the whole screen behind the buttons (1; 2: the camera follows the growth
-/// of the border and only zooms out).
+/// right of it, the whole chronicle fitted into it (ui_menu_chronicle_full 0) or with the HQ at a fixed place (1; 2:
+/// the camera follows the growth of the border and only zooms out).
 namespace graphicsMod::chronicleMenu {
 
 /// Left edge of the column of buttons while the chronicle is shown, in the units of the layout of RttR (800 x 600):
@@ -25,7 +25,7 @@ bool isShown();
 /// Left edge of the column of buttons of the main menu: BUTTON_COLUMN_LEFT while the chronicle is shown, otherwise
 /// the original one
 int getButtonColumnLeft(int originalLeft);
-/// Room of the chronicle on the desktop: right of the column of buttons at the left edge, or the whole screen
+/// Room of the chronicle on the desktop: right of the column of buttons at the left edge
 uiPainter::RectF getRoom(const uiPainter::RectF& desktop);
 
 /// Length of one cycle: the chronicle drawn and held, then faded

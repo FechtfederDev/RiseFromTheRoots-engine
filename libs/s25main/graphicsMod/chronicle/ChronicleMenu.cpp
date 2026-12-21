@@ -11,7 +11,6 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/chronicle/ChronicleOutline.h"
 #include "graphicsMod/core/DevConfig.h"
-#include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/ui/UiMenus.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -51,21 +50,10 @@ namespace {
     constexpr float ROOM_RIGHT = 0.975f;
     constexpr float ROOM_TOP = 0.05f;
     constexpr float ROOM_BOTTOM = 0.92f;
-    /// Room of the full screen layouts: the whole desktop below the title and above the frieze of the status line
-    constexpr float FULL_LEFT = 0.02f;
-    constexpr float FULL_RIGHT = 0.98f;
-    constexpr float FULL_TOP = 0.15f;
-    constexpr float FULL_BOTTOM = 0.93f;
-    /// In the full screen layouts the HQ, where the chronicle starts, stays at this part of the width of the room
-    /// (about two thirds of the desktop). The drawing may run past the right edge by this factor of the room that is
-    /// left
-    constexpr float HQ_ROOM_X = 0.68f;
+    /// In the layouts 1 and 2 the HQ, where the chronicle starts, stays at this part of the width of the room. The
+    /// drawing may run past the right edge by this factor of the room that is left
+    constexpr float HQ_ROOM_X = 0.55f;
     constexpr float RIGHT_CLIP = 1.5f;
-    /// Behind the column of buttons the drawing is dimmed (parts of the desktop width): fully up to the first, back to
-    /// full strength at the second
-    constexpr float DIM_UNTIL = 0.30f;
-    constexpr float DIM_BACK = 0.42f;
-    constexpr float DIM_STRENGTH = 0.3f;
     /// The growing zoom looks ahead this part of the course of the chronicle and starts at most this many times
     /// larger than the final fit
     constexpr float ZOOM_LOOKAHEAD = 0.12f;
@@ -196,7 +184,7 @@ namespace {
         return fit;
     }
 
-    /// 0 the room beside the buttons, 1 the full screen, 2 the full screen with the camera following the growth
+    /// 0 the whole chronicle fits into the room, 1 the HQ at a fixed place, 2 that with the camera following the growth
     int getLayout()
     {
         static const reg::Entry* const entry = reg::find("ui_menu_chronicle_full");
@@ -257,7 +245,7 @@ namespace {
         const float n = static_cast<float>(ZOOM_SAMPLES);
         const RectF world(sum.left / n, sum.top / n, sum.right / n, sum.bottom / n);
         Fit fit = makeLayoutFit(c, world, room);
-        // Not further in than a limit, around the same centre (the HQ in the full screen layouts)
+        // Not further in than a limit, around the same centre (the HQ in the layouts 1 and 2)
         const float maxSize = last.size * ZOOM_START_MAX;
         if(fit.size > maxSize)
         {
@@ -468,11 +456,8 @@ int getButtonColumnLeft(int originalLeft)
 
 RectF getRoom(const RectF& desktop)
 {
-    const bool isFull = getLayout() != 0;
-    const float left = isFull ? FULL_LEFT : ROOM_LEFT, right = isFull ? FULL_RIGHT : ROOM_RIGHT;
-    const float top = isFull ? FULL_TOP : ROOM_TOP, bottom = isFull ? FULL_BOTTOM : ROOM_BOTTOM;
-    return RectF(desktop.left + (desktop.getWidth() * left), desktop.top + (desktop.getHeight() * top),
-                 desktop.left + (desktop.getWidth() * right), desktop.top + (desktop.getHeight() * bottom));
+    return RectF(desktop.left + (desktop.getWidth() * ROOM_LEFT), desktop.top + (desktop.getHeight() * ROOM_TOP),
+                 desktop.left + (desktop.getWidth() * ROOM_RIGHT), desktop.top + (desktop.getHeight() * ROOM_BOTTOM));
 }
 
 std::vector<Segment> getSegments(const Chronicle& chronicle, float gf, const RectF& room, float alpha, float scale)
@@ -520,23 +505,9 @@ bool draw(const RectF& desktop, float alpha)
     if(phase.chronicleAlpha > 0.f)
     {
         const Chronicle& c = s.chronicles[s.current];
-        const int layout = getLayout();
-        std::vector<Segment> segments =
-          makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
-                       getRoom(desktop), phase.chronicleAlpha * alpha, uiPainter::getScale(), layout == 2);
-        if(layout != 0)
-        {
-            // Dimmed behind the column of buttons, whose own background carries the text
-            const float from = desktop.left + (desktop.getWidth() * DIM_UNTIL);
-            const float to = desktop.left + (desktop.getWidth() * DIM_BACK);
-            for(Segment& seg : segments)
-            {
-                const float x = (seg.a.x + seg.b.x) / 2.f;
-                const float f = DIM_STRENGTH + ((1.f - DIM_STRENGTH) * math::smoothstep(from, to, x));
-                seg.color.a = static_cast<uint8_t>(std::lround(static_cast<float>(seg.color.a) * f));
-            }
-        }
-        uiPainter::lines(segments);
+        uiPainter::lines(makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
+                                      getRoom(desktop), phase.chronicleAlpha * alpha, uiPainter::getScale(),
+                                      getLayout() == 2));
     }
     return true;
 }

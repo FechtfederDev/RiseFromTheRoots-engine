@@ -26,8 +26,8 @@ GM_SWITCH(ui_menu_chronicle_at, Main, false, false, 0, 100, 0, 0, 0, Internal, P
           gettext_noop("Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"))
 GM_SWITCH(ui_menu_chronicle_full, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Prototype, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle size"), "ui_menu_chronicle",
-          gettext_noop("Main menu chronicle: 0 beside the buttons, 1 whole screen behind them, 2 whole screen, "
-                       "the camera zooms out with the growing border"))
+          gettext_noop("Main menu chronicle beside the buttons: 0 the whole settlement fits, 1 the HQ stays in "
+                       "place, 2 the camera zooms out with the growing border"))
 GM_SWITCH(ui_menu_chronicle_nr, Main, false, false, 0, 99, 0, 0, 0, Internal, Prototype, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle number"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: number of the chronicle in still and reproducible frames"))

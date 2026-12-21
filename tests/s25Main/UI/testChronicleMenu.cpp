@@ -115,19 +115,22 @@ BOOST_AUTO_TEST_CASE(RoomOfTheChronicleIsLargerAndOnTheDesktop)
     }
 }
 
-BOOST_AUTO_TEST_CASE(FullScreenRoomLeavesTheTitleAndTheFrieze)
+BOOST_AUTO_TEST_CASE(EveryLayoutUsesTheRoomRightOfTheButtons)
 {
     choose(true);
+    const RectF desktop(0.f, 0.f, 1280.f, 800.f);
+    setLayout(0);
+    const RectF room = menu::getRoom(desktop);
+    BOOST_TEST(room.left > desktop.left + menu::BUTTON_COLUMN_LEFT);
+    BOOST_TEST(room.right <= desktop.right);
     for(const int layout : {1, 2})
     {
         setLayout(layout);
-        const RectF desktop(0.f, 0.f, 1280.f, 800.f);
-        const RectF room = menu::getRoom(desktop);
-        BOOST_TEST(room.getWidth() > 0.9f * desktop.getWidth());
-        BOOST_TEST(room.top > 0.1f * desktop.getHeight());
-        BOOST_TEST(room.bottom < desktop.bottom);
-        BOOST_TEST(room.left >= desktop.left);
-        BOOST_TEST(room.right <= desktop.right);
+        const RectF other = menu::getRoom(desktop);
+        BOOST_TEST(other.left == room.left);
+        BOOST_TEST(other.top == room.top);
+        BOOST_TEST(other.right == room.right);
+        BOOST_TEST(other.bottom == room.bottom);
     }
 }
 

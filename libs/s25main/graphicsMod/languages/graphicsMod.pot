@@ -530,7 +530,7 @@ msgid "Settlement chronicle size"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Main menu chronicle: 0 beside the buttons, 1 whole screen behind them, 2 whole screen, the camera zooms out with the growing border"
+msgid "Main menu chronicle beside the buttons: 0 the whole settlement fits, 1 the HQ stays in place, 2 the camera zooms out with the growing border"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
