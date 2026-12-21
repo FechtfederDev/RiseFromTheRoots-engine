@@ -39,22 +39,38 @@ namespace {
     using uiPainter::Segment;
 
     // Course of a cycle in seconds
-    constexpr float TEMPLE_DELAY = 0.15f;
-    constexpr float TEMPLE_TRACE = 2.4f;
-    constexpr float TEMPLE_HOLD = 2.f;
-    constexpr float TEMPLE_FADE = 1.f;
     constexpr float CHRONICLE_FADE_IN = 0.5f;
     constexpr float CHRONICLE_DURATION = 60.f;
     constexpr float CHRONICLE_HOLD = 4.f;
     constexpr float CHRONICLE_FADE = 2.5f;
 
-    /// Room of the temple and the chronicle in parts of the desktop: right of the buttons at the left edge, which end
+    /// Room of the chronicle in parts of the desktop: right of the buttons at the left edge, which end
     /// at 240 of 800 (220 wide), from below the frame at the top to above the frieze of the status line; the title
     /// stays left of it
     constexpr float ROOM_LEFT = 0.34f;
     constexpr float ROOM_RIGHT = 0.975f;
     constexpr float ROOM_TOP = 0.05f;
     constexpr float ROOM_BOTTOM = 0.92f;
+    /// Room of the full screen layouts: the whole desktop below the title and above the frieze of the status line
+    constexpr float FULL_LEFT = 0.02f;
+    constexpr float FULL_RIGHT = 0.98f;
+    constexpr float FULL_TOP = 0.15f;
+    constexpr float FULL_BOTTOM = 0.93f;
+    /// In the full screen layouts the HQ, where the chronicle starts, stays at this part of the width of the room
+    /// (about two thirds of the desktop). The drawing may run past the right edge by this factor of the room that is
+    /// left
+    constexpr float HQ_ROOM_X = 0.68f;
+    constexpr float RIGHT_CLIP = 1.5f;
+    /// Behind the column of buttons the drawing is dimmed (parts of the desktop width): fully up to the first, back to
+    /// full strength at the second
+    constexpr float DIM_UNTIL = 0.30f;
+    constexpr float DIM_BACK = 0.42f;
+    constexpr float DIM_STRENGTH = 0.3f;
+    /// The growing zoom looks ahead this part of the course of the chronicle and starts at most this many times
+    /// larger than the final fit
+    constexpr float ZOOM_LOOKAHEAD = 0.12f;
+    constexpr float ZOOM_START_MAX = 3.f;
+    constexpr unsigned ZOOM_SAMPLES = 24;
     /// Free nodes around the largest extent of the border
     constexpr float MARGIN_NODES = 2.f;
 
@@ -146,29 +162,127 @@ namespace {
         }
     };
 
-    Fit getFit(const Chronicle& c, const RectF& room)
+    /// Extent in pixels of the world of the borders sampled up to a game frame (the HQ if there is none yet)
+    RectF getExtent(const Chronicle& c, float gf)
     {
         RectF world(1e9f, 1e9f, -1e9f, -1e9f);
         for(const chronicle::Sample& s : c.borders)
+        {
+            if(static_cast<float>(s.gf) > gf)
+                break;
             for(const MapPoint pt : s.points)
             {
                 const PointF p = chronicle::getWorldPos(pt);
                 world = RectF(std::min(world.left, p.x), std::min(world.top, p.y), std::max(world.right, p.x),
                               std::max(world.bottom, p.y));
             }
+        }
         if(world.left > world.right)
         {
             const PointF hq = chronicle::getWorldPos(c.hq);
             world = RectF(hq.x, hq.y, hq.x, hq.y);
         }
-        world = RectF(world.left - (MARGIN_NODES * TR_W), world.top - (MARGIN_NODES * TR_H * 2.f),
-                      world.right + (MARGIN_NODES * TR_W), world.bottom + (MARGIN_NODES * TR_H));
+        return RectF(world.left - (MARGIN_NODES * TR_W), world.top - (MARGIN_NODES * TR_H * 2.f),
+                     world.right + (MARGIN_NODES * TR_W), world.bottom + (MARGIN_NODES * TR_H));
+    }
+
+    Fit makeFit(const RectF& world, const RectF& room)
+    {
         Fit fit;
         fit.world = world;
         fit.size = std::min(room.getWidth() / world.getWidth(), room.getHeight() / world.getHeight());
         fit.left = (room.left + room.right - (world.getWidth() * fit.size)) / 2.f;
         fit.top = (room.top + room.bottom - (world.getHeight() * fit.size)) / 2.f;
         return fit;
+    }
+
+    /// 0 the room beside the buttons, 1 the full screen, 2 the full screen with the camera following the growth
+    int getLayout()
+    {
+        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_full");
+        return entry ? reg::value(reg::keyOf(*entry)) : 0;
+    }
+
+    /// The layouts 1 and 2 put the HQ at a fixed place: horizontally at HQ_ROOM_X of the room, vertically where the
+    /// whole chronicle centred in the room has it
+    PointF getAnchor(const Chronicle& c, const RectF& room)
+    {
+        const Fit centred = makeFit(getExtent(c, static_cast<float>(c.endGf)), room);
+        return PointF(room.left + (room.getWidth() * HQ_ROOM_X), centred(chronicle::getWorldPos(c.hq)).y);
+    }
+
+    /// Fits the world into the room with the HQ at the anchor; the right edge may be cut off
+    Fit makeAnchoredFit(const Chronicle& c, const RectF& world, const RectF& room)
+    {
+        const PointF hq = chronicle::getWorldPos(c.hq);
+        const PointF anchor = getAnchor(c, room);
+        const auto ratio = [](float avail, float need) { return need > 0.f ? avail / need : 1e9f; };
+        Fit fit;
+        fit.world = world;
+        fit.size =
+          std::min({ratio(anchor.x - room.left, hq.x - world.left),
+                    ratio(room.right - anchor.x, world.right - hq.x) * RIGHT_CLIP,
+                    ratio(anchor.y - room.top, hq.y - world.top), ratio(room.bottom - anchor.y, world.bottom - hq.y)});
+        fit.left = anchor.x - ((hq.x - world.left) * fit.size);
+        fit.top = anchor.y - ((hq.y - world.top) * fit.size);
+        return fit;
+    }
+
+    Fit makeLayoutFit(const Chronicle& c, const RectF& world, const RectF& room)
+    {
+        return getLayout() != 0 ? makeAnchoredFit(c, world, room) : makeFit(world, room);
+    }
+
+    /// The whole chronicle fits
+    Fit getFit(const Chronicle& c, const RectF& room)
+    {
+        return makeLayoutFit(c, getExtent(c, static_cast<float>(c.endGf)), room);
+    }
+
+    /// The camera follows the growing border: the extent is averaged over the next stretch of the course, so the scale
+    /// only ever shrinks, changes smoothly and the drawing still fits (the average of later, larger extents is larger
+    /// than the extent now)
+    Fit getGrowingFit(const Chronicle& c, float gf, const RectF& room)
+    {
+        const float end = static_cast<float>(c.endGf);
+        const float look = ZOOM_LOOKAHEAD * end;
+        const Fit last = getFit(c, room);
+        RectF sum(0.f, 0.f, 0.f, 0.f);
+        for(unsigned i = 0; i < ZOOM_SAMPLES; ++i)
+        {
+            const float t = std::min(end, gf + (look * static_cast<float>(i) / static_cast<float>(ZOOM_SAMPLES - 1)));
+            const RectF e = getExtent(c, t);
+            sum = RectF(sum.left + e.left, sum.top + e.top, sum.right + e.right, sum.bottom + e.bottom);
+        }
+        const float n = static_cast<float>(ZOOM_SAMPLES);
+        const RectF world(sum.left / n, sum.top / n, sum.right / n, sum.bottom / n);
+        Fit fit = makeLayoutFit(c, world, room);
+        // Not further in than a limit, around the same centre (the HQ in the full screen layouts)
+        const float maxSize = last.size * ZOOM_START_MAX;
+        if(fit.size > maxSize)
+        {
+            if(getLayout() != 0)
+            {
+                const PointF hq = chronicle::getWorldPos(c.hq);
+                const PointF anchor = getAnchor(c, room);
+                fit.size = maxSize;
+                fit.left = anchor.x - ((hq.x - world.left) * fit.size);
+                fit.top = anchor.y - ((hq.y - world.top) * fit.size);
+            } else
+            {
+                fit.size = maxSize;
+                fit.left = (room.left + room.right - (world.getWidth() * fit.size)) / 2.f;
+                fit.top = (room.top + room.bottom - (world.getHeight() * fit.size)) / 2.f;
+            }
+        }
+        return fit;
+    }
+
+    /// Index of the chronicle shown in still and reproducible frames
+    unsigned getScene()
+    {
+        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_nr");
+        return entry ? static_cast<unsigned>(reg::value(reg::keyOf(*entry))) : 0u;
     }
 
     /// Part of a polyline from its start, as long as the part of its length
@@ -238,12 +352,12 @@ namespace {
     }
 
     std::vector<Segment> makeSegments(const Chronicle& c, const Outlines& outlines, float gf, const RectF& room,
-                                      float alpha, float scale)
+                                      float alpha, float scale, bool isGrowing = false)
     {
         std::vector<Segment> out;
         if(alpha <= 0.f)
             return out;
-        const Fit fit = getFit(c, room);
+        const Fit fit = isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
         const float pixel = std::max(1.f, std::round(tok::LINE_WIDTH * scale)) / scale;
         const float course = std::max(1.f, static_cast<float>(c.endGf));
         // Part of the course since a game frame (0 before it)
@@ -324,21 +438,13 @@ namespace {
 
 float getCycleSeconds()
 {
-    return TEMPLE_DELAY + TEMPLE_TRACE + TEMPLE_HOLD + TEMPLE_FADE + CHRONICLE_DURATION + CHRONICLE_HOLD
-           + CHRONICLE_FADE;
+    return CHRONICLE_DURATION + CHRONICLE_HOLD + CHRONICLE_FADE;
 }
 
 Phase getPhase(float seconds)
 {
     Phase p;
-    float t = std::fmod(std::max(0.f, seconds), getCycleSeconds());
-    if(t < TEMPLE_DELAY + TEMPLE_TRACE + TEMPLE_HOLD + TEMPLE_FADE)
-    {
-        p.templeProgress = math::smoothstep(0.f, 1.f, (t - TEMPLE_DELAY) / TEMPLE_TRACE);
-        p.templeAlpha = 1.f - clamp01((t - TEMPLE_DELAY - TEMPLE_TRACE - TEMPLE_HOLD) / TEMPLE_FADE);
-        return p;
-    }
-    t -= TEMPLE_DELAY + TEMPLE_TRACE + TEMPLE_HOLD + TEMPLE_FADE;
+    const float t = std::fmod(std::max(0.f, seconds), getCycleSeconds());
     p.chronicleProgress = clamp01(t / CHRONICLE_DURATION);
     p.chronicleAlpha =
       clamp01(t / CHRONICLE_FADE_IN) * (1.f - clamp01((t - CHRONICLE_DURATION - CHRONICLE_HOLD) / CHRONICLE_FADE));
@@ -362,13 +468,21 @@ int getButtonColumnLeft(int originalLeft)
 
 RectF getRoom(const RectF& desktop)
 {
-    return RectF(desktop.left + (desktop.getWidth() * ROOM_LEFT), desktop.top + (desktop.getHeight() * ROOM_TOP),
-                 desktop.left + (desktop.getWidth() * ROOM_RIGHT), desktop.top + (desktop.getHeight() * ROOM_BOTTOM));
+    const bool isFull = getLayout() != 0;
+    const float left = isFull ? FULL_LEFT : ROOM_LEFT, right = isFull ? FULL_RIGHT : ROOM_RIGHT;
+    const float top = isFull ? FULL_TOP : ROOM_TOP, bottom = isFull ? FULL_BOTTOM : ROOM_BOTTOM;
+    return RectF(desktop.left + (desktop.getWidth() * left), desktop.top + (desktop.getHeight() * top),
+                 desktop.left + (desktop.getWidth() * right), desktop.top + (desktop.getHeight() * bottom));
 }
 
 std::vector<Segment> getSegments(const Chronicle& chronicle, float gf, const RectF& room, float alpha, float scale)
 {
     return makeSegments(chronicle, Outlines{}, gf, room, alpha, scale);
+}
+
+float getZoom(const chronicle::Chronicle& chronicle, float gf, const RectF& room, bool isGrowing)
+{
+    return (isGrowing ? getGrowingFit(chronicle, gf, room) : getFit(chronicle, room)).size;
 }
 
 bool draw(const RectF& desktop, float alpha)
@@ -390,7 +504,7 @@ bool draw(const RectF& desktop, float alpha)
         if(!s.start)
             s.start = now;
         seconds = std::chrono::duration<float>(now - *s.start).count();
-        // A new chronicle for each cycle
+        // The next chronicle for each cycle
         const auto cycle = static_cast<unsigned>(seconds / getCycleSeconds());
         if(cycle != s.cycle)
         {
@@ -398,16 +512,31 @@ bool draw(const RectF& desktop, float alpha)
             s.current = (s.current + 1) % s.chronicles.size();
         }
     }
+    // A fixed chronicle for still and reproducible frames
+    if(still > 0 || devConfig::isReproducible())
+        s.current = getScene() % static_cast<unsigned>(s.chronicles.size());
 
     const Phase phase = getPhase(seconds);
-    const RectF room = getRoom(desktop);
-    if(phase.templeAlpha > 0.f)
-        uiMenus::drawPlan(room, phase.templeProgress, phase.templeAlpha * alpha);
     if(phase.chronicleAlpha > 0.f)
     {
         const Chronicle& c = s.chronicles[s.current];
-        uiPainter::lines(makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
-                                      room, phase.chronicleAlpha * alpha, uiPainter::getScale()));
+        const int layout = getLayout();
+        std::vector<Segment> segments =
+          makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
+                       getRoom(desktop), phase.chronicleAlpha * alpha, uiPainter::getScale(), layout == 2);
+        if(layout != 0)
+        {
+            // Dimmed behind the column of buttons, whose own background carries the text
+            const float from = desktop.left + (desktop.getWidth() * DIM_UNTIL);
+            const float to = desktop.left + (desktop.getWidth() * DIM_BACK);
+            for(Segment& seg : segments)
+            {
+                const float x = (seg.a.x + seg.b.x) / 2.f;
+                const float f = DIM_STRENGTH + ((1.f - DIM_STRENGTH) * math::smoothstep(from, to, x));
+                seg.color.a = static_cast<uint8_t>(std::lround(static_cast<float>(seg.color.a) * f));
+            }
+        }
+        uiPainter::lines(segments);
     }
     return true;
 }

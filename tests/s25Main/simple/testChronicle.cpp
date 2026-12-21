@@ -152,16 +152,12 @@ BOOST_AUTO_TEST_CASE(OutlineOfAHouse)
     BOOST_TEST(chr::traceOutline(chr::Mask{}, 1.5f).empty());
 }
 
-BOOST_AUTO_TEST_CASE(CycleShowsTheTempleThenTheChronicle)
+BOOST_AUTO_TEST_CASE(CycleShowsTheChronicleAlone)
 {
     const menu::Phase start = menu::getPhase(0.f);
-    BOOST_TEST(start.templeProgress == 0.f);
+    BOOST_TEST(start.chronicleProgress == 0.f);
     BOOST_TEST(start.chronicleAlpha == 0.f);
-    const menu::Phase traced = menu::getPhase(3.f);
-    BOOST_TEST(traced.templeProgress == 1.f);
-    BOOST_TEST(traced.templeAlpha == 1.f);
-    const menu::Phase middle = menu::getPhase(36.f);
-    BOOST_TEST(middle.templeAlpha == 0.f);
+    const menu::Phase middle = menu::getPhase(30.f);
     BOOST_TEST(middle.chronicleProgress > 0.4f);
     BOOST_TEST(middle.chronicleProgress < 0.6f);
     BOOST_TEST(middle.chronicleAlpha == 1.f);
@@ -169,7 +165,7 @@ BOOST_AUTO_TEST_CASE(CycleShowsTheTempleThenTheChronicle)
     BOOST_TEST(end.chronicleProgress == 1.f);
     BOOST_TEST(end.chronicleAlpha < 0.05f);
     // and again
-    BOOST_TEST(menu::getPhase(menu::getCycleSeconds()).templeProgress == 0.f);
+    BOOST_TEST(menu::getPhase(menu::getCycleSeconds()).chronicleProgress == 0.f);
 }
 
 BOOST_AUTO_TEST_CASE(SegmentsGrowAndStayInTheRoom)
@@ -183,11 +179,33 @@ BOOST_AUTO_TEST_CASE(SegmentsGrowAndStayInTheRoom)
     for(const auto& s : later)
     {
         BOOST_TEST(s.a.x >= room.left - 1.f);
-        BOOST_TEST(s.a.x <= room.right + 1.f);
+        // The full screen layouts may cut off the right edge, the HQ stays at two thirds of the room
+        BOOST_TEST(s.a.x <= room.right + 150.f);
         BOOST_TEST(s.b.y >= room.top - 20.f);
         BOOST_TEST(s.b.y <= room.bottom + 1.f);
     }
     BOOST_TEST(menu::getSegments(c, 60.f, room, 0.f, 1.f).empty());
+}
+
+BOOST_AUTO_TEST_CASE(HqStaysAtTwoThirdsWhileTheCameraZoomsOut)
+{
+    const chr::Chronicle c = parseSmall();
+    const graphicsMod::uiPainter::RectF room(100.f, 50.f, 400.f, 250.f);
+    const float x = room.left + (0.68f * room.getWidth());
+    for(const float gf : {10.f, 60.f})
+    {
+        const auto segments = menu::getSegments(c, gf, room, 1.f, 1.f);
+        BOOST_TEST_REQUIRE(!segments.empty());
+        // Something drawn at the HQ lies on both sides of the line
+        bool isLeft = false, isRight = false;
+        for(const auto& s : segments)
+        {
+            isLeft = isLeft || s.a.x < x;
+            isRight = isRight || s.a.x > x;
+        }
+        BOOST_TEST(isLeft);
+        BOOST_TEST(isRight);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

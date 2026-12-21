@@ -36,6 +36,13 @@ struct ChronicleFixture : uiHelper::Fixture
             BOOST_TEST_REQUIRE(entry);
             reg::set(reg::keyOf(*entry), isChosen ? 1 : entry->defaultValue);
         }
+        setLayout(1);
+    }
+    static void setLayout(int layout)
+    {
+        const reg::Entry* entry = reg::find("ui_menu_chronicle_full");
+        BOOST_TEST_REQUIRE(entry);
+        reg::set(reg::keyOf(*entry), layout);
     }
 };
 
@@ -65,6 +72,7 @@ BOOST_AUTO_TEST_CASE(ButtonsMoveToTheLeftEdgeBesideTheChronicle)
     dskMainMenu desktop;
     const std::vector<DrawPoint> original = getButtonPositions(desktop);
     choose(true);
+    setLayout(0);
     BOOST_TEST_REQUIRE(menu::isShown());
     desktop.msgPaintBefore();
 
@@ -90,6 +98,8 @@ BOOST_AUTO_TEST_CASE(ButtonsMoveToTheLeftEdgeBesideTheChronicle)
 BOOST_AUTO_TEST_CASE(RoomOfTheChronicleIsLargerAndOnTheDesktop)
 {
     // A screen of 4K at 250 %, of 1080p and of the Steam Deck
+    choose(true);
+    setLayout(0);
     for(const RectF desktop :
         {RectF(0.f, 0.f, 1536.f, 864.f), RectF(0.f, 0.f, 1920.f, 1080.f), RectF(0.f, 0.f, 1280.f, 800.f)})
     {
@@ -103,6 +113,54 @@ BOOST_AUTO_TEST_CASE(RoomOfTheChronicleIsLargerAndOnTheDesktop)
         BOOST_TEST(room.getWidth() > 1.25f * plan.getWidth());
         BOOST_TEST(room.getHeight() > 1.25f * plan.getHeight());
     }
+}
+
+BOOST_AUTO_TEST_CASE(FullScreenRoomLeavesTheTitleAndTheFrieze)
+{
+    choose(true);
+    for(const int layout : {1, 2})
+    {
+        setLayout(layout);
+        const RectF desktop(0.f, 0.f, 1280.f, 800.f);
+        const RectF room = menu::getRoom(desktop);
+        BOOST_TEST(room.getWidth() > 0.9f * desktop.getWidth());
+        BOOST_TEST(room.top > 0.1f * desktop.getHeight());
+        BOOST_TEST(room.bottom < desktop.bottom);
+        BOOST_TEST(room.left >= desktop.left);
+        BOOST_TEST(room.right <= desktop.right);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(GrowingZoomOnlyZoomsOutAndSmoothly)
+{
+    // A border growing in three steps, the HQ near its first extent
+    graphicsMod::chronicle::Chronicle c;
+    c.endGf = 10000;
+    c.hq = MapPoint(50, 50);
+    for(unsigned i = 0; i < 6; ++i)
+    {
+        graphicsMod::chronicle::Sample sample;
+        sample.gf = i * 2000;
+        const unsigned r = 5 + (i * 5);
+        for(unsigned d = 0; d <= r; ++d)
+        {
+            sample.points.push_back(MapPoint(50 - r + d, 50 - d));
+            sample.points.push_back(MapPoint(50 + r - d, 50 + d));
+        }
+        c.borders.push_back(sample);
+    }
+    const RectF room(0.f, 0.f, 1000.f, 600.f);
+    float previous = menu::getZoom(c, 0.f, room, true);
+    const float last = menu::getZoom(c, 10000.f, room, false);
+    BOOST_TEST(previous > last);
+    for(unsigned gf = 10; gf <= 10000; gf += 10)
+    {
+        const float zoom = menu::getZoom(c, static_cast<float>(gf), room, true);
+        BOOST_TEST(zoom <= previous + 1e-6f);
+        BOOST_TEST(previous - zoom < 0.04f * previous);
+        previous = zoom;
+    }
+    BOOST_TEST(previous == last, boost::test_tools::tolerance(1e-4f));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

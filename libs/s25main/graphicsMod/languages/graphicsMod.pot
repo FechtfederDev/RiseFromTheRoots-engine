@@ -490,7 +490,7 @@ msgid "Settlement chronicle"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Main menu: a recorded settlement grows after the temple (0 off, 1 on)"
+msgid "Main menu: recorded settlements grow one after the other (0 off, 1 on)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

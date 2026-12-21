@@ -6,6 +6,7 @@ intervals. The files are written from a replay by the capture mode (`--control`,
 graphics.
 
 - `romans.chronicle`: Romans on the map Hochebene (`MAPS/NEW/Hochebene.swd`, GPL-3.0-or-later), 20 minutes.
+- `vikings.chronicle`: Vikings on the map Starmie (`MAPS/NEW/sfstar.swd`, same licence), 13 minutes.
 
 Format, one record per line, coordinates are map nodes, times are game frames:
 
