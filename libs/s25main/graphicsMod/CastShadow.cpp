@@ -499,6 +499,11 @@ float getBlendCast(const float share)
     return std::min(2.f * share, 1.f);
 }
 
+float getBlendLength(const float length, const float share)
+{
+    return length * getBlendCast(share);
+}
+
 float getRockLength()
 {
     constexpr float percent = 100.f;

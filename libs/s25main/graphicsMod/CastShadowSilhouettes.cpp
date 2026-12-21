@@ -137,7 +137,7 @@ namespace {
             const float yOut = q.flat || y >= q.footY ? y : q.footY - shearY * h;
             const float dx = q.flat ? 0.f : shearX * h;
             const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * farShare / COLOR_SCALE);
-            const GLubyte a = lengthByte(h * p.length * q.lengthScale);
+            const GLubyte a = lengthByte(getBlendLength(h * p.length * q.lengthScale, q.share));
             const GLubyte b = q.rock ? ROCK_EDGE_MARK : 0;
             // left, right
             corners[row == 0 ? 0 : 1] = Vertex{left + dx, yOut, u0, texV, r, g, b, a};

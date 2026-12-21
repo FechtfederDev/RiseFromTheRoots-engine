@@ -238,6 +238,12 @@ private:
 /// and it has no jump; the frame below casts the whole
 float getBlendCast(float share);
 
+/// Length of the shadow a frame of a blend (BlendScope) casts onto the objects (cast_shadow_receive) at its share of
+/// the blend: getBlendCast of its length, as its darkness. The height buffer keeps the highest caster, it does not
+/// blend: at full length the frame leaving and the one coming in would rise at once where the frames change, and the
+/// shadow on a wall next to a swaying tree would jump with each frame of the sway.
+float getBlendLength(float length, float share);
+
 /// Setting "cast_shadow_rock_length": length of the shadow of a rock relative to that of other objects, in percent
 /// (never shorter). The sheared silhouette of a low, wide rock lies mostly behind it, a longer one reaches the ground
 /// to its right as the shadow of a tree does.

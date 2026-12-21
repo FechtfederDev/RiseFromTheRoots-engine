@@ -478,6 +478,31 @@ BOOST_FIXTURE_TEST_CASE(FramesOfABlendCastWithoutAJump, ShadowsFixture)
     shadows.endObjects();
 }
 
+BOOST_AUTO_TEST_CASE(FramesOfABlendRiseOverTheObjectsWithoutAJump)
+{
+    // A leaf of a tree casting 60 world pixels long onto a wall whose own sun ray lands there with 30
+    constexpr float lengthPerHeight = 1.5f, margin = 4.f, ramp = 16.f, height = 20.f, leaf = 60.f;
+    const auto onTheWall = [&](float share) {
+        return cs::getReceivedShare(cs::getBlendLength(leaf, share), height, lengthPerHeight, margin, ramp);
+    };
+    // The frame below casts its whole length, the wall lies in its shadow
+    BOOST_TEST(cs::getBlendLength(leaf, 1.f) == leaf);
+    BOOST_TEST(onTheWall(1.f) == 1.f);
+    // Where the frames change, the frame leaving and the one coming in rise over nothing: no jump on the wall
+    BOOST_TEST(cs::getBlendLength(leaf, 0.f) == 0.f);
+    BOOST_TEST(onTheWall(0.f) == 0.f);
+    BOOST_TEST(onTheWall(0.01f) == 0.f);
+    // Where the frames swap, both cast their whole length: the same before and after the swap
+    BOOST_TEST(onTheWall(0.5f) == 1.f);
+    float last = 0.f;
+    for(const float share : {0.2f, 0.3f, 0.4f, 0.5f})
+    {
+        const float now = onTheWall(share);
+        BOOST_TEST(now >= last);
+        last = now;
+    }
+}
+
 BOOST_AUTO_TEST_CASE(LowerEdgesOfABodyWithoutItsGround)
 {
     // A wall (columns 0-1, rows 0-5) behind a yard (columns 0-3, rows 6-7), the origin in row 8 below the yard
