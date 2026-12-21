@@ -30,6 +30,7 @@
 #include "desktops/dskSelectMap.h"
 #include "desktops/dskSinglePlayer.h"
 #include "graphicsMod/ui/UiLoadPage.h"
+#include "graphicsMod/ui/UiLobbyChoices.h"
 #include "graphicsMod/ui/UiLobbyPage.h"
 #include "graphicsMod/ui/UiLookPicker.h"
 #include "helpers/EnumRange.h"
@@ -136,32 +137,7 @@ Nation nextNation(const Nation value)
 
 constexpr helpers::EnumArray<const char*, Team> TEAM_NAMES = {"-", "?", "1", "2", "3", "4", "1-2", "1-3", "1-4"};
 
-constexpr helpers::EnumArray<graphicsMod::uiMenuTree::Symbol, Nation> NATION_SYMBOLS = {
-  graphicsMod::uiMenuTree::Symbol::Africans, graphicsMod::uiMenuTree::Symbol::Japanese,
-  graphicsMod::uiMenuTree::Symbol::Romans, graphicsMod::uiMenuTree::Symbol::Vikings,
-  graphicsMod::uiMenuTree::Symbol::Babylonians};
-
-/// Short name of a player below a choice he has: AIs by their number, as their full names are long
-std::string getOwnerName(const JoinPlayerInfo& player, const unsigned playerId)
-{
-    return player.ps == PlayerState::AI ? helpers::format("%s %u", _("AI"), playerId) : player.name;
-}
-
-/// States the host can give a slot, in the order of togglePlayerState
-std::vector<std::pair<PlayerState, AI::Info>> getPlayerStates(const bool isSinglePlayer, const bool isSavegame)
-{
-    std::vector<std::pair<PlayerState, AI::Info>> states;
-    // Free slots of single player games get an AI anyway
-    if(!isSinglePlayer)
-        states.emplace_back(PlayerState::Free, AI::Info());
-    for(const auto level : {AI::Level::Easy, AI::Level::Medium, AI::Level::Hard})
-        states.emplace_back(PlayerState::AI, AI::Info(AI::Type::Default, level));
-    states.emplace_back(PlayerState::AI, AI::Info(AI::Type::Dummy));
-    // The server does not lock slots of saved games, it makes them a computer player again
-    if(!isSavegame)
-        states.emplace_back(PlayerState::Locked, AI::Info());
-    return states;
-}
+namespace offers = graphicsMod::uiLobbyChoices;
 } // namespace
 
 dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gameLobby, unsigned playerId,
@@ -1298,14 +1274,16 @@ void dskGameLobby::AddModPage()
     controls.cellIds[Column::PastPlayer] = ID_cbMove;
     controls.firstSwapId = ID_btSwap;
     controls.isOwnRow = [this](const unsigned row) { return row == localPlayerId_; };
-    controls.getNationSymbol = [this](const unsigned row) { return NATION_SYMBOLS[gameLobby_->getPlayer(row).nation]; };
+    controls.getNationSymbol = [this](const unsigned row) {
+        return offers::getNationSymbol(gameLobby_->getPlayer(row).nation);
+    };
     controls.getPlayerColor = [this](const unsigned row) {
         const JoinPlayerInfo& player = gameLobby_->getPlayer(row);
         return player.isUsed() ? std::optional<unsigned>(player.color) : std::nullopt;
     };
     for(const Nation nation : NATION_ORDER)
         controls.nationNames.push_back(_(NationNames[nation]));
-    for(const auto& [ps, aiInfo] : getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame()))
+    for(const auto& [ps, aiInfo] : offers::getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame()))
     {
         if(ps == PlayerState::AI)
             controls.nameSamples.push_back(JoinPlayerInfo::makeAIName(aiInfo, gameLobby_->getNumPlayers() - 1u));
@@ -1368,7 +1346,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
             source = [this, playerId]() {
                 const JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
                 picker::Choices choices{picker::Kind::List, _("Player"), {}, {}, std::nullopt, {}};
-                const auto states = getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame());
+                const auto states = offers::getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame());
                 for(unsigned i = 0; i < states.size(); ++i)
                 {
                     const auto& [ps, aiInfo] = states[i];
@@ -1383,7 +1361,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
                 return choices;
             };
             choose = [this, playerId](const unsigned index) {
-                const auto states = getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame());
+                const auto states = offers::getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame());
                 if(gameLobby_->isHost() && index < states.size())
                     lobbyController->setPlayerState(playerId, states[index].first, states[index].second);
             };
@@ -1395,7 +1373,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
                 {
                     const Nation nation = NATION_ORDER[i];
                     choices.entries.push_back(
-                      picker::Entry{_(NationNames[nation]), nullptr, 0, NATION_SYMBOLS[nation]});
+                      picker::Entry{_(NationNames[nation]), nullptr, 0, offers::getNationSymbol(nation)});
                     if(gameLobby_->getPlayer(playerId).nation == nation)
                         choices.current = i;
                 }
@@ -1420,7 +1398,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
                     const JoinPlayerInfo& other = gameLobby_->getPlayer(p);
                     picker::Entry& entry = choices.entries[other.portraitIndex];
                     if(p != playerId && other.isUsed() && entry.owner.empty())
-                        entry.owner = getOwnerName(other, p);
+                        entry.owner = offers::getOwnerName(other, p);
                 }
                 return choices;
             };
@@ -1444,7 +1422,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
                     const int idx = JoinPlayerInfo::getColorIdx(other.color);
                     if(p == playerId || !other.isUsed() || idx < 0)
                         continue;
-                    choices.entries[idx].owner = getOwnerName(other, p);
+                    choices.entries[idx].owner = offers::getOwnerName(other, p);
                     choices.entries[idx].isTaken = true;
                 }
                 return choices;

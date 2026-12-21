@@ -16,6 +16,7 @@
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/ui/UiLobbyChoices.h"
 #include "graphicsMod/ui/UiLobbyPage.h"
 #include "graphicsMod/ui/UiLookPicker.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -27,10 +28,13 @@
 #include <boost/test/unit_test.hpp>
 #include <map>
 #include <memory>
+#include <set>
+#include <utility>
 #include <vector>
 
 namespace reg = graphicsMod::reg;
 namespace lobbyPage = graphicsMod::uiLobbyPage;
+namespace offers = graphicsMod::uiLobbyChoices;
 namespace picker = graphicsMod::uiLookPicker;
 using graphicsMod::uiPainter::RectF;
 using Column = lobbyPage::Column;
@@ -584,6 +588,44 @@ BOOST_AUTO_TEST_CASE(SavedGamesOfferNoClosedSlotBecausetheServerWouldMakeItAComp
             hasClosed |= entry.text == "Closed";
         BOOST_TEST(hasClosed == !isSavegame);
     }
+}
+
+// The states in the order of the button, without the ones the server would change again
+BOOST_AUTO_TEST_CASE(TheListOfAPlayerOffersTheStatesOfHisButton)
+{
+    for(const bool isSinglePlayer : {false, true})
+    {
+        for(const bool isSavegame : {false, true})
+        {
+            std::vector<std::pair<PlayerState, AI::Info>> expected = {
+              {PlayerState::AI, AI::Info(AI::Type::Default, AI::Level::Easy)},
+              {PlayerState::AI, AI::Info(AI::Type::Default, AI::Level::Medium)},
+              {PlayerState::AI, AI::Info(AI::Type::Default, AI::Level::Hard)},
+              {PlayerState::AI, AI::Info(AI::Type::Dummy)}};
+            if(!isSinglePlayer)
+                expected.insert(expected.begin(), {PlayerState::Free, AI::Info()});
+            if(!isSavegame)
+                expected.emplace_back(PlayerState::Locked, AI::Info());
+            BOOST_TEST((offers::getPlayerStates(isSinglePlayer, isSavegame) == expected));
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(ComputersAreNamedByTheirNumberAndEachNationHasItsSymbol)
+{
+    JoinPlayerInfo player;
+    player.name = "A long name";
+    player.ps = PlayerState::Occupied;
+    BOOST_TEST(offers::getOwnerName(player, 3) == "A long name");
+    player.ps = PlayerState::AI;
+    BOOST_TEST(offers::getOwnerName(player, 3) != "A long name");
+    BOOST_TEST(offers::getOwnerName(player, 3).back() == '3');
+
+    BOOST_TEST((offers::getNationSymbol(Nation::Romans) == graphicsMod::uiMenuTree::Symbol::Romans));
+    std::set<graphicsMod::uiMenuTree::Symbol> symbols;
+    for(const auto nation : helpers::enumRange<Nation>())
+        symbols.insert(offers::getNationSymbol(nation));
+    BOOST_TEST(symbols.size() == helpers::NumEnumValues_v<Nation>);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
