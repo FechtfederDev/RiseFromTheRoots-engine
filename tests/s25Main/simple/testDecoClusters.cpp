@@ -40,11 +40,11 @@ BOOST_AUTO_TEST_CASE(ParamsComeFromTheSettings)
 {
     BOOST_TEST(dc::isEnabled());
     const dc::Params p = dc::getParams();
-    BOOST_TEST(p.amount == 0.5f);
-    BOOST_TEST(p.single == 0.15f);
-    BOOST_TEST(p.radiusNodes == 3.f);
-    BOOST_TEST(p.spacingNodes == 6.f);
-    reg::set(reg::Key::deco_clusters_radius_nodes, 2);
+    BOOST_TEST(p.amount == 0.4f);
+    BOOST_TEST(p.single == 0.13f);
+    BOOST_TEST(p.radiusNodes == 2.f);
+    BOOST_TEST(p.spacingNodes == 5.f);
+    reg::set(reg::Key::deco_clusters_radius_nodes, 3);
     BOOST_TEST((dc::getParams() != p));
     reg::set(reg::Key::deco_clusters, 0);
     BOOST_TEST(!dc::isEnabled());

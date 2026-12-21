@@ -93,7 +93,7 @@ GM_SWITCH(mountain_colour_contrast_percent, Terrain, false, true, -50, 50, 0, -9
 GM_SWITCH(mountain_colour_wasteland_hue_deg, Terrain, false, true, -30, 30, 0, 13, 13, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Wasteland: hue"), "mountain_look",
           gettext_noop("Colour of the mountains in the wasteland: hue turned in degrees"))
-GM_SWITCH(mountain_colour_wasteland_saturation_percent, Terrain, false, true, -100, 50, 0, -10, -10, Switch, Accepted,
+GM_SWITCH(mountain_colour_wasteland_saturation_percent, Terrain, false, true, -100, 50, 0, -11, -11, Switch, Accepted,
           "2026-12-13", gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Wasteland: saturation"),
           "mountain_look", gettext_noop("Colour of the mountains in the wasteland: saturation change in percent"))
 GM_SWITCH(mountain_colour_wasteland_brightness_percent, Terrain, false, true, -30, 30, 0, 17, 17, Switch, Accepted,
@@ -196,16 +196,16 @@ GM_SLIDER(deco_clusters_single_percent, deco_clusters, gettext_noop("Standing al
 GM_SLIDER(deco_clusters_radius_nodes, deco_clusters, gettext_noop("Radius of a group (nodes)"))
 GM_SLIDER(deco_clusters_spacing_nodes, deco_clusters, gettext_noop("Distance of the groups (nodes)"))
 GM_SLIDER(deco_clusters_keep_off, deco_clusters, gettext_noop("Free next to map decoration (0 off, 1 on)"))
-GM_SWITCH(deco_clusters_amount_percent, Deco, false, true, 5, 100, 0, 50, 50, Switch, Prototype, "2026-11-30",
+GM_SWITCH(deco_clusters_amount_percent, Deco, false, true, 5, 100, 0, 40, 40, Switch, Prototype, "2026-11-30",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
           gettext_noop("Plants in groups: amount in percent of the plants spread evenly"))
-GM_SWITCH(deco_clusters_single_percent, Deco, false, true, 0, 60, 0, 15, 15, Switch, Prototype, "2026-11-30",
+GM_SWITCH(deco_clusters_single_percent, Deco, false, true, 0, 60, 0, 13, 13, Switch, Prototype, "2026-11-30",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
           gettext_noop("Plants in groups: share of the amount standing alone between the groups, in percent"))
-GM_SWITCH(deco_clusters_radius_nodes, Deco, false, true, 1, 6, 0, 3, 3, Switch, Prototype, "2026-11-30",
+GM_SWITCH(deco_clusters_radius_nodes, Deco, false, true, 1, 6, 0, 2, 2, Switch, Prototype, "2026-11-30",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
           gettext_noop("Plants in groups: radius of a group in nodes"))
-GM_SWITCH(deco_clusters_spacing_nodes, Deco, false, true, 3, 30, 0, 6, 6, Switch, Prototype, "2026-11-30",
+GM_SWITCH(deco_clusters_spacing_nodes, Deco, false, true, 3, 30, 0, 5, 5, Switch, Prototype, "2026-11-30",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
           gettext_noop("Plants in groups: distance between the groups in nodes"))
 GM_SWITCH(deco_clusters_keep_off, Deco, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-30",

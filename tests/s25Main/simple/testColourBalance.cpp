@@ -68,8 +68,8 @@ BOOST_AUTO_TEST_CASE(GreenlandAndWastelandAreBalancedByDefault)
         graphicsMod::landscapeChoice::enterGame(l);
         BOOST_TEST(cb::isWanted() == (static_cast<cb::Landscape>(l) != cb::Landscape::Winter));
     }
-    BOOST_TEST(reg::entry(reg::Key::colour_balance_building_shadow_percent).defaultValue == 6);
-    BOOST_TEST(reg::entry(reg::Key::colour_balance_foliage_saturation_percent).defaultValue == -13);
+    BOOST_TEST(reg::entry(reg::Key::colour_balance_building_shadow_percent).defaultValue == 9);
+    BOOST_TEST(reg::entry(reg::Key::colour_balance_foliage_saturation_percent).defaultValue == -5);
     BOOST_TEST(reg::entry(reg::Key::colour_balance_ground_contrast_percent_wasteland).defaultValue == 9);
 }
 

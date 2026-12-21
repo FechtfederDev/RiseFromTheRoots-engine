@@ -61,7 +61,7 @@ GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Dia
 GM_SWITCH(sun_azimuth, Light, false, true, 0, 359, 0, 220, 220, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
           gettext_noop("Sun: where the light comes from in degrees (90 right, 180 front, 270 left, 215 original)"))
-GM_SWITCH(sun_elevation, Light, false, true, 15, 80, 0, 40, 40, Switch, Accepted, "2026-12-11",
+GM_SWITCH(sun_elevation, Light, false, true, 15, 80, 0, 47, 47, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
           gettext_noop("Sun: height above the horizon in degrees (lower: longer shadows, 52 original)"))
 GM_SWITCH(wall_light, Light, false, true, 0, 7, 0, 5, 5, Switch, Accepted, "2026-10-24",
@@ -93,7 +93,7 @@ GM_SWITCH(wall_light_percent, Light, false, true, 0, 100, 0, 35, 35, Switch, Acc
 GM_SWITCH(look_mood, Light, false, true, 0, 4, 0x1f, 1, 1, Stages, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("Colour world"), "",
           gettext_noop("Colour world (0 Europ., 1 autumnal, 2 orig., 3 autumn 1, 4 orig., green land closer to S2)"))
-GM_SWITCH(look_grass_match, Light, false, true, 0, 100, 0, 50, 50, Switch, Accepted, "2026-12-11",
+GM_SWITCH(look_grass_match, Light, false, true, 0, 100, 0, 66, 66, Switch, Accepted, "2026-12-11",
           gettext_noop("Top level"), "", gettext_noop("Grass colour of the colour world"), "look_mood",
           gettext_noop("Colour world 4: grass of the green land to S2 (0 as orig., 100 colours of S2, in percent)"))
 GM_SWITCH(smoke_render, Smoke, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
@@ -105,7 +105,7 @@ GM_SWITCH(fire_render, Smoke, false, true, 0, 4, 0, 2, 2, Switch, Accepted, "202
 GM_SWITCH(gbuffer, Diagnosis, false, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("G-buffer"), "",
           gettext_noop("G-buffer in the mask pass"))
-GM_SWITCH(colour_balance_building_shadow_percent, Light, false, true, 0, 80, 0, 6, 6, Switch, Accepted, "2026-12-11",
+GM_SWITCH(colour_balance_building_shadow_percent, Light, false, true, 0, 80, 0, 9, 9, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance buildings: lift the shadows"), "",
           gettext_noop("Colour balance: lift the dark tones of the class in percent "
@@ -114,7 +114,7 @@ GM_SWITCH(colour_balance_building_contrast_percent, Light, false, true, -30, 30,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance buildings: contrast"), "",
           gettext_noop("Colour balance: contrast of the class around its median in percent"))
-GM_SWITCH(colour_balance_building_saturation_percent, Light, false, true, -50, 30, 0, 18, 18, Switch, Accepted,
+GM_SWITCH(colour_balance_building_saturation_percent, Light, false, true, -50, 30, 0, -2, -2, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance buildings: saturation"), "",
@@ -122,16 +122,16 @@ GM_SWITCH(colour_balance_building_saturation_percent, Light, false, true, -50, 3
 GM_SWITCH(colour_balance_building_hue_degrees, Light, false, true, -30, 30, 0, -3, -3, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance buildings: hue"), "",
           gettext_noop("Colour balance: hue of the class turned in degrees"))
-GM_SWITCH(colour_balance_foliage_shadow_percent, Light, false, true, 0, 80, 0, 3, 3, Switch, Accepted, "2026-12-11",
+GM_SWITCH(colour_balance_foliage_shadow_percent, Light, false, true, 0, 80, 0, 34, 34, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance foliage: lift the shadows"), "",
           gettext_noop("Colour balance: lift the dark tones of the class in percent "
                        "(only below its median, the lights stay)"))
-GM_SWITCH(colour_balance_foliage_contrast_percent, Light, false, true, -30, 30, 0, 0, 0, Switch, Accepted,
+GM_SWITCH(colour_balance_foliage_contrast_percent, Light, false, true, -30, 30, 0, 2, 2, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance foliage: contrast"), "",
           gettext_noop("Colour balance: contrast of the class around its median in percent"))
-GM_SWITCH(colour_balance_foliage_saturation_percent, Light, false, true, -50, 30, 0, -13, -13, Switch, Accepted,
+GM_SWITCH(colour_balance_foliage_saturation_percent, Light, false, true, -50, 30, 0, -5, -5, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance foliage: saturation"), "",
           gettext_noop("Colour balance: colour strength of the class in percent"))
@@ -147,7 +147,7 @@ GM_SWITCH(colour_balance_ground_contrast_percent, Light, false, true, -30, 30, 0
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance ground: contrast"), "",
           gettext_noop("Colour balance: contrast of the class around its median in percent"))
-GM_SWITCH(colour_balance_ground_saturation_percent, Light, false, true, -50, 30, 0, 2, 2, Switch, Accepted,
+GM_SWITCH(colour_balance_ground_saturation_percent, Light, false, true, -50, 30, 0, -2, -2, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance ground: saturation"), "",
           gettext_noop("Colour balance: colour strength of the class in percent"))
@@ -165,7 +165,7 @@ GM_SWITCH(colour_balance_building_contrast_percent_wasteland, Light, false, true
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance buildings in the wasteland: contrast"), "",
           gettext_noop("Colour balance: contrast of the class around its median in percent"))
-GM_SWITCH(colour_balance_building_saturation_percent_wasteland, Light, false, true, -50, 30, 0, 6, 6, Switch, Accepted,
+GM_SWITCH(colour_balance_building_saturation_percent_wasteland, Light, false, true, -50, 30, 0, -9, -9, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance buildings in the wasteland: saturation"), "",
@@ -186,7 +186,7 @@ GM_SWITCH(colour_balance_foliage_contrast_percent_wasteland, Light, false, true,
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance foliage in the wasteland: contrast"), "",
           gettext_noop("Colour balance: contrast of the class around its median in percent"))
-GM_SWITCH(colour_balance_foliage_saturation_percent_wasteland, Light, false, true, -50, 30, 0, 7, 7, Switch, Accepted,
+GM_SWITCH(colour_balance_foliage_saturation_percent_wasteland, Light, false, true, -50, 30, 0, -7, -7, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance foliage in the wasteland: saturation"), "",
@@ -212,7 +212,7 @@ GM_SWITCH(colour_balance_ground_saturation_percent_wasteland, Light, false, true
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance ground in the wasteland: saturation"), "",
           gettext_noop("Colour balance: colour strength of the class in percent"))
-GM_SWITCH(colour_balance_ground_hue_degrees_wasteland, Light, false, true, -30, 30, 0, -4, -4, Switch, Accepted,
+GM_SWITCH(colour_balance_ground_hue_degrees_wasteland, Light, false, true, -30, 30, 0, -3, -3, Switch, Accepted,
           "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance ground in the wasteland: hue"), "",

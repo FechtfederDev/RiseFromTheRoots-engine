@@ -369,7 +369,7 @@ BOOST_AUTO_TEST_CASE(ColourOfTheMountainsOnItsPageOfValues)
                        {K::mountain_colour_brightness_percent, 5},
                        {K::mountain_colour_contrast_percent, -9},
                        {K::mountain_colour_wasteland_hue_deg, 13},
-                       {K::mountain_colour_wasteland_saturation_percent, -10},
+                       {K::mountain_colour_wasteland_saturation_percent, -11},
                        {K::mountain_colour_wasteland_brightness_percent, 17},
                        {K::mountain_colour_wasteland_contrast_percent, -1},
                        {K::mountain_colour_winter_hue_deg, 0},
