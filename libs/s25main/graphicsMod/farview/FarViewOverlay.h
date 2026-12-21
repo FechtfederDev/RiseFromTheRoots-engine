@@ -20,10 +20,10 @@ constexpr unsigned MAX_SPOTS = 96;
 /// The values of the settings in their units
 struct Params
 {
-    float edgePx;       ///< "far_view_aura_edge_px": width of the bright edge in pixels of the world
-    float fill;         ///< "far_view_aura_fill_percent" as a share: colour inside of the edge
-    float flicker;      ///< "far_view_aura_flicker_percent" as a share
-    float merge;        ///< "far_view_aura_merge_percent" as a share: 0 maximum of the single auras, 1 sum of the field
+    float edgePx;  ///< "far_view_aura_edge_px": width of the bright edge in pixels of the world
+    float fill;    ///< "far_view_aura_fill_percent" as a share: colour inside of the edge
+    float flicker; ///< "far_view_aura_flicker_percent" as a share
+    float merge;   ///< "far_view_aura_merge_percent" as a share: 0 maximum of the single auras, 1 sum of the field
 };
 Params getParams();
 

@@ -16,7 +16,8 @@ namespace graphicsMod::farView {
 
 /// An object the world view draws, with its foot at pos: if it is one of the own buildings of the viewer and the far
 /// view shows a view that draws for it, the spots of that view go into the overlay of the far view (FarViewOverlay).
-/// Reads the game state only, of the buildings of the viewer and nothing of other players (so nothing the fog of war hides).
+/// Reads the game state only, of the buildings of the viewer and nothing of other players (so nothing the fog of war
+/// hides).
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos);
 

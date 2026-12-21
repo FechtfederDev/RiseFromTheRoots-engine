@@ -664,8 +664,8 @@ namespace {
         glClear(GL_COLOR_BUFFER_BIT);
         if(colouring)
         {
-            // The roads and the objects that keep their colour into the colours of the cover, the opacity of all objects
-            // into its alpha
+            // The roads and the objects that keep their colour into the colours of the cover, the opacity of all
+            // objects into its alpha
             glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
             drawRoads(g, s);
             drawSprites(s, SpriteMode::Cover);

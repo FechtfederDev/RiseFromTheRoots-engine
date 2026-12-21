@@ -29,8 +29,8 @@ namespace {
     {
         using Clock = std::chrono::steady_clock;
         static const Clock::time_point start = Clock::now();
-        return devConfig::isReproducible() ? gameTime::getSeconds()
-                                           : std::chrono::duration<double>(Clock::now() - start).count();
+        return devConfig::isReproducible() ? gameTime::getSeconds() :
+                                             std::chrono::duration<double>(Clock::now() - start).count();
     }
 
     float getShare(const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; }
@@ -73,8 +73,9 @@ std::array<float, 3> getGlowColour(const float power)
 
 unsigned getNumLines(const float power)
 {
-    return 1u + std::min(static_cast<unsigned>(std::clamp(power, 0.f, 1.f) * static_cast<float>(MAX_LINES - 1) + 0.01f),
-                         MAX_LINES - 1);
+    return 1u
+           + std::min(static_cast<unsigned>(std::clamp(power, 0.f, 1.f) * static_cast<float>(MAX_LINES - 1) + 0.01f),
+                      MAX_LINES - 1);
 }
 
 float getReachDistance(const float dx, const float dy)
