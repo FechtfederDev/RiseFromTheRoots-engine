@@ -275,6 +275,12 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
          {"ui_menu_chronicle_light_ms", "Light of a finished building (ms)", "0 ms", "3000 ms"},
          {"ui_menu_chronicle_light_percent", "Strength of the light (percent)", "0 %", "100 %"},
        }},
+      {"Messages as cards",
+       "ui_post_cards",
+       {
+         {"ui_post_cards_s", "A card stays", "2 s", "60 s"},
+         {"ui_post_cards_attack_s", "A card of an attack stays", "2 s", "60 s"},
+       }},
       {"Overlay font",
        "overlay_font_shown",
        {

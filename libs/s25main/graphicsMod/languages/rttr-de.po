@@ -4143,3 +4143,27 @@ msgstr "Die Bauplatzsymbole des Grafiksets (0 die des Originals)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Show the sliders of the class"
 msgstr "Regler dieser Klasse anzeigen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Messages as cards"
+msgstr "Nachrichten als Karten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "New messages of the post office show as small cards at the edge of the screen; a click shows the place"
+msgstr "Neue Nachrichten der Post erscheinen als kleine Karten am Bildschirmrand, ein Klick zeigt den Ort"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "A card stays"
+msgstr "Eine Karte bleibt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "A card of an attack stays"
+msgstr "Eine Karte bei einem Angriff bleibt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Messages as cards: seconds a card stays"
+msgstr "Nachrichten als Karten: Sekunden, die eine Karte bleibt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Messages as cards: seconds the card of an attack or of a building lost by one stays"
+msgstr "Nachrichten als Karten: Sekunden, die die Karte eines Angriffs oder eines dabei verlorenen Gebäudes bleibt"

@@ -10,6 +10,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 class GamePlayer;
 struct MouseCoords;
@@ -57,6 +58,8 @@ void draw(const GamePlayer& player);
 void addWindowFrame(const Rect& frame);
 /// pos is on a window of the views drawn this frame, so not on the map
 bool isOverWindow(const Position& pos);
+/// The frames of the windows of the views drawn this frame
+const std::vector<Rect>& getWindowFrames();
 /// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up); viewer is
 /// the view of the own player, whose settings a window of a view may change
 bool onClick(const Position& pos, GameWorldViewer& viewer);

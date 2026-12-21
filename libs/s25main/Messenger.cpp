@@ -11,6 +11,7 @@
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 #include "s25util/Log.h"
+#include <algorithm>
 #include <array>
 
 /// Chat-Destination-String, der entsprechend angezeigt wird
@@ -21,11 +22,26 @@ const helpers::EnumArray<unsigned, ChatDestination> CD_COLORS = {{0, COLOR_WHITE
 
 Messenger::~Messenger() = default;
 
+namespace {
+/// The start of the first line
+constexpr Position TEXT_POS(20, 100);
+} // namespace
+
+Rect Messenger::getDrawnRect() const
+{
+    if(messages.empty())
+        return Rect();
+    unsigned width = 0;
+    for(const Msg& msg : messages)
+        width = std::max<unsigned>(width, msg.width);
+    return Rect(TEXT_POS, Extent(width, static_cast<unsigned>(messages.size()) * LargeFont->getHeight()));
+}
+
 /// Zeit, die
 void Messenger::draw()
 {
     const unsigned curTime = VIDEODRIVER.getTickCount();
-    DrawPoint textPos(20, 100);
+    DrawPoint textPos(TEXT_POS);
     for(auto it = messages.begin(); it != messages.end(); textPos.y += LargeFont->getHeight())
     {
         unsigned diff = curTime - it->starttime;

@@ -299,6 +299,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"ui_menu_tree_at", 0, 0},
                                                                                  {"ui_loading_screen", 1, 1},
                                                                                  {"ui_map_gallery", 0, 0},
+                                                                                 {"ui_post_cards", 1, 1},
                                                                                  {"smooth_zoom", 1, 1},
                                                                                  {"smooth_zoom_step", 2, 2},
                                                                                  {"smooth_zoom_speedup", 2, 2},

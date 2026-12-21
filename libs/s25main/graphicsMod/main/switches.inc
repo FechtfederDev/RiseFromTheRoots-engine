@@ -71,6 +71,19 @@ GM_SWITCH(ui_loading_screen, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accept
 GM_SWITCH(ui_map_gallery, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Map gallery"), "ui_menu_tree",
           gettext_noop("Selection of maps: the maps as pictures instead of a table (0 table, 1 pictures)"))
+GM_SWITCH(ui_post_cards, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-19",
+          gettext_noop("Top level"), "", gettext_noop("Messages as cards"), "ui_theme",
+          gettext_noop("New messages of the post office show as small cards at the edge of the screen; a click shows "
+                       "the place"))
+GM_VALUE_PAGE(ui_post_cards, 175, Listed, gettext_noop("Messages as cards"))
+GM_SLIDER(ui_post_cards_s, ui_post_cards, gettext_noop("A card stays"))
+GM_SLIDER(ui_post_cards_attack_s, ui_post_cards, gettext_noop("A card of an attack stays"))
+GM_SWITCH(ui_post_cards_s, Main, false, true, 2, 60, 0, 8, 8, Switch, Accepted, "2026-12-19",
+          gettext_noop("Top level"), "", gettext_noop("A card stays"), "ui_post_cards",
+          gettext_noop("Messages as cards: seconds a card stays"))
+GM_SWITCH(ui_post_cards_attack_s, Main, false, true, 2, 60, 0, 20, 20, Switch, Accepted, "2026-12-19",
+          gettext_noop("Top level"), "", gettext_noop("A card of an attack stays"), "ui_post_cards",
+          gettext_noop("Messages as cards: seconds the card of an attack or of a building lost by one stays"))
 GM_SWITCH(smooth_zoom, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Smooth wheel zoom"), "",
           gettext_noop("Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"))

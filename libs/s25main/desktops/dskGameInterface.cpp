@@ -30,6 +30,7 @@
 #include "graphicsMod/SwitchNotice.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
+#include "graphicsMod/postcards/PostCards.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
@@ -149,6 +150,7 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
 
     // The views of the far view follow the building sites: this game starts without a view, as the aid stands
     graphicsMod::farView::switcher::startGame(gwv.isShowBQ());
+    graphicsMod::postCards::clear();
 
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
 
@@ -221,6 +223,7 @@ dskGameInterface::~dskGameInterface()
     LOBBYCLIENT.removeListener(this);
     graphicsMod::landscapeChoice::leaveGame();
     graphicsMod::switchNotice::clear();
+    graphicsMod::postCards::clear();
 }
 
 void dskGameInterface::setActive(bool activate)
@@ -533,6 +536,9 @@ void dskGameInterface::msgPaintAfter()
 
     // The switch between the views of the far view
     graphicsMod::farView::switcher::draw(worldViewer.getPlayer());
+    // The new messages of the post office
+    graphicsMod::postCards::update(world.getEvMgr().getCurrentGF(), messenger.getDrawnRect());
+    graphicsMod::postCards::draw();
     // Last, above the windows: short notice after a key of the graphics mod
     graphicsMod::switchNotice::draw();
 }
@@ -751,9 +757,22 @@ bool dskGameInterface::contextClick(const MouseCoords& mc)
     return true;
 }
 
+bool dskGameInterface::clickPostCard(const Position& pos)
+{
+    const auto result = graphicsMod::postCards::onLeftDown(pos);
+    if(result.click && result.click->opensPostOffice())
+    {
+        // (made anew if it is open, so it shows the latest message)
+        WINDOWMANAGER.replaceWindow(std::make_unique<iwPostWindow>(gwv, getPostBox()));
+        updatePostIcon(getPostBox().getNumMsgs(), false);
+    } else if(result.click)
+        gwv.moveToMapPt(result.click->pos);
+    return result.isUsed;
+}
+
 bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 {
-    if(graphicsMod::farView::switcher::onClick(mc.pos, worldViewer))
+    if(clickPostCard(mc.pos) || graphicsMod::farView::switcher::onClick(mc.pos, worldViewer))
         return true;
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
     const auto btOrig = DrawPoint(VIDEODRIVER.getRenderSize().x / 2 - imgButtonBar.getWidth() / 2,
@@ -836,6 +855,9 @@ bool dskGameInterface::msgMouseMove(const MouseCoords& mc)
 
 bool dskGameInterface::msgRightDown(const MouseCoords& mc)
 {
+    // (a finger drawn over the map comes here, too, and scrolls it)
+    if(!VIDEODRIVER.isTouch() && graphicsMod::postCards::onRightDown(mc.pos))
+        return true;
     if(SETTINGS.interface.mapScrollMode == MapScrollMode::GrabAndDrag)
         startScrolling(gwv.viewPosToMap(mc.pos));
     else
@@ -1482,6 +1504,7 @@ void dskGameInterface::updatePostIcon(const unsigned postmessagesCount, bool sho
 void dskGameInterface::newPostMessage(const PostMsg& msg, const unsigned msgCt)
 {
     updatePostIcon(msgCt, true);
+    graphicsMod::postCards::onMessage(msg, worldViewer.getWorld());
     SoundEffect soundEffect = msg.getSoundEffect();
     switch(soundEffect)
     {

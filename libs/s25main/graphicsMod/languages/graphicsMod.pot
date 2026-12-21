@@ -4107,3 +4107,27 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Show the sliders of the class"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Messages as cards"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "New messages of the post office show as small cards at the edge of the screen; a click shows the place"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "A card stays"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "A card of an attack stays"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Messages as cards: seconds a card stays"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Messages as cards: seconds the card of an attack or of a building lost by one stays"
+msgstr ""

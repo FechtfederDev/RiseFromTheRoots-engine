@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "Rect.h"
 #include "gameTypes/ChatDestination.h"
 #include "s25util/colors.h"
 #include <list>
@@ -28,6 +29,8 @@ public:
     ~Messenger();
 
     void draw();
+    /// The area of the lines drawn, empty without any
+    Rect getDrawnRect() const;
     void addMessage(const std::string& author, unsigned color_author, ChatDestination cd, const std::string& msg,
                     unsigned color_msg = COLOR_YELLOW);
 };

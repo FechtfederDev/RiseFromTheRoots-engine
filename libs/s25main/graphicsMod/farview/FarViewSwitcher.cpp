@@ -204,6 +204,11 @@ bool isOverWindow(const Position& pos)
     return helpers::containsIf(drawnFrames(), [&pos](const Rect& frame) { return isPointInRect(pos, frame); });
 }
 
+const std::vector<Rect>& getWindowFrames()
+{
+    return drawnFrames();
+}
+
 bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())

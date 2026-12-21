@@ -121,6 +121,8 @@ protected:
 
     /// Executed during left click. Checks click pos for buildings/roads
     bool contextClick(const MouseCoords& mc);
+    /// True if the click is on the card of a message of the post office; shows its place or the post office
+    bool clickPostCard(const Position& pos);
 
     void msgButtonClick(unsigned ctrl_id) override;
     void drawImpl() override;

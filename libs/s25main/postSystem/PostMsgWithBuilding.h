@@ -23,6 +23,8 @@ public:
                         const MapPoint& pos = MapPoint::invalid());
 
     ITexture* getImage() const override;
+    BuildingType getBuildingType() const { return bldType; }
+    Nation getNation() const { return nation; }
 
 private:
     const BuildingType bldType;

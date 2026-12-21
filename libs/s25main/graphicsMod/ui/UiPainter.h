@@ -43,6 +43,10 @@ void fillRect(const RectF& rect, uiTokens::Rgba color);
 void fillRoundRect(const RectF& rect, float radius, uiTokens::Rgba color);
 /// Line of the given width inside the edge of the rounded rectangle
 void strokeRoundRect(const RectF& rect, float radius, float width, uiTokens::Rgba color);
+/// fillRoundRect with soft edges of one screen pixel
+void fillSoftRoundRect(const RectF& rect, float radius, uiTokens::Rgba color, float scale);
+/// strokeRoundRect with soft edges of one screen pixel
+void strokeSoftRoundRect(const RectF& rect, float radius, float width, uiTokens::Rgba color, float scale);
 /// Soft shadow under the rounded rectangle, moved down by offsetY and spread by blur
 void dropShadow(const RectF& rect, float radius, float offsetY, float blur, uiTokens::Rgba color);
 /// Lines of one screen pixel at the multiples of step inside the rectangle (grid of the plan)

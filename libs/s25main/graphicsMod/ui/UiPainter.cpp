@@ -35,6 +35,8 @@ namespace {
     };
     using Outline = std::array<Point, NUM_OUTLINE_POINTS>;
 
+    Point getCentre(const RectF& rect) { return Point((rect.left + rect.right) / 2.f, (rect.top + rect.bottom) / 2.f); }
+
     /// Points around the rounded rectangle, clockwise from the top left corner
     Outline getOutline(const RectF& rect, float radius)
     {
@@ -82,6 +84,38 @@ namespace {
     private:
         bool isCulling_;
     };
+
+    /// The outline of the rounded rectangle grown by d on every side
+    Outline getGrownOutline(const RectF& rect, float radius, float d)
+    {
+        return getOutline(rect.grown(d), std::max(0.f, radius + d));
+    }
+
+    void fillOutline(const Outline& outline, const Point& centre, uiTokens::Rgba color)
+    {
+        setColor(color);
+        glBegin(GL_TRIANGLE_FAN);
+        glVertex2f(centre.x, centre.y);
+        for(const Point& pt : outline)
+            glVertex2f(pt.x, pt.y);
+        glVertex2f(outline.front().x, outline.front().y);
+        glEnd();
+    }
+
+    /// The ring between two outlines, blended from the colour of one to that of the other
+    void fillRing(const Outline& outer, uiTokens::Rgba outerColor, const Outline& inner, uiTokens::Rgba innerColor)
+    {
+        glBegin(GL_TRIANGLE_STRIP);
+        for(unsigned i = 0; i <= NUM_OUTLINE_POINTS; ++i)
+        {
+            const unsigned idx = i % NUM_OUTLINE_POINTS;
+            setColor(outerColor);
+            glVertex2f(outer[idx].x, outer[idx].y);
+            setColor(innerColor);
+            glVertex2f(inner[idx].x, inner[idx].y);
+        }
+        glEnd();
+    }
 } // namespace
 
 RectF toRectF(const Rect& rect)
@@ -131,33 +165,42 @@ void fillRoundRect(const RectF& rect, float radius, uiTokens::Rgba color)
         fillRect(rect, color);
         return;
     }
-    const Outline outline = getOutline(rect, radius);
     const UntexturedScope untextured;
-    setColor(color);
-    glBegin(GL_TRIANGLE_FAN);
-    glVertex2f((rect.left + rect.right) / 2.f, (rect.top + rect.bottom) / 2.f);
-    for(const Point& pt : outline)
-        glVertex2f(pt.x, pt.y);
-    glVertex2f(outline.front().x, outline.front().y);
-    glEnd();
+    fillOutline(getOutline(rect, radius), getCentre(rect), color);
+}
+
+void fillSoftRoundRect(const RectF& rect, float radius, uiTokens::Rgba color, float scale)
+{
+    const float halfPixel = 0.5f / scale;
+    if(color.a == 0 || rect.getWidth() <= 2.f * halfPixel || rect.getHeight() <= 2.f * halfPixel)
+        return;
+    const Outline solid = getGrownOutline(rect, radius, -halfPixel);
+    const UntexturedScope untextured;
+    fillOutline(solid, getCentre(rect), color);
+    fillRing(getGrownOutline(rect, radius, halfPixel), uiTokens::withAlpha(color, 0.f), solid, color);
 }
 
 void strokeRoundRect(const RectF& rect, float radius, float width, uiTokens::Rgba color)
 {
     if(color.a == 0 || width <= 0.f || rect.getWidth() <= 2.f * width || rect.getHeight() <= 2.f * width)
         return;
-    const Outline outer = getOutline(rect, radius);
-    const Outline inner = getOutline(rect.grown(-width), std::max(0.f, radius - width));
     const UntexturedScope untextured;
-    setColor(color);
-    glBegin(GL_TRIANGLE_STRIP);
-    for(unsigned i = 0; i <= NUM_OUTLINE_POINTS; ++i)
-    {
-        const unsigned idx = i % NUM_OUTLINE_POINTS;
-        glVertex2f(outer[idx].x, outer[idx].y);
-        glVertex2f(inner[idx].x, inner[idx].y);
-    }
-    glEnd();
+    fillRing(getOutline(rect, radius), color, getGrownOutline(rect, radius, -width), color);
+}
+
+void strokeSoftRoundRect(const RectF& rect, float radius, float width, uiTokens::Rgba color, float scale)
+{
+    const float halfPixel = 0.5f / scale;
+    width = std::max(width, 2.f * halfPixel);
+    if(color.a == 0 || rect.getWidth() <= 2.f * width || rect.getHeight() <= 2.f * width)
+        return;
+    const uiTokens::Rgba clear = uiTokens::withAlpha(color, 0.f);
+    const Outline solidOuter = getGrownOutline(rect, radius, -halfPixel);
+    const Outline solidInner = getGrownOutline(rect, radius, halfPixel - width);
+    const UntexturedScope untextured;
+    fillRing(getGrownOutline(rect, radius, halfPixel), clear, solidOuter, color);
+    fillRing(solidOuter, color, solidInner, color);
+    fillRing(solidInner, color, getGrownOutline(rect, radius, -width - halfPixel), clear);
 }
 
 void dropShadow(const RectF& rect, float radius, float offsetY, float blur, uiTokens::Rgba color)
