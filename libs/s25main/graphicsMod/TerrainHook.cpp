@@ -20,6 +20,31 @@
 
 namespace graphicsMod {
 
+namespace {
+    /// Vertices per triangle and floats per vertex in the shading of the renderer (TerrainRenderer::gl_colors: r, g, b)
+    constexpr GLint VERTICES_PER_TRIANGLE = 3;
+    constexpr size_t SHADING_FLOATS = 3;
+
+    /// The triangles in [first, first + count) (vertices) to the batch, without those the player never explored: the
+    /// renderer shades all three corners of such a triangle 0 (TerrainRenderer::updateVertexColor)
+    void addExplored(captureMask::SurfaceBatch& batch, const float* shading, const GLint first, const GLsizei count)
+    {
+        RTTR_Assert(count % VERTICES_PER_TRIANGLE == 0);
+        GLint run = first;
+        for(GLint v = first; v < first + count; v += VERTICES_PER_TRIANGLE)
+        {
+            const float* corners = shading + static_cast<size_t>(v) * SHADING_FLOATS;
+            if(corners[0] > 0.f || corners[SHADING_FLOATS] > 0.f || corners[2 * SHADING_FLOATS] > 0.f)
+                continue;
+            if(v > run)
+                batch.add(run, v - run);
+            run = v + VERTICES_PER_TRIANGLE;
+        }
+        if(first + count > run)
+            batch.add(run, first + count - run);
+    }
+} // namespace
+
 TerrainHook::TerrainHook(const TerrainRenderer& renderer, const WorldDescription& desc, unsigned numTriangles,
                          float textureColorDivisor)
     : renderer_(renderer), map_(new Map(renderer, desc, textureColorDivisor,
@@ -322,6 +347,11 @@ Visibility TerrainHook::getVisibility(const GameWorldViewer& gwv, const MapPoint
     return viewVisibility::get(gwv, pt);
 }
 
+const float* TerrainHook::getMaskShading(const TerrainHook* hook)
+{
+    return hook && captureMask::isActive() ? hook->map_->view.live.colors : nullptr;
+}
+
 TerrainHook::FrameScope::FrameScope(TerrainHook* hook, const GameWorldViewer& gwv, const Position& firstPt,
                                     const Position& lastPt, TerrainRenderer::PreparedRoads& roads)
     : hook_(hook), gwv_(gwv), firstPt_(firstPt), lastPt_(lastPt), roads_(roads),
@@ -407,7 +437,7 @@ void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
 
 TerrainHook::TerrainScope::TerrainScope(const TerrainRenderer& renderer, const TerrainHook* hook,
                                         const WorldDescription& desc, DescIdx<TerrainDesc> t)
-    : maskLayer_(captureMask::layerOf(desc.get(t).kind))
+    : maskLayer_(captureMask::layerOf(desc.get(t).kind)), maskShading_(getMaskShading(hook))
 {
     RTTR_Assert(t.value < getNumTerrains(renderer));
     if(!hook)
@@ -433,7 +463,8 @@ TerrainHook::EdgeScope::EdgeScope(const TerrainRenderer& renderer, const Terrain
                   layer = captureMask::layerOf(desc.get(t).kind);
           }
           return layer;
-      }())
+      }()),
+      maskShading_(getMaskShading(hook))
 {
     if(!hook)
         return;
@@ -443,6 +474,22 @@ TerrainHook::EdgeScope::EdgeScope(const TerrainRenderer& renderer, const Terrain
         hook->ground_->openEdgeScope(terrain_, MapIdx<MapEdgeType>(edge.value));
     if(hook->water_)
         hook->water_->openEdgeScope(water_, MapIdx<MapEdgeType>(edge.value));
+}
+
+void TerrainHook::TerrainScope::drawTriangles(const GLint first, const GLsizei count)
+{
+    if(maskShading_)
+        addExplored(batch_, maskShading_, first, count);
+    else
+        batch_.add(first, count);
+}
+
+void TerrainHook::EdgeScope::drawTriangles(const GLint first, const GLsizei count)
+{
+    if(maskShading_)
+        addExplored(batch_, maskShading_, first, count);
+    else
+        batch_.add(first, count);
 }
 
 TerrainHook::WaysScope::WaysScope(const TerrainHook* hook)

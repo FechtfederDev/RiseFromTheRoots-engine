@@ -60,6 +60,9 @@ const vec2 ICE_RIM_SUN = vec2(-0.2, 0.7);
 const float ICE_RIM_EDGE_PX = 1.5;
 const float ICE_RIM_MIN_SLOPE = 0.012;
 const float ICE_RIM_END = 0.85;
+// Shading of the terrain renderer (TerrainRenderer::updateVertexColor): 0 at a node the player never saw, at least
+// 0.38 at every other node and half of it in the fog of war; a little less for the rounding of the interpolation
+const float EXPLORED_SHADE = 0.18;
 
 void main()
 {
@@ -247,5 +250,8 @@ void main()
     if(hasMountainColour())
         color = mountainColour(color);
     color *= 1.0 - iceRim;
+    // Ground the player never explored stays black: the looks above add light of their own (the contrast of the rock
+    // lifts its darkest tones), which would show the shapes of the land there
+    color *= min(vColor.g * uShadeScale / EXPLORED_SHADE, 1.0);
     gl_FragColor = vec4(color, alpha);
 }

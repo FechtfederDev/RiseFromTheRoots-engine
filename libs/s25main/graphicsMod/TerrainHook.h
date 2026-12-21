@@ -71,6 +71,10 @@ public:
 
     /// What the viewer sees of the node in the frame drawn now (graphicsMod::viewVisibility, cached per frame)
     static Visibility getVisibility(const GameWorldViewer& gwv, MapPoint pt);
+    /// In the mask pass: the shading of the corners of the triangles (MapView::Live::colors), so that the triangles the
+    /// player never explored stay out of the mask and no pass learns of the ground there. nullptr otherwise or without
+    /// a hook: all triangles are drawn
+    static const float* getMaskShading(const TerrainHook* hook);
 
     /// TerrainRenderer::Draw from its start to its end; hook may be null. It begins the frame of the layers, times
     /// the parts of the terrain for the frame profiler and passes the visible nodes and the edges they replace. The
@@ -118,7 +122,8 @@ public:
         TerrainScope(const TerrainRenderer& renderer, const TerrainHook* hook, const WorldDescription& desc,
                      DescIdx<TerrainDesc> t);
 
-        void drawTriangles(GLint first, GLsizei count) { batch_.add(first, count); }
+        /// In the mask pass without the triangles the player never explored (getMaskShading)
+        void drawTriangles(GLint first, GLsizei count);
         /// Before the matrix changes
         void flush() { batch_.flush(); }
 
@@ -129,6 +134,7 @@ public:
         std::optional<terrainDetail::CalmScope> calm_;
         std::optional<terrainMountain::AttributeScope> mount_;
         std::optional<lavaSurface::DrawScope> lava_;
+        const float* maskShading_;
         captureMask::SurfaceBatch batch_{GL_TRIANGLES};
     };
 
@@ -139,7 +145,8 @@ public:
         EdgeScope(const TerrainRenderer& renderer, const TerrainHook* hook, const WorldDescription& desc,
                   DescIdx<EdgeDesc> edge);
 
-        void drawTriangles(GLint first, GLsizei count) { batch_.add(first, count); }
+        /// In the mask pass without the triangles the player never explored (getMaskShading)
+        void drawTriangles(GLint first, GLsizei count);
         /// Before the matrix changes
         void flush() { batch_.flush(); }
 
@@ -147,6 +154,7 @@ public:
         captureMask::ScopedLayer maskLayer_;
         std::optional<terrainSurface::DrawScope> terrain_;
         std::optional<waterSurface::DrawScope> water_;
+        const float* maskShading_;
         captureMask::SurfaceBatch batch_{GL_TRIANGLES};
     };
 
