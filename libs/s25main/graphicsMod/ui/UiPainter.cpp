@@ -218,6 +218,31 @@ void line(float x0, float y0, float x1, float y1, float width, uiTokens::Rgba co
     glEnd();
 }
 
+void lines(const std::vector<Segment>& segments)
+{
+    if(segments.empty())
+        return;
+    const UntexturedScope untextured;
+    glBegin(GL_QUADS);
+    for(const Segment& s : segments)
+    {
+        if(s.color.a == 0)
+            continue;
+        const float dx = s.b.x - s.a.x, dy = s.b.y - s.a.y;
+        const float len = std::sqrt((dx * dx) + (dy * dy));
+        const float half = s.width / 2.f;
+        // Normal of the line and the line itself half the width long; a point grows into a square
+        const float nx = len > 0.f ? -dy / len * half : 0.f, ny = len > 0.f ? dx / len * half : half;
+        const float ex = len > 0.f ? 0.f : half;
+        setColor(s.color);
+        glVertex2f(s.a.x + nx - ex, s.a.y + ny);
+        glVertex2f(s.a.x - nx - ex, s.a.y - ny);
+        glVertex2f(s.b.x - nx + ex, s.b.y - ny);
+        glVertex2f(s.b.x + nx + ex, s.b.y + ny);
+    }
+    glEnd();
+}
+
 void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color)
 {
     if(!texture || color.a == 0 || rect.getWidth() <= 0.f || rect.getHeight() <= 0.f)

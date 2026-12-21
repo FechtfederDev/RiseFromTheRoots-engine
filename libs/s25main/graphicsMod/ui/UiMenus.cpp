@@ -9,6 +9,7 @@
 #include "UiOrnament.h"
 #include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/chronicle/ChronicleMenu.h"
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "ogl/glArchivItem_Bitmap.h"
@@ -389,9 +390,9 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
     std::optional<Clock::time_point>& planStart = entrance().planStart;
     if(!planStart)
         planStart = Clock::now();
-    const Extent renderSize = VIDEODRIVER.getRenderSize();
-    uiMenus::drawPlan(uiPainter::toRectF(Rect(Position(0, 0), renderSize)),
-                      easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)), getEntranceAlpha());
+    const uiPainter::RectF desktop = uiPainter::toRectF(Rect(Position(0, 0), VIDEODRIVER.getRenderSize()));
+    if(!chronicleMenu::draw(desktop, getEntranceAlpha()))
+        uiMenus::drawPlan(desktop, easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)), getEntranceAlpha());
     return true;
 }
 

@@ -461,6 +461,22 @@ msgstr "Mausrad-Zoom: sanfter Anlauf"
 msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
 msgstr "Weicher Mausrad-Zoom: Anlauf des Gleitens (0 sofort, 1 sanft)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle"
+msgstr "Siedlungs-Chronik"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu: a recorded settlement grows after the temple (0 off, 1 on)"
+msgstr "Hauptmenü: nach dem Tempel wächst eine aufgezeichnete Siedlung (0 aus, 1 an)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle still"
+msgstr "Siedlungs-Chronik: Standbild"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"
+msgstr "Chronik im Hauptmenü: Standbild an dieser Stelle des Zyklus (Prozent, 0 läuft)"
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"

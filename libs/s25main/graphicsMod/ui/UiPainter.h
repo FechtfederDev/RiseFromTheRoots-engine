@@ -47,6 +47,15 @@ void dropShadow(const RectF& rect, float radius, float offsetY, float blur, uiTo
 void grid(const RectF& rect, float step, uiTokens::Rgba color, float scale);
 /// Straight line from (x0, y0) to (x1, y1) of the given width (symbols of the window buttons)
 void line(float x0, float y0, float x1, float y1, float width, uiTokens::Rgba color);
+/// A straight line of lines(); a point (a == b) is a square as wide as the line
+struct Segment
+{
+    PointF a, b;
+    float width;
+    uiTokens::Rgba color;
+};
+/// Many straight lines at once (drawings of many lines as the chronicle of the title page)
+void lines(const std::vector<Segment>& segments);
 /// The part texCoords (0..1) of the texture drawn into the rectangle, modulated by the colour (pictures in buttons)
 void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color);
 

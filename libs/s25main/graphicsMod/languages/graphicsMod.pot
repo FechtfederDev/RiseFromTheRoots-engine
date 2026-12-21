@@ -461,6 +461,22 @@ msgstr ""
 msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu: a recorded settlement grows after the temple (0 off, 1 on)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle still"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"
