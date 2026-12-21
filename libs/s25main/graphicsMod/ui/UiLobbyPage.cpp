@@ -588,7 +588,7 @@ std::string Page::getHeader(const Column column) const
 void Page::addDecoration(const unsigned id, const glArchivItem_Bitmap& background)
 {
     Window& desktop = *getParent();
-    desktop.addCtrl(std::make_unique<uiSettingsPage::Decoration>(
+    auto* decoration = desktop.addCtrl(std::make_unique<uiSettingsPage::Decoration>(
       &desktop, id,
       [this]() {
           return isPlaced_ ?
@@ -596,6 +596,7 @@ void Page::addDecoration(const unsigned id, const glArchivItem_Bitmap& backgroun
                    std::nullopt;
       },
       background));
+    decoration->setAboveTreeFooter();
 }
 
 Window* Page::getRowControl(const unsigned row, const Column column) const

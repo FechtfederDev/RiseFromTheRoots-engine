@@ -43,7 +43,7 @@ namespace {
     /// Pictures of the decoration of the pages without the tree, at the left and at the right edge of the canvas
     constexpr const char* DECORATION_LEFT = "decoleft";
     constexpr const char* DECORATION_RIGHT = "decoright";
-    /// Picture of the roots with the compass rose at the left bottom corner of a page (the selection of maps)
+    /// Picture of the roots with young branches at the left bottom corner of a page (the selection of maps)
     constexpr const char* DECORATION_CORNER = "decocorner";
     constexpr const char* FORMAT = "rttr-menu-tree 2";
     /// The buttons of the main menu of RttR are 30 units apart, the first one at 180

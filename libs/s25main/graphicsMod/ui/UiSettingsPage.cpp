@@ -98,6 +98,8 @@ namespace {
     constexpr float PLATE_OUTER_ALPHA = 0.6f;
     constexpr float PLATE_CORNER = 18.f;
     constexpr float PLATE_CORNER_DOT = 6.f;
+    /// Space between the frame line above the footer of the menus and its upper line, in lines of the text
+    constexpr float FOOTER_GAP_LINES = 0.5f;
 
     /// Height of the row with the controls below it
     float getRowSpan(const Geometry& geometry, const Row& row)
@@ -612,11 +614,38 @@ void Decoration::drawImpl()
         return;
     const DrawPoint origin = desktop.getDrawPos();
     const RectF visible = uiMenuTree::getVisible(desktop.getSize());
-    uiMenuTree::drawRootDecoration(
-      RectF(visible.left + static_cast<float>(origin.x), visible.top + static_cast<float>(origin.y),
-            visible.right + static_cast<float>(origin.x), visible.bottom + static_cast<float>(origin.y)),
-      *frameBottom, *contentBottom, uiTheme::getEntranceAlpha(),
-      getContentLeft_ ? std::optional<float>(getContentLeft_()) : std::nullopt);
+    const RectF screen(visible.left + static_cast<float>(origin.x), visible.top + static_cast<float>(origin.y),
+                       visible.right + static_cast<float>(origin.x), visible.bottom + static_cast<float>(origin.y));
+    const float rootsBottom = getRootsBottom(*frameBottom);
+    if(rootsBottom < *frameBottom)
+    {
+        // The line runs between the sides of the frame of the theme, as far inside as its bottom line
+        const float inset = screen.bottom - *frameBottom;
+        uiPainter::fillRect(
+          uiPainter::snap(RectF(screen.left + inset, rootsBottom, screen.right - inset, rootsBottom + tok::LINE_WIDTH),
+                          uiPainter::getScale()),
+          tok::withAlpha(tok::LINE, uiTheme::getEntranceAlpha()));
+    }
+    uiMenuTree::drawRootDecoration(screen, rootsBottom, *contentBottom, uiTheme::getEntranceAlpha(),
+                                   getContentLeft_ ? std::optional<float>(getContentLeft_()) : std::nullopt);
+}
+
+float Decoration::getRootsBottom(const float frameBottom) const
+{
+    if(!isAboveTreeFooter_ || !uiFooter::isTreeFooter() || !NormalFont)
+        return frameBottom;
+    const Window& desktop = *getParent();
+    const RectF visible = uiMenuTree::getVisible(desktop.getSize());
+    const float line = getLineAboveTreeFooter(
+      Extent(static_cast<unsigned>(visible.getWidth()), static_cast<unsigned>(visible.getHeight())),
+      static_cast<int>(NormalFont->getHeight()));
+    return std::min(frameBottom, static_cast<float>(desktop.getDrawPos().y) + visible.top + line);
+}
+
+float getLineAboveTreeFooter(const Extent& visibleSize, const int lineHeight)
+{
+    const uiFooter::TreeFooterPlacement footer = uiFooter::getTreeFooterPlacement(visibleSize, lineHeight);
+    return static_cast<float>(footer.bottom[0] - lineHeight) - FOOTER_GAP_LINES * static_cast<float>(lineHeight);
 }
 
 void Page::place()

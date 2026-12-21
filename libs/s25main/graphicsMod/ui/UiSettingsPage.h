@@ -330,6 +330,10 @@ private:
     Extent placedSize_;
 };
 
+/// Height of the frame line above the footer of the menus with the tree (uiFooter::getTreeFooterPlacement) on the
+/// visible part of a desktop, from its top: half a line above the upper line of the footer
+float getLineAboveTreeFooter(const Extent& visibleSize, int lineHeight);
+
 /// The roots at the bottom of a page in the compact layout, below its controls, where they leave them free
 class Decoration : public Window
 {
@@ -341,16 +345,23 @@ public:
 
     /// Left edge of the content on the screen: the roots come in at the left bottom corner beside it
     using ContentLeft = std::function<float()>;
-    /// Shows the corner of the roots with the compass rose left of the roots along the bottom
+    /// Shows the corner of the roots with young branches left of the roots along the bottom
     void setCorner(ContentLeft getContentLeft) { getContentLeft_ = std::move(getContentLeft); }
+    /// For a desktop that draws the footer of the menus with the tree (drawTreeFooter) without a status line: the roots
+    /// end on a frame line above the footer instead of running into its lines
+    void setAboveTreeFooter() { isAboveTreeFooter_ = true; }
 
 protected:
     void drawImpl() override;
 
 private:
+    /// Bottom of the roots on the screen: the frame of the theme, above the footer if it is shown
+    float getRootsBottom(float frameBottom) const;
+
     ContentBottom getContentBottom_;
     ContentLeft getContentLeft_;
     const glArchivItem_Bitmap& background_;
+    bool isAboveTreeFooter_ = false;
 };
 
 } // namespace graphicsMod::uiSettingsPage

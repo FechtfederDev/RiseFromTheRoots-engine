@@ -11,6 +11,7 @@
 #include "graphicsMod/ui/UiFooter.h"
 #include "graphicsMod/ui/UiMapGallery.h"
 #include "graphicsMod/ui/UiMapPage.h"
+#include "graphicsMod/ui/UiSettingsPage.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "helpers/EnumRange.h"
 #include "network/CreateServerInfo.h"
@@ -119,6 +120,14 @@ BOOST_AUTO_TEST_CASE(EveryPartFitsAboveTheFooterOnEveryScreen)
         BOOST_TEST_CONTEXT("screen " << screen.getWidth() << "x" << screen.getHeight())
         {
             BOOST_TEST(geometry.getBottom() <= getFooterTop(screen));
+            // The roots end on a line between the buttons and the footer
+            const float rootsLine =
+              screen.top
+              + graphicsMod::uiSettingsPage::getLineAboveTreeFooter(
+                Extent(static_cast<unsigned>(screen.getWidth()), static_cast<unsigned>(screen.getHeight())),
+                static_cast<int>(LINE_HEIGHT));
+            BOOST_TEST(geometry.getBottom() < rootsLine);
+            BOOST_TEST(rootsLine < getFooterTop(screen));
             BOOST_TEST(geometry.getContentLeft() >= screen.left);
             BOOST_TEST(geometry.getContentRight() <= screen.right);
             // The categories, the table and the preview stand side by side, each entry has room for its text

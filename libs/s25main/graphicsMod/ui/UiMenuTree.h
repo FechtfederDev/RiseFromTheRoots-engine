@@ -46,7 +46,7 @@ bool wasDrawnJustNow();
 /// the visible part of the desktop: one at the left edge, one at the right edge on any width, both diving under the
 /// line of the frame at frameBottom. None while the tree is not shown or without the pictures of the decoration.
 std::optional<std::array<uiPainter::RectF, 2>> getRootDecoration(const uiPainter::RectF& visible, float frameBottom);
-/// Place of the roots coming in over the left edge with a compass rose in their bend, at the left bottom corner of a
+/// Place of the roots coming in over the left edge with young branches, at the left bottom corner of a
 /// page with its content from contentLeft (units of the desktop)
 struct CornerPlace
 {

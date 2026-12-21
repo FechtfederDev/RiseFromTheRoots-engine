@@ -224,6 +224,7 @@ void Page::addDecoration(const unsigned id, const glArchivItem_Bitmap& backgroun
       background));
     decoration->setCorner(
       [this]() { return getGeometry().getContentLeft() + static_cast<float>(getParent()->getDrawPos().x); });
+    decoration->setAboveTreeFooter();
 }
 
 const std::string& Page::getOriginalText(const Window& control) const

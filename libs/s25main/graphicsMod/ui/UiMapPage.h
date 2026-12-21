@@ -22,7 +22,7 @@ class glArchivItem_Bitmap;
 
 /// The selection of maps (dskSelectMap) in the compact layout of the interface theme: the title, the categories as a
 /// narrow list with symbols at the left, the table of the maps in the middle, a large preview in a frame with the name
-/// and the facts of the chosen map at the right, the buttons below and the roots with a compass rose at the left
+/// and the facts of the chosen map at the right, the buttons below and the roots with young branches at the left
 /// bottom corner. The controls stay the ones of RttR with their messages, only their places change.
 namespace graphicsMod::uiMapPage {
 
@@ -118,7 +118,7 @@ public:
     void place();
     /// Puts every control back where it was made, before the desktop scales them to a new size
     void restore();
-    /// Adds the roots at the bottom of the desktop with this background, with the compass rose at the left bottom
+    /// Adds the roots at the bottom of the desktop with this background, with young branches at the left bottom
     /// corner, as a control with the lowest id
     void addDecoration(unsigned id, const glArchivItem_Bitmap& background);
 
