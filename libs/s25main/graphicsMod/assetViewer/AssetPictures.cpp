@@ -179,9 +179,9 @@ HdPicture loadHdPicture(const PackageImage& image)
     return result;
 }
 
-HdPicture loadGroundPicture(const std::string& file, const float pxPerNode)
+GroundPixels loadGroundPixels(const std::string& file, const float pxPerNode)
 {
-    HdPicture result;
+    GroundPixels result;
     if(!hdAssets::isPngSupported())
         return result;
     try
@@ -192,12 +192,21 @@ HdPicture loadGroundPicture(const std::string& file, const float pxPerNode)
         const unsigned edge = std::min(largest, wanted);
         if(edge == 0u)
             throw std::runtime_error("empty image");
-        result.image = toBitmap(shrink(texture, edge, std::min(edge, GROUND_PICTURE_SIZE)));
+        result.pixels = shrink(texture, edge, std::min(edge, GROUND_PICTURE_SIZE));
     } catch(const std::exception& e)
     {
-        LOG.write("Asset viewer: %1% not shown: %2%\n") % file % e.what();
-        return HdPicture{};
+        result.error = e.what();
     }
+    return result;
+}
+
+HdPicture toGroundPicture(const GroundPixels& ground, const std::string& file)
+{
+    HdPicture result;
+    if(!ground.error.empty())
+        LOG.write("Asset viewer: %1% not shown: %2%\n") % file % ground.error;
+    else if(ground.pixels.getWidth() > 0u)
+        result.image = toBitmap(ground.pixels);
     return result;
 }
 

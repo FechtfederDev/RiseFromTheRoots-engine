@@ -10,6 +10,7 @@
 #include "graphicsMod/assetViewer/PackContents.h"
 #include "texturePacks/TexturePacks.h"
 #include <array>
+#include <future>
 #include <optional>
 #include <string>
 #include <utility>
@@ -54,6 +55,12 @@ public:
     void showLandscapes(const WorldDescription& world,
                         const std::array<std::string, texturePacks::NUM_LANDSCAPES>& packNames,
                         const std::string& groundDir);
+    /// Start reading the HD ground textures of the package in the folder groundDir for showLandscapes, in the
+    /// background: a preview shows them at once if they are read when it is made
+    static void prefetchGround(const std::string& groundDir);
+    /// Wait until the HD ground textures of showLandscapes are read. Without it the preview draws the original texture
+    /// of a terrain until its HD texture is read in the background.
+    void finishLoading();
     /// Id of the package shown (empty for the originals), nothing before showSet
     const std::optional<std::string>& getShownSet() const { return shownSet_; }
 
@@ -82,7 +89,12 @@ private:
     {
         PackImage atlas;
         HdPicture hd;
+        /// File of the HD texture and its pixels while they are read
+        std::string hdFile;
+        std::shared_future<GroundPixels> reading;
     };
+    /// Take the HD texture of the terrain once it is read, wait for it if wanted
+    static void takeGround(Terrain& terrain, bool wait);
 
     Pictures pictures_;
     std::optional<Catalog> catalog_;

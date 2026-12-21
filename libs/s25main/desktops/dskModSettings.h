@@ -44,6 +44,8 @@ public:
 
     /// The page is offered: the theme of the interface is active
     static bool isOffered();
+    /// Start reading the pictures of the preview of the graphics page in the background, so that it opens at once
+    static void prefetchPreview();
 
 private:
     struct Tab

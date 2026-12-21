@@ -108,6 +108,12 @@ bool isNewLookOn()
     return SETTINGS.getGraphicsMod().get(reg::Key::new_look) != 0;
 }
 
+/// The ground package of the preview: its HD textures show the ground of the new look
+const hdAssets::PackageInfo* getPreviewGround()
+{
+    return isNewLookOn() ? hdAssets::getGroundPackage() : nullptr;
+}
+
 /// Index of the saved choice of the landscape in its list: the original files, the packs
 unsigned getLandscapeIndex(const std::string& name, const std::vector<std::string>& packs)
 {
@@ -137,6 +143,12 @@ dskModSettings::~dskModSettings() = default;
 bool dskModSettings::isOffered()
 {
     return graphicsMod::uiTheme::isActive();
+}
+
+void dskModSettings::prefetchPreview()
+{
+    if(const hdAssets::PackageInfo* ground = getPreviewGround())
+        av::SetPreview::prefetchGround(ground->dir);
 }
 
 void dskModSettings::addGraphicsTabs()
@@ -266,8 +278,7 @@ void dskModSettings::updatePreview()
     std::array<std::string, texturePacks::NUM_LANDSCAPES> names;
     for(unsigned landscape = 0; landscape < names.size(); landscape++)
         names[landscape] = choice::getChoice(SETTINGS.getGraphicsMod(), landscape);
-    // The new look draws the ground with the textures of the ground package
-    const hdAssets::PackageInfo* ground = isNewLookOn() ? hdAssets::getGroundPackage() : nullptr;
+    const hdAssets::PackageInfo* ground = getPreviewGround();
     if(world_)
         preview_->showLandscapes(*world_, names, ground ? ground->dir : std::string());
 }

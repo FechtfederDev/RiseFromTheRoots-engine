@@ -67,6 +67,9 @@ dskReturnToFuture::dskReturnToFuture()
     SetButtonColumn(ID_btBack, ID_btFirstEntry + ENTRIES.size() - 1);
 
     addImage(ID_logo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
+    // The graphics page opens at once: the pictures of its preview are read while this menu is shown
+    if(dskModSettings::isOffered())
+        dskModSettings::prefetchPreview();
 }
 
 bool dskReturnToFuture::isOffered()

@@ -324,6 +324,8 @@ BOOST_AUTO_TEST_CASE(PreviewShowsTheHdGroundForTheNewLookAndElseThePackOrTheOrig
     // The new look in greenland, the original files in the wasteland, a pack in winter
     preview.showLandscapes(world, {{"", texturePacks::ORIGINAL_NAME, "green_by_someone"}}, ground.string());
     BOOST_TEST(preview.getNumTextures(0) == av::listTerrain(texturePacks::Pack{}, world, 0).size());
+    // The HD textures are read in the background, the preview has them when they are read
+    preview.finishLoading();
     BOOST_TEST(preview.getNumHdTextures(0) == 1u);
     BOOST_TEST(preview.getNumHdTextures(1) == 0u);
     BOOST_TEST(preview.getNumHdTextures(2) == 0u);
@@ -332,6 +334,13 @@ BOOST_AUTO_TEST_CASE(PreviewShowsTheHdGroundForTheNewLookAndElseThePackOrTheOrig
     BOOST_TEST(preview.getNumHdTextures(0) == 0u);
     preview.showLandscapes(world, {{"", "", ""}}, "");
     BOOST_TEST(preview.getNumHdTextures(0) == 0u);
+
+    // Read before the page is made (the menu before it): the next preview shows the same
+    av::SetPreview::prefetchGround(ground.string());
+    av::SetPreview next("");
+    next.showLandscapes(world, {{"", "", ""}}, ground.string());
+    next.finishLoading();
+    BOOST_TEST(next.getNumHdTextures(0) == 1u);
     logAcc.clearLog();
 }
 

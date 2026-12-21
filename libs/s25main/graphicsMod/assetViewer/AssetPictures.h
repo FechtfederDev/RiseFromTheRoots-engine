@@ -6,6 +6,7 @@
 
 #include "Rect.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
+#include "libsiedler2/PixelBufferBGRA.h"
 #include <map>
 #include <memory>
 #include <string>
@@ -62,10 +63,19 @@ HdPicture loadHdPicture(const PackageImage& image);
 constexpr unsigned GROUND_PICTURE_SIZE = 64;
 /// Node distances of the ground such a picture shows
 constexpr float GROUND_PICTURE_NODES = 2.f;
+/// Pixels of the picture of an HD ground texture, read without the interface (also in a thread): empty and the reason
+/// if the file cannot be read
+struct GroundPixels
+{
+    libsiedler2::PixelBufferBGRA pixels;
+    std::string error;
+};
 /// The part of an HD ground texture (graphicsMod::hdGround) over GROUND_PICTURE_NODES node distances from its top left
 /// corner, at pxPerNode texture pixels per node distance, shrunk to at most GROUND_PICTURE_SIZE pixels by the mean
-/// of its pixels; nothing (and a log line) if the file cannot be read
-HdPicture loadGroundPicture(const std::string& file, float pxPerNode);
+/// of its pixels
+GroundPixels loadGroundPixels(const std::string& file, float pxPerNode);
+/// The picture of such pixels of the file; nothing (and a log line with the reason) if they could not be read
+HdPicture toGroundPicture(const GroundPixels& ground, const std::string& file);
 
 /// Draw the original into the bounds (scaled up without filtering, centred, aspect kept), its player color in the
 /// given one
