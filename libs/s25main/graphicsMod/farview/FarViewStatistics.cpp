@@ -17,6 +17,7 @@
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
@@ -214,7 +215,7 @@ namespace {
     std::optional<StatisticType> getFocusOf(const View view, const std::vector<StatisticType>& categories)
     {
         const std::optional<StatisticType> focus = getFocus(view);
-        return focus && std::ranges::find(categories, *focus) != categories.end() ? focus : std::nullopt;
+        return focus && helpers::contains(categories, *focus) ? focus : std::nullopt;
     }
 
     /// What the window shows now for the player of the view
@@ -446,7 +447,8 @@ namespace {
     /// The curves of other players than the own one compare a category between the players
     bool comparesPlayers(const Chart& chart, const unsigned char ownPlayer)
     {
-        return std::ranges::any_of(chart.curves, [ownPlayer](const Curve& curve) { return curve.player != ownPlayer; });
+        return helpers::containsIf(chart.curves,
+                                    [ownPlayer](const Curve& curve) { return curve.player != ownPlayer; });
     }
 
     tok::Rgba getColor(const GameWorldBase& world, const Chart& chart, const size_t index,
@@ -637,7 +639,7 @@ std::vector<StatisticType> getCategories(const View view, const std::vector<Good
         case View::Military: return {StatisticType::Country, StatisticType::Military, StatisticType::Vanquished};
         case View::Transport:
             // The gold only with the coins chosen, so it does not stay with every good
-            if(std::ranges::find(goods, GoodType::Coins) != goods.end())
+            if(helpers::contains(goods, GoodType::Coins))
                 return {StatisticType::Merchandise, StatisticType::Gold};
             return {StatisticType::Merchandise};
         case View::Economy: return {StatisticType::Productivity, StatisticType::Buildings, StatisticType::Inhabitants};
@@ -674,7 +676,7 @@ Chart getChart(const View view, const std::vector<GoodType>& goods, const std::o
 {
     Chart chart;
     const std::vector<StatisticType> categories = getCategories(view, goods);
-    if(focus && std::ranges::find(categories, *focus) != categories.end())
+    if(focus && helpers::contains(categories, *focus))
     {
         chart.curves.push_back(Curve{focus, {}, ownPlayer});
         for(const unsigned char player : shownPlayers)
@@ -693,7 +695,7 @@ Chart getChart(const View view, const std::vector<GoodType>& goods, const std::o
         for(const MerchandiseGroup group : groups)
             chart.curves.push_back(Curve{std::nullopt, group, ownPlayer});
         chart.hasUncountedGoods =
-          std::ranges::any_of(goods, [](const GoodType good) { return !getMerchandiseGroup(good); });
+          helpers::containsIf(goods, [](const GoodType good) { return !getMerchandiseGroup(good); });
         if(chart.curves.empty())
             chart.curves.push_back(Curve{StatisticType::Merchandise, {}, ownPlayer});
         return chart;
@@ -1035,8 +1037,7 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         for(size_t i = 0; i < layout.legend.size(); ++i)
         {
             const std::optional<StatisticType> category = layout.chart.curves[i].category;
-            if(category && isPointInRect(pos, layout.legend[i])
-               && std::ranges::find(layout.categories, *category) != layout.categories.end())
+            if(category && isPointInRect(pos, layout.legend[i]) && helpers::contains(layout.categories, *category))
                 setFocus(view, category);
         }
     }

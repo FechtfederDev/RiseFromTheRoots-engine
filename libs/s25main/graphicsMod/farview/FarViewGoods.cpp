@@ -94,13 +94,13 @@ namespace {
         isSeen[static_cast<unsigned>(good)] = true;
         for(unsigned link = 0; link <= maxLinks && !wanted.empty(); link++)
         {
-            if(std::ranges::any_of(wanted, [type](const GoodType g) { return produces(type, g); }))
+            if(helpers::containsIf(wanted, [type](const GoodType g) { return produces(type, g); }))
                 return link;
             // What the makers of this link need is made by the next one
             std::vector<GoodType> next;
             for(const BuildingType maker : helpers::EnumRange<BuildingType>{})
             {
-                if(!std::ranges::any_of(wanted, [maker](const GoodType g) { return produces(maker, g); }))
+                if(!helpers::containsIf(wanted, [maker](const GoodType g) { return produces(maker, g); }))
                     continue;
                 for(const GoodType input : BLD_WORK_DESC[maker].waresNeeded)
                 {
@@ -125,12 +125,12 @@ namespace {
         isSeen[static_cast<unsigned>(good)] = true;
         for(unsigned link = 1; link <= maxLinks && !made.empty(); link++)
         {
-            if(std::ranges::any_of(made, [type](const GoodType g) { return needs(type, g); }))
+            if(helpers::containsIf(made, [type](const GoodType g) { return needs(type, g); }))
                 return link;
             std::vector<GoodType> next;
             for(const BuildingType user : helpers::EnumRange<BuildingType>{})
             {
-                if(!std::ranges::any_of(made, [user](const GoodType g) {
+                if(!helpers::containsIf(made, [user](const GoodType g) {
                        return needs(user, g) && !(BuildingProperties::isMine(user) && isProvision(g));
                    }))
                     continue;
@@ -182,8 +182,11 @@ namespace {
     /// The goods in the order of GOODS
     void sortGoods(std::vector<GoodType>& goods)
     {
-        std::ranges::sort(goods, {},
-                          [](const GoodType good) { return std::ranges::find(GOODS, good) - GOODS.begin(); });
+        const auto placeOf = [](const GoodType good) {
+            return std::find(GOODS.begin(), GOODS.end(), good) - GOODS.begin();
+        };
+        std::sort(goods.begin(), goods.end(),
+                  [placeOf](const GoodType lhs, const GoodType rhs) { return placeOf(lhs) < placeOf(rhs); });
     }
 
     void setCategoryValue(const int value)
@@ -289,8 +292,8 @@ Category getCategory(const GoodType good)
 std::vector<GoodType> getGoodsOf(const Category category)
 {
     std::vector<GoodType> result;
-    std::ranges::copy_if(GOODS, std::back_inserter(result),
-                         [category](const GoodType good) { return getCategory(good) == category; });
+    std::copy_if(GOODS.begin(), GOODS.end(), std::back_inserter(result),
+                 [category](const GoodType good) { return getCategory(good) == category; });
     return result;
 }
 
@@ -311,9 +314,9 @@ std::string getCategoryName(const Category category)
 void toggleGood(const GoodType good)
 {
     const GoodType general = convertShields(good);
-    RTTR_Assert(std::ranges::find(GOODS, general) != GOODS.end());
+    RTTR_Assert(helpers::contains(GOODS, general));
     std::vector<GoodType>& goods = startPick();
-    if(const auto it = std::ranges::find(goods, general); it != goods.end())
+    if(const auto it = helpers::find(goods, general); it != goods.end())
         goods.erase(it);
     else
     {
@@ -329,7 +332,7 @@ void toggleCategory(const Category category)
     std::vector<GoodType>& goods = startPick();
     for(const GoodType good : getGoodsOf(category))
     {
-        const auto it = std::ranges::find(goods, good);
+        const auto it = helpers::find(goods, good);
         if(isChosenBefore)
             goods.erase(it);
         else if(it == goods.end())
@@ -342,7 +345,8 @@ void toggleCategory(const Category category)
 bool isCategoryChosen(const Category category)
 {
     const std::vector<GoodType> ofCategory = getGoodsOf(category);
-    return !ofCategory.empty() && std::ranges::all_of(ofCategory, [](const GoodType good) { return isChosen(good); });
+    return !ofCategory.empty()
+           && std::all_of(ofCategory.begin(), ofCategory.end(), [](const GoodType good) { return isChosen(good); });
 }
 
 void resetPicked()
@@ -461,7 +465,7 @@ bool isNextLink(const GoodType good, const ChainPlace& from, const ChainPlace& t
             if(to.role == ChainRole::Consumer && to.stage == from.stage + 1)
             {
                 const std::vector<GoodType> made = getProducts(from.type);
-                return std::ranges::any_of(made, [&to](const GoodType g) { return needs(to.type, g); })
+                return helpers::containsIf(made, [&to](const GoodType g) { return needs(to.type, g); })
                        && !BuildingProperties::isMine(from.type);
             }
             if(from.stage != 1)
@@ -493,7 +497,7 @@ getLinks(const GoodType good, const std::vector<ChainPlace>& places,
         if(!nearest)
             continue;
         const std::pair<size_t, size_t> link(std::min(i, nearest->second), std::max(i, nearest->second));
-        if(std::ranges::find(links, link) == links.end())
+        if(!helpers::contains(links, link))
             links.push_back(link);
     }
     return links;
@@ -539,7 +543,9 @@ std::vector<ChainMember> getChainMembers(const GamePlayer& player, const GoodTyp
         if(getStored(*store, good) > 0)
             add(*store, getStorePlace(store->getBuildingType()));
     }
-    std::ranges::stable_sort(members, {}, [](const ChainMember& member) { return std::abs(member.place.stage); });
+    std::stable_sort(members.begin(), members.end(), [](const ChainMember& lhs, const ChainMember& rhs) {
+        return std::abs(lhs.place.stage) < std::abs(rhs.place.stage);
+    });
     if(members.size() > max)
         members.resize(max);
     return members;
@@ -556,9 +562,10 @@ std::vector<ChainPlace> getChainTypes(const std::vector<GoodType>& goods, const 
     for(const GoodType good : goods)
         mergePlaces(places, getChainPlaces(good, depth, [](BuildingType) { return true; }));
     std::vector<ChainPlace> types;
-    std::ranges::copy_if(places, std::back_inserter(types),
-                         [](const ChainPlace& place) { return place.role != ChainRole::None; });
-    std::ranges::stable_sort(types, {}, [](const ChainPlace& place) { return place.stage; });
+    std::copy_if(places.begin(), places.end(), std::back_inserter(types),
+                 [](const ChainPlace& place) { return place.role != ChainRole::None; });
+    std::stable_sort(types.begin(), types.end(),
+                     [](const ChainPlace& lhs, const ChainPlace& rhs) { return lhs.stage < rhs.stage; });
     return types;
 }
 

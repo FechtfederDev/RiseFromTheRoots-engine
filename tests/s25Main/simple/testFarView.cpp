@@ -23,6 +23,7 @@
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "helpers/EnumRange.h"
+#include "helpers/containerUtils.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "gameData/SettingTypeConv.h"
 #include "s25util/Serializer.h"
@@ -290,7 +291,7 @@ BOOST_AUTO_TEST_CASE(ASupplierShowsOnlyWhereThePlayerHasABuildingItDeliversTo)
 {
     std::vector<BuildingType> owned = {BuildingType::Farm,        BuildingType::Woodcutter, BuildingType::IronMine,
                                        BuildingType::Ironsmelter, BuildingType::Armory,     BuildingType::Bakery};
-    const auto has = [&owned](const BuildingType type) { return std::ranges::find(owned, type) != owned.end(); };
+    const auto has = [&owned](const BuildingType type) { return helpers::contains(owned, type); };
     const auto roleOf = [&has](const BuildingType type) {
         return goods::getChainPlaces(GoodType::Iron, {2, 1}, has)[type].role;
     };
@@ -516,9 +517,11 @@ BOOST_AUTO_TEST_CASE(TheBuildingsOfTheChainAreListedInTheOrderOfTheFlow)
     for(const goods::ChainPlace& place : beer)
         types.push_back(place.type);
     for(const BuildingType type : {BuildingType::Farm, BuildingType::Well, BuildingType::Brewery})
-        BOOST_TEST((std::ranges::find(types, type) != types.end()));
+        BOOST_TEST(helpers::contains(types, type));
     BOOST_TEST((beer.back().type == BuildingType::Brewery));
-    BOOST_TEST(std::ranges::is_sorted(beer, {}, [](const goods::ChainPlace& place) { return place.stage; }));
+    BOOST_TEST(std::is_sorted(beer.begin(), beer.end(), [](const goods::ChainPlace& lhs, const goods::ChainPlace& rhs) {
+        return lhs.stage < rhs.stage;
+    }));
     BOOST_TEST(goods::getChainTypes({}, {1, 1}).empty());
 }
 
@@ -605,7 +608,7 @@ BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsTheProducerOfOneGoodTheLeadOf
             continue;
         }
         BOOST_TEST((base(ofCategory) == *lead));
-        BOOST_TEST(std::ranges::any_of(ofCategory, [&](const GoodType good) {
+        BOOST_TEST(helpers::containsIf(ofCategory, [&](const GoodType good) {
             return goods::getRole(good, *lead, goods::Depth{}) == ChainRole::Producer;
         }));
     }

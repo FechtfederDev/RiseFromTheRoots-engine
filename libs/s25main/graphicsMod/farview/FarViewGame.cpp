@@ -448,7 +448,7 @@ FlagWaresScope::~FlagWaresScope()
 
 void FlagWaresScope::lightWare(const glArchivItem_Bitmap& bmp, const Position& origin)
 {
-    const bool isLit = std::ranges::find(getChosenStacks(), &bmp) != getChosenStacks().end();
+    const bool isLit = helpers::contains(getChosenStacks(), &bmp);
     mapLook::setHighlight(isLit);
     if(isLit)
         overlay::add(goods::getWareSpot(static_cast<float>(origin.x), static_cast<float>(origin.y), false));
@@ -539,8 +539,7 @@ void FightLight::onSprite(const unsigned playerColor, const frame::SpriteArrays*
     // (a sprite without a player colour, the armour of a fighter, belongs to the fighter drawn before it)
     if(playerColor == 0)
         return;
-    const auto fighter =
-      std::ranges::find_if(fighters_, [playerColor](const Fighter& f) { return f.color == playerColor; });
+    const auto fighter = helpers::findIf(fighters_, [playerColor](const Fighter& f) { return f.color == playerColor; });
     if(fighter == fighters_.end())
     {
         current_.reset();
@@ -553,7 +552,7 @@ void FightLight::onSprite(const unsigned playerColor, const frame::SpriteArrays*
         mapLook::setHighlight(true, 0.f, fighter->light->highlight);
     else
         mapLook::setHighlight(false);
-    if(std::ranges::any_of(drawn_, [index](const Drawn& d) { return d.fighter == index; }))
+    if(helpers::containsIf(drawn_, [index](const Drawn& d) { return d.fighter == index; }))
         return;
     // The side of his sprite: the middle of the quad of its body
     bool isLeft = drawn_.empty();
@@ -615,7 +614,7 @@ SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& fig
                       world.getPlayer(player).color,
                       getSoldierLight(world, lighting, viewer.getPlayerId(), player, visibility, foot)});
             }
-            if(std::ranges::none_of(fighters, [](const FightLight::Fighter& f) { return f.light.has_value(); }))
+            if(!helpers::containsIf(fighters, [](const FightLight::Fighter& f) { return f.light.has_value(); }))
                 return;
             fight_.emplace(pos, std::move(fighters));
             return;

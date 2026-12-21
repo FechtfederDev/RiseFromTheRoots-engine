@@ -16,6 +16,7 @@
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
 #include "ogl/ITexture.h"
@@ -289,7 +290,7 @@ unsigned getChainCount(const GamePlayer& player, const BuildingType type)
     if(!BuildingProperties::isMilitary(type))
         return buildings.getBuildingNums().buildings[type];
     const auto& military = buildings.getMilitaryBuildings();
-    return static_cast<unsigned>(std::ranges::count_if(military, [type](const nobMilitary* building) {
+    return static_cast<unsigned>(helpers::countIf(military, [type](const nobMilitary* building) {
         return building->getBuildingType() == type
                && goods::takesCoins(building->isGoldDisabledVirtual(), building->getNumCoins());
     }));

@@ -20,6 +20,7 @@
 #include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
@@ -412,7 +413,7 @@ Coins getCoins(const std::vector<bool>& acceptsCoins)
 {
     if(acceptsCoins.empty())
         return Coins::None;
-    const auto accepting = static_cast<size_t>(std::ranges::count(acceptsCoins, true));
+    const size_t accepting = helpers::count(acceptsCoins, true);
     if(accepting == acceptsCoins.size())
         return Coins::On;
     return accepting == 0 ? Coins::Off : Coins::Mixed;

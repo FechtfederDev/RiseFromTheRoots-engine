@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
@@ -157,7 +158,7 @@ namespace {
             return std::nullopt;
         for(const Block& block : layout.blocks)
         {
-            const auto it = std::ranges::find(block.entries, *dragEntry_);
+            const auto it = helpers::find(block.entries, *dragEntry_);
             if(it != block.entries.end())
                 return block.bars[static_cast<size_t>(it - block.entries.begin())];
         }

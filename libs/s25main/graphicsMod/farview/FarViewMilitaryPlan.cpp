@@ -267,8 +267,9 @@ void drawTroops(const frame::FrameContext& context)
     std::array<glArchivItem_Bitmap*, NUM_RANKS> bitmaps{};
     for(unsigned rank = 0; rank < NUM_RANKS; rank++)
         bitmaps[rank] = LOADER.getMapImage(RANK_TEXTURE + rank);
-    const glArchivItem_Bitmap* widest = *std::ranges::max_element(
-      bitmaps, [](const auto* a, const auto* b) { return (a ? a->getWidth() : 0) < (b ? b->getWidth() : 0); });
+    const glArchivItem_Bitmap* widest =
+      *std::max_element(bitmaps.begin(), bitmaps.end(),
+                        [](const auto* a, const auto* b) { return (a ? a->getWidth() : 0) < (b ? b->getWidth() : 0); });
     if(!widest)
         return;
     const float width = static_cast<float>(widest->getWidth()) * perPixel;
