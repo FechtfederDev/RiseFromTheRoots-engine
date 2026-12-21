@@ -73,4 +73,9 @@ bool draw(glSmartBitmap& bmp, const DrawPoint& drawPt, unsigned color, unsigned 
 /// above, its alpha), else empty
 std::optional<float> getDrawnShare();
 
+/// True if a frame of a blend drawn with share (getDrawnShare) shows the shadow of the original in its texture where
+/// the objects cast no shadows of their own: only the frame below. With the frame above as well, the shadows of both
+/// darkened each other where they overlap, the more the further the blend, a pulse with each frame of the sway.
+bool showsOriginalShadow(float share);
+
 } // namespace graphicsMod::treePace

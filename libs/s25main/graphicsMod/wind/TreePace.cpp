@@ -136,4 +136,10 @@ std::optional<float> getDrawnShare()
     return drawnShare;
 }
 
+bool showsOriginalShadow(const float share)
+{
+    RTTR_Assert(share > 0.f && share <= 1.f);
+    return share >= 1.f;
+}
+
 } // namespace graphicsMod::treePace

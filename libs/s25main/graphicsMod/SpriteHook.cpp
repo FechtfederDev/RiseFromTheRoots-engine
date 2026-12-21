@@ -71,6 +71,15 @@ namespace {
         return (use == castShadow::SpriteUse::DrawBody || texture.bakedShadow) ? castShadow::BODY_MIN_ALPHA : 0.f;
     }
 
+    /// True while the frame above of a blended sway is drawn, the objects collected into the batch without cast shadows
+    /// (not in the mask pass, which keeps the shadows of the original)
+    bool isFrameAboveWithoutCastShadows(const bool shadow)
+    {
+        const std::optional<float> share = treePace::getDrawnShare();
+        return !shadow && share && !treePace::showsOriginalShadow(*share) && currentShadows
+               && !currentShadows->isActive() && spriteBatch::isCollecting() && !captureMask::isActive();
+    }
+
     /// A sprite drawn now handed to the cast shadows of the ShadowScope (castShadow::Renderer::onSprite): how it is
     /// drawn, as always without them. A frame of a blended sway casts and covers in its share while the instance
     /// exists.
@@ -84,6 +93,10 @@ namespace {
             if(const std::optional<float> share = treePace::getDrawnShare())
                 blend_.emplace(*currentShadows, *share);
             use_ = currentShadows->onSprite(texture, numVertices, shadow, arrays);
+            // Without cast shadows the frame above of a blend is drawn as its body under a soft edge (addBody): only
+            // the frame below shows the shadow of the original in its texture (treePace::showsOriginalShadow)
+            if(isFrameAboveWithoutCastShadows(shadow) && spriteBatch::hasSoftEdge())
+                use_ = castShadow::SpriteUse::DrawBody;
         }
         castShadow::SpriteUse getUse() const { return use_; }
 
@@ -140,9 +153,11 @@ namespace {
         // A frame of a blended sway: its cover into the shadows, the ground behind it takes the shadow in its share.
         // Under the alpha test (cast shadows) with a soft edge, that tests the alpha of the texture alone: the frame
         // coming in with its share as the alpha would appear at once where the share passes the alpha test.
-        if(!shadow && currentShadows && currentShadows->isBlending())
+        const bool isBlending = !shadow && currentShadows && currentShadows->isBlending();
+        if(isBlending || isFrameAboveWithoutCastShadows(shadow))
         {
-            currentShadows->addCover(texture, numVertices, arrays, minAlpha);
+            if(isBlending)
+                currentShadows->addCover(texture, numVertices, arrays, minAlpha);
             if(minAlpha > 0.f && spriteBatch::hasSoftEdge())
             {
                 spriteBatch::addSoftEdge(texture, numVertices, arrays, nullptr, minAlpha);

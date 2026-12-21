@@ -128,4 +128,17 @@ BOOST_AUTO_TEST_CASE(TreesWithoutHdImagesAreDrawnAsInTheOriginal)
     BOOST_TEST(!treePace::draw(other, DrawPoint(0, 0), COLOR_WHITE, 0));
 }
 
+BOOST_AUTO_TEST_CASE(OnlyTheFrameBelowShowsTheShadowOfTheOriginal)
+{
+    // Drawn alone or as the frame below of a blend, a frame shows its shadow
+    BOOST_TEST(treePace::showsOriginalShadow(1.f));
+    // The frame above never does at any step of the sway: no second shadow over the first
+    for(unsigned step = 0; step < NUM_STEPS; step++)
+    {
+        const treePace::Blend blend = treePace::getBlend(step);
+        if(blend.aboveShare > 0.f)
+            BOOST_TEST(!treePace::showsOriginalShadow(blend.aboveShare), step);
+    }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
