@@ -41,7 +41,7 @@ std::vector<std::string> getKeys(const std::vector<K>& keys)
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 53 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 54 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -88,6 +88,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Water & coast", "Water"},
                             {"Water & coast", "Water color"},
                             {"Water & coast", "Surf"},
+                            {"Water & coast", "Ice floes"},
                             {"Water & coast", "Water decoration"},
                             {"Water & coast", "Reflections"},
                             {"Mountains", "Snow"},
@@ -120,6 +121,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
        {"water", "water_waves", "water_depth", "water_swamp", "water_mud_shore", "water_swash_edge", "water_toxic",
         "water_route_alpha"}},
       {"Surf", {"water_surf", "water_swash", "water_surf_rock", "water_swash_follow"}},
+      {"Ice floes", {"water_floes", "water_floes_pack"}},
       {"Water decoration", {"water_river", "water_river_lake", "water_wake", "water_fish"}},
       {"Shadows", {"terrain_shadow", "cast_shadow", "object_shadow", "cast_shadow_strength"}},
       {"Fire and smoke", {"smoke_render", "fire_render"}}};

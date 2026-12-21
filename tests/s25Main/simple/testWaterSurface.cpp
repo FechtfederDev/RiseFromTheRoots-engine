@@ -1739,16 +1739,17 @@ BOOST_AUTO_TEST_CASE(DriftIceEndsShortOfTheLandAndOfTheFringe)
 
 BOOST_AUTO_TEST_CASE(FloePackFromItsSettings)
 {
-    // Drift ice is off without its switch (the default); on, the share from which large floes form and the cover
-    // (percent of the settings as a share), the size of the largest floes in world pixels. The program takes them in
-    // one uniform
+    // Drift ice is on by default with the floes; off without its switch; on, the share from which large floes form and
+    // the cover (percent of the settings as a share), the size of the largest floes in world pixels. The program takes
+    // them in one uniform
     namespace ws = graphicsMod::waterSurface;
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
-    BOOST_TEST(reg::entry(K::water_floes_pack).defaultValue == 0);
+    BOOST_TEST(reg::entry(K::water_floes).defaultValue == 1);
+    BOOST_TEST(reg::entry(K::water_floes_pack).defaultValue == 1);
     const std::array<K, 4> keys = {
       {K::water_floes_pack, K::water_floes_pack_from, K::water_floes_pack_px, K::water_floes_pack_cover}};
-    std::array<int, 4> prev{};
+    std::array<int, keys.size()> prev{};
     for(unsigned i = 0; i < keys.size(); i++)
         prev[i] = reg::value(keys[i]);
     reg::set(K::water_floes_pack, 0);

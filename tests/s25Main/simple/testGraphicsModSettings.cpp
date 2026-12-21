@@ -291,6 +291,8 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"water_swamp", 3, 3},
                                                                                  {"water_mud_shore", 2, 2},
                                                                                  {"water_surf", 4, 4},
+                                                                                 {"water_floes", 1, 1},
+                                                                                 {"water_floes_pack", 1, 1},
                                                                                  {"water_swash", 2, 2},
                                                                                  {"water_surf_rock", 3, 3},
                                                                                  {"water_swash_edge", 2, 2},

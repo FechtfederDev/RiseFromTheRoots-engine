@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Building block of the family water: a few single ice floes of the ice of the ground (water_floes, prototype;
+// Building block of the family water: a few single ice floes of the ice of the ground (water_floes;
 // waterSurface::PART_FLOES). The share of floes of the corners (vSwamp: the shore distance is built with the floes as
 // its share, ShoreDistance::isFloeShare) fades over several nodes; where it is, some cells of a lattice fixed to the
 // world get one floe each, more of them the higher the share (about as many as on the original texture of the ice
@@ -161,9 +161,10 @@ const vec3 FLOE_DRIFT_FLANK = vec3(0.28, 0.7, 0.82);
 const float FLOE_DRIFT_FLANK_MIX = 0.6;
 const float FLOE_DRIFT_FLANK_PER_PX = 25.0;
 const float FLOE_DRIFT_FLANK_MAX_PX = 2.5;
-// The top whiter than the ice of the ground (snow on it, as on drift ice): its color, how much of it
+// The top a little whiter than the ice of the ground (snow on it, as on drift ice): its color, how much of it (a
+// tenth: the top is a touch lighter than the ice of the ground next to it; more makes the floes look white on blue ice)
 const vec3 FLOE_DRIFT_WHITE = vec3(0.88, 0.94, 0.97);
-const float FLOE_DRIFT_WHITEN = 0.55;
+const float FLOE_DRIFT_WHITEN = 0.1;
 // The ice below the water around a floe, turquoise through the water: how far it reaches in ground pixels per pixel of
 // the radius (at most FLOE_DRIFT_SHELF_MAX_PX), how much of the color it takes at the floe
 const float FLOE_DRIFT_SHELF = 0.12;

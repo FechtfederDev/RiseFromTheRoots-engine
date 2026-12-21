@@ -776,10 +776,6 @@ msgid "Mud bank: variation of width, shading and lip along the shore in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc
-msgid "Drift ice"
-msgstr ""
-
-#: libs/s25main/graphicsMod/water/switches.inc
 msgid "Drift ice: loose floes of many sizes with open water between them, larger ones deep in large fields, and calm water"
 msgstr ""
 

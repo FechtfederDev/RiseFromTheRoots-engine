@@ -66,13 +66,13 @@ unsigned getDepth();
 constexpr unsigned MAX_SWAMP = 3;
 void setSwamp(unsigned swamp);
 unsigned getSwamp();
-/// Ice floes (water_floes, prototype): 1 draws a few single floes of the ice of the ground where the share of floes of
-/// the corners says (a shore distance built with the floes as its share, ShoreDistance::isFloeShare), instead of the
-/// floes of the texture; they keep their place and only sway a little. Only with the coast (terrain_blend 2), the
-/// caller decides (TerrainHook).
+/// Ice floes (setting "water_floes", on by default): 1 draws a few single floes of the ice of the ground where the
+/// share of floes of the corners says (a shore distance built with the floes as its share, ShoreDistance::isFloeShare),
+/// instead of the floes of the texture; they keep their place and only sway a little. Only with the coast
+/// (terrain_blend 2), the caller decides (TerrainHook).
 unsigned getFloes();
-/// Drift ice (setting "water_floes_pack", a prototype, only with water_floes): loose floes of many sizes scattered over
-/// the fields of ice floes with open water between them, few and small ones at the edge of a field, larger ones
+/// Drift ice (setting "water_floes_pack", on by default, only with water_floes): loose floes of many sizes scattered
+/// over the fields of ice floes with open water between them, few and small ones at the edge of a field, larger ones
 /// reaching over the nodes deep in large fields, and calm water there. from: share of floes around (the share of the
 /// corners, "water_floes_pack_from" in percent) from which large floes form; largestPx: size of the largest floes in
 /// world pixels ("water_floes_pack_px"); cover: share of the water covered where the field is full
