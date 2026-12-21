@@ -21,8 +21,14 @@ class MapView;
 namespace graphicsMod::mountainLook {
 
 /// Stage of the switch "mountain_look", looked up by its key (0 without it): 0 off, 1 the seam, 2 to 4 the seam and the
-/// material medium, strong and very strong, 5 the seam, the material strong and a strong slope light
+/// material medium, strong and very strong, 5 the seam, the material strong and a strong slope light, 6 automatic:
+/// the stage of the landscape of the game (getAutoStage)
 constexpr unsigned MAX_STAGE = 5;
+constexpr unsigned AUTO_VALUE = 6;
+/// Stage the automatic value shows on a landscape (0 greenland, 1 wasteland, 2 winter; others as greenland): the
+/// material on the green and the snowy mountains, only the seam on the wasteland where the material looks worse
+unsigned getAutoStage(unsigned landscape);
+/// Stage that applies (the automatic value resolved by the landscape of the game, greenland outside of a game)
 unsigned getStage();
 bool hasSeam();
 bool hasMaterial();

@@ -180,4 +180,16 @@ BOOST_AUTO_TEST_CASE(StagesGrowInStrengthAndCalmTheSlopeLight)
     BOOST_TEST(mountainLook::getMaterial(mountainLook::MAX_STAGE + 1).contrast == light.contrast);
 }
 
+/// The automatic value shows the material on the green and the snowy mountains and only the seam on the wasteland;
+/// a landscape out of range counts as greenland
+BOOST_AUTO_TEST_CASE(AutomaticStageByLandscape)
+{
+    BOOST_TEST(mountainLook::getAutoStage(0) == 2u);
+    BOOST_TEST(mountainLook::getAutoStage(1) == 1u);
+    BOOST_TEST(mountainLook::getAutoStage(2) == 2u);
+    BOOST_TEST(mountainLook::getAutoStage(7) == mountainLook::getAutoStage(0));
+    for(unsigned landscape = 0; landscape < 3; landscape++)
+        BOOST_TEST(mountainLook::getAutoStage(landscape) <= mountainLook::MAX_STAGE);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

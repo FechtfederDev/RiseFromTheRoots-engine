@@ -4,6 +4,7 @@
 
 #include "graphicsMod/terrain/MountainLook.h"
 #include "RTTR_Assert.h"
+#include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/terrain/MapView.h"
@@ -27,6 +28,8 @@ namespace {
       {.strength = 3.f, .contrast = 0.5f, .tint = 0.8f},
       {.strength = 2.f, .contrast = 1.8f, .tint = 1.f},
     }};
+    /// Stage of the automatic value per landscape (greenland, wasteland, winter), the judgement of the user
+    constexpr std::array<unsigned, 3> AUTO_STAGES = {2u, 1u, 2u};
     /// Stones at the foot: density right at the rock (about one stone in every fourth cell of the pebbles there) and
     /// size (1: pebbles of 1 to 3 pixels; the stones rolled down are about twice that)
     constexpr float FOOT_STONE_DENSITY = 0.25f;
@@ -98,11 +101,21 @@ namespace {
     }
 } // namespace
 
+unsigned getAutoStage(const unsigned landscape)
+{
+    return landscape < AUTO_STAGES.size() ? AUTO_STAGES[landscape] : AUTO_STAGES[0];
+}
+
 unsigned getStage()
 {
     // The switch is looked up by its key, without it the look is off
     static const reg::Entry* const entry = reg::find("mountain_look");
-    return entry ? std::min(static_cast<unsigned>(reg::value(reg::keyOf(*entry))), MAX_STAGE) : 0u;
+    if(!entry)
+        return 0u;
+    const auto value = static_cast<unsigned>(reg::value(reg::keyOf(*entry)));
+    if(value != AUTO_VALUE)
+        return std::min(value, MAX_STAGE);
+    return getAutoStage(landscapeChoice::getLandscape().value_or(0u));
 }
 
 bool hasSeam()

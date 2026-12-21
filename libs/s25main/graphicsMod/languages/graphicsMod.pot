@@ -422,7 +422,7 @@ msgid "Mountain look"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light)"
+msgid "Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light, 6 by landscape)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
