@@ -2791,6 +2791,10 @@ msgstr ""
 msgid "Cell of the grid"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Width of the lines"
+msgstr ""
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military view as a map table: nodes across a cell of the grid"
 msgstr ""
@@ -2816,15 +2820,19 @@ msgid "Own border strong, others dashed"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Marks of enemies"
+msgid "Highlight of enemies"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Military view as a map table: opacity of the plain mark under the military buildings and catapults of enemies where they are seen now, in percent (0 none)"
+msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now keep their colours, nothing of their troops, in percent of the highlight of the own (0 none)"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Marks of enemies seen"
+msgid "Highlight of enemies seen"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Enemies as a mark (0 highlight, 1 mark)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

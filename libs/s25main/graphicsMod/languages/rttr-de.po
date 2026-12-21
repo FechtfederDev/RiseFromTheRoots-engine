@@ -2791,6 +2791,10 @@ msgstr "Militär als Kartentisch: Deckkraft der Linien des Sechseckgitters, eine
 msgid "Cell of the grid"
 msgstr "Zelle des Gitters"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Width of the lines"
+msgstr "Linienbreite"
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military view as a map table: nodes across a cell of the grid"
 msgstr "Militär als Kartentisch: Knoten über eine Zelle des Gitters"
@@ -2816,16 +2820,20 @@ msgid "Own border strong, others dashed"
 msgstr "Eigene Grenze kräftig, andere gestrichelt"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Marks of enemies"
-msgstr "Marken der Gegner"
+msgid "Highlight of enemies"
+msgstr "Hervorhebung der Gegner"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Military view as a map table: opacity of the plain mark under the military buildings and catapults of enemies where they are seen now, in percent (0 none)"
-msgstr "Militär als Kartentisch: Deckkraft der schlichten Marke unter den Militärgebäuden und Katapulten der Gegner, wo sie gerade zu sehen sind, in Prozent (0 keine)"
+msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now keep their colours, nothing of their troops, in percent of the highlight of the own (0 none)"
+msgstr "Militär als Kartentisch: Militärgebäude und Katapulte der Gegner, wo sie gerade zu sehen sind, behalten ihre Farben, nichts von ihren Truppen, in Prozent der Hervorhebung der eigenen (0 keine)"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Marks of enemies seen"
-msgstr "Marken sichtbarer Gegner"
+msgid "Highlight of enemies seen"
+msgstr "Hervorhebung sichtbarer Gegner"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Enemies as a mark (0 highlight, 1 mark)"
+msgstr "Gegner als Marke (0 Hervorhebung, 1 Marke)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Reach of the catapults as a rim"

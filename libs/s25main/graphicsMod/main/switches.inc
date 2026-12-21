@@ -173,7 +173,7 @@ GM_SWITCH(far_view_military_band_percent, Main, false, true, 0, 60, 0, 18, 18, S
           gettext_noop("Top level"), "", gettext_noop("Reach of the catapults"), "far_view_military_plan",
           gettext_noop("Military view as a plan: opacity of the band of the reach of a catapult inside of its edge in "
                        "percent (0 the edge only)"))
-GM_SWITCH(far_view_military_band_rim, Main, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_band_rim, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Reach of the catapults as a rim"), "far_view_military_plan",
           gettext_noop("Military view as a plan: the reach of a catapult as a strong edge with a glow inwards instead "
                        "of an even band (0 band, 1 rim)"))
@@ -197,7 +197,7 @@ GM_SWITCH(far_view_military_rune_fast_ms, Main, false, true, 500, 20000, 0, 2500
           "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Loop of the strongest"), "far_view_military_table",
           gettext_noop("Military view as a map table: milliseconds of a loop of the circle under a building at its "
                        "full troops (the stronger the faster)"))
-GM_SWITCH(far_view_military_grid_percent, Main, false, true, 0, 100, 0, 22, 22, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_grid_percent, Main, false, true, 0, 100, 0, 20, 20, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Grid of the map table"), "far_view_military_table",
           gettext_noop("Military view as a map table: opacity of the lines of the grid of hexagons, a cell round a "
                        "node as the triangles of the terrain meet at it, in percent (0 none)"))
@@ -209,9 +209,10 @@ GM_SWITCH(far_view_military_borders, Main, false, true, 0, 1, 0, 1, 1, Switch, P
           gettext_noop("Military view as a map table: the own border strong, those of others dashed where they are "
                        "seen (0 off, 1 on)"))
 GM_SWITCH(far_view_military_enemy_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-24",
-          gettext_noop("Top level"), "", gettext_noop("Marks of enemies"), "far_view_military_table",
-          gettext_noop("Military view as a map table: opacity of the plain mark under the military buildings and "
-                       "catapults of enemies where they are seen now, in percent (0 none)"))
+          gettext_noop("Top level"), "", gettext_noop("Highlight of enemies"), "far_view_military_table",
+          gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
+                       "seen now keep their colours, nothing of their troops, in percent of the highlight of the own "
+                       "(0 none)"))
 GM_SWITCH(far_view_blueprint_opacity_percent, Main, false, true, 10, 100, 0, 40, 40, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint opacity"), "far_view_mode",
           gettext_noop("Plan look: opacity of the toned objects over the ground in percent"))
