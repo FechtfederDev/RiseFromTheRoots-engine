@@ -48,7 +48,14 @@ namespace {
     constexpr size_t LBM_FILE_HEADER = 12;
 
     std::optional<Pack> activePack;
-    std::array<std::unique_ptr<glArchivItem_Bitmap>, NUM_LANDSCAPES> activeAtlases;
+    using Atlases = std::array<std::unique_ptr<glArchivItem_Bitmap>, NUM_LANDSCAPES>;
+    /// Atlases of the active pack by landscape. Made at their first use as the loader is, so they are destroyed before
+    /// the video driver at the exit of the program: their destructor asks it to delete their textures.
+    Atlases& activeAtlases()
+    {
+        static Atlases atlases;
+        return atlases;
+    }
     /// Archives of the active pack by landscape, owned by the object override of the loader
     std::array<libsiedler2::Archiv*, NUM_LANDSCAPES> activeObjects{};
 
@@ -286,7 +293,7 @@ bool activate(const Pack& pack)
     std::optional<PackFiles> files = tryReadFiles(pack);
     if(!files)
         return false;
-    activeAtlases = std::move(files->atlases);
+    activeAtlases() = std::move(files->atlases);
     activeObjects = files->objects;
     activePack = pack;
     return true;
@@ -295,7 +302,7 @@ bool activate(const Pack& pack)
 void deactivate()
 {
     activePack.reset();
-    for(auto& atlas : activeAtlases)
+    for(auto& atlas : activeAtlases())
         atlas.reset();
     activeObjects.fill(nullptr);
 }
@@ -329,8 +336,8 @@ glArchivItem_Bitmap& getAtlas(const ResourceId& atlas, glArchivItem_Bitmap& orig
                                                                   ResourceId("tex7")};
     for(unsigned i = 0; i < NUM_LANDSCAPES; i++)
     {
-        if(atlas == ATLAS_IDS[i] && activeAtlases[i])
-            return *activeAtlases[i];
+        if(atlas == ATLAS_IDS[i] && activeAtlases()[i])
+            return *activeAtlases()[i];
     }
     return original;
 }
