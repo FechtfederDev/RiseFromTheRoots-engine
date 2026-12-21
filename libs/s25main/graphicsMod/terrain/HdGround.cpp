@@ -6,6 +6,7 @@
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/core/JsonNumber.h"
 #include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "helpers/containerUtils.h"
@@ -214,7 +215,7 @@ namespace {
     float readValue(const boost::property_tree::ptree& element, const std::string& key, float fallback, float minValue,
                     float maxValue, const std::string& owner)
     {
-        return checkValue(element.get<float>(key, fallback), key, minValue, maxValue, owner);
+        return checkValue(jsonNumber::get<float>(element, key, fallback), key, minValue, maxValue, owner);
     }
 
     /// Weight map: texels per node distance and at most per axis (a map of 1024 nodes then has 2 texels per node)
@@ -310,8 +311,9 @@ std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description)
         {
             for(const auto& lead : *mix)
             {
-                spec.mix.push_back(MaterialLead{lead.first, checkValue(lead.second.get_value<float>(), "mischung",
-                                                                       -MAX_BLEND_VALUE, MAX_BLEND_VALUE, spec.terrain)});
+                spec.mix.push_back(MaterialLead{.material = lead.first,
+                                                .lead = checkValue(jsonNumber::get<float>(lead.second), "mischung",
+                                                                   -MAX_BLEND_VALUE, MAX_BLEND_VALUE, spec.terrain)});
             }
             // (the materials with the highest leads, the others would hardly ever show)
             std::ranges::stable_sort(spec.mix,

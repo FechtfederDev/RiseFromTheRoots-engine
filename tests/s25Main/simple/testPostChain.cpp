@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "GermanNumbers.h"
 #include "graphicsMod/core/PostChain.h"
 #include <boost/test/unit_test.hpp>
-#include <locale>
 #include <map>
 #include <string>
 
@@ -17,21 +17,6 @@ PostChainDesc parse(const std::string& json)
                                                       {"b.frag", "// comment\n#version 330\nvoid main() {}\n"}};
     return PostChainDesc::parse(json, [&files](const std::string& name) { return files.at(name); });
 }
-
-/// Decimal ',' and thousands separator '.', like de_DE (the system locale becomes the global locale of the game)
-struct GermanNumbers : std::numpunct<char>
-{
-    char do_decimal_point() const override { return ','; }
-    char do_thousands_sep() const override { return '.'; }
-    std::string do_grouping() const override { return "\3"; }
-};
-
-struct GlobalLocale
-{
-    std::locale prev;
-    explicit GlobalLocale(const std::locale& loc) : prev(std::locale::global(loc)) {}
-    ~GlobalLocale() { std::locale::global(prev); }
-};
 
 const std::string HEAD = R"({"format": "s2rtt-look", "version": 1, "name": "test", )";
 } // namespace
@@ -92,7 +77,7 @@ BOOST_AUTO_TEST_CASE(InvalidChains)
 
 BOOST_AUTO_TEST_CASE(VersionsAndNumbersIgnoreLocale)
 {
-    const GlobalLocale german(std::locale(std::locale::classic(), new GermanNumbers));
+    const germanNumbers::GlobalLocale german;
     BOOST_TEST(graphicsMod::parseGlVersion("4.60", 100) == 460u);
     BOOST_TEST(graphicsMod::parseGlVersion("4.6 (Compatibility Profile) Mesa 25.2.3", 10) == 46u);
     BOOST_TEST(graphicsMod::parseGlVersion("1.20", 100) == 120u);

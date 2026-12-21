@@ -7,6 +7,7 @@
 #include "GlContext.h"
 #include "GlProgram.h"
 #include "GpuTimer.h"
+#include "JsonNumber.h"
 #include <glad/glad.h>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/filesystem/path.hpp>
@@ -63,14 +64,6 @@ namespace {
         return "#version " + std::to_string(version) + "\nvoid main() { gl_Position = gl_Vertex; }\n";
     }
 
-    /// Numbers in look.json are written with '.', independent of the locale of the game (e.g. de_DE: ',' decimal)
-    float toFloat(const boost::property_tree::ptree& node)
-    {
-        using Translator =
-          boost::property_tree::stream_translator<char, std::char_traits<char>, std::allocator<char>, float>;
-        return node.get_value<float>(Translator(std::locale::classic()));
-    }
-
     std::map<std::string, std::vector<float>> readUniforms(const boost::property_tree::ptree& node)
     {
         std::map<std::string, std::vector<float>> uniforms;
@@ -78,9 +71,9 @@ namespace {
         {
             std::vector<float> values;
             if(uni.second.empty())
-                values.push_back(toFloat(uni.second));
+                values.push_back(jsonNumber::get<float>(uni.second));
             for(const auto& v : uni.second)
-                values.push_back(toFloat(v.second));
+                values.push_back(jsonNumber::get<float>(v.second));
             if(values.empty() || values.size() > 4)
                 throw std::runtime_error("look.json: uniform " + uni.first + " needs 1 to 4 values");
             uniforms[uni.first] = values;

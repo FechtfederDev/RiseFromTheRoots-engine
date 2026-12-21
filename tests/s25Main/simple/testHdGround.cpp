@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "GermanNumbers.h"
 #include "GlslInterface.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/terrain/HdGround.h"
@@ -57,6 +58,23 @@ BOOST_AUTO_TEST_CASE(SpecsOfTheGroundBlock)
     BOOST_TEST(specs[0].colorMatch == 0.5f);
     BOOST_TEST(specs[1].pxPerNode == hdg::DEFAULT_PX_PER_NODE);
     BOOST_TEST(specs[1].colorMatch == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(NumbersIgnoreTheLocaleOfTheGame)
+{
+    const germanNumbers::GlobalLocale german;
+    const auto specs = hdg::parseSpecs(parseJson(R"({"version": 1, "boden": [
+        {"terrain": "gl_meadow1", "datei": "boden/meadow1.png", "px_pro_knoten": 224, "farbangleich": 0.5,
+         "mischung": {"gras": 0.6, "erde": -0.4}, "vielfalt": 0.3, "kante": 0.1, "hoehenblende": 0.35}]})"));
+    BOOST_TEST_REQUIRE(specs.size() == 1u);
+    BOOST_TEST(specs[0].pxPerNode == 224.f);
+    BOOST_TEST(specs[0].colorMatch == 0.5f);
+    BOOST_TEST(specs[0].variety == 0.3f);
+    BOOST_TEST(specs[0].edge == 0.1f);
+    BOOST_TEST(specs[0].heightBlend == 0.35f);
+    BOOST_TEST_REQUIRE(specs[0].mix.size() == 2u);
+    BOOST_TEST(specs[0].mix[0].lead == 0.6f);
+    BOOST_TEST(specs[0].mix[1].lead == -0.4f);
 }
 
 BOOST_AUTO_TEST_CASE(MaterialsAndTheirMix)
@@ -163,6 +181,7 @@ BOOST_AUTO_TEST_CASE(BrokenGroundBlocksAreRejected)
 {
     for(const char* text : {R"({"boden": [{"datei": "a.png"}]})", R"({"boden": [{"terrain": "gl_meadow1"}]})",
                             R"({"boden": [{"terrain": "a", "datei": "a.png", "farbangleich": 2}]})",
+                            R"({"boden": [{"terrain": "a", "datei": "a.png", "farbangleich": "half"}]})",
                             R"({"boden": [{"terrain": "a", "datei": "a.png", "px_pro_knoten": 0}]})",
                             R"({"boden": [{"terrain": "a", "datei": "a.png"}, {"terrain": "a", "datei": "b.png"}]})"})
     {
