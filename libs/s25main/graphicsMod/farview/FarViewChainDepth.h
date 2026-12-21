@@ -58,18 +58,10 @@ chronicleGhosts::Picture makeEngraving(const chronicleGhosts::Picture& shape, un
 /// building materials, the farm for the food, the iron smelter for the metal, the metalworks for the tools and the
 /// armory for the weapons; none for the other goods, that have no building in common
 std::optional<BuildingType> getLeadBuilding(goods::Category category);
-/// What the window of the goods picked, for the building in the middle
-struct Pick
-{
-    std::vector<GoodType> goods;
-    std::optional<GoodType> lastGood;
-    std::optional<goods::Category> lastCategory;
-};
-/// The building in the middle for the goods shown, only one with a picture (hasPicture): the headquarters for none,
-/// the lead building while just the goods of a category are shown, else the first producer of all of them, else the
-/// lead building of the category picked last, else the first producer of the good picked last, else that of the first
-/// good that has one, else the headquarters
-BuildingType getBaseBuilding(const Pick& pick, const std::function<bool(BuildingType)>& hasPicture);
+/// The building in the middle for the goods shown, only one with a picture (hasPicture): for a single good its first
+/// producer, for just the goods of a category its lead building, else (none, several goods or several categories, or
+/// no such building with a picture) the headquarters, where all chains meet
+BuildingType getBaseBuilding(const std::vector<GoodType>& goods, const std::function<bool(BuildingType)>& hasPicture);
 /// The picture of the building of the nation is there (an addon may lack one)
 bool hasPicture(Nation nation, BuildingType type);
 

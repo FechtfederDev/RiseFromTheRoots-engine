@@ -546,21 +546,17 @@ BOOST_AUTO_TEST_CASE(TheDepthOfTheChainIsSetInTheWindowOfTheGoods)
     reg::set(reg::Key::far_view_goods_down, 1);
 }
 
-BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsAProducerOfTheGoods)
+BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsTheProducerOfOneGoodTheLeadOfOneCategoryElseTheHeadquarters)
 {
-    using chainDepth::Pick;
     const auto all = [](BuildingType) { return true; };
-    const auto base = [&all](const Pick& pick) { return chainDepth::getBaseBuilding(pick, all); };
+    const auto base = [&all](const std::vector<GoodType>& goods) { return chainDepth::getBaseBuilding(goods, all); };
     // Nothing shown: the headquarters; one good: its first producer
-    BOOST_TEST((base(Pick{}) == BuildingType::Headquarters));
-    BOOST_TEST((base(Pick{{GoodType::Bread}, {}, {}}) == BuildingType::Bakery));
-    BOOST_TEST((base(Pick{{GoodType::Boards}, GoodType::Boards, {}}) == BuildingType::Sawmill));
-    // Several goods: the producer they have in common, else that of the good picked last
-    BOOST_TEST((base(Pick{{GoodType::Axe, GoodType::Saw}, GoodType::Axe, {}}) == BuildingType::Metalworks));
-    BOOST_TEST((base(Pick{{GoodType::Sword, GoodType::ShieldRomans}, {}, {}}) == BuildingType::Armory));
-    BOOST_TEST((base(Pick{{GoodType::Flour, GoodType::Bread}, GoodType::Flour, {}}) == BuildingType::Mill));
-    BOOST_TEST((base(Pick{{GoodType::Flour, GoodType::Bread}, GoodType::Bread, {}}) == BuildingType::Bakery));
-    BOOST_TEST((base(Pick{{GoodType::Flour, GoodType::Bread}, {}, {}}) == BuildingType::Mill));
+    BOOST_TEST((base({}) == BuildingType::Headquarters));
+    BOOST_TEST((base({GoodType::Bread}) == BuildingType::Bakery));
+    BOOST_TEST((base({GoodType::Boards}) == BuildingType::Sawmill));
+    // Several goods, even with a producer in common: the headquarters, where all chains meet
+    BOOST_TEST((base({GoodType::Axe, GoodType::Saw}) == BuildingType::Headquarters));
+    BOOST_TEST((base({GoodType::Flour, GoodType::Bread}) == BuildingType::Headquarters));
     // Just the goods of a category: its lead building, which makes one of them
     for(unsigned i = 0; i < goods::NUM_CATEGORIES; i++)
     {
@@ -568,27 +564,27 @@ BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsAProducerOfTheGoods)
         const std::vector<GoodType> ofCategory = goods::getGoodsOf(category);
         const std::optional<BuildingType> lead = chainDepth::getLeadBuilding(category);
         if(!lead)
+        {
+            BOOST_TEST((base(ofCategory) == BuildingType::Headquarters));
             continue;
-        BOOST_TEST((base(Pick{ofCategory, ofCategory.back(), category}) == *lead));
+        }
+        BOOST_TEST((base(ofCategory) == *lead));
         BOOST_TEST(std::ranges::any_of(ofCategory, [&](const GoodType good) {
             return goods::getRole(good, *lead, goods::Depth{}) == ChainRole::Producer;
         }));
     }
     BOOST_TEST(!chainDepth::getLeadBuilding(goods::Category::Other));
-    // Two categories: the lead building of the one picked last
+    // Two categories: the headquarters
     std::vector<GoodType> twoCategories = goods::getGoodsOf(goods::Category::BuildingMaterials);
     for(const GoodType good : goods::getGoodsOf(goods::Category::Food))
         twoCategories.push_back(good);
-    BOOST_TEST((base(Pick{twoCategories, GoodType::Wine, goods::Category::Food}) == BuildingType::Farm));
-    BOOST_TEST(
-      (base(Pick{twoCategories, GoodType::Stones, goods::Category::BuildingMaterials}) == BuildingType::Sawmill));
-    // Never a building without a picture, and always one: else the headquarters
+    BOOST_TEST((base(twoCategories) == BuildingType::Headquarters));
+    // Never a building without a picture: else the headquarters
     const auto withoutWine = [](const BuildingType type) {
         return type != BuildingType::Vineyard && type != BuildingType::Winery && type != BuildingType::Farm;
     };
-    const BuildingType wine = chainDepth::getBaseBuilding(Pick{twoCategories, GoodType::Wine, {}}, withoutWine);
-    BOOST_TEST(withoutWine(wine));
-    BOOST_TEST((chainDepth::getBaseBuilding(Pick{{GoodType::Wine}, GoodType::Wine, {}}, withoutWine)
+    BOOST_TEST((chainDepth::getBaseBuilding({GoodType::Wine}, withoutWine) == BuildingType::Headquarters));
+    BOOST_TEST((chainDepth::getBaseBuilding(goods::getGoodsOf(goods::Category::Food), withoutWine)
                 == BuildingType::Headquarters));
     // Its engraving leaves the free and the dark parts of the picture out and takes its bright parts in full
     BOOST_TEST(chainDepth::getEngravingAlpha(0) == 0u);
@@ -615,31 +611,6 @@ BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsAProducerOfTheGoods)
         hasStepBetween = hasStepBetween || (enlarged.alpha[x] > 0u && enlarged.alpha[x] < 255u);
     }
     BOOST_TEST(hasStepBetween);
-}
-
-BOOST_AUTO_TEST_CASE(TheGoodPickedLastIsTheLastClickedThatIsStillShown)
-{
-    // (the window picks from what the registers show: wood)
-    reg::set(reg::Key::far_view_goods, 0);
-    reg::set(reg::Key::far_view_goods_category, 0);
-    goods::resetPicked();
-    BOOST_TEST(!goods::getLastPicked());
-    goods::toggleGood(GoodType::Bread);
-    goods::toggleGood(GoodType::Flour);
-    BOOST_TEST((goods::getLastPicked() == GoodType::Flour));
-    goods::toggleGood(GoodType::Flour);
-    BOOST_TEST((goods::getLastPicked() == GoodType::Bread));
-    goods::toggleGood(GoodType::Bread);
-    BOOST_TEST(!goods::getLastPicked());
-    goods::toggleCategory(goods::Category::Tools);
-    BOOST_TEST((goods::getLastPicked() == goods::getGoodsOf(goods::Category::Tools).back()));
-    BOOST_TEST((goods::getLastPickedCategory() == goods::Category::Tools));
-    goods::toggleGood(GoodType::Bread);
-    BOOST_TEST(!goods::getLastPickedCategory());
-    goods::resetPicked();
-    BOOST_TEST(!goods::getLastPicked());
-    reg::set(reg::Key::far_view_goods, reg::entry(reg::Key::far_view_goods).defaultValue);
-    reset();
 }
 
 BOOST_AUTO_TEST_CASE(EachGameStartsWithoutAView)

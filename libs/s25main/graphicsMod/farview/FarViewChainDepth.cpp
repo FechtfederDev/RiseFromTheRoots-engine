@@ -16,7 +16,6 @@
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/EnumRange.h"
-#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
 #include "libsiedler2/ArchivItem_BitmapBase.h"
@@ -242,51 +241,26 @@ std::optional<BuildingType> getLeadBuilding(const goods::Category category)
     return std::nullopt;
 }
 
-BuildingType getBaseBuilding(const Pick& pick, const std::function<bool(BuildingType)>& hasPicture)
+BuildingType getBaseBuilding(const std::vector<GoodType>& goods, const std::function<bool(BuildingType)>& hasPicture)
 {
-    const std::vector<GoodType>& goods = pick.goods;
-    const auto isProducerOf = [](const GoodType good, const BuildingType type) {
-        return goods::getRole(good, type, goods::Depth{}) == ChainRole::Producer;
-    };
-    const auto getFirst = [&hasPicture](const auto& isWanted) -> std::optional<BuildingType> {
+    if(goods.size() == 1u)
+    {
         for(const BuildingType type : helpers::EnumRange<BuildingType>{})
         {
-            if(isWanted(type) && hasPicture(type))
+            if(goods::getRole(goods.front(), type, goods::Depth{}) == ChainRole::Producer && hasPicture(type))
                 return type;
         }
-        return std::nullopt;
-    };
-    const auto getLead = [&hasPicture](const goods::Category category) -> std::optional<BuildingType> {
-        const std::optional<BuildingType> lead = getLeadBuilding(category);
-        return lead && hasPicture(*lead) ? lead : std::nullopt;
-    };
-    if(goods.empty())
         return BuildingType::Headquarters;
+    }
     for(unsigned i = 0; i < goods::NUM_CATEGORIES; ++i)
     {
         const auto category = static_cast<goods::Category>(i);
-        if(goods == goods::getGoodsOf(category))
-        {
-            if(const std::optional<BuildingType> lead = getLead(category))
-                return *lead;
-        }
-    }
-    if(const auto common = getFirst([&](const BuildingType type) {
-           return std::ranges::all_of(goods, [&](const GoodType good) { return isProducerOf(good, type); });
-       }))
-        return *common;
-    if(pick.lastCategory)
-    {
-        if(const std::optional<BuildingType> lead = getLead(*pick.lastCategory))
+        if(goods != goods::getGoodsOf(category))
+            continue;
+        const std::optional<BuildingType> lead = getLeadBuilding(category);
+        if(lead && hasPicture(*lead))
             return *lead;
-    }
-    std::vector<GoodType> byPick = goods;
-    if(pick.lastGood && helpers::contains(goods, *pick.lastGood))
-        byPick.insert(byPick.begin(), *pick.lastGood);
-    for(const GoodType good : byPick)
-    {
-        if(const auto producer = getFirst([&](const BuildingType type) { return isProducerOf(good, type); }))
-            return *producer;
+        break;
     }
     return BuildingType::Headquarters;
 }

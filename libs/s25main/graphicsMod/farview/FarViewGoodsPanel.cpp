@@ -353,8 +353,8 @@ void draw(const GamePlayer& player)
     drawFrame(layout.frame);
     drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
     statistics::drawButton(layout.statisticsButton);
-    const chainDepth::Pick pick{goods::getGoods(), goods::getLastPicked(), goods::getLastPickedCategory()};
-    chainDepth::draw(layout.depth, player.nation, chainDepth::getBaseBuilding(pick, [&player](const BuildingType type) {
+    chainDepth::draw(layout.depth, player.nation,
+                     chainDepth::getBaseBuilding(goods::getGoods(), [&player](const BuildingType type) {
                          return chainDepth::hasPicture(player.nation, type);
                      }));
     drawHeadingLine(layout.distributionHeading, _("Goods distribution"), false);
