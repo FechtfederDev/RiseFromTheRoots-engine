@@ -7,6 +7,7 @@
 #include "Loader.h"
 #include "ctrlButton.h"
 #include "driver/MouseCoords.h"
+#include "drivers/VideoDriverWrapper.h"
 
 ctrlScrollBar::ctrlScrollBar(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size,
                              unsigned short button_height, TextureColor tc, unsigned short pagesize)
@@ -41,9 +42,27 @@ void ctrlScrollBar::scroll(int distance)
     }
 }
 
+void ctrlScrollBar::setModLook(const bool isModLook)
+{
+    if(this->isModLook != isModLook)
+    {
+        this->isModLook = isModLook;
+        recalculateSizes();
+    }
+    if(!isModLook)
+        hold.release();
+}
+
+void ctrlScrollBar::Tick()
+{
+    if(const int direction = hold.poll(VIDEODRIVER.getTickCount(), VIDEODRIVER.isLeftDown()))
+        scroll(direction);
+}
+
 bool ctrlScrollBar::msgLeftUp(const MouseCoords& mc)
 {
     isMouseScrolling = false;
+    hold.release();
 
     // ButtonMessages weiterleiten
     return relayMouseMessage(&Window::msgLeftUp, mc);
@@ -51,13 +70,26 @@ bool ctrlScrollBar::msgLeftUp(const MouseCoords& mc)
 
 bool ctrlScrollBar::msgLeftDown(const MouseCoords& mc)
 {
+    if(isModLook && getSize().y >= 2u * button_height)
+    {
+        // The arrows are drawn by the owner: one step at the press, held steps again and again
+        const Rect up(getDrawPos().x, getDrawPos().y, getSize().x, button_height);
+        const Rect down(getDrawPos().x, getDrawPos().y + getSize().y - button_height, getSize().x, button_height);
+        const int direction = isPointInRect(mc.pos, up) ? -1 : (isPointInRect(mc.pos, down) ? 1 : 0);
+        if(direction != 0)
+        {
+            hold.press(direction, VIDEODRIVER.getTickCount());
+            scroll(direction);
+            return true;
+        }
+    }
     if(isPointInRect(mc.pos,
-                     Rect(getDrawPos().x, getDrawPos().y + button_height + sliderPos, getSize().x, sliderHeight)))
+                     Rect(getDrawPos().x, getDrawPos().y + getTrackInset() + sliderPos, getSize().x, sliderHeight)))
     {
         // Maus auf dem Scrollbutton
         isMouseScrolling = true;
         return true;
-    } else if(isPointInRect(mc.pos, Rect(getDrawPos().x, getDrawPos().y + button_height, getSize().x, sliderPos)))
+    } else if(isPointInRect(mc.pos, Rect(getDrawPos().x, getDrawPos().y + getTrackInset(), getSize().x, sliderPos)))
     {
         // Clicked above slider -> Move half a slider height up
         if(sliderPos < sliderHeight / 2)
@@ -69,10 +101,10 @@ bool ctrlScrollBar::msgLeftDown(const MouseCoords& mc)
         return true;
     } else
     {
-        unsigned short bottomSliderPos = button_height + sliderPos + sliderHeight;
+        unsigned short bottomSliderPos = getTrackInset() + sliderPos + sliderHeight;
 
         if(isPointInRect(mc.pos, Rect(getDrawPos().x, getDrawPos().y + bottomSliderPos, getSize().x,
-                                      getSize().y - (bottomSliderPos + button_height))))
+                                      getSize().y - (bottomSliderPos + getTrackInset()))))
         {
             // Clicked below slider -> Move half a slider height down
             sliderPos += sliderHeight / 2;
@@ -196,7 +228,7 @@ void ctrlScrollBar::drawImpl()
     Window::drawImpl();
 
     // Scrollbar
-    draw3D(Rect(pos + DrawPoint(0, button_height + sliderPos), getSize().x, sliderHeight), tc, true);
+    draw3D(Rect(pos + DrawPoint(0, getTrackInset() + sliderPos), getSize().x, sliderHeight), tc, true);
 }
 
 void ctrlScrollBar::updatePosFromSlider()
@@ -224,7 +256,7 @@ void ctrlScrollBar::updateSliderFromPos()
  */
 void ctrlScrollBar::recalculateSizes()
 {
-    scroll_height = ((getSize().y > 2u * button_height) ? getSize().y - 2u * button_height : 0);
+    scroll_height = ((getSize().y > 2u * getTrackInset()) ? getSize().y - 2u * getTrackInset() : 0);
 
     if(scroll_range > pagesize)
     {
@@ -248,4 +280,9 @@ void ctrlScrollBar::recalculateSizes()
             getParent()->msgScrollShow(getID(), isVisible());
         }
     }
+}
+
+unsigned ctrlScrollBar::getTrackInset() const
+{
+    return button_height + (isModLook ? graphicsMod::uiTable::SCROLL_ARROW_GAP : 0u);
 }

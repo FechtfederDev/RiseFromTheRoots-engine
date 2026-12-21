@@ -10,6 +10,7 @@
 #include "UiTheme.h"
 #include "UiTokens.h"
 #include "controls/ctrlTable.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 #include <algorithm>
@@ -46,6 +47,16 @@ namespace {
     constexpr float STRIPE_ALPHA = 0.018f;
     constexpr float SCROLL_TRACK_ALPHA = 0.18f;
     constexpr float SCROLL_THUMB_ALPHA = 0.8f;
+    /// The arrow buttons: the chevron as part of the button, the frame and fill, dim at the end of the rows
+    constexpr float ARROW_CHEVRON_PART = 0.26f;
+    constexpr float ARROW_INSET = 1.f;
+    constexpr float ARROW_FRAME_ALPHA = 0.45f;
+    constexpr float ARROW_HOVER_ALPHA = 0.14f;
+    constexpr float ARROW_HELD_ALPHA = 0.3f;
+    constexpr float ARROW_DIM = 0.4f;
+    /// A held arrow scrolls again after this delay and then every interval (ms)
+    constexpr unsigned HOLD_DELAY = 400;
+    constexpr unsigned HOLD_INTERVAL = 70;
 
     enum class Align
     {
@@ -229,8 +240,10 @@ bool draw(const View& view)
              tok::withAlpha(BRONZE_LIGHT, RULE_ALPHA * alpha));
 
     // A thin bar for the scroll position in the place of the scroll bar, which still takes the clicks
-    drawScrollBar(RectF(right, contentTop, static_cast<float>(view.area.right), tableBottom), view.numRows,
-                  view.numVisibleRows, view.firstRow);
+    const RectF bar(static_cast<float>(view.scrollBar.left), static_cast<float>(view.scrollBar.top),
+                    static_cast<float>(view.scrollBar.right), static_cast<float>(view.scrollBar.bottom));
+    drawScrollBar(bar, static_cast<float>(view.scrollButtonHeight), view.numRows, view.numVisibleRows, view.firstRow,
+                  view.scrollHeld);
     return true;
 }
 
@@ -246,11 +259,53 @@ RectF getScrollHandle(const RectF& strip, const unsigned numRows, const unsigned
     return RectF(strip.left, top, strip.right, std::min(strip.bottom, top + part * height));
 }
 
-void drawScrollBar(const RectF& strip, const unsigned numRows, const unsigned numVisibleRows, const unsigned firstRow)
+RectF getScrollTrack(const RectF& bar, const float buttonHeight)
+{
+    const auto gap = static_cast<float>(SCROLL_ARROW_GAP);
+    const float top = bar.top + buttonHeight + gap;
+    return RectF(bar.left, top, bar.right, std::max(top, bar.bottom - buttonHeight - gap));
+}
+
+namespace {
+    void drawArrow(const RectF& button, const bool isUp, const bool isDim, const bool isHeld, const float alpha)
+    {
+        const RectF box(button.left + ARROW_INSET, button.top + ARROW_INSET, button.right - ARROW_INSET,
+                        button.bottom - ARROW_INSET);
+        const float dim = isDim ? ARROW_DIM : 1.f;
+        const auto mouse = VIDEODRIVER.getMousePos();
+        const bool isHover = !isDim && mouse.x >= button.left && mouse.x < button.right && mouse.y >= button.top
+                             && mouse.y < button.bottom;
+        const float radius = box.getWidth() / 5.f;
+        if(isHeld || isHover)
+        {
+            const float fill = isHeld ? ARROW_HELD_ALPHA : ARROW_HOVER_ALPHA;
+            uiPainter::fillRoundRect(box, radius, tok::withAlpha(BRONZE_LIGHT, fill * alpha));
+        }
+        uiPainter::strokeRoundRect(box, radius, tok::LINE_WIDTH,
+                                   tok::withAlpha(BRONZE_LIGHT, ARROW_FRAME_ALPHA * dim * alpha));
+        const float x = (box.left + box.right) / 2.f;
+        const float y = (box.top + box.bottom) / 2.f;
+        const float half = ARROW_CHEVRON_PART * box.getWidth();
+        const float tip = isUp ? -half / 2.f : half / 2.f;
+        const tok::Rgba color = tok::withAlpha(BRONZE_LIGHT, dim * alpha);
+        uiPainter::line(x - half, y - tip, x, y + tip, 1.5f * tok::LINE_WIDTH, color);
+        uiPainter::line(x, y + tip, x + half, y - tip, 1.5f * tok::LINE_WIDTH, color);
+    }
+} // namespace
+
+void drawScrollBar(const RectF& bar, const float buttonHeight, const unsigned numRows, const unsigned numVisibleRows,
+                   const unsigned firstRow, const int held)
 {
     if(numRows <= numVisibleRows)
         return;
     const float alpha = uiTheme::getEntranceAlpha();
+    const bool isLast = firstRow + numVisibleRows >= numRows;
+    if(buttonHeight > 0.f && bar.getHeight() >= 2.f * buttonHeight)
+    {
+        drawArrow(RectF(bar.left, bar.top, bar.right, bar.top + buttonHeight), true, firstRow == 0u, held < 0, alpha);
+        drawArrow(RectF(bar.left, bar.bottom - buttonHeight, bar.right, bar.bottom), false, isLast, held > 0, alpha);
+    }
+    const RectF strip = getScrollTrack(bar, buttonHeight);
     const float x = (strip.left + strip.right) / 2.f;
     uiPainter::fillRoundRect(RectF(x - SCROLL_TRACK_WIDTH / 2.f, strip.top, x + SCROLL_TRACK_WIDTH / 2.f, strip.bottom),
                              SCROLL_TRACK_WIDTH / 2.f, tok::withAlpha(BRONZE_LIGHT, SCROLL_TRACK_ALPHA * alpha));
@@ -258,6 +313,27 @@ void drawScrollBar(const RectF& strip, const unsigned numRows, const unsigned nu
     uiPainter::fillRoundRect(
       RectF(x - SCROLL_THUMB_WIDTH / 2.f, handle.top, x + SCROLL_THUMB_WIDTH / 2.f, handle.bottom),
       SCROLL_THUMB_WIDTH / 2.f, tok::withAlpha(BRONZE_LIGHT, SCROLL_THUMB_ALPHA * alpha));
+}
+
+void ScrollHold::press(const int direction, const unsigned now)
+{
+    direction_ = direction;
+    next_ = now + HOLD_DELAY;
+}
+
+int ScrollHold::poll(const unsigned now, const bool isButtonDown)
+{
+    if(direction_ == 0)
+        return 0;
+    if(!isButtonDown)
+    {
+        direction_ = 0;
+        return 0;
+    }
+    if(now < next_)
+        return 0;
+    next_ = now + HOLD_INTERVAL;
+    return direction_;
 }
 
 } // namespace graphicsMod::uiTable

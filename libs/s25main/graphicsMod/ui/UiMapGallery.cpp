@@ -14,6 +14,7 @@
 #include "UiTokens.h"
 #include "controls/ctrlTable.h"
 #include "driver/MouseCoords.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
@@ -211,7 +212,9 @@ RectF Gallery::getArea() const
 Layout Gallery::getLayout() const
 {
     const RectF area = getArea();
-    const RectF tiles(area.left, area.top, std::max(area.left, area.right - SCROLL_STRIP_WIDTH), area.bottom);
+    // The tiles end a gap short of the scroll bar
+    const float tilesRight = area.right - SCROLL_STRIP_WIDTH - static_cast<float>(uiTable::SCROLL_TABLE_GAP);
+    const RectF tiles(area.left, area.top, std::max(area.left, tilesRight), area.bottom);
     return Layout(tiles, NormalFont ? static_cast<float>(NormalFont->getHeight()) : 1.f);
 }
 
@@ -221,13 +224,29 @@ unsigned Gallery::getNumTileRows(const Layout& layout) const
     return (table_.getNumRows() + columns - 1u) / columns;
 }
 
-RectF Gallery::getScrollStrip() const
+RectF Gallery::getScrollBar() const
 {
     const RectF area = getArea();
     const Layout layout = getLayout();
     const RectF lastRow = layout.getTile((layout.getNumVisibleRows() - 1u) * layout.getNumColumns());
     return RectF(std::max(area.left, area.right - SCROLL_STRIP_WIDTH), area.top, area.right,
                  std::min(area.bottom, lastRow.bottom));
+}
+
+float Gallery::getButtonHeight() const
+{
+    return SCROLL_STRIP_WIDTH;
+}
+
+float Gallery::getTilesRight() const
+{
+    const Layout layout = getLayout();
+    return layout.getTile(layout.getNumColumns() - 1u).right;
+}
+
+RectF Gallery::getScrollStrip() const
+{
+    return uiTable::getScrollTrack(getScrollBar(), getButtonHeight());
 }
 
 std::optional<RectF> Gallery::getScrollHandle() const
@@ -270,7 +289,7 @@ bool Gallery::msgLeftDown(const MouseCoords& mc)
     }
     if(!isChosen() || !contains(getArea(), mc.pos))
         return false;
-    if(contains(getScrollStrip(), mc.pos))
+    if(contains(getScrollBar(), mc.pos))
         clickScrollStrip(mc.pos);
     else if(const std::optional<unsigned> row = getRowAt(mc.pos))
         table_.setSelection(*row);
@@ -282,6 +301,17 @@ void Gallery::clickScrollStrip(const Position& pos)
     const std::optional<RectF> handle = getScrollHandle();
     if(!handle)
         return;
+    const RectF bar = getScrollBar();
+    const auto clickY = static_cast<float>(pos.y);
+    if(bar.getHeight() >= 2.f * getButtonHeight()
+       && (clickY < bar.top + getButtonHeight() || clickY >= bar.bottom - getButtonHeight()))
+    {
+        // An arrow: one row at the press, then again and again while it is held
+        const int direction = clickY < bar.top + getButtonHeight() ? -1 : 1;
+        hold_.press(direction, VIDEODRIVER.getTickCount());
+        scroll(direction);
+        return;
+    }
     const Layout layout = getLayout();
     const float lineHeight = NormalFont ? static_cast<float>(NormalFont->getHeight()) : 1.f;
     const float middle = (handle->top + handle->bottom) / 2.f;
@@ -315,8 +345,15 @@ bool Gallery::msgMouseMove(const MouseCoords& mc)
     return true;
 }
 
+void Gallery::tick()
+{
+    if(const int direction = hold_.poll(VIDEODRIVER.getTickCount(), VIDEODRIVER.isLeftDown()))
+        scroll(direction);
+}
+
 bool Gallery::msgLeftUp(const MouseCoords& mc)
 {
+    hold_.release();
     if(drag_)
     {
         drag_.reset();
@@ -386,6 +423,7 @@ void Gallery::drawImpl()
     drawSymbols();
     if(!isChosen())
         return;
+    tick();
     followSelection();
     const float alpha = uiTheme::getEntranceAlpha();
     const Layout layout = getLayout();
@@ -422,8 +460,8 @@ void Gallery::drawImpl()
                               FontStyle::CENTER | FontStyle::VCENTER,
                               tok::toArgb(tok::withAlpha(tok::TEXT_QUIET, alpha)), textRoom);
     }
-    uiTable::drawScrollBar(getScrollStrip(), getNumTileRows(layout), layout.getNumVisibleRows(),
-                           firstRow_ / layout.getNumColumns());
+    uiTable::drawScrollBar(getScrollBar(), getButtonHeight(), getNumTileRows(layout), layout.getNumVisibleRows(),
+                           firstRow_ / layout.getNumColumns(), hold_.getDirection());
 }
 
 std::optional<RectF> drawPicture(PreviewMinimap& picture, const RectF& room)

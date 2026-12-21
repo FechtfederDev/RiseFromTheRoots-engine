@@ -96,6 +96,8 @@ private:
     const glFont* font;
 
     unsigned short header_height;
+    /// The look of the last frame, the columns are laid out again when it changes
+    bool wasModLook_ = false;
     Columns columns_;
 
     /// Selected row.

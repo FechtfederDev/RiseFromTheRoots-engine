@@ -319,6 +319,15 @@ void ctrlTable::drawImpl()
     const unsigned line_count = GetLineCount();
     if(scroll->getPageSize() != line_count)
         scroll->setPageSize(line_count);
+    const bool isModLook = graphicsMod::uiTable::isShown();
+    scroll->setModLook(isModLook);
+    if(isModLook != wasModLook_)
+    {
+        // The columns leave a gap to the scroll bar in the new menus
+        wasModLook_ = isModLook;
+        resetButtonWidths();
+    }
+    scroll->Tick();
     if(DrawModLook())
         return;
 
@@ -380,7 +389,8 @@ bool ctrlTable::DrawModLook() const
       {Rect(getDrawPos(), getSize()), content, *font, std::move(columns),
        sortColumn_ < 0 ? std::nullopt : std::optional<unsigned>(sortColumn_), sortDir_ == TableSortDir::Descending,
        getNumRows(), scroll->getScrollPos(), GetLineCount(), selection_,
-       [this](const unsigned row, const unsigned column) -> const std::string& { return getItemText(row, column); }});
+       [this](const unsigned row, const unsigned column) -> const std::string& { return getItemText(row, column); },
+       scroll->getDrawRect(), scroll->GetButtonHeight(), scroll->getHeldArrow()});
 }
 
 unsigned ctrlTable::GetRowHeight() const
@@ -503,8 +513,11 @@ void ctrlTable::resetButtonWidths()
     auto addColumnWidth = [](unsigned cur, const Column& c) { return cur + c.width; };
     const unsigned sumWidth = std::max(1u, std::accumulate(columns_.begin(), columns_.end(), 0u, addColumnWidth));
     const auto* scrollbar = getCtrl<ctrlScrollBar>(0);
-    const unsigned availableSize =
-      std::max<int>(0, getSize().x - (scrollbar->isVisible() ? scrollbar->getSize().x : 0));
+    const unsigned barSize =
+      scrollbar->isVisible() ?
+        scrollbar->getSize().x + (graphicsMod::uiTable::isShown() ? graphicsMod::uiTable::SCROLL_TABLE_GAP : 0u) :
+        0u;
+    const unsigned availableSize = std::max<int>(0, getSize().x - barSize);
     const double sizeFactor = static_cast<double>(availableSize) / static_cast<double>(sumWidth);
     DrawPoint btPos(0, 0);
     for(unsigned i = 0; i < columns_.size(); ++i)

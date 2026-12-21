@@ -57,7 +57,17 @@ struct View
     unsigned numVisibleRows;
     std::optional<unsigned> selection;
     std::function<const std::string&(unsigned row, unsigned column)> getText;
+    /// The scroll bar of the table (units of the screen) with the height of its arrow buttons at both ends and the
+    /// arrow held at the moment (-1 up, 1 down, 0 none)
+    Rect scrollBar{};
+    unsigned scrollButtonHeight = 0;
+    int scrollHeld = 0;
 };
+
+/// Units of the screen: the gap between an arrow button of the scroll bar and its track, and the gap between the
+/// ledger (its frame and rules) and the scroll bar
+constexpr unsigned SCROLL_ARROW_GAP = 4u;
+constexpr unsigned SCROLL_TABLE_GAP = 5u;
 
 /// Draws the table as a ledger, false while it is not shown: the table draws itself then
 bool draw(const View& view);
@@ -66,7 +76,31 @@ bool draw(const View& view);
 /// rows over the whole width of the strip
 uiPainter::RectF getScrollHandle(const uiPainter::RectF& strip, unsigned numRows, unsigned numVisibleRows,
                                  unsigned firstRow);
-/// Draws the scroll position as a thin bar in the middle of the strip, nothing while all rows are visible
-void drawScrollBar(const uiPainter::RectF& strip, unsigned numRows, unsigned numVisibleRows, unsigned firstRow);
+/// The track between the two arrow buttons of a scroll bar, a gap short of each (units of the screen)
+uiPainter::RectF getScrollTrack(const uiPainter::RectF& bar, float buttonHeight);
+/// Draws the scroll bar in the ledger: an arrow button at each end (a chevron in a thin bronze frame, filled while
+/// held, dim at the end of the rows) and between them the thin bar with the handle of the scroll position. Nothing
+/// while all rows are visible. held is -1 for the upper, 1 for the lower arrow, 0 for none.
+void drawScrollBar(const uiPainter::RectF& bar, float buttonHeight, unsigned numRows, unsigned numVisibleRows,
+                   unsigned firstRow, int held);
+
+/// A held arrow button of a scroll bar: scrolls once at the press, after a delay again and again until it is
+/// released, as the arrows of the original do
+class ScrollHold
+{
+public:
+    /// Starts holding the arrow (-1 up, 1 down) at the time in ms
+    void press(int direction, unsigned now);
+    void release() { direction_ = 0; }
+    /// Held arrow, -1 up, 1 down, 0 none
+    int getDirection() const { return direction_; }
+    /// The direction to scroll one more step at the time while the arrow is held, else 0. Ends the hold when the
+    /// mouse button is no longer down.
+    int poll(unsigned now, bool isButtonDown);
+
+private:
+    int direction_ = 0;
+    unsigned next_ = 0;
+};
 
 } // namespace graphicsMod::uiTable

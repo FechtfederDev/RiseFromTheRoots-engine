@@ -5,6 +5,7 @@
 #pragma once
 
 #include "UiPainter.h"
+#include "UiTable.h"
 #include "Window.h"
 #include <list>
 #include <memory>
@@ -104,8 +105,13 @@ public:
     /// Rectangles of the two symbols: the table and the pictures (units of the screen)
     std::pair<uiPainter::RectF, uiPainter::RectF> getSymbols() const;
     unsigned getFirstRow() const { return firstRow_; }
-    /// The strip at the right of the tiles with the bar of the scroll position, and its handle while not all tiles
-    /// are visible (units of the screen)
+    /// The scroll bar at the right of the tiles: the arrow buttons at both ends (as wide as the bar is) and between
+    /// them the strip with the bar of the scroll position and its handle while not all tiles are visible (units of
+    /// the screen)
+    uiPainter::RectF getScrollBar() const;
+    float getButtonHeight() const;
+    /// The right edge of the last tile of a row, a gap short of the scroll bar (units of the screen)
+    float getTilesRight() const;
     uiPainter::RectF getScrollStrip() const;
     std::optional<uiPainter::RectF> getScrollHandle() const;
 
@@ -126,6 +132,8 @@ private:
     unsigned getNumTileRows(const Layout& layout) const;
     /// A click on the strip: the handle is dragged, above or below it scrolls by half the visible rows
     void clickScrollStrip(const Position& pos);
+    /// Steps of a held arrow, once per frame
+    void tick();
     void scroll(int rows);
     void scrollTo(int tileRow);
     /// Scrolls so that the chosen row is visible after it changed
@@ -141,6 +149,7 @@ private:
     std::optional<unsigned> followed_;
     /// While the handle is dragged: the place where it was caught and the first row of tiles then
     std::optional<std::pair<int, unsigned>> drag_;
+    uiTable::ScrollHold hold_;
     PictureCache pictures_;
 };
 

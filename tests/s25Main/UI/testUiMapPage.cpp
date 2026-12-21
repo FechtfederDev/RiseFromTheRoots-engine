@@ -12,6 +12,7 @@
 #include "graphicsMod/ui/UiMapGallery.h"
 #include "graphicsMod/ui/UiMapPage.h"
 #include "graphicsMod/ui/UiSettingsPage.h"
+#include "graphicsMod/ui/UiTable.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "helpers/EnumRange.h"
 #include "network/CreateServerInfo.h"
@@ -289,6 +290,20 @@ BOOST_AUTO_TEST_CASE(TheBarAtTheRightScrollsThePicturesWithoutAWheel)
     BOOST_TEST(gallery->getFirstRow() > 0u);
     BOOST_TEST(gallery->getScrollHandle()->top > handle->top);
     relay(&Window::msgWheelUp, area.left + 3, area.top + 3);
+    BOOST_TEST(gallery->getFirstRow() == 0u);
+
+    // The arrows at both ends scroll one row of tiles, held ones again and again
+    const RectF bar = gallery->getScrollBar();
+    const auto gap = static_cast<float>(graphicsMod::uiTable::SCROLL_ARROW_GAP);
+    BOOST_TEST(bar.top + gallery->getButtonHeight() + gap == strip.top);
+    BOOST_TEST(bar.bottom - gallery->getButtonHeight() - gap == strip.bottom);
+    // The tiles end a gap short of the bar
+    BOOST_TEST(gallery->getTilesRight() + static_cast<float>(graphicsMod::uiTable::SCROLL_TABLE_GAP) <= bar.left);
+    relay(&Window::msgLeftDown, x, static_cast<int>(bar.bottom) - 2);
+    relay(&Window::msgLeftUp, x, static_cast<int>(bar.bottom) - 2);
+    BOOST_TEST(gallery->getFirstRow() > 0u);
+    relay(&Window::msgLeftDown, x, static_cast<int>(bar.top) + 2);
+    relay(&Window::msgLeftUp, x, static_cast<int>(bar.top) + 2);
     BOOST_TEST(gallery->getFirstRow() == 0u);
 
     // A click below the handle scrolls down without choosing a map
