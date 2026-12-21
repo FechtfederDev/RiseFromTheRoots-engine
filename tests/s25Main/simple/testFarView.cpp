@@ -985,6 +985,22 @@ BOOST_AUTO_TEST_CASE(OnlyTheWorkshopsViewWithItsPlanShowsTheWorkshopsPlan)
     reset();
 }
 
+BOOST_AUTO_TEST_CASE(OnlyTheWorkshopsViewAsAPlanShimmersInCopper)
+{
+    namespace blueprint = farView::blueprint;
+    for(const farView::View view : farView::ALL_VIEWS)
+    {
+        choose(view);
+        BOOST_TEST((blueprint::getAccent() == blueprint::Accent::Copper) == (view == farView::View::Economy));
+    }
+    // Without its plan the workshops view has no highlighted buildings to shimmer: gold as everywhere else
+    choose(farView::View::Economy);
+    reg::set(reg::Key::far_view_economy_plan, 0);
+    BOOST_TEST((blueprint::getAccent() == blueprint::Accent::Gold));
+    reg::set(reg::Key::far_view_economy_plan, reg::entry(reg::Key::far_view_economy_plan).defaultValue);
+    reset();
+}
+
 BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheRightOfTheScreen)
 {
     const auto& listed = iwBuildingProductivities::allIcons;

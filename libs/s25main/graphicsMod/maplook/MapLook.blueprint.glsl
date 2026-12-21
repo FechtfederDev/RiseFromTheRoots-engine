@@ -6,9 +6,10 @@
 #define GRAPHICS_MOD_MAP_LOOK_BLUEPRINT_GLSL
 // Blueprint view of the far view: the ground in calm slate blue, every object of the world as it is drawn (the sprites of
 // the graphics set in use) turned into a two-tone slate ramp by its brightness at a low opacity with a thin outline, the
-// highlighted buildings in their own colours with a golden shimmer, the roads between them in flowing gold. Included by
-// MapLook.colour.frag.glsl after MapLook.sepia.glsl (the water test and the coast width), which declares image, cover,
-// invSize and LUMA. Colours are sRGB 0..1, lengths are pixels of the screen unless a name says the world.
+// highlighted buildings in their own colours with a shimmer of gold (of copper in the workshops view), the roads
+// between them in flowing gold. Included by MapLook.colour.frag.glsl after MapLook.sepia.glsl (the water test and the
+// coast width), which declares image, cover, invSize and LUMA. Colours are sRGB 0..1, lengths are pixels of the screen
+// unless a name says the world.
 // With the switch glsl_reload the game reads this file again as soon as it is saved.
 
 // Opacity of the objects over the ground, strength and width (pixels) of their outline, strength of the gold
@@ -17,6 +18,8 @@ uniform vec4 bpLook;
 uniform float bpTime;
 // Share of the gold shimmer round the highlighted buildings (1, less in the goods and roads view)
 uniform float bpShimmer;
+// Share of copper in the shimmer and the outline of the highlighted buildings: 0 gold, 1 copper (the workshops view)
+uniform float bpCopper;
 // The highlighted buildings have a golden outline and the outline of the toned objects (1) or none (0)
 uniform float bpHighlightOutline;
 
@@ -54,6 +57,9 @@ const vec3 OUTLINE_COLOUR = vec3(0.769, 0.831, 0.886);
 const vec3 GOLD = vec3(0.886, 0.706, 0.369);
 const vec3 GOLD_CORE = vec3(1.0, 0.886, 0.549);
 const vec3 GOLD_PALE = vec3(1.0, 0.961, 0.847);
+// Copper of the shimmer and the outline in the workshops view, and its bright middle
+const vec3 COPPER = vec3(0.788, 0.482, 0.282);
+const vec3 COPPER_CORE = vec3(0.976, 0.706, 0.510);
 // The strength of the gold at the default of the setting is 1: its share of this multiplies it
 const float GOLD_GAIN = 2.0;
 // Reach of the shimmer round a highlighted building in pixels of the world, its strength
@@ -130,7 +136,9 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     result = mix(result, GOLD, smoothstep(0.02, 0.6, thread) * THREAD_HALO * gold * onGround);
     result = mix(result, mix(GOLD_CORE, GOLD_PALE, pulse), core * (0.55 + 0.45 * pulse) * min(gold, 1.0) * onGround);
 
-    // Highlighted buildings: their own colours, and a shimmer of gold round them
+    // Highlighted buildings: their own colours, and a shimmer of gold or copper round them
+    vec3 accent = mix(GOLD, COPPER, bpCopper);
+    vec3 accentCore = mix(GOLD_CORE, COPPER_CORE, bpCopper);
     float reach = max(SHIMMER_REACH / abs(planScale.x), 2.0);
     vec2 r = invSize * reach;
     vec2 h = invSize * reach * 0.5;
@@ -143,11 +151,11 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
                    + bpHighlight(uv + vec2(0.0, h.y)) + bpHighlight(uv - vec2(0.0, h.y)) + bpHighlight(uv + hd)
                    + bpHighlight(uv - hd) + bpHighlight(uv + vec2(hd.x, -hd.y)) + bpHighlight(uv + vec2(-hd.x, hd.y));
     float shimmer = clamp(spread / 16.0 * 2.2, 0.0, 1.0) * (1.0 - kept);
-    result = mix(result, GOLD, shimmer * SHIMMER_STRENGTH * bpShimmer * min(gold, 1.0));
+    result = mix(result, accent, shimmer * SHIMMER_STRENGTH * bpShimmer * min(gold, 1.0));
     vec2 e = invSize * max(bpLook.z, 1.0);
     float edge = max(max(bpHighlight(uv + vec2(e.x, 0.0)), bpHighlight(uv - vec2(e.x, 0.0))),
                      max(bpHighlight(uv + vec2(0.0, e.y)), bpHighlight(uv - vec2(0.0, e.y))));
-    result = mix(result, GOLD_CORE, clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0) * bpHighlightOutline);
+    result = mix(result, accentCore, clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0) * bpHighlightOutline);
     vec3 colour = clamp(rgb * vec3(1.04, 1.0, 0.92) * 0.95, 0.0, 1.0);
     return mix(result, colour, clamp((kept - 0.35) * 3.0, 0.0, 1.0));
 }

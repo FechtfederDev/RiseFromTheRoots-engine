@@ -51,6 +51,14 @@ struct Params
 };
 Params getParams();
 
+/// The colour the highlighted buildings shimmer in and are outlined with
+enum class Accent
+{
+    Gold,  ///< the blueprint view and the goods and roads view, as their gold roads
+    Copper ///< the workshops view as a plan
+};
+Accent getAccent();
+
 /// The edges of the roads of the viewer that lie on the shortest ways between the flags of its highlighted
 /// buildings (of the group, or of the chain of the goods and roads view as a plan), found again once a second of the
 /// game

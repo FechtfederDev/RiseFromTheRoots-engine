@@ -307,6 +307,11 @@ Params getParams()
                   reg::value(reg::Key::far_view_blueprint_highlight_outline) != 0};
 }
 
+Accent getAccent()
+{
+    return showsEconomyPlan() ? Accent::Copper : Accent::Gold;
+}
+
 GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 {
     // (the military view as a plan has no gold roads: they would join all its buildings)
@@ -371,6 +376,7 @@ void upload(const unsigned program)
     const Params p = getParams();
     glUniform4f(glGetUniformLocation(program, "bpLook"), p.opacity, p.outline, p.outlineWidthPx, p.glow);
     glUniform1f(glGetUniformLocation(program, "bpHighlightOutline"), p.hasHighlightOutline ? 1.f : 0.f);
+    glUniform1f(glGetUniformLocation(program, "bpCopper"), getAccent() == Accent::Copper ? 1.f : 0.f);
     glUniform1f(glGetUniformLocation(program, "bpTime"), static_cast<float>(std::fmod(overlay::getSeconds(), 1000.0)));
     // (the goods and roads view tells the roles apart by the colour of their light, the workshops view the productivity
     // by that of their spots: the gold shimmer would cover it)

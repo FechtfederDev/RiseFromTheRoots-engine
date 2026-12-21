@@ -503,7 +503,8 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
       glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{"bpHighlightOutline",
+                 == (std::set<std::string>{"bpCopper",
+                                           "bpHighlightOutline",
                                            "bpLook",
                                            "bpShimmer",
                                            "bpTime",
