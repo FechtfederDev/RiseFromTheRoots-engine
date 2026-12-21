@@ -33,10 +33,14 @@ namespace {
     constexpr float RING_RADIUS = 1.7f;
     constexpr float RING_SOFTNESS = 0.8f;
 
+    /// The node of the object drawn now. Its strength is computed when it is asked for first: most objects never
+    /// ask (they stand in no lava, the mask pass draws no lava).
     struct Current
     {
-        float strength = 0.f;
+        const GameWorldBase* world = nullptr;
         MapPoint pt;
+        bool isKnown = true;
+        float strength = 0.f;
     };
     Current& current()
     {
@@ -210,21 +214,41 @@ float getRingReach()
 }
 
 NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt)
-    : prevStrength_(current().strength), prevPt_(current().pt)
+    : prevWorld_(current().world), prevPt_(current().pt), prevIsKnown_(current().isKnown),
+      prevStrength_(current().strength)
 {
-    current().strength = isOn() ? getSmoothStrength(world, pt) : 0.f;
-    current().pt = pt;
+    Current& c = current();
+    c.world = &world;
+    c.pt = pt;
+    c.isKnown = false;
 }
 
 NodeScope::~NodeScope()
 {
-    current().strength = prevStrength_;
-    current().pt = prevPt_;
+    Current& c = current();
+    c.world = prevWorld_;
+    c.pt = prevPt_;
+    c.isKnown = prevIsKnown_;
+    c.strength = prevStrength_;
 }
+
+namespace {
+    float currentStrength()
+    {
+        Current& c = current();
+        if(!c.isKnown)
+        {
+            RTTR_Assert(c.world != nullptr);
+            c.strength = isOn() ? getSmoothStrength(*c.world, c.pt) : 0.f;
+            c.isKnown = true;
+        }
+        return c.strength;
+    }
+} // namespace
 
 bool isInLava()
 {
-    return current().strength > 0.f && isOn();
+    return isOn() && currentStrength() > 0.f;
 }
 
 bool draw(const unsigned texture, const GLsizei numVertices, const frame::SpriteArrays& arrays, const GLfloat minAlpha)
@@ -245,7 +269,7 @@ bool draw(const unsigned texture, const GLsizei numVertices, const frame::Sprite
     glUniform4f(g.uvRect, body.u0, body.v0, body.u1, body.v1);
     glUniform2f(g.uvPerWorld, (body.u1 - body.u0) / (body.x1 - body.x0), (body.v1 - body.v0) / (body.y1 - body.y0));
     glUniform1f(g.minAlpha, minAlpha);
-    glUniform1f(g.strength, current().strength);
+    glUniform1f(g.strength, currentStrength());
     glUniform1f(g.ringStrength, getRingShare());
     glUniform2f(g.node, static_cast<GLfloat>(current().pt.x), static_cast<GLfloat>(current().pt.y));
     VIDEODRIVER.bindTexture(texture);

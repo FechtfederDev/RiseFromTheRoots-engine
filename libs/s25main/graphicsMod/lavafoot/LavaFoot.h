@@ -64,8 +64,10 @@ public:
     NodeScope& operator=(const NodeScope&) = delete;
 
 private:
-    float prevStrength_;
+    const GameWorldBase* prevWorld_;
     MapPoint prevPt_;
+    bool prevIsKnown_;
+    float prevStrength_;
 };
 
 /// True if the sprite drawn now stands in lava (inside a NodeScope on lava, switched on, not failed)
