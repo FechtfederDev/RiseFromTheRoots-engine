@@ -17,6 +17,7 @@
 #include "desktops/dskReturnToFuture.h"
 #include "desktops/dskSinglePlayer.h"
 #include "desktops/dskTest.h"
+#include "graphicsMod/ModKeys.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwTextfile.h"
 
@@ -83,6 +84,20 @@ void dskMainMenu::msgTimer(const unsigned ctrl_id)
       _("Submit debug data?"),
       _("RttR now supports sending debug data. Would you like to help us improving this game by sending debug data?"),
       this, MsgboxButton::YesNo, MsgboxIcon::QuestionRed, 100));
+}
+
+bool dskMainMenu::msgKeyDown(const KeyEvent& ke)
+{
+    // The keys of the graphics mod may show or hide its workshop: the menu is made again at once
+    const bool wasOffered = dskReturnToFuture::isOffered();
+    bool isUsed = graphicsMod::modKeys::turnsInterfaceOn(ke, SETTINGS.getGraphicsMod());
+    if(isUsed)
+        SETTINGS.save();
+    else
+        isUsed = dskMenuBase::msgKeyDown(ke);
+    if(dskReturnToFuture::isOffered() != wasOffered)
+        WINDOWMANAGER.switchTo(std::make_unique<dskMainMenu>());
+    return isUsed;
 }
 
 void dskMainMenu::msgMsgBoxResult(const unsigned msgbox_id, const MsgboxResult mbr)

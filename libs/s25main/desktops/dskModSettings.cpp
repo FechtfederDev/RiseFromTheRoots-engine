@@ -12,6 +12,7 @@
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
+#include "dskMainMenu.h"
 #include "dskReturnToFuture.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
@@ -23,6 +24,7 @@
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwGraphicsModConsole.h"
+#include "ingameWindows/iwMsgbox.h"
 #include "texturePacks/TexturePacks.h"
 #include "s25util/colors.h"
 #include <algorithm>
@@ -45,6 +47,7 @@ enum
     ID_btDefaults,
     ID_btConsole,
     ID_btBack,
+    ID_msgInterfaceOff,
     ID_grpTab0 = 100 // + index of the tab
 };
 /// Controls inside the group of a tab
@@ -88,14 +91,6 @@ std::string getHint()
                                 helpers::format(_("Texture pack %1% is damaged"), failedPack);
 }
 
-bool hasExtraKey(const menu::Item& item)
-{
-    return std::any_of(item.keys.begin(), item.keys.end(), [](const reg::Key key) {
-        return helpers::containsIf(menu::getExtras(),
-                                    [key](const menu::Item& extra) { return helpers::contains(extra.keys, key); });
-    });
-}
-
 /// Index of the choice of the landscape in its list: the graphics set, the original files, the packs
 unsigned getLandscapeIndex(const std::string& name, const std::vector<std::string>& packs)
 {
@@ -107,7 +102,9 @@ unsigned getLandscapeIndex(const std::string& name, const std::vector<std::strin
 }
 } // namespace
 
-dskModSettings::dskModSettings() : Desktop(LOADER.getImageN("setup013", 0))
+dskModSettings::dskModSettings()
+    : Desktop(LOADER.getImageN("setup013", 0)),
+      interface_(std::make_unique<menu::Item>(menu::makeRowItem(reg::Key::ui_theme)))
 {
     choice::findPacks();
     addText(ID_txtTitle, DrawPoint(400, 10), _("Graphics and extras"), COLOR_YELLOW, FontStyle::CENTER, LargeFont);
@@ -128,6 +125,8 @@ dskModSettings::dskModSettings() : Desktop(LOADER.getImageN("setup013", 0))
     showTab(0);
 }
 
+dskModSettings::~dskModSettings() = default;
+
 bool dskModSettings::isOffered()
 {
     return graphicsMod::uiTheme::isActive();
@@ -138,21 +137,31 @@ void dskModSettings::addTabs()
     const menu::Item* newLook = menu::findItem(reg::Key::new_look);
     RTTR_Assert(newLook);
     tabs_.push_back(Tab{_("Graphics"), {newLook}, true});
+    tabs_.push_back(Tab{_("Interface"), {interface_.get()}, false});
     Tab extras{_("Extras"), {}, false};
     for(const menu::Item& item : menu::getExtras())
         extras.items.push_back(&item);
     tabs_.push_back(std::move(extras));
     const unsigned numPlayerTabs = tabs_.size();
+    // A row of the tabs for every player is not repeated on a developer tab
+    const auto isOnPlayerTab = [this, numPlayerTabs](const menu::Item& item) {
+        return std::any_of(tabs_.begin(), tabs_.begin() + numPlayerTabs, [&item](const Tab& tab) {
+            return helpers::containsIf(tab.items, [&item](const menu::Item* row) {
+                return helpers::containsIf(row->keys,
+                                            [&item](reg::Key key) { return helpers::contains(item.keys, key); });
+            });
+        });
+    };
     if(SETTINGS.getGraphicsMod().devMenu)
     {
         // The single switches of the look are for development only, by the groups of the developer menu
         const auto& groups = menu::getGroups();
         for(unsigned g = 0; g < groups.size(); g++)
         {
-            Tab tab{g == 0 ? _("Interface & look") : menu::getGroupName(groups[g]), {}, false};
+            Tab tab{g == 0 ? _("Map & colour") : menu::getGroupName(groups[g]), {}, false};
             for(const menu::Item& item : menu::getItems())
             {
-                if(menu::getGroupIndex(item.group) == g && &item != newLook && !hasExtraKey(item))
+                if(menu::getGroupIndex(item.group) == g && !isOnPlayerTab(item))
                     tab.items.push_back(&item);
             }
             if(!tab.items.empty())
@@ -249,8 +258,28 @@ void dskModSettings::msgGroupOptionGroupChange(const unsigned group_id, const un
     const unsigned tab = group_id - ID_grpTab0;
     if(tab >= tabs_.size() || ctrl_id < ID_grpRow || ctrl_id >= ID_grpRow + tabs_[tab].items.size())
         return;
-    menuRows::choose(*tabs_[tab].items[ctrl_id - ID_grpRow], selection);
+    const menu::Item& item = *tabs_[tab].items[ctrl_id - ID_grpRow];
+    if(&item == interface_.get() && selection == 0 && menu::getCurrent(item) != 0)
+    {
+        // Told while the theme still shows: the original main menu has no way back but the key
+        WINDOWMANAGER.show(
+          std::make_unique<iwMsgbox>(_("New interface"),
+                                     helpers::format(_("Press %1% in the main menu to turn the new interface back on."),
+                                                     GraphicsModSettings::getKeyName(SETTINGS.getGraphicsMod().allKey)),
+                                     this, MsgboxButton::OkCancel, MsgboxIcon::ExclamationGreen, ID_msgInterfaceOff));
+        return;
+    }
+    menuRows::choose(item, selection);
     updateRows();
+}
+
+void dskModSettings::msgMsgBoxResult(const unsigned msgbox_id, const MsgboxResult mbr)
+{
+    if(msgbox_id != ID_msgInterfaceOff || mbr != MsgboxResult::Ok)
+        return;
+    menuRows::choose(*interface_, 0);
+    // The workshop is not offered without the theme
+    WINDOWMANAGER.switchTo(std::make_unique<dskMainMenu>());
 }
 
 void dskModSettings::msgGroupComboSelectItem(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned selection)

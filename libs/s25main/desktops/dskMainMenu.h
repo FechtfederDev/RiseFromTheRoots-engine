@@ -16,4 +16,5 @@ public:
     void msgTimer(unsigned ctrl_id) override;
     void msgMsgBoxResult(unsigned msgbox_id, MsgboxResult mbr) override;
     bool msgLeftUp(const MouseCoords& mc) override;
+    bool msgKeyDown(const KeyEvent& ke) override;
 };

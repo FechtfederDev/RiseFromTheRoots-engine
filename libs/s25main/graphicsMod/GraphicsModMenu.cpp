@@ -88,15 +88,6 @@ namespace graphicsMod { namespace menu {
         constexpr std::array EXTRA_KEYS{Key::smooth_zoom, Key::smooth_zoom_step, Key::hold_zoom, Key::hold_zoom_speed,
                                         Key::far_zoom_lod};
 
-        Item makeExtra(const Key key)
-        {
-            const reg::Entry& e = reg::entry(key);
-            const bool isOnOff = e.minValue == 0 && e.maxValue == 1;
-            if(isOnOff)
-                return Item{e.group, e.subgroup, e.menuItem, Kind::OnOff, {key}, {key}, key};
-            return Item{e.group, e.subgroup, e.menuItem, Kind::Stages, {key}, {}, key};
-        }
-
         std::vector<unsigned> getStagesOf(const reg::Entry& e)
         {
             std::vector<unsigned> stages;
@@ -177,12 +168,21 @@ namespace graphicsMod { namespace menu {
         return nullptr;
     }
 
+    Item makeRowItem(const Key key)
+    {
+        const reg::Entry& e = reg::entry(key);
+        const bool isOnOff = e.minValue == 0 && e.maxValue == 1;
+        if(isOnOff)
+            return Item{e.group, e.subgroup, e.menuItem, Kind::OnOff, {key}, {key}, key};
+        return Item{e.group, e.subgroup, e.menuItem, Kind::Stages, {key}, {}, key};
+    }
+
     const std::vector<Item>& getExtras()
     {
         static const std::vector<Item> extras = [] {
             std::vector<Item> items;
             for(const Key key : EXTRA_KEYS)
-                items.push_back(makeExtra(key));
+                items.push_back(makeRowItem(key));
             return items;
         }();
         return extras;

@@ -9,13 +9,16 @@
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
+#include "desktops/dskMainMenu.h"
 #include "desktops/dskModSettings.h"
 #include "desktops/dskReturnToFuture.h"
+#include "driver/KeyEvent.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiTheme.h"
+#include "ingameWindows/iwMsgbox.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "rttr/test/LogAccessor.hpp"
 #include <boost/test/unit_test.hpp>
@@ -159,10 +162,12 @@ BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndExtrasTheSingleSwitchesOnlyForDevelopm
     SETTINGS.getGraphicsMod().devMenu = false;
     {
         dskModSettings page;
-        BOOST_TEST(getTabNames(page) == (std::vector<std::string>{"Graphics", "Extras"}),
+        BOOST_TEST(getTabNames(page) == (std::vector<std::string>{"Graphics", "Interface", "Extras"}),
                    boost::test_tools::per_element());
         // The look is one switch for the players
         BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New look"}, boost::test_tools::per_element());
+        showTab(page, "Interface");
+        BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New interface"}, boost::test_tools::per_element());
         showTab(page, "Extras");
         BOOST_TEST(getRowNames(page)
                      == (std::vector<std::string>{"Smooth wheel zoom", "Wheel zoom step", "Zoom keys",
@@ -175,23 +180,25 @@ BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndExtrasTheSingleSwitchesOnlyForDevelopm
     SETTINGS.getGraphicsMod().devMenu = true;
     dskModSettings page;
     const auto tabs = getTabNames(page);
-    BOOST_TEST_REQUIRE(tabs.size() > 2u);
+    BOOST_TEST_REQUIRE(tabs.size() > 3u);
     BOOST_TEST(tabs[0] == "Graphics");
-    BOOST_TEST(tabs[1] == "Extras");
-    BOOST_TEST(tabs[2] == "Interface & look");
+    BOOST_TEST(tabs[1] == "Interface");
+    BOOST_TEST(tabs[2] == "Extras");
+    BOOST_TEST(tabs[3] == "Map & colour");
     BOOST_TEST((std::find(tabs.begin(), tabs.end(), "Terrain") != tabs.end()));
     BOOST_TEST(hasButton(page, "Set switches..."));
-    // Every item of the developer menu has a row, the new look and the extras only on their own tabs
+    // Every item of the developer menu has a row, the new look, the interface and the extras only on their own tabs
     unsigned numRows = 0;
     for(const std::string& tab : tabs)
     {
         showTab(page, tab);
         numRows += getRowNames(page).size();
-        if(tab == "Interface & look")
+        if(tab == "Map & colour")
         {
             const auto rows = getRowNames(page);
             BOOST_TEST((std::find(rows.begin(), rows.end(), "Zoom keys") == rows.end()));
-            BOOST_TEST((std::find(rows.begin(), rows.end(), "New interface") != rows.end()));
+            BOOST_TEST((std::find(rows.begin(), rows.end(), "New interface") == rows.end()));
+            BOOST_TEST((std::find(rows.begin(), rows.end(), "Map look far out") != rows.end()));
         }
     }
     const unsigned numItemsAlsoExtras = 2; // Zoom keys, its speed
@@ -234,6 +241,82 @@ BOOST_AUTO_TEST_CASE(NewLookIsOneSwitchAndActsAtOnce)
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::new_look) == 0);
     newLook.setSelection(1, true);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::new_look) == 1);
+}
+
+BOOST_AUTO_TEST_CASE(TurningTheInterfaceOffTellsTheWayBackFirst)
+{
+    graphicsMod::uiTheme::setShown(true);
+    switches::set(*switches::find("ui_theme"), SETTINGS.getGraphicsMod(), 1);
+    auto shown = std::make_unique<dskModSettings>();
+    dskModSettings& page = *shown;
+    WINDOWMANAGER.switchTo(std::move(shown));
+    // The pages are drawn in the original look, the test has no files of the theme
+    graphicsMod::uiTheme::setShown(false);
+    WINDOWMANAGER.draw();
+    BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == &page);
+    showTab(page, "Interface");
+    // One switch for the players, on and off
+    BOOST_TEST(getRow(page, "New interface").getCtrl<ctrlTextButton>(0)->getText() == "Off");
+    getRow(page, "New interface").setSelection(0, true);
+    // Still on while the hint is shown
+    BOOST_TEST(*switches::getByKey("ui_theme") == 1u);
+    auto* hint = dynamic_cast<iwMsgbox*>(WINDOWMANAGER.getTopMostWindow());
+    BOOST_TEST_REQUIRE(hint);
+    BOOST_TEST(hint->getTitle() == "New interface");
+    // The buttons of a box are OK and Cancel in this order
+    const auto clickHint = [](iwMsgbox& box, const unsigned index) {
+        const auto buttons = box.getCtrls<ctrlButton>();
+        BOOST_TEST_REQUIRE(buttons.size() == 2u);
+        static_cast<Window&>(box).msgButtonClick(buttons[index]->getID());
+    };
+    clickHint(*hint, 1);
+    WINDOWMANAGER.draw();
+    BOOST_TEST(*switches::getByKey("ui_theme") == 1u);
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 1);
+    BOOST_TEST(!dynamic_cast<iwMsgbox*>(WINDOWMANAGER.getTopMostWindow()));
+    // The row shows the interface on again
+    static_cast<Window&>(page).msgPaintBefore();
+    BOOST_TEST(getRow(page, "New interface").getSelection() == 1u);
+
+    getRow(page, "New interface").setSelection(0, true);
+    hint = dynamic_cast<iwMsgbox*>(WINDOWMANAGER.getTopMostWindow());
+    BOOST_TEST_REQUIRE(hint);
+    clickHint(*hint, 0);
+    WINDOWMANAGER.draw();
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 0);
+    BOOST_TEST(*switches::getByKey("ui_theme") == 0u);
+    // Back in the main menu: without the theme it has no way to the workshop
+    BOOST_TEST(dynamic_cast<dskMainMenu*>(WINDOWMANAGER.getCurrentDesktop()));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(AllKeyInTheMainMenuTurnsTheInterfaceOnAndMakesTheMenuAgain)
+{
+    graphicsMod::uiTheme::setShown(true);
+    switches::applyToGame(*switches::find("ui_theme"), 0);
+    SETTINGS.getGraphicsMod().set(K::ui_theme, 0);
+    auto shown = std::make_unique<dskMainMenu>();
+    Desktop* original = shown.get();
+    WINDOWMANAGER.switchTo(std::move(shown));
+    WINDOWMANAGER.draw();
+    BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == original);
+    BOOST_TEST(!hasButton(*original, "Return to the Future"));
+
+    // Another key changes nothing
+    static_cast<Window*>(original)->msgKeyDown(KeyEvent(KeyType::F8));
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 0);
+
+    BOOST_TEST(static_cast<Window*>(original)->msgKeyDown(KeyEvent(KeyType::F5)));
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 1);
+    BOOST_TEST(graphicsMod::uiTheme::isActive());
+    // The pages are drawn in the original look, the test has no files of the theme
+    graphicsMod::uiTheme::setShown(false);
+    WINDOWMANAGER.draw();
+    Desktop* menu = WINDOWMANAGER.getCurrentDesktop();
+    BOOST_TEST_REQUIRE(dynamic_cast<dskMainMenu*>(menu));
+    BOOST_TEST(menu != original);
+    BOOST_TEST(hasButton(*menu, "Return to the Future"));
+    logAcc.clearLog();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -1252,7 +1252,7 @@ msgid "Development"
 msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp
-msgid "Interface & look"
+msgid "Map & colour"
 msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp
@@ -1274,4 +1274,14 @@ msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "A pack or the original files show their landscape without the new look"
+msgstr ""
+
+#. Tab of the theme of the interface on the settings page
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Interface"
+msgstr ""
+
+#. %1% is the key that switches all of the mod (F5)
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Press %1% in the main menu to turn the new interface back on."
 msgstr ""

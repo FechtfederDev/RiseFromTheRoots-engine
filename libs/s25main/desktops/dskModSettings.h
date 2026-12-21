@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Desktop.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,14 +16,16 @@ struct Item;
 /// Page "Graphics and extras" of the workshop of the graphics mod: the settings of the mod outside of a game, in the
 /// same settings ([graphics_mod]) the developer menu (iwGraphicsMod) changes. Tabs on the left, the rows of the chosen
 /// tab on the right. For every player: "Graphics" (the new look as one switch, the graphics set, the ground textures
-/// and the choice of each landscape: the graphics set, the original files or a texture pack) and "Extras" (the
-/// extensions of the play, graphicsMod::menu::getExtras). With the developer menu (setting dev_menu) also the single
-/// switches of the look by the groups of the menu. A change acts at once and is saved. Offered while the theme of the
-/// interface is.
+/// and the choice of each landscape: the graphics set, the original files or a texture pack), "Interface" (the theme of
+/// the interface as one switch; turning it off tells first that the all key in the main menu turns it back on) and
+/// "Extras" (the extensions of the play, graphicsMod::menu::getExtras). With the developer menu (setting dev_menu) also
+/// the single switches of the look by the groups of the menu. A change acts at once and is saved. Offered while the
+/// theme of the interface is.
 class dskModSettings : public Desktop
 {
 public:
     dskModSettings();
+    ~dskModSettings() override;
 
     /// The page is offered: the theme of the interface is active
     static bool isOffered();
@@ -41,6 +44,7 @@ private:
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgGroupComboSelectItem(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgPaintBefore() override;
+    void msgMsgBoxResult(unsigned msgbox_id, MsgboxResult mbr) override;
 
     void addTabs();
     /// Adds the choices of the graphics set, the ground and the landscapes below the rows of the tab
@@ -54,6 +58,8 @@ private:
 
     std::vector<Tab> tabs_;
     unsigned shownTab_ = 0;
+    /// Item of the theme of the interface (on/off), turning it off asks first
+    std::unique_ptr<const graphicsMod::menu::Item> interface_;
     /// Choices of each landscape after the graphics set and the original files: the names of the packs
     std::vector<std::vector<std::string>> landscapePacks_;
 };

@@ -75,4 +75,8 @@ namespace graphicsMod { namespace modKeys {
     /// not one of the mod or there is nothing to switch for it: then the key goes on to the game as without the mod.
     std::string onKey(const KeyEvent& ke, const GraphicsModSettings& settings);
 
+    /// The all key in the main menu: while the theme of the interface is off it turns it on (setting ui_theme, not
+    /// saved) and shows it. Returns false for another key and while the theme is on, then the key acts as onKey.
+    bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings);
+
 }} // namespace graphicsMod::modKeys

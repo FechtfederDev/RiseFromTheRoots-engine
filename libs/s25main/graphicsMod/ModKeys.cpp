@@ -223,4 +223,13 @@ namespace graphicsMod { namespace modKeys {
         return notice;
     }
 
+    bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings)
+    {
+        if(getAction(ke, settings) != Action::All || uiTheme::isEnabled())
+            return false;
+        switches::set(getSwitch(reg::entry(reg::Key::ui_theme).key), settings, 1u);
+        uiTheme::setShown(true);
+        return true;
+    }
+
 }} // namespace graphicsMod::modKeys

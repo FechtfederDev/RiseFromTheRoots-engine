@@ -1252,8 +1252,8 @@ msgid "Development"
 msgstr "Entwicklung"
 
 #: libs/s25main/desktops/dskModSettings.cpp
-msgid "Interface & look"
-msgstr "Oberfläche & Look"
+msgid "Map & colour"
+msgstr "Karte & Farbe"
 
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "Wasteland"
@@ -1275,3 +1275,13 @@ msgstr "Grafikset von oben"
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "A pack or the original files show their landscape without the new look"
 msgstr "Ein Pack oder die Originaldateien zeigen ihre Landschaft ohne die neue Optik"
+
+#. Tab of the theme of the interface on the settings page
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Interface"
+msgstr "Oberfläche"
+
+#. %1% is the key that switches all of the mod (F5)
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Press %1% in the main menu to turn the new interface back on."
+msgstr "%1% im Hauptmenü schaltet die neue Oberfläche wieder ein."
