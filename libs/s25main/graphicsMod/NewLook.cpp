@@ -5,7 +5,6 @@
 #include "NewLook.h"
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
-#include "graphicsMod/ui/UiTheme.h"
 #include <mygettext/mygettext.h>
 
 namespace graphicsMod { namespace newLook {
@@ -29,25 +28,26 @@ namespace graphicsMod { namespace newLook {
             return sw;
         }
         bool isShown(const switches::Switch& sw) { return switches::getCurrent(sw, GraphicsModSettings()) != 0; }
+        const InterfaceHooks& ui() { return getInterfaceHooks(); }
     } // namespace
 
     bool isAvailable()
     {
         return switches::isAvailable(hd()) || switches::isAvailable(look()) || switches::isAvailable(font())
-               || uiTheme::isEnabled();
+               || ui().isChosen();
     }
 
     bool isOn()
     {
         // The target of the all key is "off" if any loaded part is shown
         return !getAllTarget(switches::isAvailable(hd()), isShown(hd()), switches::isAvailable(look()), isShown(look()),
-                             switches::isAvailable(font()), isShown(font()), uiTheme::isEnabled(), uiTheme::isShown())
+                             switches::isAvailable(font()), isShown(font()), ui().isChosen(), ui().isShown())
                && isAvailable();
     }
 
     void setOn(bool on)
     {
-        uiTheme::setShown(on);
+        ui().setShown(on);
         for(const switches::Switch* sw : {&font(), &hd()})
         {
             if(switches::isAvailable(*sw))
@@ -87,7 +87,7 @@ namespace graphicsMod { namespace newLook {
         if(settings.get(graphicsMod::reg::Key::new_look))
             return;
         // Before the first frame: the look is set up on first use, so only the flags are set
-        uiTheme::setShown(false);
+        ui().setShown(false);
         if(switches::isAvailable(font()))
             switches::applyToGame(font(), 0u);
         switches::applyToGame(hd(), 0u);

@@ -36,5 +36,16 @@ namespace newLook {
     /// At start: with new_look 0 all measures are hidden (the single switches are kept for switching on again)
     void applyAtStart(const GraphicsModSettings& settings);
 
+    /// The theme of the interface as a part of the new look: chosen in the menu (switch ui_theme), shown or hidden by
+    /// the main switch and the all key (graphicsMod::modKeys). Defined by the adapter (SwitchHooks.cpp), which knows
+    /// the interface, so the main switch and the keys know none.
+    struct InterfaceHooks
+    {
+        bool (*isChosen)();
+        bool (*isShown)();
+        void (*setShown)(bool shown);
+    };
+    const InterfaceHooks& getInterfaceHooks();
+
 } // namespace newLook
 } // namespace graphicsMod

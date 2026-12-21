@@ -12,6 +12,7 @@
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdAssets.h"
 #include "helpers/format.hpp"
 #include "helpers/toString.h"
@@ -20,8 +21,9 @@
 #include <cmath>
 #include <mygettext/mygettext.h>
 
-// The functions of the switches that act on more than their value in the register (graphicsMod::switches::Hooks).
-// Part of the adapter: it knows the features, so the register, the menu and the keys of the mod need not.
+// The functions of the switches that act on more than their value in the register (graphicsMod::switches::Hooks) and
+// of the theme of the interface as a part of the new look (graphicsMod::newLook::InterfaceHooks). Part of the adapter:
+// it knows the features, so the register, the menu and the keys of the mod need not.
 namespace graphicsMod { namespace switches {
 
     namespace {
@@ -142,3 +144,13 @@ namespace graphicsMod { namespace switches {
     }
 
 }} // namespace graphicsMod::switches
+
+namespace graphicsMod::newLook {
+
+const InterfaceHooks& getInterfaceHooks()
+{
+    static const InterfaceHooks hooks{uiTheme::isEnabled, uiTheme::isShown, uiTheme::setShown};
+    return hooks;
+}
+
+} // namespace graphicsMod::newLook

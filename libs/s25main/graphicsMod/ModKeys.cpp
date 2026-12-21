@@ -6,9 +6,9 @@
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
 #include "LandscapeChoice.h"
+#include "NewLook.h"
 #include "SwitchNotice.h"
 #include "driver/KeyEvent.h"
-#include "graphicsMod/ui/UiTheme.h"
 #include "mygettext/mygettext.h"
 #include "s25util/Log.h"
 #include <array>
@@ -110,13 +110,14 @@ namespace graphicsMod { namespace modKeys {
         /// so the key is always the jump to the original. Nothing if neither is there.
         std::optional<bool> toggleHeldBack(const GraphicsModSettings& settings)
         {
+            const newLook::InterfaceHooks& ui = newLook::getInterfaceHooks();
             std::optional<bool> on;
             if(landscapeChoice::isPackChosen(settings))
                 on = landscapeChoice::togglePack(settings);
-            else if(uiTheme::isEnabled())
-                on = !uiTheme::isShown();
+            else if(ui.isChosen())
+                on = !ui.isShown();
             if(on)
-                uiTheme::setShown(*on);
+                ui.setShown(*on);
             return on;
         }
 
@@ -234,10 +235,11 @@ namespace graphicsMod { namespace modKeys {
 
     bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings)
     {
-        if(getAction(ke, settings) != Action::All || uiTheme::isEnabled())
+        const newLook::InterfaceHooks& ui = newLook::getInterfaceHooks();
+        if(getAction(ke, settings) != Action::All || ui.isChosen())
             return false;
         switches::set(getSwitch(reg::entry(reg::Key::ui_theme).key), settings, 1u);
-        uiTheme::setShown(true);
+        ui.setShown(true);
         numLookChanges()++;
         return true;
     }
