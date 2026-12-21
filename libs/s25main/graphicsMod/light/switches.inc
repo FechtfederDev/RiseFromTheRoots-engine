@@ -22,6 +22,9 @@ GM_SWITCH(cast_shadow_length, Light, false, false, 0, 4, 0, 2, 2, Fixed, Accepte
 GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Shadow softness"), "cast_shadow",
           gettext_noop("Cast shadows: softness (0 preset)"))
+GM_SWITCH(cast_shadow_ground, Light, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-02",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Ground without shadow"), "cast_shadow",
+          gettext_noop("Cast shadows: the ground parts of the HD graphics cast none (0 off)"))
 GM_SWITCH(wall_light, Light, false, true, 0, 7, 0, 5, 5, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light"), "",
           gettext_noop("Wall light (0 off, 4 flatter, 5 level 2.5)"))
