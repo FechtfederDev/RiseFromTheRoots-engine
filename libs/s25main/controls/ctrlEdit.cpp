@@ -235,6 +235,8 @@ void ctrlEdit::notify()
 void ctrlEdit::resize(const Extent& newSize)
 {
     Window::resize(newSize);
+    // The box with the text is the visible edit
+    txtCtrl->resize(newSize);
     updateInternalText();
 }
 

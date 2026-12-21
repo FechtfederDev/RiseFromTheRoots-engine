@@ -17,6 +17,8 @@
 /// right.
 namespace graphicsMod::uiMenuTree {
 
+/// The switch of the new menus (ui_menu_tree) is on
+bool isEnabled();
 /// The switch is on, the theme of the interface is shown and the pictures of the tree are installed
 bool isShown();
 
@@ -59,7 +61,17 @@ enum class Symbol
     /// Three linked nodes: local network
     Nodes,
     /// Two points with an arrow between them: direct IP
-    Link
+    Link,
+    /// Piece of a puzzle: addons
+    Puzzle,
+    /// Sliders: common settings
+    Sliders,
+    /// Eye: graphics settings
+    Eye,
+    /// Notes: sound and music
+    Note,
+    /// Keyboard: keyboard layout
+    Keyboard
 };
 /// Width of the symbol and the gap before the text, in units of the desktop
 float getSymbolWidth(const uiPainter::RectF& visible);

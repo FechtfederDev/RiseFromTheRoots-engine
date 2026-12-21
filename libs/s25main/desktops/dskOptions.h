@@ -16,6 +16,7 @@ public:
     ~dskOptions() override;
 
     void msgScreenResize(const ScreenResizeEvent& sr) override;
+    void msgPaintBefore() override;
     bool msgWheelUp(const MouseCoords& mc) override;
     bool msgWheelDown(const MouseCoords& mc) override;
 
@@ -28,6 +29,11 @@ private:
     void msgGroupProgressChange(unsigned group_id, unsigned ctrl_id, unsigned short position) override;
     void msgGroupComboSelectItem(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
+
+    /// Stores the name and the ports of the inputs and saves the settings, false if a port is invalid
+    bool saveEntries();
+    /// The compact layout of the page in the interface theme of the graphics mod
+    void addModPage();
 
     void updateGuiScale();
     void scrollGuiScale(bool up);

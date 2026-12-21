@@ -14,14 +14,17 @@
 #include "controls/ctrlImageButton.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlProgress.h"
+#include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 #include "driver/VideoDriver.h"
 #include "drivers/AudioDriverWrapper.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "dskMainMenu.h"
+#include "dskReturnToFuture.h"
 #include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/ui/UiSettingsPage.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "helpers/mathFuncs.h"
@@ -106,6 +109,8 @@ enum
     ID_btCommonPortrait,
     ID_cbCommonPortrait,
     ID_grpBirdSounds,
+    ID_btModOptions,
+    ID_modPage,
     ID_txtsStart, // First ID for texts used by options (ID of option is used as offset on top)
 };
 // Use these as IDs in dedicated groups
@@ -424,6 +429,9 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
             grpColourWorld->setSelection(static_cast<unsigned>(*current));
     }
     curPos.y += rowHeight;
+    // The menu of the graphics mod, offered in its compact layout of this page
+    groupGraphics->addTextButton(ID_btModOptions, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, _("Mod options"),
+                                 NormalFont);
 
     curPos.y += sectionSpacing;
     groupGraphics->addText(ID_txtGuiScale, curPos, _("GUI Scale:"), COLOR_YELLOW, FontStyle{}, NormalFont);
@@ -537,8 +545,106 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
 
     // }
 
+    addModPage();
+
     // Load game settings
     ggs.loadSettings();
+}
+
+void dskOptions::addModPage()
+{
+    namespace page = graphicsMod::uiSettingsPage;
+    using Kind = page::RowKind;
+    using Symbol = graphicsMod::uiMenuTree::Symbol;
+    auto& common = *getCtrl<ctrlGroup>(ID_grpCommon);
+    auto& graphics = *getCtrl<ctrlGroup>(ID_grpGraphics);
+    auto& sound = *getCtrl<ctrlGroup>(ID_grpSound);
+    auto& resolution = *graphics.getCtrl<ctrlGroup>(ID_grpResolution);
+    auto& windowSize = *graphics.getCtrl<ctrlGroup>(ID_grpWindowSize);
+    const auto control = [](Window& group, unsigned textId, unsigned id) {
+        return page::Row{Kind::Control, group.getCtrl<ctrlText>(textId), {group.getCtrl<Window>(id)}};
+    };
+    const auto onOff = [](Window& group, unsigned id) {
+        return page::Row{Kind::Switch, group.getCtrl<ctrlText>(ID_txtsStart + id), {group.getCtrl<Window>(id)}};
+    };
+    const auto volume = [](Window& group, unsigned id, unsigned progressId) {
+        return page::Row{Kind::Volume,
+                         group.getCtrl<ctrlText>(ID_txtsStart + id),
+                         {group.getCtrl<Window>(progressId), group.getCtrl<Window>(id)}};
+    };
+    const auto segments = [](Window& group, unsigned textId, unsigned id, std::initializer_list<unsigned> buttons) {
+        page::Row row{Kind::Segments, group.getCtrl<ctrlText>(textId), {}};
+        auto& options = *group.getCtrl<ctrlOptionGroup>(id);
+        for(const unsigned button : buttons)
+            row.controls.push_back(options.getCtrl<Window>(button));
+        return row;
+    };
+    const auto action = [](Window& group, unsigned id, const std::string& text, Symbol symbol) {
+        return page::Row{Kind::Action, nullptr, {group.getCtrl<Window>(id)}, text, symbol};
+    };
+    page::Row portrait = control(common, ID_txtCommonPortrait, ID_cbCommonPortrait);
+    portrait.picture = common.getCtrl<Window>(ID_btCommonPortrait);
+    page::Row proxy{Kind::Pair,
+                    common.getCtrl<ctrlText>(ID_txtProxy),
+                    {common.getCtrl<Window>(ID_edtProxy), common.getCtrl<Window>(ID_edtProxyPort)}};
+
+    auto& tabButtons = *getCtrl<ctrlOptionGroup>(ID_grpOptions);
+    std::vector<page::Tab> tabs;
+    tabs.push_back(
+      {tabButtons.getCtrl<Window>(ID_btCommon),
+       Symbol::Sliders,
+       &common,
+       {{{{_("Player"),
+           {control(common, ID_txtName, ID_edtName), portrait, control(common, ID_txtLanguage, ID_cbLanguage),
+            action(common, ID_btKeyboardLayout, _("Show"), Symbol::Keyboard)}},
+          {_("Controls"),
+           {control(common, ID_txtMapScrollMode, ID_cbMapScrollMode), onOff(common, ID_grpSmartCursor),
+            onOff(common, ID_grpWindowPinning)}}},
+         {{_("Network"),
+           {control(common, ID_txtPort, ID_edtPort),
+            segments(common, ID_txtsStart + ID_grpIpv6, ID_grpIpv6, {ID_btOff, ID_btOn}), onOff(common, ID_grpUPNP),
+            control(common, ID_txtProxyType, ID_cbProxyType), proxy}},
+          {_("Diagnosis"),
+           {segments(common, ID_txtDebugData, ID_grpDebugData, {ID_btSubmitDebugOn, ID_btSubmitDebugAsk}),
+            onOff(common, ID_grpGFInfo)}}}}}});
+    tabs.push_back(
+      {tabButtons.getCtrl<Window>(ID_btGraphics),
+       Symbol::Eye,
+       &graphics,
+       {{{{_("Display"),
+           {control(graphics, ID_txtDisplayMode, ID_cbDisplayMode),
+            control(resolution, ID_txtResolution, ID_cbResolution),
+            control(windowSize, ID_txtWindowSize, ID_cbWindowSize), onOff(windowSize, ID_grpLockWindowSize),
+            control(graphics, ID_txtFramerate, ID_cbFramerate), control(graphics, ID_txtGuiScale, ID_cbGuiScale)}}},
+         {{_("Technology"),
+           {control(graphics, ID_txtVideoDriver, ID_cbVideoDriver), onOff(graphics, ID_grpVBO),
+            onOff(graphics, ID_grpOptTextures)}},
+          {_("Mod"),
+           {onOff(graphics, ID_grpNewLook),
+            segments(graphics, ID_txtsStart + ID_grpColourWorld, ID_grpColourWorld,
+                     {static_cast<unsigned>(graphicsMod::colourWorld::Value::Original),
+                      static_cast<unsigned>(graphicsMod::colourWorld::Value::European),
+                      static_cast<unsigned>(graphicsMod::colourWorld::Value::Autumn)}),
+            action(graphics, ID_btModOptions, _("Open menu"), Symbol::Tree)}}}}}});
+    tabs.push_back({tabButtons.getCtrl<Window>(ID_btSound),
+                    Symbol::Note,
+                    &sound,
+                    {{{{_("Effects"), {volume(sound, ID_grpEffects, ID_pgEffectsVol), onOff(sound, ID_grpBirdSounds)}}},
+                      {{_("Music"),
+                        {volume(sound, ID_grpMusic, ID_pgMusicVol),
+                         action(sound, ID_btMusicPlayer, _("Open window"), Symbol::Play)}},
+                       {_("Technology"), {control(sound, ID_txtAudioDriver, ID_cbAudioDriver)}}}}}});
+    addCtrl(std::make_unique<page::Page>(
+      this, ID_modPage, *getCtrl<ctrlText>(ID_txtOptions), std::move(tabs),
+      std::array<page::BottomButton, 2>{page::BottomButton{getCtrl<Window>(ID_btAddons), Symbol::Puzzle},
+                                        page::BottomButton{getCtrl<Window>(ID_btBack), Symbol::Back}},
+      std::vector<Window*>{graphics.getCtrl<Window>(ID_btModOptions)}));
+}
+
+void dskOptions::msgPaintBefore()
+{
+    Desktop::msgPaintBefore();
+    getCtrl<graphicsMod::uiSettingsPage::Page>(ID_modPage)->place();
 }
 
 dskOptions::~dskOptions()
@@ -724,18 +830,8 @@ void dskOptions::msgButtonClick(const unsigned ctrl_id)
     {
         case ID_btBack:
         {
-            auto* groupCommon = getCtrl<ctrlGroup>(ID_grpCommon);
-
-            // Save the name
-            SETTINGS.lobby.name = groupCommon->getCtrl<ctrlEdit>(ID_edtName)->getText();
-            if(!validatePort(groupCommon->getCtrl<ctrlEdit>(ID_edtPort)->getText(), SETTINGS.server.localPort))
+            if(!saveEntries())
                 return;
-
-            SETTINGS.proxy.hostname = groupCommon->getCtrl<ctrlEdit>(ID_edtProxy)->getText();
-            if(!validatePort(groupCommon->getCtrl<ctrlEdit>(ID_edtProxyPort)->getText(), SETTINGS.proxy.port))
-                return;
-
-            SETTINGS.save();
 
             // Is the selected backend required to support GUI scaling to fulfill the user's choice?
             // If so, warn the user if the backend is unable to support GUI scaling.
@@ -779,6 +875,23 @@ void dskOptions::msgButtonClick(const unsigned ctrl_id)
     }
 }
 
+bool dskOptions::saveEntries()
+{
+    auto* groupCommon = getCtrl<ctrlGroup>(ID_grpCommon);
+
+    // Save the name
+    SETTINGS.lobby.name = groupCommon->getCtrl<ctrlEdit>(ID_edtName)->getText();
+    if(!validatePort(groupCommon->getCtrl<ctrlEdit>(ID_edtPort)->getText(), SETTINGS.server.localPort))
+        return false;
+
+    SETTINGS.proxy.hostname = groupCommon->getCtrl<ctrlEdit>(ID_edtProxy)->getText();
+    if(!validatePort(groupCommon->getCtrl<ctrlEdit>(ID_edtProxyPort)->getText(), SETTINGS.proxy.port))
+        return false;
+
+    SETTINGS.save();
+    return true;
+}
+
 void dskOptions::msgGroupButtonClick(const unsigned /*group_id*/, const unsigned ctrl_id)
 {
     switch(ctrl_id)
@@ -789,6 +902,10 @@ void dskOptions::msgGroupButtonClick(const unsigned /*group_id*/, const unsigned
             updatePortraitControls();
             break;
         case ID_btMusicPlayer: WINDOWMANAGER.toggleWindow(std::make_unique<iwMusicPlayer>()); break;
+        case ID_btModOptions:
+            if(saveEntries())
+                WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>());
+            break;
         case ID_btKeyboardLayout:
             WINDOWMANAGER.toggleWindow(std::make_unique<iwTextfile>("keyboardlayout.txt", _("Keyboard layout")));
             break;
@@ -818,6 +935,8 @@ void dskOptions::loadVideoModes()
 
 void dskOptions::msgScreenResize(const ScreenResizeEvent& sr)
 {
+    // The desktop scales the places of RttR, the compact layout is made anew for the new size
+    getCtrl<graphicsMod::uiSettingsPage::Page>(ID_modPage)->restore();
     Desktop::msgScreenResize(sr);
     updateGuiScale();
     updateWindowSizeComboBox();

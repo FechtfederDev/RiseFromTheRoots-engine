@@ -1615,3 +1615,39 @@ msgstr "Objekt %1%"
 #: libs/s25main/graphicsMod/ui/UiFooter.cpp
 msgid "Build #%1%"
 msgstr "Build #%1%"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Controls"
+msgstr "Steuerung"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Network"
+msgstr "Netzwerk"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Diagnosis"
+msgstr "Diagnose"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Display"
+msgstr "Anzeige"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Technology"
+msgstr "Technik"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Mod"
+msgstr "Mod"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Show"
+msgstr "Anzeigen"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Open menu"
+msgstr "Öffnen"
+
+#: libs/s25main/desktops/dskOptions.cpp
+msgid "Open window"
+msgstr "Öffnen"

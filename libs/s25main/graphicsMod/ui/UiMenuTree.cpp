@@ -155,12 +155,6 @@ namespace {
         s.loadedHeight = 0;
     }
 
-    bool isEnabled()
-    {
-        static const reg::Entry* const entry = reg::find("ui_menu_tree");
-        return entry && reg::value(reg::keyOf(*entry)) != 0;
-    }
-
     /// Reads count points (x y) of a path and the lengths along it
     bool readPath(std::istream& in, std::vector<PointF>& points, std::vector<float>& arcLengths)
     {
@@ -586,6 +580,12 @@ namespace {
         return it == pictures.end() ? nullptr : &it->second;
     }
 } // namespace
+
+bool isEnabled()
+{
+    static const reg::Entry* const entry = reg::find("ui_menu_tree");
+    return entry && reg::value(reg::keyOf(*entry)) != 0;
+}
 
 bool isShown()
 {
