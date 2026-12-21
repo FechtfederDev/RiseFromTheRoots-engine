@@ -156,3 +156,20 @@ GM_SWITCH(far_view_aura_merge_percent, Main, false, true, 0, 100, 0, 60, 60, Swi
           gettext_noop("Top level"), "", gettext_noop("Far view aura merge"), "far_view_mode",
           gettext_noop("Military view, aura: how near auras join, 0 maximum of the single ones, 100 sum of the field "
                        "with soft colour transition"))
+GM_SWITCH(far_view_blueprint_group, Main, false, true, 0, 4, 0, 0, 0, Switch, Prototype, "2026-11-22",
+          gettext_noop("Top level"), "", gettext_noop("Blueprint goods"), "far_view_mode",
+          gettext_noop("Blueprint view: the goods whose own buildings and roads between them are highlighted (0 wood, "
+                       "1 stone, 2 food, 3 metal and tools, 4 military)"))
+GM_SWITCH(far_view_blueprint_opacity_percent, Main, false, true, 10, 100, 0, 40, 40, Switch, Prototype, "2026-11-22",
+          gettext_noop("Top level"), "", gettext_noop("Blueprint opacity"), "far_view_mode",
+          gettext_noop("Blueprint view: opacity of the toned objects over the ground in percent"))
+GM_SWITCH(far_view_blueprint_outline_percent, Main, false, true, 0, 100, 0, 25, 25, Switch, Prototype, "2026-11-22",
+          gettext_noop("Top level"), "", gettext_noop("Blueprint outline"), "far_view_mode",
+          gettext_noop("Blueprint view: strength of the thin outline round the objects in percent"))
+GM_SWITCH(far_view_blueprint_outline_px, Main, false, true, 1, 4, 0, 1, 1, Switch, Prototype, "2026-11-22",
+          gettext_noop("Top level"), "", gettext_noop("Blueprint outline width"), "far_view_mode",
+          gettext_noop("Blueprint view: width of the outline in pixels of the screen"))
+GM_SWITCH(far_view_blueprint_glow_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Prototype, "2026-11-22",
+          gettext_noop("Top level"), "", gettext_noop("Blueprint gold"), "far_view_mode",
+          gettext_noop("Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold "
+                       "roads in percent"))
