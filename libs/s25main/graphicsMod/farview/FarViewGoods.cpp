@@ -148,16 +148,17 @@ namespace {
 } // namespace
 
 namespace {
-    /// What the window chose: a good or a category (none: the good of the register)
-    struct WindowChoice
+    /// The good chosen in the window (none: the good of the register); a category chosen in the window is the register
+    /// far_view_goods_category, so scenes can choose one
+    std::optional<GoodType>& windowGood()
     {
-        std::optional<GoodType> good;
-        std::optional<Category> category;
-    };
-    WindowChoice& windowChoice()
+        static std::optional<GoodType> good;
+        return good;
+    }
+
+    void setCategoryValue(const int value)
     {
-        static WindowChoice choice;
-        return choice;
+        switches::setByKey(reg::entry(reg::Key::far_view_goods_category).key, value);
     }
 } // namespace
 
@@ -169,15 +170,15 @@ GoodType getGood()
 
 std::string getGoodName()
 {
-    const WindowChoice& choice = windowChoice();
-    if(choice.category)
-        return getCategoryName(*choice.category);
-    return _(WARE_NAMES[choice.good.value_or(getGood())]);
+    if(const std::optional<Category> category = getChosenCategory())
+        return getCategoryName(*category);
+    return _(WARE_NAMES[windowGood().value_or(getGood())]);
 }
 
 void choose(const int step)
 {
-    windowChoice() = WindowChoice{};
+    windowGood().reset();
+    setCategoryValue(0);
     const auto num = static_cast<int>(CHOICES.size());
     const auto at = std::ranges::find(CHOICES, getGood()) - CHOICES.begin();
     switches::setByKey(reg::entry(reg::Key::far_view_goods).key, static_cast<int>((((at + step) % num) + num) % num));
@@ -276,34 +277,37 @@ std::string getCategoryName(const Category category)
 void chooseGood(const GoodType good)
 {
     RTTR_Assert(std::ranges::find(GOODS, convertShields(good)) != GOODS.end());
-    windowChoice() = WindowChoice{convertShields(good), std::nullopt};
+    windowGood() = convertShields(good);
+    setCategoryValue(0);
 }
 
 void chooseCategory(const Category category)
 {
-    windowChoice() = WindowChoice{std::nullopt, category};
+    windowGood().reset();
+    setCategoryValue(static_cast<int>(category) + 1);
 }
 
 std::optional<Category> getChosenCategory()
 {
-    return windowChoice().category;
+    const int value = reg::value(reg::Key::far_view_goods_category);
+    if(value < 1 || value > static_cast<int>(NUM_CATEGORIES))
+        return std::nullopt;
+    return static_cast<Category>(value - 1);
 }
 
 std::vector<GoodType> getGoods()
 {
-    const WindowChoice& choice = windowChoice();
-    if(choice.category)
-        return getGoodsOf(*choice.category);
-    return {choice.good.value_or(getGood())};
+    if(const std::optional<Category> category = getChosenCategory())
+        return getGoodsOf(*category);
+    return {windowGood().value_or(getGood())};
 }
 
 bool isChosen(const GoodType good)
 {
-    const WindowChoice& choice = windowChoice();
     const GoodType general = convertShields(good);
-    if(choice.category)
-        return std::ranges::find(GOODS, general) != GOODS.end() && getCategory(general) == *choice.category;
-    return general == choice.good.value_or(getGood());
+    if(const std::optional<Category> category = getChosenCategory())
+        return std::ranges::find(GOODS, general) != GOODS.end() && getCategory(general) == *category;
+    return general == windowGood().value_or(getGood());
 }
 
 void mergePlaces(PlaceTable& into, const PlaceTable& from)

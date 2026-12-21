@@ -76,7 +76,7 @@ std::string getCategoryName(Category category);
 void chooseGood(GoodType good);
 /// Chooses a category in the window: the view shows the chains of all its goods at once
 void chooseCategory(Category category);
-/// The category chosen in the window, none while a good is chosen
+/// The category chosen in the window (register far_view_goods_category), none while a good is chosen
 std::optional<Category> getChosenCategory();
 /// The goods the view shows: those of the chosen category, else the good chosen in the window, else the one of the
 /// register. A shield stands for the shields of all nations.
