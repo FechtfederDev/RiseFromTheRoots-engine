@@ -64,6 +64,14 @@ namespace {
     constexpr unsigned ZOOM_SAMPLES = 24;
     /// Free nodes around the largest extent of the border
     constexpr float MARGIN_NODES = 2.f;
+    /// A node of the map is at least this many screen pixels wide, so the drawing stays legible in a small room (the
+    /// Steam Deck); the camera then follows the newest sites, weighted over this part of the course before and after
+    /// the frame shown, the HQ with this weight, and the drawing fades out over this part of the room at its edges
+    constexpr float MIN_NODE_PIXELS = 20.f;
+    constexpr float FOCUS_SPREAD = 0.08f;
+    constexpr float FOCUS_HQ_WEIGHT = 0.05f;
+    constexpr float EDGE_FADE = 0.1f;
+
     /// Parts of the course of the chronicle a road needs to grow, an outline to be traced and something gone to fade
     constexpr float GROW = 0.02f;
     constexpr float TRACE = 0.03f;
@@ -377,9 +385,57 @@ namespace {
         return entry && reg::value(reg::keyOf(*entry)) != 0;
     }
 
-    Fit chooseFit(const Chronicle& c, float gf, const RectF& room, bool isGrowing)
+    /// Point of the world the camera looks at when the drawing is larger than the room: the sites placed around the
+    /// frame, the nearer in time the more, and a little the HQ; it moves smoothly with the frame
+    PointF getFocus(const Chronicle& c, float gf)
     {
-        return isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
+        const float spread = FOCUS_SPREAD * std::max(1.f, static_cast<float>(c.endGf));
+        PointF sum = chronicle::getWorldPos(c.hq) * FOCUS_HQ_WEIGHT;
+        float weights = FOCUS_HQ_WEIGHT;
+        for(const chronicle::Building& b : c.buildings)
+        {
+            const float dt = (static_cast<float>(b.siteGf) - gf) / spread;
+            if(std::abs(dt) > 3.f)
+                continue;
+            const float w = std::exp(-0.5f * dt * dt);
+            sum += chronicle::getWorldPos(b.pos) * w;
+            weights += w;
+        }
+        return sum / weights;
+    }
+
+    /// The fit of the layout, or at least the legible scale around the focus if that is larger; isZoomed tells which
+    Fit chooseFit(const Chronicle& c, float gf, const RectF& room, bool isGrowing, float scale,
+                  bool* isZoomed = nullptr)
+    {
+        Fit fit = isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
+        const float minSize = MIN_NODE_PIXELS / (static_cast<float>(TR_W) * std::max(scale, 0.01f));
+        if(isZoomed)
+            *isZoomed = fit.size < minSize;
+        if(fit.size >= minSize)
+            return fit;
+        // The view stays on the whole drawing: the focus no closer to its edge than half the room
+        const RectF world = getExtent(c, static_cast<float>(c.endGf));
+        const float halfW = room.getWidth() / 2.f / minSize, halfH = room.getHeight() / 2.f / minSize;
+        const auto keepIn = [](float v, float lo, float hi) {
+            return lo < hi ? std::clamp(v, lo, hi) : (lo + hi) / 2.f;
+        };
+        const PointF focus = getFocus(c, gf);
+        const PointF centre(keepIn(focus.x, world.left + halfW, world.right - halfW),
+                            keepIn(focus.y, world.top + halfH, world.bottom - halfH));
+        fit.world = world;
+        fit.size = minSize;
+        fit.left = ((room.left + room.right) / 2.f) - ((centre.x - world.left) * minSize);
+        fit.top = ((room.top + room.bottom) / 2.f) - ((centre.y - world.top) * minSize);
+        return fit;
+    }
+
+    /// Opacity of a point of the drawing by its distance to the edge of the room: fading out over its margin
+    float getEdgeAlpha(const RectF& room, const PointF& pt)
+    {
+        const float margin = EDGE_FADE * std::min(room.getWidth(), room.getHeight());
+        const float d = std::min({pt.x - room.left, room.right - pt.x, pt.y - room.top, room.bottom - pt.y});
+        return clamp01(d / std::max(margin, 1e-3f));
     }
 
     std::vector<Segment> makeSegments(const Chronicle& c, const Outlines& outlines, float gf, const RectF& room,
@@ -389,7 +445,8 @@ namespace {
         std::vector<Segment> out;
         if(alpha <= 0.f)
             return out;
-        const Fit fit = chooseFit(c, gf, room, isGrowing);
+        bool isZoomed = false;
+        const Fit fit = chooseFit(c, gf, room, isGrowing, scale, &isZoomed);
         const float pixel = std::max(1.f, std::round(tok::LINE_WIDTH * scale)) / scale;
         const float course = std::max(1.f, static_cast<float>(c.endGf));
         // Part of the course since a game frame (0 before it)
@@ -475,6 +532,21 @@ namespace {
             const PointF p = fit(pt);
             out.push_back(Segment{p, p, pixel * 2.f, carrier});
         }
+        // Zoomed in, the drawing fades out towards the edges of the room and stops at them
+        if(isZoomed)
+        {
+            std::vector<Segment> shown;
+            shown.reserve(out.size());
+            for(Segment& seg : out)
+            {
+                const float edge = std::min(getEdgeAlpha(room, seg.a), getEdgeAlpha(room, seg.b));
+                if(edge <= 0.f)
+                    continue;
+                seg.color = tok::withAlpha(seg.color, edge);
+                shown.push_back(seg);
+            }
+            out.swap(shown);
+        }
         return out;
     }
 } // namespace
@@ -525,6 +597,16 @@ float getZoom(const chronicle::Chronicle& chronicle, float gf, const RectF& room
     return (isGrowing ? getGrowingFit(chronicle, gf, room) : getFit(chronicle, room)).size;
 }
 
+RectF getShownWorld(const Chronicle& chronicle, float gf, const RectF& room, bool isGrowing, float scale)
+{
+    const Fit fit = chooseFit(chronicle, gf, room, isGrowing, scale);
+    const auto toWorld = [&fit](float x, float y) {
+        return PointF(fit.world.left + ((x - fit.left) / fit.size), fit.world.top + ((y - fit.top) / fit.size));
+    };
+    const PointF topLeft = toWorld(room.left, room.top), bottomRight = toWorld(room.right, room.bottom);
+    return RectF(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y);
+}
+
 bool draw(const RectF& room, float alpha)
 {
     if(!isShown())
@@ -564,7 +646,12 @@ bool draw(const RectF& room, float alpha)
         const bool isGrowing = getLayout() == 2;
         const float shown = phase.chronicleAlpha * alpha;
         const float scale = uiPainter::getScale();
-        const Fit fit = chooseFit(c, gf, room, isGrowing);
+        bool isZoomed = false;
+        const Fit fit = chooseFit(c, gf, room, isGrowing, scale, &isZoomed);
+        // Zoomed in, nothing is drawn beyond the room
+        std::optional<uiPainter::ScissorScope> clip;
+        if(isZoomed)
+            clip.emplace(room);
         // Threads behind the drawing, the lights of finished buildings over it
         if(hasEffects())
         {

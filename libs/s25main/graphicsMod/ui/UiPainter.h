@@ -87,4 +87,17 @@ void taperedLine(const std::vector<PointF>& points, const std::vector<float>& wi
 void glow(const PointF& centre, float radius, uiTokens::Rgba color);
 /// Quadrilateral with a colour per corner, blended between them (beams of light)
 void fillGradientQuad(const std::array<PointF, 4>& corners, const std::array<uiTokens::Rgba, 4>& colors);
+
+/// Draws only into the rectangle (units of the desktop) while it lives, then into the box before again
+class ScissorScope
+{
+public:
+    explicit ScissorScope(const RectF& rect);
+    ~ScissorScope();
+    ScissorScope(const ScissorScope&) = delete;
+    ScissorScope& operator=(const ScissorScope&) = delete;
+
+private:
+    std::array<int, 4> old_{};
+};
 } // namespace graphicsMod::uiPainter

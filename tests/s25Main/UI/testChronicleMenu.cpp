@@ -12,7 +12,10 @@
 #include "graphicsMod/ui/UiMenus.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "gameTypes/BuildingType.h"
+#include "gameData/MapConsts.h"
 #include <boost/test/unit_test.hpp>
+#include <cmath>
 #include <vector>
 
 namespace reg = graphicsMod::reg;
@@ -164,6 +167,54 @@ BOOST_AUTO_TEST_CASE(GrowingZoomOnlyZoomsOutAndSmoothly)
         previous = zoom;
     }
     BOOST_TEST(previous == last, boost::test_tools::tolerance(1e-4f));
+}
+
+BOOST_AUTO_TEST_CASE(SmallRoomShowsALegiblePartThatFollowsTheSites)
+{
+    // A wide chronicle: a border 60 nodes across, sites placed from the left to the right over its course
+    graphicsMod::chronicle::Chronicle c;
+    c.endGf = 10000;
+    c.hq = MapPoint(10, 30);
+    graphicsMod::chronicle::Sample sample;
+    for(unsigned x = 5; x <= 65; ++x)
+    {
+        sample.points.push_back(MapPoint(x, 20));
+        sample.points.push_back(MapPoint(x, 40));
+    }
+    c.borders.push_back(sample);
+    for(unsigned i = 0; i < 20; ++i)
+    {
+        graphicsMod::chronicle::Building b{};
+        b.type = BuildingType::Woodcutter;
+        b.pos = MapPoint(10 + (i * 3), 30);
+        b.siteGf = i * 500;
+        b.doneGf = graphicsMod::chronicle::NEVER;
+        b.goneGf = graphicsMod::chronicle::NEVER;
+        c.buildings.push_back(b);
+    }
+    // A large room shows it all as before
+    const RectF large(0.f, 0.f, 4000.f, 2000.f);
+    const RectF all = menu::getShownWorld(c, 5000.f, large, false, 1.f);
+    BOOST_TEST(all.getWidth() == large.getWidth() / menu::getZoom(c, 5000.f, large, false),
+               boost::test_tools::tolerance(1e-3f));
+    // A room of the Deck: 20 screen pixels per node at least, at GUI scale 1 and 2
+    const RectF small(760.f, 240.f, 1195.f, 645.f);
+    for(const float scale : {1.f, 2.f})
+    {
+        const RectF part = menu::getShownWorld(c, 5000.f, small, false, scale);
+        BOOST_TEST(small.getWidth() * scale / (part.getWidth() / TR_W) == 20.f, boost::test_tools::tolerance(1e-3f));
+    }
+    // The part moves with the sites from left to right, smoothly, and stays on the drawing
+    float previous = menu::getShownWorld(c, 0.f, small, false, 1.f).left;
+    const float first = previous;
+    for(unsigned gf = 50; gf <= 10000; gf += 50)
+    {
+        const RectF part = menu::getShownWorld(c, static_cast<float>(gf), small, false, 1.f);
+        BOOST_TEST(std::abs(part.left - previous) < 0.5f * TR_W);
+        BOOST_TEST(part.left >= all.left - 1.f);
+        previous = part.left;
+    }
+    BOOST_TEST(previous > first + (10.f * TR_W));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

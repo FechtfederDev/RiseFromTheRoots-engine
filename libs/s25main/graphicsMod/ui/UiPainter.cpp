@@ -440,4 +440,20 @@ void fillGradientQuad(const std::array<PointF, 4>& corners, const std::array<uiT
     glEnd();
 }
 
+ScissorScope::ScissorScope(const RectF& rect)
+{
+    glGetIntegerv(GL_SCISSOR_BOX, old_.data());
+    const float scale = getScale();
+    const auto windowHeight = static_cast<float>(VIDEODRIVER.getWindowSize().height);
+    const auto left = static_cast<GLint>(std::floor(rect.left * scale));
+    const auto bottom = static_cast<GLint>(std::floor(windowHeight - rect.bottom * scale));
+    glScissor(left, bottom, static_cast<GLsizei>(std::ceil(rect.right * scale)) - left,
+              static_cast<GLsizei>(std::ceil(windowHeight - rect.top * scale)) - bottom);
+}
+
+ScissorScope::~ScissorScope()
+{
+    glScissor(old_[0], old_[1], old_[2], old_[3]);
+}
+
 } // namespace graphicsMod::uiPainter

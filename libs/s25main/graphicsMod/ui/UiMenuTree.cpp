@@ -35,6 +35,7 @@ namespace graphicsMod::uiMenuTree {
 namespace {
     namespace tok = uiTokens;
     using uiPainter::RectF;
+    using uiPainter::ScissorScope;
     using Clock = std::chrono::steady_clock;
 
     constexpr const char* DESCRIPTION_FILE = "menutree.txt";
@@ -579,28 +580,6 @@ namespace {
                                 RectF(0.f, 0.f, 1.f, 1.f), getSoftTexture(),
                                 tok::withAlpha(MIST_COLOR, state->alpha * disc.peak * f.alpha));
     }
-
-    /// Draws only inside the rectangle of the desktop while it lives
-    class ScissorScope
-    {
-    public:
-        explicit ScissorScope(const RectF& rect)
-        {
-            glGetIntegerv(GL_SCISSOR_BOX, old_.data());
-            const float scale = uiPainter::getScale();
-            const auto windowHeight = static_cast<float>(VIDEODRIVER.getWindowSize().height);
-            const auto left = static_cast<GLint>(std::floor(rect.left * scale));
-            const auto bottom = static_cast<GLint>(std::floor(windowHeight - rect.bottom * scale));
-            glScissor(left, bottom, static_cast<GLsizei>(std::ceil(rect.right * scale)) - left,
-                      static_cast<GLsizei>(std::ceil(windowHeight - rect.top * scale)) - bottom);
-        }
-        ~ScissorScope() { glScissor(old_[0], old_[1], old_[2], old_[3]); }
-        ScissorScope(const ScissorScope&) = delete;
-        ScissorScope& operator=(const ScissorScope&) = delete;
-
-    private:
-        std::array<GLint, 4> old_{};
-    };
 
     const Picture* findPicture(const std::map<std::string, Picture>& pictures, const std::string& name)
     {

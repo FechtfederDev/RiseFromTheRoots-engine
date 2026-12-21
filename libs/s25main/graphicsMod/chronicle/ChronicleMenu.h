@@ -47,6 +47,11 @@ std::vector<uiPainter::Segment> getSegments(const chronicle::Chronicle& chronicl
 /// the growth of the border
 float getZoom(const chronicle::Chronicle& chronicle, float gf, const uiPainter::RectF& room, bool isGrowing);
 
+/// Part of the world (pixels of the world) in the room as drawn at the scale of the screen: the whole chronicle, or in
+/// a room too small for that a part of it at a legible size that follows the newest sites
+uiPainter::RectF getShownWorld(const chronicle::Chronicle& chronicle, float gf, const uiPainter::RectF& room,
+                               bool isGrowing, float scale);
+
 /// Draws the title page as a chronicle into the room (getRoom of the desktop or another one); false if it is not shown
 /// (the plan is drawn as before)
 bool draw(const uiPainter::RectF& room, float alpha);
