@@ -387,6 +387,13 @@ bool hidesObject(const frame::FrameContext& context, const captureMask::Layer la
            && mapLook::isGlowing(context);
 }
 
+bool hidesObject(const frame::FrameContext& context, const captureMask::Layer layer, const GO_Type got)
+{
+    if(got == GO_Type::Sign)
+        return showsGoodsPlan() && mapLook::isGlowing(context);
+    return hidesObject(context, layer);
+}
+
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos)
 {

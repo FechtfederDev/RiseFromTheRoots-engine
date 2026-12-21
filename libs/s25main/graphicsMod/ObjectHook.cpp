@@ -541,7 +541,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
       flagWares_(frameContext(), obj),
       plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(smoke::getDrawCount()) :
                                                            std::nullopt),
-      isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj))
+      isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj), obj.getGOT())
                      || highlight_.isHighlighted())
 {
     // A tree shows the HD variant of its node in every state (swaying, growing, falling)

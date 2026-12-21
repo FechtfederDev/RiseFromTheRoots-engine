@@ -6,9 +6,12 @@
 #include "GlslInterface.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/farview/FarViewGame.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "gameTypes/GO_Type.h"
 #include "gameData/GuiConsts.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
@@ -18,6 +21,7 @@
 #include <string>
 #include <utility>
 
+namespace farView = graphicsMod::farView;
 namespace frame = graphicsMod::frame;
 namespace mapLook = graphicsMod::mapLook;
 namespace reg = graphicsMod::reg;
@@ -607,6 +611,29 @@ BOOST_AUTO_TEST_CASE(PalerWorldTurnsWarmNotCool)
     const std::array<float, 3> grass = {0.33f, 0.39f, 0.18f};
     const std::array<float, 3> paleGrass = mapLook::applyColour(grass, full, {});
     BOOST_TEST(paleGrass[0] - paleGrass[2] > (grass[0] - grass[2]) * full.colour);
+}
+
+BOOST_AUTO_TEST_CASE(TheGoodsAndRoadsViewLeavesOutTheSignsOfTheGeologists)
+{
+    using captureMask::Layer;
+    const frame::FrameContext farAway = contextAt(0.5f);
+    reg::set(reg::Key::far_view, 1);
+    reg::set(reg::Key::map_look, 3);
+    reg::set(reg::Key::far_view_sites, 1);
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Transport));
+    BOOST_TEST_REQUIRE(farView::showsGoodsPlan());
+    BOOST_TEST(farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
+    // The rest of the layer stays, as do the signs without the views, without the plan and in the other views
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Fire));
+    reg::set(reg::Key::far_view, 0);
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
+    reg::set(reg::Key::far_view, 1);
+    reg::set(reg::Key::far_view_goods_plan, 0);
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
+    reg::set(reg::Key::far_view_goods_plan, 1);
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Blueprint));
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
+    BOOST_TEST(farView::hidesObject(farAway, Layer::Nature, GO_Type::Granite));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
