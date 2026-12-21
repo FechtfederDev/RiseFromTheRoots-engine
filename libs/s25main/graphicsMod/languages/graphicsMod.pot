@@ -73,6 +73,14 @@ msgstr ""
 msgid "Calm ground around the buildings, without grass (0 off, 1 narrow, 2 medium, 3 wide)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Seam at rocks"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Narrow seam of calm ground at the foot of rocks and plants (prototype, with the ground apron)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows (0 original)"
 msgstr ""

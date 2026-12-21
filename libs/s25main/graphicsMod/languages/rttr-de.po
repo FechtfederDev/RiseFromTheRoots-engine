@@ -73,6 +73,14 @@ msgstr "Bodensaum"
 msgid "Calm ground around the buildings, without grass (0 off, 1 narrow, 2 medium, 3 wide)"
 msgstr "Ruhiger Boden um die Gebäude, ohne Gras (0 aus, 1 schmal, 2 mittel, 3 breit)"
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Seam at rocks"
+msgstr "Saum an Felsen"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Narrow seam of calm ground at the foot of rocks and plants (prototype, with the ground apron)"
+msgstr "Schmaler Saum aus ruhigem Boden am Fuß von Felsen und Pflanzen (Prototyp, mit dem Bodensaum)"
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows (0 original)"
 msgstr "Schlagschatten (0 Original)"
