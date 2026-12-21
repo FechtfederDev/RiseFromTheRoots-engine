@@ -6,6 +6,7 @@
 #include "buildings/nobMilitary.h"
 #include "factories/BuildingFactory.h"
 #include "figures/nofPassiveSoldier.h"
+#include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
@@ -15,8 +16,10 @@
 #include "gameTypes/MapTypes.h"
 #include "gameData/MilitaryConsts.h"
 #include <boost/test/unit_test.hpp>
+#include <array>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace farView = graphicsMod::farView;
 namespace mapTable = graphicsMod::farView::mapTable;
@@ -80,6 +83,39 @@ const PointF FOOT(100.f, 200.f);
 std::optional<farView::Spot> markOf(const GameWorld& world, const noBaseBuilding& building, const Visibility visibility)
 {
     return farView::getEnemyMark(world, getMarkParams(), VIEWER, visibility, building, FOOT);
+}
+
+/// The military view as a plan without the map table
+const militaryPlan::Params PLAN{1.f, 0.2f, 1.f};
+/// Where a fight is drawn in the tests (its node) and the quads of the bodies of its fighters left and right of it
+const DrawPoint FIGHT(100, 200);
+constexpr std::array<GLfloat, 8> LEFT_QUAD{80.f, 180.f, 80.f, 200.f, 96.f, 200.f, 96.f, 180.f};
+constexpr std::array<GLfloat, 8> RIGHT_QUAD{104.f, 180.f, 104.f, 200.f, 120.f, 200.f, 120.f, 180.f};
+
+/// The players of a fight in colours of their own, as the game gives every player one
+struct FightFixture : EnemyFixture
+{
+    FightFixture()
+    {
+        world.getPlayer(VIEWER).color = 0xFF0079DBu;
+        world.getPlayer(ENEMY).color = 0xFF9A75BEu;
+    }
+};
+
+graphicsMod::spriteHook::Arrays arraysOf(const std::array<GLfloat, 8>& quad)
+{
+    graphicsMod::spriteHook::Arrays arrays;
+    arrays.vertices = quad.data();
+    arrays.texCoords = quad.data();
+    return arrays;
+}
+
+/// The fighters of a fight of the viewer against the enemy (the viewer drawn first), as the plan lights them
+std::vector<farView::FightLight::Fighter> getFighters(const GameWorld& world)
+{
+    const PointF foot(static_cast<float>(FIGHT.x), static_cast<float>(FIGHT.y));
+    return {{world.getPlayer(VIEWER).color, farView::getSoldierLight(PLAN, VIEWER, VIEWER, foot)},
+            {world.getPlayer(ENEMY).color, farView::getSoldierLight(PLAN, VIEWER, ENEMY, foot)}};
 }
 } // namespace
 
@@ -179,6 +215,56 @@ BOOST_FIXTURE_TEST_CASE(TheMarkOfAnEnemyIsTheSameWhateverItsTroopsAndLiesAsTheOw
       markOf(world, build(world, BuildingType::Catapult, ENEMY, Position(4, 4)), Visibility::Visible);
     BOOST_TEST_REQUIRE(onCatapult.has_value());
     BOOST_TEST((onCatapult->kind == farView::SpotKind::EnemyMark));
+}
+
+BOOST_FIXTURE_TEST_CASE(AnOwnSoldierFightingKeepsHisLightAtHisSideOfTheFight, FightFixture)
+{
+    const auto ownColor = world.getPlayer(VIEWER).color;
+    const auto enemyColor = world.getPlayer(ENEMY).color;
+    const PointF foot(static_cast<float>(FIGHT.x), static_cast<float>(FIGHT.y));
+    const std::optional<farView::SoldierLight> walking = farView::getSoldierLight(PLAN, VIEWER, VIEWER, foot);
+    BOOST_TEST_REQUIRE(walking.has_value());
+    farView::FightLight fight(FIGHT, getFighters(world));
+    const auto left = arraysOf(LEFT_QUAD);
+    const auto right = arraysOf(RIGHT_QUAD);
+    // The own fighter keeps his colours as walking, his armour (no player colour) with him, the enemy not
+    fight.onSprite(ownColor, &left, 4);
+    BOOST_TEST(fight.getHighlight() == walking->highlight);
+    fight.onSprite(0, nullptr, 4);
+    BOOST_TEST(fight.getHighlight() == walking->highlight);
+    fight.onSprite(enemyColor, &right, 8);
+    BOOST_TEST(fight.getHighlight() == 0.f);
+    // His light as walking, at his side of the fight
+    const std::vector<farView::Spot> spots = fight.getSpots();
+    BOOST_TEST_REQUIRE(spots.size() == 1u);
+    BOOST_TEST(spots[0].x < foot.x);
+    BOOST_TEST(spots[0].y == walking->spot.y);
+    BOOST_TEST(spots[0].radius == walking->spot.radius);
+    BOOST_TEST(spots[0].strength == walking->spot.strength);
+    BOOST_TEST(spots[0].color == walking->spot.color);
+    // Drawn second he stands right: the fight draws its left fighter first, whatever his sprite of the frame
+    farView::FightLight second(FIGHT, getFighters(world));
+    second.onSprite(enemyColor, &right, 8);
+    second.onSprite(ownColor, &left, 8);
+    BOOST_TEST_REQUIRE(second.getSpots().size() == 1u);
+    BOOST_TEST(second.getSpots()[0].x > foot.x);
+    BOOST_TEST(second.getSpots()[0].x - foot.x == foot.x - spots[0].x);
+}
+
+BOOST_FIXTURE_TEST_CASE(AnOwnSoldierDyingInAFightKeepsHisLightAtTheSideOfHisSprite, FightFixture)
+{
+    // The winner left the fight: only the dying one is drawn
+    farView::FightLight fight(FIGHT, getFighters(world));
+    const auto right = arraysOf(RIGHT_QUAD);
+    fight.onSprite(world.getPlayer(VIEWER).color, &right, 8);
+    BOOST_TEST(fight.getHighlight() > 0.f);
+    BOOST_TEST_REQUIRE(fight.getSpots().size() == 1u);
+    BOOST_TEST(fight.getSpots()[0].x > static_cast<float>(FIGHT.x));
+    // A dying enemy: no light
+    farView::FightLight enemy(FIGHT, getFighters(world));
+    enemy.onSprite(world.getPlayer(ENEMY).color, &right, 8);
+    BOOST_TEST(enemy.getHighlight() == 0.f);
+    BOOST_TEST(enemy.getSpots().empty());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

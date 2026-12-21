@@ -37,6 +37,7 @@
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
+#include "nodeObjs/noFighting.h"
 #include "nodeObjs/noFlag.h"
 #include "gameTypes/GO_Type.h"
 #include "gameTypes/JobTypes.h"
@@ -471,32 +472,129 @@ bool glowsFlags()
     return showsRoadLight();
 }
 
+std::optional<SoldierLight> getSoldierLight(const militaryPlan::Params& plan, const unsigned viewerId,
+                                            const unsigned ownerId, const PointF& foot)
+{
+    // Only the own soldiers: where those of others walk is no business of the viewer
+    if(!isOwnLand(viewerId, ownerId + 1u))
+        return std::nullopt;
+    return SoldierLight{1.f, militaryPlan::getSoldierSpot(plan, foot.x, foot.y)};
+}
+
+namespace {
+    /// Pixels of the world a fighter stands left or right of the node of his fight, as noFighting::Draw puts his armour
+    constexpr int FIGHTER_SIDE_PX = 12;
+} // namespace
+
+FightLight::FightLight(const DrawPoint& pos, std::vector<Fighter> fighters) : pos_(pos), fighters_(std::move(fighters))
+{}
+
+void FightLight::onSprite(const unsigned playerColor, const spriteHook::Arrays* arrays, const GLsizei numVertices)
+{
+    // (a sprite without a player colour, the armour of a fighter, belongs to the fighter drawn before it)
+    if(playerColor == 0)
+        return;
+    const auto fighter =
+      std::ranges::find_if(fighters_, [playerColor](const Fighter& f) { return f.color == playerColor; });
+    if(fighter == fighters_.end())
+    {
+        current_.reset();
+        mapLook::setHighlight(false);
+        return;
+    }
+    const auto index = static_cast<size_t>(std::distance(fighters_.begin(), fighter));
+    current_ = index;
+    if(fighter->light)
+        mapLook::setHighlight(true, 0.f, fighter->light->highlight);
+    else
+        mapLook::setHighlight(false);
+    if(std::ranges::any_of(drawn_, [index](const Drawn& d) { return d.fighter == index; }))
+        return;
+    // The side of his sprite: the middle of the quad of its body
+    bool isLeft = drawn_.empty();
+    if(arrays && arrays->vertices && numVertices >= 4)
+    {
+        const GLfloat* v = arrays->vertices;
+        isLeft = (v[0] + v[2] + v[4] + v[6]) / 4.f < static_cast<float>(pos_.x);
+    }
+    drawn_.push_back(Drawn{index, isLeft});
+}
+
+float FightLight::getHighlight() const
+{
+    return current_ && fighters_[*current_].light ? fighters_[*current_].light->highlight : 0.f;
+}
+
+std::vector<Spot> FightLight::getSpots() const
+{
+    std::vector<Spot> spots;
+    for(size_t i = 0; i < drawn_.size(); i++)
+    {
+        const std::optional<SoldierLight>& light = fighters_[drawn_[i].fighter].light;
+        if(!light)
+            continue;
+        const bool isLeft = drawn_.size() > 1 ? i == 0 : drawn_[i].isLeft;
+        Spot spot = light->spot;
+        spot.x += static_cast<float>(isLeft ? -FIGHTER_SIDE_PX : FIGHTER_SIDE_PX);
+        spots.push_back(spot);
+    }
+    return spots;
+}
+
 SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos)
 {
     // (called for every figure drawn: the cheap tests first)
     if(!showsMilitaryPlan() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
+    const GameWorldViewer& viewer = *context.world.viewer;
+    const militaryPlan::Params plan = militaryPlan::getParams();
     switch(figure.getGOT())
     {
         case GO_Type::NofAttacker:
         case GO_Type::NofDefender:
         case GO_Type::NofAggressivedefender:
         case GO_Type::NofPassivesoldier: break;
+        case GO_Type::Fighting:
+        {
+            const auto& fight = static_cast<const noFighting&>(figure);
+            const PointF foot(static_cast<float>(pos.x), static_cast<float>(pos.y));
+            std::vector<FightLight::Fighter> fighters;
+            for(unsigned player = 0; player < viewer.getWorld().getNumPlayers(); player++)
+            {
+                if(fight.isSoldierOfPlayer(static_cast<unsigned char>(player)))
+                    fighters.push_back(FightLight::Fighter{viewer.getWorld().getPlayer(player).color,
+                                                           getSoldierLight(plan, viewer.getPlayerId(), player, foot)});
+            }
+            if(std::ranges::none_of(fighters, [](const FightLight::Fighter& f) { return f.light.has_value(); }))
+                return;
+            fight_.emplace(pos, std::move(fighters));
+            observe_.emplace(*fight_);
+            return;
+        }
         default: return;
     }
     const auto& soldier = static_cast<const noFigure&>(figure);
-    // Only the own soldiers: where those of others walk is no business of the viewer
-    isLit_ = isOwnLand(context.world.viewer->getPlayerId(), soldier.getPlayer() + 1u);
+    const DrawPoint drawn = getDrawnPos(soldier, pos, isSoldierStanding(soldier));
+    const std::optional<SoldierLight> light =
+      getSoldierLight(plan, viewer.getPlayerId(), soldier.getPlayer(),
+                      PointF(static_cast<float>(drawn.x), static_cast<float>(drawn.y)));
+    isLit_ = light.has_value();
     if(!isLit_)
         return;
-    mapLook::setHighlight(true);
-    const DrawPoint drawn = getDrawnPos(soldier, pos, isSoldierStanding(soldier));
-    overlay::add(militaryPlan::getSoldierSpot(militaryPlan::getParams(), static_cast<float>(drawn.x),
-                                              static_cast<float>(drawn.y)));
+    mapLook::setHighlight(true, 0.f, light->highlight);
+    overlay::add(light->spot);
 }
 
 SoldierScope::~SoldierScope()
 {
+    if(fight_)
+    {
+        observe_.reset();
+        for(const Spot& spot : fight_->getSpots())
+            overlay::add(spot);
+        mapLook::setHighlight(false);
+        return;
+    }
     if(isLit_)
         mapLook::setHighlight(false);
 }

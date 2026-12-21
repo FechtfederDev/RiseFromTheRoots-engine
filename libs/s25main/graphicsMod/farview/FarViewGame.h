@@ -11,6 +11,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 class GameWorldBase;
 enum class GO_Type : uint16_t;
@@ -23,6 +24,9 @@ class TerrainRenderer;
 enum class Visibility : uint8_t;
 namespace graphicsMod::frame {
 struct FrameContext;
+}
+namespace graphicsMod::farView::militaryPlan {
+struct Params;
 }
 
 namespace graphicsMod::farView {
@@ -84,9 +88,55 @@ private:
     bool isLit_ = false;
 };
 
+/// How the military view as a plan lights a soldier: he keeps his colours as much as highlight (above 0 to 1) and has
+/// spot round him
+struct SoldierLight
+{
+    float highlight;
+    Spot spot;
+};
+/// How the military view as a plan lights a soldier of the player ownerId with his foot at foot for the viewer: an own
+/// soldier keeps his colours and has the light of the plan (militaryPlan::getSoldierSpot); std::nullopt: not lit
+std::optional<SoldierLight> getSoldierLight(const militaryPlan::Params& plan, unsigned viewerId, unsigned ownerId,
+                                            const PointF& foot);
+
+/// The two soldiers of a fight are drawn by the fight at its node (GO_Type::Fighting), not as figures. Told of the
+/// sprites of the fight one by one, it highlights those of each fighter (by the colour of his player, a sprite without
+/// one as the sprite before it: his armour) as he is lit and keeps where he is drawn for his spot.
+class FightLight final : public spriteHook::Observer
+{
+public:
+    /// A fighter drawn in the colour of his player, lit as light (with his foot at the node; std::nullopt: not lit)
+    struct Fighter
+    {
+        unsigned color;
+        std::optional<SoldierLight> light;
+    };
+    /// The fight drawn at pos (its node)
+    FightLight(const DrawPoint& pos, std::vector<Fighter> fighters);
+    void onSprite(unsigned playerColor, const spriteHook::Arrays* arrays, GLsizei numVertices) override;
+    /// How much the sprite told last is highlighted, 0 not
+    float getHighlight() const;
+    /// The spots of the lit fighters drawn so far, each at his side of the node: of two the one drawn first stands left
+    /// (as the fight draws them), a single one (dying) at the side his sprite is drawn
+    std::vector<Spot> getSpots() const;
+
+private:
+    struct Drawn
+    {
+        size_t fighter;
+        bool isLeft;
+    };
+    DrawPoint pos_;
+    std::vector<Fighter> fighters_;
+    std::vector<Drawn> drawn_;
+    std::optional<size_t> current_;
+};
+
 /// GameWorldView draws a figure at pos: in the military view as a plan an own soldier walking (to a building, to an
-/// attack, to defend) keeps his colour and glows where he is drawn (walking, as far on his way as his Draw puts him).
-/// While it lives, what is drawn is highlighted.
+/// attack, to defend) keeps his colour and glows where he is drawn (walking, as far on his way as his Draw puts him),
+/// an own soldier fighting the same at his side of the fight (FightLight). While it lives, what is drawn of him is
+/// highlighted.
 class SoldierScope
 {
 public:
@@ -97,6 +147,8 @@ public:
 
 private:
     bool isLit_ = false;
+    std::optional<FightLight> fight_;
+    std::optional<spriteHook::ObserveScope> observe_;
 };
 
 /// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an

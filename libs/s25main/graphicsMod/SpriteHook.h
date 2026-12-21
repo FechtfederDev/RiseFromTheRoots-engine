@@ -101,6 +101,31 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
 /// The vertex arrays the sprite class set up for the draw (graphicsMod::frame::SpriteArrays)
 using Arrays = frame::SpriteArrays;
 
+/// Told of each sprite before it is drawn (draw, collect), set by the object hook of the adapter round an object that
+/// draws the sprites of several players and lights them one by one (a fight)
+class Observer
+{
+public:
+    /// A sprite in playerColor (0: none, a shadow or a bitmap without the layer of the player color) is drawn from
+    /// numVertices vertices of arrays (nullptr: not known)
+    virtual void onSprite(unsigned playerColor, const Arrays* arrays, GLsizei numVertices) = 0;
+
+protected:
+    ~Observer() = default;
+};
+/// While an instance exists, draw() and collect() tell observer of each sprite
+class ObserveScope
+{
+public:
+    explicit ObserveScope(Observer& observer);
+    ~ObserveScope();
+    ObserveScope(const ObserveScope&) = delete;
+    ObserveScope& operator=(const ObserveScope&) = delete;
+
+private:
+    Observer* prev_;
+};
+
 /// Draws the sprite from the current vertex arrays (replaces glDrawArrays(GL_QUADS, 0, numVertices)): 4 vertices for
 /// the body, 8 with the player color layer. shadow: the bitmap is a shadow (BobType::BitmapShadow), an HD shadow has
 /// its strength in the alpha of the texture. arrays: the vertex arrays set up for this draw (nullptr: asked from GL).

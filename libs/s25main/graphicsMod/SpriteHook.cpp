@@ -30,6 +30,7 @@ namespace {
     /// Vertices of the quad of the body of a sprite (the quad of its player color follows)
     constexpr GLsizei QUAD_VERTICES = 4;
     Replacement* currentReplacement = nullptr;
+    Observer* currentObserver = nullptr;
     std::optional<Position> currentFoot;
     PointF currentAttachmentShift(0.f, 0.f);
 
@@ -126,6 +127,16 @@ bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, const unsig
     return currentReplacement && currentReplacement->replace(bmp, origin, color);
 }
 
+ObserveScope::ObserveScope(Observer& observer) : prev_(currentObserver)
+{
+    currentObserver = &observer;
+}
+
+ObserveScope::~ObserveScope()
+{
+    currentObserver = prev_;
+}
+
 Texture getTexture(glArchivItem_BitmapBase& bmp)
 {
     Texture result;
@@ -200,6 +211,8 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
 void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays* arrays)
 {
     RTTR_Assert(numVertices > 0 && numVertices % 4 == 0); // quads
+    if(currentObserver)
+        currentObserver->onSprite(playerColor, arrays, numVertices);
     // Rendered fire and smoke collected under this sprite are drawn before it
     effectBatch::beforeSprite(arrays, numVertices, texture.texture);
     // Object list of the mask pass: the sprite as the mask pass draws it, before the cast shadows leave out the shadows
@@ -236,6 +249,8 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
     RTTR_Assert(arrays.vertices && arrays.texCoords);
     if(!spriteBatch::isCollecting())
         return false;
+    if(currentObserver)
+        currentObserver->onSprite(playerColor, &arrays, numVertices);
     // As draw(): fire and smoke under it before it (they draw the batch before them; the color array of the sprite
     // is not set up, nothing to switch), the object list, the cast shadows
     Arrays noColorArray = arrays;
