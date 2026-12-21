@@ -63,7 +63,7 @@ const std::array<Pass, NUM_PASSES>& getPasses()
        Scene,
        {K::object_shadow, K::cloud_shadow, K::ground_apron, K::lava_glow},
        "pass off",
-       {fp::ObjectShadow, fp::CloudShadow, fp::LavaGlow}},
+       {fp::ObjectShadow, fp::GroundApron, fp::CloudShadow, fp::LavaGlow}},
       {PassId::Reflection,
        "P7_reflection",
        GBuffer | Mask | SceneCopy,
@@ -77,7 +77,8 @@ const std::array<Pass, NUM_PASSES>& getPasses()
        Scene,
        {K::look},
        "the world without the look",
-       {fp::Look, fp::Pass0, fp::Pass1, fp::Pass2, fp::Pass3, fp::Pass4, fp::Pass5, fp::Pass6, fp::Pass7}},
+       {fp::Look, fp::Pass0, fp::Pass1, fp::Pass2, fp::Pass3, fp::Pass4, fp::Pass5, fp::Pass6, fp::Pass7,
+        fp::StoneSpray, fp::ColourBalance}},
       {PassId::Overlays, "P9_overlays", 0, Scene, {K::overlay_font_shown}, "font of the original", {fp::Gui}},
       // Other is the GPU time of the frame outside the world (windows, desktop, cursor)
       {PassId::Ui, "P10_ui", 0, Scene, {}, "the original user interface", {fp::Other}},

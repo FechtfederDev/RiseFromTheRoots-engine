@@ -682,9 +682,12 @@ void DrawScope::finish()
         if(s.objectShadow)
         {
             s.objectShadow = false;
+            {
+                const graphicsMod::frameProfile::Scope profileApron(graphicsMod::frameProfile::GroundApron);
+                graphicsMod::groundApron::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
+                                                s.farKeep);
+            }
             const graphicsMod::frameProfile::Scope profileObjectShadow(graphicsMod::frameProfile::ObjectShadow);
-            graphicsMod::groundApron::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
-                                            s.farKeep);
             graphicsMod::objectShadow::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
                                              s.farKeep);
         }
@@ -713,12 +716,14 @@ void DrawScope::finish()
         }
         // Spray of the waves at the stones of the shore (rises over the stones, so after the sprites)
         {
+            const graphicsMod::frameProfile::Scope profileSpray(graphicsMod::frameProfile::StoneSpray);
             const auto size = s.chain->getSize();
             graphicsMod::stoneSpray::apply(getCloudView(view_, size[1]), size[0], size[1]);
         }
         // Colour balance of the classes of the world, after the passes of the look
         if(graphicsMod::colourBalance::isWanted() && s.chain->hasMask())
         {
+            const graphicsMod::frameProfile::Scope profileBalance(graphicsMod::frameProfile::ColourBalance);
             const auto size = s.chain->getSize();
             graphicsMod::colourBalance::apply(s.chain->getMaskTexture(), size[0], size[1]);
         }
