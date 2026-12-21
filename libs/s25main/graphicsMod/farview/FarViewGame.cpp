@@ -26,6 +26,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
+#include "graphicsMod/farview/FarViewThreads.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
 #include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"

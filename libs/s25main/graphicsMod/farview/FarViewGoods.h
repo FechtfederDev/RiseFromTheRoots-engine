@@ -18,11 +18,7 @@
 #include <vector>
 
 class GamePlayer;
-class GameWorldBase;
 class noBaseBuilding;
-namespace graphicsMod::frame {
-struct FrameContext;
-}
 
 /// The goods and roads view as a plan (register far_view_goods_plan): the slate blue map of the blueprint view, the
 /// own buildings of the chain of a chosen good highlighted and told apart by their role, the roads between them in gold
@@ -194,14 +190,5 @@ public:
 private:
     float tint_;
 };
-
-/// A new frame of objects starts: the flags of the frame before are gone
-void beginFrame();
-/// A flag of the viewer is drawn at pos (pixels of the world as the objects are drawn): kept if it is on the gold
-/// roads of the chain
-void addFlag(MapPoint pt, const PointF& pos);
-/// The threads along the gold roads of the chain over the map of the far view, in the matrices of the objects: each
-/// runs along the way of a segment from its flag to the next one
-void drawThreads(const frame::FrameContext& context, const GameWorldBase& world);
 
 } // namespace graphicsMod::farView::goods
