@@ -184,6 +184,7 @@ void main()
         discard;
 #define WATER_AT WATER_AT_VIEW
 #include "water/river.glsl"
+#include "water/mud.glsl"
 #undef WATER_AT
     // Coverage of the original texture (edges of the water over land blend in with it)
     float alpha = texture2D(uTexture, vTex).a;
@@ -246,6 +247,8 @@ void main()
     float fleck = 0.0;
     float bank = 0.0;
     float rim = 0.0;
+    // (water_mud_bank: coverage of the bank of the sunken mud on the land)
+    float mudBankCover = 0.0;
     float shallowFront = 0.0;
     float swashAmount = 0.0;
     float swashA = 0.0;
@@ -362,7 +365,7 @@ void main()
         // Lip of ice: a faint, broken highlight on the edge of the ice right above the water (the top of a small step)
         rim = coastC.y * smoothstep(-0.03, -0.012, edgeD) * (0.5 + 0.5 * smoothstep(-0.4, 0.4, fine));
         if(alpha <= 0.0 && edgeWet <= 0.0 && fleck <= 0.0 && bank <= 0.0 && rim <= 0.0 && swashA <= 0.0 && swashFoam <= 0.0
-           && swashWet <= 0.0)
+           && swashWet <= 0.0 && mudBankCover <= 0.0)
             discard;
         // (the pass of the swash over the roads: only where there is swash and the water above does not cover it, it
         // lies under the water: the same pixels as the test of its coverage at the end, before the costly waves)

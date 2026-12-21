@@ -126,6 +126,22 @@ constexpr std::array<MudShoreStage, MAX_MUD_SHORE + 1> MUD_SHORE_STAGES = {
 // END MUD SHORE STAGES
 void setMudShore(unsigned stage);
 unsigned getMudShore();
+/// Sunken mud of the wasteland (setting "water_mud_bank"): the mud lies below the land. Its line follows the smooth
+/// surf distance (ShoreDistance::getSurfTexture) instead of the shares of the layer, so it has no corners at the edges
+/// of the triangles. Above it a narrow bank, wide where it faces the viewer, narrow where it faces away, darker towards
+/// the mud and lit by the sun, with a light lip at its top and thin lines of former levels; the mud at its foot is
+/// shaded. widthPx: width of the bank facing the viewer in world pixels ("water_mud_bank_width_px"); shade: shading
+/// ("water_mud_bank_shade_percent" as a share); rings: number of lines ("water_mud_bank_rings"); ringSpacingPx: their
+/// spacing in world pixels ("water_mud_bank_ring_spacing_px"). Off: on = false, the rest 0
+struct MudBank
+{
+    bool on;
+    float widthPx;
+    float shade;
+    float rings;
+    float ringSpacingPx;
+};
+MudBank getMudBank();
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a
 /// small fountain of gas appears, rare, random, fixed to the world, no noise in a still image, no effect on the game.
 /// 0 as before (bit identical), 1 subtle, 2 clear, 3 strong. Events: the ground is divided into cells

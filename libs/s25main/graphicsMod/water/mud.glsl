@@ -22,6 +22,10 @@ uniform vec4 uMudLife;
 // streaks of the mud; uMudNoiseOn 0 = not there, the streaks hash as before
 uniform sampler2D uMudNoise;
 uniform float uMudNoiseOn;
+// Sunken mud (water_mud_bank, waterSurface::getMudBank): uMudBank = (width of the bank facing the viewer in world
+// pixels, 0 = off; shading of the bank and of the mud at its foot; number of lines of former levels; their spacing in
+// world pixels)
+uniform vec4 uMudBank;
 // Mud: brightness of the whole mud (waterSurface::MUD_BRIGHTNESS)
 const float MUD_BRIGHTNESS = 1.12;
 // Toxic mud (waterSurface::TOXIC_STAGES): the ground is divided into cells fixed to the world (a whole number across
@@ -301,12 +305,130 @@ vec3 mudRings(vec3 color, float nodesOut, float footprint)
     }
     return result;
 }
+// Sunken mud: the line of the mud follows the smooth surf distance (no corners at the edges of the triangles) and
+// meanders with the still noise up to MUD_BANK_MEANDER_NODES onto the land, never into the water triangles (those
+// are drawn without the layer). Ground pixels per node spacing of the surf distance (its positions are in node
+// spacings, TR_W across)
+const float MUD_BANK_NODE_PX = 56.0;
+const float MUD_BANK_MEANDER_NODES = 0.12;
+// Width of the bank facing away from the viewer, a share of the width facing it: its slope hides behind the lip as
+// in a hollow seen from the front
+const float MUD_BANK_AWAY = 0.25;
+// Width of the shade on the mud at the foot of the bank, times the width of the bank: narrow where the bank faces the
+// viewer (its foot shows), wide where it faces away (one looks over the lip onto the mud in its shadow)
+const float MUD_BANK_FOOT_FACING = 0.35;
+const float MUD_BANK_FOOT_AWAY = 1.1;
+// Width of the lip and of a line of a former level in world pixels
+const float MUD_BANK_LIP_PX = 0.7;
+const float MUD_BANK_RING_PX = 0.5;
+// The water pass computes the bank only this close to the shore (shore distance in node spacings)
+const float MUD_BANK_NEAR_NODES = 1.0;
+// Colors: the dark earth of the bank, the dry lip, the pale mineral of the former levels (times the light of the
+// terrain)
+const vec3 MUD_BANK_EARTH = vec3(0.18, 0.13, 0.085);
+const vec3 MUD_BANK_LIP = vec3(0.96, 0.9, 0.78);
+const vec3 MUD_BANK_RING = vec3(0.78, 0.74, 0.6);
+// Surf distance and its gradient over the node spacings at a position (surfDistance, the same 4 x 4 texels once):
+// the gradient over the screen would change at every edge of a triangle (the heights of the terrain bend the ground
+// there), the bank would jump
+vec3 mudSurfDistance(vec2 pos)
+{
+    vec2 t = vec2(pos.x, pos.y / SURF_ROW) * SURF_TEXELS - 0.5;
+    vec2 i = floor(t);
+    vec2 f = t - i;
+    vec4 wx = surfWeights(f.x);
+    vec4 wy = surfWeights(f.y);
+    vec4 dx = vec4(-0.5 * (1.0 - f.x) * (1.0 - f.x), f.x * (1.5 * f.x - 2.0), 0.5 + f.x - 1.5 * f.x * f.x,
+                   0.5 * f.x * f.x);
+    vec4 dy = vec4(-0.5 * (1.0 - f.y) * (1.0 - f.y), f.y * (1.5 * f.y - 2.0), 0.5 + f.y - 1.5 * f.y * f.y,
+                   0.5 * f.y * f.y);
+    vec3 v = vec3(0.0);
+    for(int j = 0; j < 4; j++)
+    {
+        vec2 c = i + vec2(0.0, float(j) - 1.0);
+        vec4 row = vec4(surfTexel(c - vec2(1.0, 0.0)), surfTexel(c), surfTexel(c + vec2(1.0, 0.0)),
+                        surfTexel(c + vec2(2.0, 0.0)));
+        float r = dot(wx, row);
+        v += vec3(wy[j] * r, wy[j] * dot(dx, row), dy[j] * r);
+    }
+    return vec3(2.0 * v.x - 1.0, 2.0 * v.y * SURF_TEXELS, 2.0 * v.z * SURF_TEXELS / SURF_ROW) * SURF_RADIUS;
+}
+// Distance to the line of the mud in world pixels on the screen (positive in the mud); facing: 1 where the land lies
+// above the mud on the screen (the bank faces the viewer), -1 below; toMud: direction to the mud on the ground plane;
+// px: world pixels per screen pixel
+float mudBankDistance(float meander, out float facing, out vec2 toMud, out float px)
+{
+    vec3 sd = mudSurfDistance(vSurf.zw);
+    float d = sd.x + MUD_BANK_MEANDER_NODES * (0.5 + 0.5 * clamp(meander, -1.0, 1.0));
+    float g = length(sd.yz);
+    toMud = g > 1e-6 ? sd.yz / g : vec2(0.0, 1.0);
+    vec2 onScreen = vec2(toMud.x, toMud.y / GROUND_Y_SCALE);
+    facing = normalize(onScreen).y;
+    px = max(length(dFdx(vGround)), 1e-3);
+    // (the surf distance is smoothed, its slope below 1 near bends: divided by it, the distance is the one to the line)
+    return d / max(g, 0.3) * MUD_BANK_NODE_PX * length(onScreen);
+}
+// The bank on the land above the line (s < 0), premultiplied color and coverage over the ground (times the light of
+// the terrain): a wall of dark earth, darker towards the mud and where it faces away from the sun, thin pale lines of
+// former levels on it (there the earth is lighter) and a light lip at its top. Lines thinner than a screen pixel fade
+// out (zoomed out), so nothing flickers
+vec4 mudBank(float s, float facing, vec2 toMud, float px, float meander)
+{
+    float width = uMudBank.x * mix(MUD_BANK_AWAY, 1.0, 0.5 + 0.5 * facing);
+    float up = -s;
+    float aa = 0.75 * px;
+    if(up <= -aa || up >= width + MUD_BANK_LIP_PX + aa)
+        return vec4(0.0);
+    float lit = clamp(dot(normalize(vec3(toMud, 0.9)), normalize(SUN_LIGHT)), 0.0, 1.0);
+    float slope = smoothstep(-aa, aa, up) * (1.0 - smoothstep(width - aa, width + aa, up));
+    float deep = 1.0 - clamp(up / width, 0.0, 1.0);
+    float a = min(2.0 * uMudBank.y, 0.95) * slope * mix(0.6, 1.0, deep) * mix(1.0, 0.7, lit);
+    float fade = 1.0 - smoothstep(1.0, 2.0, px / MUD_BANK_RING_PX);
+    float ring = 0.0;
+    for(int k = 1; k <= 3; k++)
+    {
+        float h = float(k) * uMudBank.w;
+        if(float(k) <= uMudBank.z)
+            ring = max(ring, (1.0 - smoothstep(0.5 * MUD_BANK_RING_PX, 0.5 * MUD_BANK_RING_PX + aa, abs(up - h)))
+                               * (1.0 - smoothstep(width - MUD_BANK_LIP_PX, width, h)));
+    }
+    ring *= fade * (0.7 + 0.3 * meander);
+    vec3 color = mix(MUD_BANK_EARTH, MUD_BANK_RING, 0.4 * ring);
+    float lipFade = 1.0 - smoothstep(1.5, 3.0, px / MUD_BANK_LIP_PX);
+    float lip = (1.0 - smoothstep(0.5 * MUD_BANK_LIP_PX, 0.5 * MUD_BANK_LIP_PX + aa, abs(up - width))) * lipFade;
+    float lipA = 0.4 * lip * (0.7 + 0.3 * lit);
+    return vec4(MUD_BANK_LIP * lipA, lipA) + vec4(color * a, a) * (1.0 - lipA);
+}
+// Shade of the mud at the foot of the bank (s > 0): times this, and a narrow dark contact at the line
+float mudBankFoot(float s, float facing, float px)
+{
+    float width = uMudBank.x * mix(MUD_BANK_FOOT_AWAY, MUD_BANK_FOOT_FACING, 0.5 + 0.5 * facing);
+    float foot = 1.0 - smoothstep(0.0, width + px, s);
+    float contact = 1.0 - smoothstep(0.0, 1.0 + px, s);
+    return 1.0 - uMudBank.y * (0.7 * foot * foot + 0.3 * contact);
+}
+#endif
+#if WATER_AT == WATER_AT_VIEW
+    // Sunken mud (water_mud_bank): distance to its line in world pixels on the screen (far in the open mud), how the
+    // shore faces the viewer, the direction to the mud, world pixels per screen pixel and the bank over the land
+    float mudBankS = 1e4;
+    float mudBankFacing = 0.0;
+    vec2 mudBankToMud = vec2(0.0, 1.0);
+    float mudBankPx = 1.0;
+    vec4 mudBankLand = vec4(0.0);
 #endif
 #if WATER_AT == WATER_AT_EDGE_ALPHA
         // Mud at the sand (water_mud_shore 2, 3): the edge fades over more of the layer on the land side and the water
         // is translucent at the front, the wet band and the sand show through (stage 0 and 1: uMudShore.y = 0, alpha
         // stays as above)
-        if(uMud > 0.5 && uMudShore.y > 0.0)
+        // Sunken mud: the line and the bank from the surf distance instead of the shares of the layer, no surge
+        if(uMud > 0.5 && uMudBank.x > 0.0)
+        {
+            mudBankS = mudBankDistance(still, mudBankFacing, mudBankToMud, mudBankPx);
+            alpha = smoothstep(-0.5 * mudBankPx, 0.5 * mudBankPx, mudBankS);
+            mudBankLand = mudBank(mudBankS, mudBankFacing, mudBankToMud, mudBankPx, still);
+            mudBankCover = mudBankLand.a;
+        } else if(uMud > 0.5 && uMudShore.y > 0.0)
         {
             float soft2 = soft + uMudShore.y;
             alpha = smoothstep(-soft2, 0.35 * soft2, edgeD);
@@ -351,6 +473,18 @@ vec3 mudRings(vec3 color, float nodesOut, float footprint)
         if(uMudLife.z > 0.0)
             mudLit = mudRings(mudLit, vShore * UNIT_NODES, footprint);
         float mudShade = pow(max(vShade * uShadeScale, 0.0), 0.45);
+        if(uMudBank.x > 0.0)
+        {
+            // (the water triangles: only close to the shore, the edge layer has it already)
+            if(uEdge < 0.5 && vShore * UNIT_NODES < MUD_BANK_NEAR_NODES)
+                mudBankS = mudBankDistance(still, mudBankFacing, mudBankToMud, mudBankPx);
+            mudLit *= mudBankFoot(max(mudBankS, 0.0), mudBankFacing, mudBankPx);
+            // The bank over the ground under the mud, shaded like the terrain
+            float cover = alpha + mudBankLand.a * (1.0 - alpha);
+            vec3 over = mudLit * mudShade * alpha + mudBankLand.rgb * vShade * uShadeScale * (1.0 - alpha);
+            gl_FragColor = vec4(over / max(cover, 1e-4), cover);
+            return;
+        }
         gl_FragColor = vec4(mudLit * mudShade, alpha);
         return;
     }

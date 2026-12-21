@@ -76,7 +76,7 @@ namespace {
         GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
         GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, floePack = -1, floeTexture = -1, floeUv = -1,
               floeTint = -1, floeMean = -1, snowShore = -1, coastSnow = -1;
-        GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
+        GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1, mudBank = -1;
         GLint surf = -1, seaColor = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1,
               swashEdge = -1, swashFollow = -1, surfLace = -1, pondCalm = -1;
         GLint surfCycle = -1;
@@ -185,6 +185,7 @@ namespace {
             p.swampDeep = glGetUniformLocation(program, "uSwampDeep");
             p.swampShift = glGetUniformLocation(program, "uSwampShift");
             p.toxic = glGetUniformLocation(program, "uToxic");
+            p.mudBank = glGetUniformLocation(program, "uMudBank");
             p.mudSize = glGetUniformLocation(program, "uMudSize");
             p.mudShore = glGetUniformLocation(program, "uMudShore");
             p.mudLife = glGetUniformLocation(program, "uMudLife");
@@ -329,6 +330,16 @@ unsigned getSwamp()
 unsigned getFloes()
 {
     return static_cast<unsigned>(reg::value(reg::Key::water_floes));
+}
+
+MudBank getMudBank()
+{
+    if(reg::value(reg::Key::water_mud_bank) == 0)
+        return {false, 0.f, 0.f, 0.f, 0.f};
+    return {true, static_cast<float>(reg::value(reg::Key::water_mud_bank_width_px)),
+            static_cast<float>(reg::value(reg::Key::water_mud_bank_shade_percent)) / 100.f,
+            static_cast<float>(reg::value(reg::Key::water_mud_bank_rings)),
+            static_cast<float>(reg::value(reg::Key::water_mud_bank_ring_spacing_px))};
 }
 
 FloePack getFloePack()
@@ -943,6 +954,9 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         glUniform1f(prog->mudSize, toxic.size);
         const MudShoreStage& shore = MUD_SHORE_STAGES[mudStage ? getMudShore() : 0];
         glUniform3f(prog->mudShore, shore.rimOff, shore.soft, shore.clear);
+        // (water_mud_bank: the line and the bank follow the surf distance, bound below also without the surf)
+        const MudBank bank = mudStage ? getMudBank() : MudBank{false, 0.f, 0.f, 0.f, 0.f};
+        glUniform4f(prog->mudBank, bank.on ? bank.widthPx : 0.f, bank.shade, bank.rings, bank.ringSpacingPx);
     }
     glUniform4f(prog->surf, surf.surf, surf.spray, surf.ripple, surf.color);
     glUniform3fv(prog->seaColor, NUM_SEA_COLORS, getSeaColors(landscape)[0].data());
@@ -1048,8 +1062,10 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         glTexCoordPointer(1, GL_FLOAT, 0, shore.getCornerSwamp().data());
     } else
         glMultiTexCoord4f(GL_TEXTURE2, 0.f, 0.f, 0.f, 1.f);
-    // Surf per corner on unit 4 (only read by the shader while water_surf is on or the flow of the rivers is wanted)
-    if((surf.surf > 0.f || river) && !shore.getSurfTexture().empty()
+    // Surf per corner on unit 4 (only read by the shader while water_surf is on, the flow of the rivers is wanted or
+    // the mud lies below a bank)
+    const bool mudBank = profile.mud && getMudBank().on;
+    if((surf.surf > 0.f || river || mudBank) && !shore.getSurfTexture().empty()
        && shore.getCornerSurf().size() * 4 >= shore.getCornerAttributes().size() * ShoreDistance::SURF_FLOATS)
     {
         surfArray_ = shore.getCornerSurf().data();
