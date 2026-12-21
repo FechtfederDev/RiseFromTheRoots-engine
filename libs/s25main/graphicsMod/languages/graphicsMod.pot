@@ -501,6 +501,22 @@ msgstr ""
 msgid "Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle size"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: 0 beside the buttons, 1 whole screen behind them, 2 whole screen, the camera zooms out with the growing border"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle number"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: number of the chronicle in still and reproducible frames"
+msgstr ""
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"

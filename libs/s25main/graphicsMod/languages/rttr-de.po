@@ -501,6 +501,22 @@ msgstr "Siedlungs-Chronik: Standbild"
 msgid "Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"
 msgstr "Chronik im Hauptmenü: Standbild an dieser Stelle des Zyklus (Prozent, 0 läuft)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle size"
+msgstr "Siedlungs-Chronik: Größe"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: 0 beside the buttons, 1 whole screen behind them, 2 whole screen, the camera zooms out with the growing border"
+msgstr "Hauptmenü-Chronik: 0 neben den Knöpfen, 1 ganzer Bildschirm hinter ihnen, 2 ganzer Bildschirm, die Kamera zoomt mit der wachsenden Grenze heraus"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle number"
+msgstr "Siedlungs-Chronik: Nummer"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: number of the chronicle in still and reproducible frames"
+msgstr "Hauptmenü-Chronik: Nummer der Chronik bei Standbild und reproduzierbaren Bildern"
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"
