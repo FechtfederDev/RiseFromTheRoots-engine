@@ -732,6 +732,14 @@ msgstr "Frühere Pegel"
 msgid "Level spacing"
 msgstr "Abstand der Pegel"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Lip"
+msgstr "Lippe"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Softness"
+msgstr "Weichheit"
+
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Mud bank"
 msgstr "Schlammufer"
@@ -755,6 +763,18 @@ msgstr "Schlammufer: Zahl der Linien früherer Pegel auf der Böschung"
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Mud bank: spacing of the lines of former levels in world pixels"
 msgstr "Schlammufer: Abstand der Linien früherer Pegel in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: share of the dry lip toned over the ground in percent, 0 = no lip"
+msgstr "Schlammufer: Anteil der trockenen Lippe, der über den Boden getönt wird, in Prozent, 0 = keine Lippe"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: softness of the transition from the bank to the ground in world pixels"
+msgstr "Schlammufer: Weichheit des Übergangs von der Böschung zum Boden in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: variation of width, shading and lip along the shore in percent"
+msgstr "Schlammufer: Schwankung von Breite, Verschattung und Lippe entlang des Ufers in Prozent"
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Drift ice"

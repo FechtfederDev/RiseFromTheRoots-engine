@@ -43,6 +43,15 @@ GM_SWITCH(water_mud_bank_rings, Water, false, true, 0, 3, 0, 2, 2, Switch, Proto
 GM_SWITCH(water_mud_bank_ring_spacing_px, Water, false, true, 1, 5, 0, 1, 1, Switch, Prototype, "2026-11-21",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
           gettext_noop("Mud bank: spacing of the lines of former levels in world pixels"))
+GM_SWITCH(water_mud_bank_lip_percent, Water, false, true, 0, 60, 0, 12, 12, Switch, Prototype, "2026-11-22",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: share of the dry lip toned over the ground in percent, 0 = no lip"))
+GM_SWITCH(water_mud_bank_soft_px, Water, false, true, 0, 6, 0, 2, 2, Switch, Prototype, "2026-11-22",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: softness of the transition from the bank to the ground in world pixels"))
+GM_SWITCH(water_mud_bank_vary_percent, Water, false, true, 0, 100, 0, 40, 40, Switch, Prototype, "2026-11-22",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: variation of width, shading and lip along the shore in percent"))
 GM_SWITCH(water_surf, Water, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Surf and open sea"))
