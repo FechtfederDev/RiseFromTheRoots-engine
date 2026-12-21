@@ -104,6 +104,8 @@ namespace {
             case Blend::Normal: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); break;
             // dst * src + src * dst: twice the texture times what is drawn, the alpha of the frame buffer kept
             case Blend::Shade: glBlendFuncSeparate(GL_DST_COLOR, GL_SRC_COLOR, GL_ZERO, GL_ONE); break;
+            // dst + src * alpha, the alpha of the frame buffer kept
+            case Blend::add: glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE); break;
         }
     }
 } // namespace

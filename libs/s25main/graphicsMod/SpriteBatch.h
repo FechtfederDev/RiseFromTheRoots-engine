@@ -38,7 +38,9 @@ enum class Blend
     /// Over it with the alpha of the texture, as the sprites draw
     Normal,
     /// Multiplied by twice the color of the texture, its alpha kept (128 keeps it; alpha 0 left out by the alpha test)
-    Shade
+    Shade,
+    /// Added to it: the texture times the color, with the alpha of both as the weight (lighter leaves in a gust)
+    add
 };
 /// A sprite of the batch: its vertices in the buffer and its state
 struct Draw
