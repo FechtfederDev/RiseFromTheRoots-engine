@@ -95,6 +95,22 @@ GM_SWITCH(look_fade_time, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Accepted,
 GM_SWITCH(look_fade_at, Main, false, false, 0, 100, 0, 0, 0, Internal, Accepted, "2026-11-11",
           gettext_noop("Top level"), "", gettext_noop("Fade of the all key still"), "look_fade",
           gettext_noop("Fade of the all key: still at this part of its time (per cent, 0 runs)"))
+GM_SWITCH(power_saving, Main, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Power saving"), "",
+          gettext_noop("Power saving: no more frames than the display shows, fewer while another window is used or "
+                       "the paused game stands still"))
+GM_SWITCH(power_saving_max_fps, Main, false, true, 0, 240, 0, 60, 60, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Highest frame rate"), "power_saving",
+          gettext_noop("Power saving: highest frame rate with vertical sync in frames per second (0: the display)"))
+GM_SWITCH(power_saving_idle_fps, Main, false, true, 0, 120, 0, 0, 0, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Frame rate without input"), "power_saving",
+          gettext_noop("Power saving: frame rate while the player only watches in frames per second (0: as always)"))
+GM_SWITCH(power_saving_idle_s, Main, false, true, 1, 60, 0, 3, 3, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Time without input"), "power_saving",
+          gettext_noop("Power saving: seconds without input of the player until he only watches"))
+GM_SWITCH(power_saving_background_fps, Main, false, true, 0, 120, 0, 30, 30, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Frame rate in the background"), "power_saving",
+          gettext_noop("Power saving: frame rate while another window is used in frames per second (0: as always)"))
 GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("Shaders without look package"), "",
           gettext_noop("Shaders without look package"))

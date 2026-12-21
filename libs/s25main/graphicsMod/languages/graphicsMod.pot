@@ -700,6 +700,64 @@ msgid "Fade of the all key"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid ""
+"Power saving: no more frames than the display shows, fewer while another window is used or the "
+"paused game stands still"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: frame rate while the player only watches in frames per second (0: as always)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Highest frame rate"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: highest frame rate with vertical sync in frames per second (0: the display)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Frame rate without input"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Time without input"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: seconds without input of the player until he only watches"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Frame rate in the background"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: frame rate while another window is used in frames per second (0: as always)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Highest frame rate (fps)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Without input (fps)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Without input after (s)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "In the background (fps)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "All key (F5): the looks fade into each other (0 at once, 1 blurred fade)"
 msgstr ""
 

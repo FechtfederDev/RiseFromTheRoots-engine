@@ -700,6 +700,68 @@ msgid "Fade of the all key"
 msgstr "Überblenden der Alle-Taste"
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving"
+msgstr "Strom sparen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid ""
+"Power saving: no more frames than the display shows, fewer while another window is used or the "
+"paused game stands still"
+msgstr ""
+"Strom sparen: nicht mehr Bilder, als der Bildschirm zeigt, weniger, solange ein anderes Fenster "
+"benutzt wird oder das pausierte Spiel stillsteht"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: frame rate while the player only watches in frames per second (0: as always)"
+msgstr "Strom sparen: Bildrate, solange der Spieler nur zusieht, in Bildern je Sekunde (0: wie sonst)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Highest frame rate"
+msgstr "Höchste Bildrate"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: highest frame rate with vertical sync in frames per second (0: the display)"
+msgstr "Strom sparen: höchste Bildrate mit V-Sync in Bildern je Sekunde (0: der Bildschirm)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Frame rate without input"
+msgstr "Bildrate ohne Eingabe"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Time without input"
+msgstr "Zeit ohne Eingabe"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: seconds without input of the player until he only watches"
+msgstr "Strom sparen: Sekunden ohne Eingabe, bis der Spieler als Zuschauer gilt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Frame rate in the background"
+msgstr "Bildrate im Hintergrund"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Power saving: frame rate while another window is used in frames per second (0: as always)"
+msgstr ""
+"Strom sparen: Bildrate, solange ein anderes Fenster benutzt wird, in Bildern je Sekunde (0: wie "
+"sonst)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Highest frame rate (fps)"
+msgstr "Höchste Bildrate (Bilder/s)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Without input (fps)"
+msgstr "Ohne Eingabe (Bilder/s)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Without input after (s)"
+msgstr "Ohne Eingabe ab (s)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "In the background (fps)"
+msgstr "Im Hintergrund (Bilder/s)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "All key (F5): the looks fade into each other (0 at once, 1 blurred fade)"
 msgstr "Alle-Taste (F5): die Optiken gehen ineinander über (0 sofort, 1 unscharf überblenden)"
 
