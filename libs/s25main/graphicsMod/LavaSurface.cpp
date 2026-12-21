@@ -6,6 +6,7 @@
 #include "CaptureMask.h"
 #include "GameTime.h"
 #include "Register.h"
+#include "TerrainDetailBase.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -55,6 +56,19 @@ namespace {
     /// Size of the plates of the crust in ground pixels (about half a node)
     constexpr float CRUST_PX = 34.f;
     // END LAVA NOISE LAYERS
+    /// Detail of the rock (basalt look): a repeating texture of DETAIL_SIZE texels square over DETAIL_TILE_PX ground
+    /// pixels (a texel about a ground pixel, the size of the finest grain at the usual zoom 2 to 3), mipmapped so it
+    /// fades when zoomed out. Channels: a noise of cells of about DETAIL_NOISE_PX, its derivative along x and y per
+    /// texel (so the shader lights the relief without derivatives of filtered 8 bit values, which show as contour
+    /// lines), and the distance to the small cracks of DETAIL_CRACK_CELLS cells across the texture.
+    constexpr unsigned DETAIL_SIZE = 256;
+    constexpr float DETAIL_TILE_PX = 256.f;
+    constexpr float DETAIL_NOISE_PX = 12.f;
+    constexpr unsigned DETAIL_CRACK_CELLS = 16;
+    /// Largest derivative of the noise per texel kept in the texture (DETAIL_SLOPE_RANGE in the shader)
+    constexpr float DETAIL_SLOPE_RANGE = 0.5f;
+    /// Lattice rotation of the noise of the detail: no common axis with the noise layers
+    constexpr std::array<float, 2> DETAIL_ROT = {{3.f, 2.f}};
     /// Flow of the lava without a rim nearby: a slow constant drift (the middle of a lake creeps too)
     constexpr std::array<float, 2> DRIFT = {{0.26f, 0.15f}};
 
@@ -64,21 +78,25 @@ namespace {
         GLint period = -1, base = -1, rot = -1, shift = -1, shadeScale = -1, groundY = -1, texture = -1, texel = -1;
         GLint stones = -1, seam = -1, profile = -1, flow = -1, pulse = -1, crustCells = -1, rim = -1, rimBreaks = -1;
         GLint seamWidth = -1, rimReach = -1, cells = -1, random = -1, ash = -1, rimLook = -1, bright = -1;
-        GLint rimSoft = -1, sear = -1, stoneTone = -1, stoneHdUv = -1;
+        GLint rimSoft = -1, sear = -1, stoneTone = -1, stoneHdUv = -1, detail = -1, detailTiles = -1;
     };
     /// Texture units of the random values of the plates and of the table of random values (breaks of the rim, embers)
     constexpr GLenum CELL_UNIT = GL_TEXTURE3;
     constexpr GLenum RANDOM_UNIT = GL_TEXTURE4;
+    constexpr GLenum DETAIL_UNIT = GL_TEXTURE5;
 
     struct State
     {
         std::string error;
-        Program prog;
+        /// Program of each look
+        std::array<Program, MAX_LOOK + 1> progs;
         /// Texture of the random values of the cells of the plates (getCellRandom), for this many cells
         gl::Texture cellTexture;
         std::array<unsigned, 2> cellSize = {{0, 0}};
         /// Table of random values (RANDOM_SIZE texels square)
         gl::Texture randomTexture;
+        /// Detail of the rock (basalt look)
+        gl::Texture detailTexture;
     };
     void releaseGl(bool /*contextCurrent*/);
     State& state()
@@ -93,24 +111,29 @@ namespace {
     {
         State& s = state();
         s.randomTexture.reset();
-        s.prog = Program{};
+        s.detailTexture.reset();
+        for(Program& p : s.progs)
+            p = Program{};
         s.cellTexture.reset();
         s.cellSize = {{0, 0}};
     }
 
-    /// Program for the current GL context, created on first use. nullptr if the driver lacks something.
+    /// Program of the current look for the current GL context, created on first use. nullptr if the driver lacks
+    /// something.
     const Program* getProgram()
     {
         State& s = state();
-        if(s.prog.program.isValid() || reg::isFailed(reg::Key::lava))
-            return s.prog.program.isValid() ? &s.prog : nullptr;
+        const unsigned look = getLook();
+        Program& p = s.progs[look];
+        if(p.program.isValid() || reg::isFailed(reg::Key::lava))
+            return p.program.isValid() ? &p : nullptr;
         try
         {
             graphicsMod::fallback::require(glCreateShader && glUseProgram && glClientActiveTexture,
                                            "OpenGL shaders (2.0) are not available");
-            Program& p = s.prog;
-            p.program = graphicsMod::glProgram::build(getVertexShader(), getFragmentShader(), "lava shader (vertex)",
-                                                      "lava shader (fragment)", "lava shader (link)");
+            p.program =
+              graphicsMod::glProgram::build(getVertexShader(), getFragmentShader(look), "lava shader (vertex)",
+                                            "lava shader (fragment)", "lava shader (link)");
             const GLuint program = p.program.get();
             p.period = glGetUniformLocation(program, "uPeriod");
             p.base = glGetUniformLocation(program, "uBase");
@@ -139,6 +162,8 @@ namespace {
             p.bright = glGetUniformLocation(program, "uBright");
             p.rimSoft = glGetUniformLocation(program, "uRimSoft");
             p.sear = glGetUniformLocation(program, "uSear");
+            p.detail = glGetUniformLocation(program, "uDetail");
+            p.detailTiles = glGetUniformLocation(program, "uDetailTiles");
             LOG.write("Lava surface shader ready\n");
         } catch(const std::exception& e)
         {
@@ -147,7 +172,7 @@ namespace {
             LOG.write("Lava surface shader is not available, drawing the original lava: %1%\n") % s.error;
             return nullptr;
         }
-        return &s.prog;
+        return &p;
     }
 
     /// Number of plates of the crust across the map (a whole number, so they wrap with it)
@@ -209,6 +234,100 @@ namespace {
         if(!s.randomTexture.isValid())
             fillRandomTexture(s.randomTexture, {{RANDOM_SIZE, RANDOM_SIZE}}, true);
         return s.randomTexture.get();
+    }
+
+    /// The noise of the detail over the texture (0..1 for -BAKE_RANGE..BAKE_RANGE) and its derivatives along x and
+    /// y per texel (0..1 for -DETAIL_SLOPE_RANGE..DETAIL_SLOPE_RANGE), from the noise itself at half a texel around
+    /// each texel
+    std::array<std::vector<float>, 3> bakeDetailNoise()
+    {
+        const std::array<float, 2> tile = {{DETAIL_TILE_PX, DETAIL_TILE_PX}};
+        const std::array<float, 2> base = worldNoise::getBase(DETAIL_NOISE_PX, DETAIL_ROT, tile);
+        const auto at = [&](float x, float y) {
+            const auto size = static_cast<float>(DETAIL_SIZE);
+            return worldNoise::evaluate({{x / size * base[0], y / size * base[1]}}, base, DETAIL_ROT);
+        };
+        const auto toUnit = [](float v, float range) { return std::clamp(0.5f + (0.5f * v / range), 0.f, 1.f); };
+        std::array<std::vector<float>, 3> out;
+        for(auto& channel : out)
+            channel.resize(static_cast<size_t>(DETAIL_SIZE) * DETAIL_SIZE);
+        for(unsigned y = 0; y < DETAIL_SIZE; y++)
+        {
+            for(unsigned x = 0; x < DETAIL_SIZE; x++)
+            {
+                const float cx = static_cast<float>(x) + 0.5f, cy = static_cast<float>(y) + 0.5f;
+                const size_t i = (static_cast<size_t>(y) * DETAIL_SIZE) + x;
+                out[0][i] = toUnit(at(cx, cy), worldNoise::BAKE_RANGE);
+                out[1][i] = toUnit(at(cx + 0.5f, cy) - at(cx - 0.5f, cy), DETAIL_SLOPE_RANGE);
+                out[2][i] = toUnit(at(cx, cy + 0.5f) - at(cx, cy - 0.5f), DETAIL_SLOPE_RANGE);
+            }
+        }
+        return out;
+    }
+
+    /// Small cracks of the detail: per texel the distance to the nearest border between two cells of a jittered
+    /// lattice wrapped to the texture (second minus first distance in cells, up to 0.5, as 0..1)
+    std::vector<float> bakeDetailCracks()
+    {
+        const math::GridHash hash(math::HASH_KEYS_C);
+        constexpr unsigned n = DETAIL_CRACK_CELLS;
+        constexpr float cellsPerTexel = static_cast<float>(n) / static_cast<float>(DETAIL_SIZE);
+        std::vector<float> out(static_cast<size_t>(DETAIL_SIZE) * DETAIL_SIZE);
+        for(unsigned y = 0; y < DETAIL_SIZE; y++)
+        {
+            for(unsigned x = 0; x < DETAIL_SIZE; x++)
+            {
+                const float qx = (static_cast<float>(x) + 0.5f) * cellsPerTexel;
+                const float qy = (static_cast<float>(y) + 0.5f) * cellsPerTexel;
+                const auto ix = static_cast<int>(std::floor(qx));
+                const auto iy = static_cast<int>(std::floor(qy));
+                float d1 = 9.f, d2 = 9.f;
+                for(int oy = -1; oy <= 1; oy++)
+                {
+                    for(int ox = -1; ox <= 1; ox++)
+                    {
+                        const unsigned cx = math::wrapIndex(ix + ox, n), cy = math::wrapIndex(iy + oy, n);
+                        const float px = static_cast<float>(ix + ox) + 0.1f + (0.8f * hash.unit(cx, cy, 0));
+                        const float py = static_cast<float>(iy + oy) + 0.1f + (0.8f * hash.unit(cx, cy, 1));
+                        const float d = std::hypot(px - qx, py - qy);
+                        d2 = std::min(d2, std::max(d1, d));
+                        d1 = std::min(d1, d);
+                    }
+                }
+                out[(static_cast<size_t>(y) * DETAIL_SIZE) + x] = std::min(d2 - d1, 0.5f) * 2.f;
+            }
+        }
+        return out;
+    }
+
+    /// Texture of the detail of the rock, created once per GL context
+    GLuint getDetailTexture()
+    {
+        State& s = state();
+        if(s.detailTexture.isValid())
+            return s.detailTexture.get();
+        auto noise = bakeDetailNoise();
+        const auto levels = terrainDetail::makeMipmaps(
+          {{std::move(noise[0]), std::move(noise[1]), std::move(noise[2]), bakeDetailCracks()}}, DETAIL_SIZE);
+        s.detailTexture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, s.detailTexture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(levels.size() - 1));
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        for(unsigned l = 0; l < levels.size(); l++)
+        {
+            const auto size = static_cast<GLsizei>(std::max(DETAIL_SIZE >> l, 1u));
+            glTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(l), GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         levels[l].data());
+        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+        return s.detailTexture.get();
     }
 
     /// Binds a texture on a unit, returns the texture bound there before (the active unit stays)
@@ -349,6 +468,13 @@ namespace {
         glUniform1f(prog.rimReach, getRimReach());
         glUniform1f(prog.stones, 0.f);
         glUniform1f(prog.seam, 0.f);
+        if(prog.detail >= 0)
+        {
+            // (an even number of repeats across the map, so the detail wraps with it also at half the scale)
+            const auto tiles = [](float px) { return 2.f * std::max(1.f, std::round(px / (2.f * DETAIL_TILE_PX))); };
+            glUniform1i(prog.detail, static_cast<GLint>(DETAIL_UNIT - GL_TEXTURE0));
+            glUniform2f(prog.detailTiles, tiles(period[0]), tiles(period[1]));
+        }
     }
 } // namespace
 
@@ -393,6 +519,13 @@ void setRim(unsigned rim)
 unsigned getRim()
 {
     return static_cast<unsigned>(reg::value(reg::Key::lava_rim));
+}
+
+unsigned getLook()
+{
+    // The switch is looked up by its key, without it the basalt look
+    static const reg::Entry* const entry = reg::find("lava_look");
+    return entry ? std::min(static_cast<unsigned>(reg::value(reg::keyOf(*entry))), MAX_LOOK) : LOOK_BASALT;
 }
 
 std::array<float, 2> getBrightFactors(unsigned bright)
@@ -752,15 +885,18 @@ const char* getVertexShader()
     return source.text();
 }
 
-const char* getFragmentShader()
+const char* getFragmentShader(unsigned look)
 {
-    // The functions of the world noise and of the triangle border go right after the #version line
-    static graphicsMod::glsl::Joined source([] {
+    // The define of the look and the functions of the world noise and of the triangle border go right after the
+    // #version line
+    const auto join = [](const char* define) {
         std::string s = FRAGMENT_SHADER.text();
-        s.insert(s.find('\n') + 1, std::string(worldNoise::getGlsl()) + triangleBorder::getGlsl());
+        s.insert(s.find('\n') + 1, std::string(define) + worldNoise::getGlsl() + triangleBorder::getGlsl());
         return s;
-    });
-    return source.text();
+    };
+    static graphicsMod::glsl::Joined smooth([join] { return join(""); });
+    static graphicsMod::glsl::Joined basalt([join] { return join("#define LAVA_BASALT\n"); });
+    return look >= LOOK_BASALT ? basalt.text() : smooth.text();
 }
 
 Info getInfo()
@@ -790,6 +926,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Lava
     prevCells_ =
       bindOnUnit(CELL_UNIT, getCellTexture(getCrustCells({{periodPx[0], periodPx[1] * frame::GROUND_Y_SCALE}})));
     prevRandom_ = bindOnUnit(RANDOM_UNIT, getRandomTexture());
+    if(prog->detail >= 0)
+        prevDetail_ = bindOnUnit(DETAIL_UNIT, getDetailTexture());
     if(stones.texture)
     {
         const std::array<float, 2> texel = getTexel(stones.texture);
@@ -837,6 +975,8 @@ DrawScope::~DrawScope()
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevTexture_));
     bindOnUnit(CELL_UNIT, static_cast<GLuint>(prevCells_));
     bindOnUnit(RANDOM_UNIT, static_cast<GLuint>(prevRandom_));
+    if(prevDetail_ >= 0)
+        bindOnUnit(DETAIL_UNIT, static_cast<GLuint>(prevDetail_));
     glUseProgram(0);
 }
 

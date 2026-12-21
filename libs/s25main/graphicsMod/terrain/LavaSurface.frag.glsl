@@ -48,6 +48,52 @@ const float RANDOM_SIZE = 256.0;
 // Colors: rock of the crust (basalt), charred ground and rock at the rim
 const vec3 CRUST = vec3(0.10, 0.083, 0.074);
 const vec3 CHAR = vec3(0.105, 0.088, 0.075);
+#ifdef LAVA_BASALT
+// Detail of the rock (lavaSurface DETAIL_*): r a noise (cells of about 12 ground pixels at k 1), gb its derivative per
+// texel, a the distance to the small cracks (0 on a crack, cells of 16 ground pixels at k 1); DETAIL_SIZE texels
+// repeated uDetailTiles times across the map
+uniform sampler2D uDetail;
+uniform vec2 uDetailTiles;
+const float DETAIL_SIZE = 256.0;
+const float DETAIL_BAKE_RANGE = 1.5;
+const float DETAIL_SLOPE_RANGE = 0.5;
+// Basalt: dark grey, a little warm, and the rust of old crust
+const vec3 BASALT = vec3(0.080, 0.080, 0.082);
+const vec3 BASALT_RUST = vec3(0.15, 0.085, 0.06);
+// Sheen of fresh glassy crust, light grey-blue
+const vec3 BASALT_SHEEN = vec3(0.55, 0.58, 0.64);
+// The viewer: from the front and above
+const vec3 VIEW = vec3(0.0, 0.55, 0.835);
+// Share of the warp of the smooth plates
+const float BASALT_WARP = 0.4;
+
+// Detail at ground position g with k repeats per repeat of the texture: x the noise, yz its derivative per ground
+// pixel, w the distance to the small cracks
+vec4 detailAt(vec2 g, float k)
+{
+    vec4 t = texture2D(uDetail, g / uPeriod * uDetailTiles * k);
+    vec2 texelPx = uPeriod / (uDetailTiles * DETAIL_SIZE * k);
+    return vec4((t.r * 2.0 - 1.0) * DETAIL_BAKE_RANGE, (t.gb * 2.0 - 1.0) * DETAIL_SLOPE_RANGE / texelPx, t.a);
+}
+
+// Torn edges of the plates: a fine warp of the position the plates are looked up at (ground pixels)
+vec2 tear(vec2 g)
+{
+    return vec2(detailAt(g, 1.0).x, detailAt(g + vec2(83.0, 29.0), 1.0).x) * 2.4
+           + vec2(detailAt(g + vec2(17.0, 41.0), 4.0).x, detailAt(g + vec2(5.0, 67.0), 4.0).x) * 0.8;
+}
+
+// Rock of the crust at a position moving with it: x relief (ground pixels), yz its derivative per ground pixel, w
+// distance to the small cracks (0 on a crack)
+vec4 basaltRock(vec2 g)
+{
+    vec4 a = detailAt(g, 0.5);
+    vec4 b = detailAt(g + vec2(37.0, 91.0), 1.0);
+    vec4 c = detailAt(g + vec2(13.0, 57.0), 2.0);
+    vec4 d = detailAt(g + vec2(71.0, 5.0), 4.0);
+    return vec4(a.xyz * 1.1 + b.xyz * 0.6 + c.xyz * 0.35 + d.xyz * 0.25, b.w);
+}
+#endif
 // Value of noise layer k at g (ground pixels)
 float layer(int k, vec2 g)
 {
@@ -308,7 +354,13 @@ void main()
     // Flow: the crust moves along the flow of its node (flow map with two phases a half cycle apart; the phase varies
     // with the still noise, so the crust does not reset everywhere at once)
     vec2 flow = vField.yz;
+#ifdef LAVA_BASALT
+    // (the phase varies with the large hot streams instead of the still noise: a phase changing over a short distance
+    // shears the rock and the plates into streaks)
+    float ph0 = fract(uFlow.x + 0.5 * vStream.x);
+#else
     float ph0 = fract(uFlow.x + 0.6 * still);
+#endif
     float ph1 = fract(ph0 + 0.5);
     // (each phase alone for most of its cycle, both only while one melts into the other: half the cost)
     float w0 = smoothstep(0.38, 0.62, 1.0 - abs(2.0 * ph0 - 1.0));
@@ -318,6 +370,19 @@ void main()
     vec2 warp = 16.0 * stillN.yz + 0.35 * streamN.yz;
     vec2 g0 = vGround - flow * (ph0 - 0.5) * uFlow.y + warp;
     vec2 g1 = vGround - flow * (ph1 - 0.5) * uFlow.y + warp + vec2(113.0, 71.0);
+#ifdef LAVA_BASALT
+    // (the rock moves with the plates: looked up at the flowed positions, the two phases mixed like the cracks)
+    // (both phases outside of branches: the mipmaps need the derivatives of the positions in uniform control flow)
+    // (without the warp of the plates, which would whirl the rock into rings; the plates get a weaker one, their edges
+    // stay straighter, as the plates of a crust break)
+    vec2 drift0 = vGround - flow * (ph0 - 0.5) * uFlow.y;
+    vec2 drift1 = vGround - flow * (ph1 - 0.5) * uFlow.y + vec2(113.0, 71.0);
+    vec4 rk = mix(basaltRock(drift1 + vec2(29.0, 13.0)), basaltRock(drift0), w0);
+    g0 = drift0 + BASALT_WARP * warp;
+    g1 = drift1 + BASALT_WARP * warp;
+    g0 += tear(g0);
+    g1 += tear(g1);
+#endif
     vec2 pl0 = vec2(0.0);
     vec2 pl1 = vec2(0.0);
     if(w0 > 0.0 && lavaShows)
@@ -398,6 +463,15 @@ void main()
     float aa = max(fwidth(edge), 0.004);
     float molten = 1.0 - smoothstep(width - aa, width + aa, edge);
     float tc = t + 0.4 * (1.0 - clamp(edge / max(width, 0.001), 0.0, 1.0)) - 0.12;
+#ifdef LAVA_BASALT
+    // Molten surface: darker skins cool on it and drift with it, the cracks hottest in their middle and uneven along
+    // them
+    // (a film of cooler skin in the cells of the small cracks, torn open along them, more where the lava is cooler)
+    float film = smoothstep(0.3, 0.75, rk.w) * (0.4 + 0.4 * thick) * (1.0 - 0.5 * pool)
+                 * smoothstep(0.15, 0.6, edge / max(width, 0.001));
+    float skinB = smoothstep(0.15, 0.7, rk.x) * (1.0 - 0.6 * pool);
+    tc += 0.1 * rk.x - 0.25 * skinB - 0.4 * film;
+#endif
     vec3 hot = glowColor(tc) * glow * glowShade * uBright.y;
     // Rim, one branch for both looks (as far as the crust cools: one branch is cheaper than two, and the rim rock has
     // no step in color where the crust still shows it). From the ground (soft border): the mean color of the
@@ -468,6 +542,32 @@ void main()
         }
     }
 
+#ifdef LAVA_BASALT
+    // Crust of basalt: plates raised a little with broken edges, rough rock (rough clinker where the crust is thick and
+    // old, smooth glassy ropes where it is thin and young), small cracks; the relief lit by the sun with a sheen on the
+    // young crust. The glow bleeds from the cracks into the crust, redder the further out.
+    float young = 1.0 - smoothstep(0.15, 0.85, thick);
+    float plateTop = smoothstep(0.0, 0.1, edge - width);
+    float smallCrack = (1.0 - smoothstep(0.04, 0.12, rk.w)) * plateTop;
+    // (the edges of the plates from the smooth distance field, the rock from the derivative in the texture)
+    vec2 dGround = vec2(dFdx(vGround.x), dFdy(vGround.y));
+    dGround = sign(dGround) * max(abs(dGround), vec2(1e-4));
+    vec2 slopeB = vec2(dFdx(plateTop), dFdy(plateTop)) / dGround * 1.8 + rk.yz * mix(1.0, 0.5, young);
+    vec3 nB = normalize(vec3(-slopeB.x, -slopeB.y, 1.0));
+    vec3 sunB = normalize(SUN_LIGHT);
+    float lightB = 0.35 + 1.0 * max(dot(nB, sunB), 0.0);
+    float sheen = pow(max(dot(nB, normalize(sunB + VIEW)), 0.0), 24.0) * (0.05 + 0.25 * young);
+    float grainB = clamp(0.5 + rk.x * 0.3, 0.0, 1.0);
+    vec3 basalt = BASALT * uBright.x * (0.75 + 0.4 * grainB + 0.25 * (plateId - 0.5));
+    basalt = mix(basalt, BASALT_RUST * uBright.x, 0.25 * smoothstep(0.6, 0.9, plateId) * thick);
+    vec3 rock = mix(basalt, rimRock * (0.8 + 0.4 * grainB), cool) * lightB * shade * (1.0 - 0.5 * smallCrack);
+    rock += BASALT_SHEEN * sheen * shade * (1.0 - cool);
+    float outB = max(edge - width, 0.0);
+    float bleed = exp(-outB / (0.03 + 0.04 * grainB)) * (0.4 + 0.8 * grainB) * (1.0 - 0.55 * thick);
+    rock += glowColor(t * 0.8 - 0.25 * smoothstep(0.0, 0.12, outB)) * glow * glowShade * uBright.y * 0.75 * bleed;
+    rock += glowColor(t * 0.55) * glow * glowShade * uBright.y * smallCrack * 0.6 * young * young;
+    rock += glowColor(t * 0.5) * glow * glowShade * uBright.y * (0.1 * young * young * young + 0.3 * pool);
+#else
     // Crust: dark rock, plates a little raised and bumpy (light from the front left), warm near the glowing cracks
     float h = smoothstep(0.0, 0.25, edge - width);
     vec2 slope = vec2(dFdx(h), dFdy(h)) * 2.5 + 0.35 * vec2(dFdx(fine), dFdy(fine));
@@ -480,6 +580,7 @@ void main()
             * (1.0 - 0.6 * thick);
     // (thin crust glows through a little)
     rock += glowColor(t * 0.5) * glow * glowShade * uBright.y * (0.22 * (1.0 - thick) * (1.0 - thick) + 0.3 * pool);
+#endif
     vec3 lava = mix(rock, hot, molten);
 
     // Rim: cooled, charred rock between the logical border and the lava, glowing a little towards the lava, embers
@@ -496,6 +597,10 @@ void main()
                                                                   * uBright.y * 0.6 * seam,
                          0.85 * seam);
         float skin = smoothstep(0.1, 0.3, edge) * 0.5;
+#ifdef LAVA_BASALT
+        // (the skins and the film of the molten lava also between the stones)
+        skin = max(skin, 0.6 * smoothstep(0.3, 0.75, rk.w) + 0.3 * skinB);
+#endif
         vec3 between = mix(color, glowColor(t + 0.12 - 0.3 * skin) * glow * glowShade * uBright.y,
                            smoothstep(0.55, 0.95, vGeom.w) * (0.35 + 0.5 * smoothstep(0.05, 0.4, stone)));
         color = mix(between, stoneColor, cover);

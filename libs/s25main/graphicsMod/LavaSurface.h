@@ -29,8 +29,8 @@ struct FrameContext;
 /// Game independent: the terrain renderer provides the triangles (2 per map node as in TerrainRenderer) and which of
 /// them are lava, and binds its own vertex arrays. The shader reads the vertex position (world pixels), the vertex
 /// color (shading, fog of war), the texture on unit 0 (stones) and the attributes of LavaField on units 1 and 2. It
-/// binds two small textures of its own: the random values of the plates of the crust (unit 3, one texel per plate)
-/// and a table of random values (unit 4).
+/// binds small textures of its own: the random values of the plates of the crust (unit 3, one texel per plate), a
+/// table of random values (unit 4) and, for the basalt look, the detail of the rock (unit 5).
 namespace graphicsMod::lavaSurface {
 
 /// Switch of the graphics mod (setting "lava"), default on
@@ -63,6 +63,12 @@ constexpr float RIM_SOFT_BREAK_SCALE = 1.25f;
 float getRimBreakScale();
 void setRim(unsigned rim);
 unsigned getRim();
+/// Look of the lava (setting "lava_look"): 0 smooth plates; 1 basalt: a rough crust of rock (fine relief, small
+/// cracks, torn edges of the plates), glowing cracks with a gradient of temperature that bleeds into the crust, and a
+/// molten surface with skins drifting on it. Each look is its own program. Without the switch the basalt look.
+constexpr unsigned MAX_LOOK = 1;
+constexpr unsigned LOOK_BASALT = 1;
+unsigned getLook();
 /// True if built with RTTR_LAVA_SHADER
 bool isAvailable();
 /// True if lava drawn now uses the shader: available, switched on, the world look applies and the shader did not fail
@@ -262,9 +268,9 @@ std::array<float, 3> getCellRandom(unsigned x, unsigned y);
 double getTime();
 
 /// GLSL sources (GLSL 1.20), exposed for tests and benchmarks. The fragment shader includes the
-/// functions of worldNoise::getGlsl().
+/// functions of worldNoise::getGlsl(); look chooses its variant (lava_look).
 const char* getVertexShader();
-const char* getFragmentShader();
+const char* getFragmentShader(unsigned look = 0);
 
 /// State for status displays
 struct Info
@@ -296,7 +302,7 @@ struct Stones
 
 /// While it exists, drawing lava terrain uses the shader (inactive when not shown, see above).
 /// Needs the vertex arrays of the terrain bound (position, texture coordinates, color). Binds its own program, the
-/// arrays of texture units 1 and 2, its textures on units 3 and 4 and, for lava with stones, the texture on unit 0, and
+/// arrays of texture units 1 and 2, its textures on units 3 to 5 and, for lava with stones, the texture on unit 0, and
 /// restores them.
 class DrawScope
 {
@@ -314,8 +320,8 @@ public:
 private:
     bool active_;
     int prevTexture_ = -1;
-    /// Textures bound before on the units of the plates and of the table of random values
-    int prevCells_ = 0, prevRandom_ = 0;
+    /// Textures bound before on the units of the plates, of the table of random values and of the detail of the rock
+    int prevCells_ = 0, prevRandom_ = 0, prevDetail_ = -1;
 };
 
 /// Vertex of the seam on the ground next to the lava (interleaved client array): position in world pixels, vertex

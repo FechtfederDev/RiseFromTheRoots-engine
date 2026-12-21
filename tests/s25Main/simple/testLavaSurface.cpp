@@ -5,6 +5,7 @@
 #include "GlslInterface.h"
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/LavaSurface.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -344,6 +345,35 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheLava)
     BOOST_TEST((fs.uniforms.at("uRimBreaks") == glslTest::Variable{"vec2", ls::NUM_RIM_BREAKS}));
     // The HD stones as the lattice of the HD ground maps the ground position (hdGround::Lattice::uv, row major 2 x 2)
     BOOST_TEST((fs.uniforms.at("uStoneHdUv") == glslTest::Variable{"vec4"}));
+    // The basalt look is its own program: it links with the same vertex shader and reads the detail of the rock as
+    // the code binds it (a texture and its repeats across the map); the smooth look has no detail
+    const glslTest::Interface basalt = glslTest::parse(ls::getFragmentShader(ls::LOOK_BASALT));
+    BOOST_TEST(glslTest::getLinkErrors(vs, basalt).empty(), boost::test_tools::per_element());
+    BOOST_TEST(glslTest::getMissingFunctions(basalt, noise).empty(), boost::test_tools::per_element());
+    BOOST_TEST((basalt.uniforms.at("uDetail") == glslTest::Variable{"sampler2D"}));
+    BOOST_TEST((basalt.uniforms.at("uDetailTiles") == glslTest::Variable{"vec2"}));
+    BOOST_TEST(!fs.uniforms.count("uDetail"));
+    BOOST_TEST(std::string(ls::getFragmentShader(0)) == ls::getFragmentShader());
+}
+
+BOOST_AUTO_TEST_CASE(LookOfTheLava)
+{
+    namespace ls = graphicsMod::lavaSurface;
+    namespace reg = graphicsMod::reg;
+    // The switch is optional: without it the basalt look, with it its value
+    const reg::Entry* const entry = reg::find("lava_look");
+    if(!entry)
+    {
+        BOOST_TEST(ls::getLook() == ls::LOOK_BASALT);
+        return;
+    }
+    const reg::Key key = reg::keyOf(*entry);
+    const int prev = reg::value(key);
+    reg::set(key, 0);
+    BOOST_TEST(ls::getLook() == 0u);
+    reg::set(key, static_cast<int>(ls::LOOK_BASALT));
+    BOOST_TEST(ls::getLook() == ls::LOOK_BASALT);
+    reg::set(key, prev);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

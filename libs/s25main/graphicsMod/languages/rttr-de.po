@@ -288,6 +288,14 @@ msgid "Lava"
 msgstr "Lava"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava look"
+msgstr "Lava-Optik"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava look (0 smooth plates, 1 basalt crust)"
+msgstr "Lava-Optik (0 glatte Platten, 1 Basaltkruste)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava rim"
 msgstr "Lavarand"
 
