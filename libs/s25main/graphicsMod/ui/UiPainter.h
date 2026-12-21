@@ -79,4 +79,12 @@ std::vector<PointF> getPolylineOffsets(const std::vector<DrawPoint>& points, flo
 /// Polyline of the given width through the points with soft edges of one screen pixel (curves of the statistics)
 void polyline(const std::vector<DrawPoint>& points, float width, uiTokens::Rgba color, float scale);
 
+/// Line through the points with a width per point and soft edges of one screen pixel (threads that taper to their
+/// ends); thinner than a screen pixel the line fades instead
+void taperedLine(const std::vector<PointF>& points, const std::vector<float>& widths, uiTokens::Rgba color,
+                 float scale);
+/// Round light from the colour in the centre to nothing at the radius
+void glow(const PointF& centre, float radius, uiTokens::Rgba color);
+/// Quadrilateral with a colour per corner, blended between them (beams of light)
+void fillGradientQuad(const std::array<PointF, 4>& corners, const std::array<uiTokens::Rgba, 4>& colors);
 } // namespace graphicsMod::uiPainter
