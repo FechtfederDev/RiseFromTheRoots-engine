@@ -14,7 +14,6 @@
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
-#include "helpers/EnumRange.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwDiplomacy.h"
 #include "mygettext/mygettext.h"
@@ -90,36 +89,19 @@ Facts getFacts(const GameWorldBase& world, const unsigned char ownId)
 {
     Facts facts;
     facts.isLocked = world.getGGS().lockedTeams;
-    facts.hasScript = world.hasLua();
-    const GamePlayer& own = world.getPlayer(ownId);
     for(unsigned i = 0; i < world.getNumPlayers(); i++)
     {
-        const GamePlayer& player = world.getPlayer(i);
-        if(i == ownId || !player.isUsed())
-            continue;
-        const auto id = static_cast<unsigned char>(i);
-        bool hasPact = false;
-        for(const PactType pact : helpers::enumRange<PactType>())
-        {
-            hasPact |=
-              own.getPactState(pact, id) != PactState::None || player.getPactState(pact, ownId) != PactState::None;
-        }
-        facts.others.push_back(Other{id, player.isHuman(), hasPact});
+        if(i != ownId && world.getPlayer(i).isUsed())
+            facts.others.push_back(static_cast<unsigned char>(i));
     }
     return facts;
 }
 
 std::vector<unsigned char> getPartners(const Facts& facts)
 {
-    std::vector<unsigned char> partners;
     if(facts.isLocked)
-        return partners;
-    for(const Other& other : facts.others)
-    {
-        if(other.isHuman || facts.hasScript || other.hasPact)
-            partners.push_back(other.id);
-    }
-    return partners;
+        return {};
+    return facts.others;
 }
 
 Row getRow(const Position& origin, const int width, const unsigned char player)
@@ -172,7 +154,11 @@ std::string getStatus(const GamePlayer& own, const unsigned char other)
         return alliance;
     const std::string nonAggression = getPactStatus(own, other, PactType::NonAgressionPact);
     if(alliance.empty() && nonAggression.empty())
-        return _("no treaty");
+    {
+        const GameWorldBase& world = own.getGameWorld();
+        return world.getPlayer(other).isHuman() || world.hasLua() ? _("no treaty") :
+                                                                    _("no treaty, the AI does not answer");
+    }
     if(alliance.empty() || nonAggression.empty())
         return alliance + nonAggression;
     return alliance + ", " + nonAggression;

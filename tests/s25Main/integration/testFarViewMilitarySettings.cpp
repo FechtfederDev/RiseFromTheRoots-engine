@@ -133,22 +133,15 @@ BOOST_AUTO_TEST_CASE(TheNotesFollowTheRulesOfTheRecruitsAndTheDefence)
     BOOST_TEST(militaryNotes::getAttackers(1, 5) == 0u);
 }
 
-BOOST_AUTO_TEST_CASE(TheDiplomacyListsWhoCanAnswerAndNobodyWhileTheTeamsAreLocked)
+BOOST_AUTO_TEST_CASE(TheDiplomacyListsAllOthersAndNobodyWhileTheTeamsAreLocked)
 {
     using Partners = std::vector<unsigned char>;
     diplomacy::Facts facts;
-    facts.others = {{1, true, false}, {2, false, false}, {3, false, true}};
-    // A human answers, an AI only with a treaty already made or suggested
-    BOOST_TEST((diplomacy::getPartners(facts) == Partners({1, 3})));
-    // The script of a map may answer for the AI
-    facts.hasScript = true;
+    facts.others = {1, 2, 3};
+    // All others as in the window of the diplomacy of the game, AIs too
     BOOST_TEST((diplomacy::getPartners(facts) == Partners({1, 2, 3})));
     // Locked teams allow no treaties at all, as the window of the game says
     facts.isLocked = true;
-    BOOST_TEST(diplomacy::getPartners(facts).empty());
-    // A game against AIs alone has no diplomacy
-    facts = diplomacy::Facts{};
-    facts.others = {{1, false, false}, {2, false, false}};
     BOOST_TEST(diplomacy::getPartners(facts).empty());
     BOOST_TEST(diplomacy::getPartners(diplomacy::Facts{}).empty());
 }
@@ -157,13 +150,17 @@ BOOST_FIXTURE_TEST_CASE(TheFactsOfTheDiplomacyAreThoseOfTheGame, WorldWithGCExec
 {
     using Partners = std::vector<unsigned char>;
     BOOST_TEST((diplomacy::getPartners(diplomacy::getFacts(world, 0)) == Partners({1, 2})));
+    // A game against an AI has diplomacy too: the AI says it does not answer
     world.getPlayer(2).ps = PlayerState::AI;
-    BOOST_TEST((diplomacy::getPartners(diplomacy::getFacts(world, 0)) == Partners({1})));
-    BOOST_TEST((diplomacy::getPartners(diplomacy::getFacts(world, 1)) == Partners({0})));
+    BOOST_TEST((diplomacy::getPartners(diplomacy::getFacts(world, 0)) == Partners({1, 2})));
+    BOOST_TEST((diplomacy::getPartners(diplomacy::getFacts(world, 1)) == Partners({0, 2})));
+    const GamePlayer& own = world.getPlayer(0);
+    BOOST_TEST(diplomacy::getStatus(own, 2) != diplomacy::getStatus(own, 1));
     ggs.lockedTeams = true;
     BOOST_TEST(diplomacy::getPartners(diplomacy::getFacts(world, 0)).empty());
     ggs.lockedTeams = false;
     world.getPlayer(1).ps = PlayerState::Locked;
+    world.getPlayer(2).ps = PlayerState::Locked;
     BOOST_TEST(diplomacy::getPartners(diplomacy::getFacts(world, 0)).empty());
 }
 

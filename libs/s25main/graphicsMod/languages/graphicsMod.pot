@@ -3282,3 +3282,7 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
 msgid "A click beside the workshops forgets it"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "no treaty, the AI does not answer"
+msgstr ""

@@ -22,27 +22,18 @@ enum class PactState;
 /// the window of the game that suggests one, with one they cancel it.
 namespace graphicsMod::farView::diplomacy {
 
-/// What decides whether the own player can make treaties with another one
-struct Other
-{
-    unsigned char id;
-    /// A human answers a suggestion; an AI never does, unless the script of the map answers for it
-    bool isHuman;
-    /// A treaty between them is suggested or made
-    bool hasPact;
-};
+/// What decides whether the own player can make treaties with others
 struct Facts
 {
     /// The teams are locked: the game allows no treaties (as iwDiplomacy)
     bool isLocked = false;
-    /// The map has a script, which may answer suggestions in place of an AI
-    bool hasScript = false;
     /// The other players in the game
-    std::vector<Other> others;
+    std::vector<unsigned char> others;
 };
 Facts getFacts(const GameWorldBase& world, unsigned char ownId);
-/// The players the diplomacy lists: none while the teams are locked, else those who can answer a suggestion and
-/// those with a treaty already. Without any the window shows no diplomacy.
+/// The players the diplomacy lists: none while the teams are locked (the game has no diplomacy then), else all others,
+/// as the window of the diplomacy of the game; an AI that cannot answer says so in its state (getStatus). Without
+/// any the window shows no diplomacy.
 std::vector<unsigned char> getPartners(const Facts& facts);
 
 /// A row of a player: its colour and name, the state of the treaties under them and at the right the buttons of
@@ -78,7 +69,8 @@ Action getAction(PactState state);
 /// of the suggestion, which sends it
 void press(const Button& button, const GamePlayer& own, GameCommandFactory& factory);
 
-/// The state of the treaties with the other player in words
+/// The state of the treaties with the other player in words: without a treaty also whether an AI answers no suggestion
+/// (no script of the map answers for it)
 std::string getStatus(const GamePlayer& own, unsigned char other);
 /// The tooltip of a button
 std::string getTooltip(const Button& button, const GamePlayer& own);
