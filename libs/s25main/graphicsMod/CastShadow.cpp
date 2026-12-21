@@ -4,6 +4,7 @@
 
 #include "graphicsMod/CastShadow.h"
 #include "CaptureMask.h"
+#include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/Fallback.h"
@@ -106,13 +107,28 @@ namespace {
         unsigned count;
     };
 
-    /// One sprite drawn by a flat object on the ground (Receiver): its vertices in State::receiver*
+    /// How a sprite that receives shadows is drawn into the snapshot of the ground
+    enum class ReceiverKind
+    {
+        /// As into the frame (a field)
+        Sprite,
+        /// Only its texels of the ground mask (groundMask): the yard of the HD graphic of a building
+        Ground,
+        /// The shade of the ground under the ground parts of an HD graphic, as spriteBatch::Blend::Shade draws it
+        Shade
+    };
+
+    /// One sprite drawn by a flat object on the ground (Receiver) or the ground of a body: its vertices in
+    /// State::receiver*
     struct ReceiverDraw
     {
         GLuint texture;
         GLfloat alphaMin;
         GLint first;
         GLsizei count;
+        ReceiverKind kind = ReceiverKind::Sprite;
+        GLuint groundMask = 0;
+        PointF groundScale = PointF(1.f, 1.f);
     };
 
     struct Vertex
@@ -120,6 +136,8 @@ namespace {
         GLfloat x, y, u, v;
         GLubyte r, g, b, a;
     };
+    /// Vertices of the first quad of a sprite: its body (a quad of its player color may follow)
+    constexpr GLsizei QUAD_VERTICES = 4;
 
     struct Gl
     {
@@ -131,6 +149,10 @@ namespace {
               compPadEdge = -1;
         gl::Texture ground, frame, sharp, blurA, blurB;
         gl::Framebuffer sharpFbo, blurAFbo, blurBFbo, groundFbo;
+        /// Draws the texels of a ground mask into the snapshot (ReceiverKind::Ground), built on first use
+        gl::Program receiverProgram;
+        bool receiverTried = false;
+        GLint recTex = -1, recGround = -1, recGroundScale = -1, recAlphaMin = -1;
         int width = 0, height = 0;
     };
 
@@ -163,6 +185,9 @@ namespace {
         std::vector<Vertex> vertices;
         /// Texture coordinates of the vertices in their ground mask (Quad::ground), filled only if ground is left out
         std::vector<GLfloat> groundCoords;
+        /// Coordinates in the same ground mask of the place each vertex lands on, in the sprite where it was drawn
+        /// (not sheared): the ground parts of a body receive the shadows around but not its own
+        std::vector<GLfloat> ownCoords;
         std::vector<unsigned> order, sorted;
         std::vector<uint64_t> sortKeys;
         /// Length of the shadows of the sprites drawn now relative to Params::length (a rock under a RockScope)
@@ -220,6 +245,10 @@ namespace {
     // pad of a ship, the outermost pixels of an object next to the ground (its soft edge, partly ground) get a share
     // (HULL_PAD_EDGE): else they stay as a bright seam between the hull and its shadow.
     const graphicsMod::glsl::Source COMPOSITE_SHADER("light/CastShadow.composite.frag.glsl");
+
+    // The ground of a body into the snapshot: the sprite as drawn into the frame, only its texels of the ground mask
+    const graphicsMod::glsl::Source RECEIVER_VERTEX_SHADER("light/CastShadow.receiver.vert.glsl");
+    const graphicsMod::glsl::Source RECEIVER_SHADER("light/CastShadow.receiver.frag.glsl");
 
     gl::Program link(const char* fragment, const char* name)
     {
@@ -477,16 +506,15 @@ namespace {
             s.quads.back().pad = true;
     }
 
-    /// Keeps the sprite of a flat object whose vertex arrays are set now (all numVertices) for drawReceivers
-    void collectReceiver(State& s, GLuint texture, GLsizei numVertices, GLfloat alphaMin,
-                         const frame::SpriteArrays* arrays)
+    /// Keeps a sprite whose vertex arrays are set now (draw.count of them) for drawReceivers
+    void collectReceiver(State& s, ReceiverDraw draw, const frame::SpriteArrays* arrays)
     {
         const auto [vp, tp] = spriteArrays(arrays);
-        if(!vp || !tp || numVertices <= 0 || s.silent)
+        if(!vp || !tp || draw.count <= 0 || s.silent)
             return;
-        const auto n = static_cast<size_t>(numVertices);
-        s.receivers.push_back(
-          ReceiverDraw{texture, alphaMin, static_cast<GLint>(s.receiverPos.size() / 2), numVertices});
+        const auto n = static_cast<size_t>(draw.count);
+        draw.first = static_cast<GLint>(s.receiverPos.size() / 2);
+        s.receivers.push_back(draw);
         const auto* pos = static_cast<const GLfloat*>(vp);
         const auto* tc = static_cast<const GLfloat*>(tp);
         s.receiverPos.insert(s.receiverPos.end(), pos, pos + 2 * n);
@@ -521,9 +549,80 @@ namespace {
         }
     }
 
-    /// Draws the sprites of the flat objects into the snapshot of the ground, as they were drawn into the frame (same
-    /// state, same order). A pixel the objects drew over later differs from the snapshot and stays without shadow, as
-    /// if the fields had been drawn into it right away.
+    /// The ground parts of the HD graphic of a body (isGroundLeftOut) receive the shadows around as the terrain does:
+    /// kept for drawReceivers as the frame shows them. groundShaded: they are drawn as a shade of the ground under
+    /// them, followed by the body without them (spriteHook::collect); else the texels of the ground mask.
+    void collectGround(State& s, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays,
+                       const bool groundShaded)
+    {
+        if(!isGroundLeftOut() || !texture.hd)
+            return;
+        const GLfloat alphaMin = texture.bakedShadow ? BODY_MIN_ALPHA : 0.f;
+        if(groundShaded)
+        {
+            RTTR_Assert(arrays);
+            frame::SpriteArrays shade = *arrays;
+            shade.colors = nullptr;
+            shade.color = {255, 255, 255, 255};
+            collectReceiver(s, ReceiverDraw{texture.groundShade, 0.f, 0, QUAD_VERTICES, ReceiverKind::Shade}, &shade);
+        }
+        if(texture.ground)
+        {
+            const GLuint body = groundShaded ? texture.groundBody : texture.texture;
+            collectReceiver(s,
+                            ReceiverDraw{body, alphaMin, 0, QUAD_VERTICES, ReceiverKind::Ground, texture.ground,
+                                         texture.geometryScale},
+                            arrays);
+        }
+    }
+
+    /// The program of ReceiverKind::Ground, false if it cannot be built (the ground of the bodies stays without
+    /// shadows then)
+    bool ensureReceiverProgram(Gl& gl)
+    {
+        if(!gl.receiverTried)
+        {
+            gl.receiverTried = true;
+            try
+            {
+                gl.receiverProgram = graphicsMod::glProgram::build(
+                  RECEIVER_VERTEX_SHADER, RECEIVER_SHADER, "cast shadow shader (receiver vertex)",
+                  "cast shadow shader (receiver)", "cast shadow shader (link receiver)");
+                const GLuint program = gl.receiverProgram.get();
+                gl.recTex = glGetUniformLocation(program, "uTex");
+                gl.recGround = glGetUniformLocation(program, "uGround");
+                gl.recGroundScale = glGetUniformLocation(program, "uGroundScale");
+                gl.recAlphaMin = glGetUniformLocation(program, "uAlphaMin");
+            } catch(const std::exception& e)
+            {
+                LOG.write("Cast shadows: the ground of the buildings receives none: %1%\n") % e.what();
+            }
+        }
+        return gl.receiverProgram.get() != 0;
+    }
+
+    /// Draws one ReceiverKind::Ground with the receiver program
+    void drawGroundReceiver(const Gl& gl, const ReceiverDraw& d)
+    {
+        glUseProgram(gl.receiverProgram.get());
+        glUniform1i(gl.recTex, 0);
+        glUniform1i(gl.recGround, 1);
+        glUniform2f(gl.recGroundScale, d.groundScale.x, d.groundScale.y);
+        glUniform1f(gl.recAlphaMin, d.alphaMin);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, d.groundMask);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, d.texture);
+        glDrawArrays(GL_QUADS, d.first, d.count);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE0);
+        glUseProgram(0);
+    }
+
+    /// Draws the sprites of the flat objects and the ground of the bodies into the snapshot of the ground, as they
+    /// were drawn into the frame (same state, same order). A pixel the objects drew over later differs from the
+    /// snapshot and stays without shadow, as if the fields had been drawn into it right away.
     void drawReceivers(State& s)
     {
         if(s.receivers.empty())
@@ -538,9 +637,26 @@ namespace {
         glColorPointer(4, GL_UNSIGNED_BYTE, 0, s.receiverColors.data());
         for(const ReceiverDraw& d : s.receivers)
         {
-            glBindTexture(GL_TEXTURE_2D, d.texture);
-            glAlphaFunc(GL_GREATER, d.alphaMin);
-            glDrawArrays(GL_QUADS, d.first, d.count);
+            switch(d.kind)
+            {
+                case ReceiverKind::Sprite:
+                    glBindTexture(GL_TEXTURE_2D, d.texture);
+                    glAlphaFunc(GL_GREATER, d.alphaMin);
+                    glDrawArrays(GL_QUADS, d.first, d.count);
+                    break;
+                case ReceiverKind::Ground:
+                    if(ensureReceiverProgram(gl))
+                        drawGroundReceiver(gl, d);
+                    break;
+                case ReceiverKind::Shade:
+                    // As spriteBatch::Blend::Shade: dst * src + src * dst, the alpha of the buffer kept
+                    glBindTexture(GL_TEXTURE_2D, d.texture);
+                    glAlphaFunc(GL_GREATER, d.alphaMin);
+                    glBlendFuncSeparate(GL_DST_COLOR, GL_SRC_COLOR, GL_ZERO, GL_ONE);
+                    glDrawArrays(GL_QUADS, d.first, d.count);
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                    break;
+            }
         }
         glAlphaFunc(GL_GREATER, 0.f);
         glDisableClientState(GL_COLOR_ARRAY);
@@ -696,6 +812,9 @@ namespace {
         }
     }
 
+    /// Width of a sprite at least (a pixel): the place a vertex lands on in it is divided by the width
+    constexpr float MIN_SPRITE_WIDTH = 1.f;
+
     /// Vertices of all silhouettes, sorted by texture (runs of the same texture are drawn together)
     void buildVertices(State& s, const Params& p, std::vector<Run>& runs)
     {
@@ -703,6 +822,7 @@ namespace {
         s.vertices.clear();
         s.vertices.reserve(s.quads.size() * 8);
         s.groundCoords.clear();
+        s.ownCoords.clear();
         const bool groundLeftOut = isGroundLeftOut();
         runs.clear();
         for(const unsigned i : s.order)
@@ -729,10 +849,18 @@ namespace {
                 continue;
             if(groundLeftOut)
             {
+                const float left = q.v[0], width = std::max(q.v[4] - q.v[0], MIN_SPRITE_WIDTH),
+                            height = q.v[3] - q.v[1];
                 for(size_t v = before; v < s.vertices.size(); ++v)
                 {
-                    s.groundCoords.push_back(s.vertices[v].u * q.groundScale.x);
-                    s.groundCoords.push_back(s.vertices[v].v * q.groundScale.y);
+                    const Vertex& vertex = s.vertices[v];
+                    s.groundCoords.push_back(vertex.u * q.groundScale.x);
+                    s.groundCoords.push_back(vertex.v * q.groundScale.y);
+                    // Linear in the position: exact across the quad
+                    const float ownU = q.tc[0] + (q.tc[4] - q.tc[0]) * (vertex.x - left) / width;
+                    const float ownV = q.tc[1] + (q.tc[3] - q.tc[1]) * (vertex.y - top) / height;
+                    s.ownCoords.push_back(ownU * q.groundScale.x);
+                    s.ownCoords.push_back(ownV * q.groundScale.y);
                 }
             }
             if(runs.empty() || runs.back().texture != q.texture || runs.back().pad != q.pad
@@ -743,38 +871,80 @@ namespace {
         }
     }
 
-    /// The second texture unit of the silhouette pass: the darkness times 1 - the ground mask of the texel (0 or 255),
-    /// so the ground parts add nothing to the maximum. Its texture coordinates are State::groundCoords.
-    void setGroundUnit(const State& s, bool on)
+    /// Texture units of the silhouette pass that leaves out the own ground: the sprite, its ground mask where it
+    /// casts and where its shadow lands (setGroundUnits)
+    constexpr GLint OWN_GROUND_UNITS = 3;
+
+    /// The fixed function has the units to leave out the own ground
+    bool hasOwnUnit()
     {
-        glActiveTexture(GL_TEXTURE1);
-        glClientActiveTexture(GL_TEXTURE1);
-        if(on)
+        static const bool has = [] {
+            GLint units = 0;
+            glGetIntegerv(GL_MAX_TEXTURE_UNITS, &units);
+            return units >= OWN_GROUND_UNITS;
+        }();
+        return has;
+    }
+
+    /// The second texture unit of the silhouette pass: the darkness times 1 - the ground mask of the texel (0 or 255),
+    /// so the ground parts add nothing to the maximum. Its texture coordinates are State::groundCoords. The third unit
+    /// (if there is one) multiplies with 1 - the same mask where the shadow lands in the sprite (State::ownCoords):
+    /// its foot line lies on the front edge of its ground, so a body cast onto its own ground as if high above it.
+    void setGroundUnits(const State& s, bool on)
+    {
+        const std::array<std::pair<GLenum, const std::vector<GLfloat>*>, 2> units = {
+          std::pair{GL_TEXTURE1, &s.groundCoords}, std::pair{GL_TEXTURE2, &s.ownCoords}};
+        for(const auto& [unit, coords] : units)
         {
-            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_PREVIOUS);
-            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_TEXTURE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_ONE_MINUS_SRC_COLOR);
-            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_REPLACE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_PREVIOUS);
-            glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-            glTexCoordPointer(2, GL_FLOAT, 0, s.groundCoords.data());
-        } else
-        {
-            // Defaults of the texture environment
-            glDisable(GL_TEXTURE_2D);
-            glBindTexture(GL_TEXTURE_2D, 0);
-            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_TEXTURE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_PREVIOUS);
-            glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_SRC_COLOR);
-            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_MODULATE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_TEXTURE);
-            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-            glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+            if(unit == GL_TEXTURE2 && !hasOwnUnit())
+                break;
+            glActiveTexture(unit);
+            glClientActiveTexture(unit);
+            if(on)
+            {
+                glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_PREVIOUS);
+                glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_TEXTURE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_ONE_MINUS_SRC_COLOR);
+                glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_REPLACE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_PREVIOUS);
+                glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+                glTexCoordPointer(2, GL_FLOAT, 0, coords->data());
+            } else
+            {
+                // Defaults of the texture environment
+                glDisable(GL_TEXTURE_2D);
+                glBindTexture(GL_TEXTURE_2D, 0);
+                glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_TEXTURE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_PREVIOUS);
+                glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_SRC_COLOR);
+                glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_MODULATE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_TEXTURE);
+                glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+                glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+            }
         }
         glClientActiveTexture(GL_TEXTURE0);
+        glActiveTexture(GL_TEXTURE0);
+    }
+
+    /// Binds the ground mask of a run to the units of setGroundUnits (0: none, the units pass the darkness on)
+    void bindGround(const GLuint ground, const bool ownUnit)
+    {
+        for(const GLenum unit : {GL_TEXTURE1, GL_TEXTURE2})
+        {
+            if(unit == GL_TEXTURE2 && !ownUnit)
+                break;
+            glActiveTexture(unit);
+            if(ground)
+            {
+                glEnable(GL_TEXTURE_2D);
+                glBindTexture(GL_TEXTURE_2D, ground);
+            } else
+                glDisable(GL_TEXTURE_2D);
+        }
         glActiveTexture(GL_TEXTURE0);
     }
 
@@ -840,7 +1010,7 @@ namespace {
             glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), &base->r);
             const bool groundUnit = !s.groundCoords.empty();
             if(groundUnit)
-                setGroundUnit(s, true);
+                setGroundUnits(s, true);
             unsigned first = 0;
             bool padTest = false;
             GLuint ground = 0;
@@ -854,23 +1024,14 @@ namespace {
                 if(run.ground != ground)
                 {
                     ground = run.ground;
-                    glActiveTexture(GL_TEXTURE1);
-                    if(ground)
-                    {
-                        glEnable(GL_TEXTURE_2D);
-                        glBindTexture(GL_TEXTURE_2D, ground);
-                    } else
-                    {
-                        glDisable(GL_TEXTURE_2D);
-                    }
-                    glActiveTexture(GL_TEXTURE0);
+                    bindGround(ground, hasOwnUnit());
                 }
                 glBindTexture(GL_TEXTURE_2D, run.texture);
                 glDrawArrays(GL_QUADS, static_cast<GLint>(first * 4), static_cast<GLsizei>(run.count * 4));
                 first += run.count;
             }
             if(groundUnit)
-                setGroundUnit(s, false);
+                setGroundUnits(s, false);
             glDisableClientState(GL_COLOR_ARRAY);
         }
         glBlendEquation(GL_FUNC_ADD);
@@ -1197,7 +1358,7 @@ BodyScope::~BodyScope()
 }
 
 SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
-                   const frame::SpriteArrays* arrays)
+                   const frame::SpriteArrays* arrays, const bool groundShaded)
 {
     State& s = state();
     if(!s.active)
@@ -1218,15 +1379,19 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
     if(s.bodyImage && texture.smartBitmap == s.bodyImage && !s.receiverOn)
     {
         collect(texture, arrays, texture.bakedShadow ? texture.foot : s.bodyFoot, false, 0.f, true);
+        collectGround(s, texture, arrays, groundShaded);
         return texture.bakedShadow ? SpriteUse::DrawBody : SpriteUse::Draw;
     }
     // A flat object on the ground: no shadow of its own, drawn into the ground as well
     if(s.receiverOn)
     {
-        collectReceiver(s, texture.texture, numVertices, texture.bakedShadow ? BODY_MIN_ALPHA : 0.f, arrays);
+        collectReceiver(s, ReceiverDraw{texture.texture, texture.bakedShadow ? BODY_MIN_ALPHA : 0.f, 0, numVertices},
+                        arrays);
         return texture.bakedShadow ? SpriteUse::DrawBody : SpriteUse::Draw;
     }
     const bool body = s.casterOn && s.casterStand == Foot::Body;
+    if(body)
+        collectGround(s, texture, arrays, groundShaded);
     if(texture.bakedShadow)
     {
         collect(texture, arrays, texture.foot, false, 0.f, body);

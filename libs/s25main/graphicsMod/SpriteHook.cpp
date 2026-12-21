@@ -185,12 +185,14 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
     effectBatch::beforeSprite(&noColorArray, numVertices, texture.texture);
     if(objectList::isRecording())
         objectList::addSprite(texture, numVertices, playerColor, shadow, &arrays);
-    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays);
+    const bool groundShaded =
+      !shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade();
+    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays, groundShaded);
     if(use == castShadow::SpriteUse::Skip)
         return true;
     // (outside of the mask pass the sprite draws its quads as they are, shadows as bodies)
     const GLfloat minAlpha = use == castShadow::SpriteUse::DrawBody ? castShadow::BODY_MIN_ALPHA : 0.f;
-    if(!shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade())
+    if(groundShaded)
     {
         // Ground parts in the color of the HD ground drawn under them: shade that ground with the body quad, then
         // draw the body without them (the mask pass and the G-buffer keep the texture with them)

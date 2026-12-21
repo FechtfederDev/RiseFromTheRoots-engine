@@ -2,15 +2,20 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "GlslInterface.h"
 #include "graphicsMod/CastShadow.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/SpriteHook.h"
+#include "graphicsMod/core/Glsl.h"
+#include "hd/HdAssets.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace cs = graphicsMod::castShadow;
@@ -203,6 +208,21 @@ BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysW
     reg::set(reg::Key::cast_shadow_rock_length, 50);
     BOOST_TEST(cs::getRockLength() == 1.f);
     reg::set(reg::Key::cast_shadow_rock_length, before);
+}
+
+BOOST_AUTO_TEST_CASE(ShaderOfTheGroundOfBuildings)
+{
+    namespace glsl = graphicsMod::glsl;
+    // The ground of a body drawn into the snapshot: the uniforms drawReceivers sets, the threshold of the loader
+    const glslTest::Interface vertex = glslTest::parse(glsl::Source("light/CastShadow.receiver.vert.glsl").text());
+    const glslTest::Interface fragment = glslTest::parse(glsl::Source("light/CastShadow.receiver.frag.glsl").text());
+    BOOST_TEST(glslTest::getLinkErrors(vertex, fragment).empty(), boost::test_tools::per_element());
+    BOOST_TEST(fragment.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uGround", "uGroundScale", "uTex"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(fragment.uniforms.at("uGroundScale").type == "vec2");
+    BOOST_TEST_REQUIRE(fragment.constants.count("GROUND_MIN") == 1u);
+    BOOST_TEST(fragment.constants.at("GROUND_MIN") * 255. == static_cast<double>(hdAssets::GBUFFER_GROUND_MIN),
+               boost::test_tools::tolerance(1e-9));
 }
 
 BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)
