@@ -24,6 +24,11 @@ public:
     dskSelectMap(CreateServerInfo csi);
     ~dskSelectMap() override;
 
+    /// Number of the categories of maps: old, new, own, continents, campaign, RTTR, other, sea, played
+    static constexpr unsigned NUM_CATEGORIES = 9;
+    /// The map files of a category
+    static std::vector<boost::filesystem::path> GetMapFiles(unsigned category);
+
 private:
     void drawImpl() override;
     void msgPaintBefore() override;

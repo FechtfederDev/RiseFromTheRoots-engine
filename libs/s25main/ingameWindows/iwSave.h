@@ -52,4 +52,6 @@ private:
 
     // Load game
     void saveLoad() override;
+    /// The layout of the new menus with a preview of the map, which places the controls while it is shown
+    void AddModPage();
 };

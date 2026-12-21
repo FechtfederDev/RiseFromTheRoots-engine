@@ -12,10 +12,13 @@
 #include "WindowManager.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlEdit.h"
+#include "controls/ctrlImageButton.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
 #include "desktops/dskLobby.h"
+#include "desktops/dskSelectMap.h"
 #include "files.h"
+#include "graphicsMod/ui/UiLoadPage.h"
 #include "helpers/make_array.h"
 #include "helpers/toString.h"
 #include "iwConnecting.h"
@@ -37,6 +40,7 @@ enum
     ID_txtAutoSave,
     ID_cbAutoSaveInterval,
     ID_txtSaveFolder,
+    ID_modPage,
 };
 
 using namespace std::chrono_literals;
@@ -191,7 +195,34 @@ void iwSave::msgComboSelectItem(const unsigned /*ctrl_id*/, const unsigned selec
     }
 }
 
-iwLoad::iwLoad(CreateServerInfo csi) : iwSaveLoad(_("Load game!"), LOADER.getTextureN("io", 48)), csi(std::move(csi)) {}
+iwLoad::iwLoad(CreateServerInfo csi) : iwSaveLoad(_("Load game!"), LOADER.getTextureN("io", 48)), csi(std::move(csi))
+{
+    AddModPage();
+}
+
+void iwLoad::AddModPage()
+{
+    namespace page = graphicsMod::uiLoadPage;
+    page::Controls controls{};
+    controls.table = getCtrl<ctrlTable>(ID_tblSaveGames);
+    controls.folder = getCtrl<ctrlText>(ID_txtSaveFolder);
+    controls.fileName = getCtrl<ctrlEdit>(ID_edtFilename);
+    controls.load = getCtrl<ctrlImageButton>(ID_btSaveOrLoad);
+    // Columns of the table: map, time, game time and the path of the file
+    controls.columns = {1, 2, 3, 4};
+    controls.gameFolder = RTTRCONFIG.expandPath(s25::folders::gamedata).parent_path().parent_path().string();
+    controls.userFolder = RTTRCONFIG.expandPath(s25::folders::config).string();
+    controls.listMapFiles = []() {
+        std::vector<boost::filesystem::path> files;
+        for(unsigned category = 0; category < dskSelectMap::NUM_CATEGORIES; ++category)
+        {
+            const std::vector<boost::filesystem::path> more = dskSelectMap::GetMapFiles(category);
+            files.insert(files.end(), more.begin(), more.end());
+        }
+        return files;
+    };
+    addCtrl(std::make_unique<page::Page>(*this, ID_modPage, contentOffset, std::move(controls)));
+}
 
 void iwLoad::saveLoad()
 {

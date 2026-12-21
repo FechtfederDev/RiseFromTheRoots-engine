@@ -163,23 +163,8 @@ void dskSelectMap::msgOptionGroupChange(const unsigned /*ctrl_id*/, unsigned sel
     // Tabelle leeren
     table->deleteAllItems();
 
-    // Old, New, Own, Continents, Campaign, RTTR, Other, Sea, Played
-    static const std::array<std::string, 9> ids = {{s25::folders::mapsOld, s25::folders::mapsNew, s25::folders::mapsOwn,
-                                                    s25::folders::mapsContinents, s25::folders::mapsCampaign,
-                                                    s25::folders::mapsRttr, s25::folders::mapsOther,
-                                                    s25::folders::mapsSea, s25::folders::mapsPlayed}};
-
     const size_t numFaultyMapsPrior = brokenMapPaths.size();
-    const bfs::path mapPath = RTTRCONFIG.expandPath(ids[selection]);
-    fillTable(listDir(mapPath, "swd"));
-    fillTable(listDir(mapPath, "wld"));
-    // For own maps (WORLDS folder) also use the one in the installation folder as S2 does
-    if(mapPath.filename() == "WORLDS")
-    {
-        const bfs::path worldsPath = RTTRCONFIG.expandPath("WORLDS");
-        fillTable(listDir(worldsPath, "swd"));
-        fillTable(listDir(worldsPath, "wld"));
-    }
+    fillTable(GetMapFiles(selection));
 
     if(brokenMapPaths.size() > numFaultyMapsPrior)
     {
@@ -194,6 +179,29 @@ void dskSelectMap::msgOptionGroupChange(const unsigned /*ctrl_id*/, unsigned sel
 
     // und Auswahl zurücksetzen
     table->setSelection(std::nullopt);
+}
+
+std::vector<bfs::path> dskSelectMap::GetMapFiles(const unsigned category)
+{
+    // Old, New, Own, Continents, Campaign, RTTR, Other, Sea, Played
+    static const std::array<std::string, NUM_CATEGORIES> ids = {
+      {s25::folders::mapsOld, s25::folders::mapsNew, s25::folders::mapsOwn, s25::folders::mapsContinents,
+       s25::folders::mapsCampaign, s25::folders::mapsRttr, s25::folders::mapsOther, s25::folders::mapsSea,
+       s25::folders::mapsPlayed}};
+    RTTR_Assert(category < NUM_CATEGORIES);
+
+    const bfs::path mapPath = RTTRCONFIG.expandPath(ids[category]);
+    std::vector<bfs::path> files = listDir(mapPath, "swd");
+    const auto append = [&files](std::vector<bfs::path> more) { files.insert(files.end(), more.begin(), more.end()); };
+    append(listDir(mapPath, "wld"));
+    // For own maps (WORLDS folder) also use the one in the installation folder as S2 does
+    if(mapPath.filename() == "WORLDS")
+    {
+        const bfs::path worldsPath = RTTRCONFIG.expandPath("WORLDS");
+        append(listDir(worldsPath, "swd"));
+        append(listDir(worldsPath, "wld"));
+    }
+    return files;
 }
 
 /// Load a map, throw on error

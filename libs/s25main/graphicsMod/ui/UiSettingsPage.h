@@ -47,8 +47,14 @@ namespace design {
     constexpr float CONTENT_WIDTH = 3200.f;
     constexpr float SECTION_TOP = 380.f;
     constexpr float BUTTON_TOP = 1700.f;
-    /// The name of a map below its picture is at least this many lines of the text of the controls high
+    /// The name of a map below its picture is this high on the canvas, and at least this many lines of the text of the
+    /// controls
+    constexpr float MAP_NAME_HEIGHT = 64.f;
     constexpr float MAP_NAME_LINES = 1.3f;
+    /// A fact of a map below its name is at least this many lines of the text of the controls high
+    constexpr float FACT_LINES = 1.3f;
+    /// The preview of a map in the aspect of the design, 448 x 388
+    constexpr float MAP_PREVIEW_ASPECT = 388.f / 448.f;
 } // namespace design
 
 /// The compact layout is shown: the theme of the interface is shown and the new menus (switch ui_menu_tree) are on

@@ -400,7 +400,6 @@ void Gallery::drawImpl()
             uiPainter::fillRect(tile, tok::withAlpha(BRONZE_LIGHT, CHOSEN_ALPHA * alpha));
         uiPainter::strokeRoundRect(uiPainter::snap(tile, uiPainter::getScale()), 0.f, tok::LINE_WIDTH,
                                    tok::withAlpha(BRONZE_LIGHT, (isChosenRow ? 1.f : EDGE_ALPHA) * alpha));
-        // The picture keeps the aspect of the map, its width scaled for the triangles of the nodes
         const std::string& path = table_.getItemText(row, columns_.path);
         PreviewMinimap* picture = pictures_.find(path);
         if(!picture && numNew < NEW_PICTURES_PER_FRAME)
@@ -409,17 +408,8 @@ void Gallery::drawImpl()
             picture = pictures_.make(path);
         }
         const RectF room = layout.getPicture(tile);
-        if(picture && prodOfComponents(picture->getMapSize()) > 0)
-        {
-            const auto mapWidth = static_cast<float>(picture->getMapSize().x * MINIMAP_SCALE_X);
-            const auto mapHeight = static_cast<float>(picture->getMapSize().y);
-            const float scale = std::min(room.getWidth() / mapWidth, room.getHeight() / mapHeight);
-            const float width = mapWidth * scale;
-            const float height = mapHeight * scale;
-            const float left = (room.left + room.right - width) / 2.f;
-            const float top = (room.top + room.bottom - height) / 2.f;
-            picture->draw(toRect(RectF(left, top, left + width, top + height)));
-        }
+        if(picture)
+            drawPicture(*picture, room);
         const float textRoom = room.getWidth();
         const unsigned textColor = tok::toArgb(tok::withAlpha(tok::TEXT, alpha));
         const auto middleX = static_cast<int>(std::round((tile.left + tile.right) / 2.f));
@@ -434,6 +424,23 @@ void Gallery::drawImpl()
     }
     uiTable::drawScrollBar(getScrollStrip(), getNumTileRows(layout), layout.getNumVisibleRows(),
                            firstRow_ / layout.getNumColumns());
+}
+
+std::optional<RectF> drawPicture(PreviewMinimap& picture, const RectF& room)
+{
+    if(prodOfComponents(picture.getMapSize()) == 0)
+        return std::nullopt;
+    // The width of the map is scaled for the triangles of the nodes
+    const auto mapWidth = static_cast<float>(picture.getMapSize().x * MINIMAP_SCALE_X);
+    const auto mapHeight = static_cast<float>(picture.getMapSize().y);
+    const float scale = std::min(room.getWidth() / mapWidth, room.getHeight() / mapHeight);
+    const float width = mapWidth * scale;
+    const float height = mapHeight * scale;
+    const float left = (room.left + room.right - width) / 2.f;
+    const float top = (room.top + room.bottom - height) / 2.f;
+    const RectF drawn(left, top, left + width, top + height);
+    picture.draw(toRect(drawn));
+    return drawn;
 }
 
 void Gallery::drawSymbols() const

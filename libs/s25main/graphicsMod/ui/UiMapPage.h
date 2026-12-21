@@ -140,6 +140,11 @@ private:
     Extent placedSize_;
 };
 
+/// Draws facts as lines of their name and value (units of the screen) from the top down: the values in a column after
+/// the longest name, a path too long for its line goes on in the next one after its folder
+void drawFacts(const std::vector<std::pair<std::string, std::string>>& facts, float left, float right, float top,
+               float lineHeight, float labelGap);
+
 /// The path of a map file as the player knows it: relative to the folder with the folders of the game, or to the
 /// folder of the user (with its name in front), else the whole path
 std::string getShownPath(const std::string& path, const std::string& gameFolder, const std::string& userFolder);

@@ -1719,3 +1719,19 @@ msgstr "Kartengalerie"
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Selection of maps: the maps as pictures instead of a table (0 table, 1 pictures)"
 msgstr "Kartenauswahl: die Karten als Bilder statt als Tabelle (0 Tabelle, 1 Bilder)"
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "Saved games"
+msgstr "Spielstände"
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "Map file"
+msgstr "Kartendatei"
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "No map file of this name"
+msgstr "Keine Kartendatei mit diesem Namen"

@@ -8,6 +8,7 @@
 #include "Window.h"
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -81,6 +82,10 @@ private:
     /// Most recently used first; nullptr for files that cannot be read
     std::list<std::pair<std::string, std::unique_ptr<PreviewMinimap>>> pictures_;
 };
+
+/// Draws the picture of a map in the middle of the room in the aspect of the map (units of the screen) and returns
+/// where, nothing for a map without nodes
+std::optional<uiPainter::RectF> drawPicture(PreviewMinimap& picture, const uiPainter::RectF& room);
 
 /// The tiles and the two symbols to switch between the table and the pictures, as a control of the desktop placed
 /// over the table and the line above it

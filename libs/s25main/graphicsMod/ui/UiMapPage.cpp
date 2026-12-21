@@ -47,12 +47,8 @@ namespace {
     constexpr float VIEW_SYMBOL_SIZE = 64.f;
     constexpr float PREVIEW_LEFT = 2470.f;
     constexpr float PREVIEW_TOP = 110.f;
-    /// The preview of RttR is 140 x 140 units; the design shows the map in its aspect of 448 x 388
-    constexpr float PREVIEW_ASPECT = 388.f / 448.f;
     constexpr float MAP_NAME_GAP = 44.f;
-    constexpr float MAP_NAME_SIZE = 64.f;
     constexpr float FACT_HEIGHT = 56.f;
-    constexpr float FACT_LINES = 1.3f;
     constexpr float FACT_GAP = 12.f;
     /// Buttons below: left and right edge from the left of the table and of the preview
     constexpr helpers::EnumArray<std::pair<float, float>, Button> BUTTONS = {{{TABLE_LEFT, TABLE_LEFT + 520.f},
@@ -156,12 +152,12 @@ RectF Geometry::getPreview() const
 {
     const float top = getSectionTop() + PREVIEW_TOP * getScale();
     const float width = getContentRight() - getPreviewLeft();
-    return RectF(getPreviewLeft(), top, getContentRight(), top + width * PREVIEW_ASPECT);
+    return RectF(getPreviewLeft(), top, getContentRight(), top + width * MAP_PREVIEW_ASPECT);
 }
 
 float Geometry::getMapNameSize() const
 {
-    return std::max(MAP_NAME_SIZE * getScale(), MAP_NAME_LINES * lineHeight_);
+    return std::max(MAP_NAME_HEIGHT * getScale(), MAP_NAME_LINES * lineHeight_);
 }
 
 float Geometry::getMapNameTop() const
@@ -366,17 +362,26 @@ void Page::drawPreview(const Geometry& geometry) const
     uiTheme::drawLabel(uiFont::Face::Title, geometry.getMapNameSize(), toPoint(left, geometry.getMapNameTop() + oy),
                        controls_.mapName->getText(), FontStyle::LEFT | FontStyle::TOP,
                        tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));
-    const std::vector<std::pair<std::string, std::string>> facts = controls_.getFacts();
+    drawFacts(controls_.getFacts(), left, right, geometry.getFactTop(0) + oy, geometry.getFactHeight(),
+              uiSettingsPage::design::LABEL_GAP * geometry.getScale());
+}
+
+void drawFacts(const std::vector<std::pair<std::string, std::string>>& facts, const float left, const float right,
+               const float top, const float lineHeight, const float labelGap)
+{
+    if(!NormalFont)
+        return;
+    const float alpha = uiTheme::getEntranceAlpha();
     // The values in a column right of the longest name
     float labelWidth = 0.f;
     for(const auto& fact : facts)
         labelWidth = std::max(labelWidth, static_cast<float>(NormalFont->getWidth(fact.first)));
-    const float valueLeft = left + labelWidth + uiSettingsPage::design::LABEL_GAP * geometry.getScale();
+    const float valueLeft = left + labelWidth + labelGap;
     const float room = std::max(0.f, right - valueLeft);
     unsigned line = 0;
     for(const auto& [name, value] : facts)
     {
-        const float middle = geometry.getFactTop(line) + geometry.getFactHeight() / 2.f + oy;
+        const float middle = top + (static_cast<float>(line) + 0.5f) * lineHeight;
         NormalFont->draw(toPoint(left, middle), name, FontStyle::LEFT | FontStyle::VCENTER,
                          tok::toArgb(tok::withAlpha(tok::TEXT_QUIET, alpha)));
         // A path too long for its line goes on in the next one after its folder
@@ -388,8 +393,8 @@ void Page::drawPreview(const Geometry& geometry) const
         ++line;
         if(isWrapped)
         {
-            uiTable::drawFineText(*NormalFont, toPoint(valueLeft, middle + geometry.getFactHeight()),
-                                  value.substr(slash + 1), FontStyle::LEFT | FontStyle::VCENTER, color, room);
+            uiTable::drawFineText(*NormalFont, toPoint(valueLeft, middle + lineHeight), value.substr(slash + 1),
+                                  FontStyle::LEFT | FontStyle::VCENTER, color, room);
             ++line;
         }
     }

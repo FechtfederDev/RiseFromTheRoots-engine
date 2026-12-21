@@ -1719,3 +1719,19 @@ msgstr ""
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Selection of maps: the maps as pictures instead of a table (0 table, 1 pictures)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "Saved games"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "Saved"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "Map file"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
+msgid "No map file of this name"
+msgstr ""
