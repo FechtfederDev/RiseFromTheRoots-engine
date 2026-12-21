@@ -53,6 +53,10 @@ constexpr float FIGURE_FADE_START = 16.f;
 constexpr float FIGURE_FADE_END = 56.f;
 /// Level 2: the sides of the reflection of figures and flags are soft over this many world pixels
 constexpr float FIGURE_SOFT = 1.5f;
+/// Thickness of trees: they are drawn upright without depth and the ray passes between their leaves, so they are as
+/// thin as figures (with THICKNESS a ray through a gap would take the next leaf above it and fill the water under the
+/// crown with stripes)
+constexpr float TREE_THICKNESS = 4.f;
 /// Terrain is reflected from this height above the water (world pixels) on, fully from TERRAIN_FULL (mountains)
 constexpr float TERRAIN_MIN = 4.f;
 constexpr float TERRAIN_FULL = 12.f;

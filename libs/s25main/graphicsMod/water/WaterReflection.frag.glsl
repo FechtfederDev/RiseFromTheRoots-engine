@@ -29,6 +29,9 @@ const float FIGURE_FADE_END = 56.0;
 // ... and the sides of their reflection are soft over this many world pixels
 const float FIGURE_SOFT = 1.5;
 const float FIGURE_ID = 32768.0;
+// Trees are drawn upright without depth, and between their leaves (the fronds of a palm) the ray passes through: as thin
+// as figures, else it takes the next leaf above a gap and fills the water under the crown with stripes
+const float TREE_THICKNESS = 4.0;
 // Level 2: objects whose foot stands more rows behind the water pixel fade (tall buildings far behind the shore)
 const float FAR_START = 3.0;
 const float FAR_END = 8.0;
@@ -128,7 +131,8 @@ bool hitSample(float l, vec4 c, float u, float hw, float hObj, float flatW, floa
             hc = c.r * HEIGHT - hObj;
         }
     }
-    return hc >= u && hc - u < (figure ? FIGURE_THICKNESS : THICKNESS);
+    float thickness = figure ? FIGURE_THICKNESS : (l == 8.0 ? TREE_THICKNESS : THICKNESS);
+    return hc >= u && hc - u < thickness;
 }
 bool hitAt(vec2 px, float u, float hw, float hObj, float flatW, float waterRow)
 {

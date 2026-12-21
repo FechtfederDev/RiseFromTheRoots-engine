@@ -11,6 +11,7 @@
 #include "graphicsMod/WaterFish.h"
 #include "graphicsMod/WaterReflection.h"
 #include "graphicsMod/WaterSurface.h"
+#include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -1515,6 +1516,29 @@ BOOST_AUTO_TEST_CASE(WaterReflectionThinFigures)
     BOOST_TEST(wr::FIGURE_FADE_START < wr::FIGURE_FADE_END);
     BOOST_TEST(wr::FIGURE_FADE_END < wr::U_MAX);
     BOOST_TEST(wr::FIGURE_SOFT > 0.f);
+}
+
+// Trees are thin like figures: the ray passes between the leaves of a crown without taking the next leaf above a gap
+// (no stripes under it), but no ray passes through a leaf; the shader marches with the values of the code
+BOOST_AUTO_TEST_CASE(WaterReflectionThinTrees)
+{
+    namespace wr = graphicsMod::waterReflection;
+    BOOST_TEST(wr::TREE_THICKNESS < wr::THICKNESS);
+    BOOST_TEST(wr::TREE_THICKNESS > wr::U_MAX / static_cast<float>(wr::STEPS));
+    const glslTest::Interface fs = glslTest::parse(graphicsMod::glsl::Source("water/WaterReflection.frag.glsl").text());
+    const std::map<std::string, float> shared = {{"STEPS", static_cast<float>(wr::STEPS)},
+                                                 {"U_MAX", wr::U_MAX},
+                                                 {"THICKNESS", wr::THICKNESS},
+                                                 {"FIGURE_THICKNESS", wr::FIGURE_THICKNESS},
+                                                 {"TREE_THICKNESS", wr::TREE_THICKNESS}};
+    for(const auto& constant : shared)
+    {
+        BOOST_TEST_CONTEXT(constant.first)
+        {
+            BOOST_TEST_REQUIRE(fs.constants.count(constant.first) == 1u);
+            BOOST_TEST(static_cast<float>(fs.constants.at(constant.first)) == constant.second);
+        }
+    }
 }
 
 // Figures go into the G-buffer only where their reflection can fall on water: the reach covers the march, the body
