@@ -105,7 +105,7 @@ protected:
 private:
     /// Entry under the point (units of the screen)
     std::optional<unsigned> getEntryAt(const Layout& layout, const Position& pos) const;
-    /// Puts the pointer on the middle of the first entry of a list (mouse only)
+    /// Puts the pointer on the middle of the first entry of a list (mouse only), close() puts it back
     void warpToFirstEntry();
     void drawEntry(const Choices& choices, const Layout& layout, unsigned index) const;
 
@@ -113,6 +113,10 @@ private:
     Choose choose_;
     Rect anchor_;
     std::optional<unsigned> hover_;
+    /// Entry the button went down on
+    std::optional<unsigned> pressed_;
+    /// Position of the pointer before it was put on the first entry
+    std::optional<Position> pointerBefore_;
 };
 
 } // namespace graphicsMod::uiLookPicker

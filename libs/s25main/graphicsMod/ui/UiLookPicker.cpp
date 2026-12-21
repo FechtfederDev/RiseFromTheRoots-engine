@@ -18,6 +18,7 @@
 #include "ogl/glFont.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace graphicsMod::uiLookPicker {
 
@@ -190,6 +191,7 @@ void Picker::open(const Rect& anchor, Source source, Choose choose)
     choose_ = std::move(choose);
     anchor_ = Rect::move(anchor, -getParent()->getDrawPos());
     hover_.reset();
+    pressed_.reset();
     Window& desktop = *getParent();
     resize(desktop.getSize());
     setVisible(true);
@@ -212,6 +214,8 @@ void Picker::warpToFirstEntry()
     const DrawPoint origin = getParent()->getDrawPos();
     const Position middle(static_cast<int>(std::lround((cell.left + cell.right) / 2.f)) + origin.x,
                           static_cast<int>(std::lround((cell.top + cell.bottom) / 2.f)) + origin.y);
+    if(!pointerBefore_)
+        pointerBefore_ = VIDEODRIVER.getMousePos();
     VIDEODRIVER.setMousePos(middle);
     hover_ = 0u;
 }
@@ -221,6 +225,11 @@ void Picker::close()
     if(!isVisible())
         return;
     setVisible(false);
+    pressed_.reset();
+    // The pointer goes back to where it was before the list took it to its first entry
+    if(pointerBefore_)
+        VIDEODRIVER.setMousePos(*pointerBefore_);
+    pointerBefore_.reset();
     getParent()->freeRegion(this);
     source_ = nullptr;
     choose_ = nullptr;
@@ -276,19 +285,25 @@ bool Picker::msgLeftDown(const MouseCoords& mc)
         close();
         return true;
     }
+    // An entry is chosen when the button is released on it again: the release of the click stays with the window
+    // and does not reach the controls below it
     const std::optional<unsigned> entry = getEntryAt(layout, mc.pos);
-    if(entry && isChoosable(choices, *entry))
-    {
-        const Choose choose = choose_;
-        close();
-        choose(*entry);
-    }
+    pressed_ = entry && isChoosable(choices, *entry) ? entry : std::nullopt;
     return true;
 }
 
-bool Picker::msgLeftUp(const MouseCoords& /*mc*/)
+bool Picker::msgLeftUp(const MouseCoords& mc)
 {
-    return isVisible();
+    if(!isVisible())
+        return false;
+    const std::optional<unsigned> pressed = std::exchange(pressed_, std::nullopt);
+    if(pressed && getEntryAt(getCurrentLayout(getChoices()), mc.pos) == pressed)
+    {
+        const Choose choose = choose_;
+        close();
+        choose(*pressed);
+    }
+    return true;
 }
 
 bool Picker::msgRightDown(const MouseCoords& /*mc*/)

@@ -85,9 +85,9 @@ struct LobbyPageFixture : uiHelper::Fixture
 };
 
 /// A host with the given number of players: the host in the first row, AIs in the others
-std::shared_ptr<GameLobby> makeLobby(const unsigned numPlayers)
+std::shared_ptr<GameLobby> makeLobby(const unsigned numPlayers, const bool isSavegame = false)
 {
-    auto lobby = std::make_shared<GameLobby>(false, true, numPlayers);
+    auto lobby = std::make_shared<GameLobby>(isSavegame, true, numPlayers);
     for(unsigned i = 0; i < numPlayers; ++i)
     {
         JoinPlayerInfo& player = lobby->getPlayer(i);
@@ -153,6 +153,20 @@ T* getRowControl(Window& desktop, const unsigned row)
             rows.push_back(group);
     }
     return row < rows.size() ? rows[row]->getCtrls<T>().front() : nullptr;
+}
+
+/// The button of the state of a player: the one in the rows with the name of the player
+ctrlTextButton* getStateButton(Window& desktop, const std::string& name)
+{
+    for(ctrlGroup* group : desktop.getCtrls<ctrlGroup>())
+    {
+        for(ctrlTextButton* button : group->getCtrls<ctrlTextButton>())
+        {
+            if(button->getText() == name)
+                return button;
+        }
+    }
+    return nullptr;
 }
 
 /// The lobby as an active desktop. It is not drawn: the tests have no pictures for the portraits of the rows.
@@ -427,13 +441,149 @@ BOOST_AUTO_TEST_CASE(AListOpensWithThePointerOnItsFirstEntryOtherChoicesLeaveIt)
     modPicker->open(anchor, texts(picker::Kind::Swatches), [](unsigned) {});
     BOOST_TEST((VIDEODRIVER.getMousePos() == Position(3, 4)));
     modPicker->close();
+    BOOST_TEST((VIDEODRIVER.getMousePos() == Position(3, 4)));
 
+    VIDEODRIVER.setMousePos(Position(30, 40));
     modPicker->open(anchor, texts(picker::Kind::List), [](unsigned) {});
     const picker::Layout layout = modPicker->getCurrentLayout(modPicker->getChoices());
     BOOST_TEST_REQUIRE(!layout.cells.empty());
     const Position middle = getCentre(layout.cells.front());
     BOOST_TEST((VIDEODRIVER.getMousePos() == middle));
+    // Opened again while open, the pointer still goes back to where it was before the first opening
+    modPicker->open(anchor, texts(picker::Kind::List), [](unsigned) {});
     modPicker->close();
+    BOOST_TEST((VIDEODRIVER.getMousePos() == Position(30, 40)));
+
+    // Whichever way the window is closed: by a choice, by escape, by a click beside it
+    for(const int way : {0, 1, 2})
+    {
+        VIDEODRIVER.setMousePos(Position(30, 40));
+        modPicker->open(anchor, texts(picker::Kind::List), [](unsigned) {});
+        BOOST_TEST((VIDEODRIVER.getMousePos() == middle));
+        if(way == 0)
+            click(*desktop, middle);
+        else if(way == 1)
+        {
+            KeyEvent escape{};
+            escape.kt = KeyType::Escape;
+            desktop->relayKeyboardMessage(&Window::msgKeyDown, escape);
+        } else
+            click(*desktop, Position(1, 1));
+        BOOST_TEST(!modPicker->isOpen());
+        BOOST_TEST((VIDEODRIVER.getMousePos() == Position(30, 40)));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(AChoiceIsMadeOnReleaseAndNothingReachesTheControlsBelow)
+{
+    set("ui_menu_tree", 1);
+    auto lobby = makeLobby(3);
+    auto desktop = showLobby(lobby);
+    auto* modPicker = desktop->getCtrls<picker::Picker>().front();
+    BOOST_TEST_REQUIRE(modPicker);
+    const Rect anchor(Position(200, 100), Extent(180, 22));
+    std::vector<unsigned> chosen;
+    const auto source = []() {
+        picker::Choices choices{picker::Kind::List, "Player", {}, {}, std::nullopt, {}};
+        for(const char* text : {"Computer 1 (easy)", "Computer 1 (medium)", "Closed"})
+            choices.entries.push_back(picker::Entry{text});
+        return choices;
+    };
+    modPicker->open(anchor, source, [&chosen](const unsigned index) { chosen.push_back(index); });
+    const picker::Layout layout = modPicker->getCurrentLayout(source());
+    BOOST_TEST_REQUIRE(layout.cells.size() == 3u);
+
+    // Pressing alone chooses nothing, releasing elsewhere neither
+    MouseCoords first(getCentre(layout.cells[0]));
+    MouseCoords last(getCentre(layout.cells[2]));
+    desktop->relayMouseMessage(&Window::msgLeftDown, first);
+    BOOST_TEST(chosen.empty());
+    BOOST_TEST(modPicker->isOpen());
+    desktop->relayMouseMessage(&Window::msgLeftUp, last);
+    BOOST_TEST(chosen.empty());
+    BOOST_TEST(modPicker->isOpen());
+
+    // Pressed and released on the same entry: chosen once, closed
+    click(*desktop, getCentre(layout.cells[2]));
+    BOOST_TEST((chosen == std::vector<unsigned>{2u}));
+    BOOST_TEST(!modPicker->isOpen());
+    // The release of a click that closed the window beside it is not a choice either
+    modPicker->open(anchor, source, [&chosen](const unsigned index) { chosen.push_back(index); });
+    desktop->relayMouseMessage(&Window::msgLeftUp, first);
+    BOOST_TEST(chosen.size() == 1u);
+    BOOST_TEST(modPicker->isOpen());
+}
+
+BOOST_AUTO_TEST_CASE(ClosingASlotLeavesItClosedAndNothingOpensAgain)
+{
+    set("ui_menu_tree", 1);
+    auto lobby = makeLobby(3);
+    auto desktop = showLobby(lobby);
+    auto* modPicker = desktop->getCtrls<picker::Picker>().front();
+    BOOST_TEST_REQUIRE(modPicker);
+    auto* stateButton = getStateButton(*desktop, lobby->getPlayer(1).name);
+    BOOST_TEST_REQUIRE(stateButton);
+
+    click(*stateButton);
+    BOOST_TEST_REQUIRE(modPicker->isOpen());
+    picker::Choices choices = modPicker->getChoices();
+    BOOST_TEST_REQUIRE(choices.entries.size() >= 2u);
+    BOOST_TEST(choices.entries.front().text == "Open");
+    BOOST_TEST(choices.entries.back().text == "Closed");
+    const picker::Layout layout = modPicker->getCurrentLayout(choices);
+    // The pointer stands on the first entry, the click on the last one chooses it alone
+    BOOST_TEST((VIDEODRIVER.getMousePos() == getCentre(layout.cells.front())));
+    click(*desktop, getCentre(layout.cells.back()));
+    BOOST_TEST(!modPicker->isOpen());
+    // The further events of the click do not open a list again
+    desktop->relayMouseMessage(&Window::msgLeftUp, MouseCoords(getCentre(layout.cells.back())));
+    BOOST_TEST(!modPicker->isOpen());
+
+    // The first entry (open) the same way
+    click(*stateButton);
+    BOOST_TEST_REQUIRE(modPicker->isOpen());
+    click(*desktop, getCentre(modPicker->getCurrentLayout(modPicker->getChoices()).cells.front()));
+    BOOST_TEST(!modPicker->isOpen());
+
+    // A race of the list is chosen in one click as well
+    bool raceChosen = false;
+    for(ctrlTextButton* button : desktop->getCtrls<ctrlGroup>().at(1)->getCtrls<ctrlTextButton>())
+    {
+        click(*button);
+        if(!modPicker->isOpen())
+            continue;
+        const picker::Choices races = modPicker->getChoices();
+        if(races.title != "Race")
+        {
+            modPicker->close();
+            continue;
+        }
+        const picker::Layout racesLayout = modPicker->getCurrentLayout(races);
+        click(*desktop, getCentre(racesLayout.cells.back()));
+        BOOST_TEST(!modPicker->isOpen());
+        raceChosen = true;
+        break;
+    }
+    BOOST_TEST(raceChosen);
+}
+
+BOOST_AUTO_TEST_CASE(SavedGamesOfferNoClosedSlotBecausetheServerWouldMakeItAComputerAgain)
+{
+    set("ui_menu_tree", 1);
+    for(const bool isSavegame : {false, true})
+    {
+        auto lobby = makeLobby(3, isSavegame);
+        auto desktop = showLobby(lobby);
+        auto* modPicker = desktop->getCtrls<picker::Picker>().front();
+        auto* stateButton = getStateButton(*desktop, lobby->getPlayer(1).name);
+        BOOST_TEST_REQUIRE(stateButton);
+        click(*stateButton);
+        BOOST_TEST_REQUIRE(modPicker->isOpen());
+        bool hasClosed = false;
+        for(const picker::Entry& entry : modPicker->getChoices().entries)
+            hasClosed |= entry.text == "Closed";
+        BOOST_TEST(hasClosed == !isSavegame);
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

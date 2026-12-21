@@ -148,7 +148,7 @@ std::string getOwnerName(const JoinPlayerInfo& player, const unsigned playerId)
 }
 
 /// States the host can give a slot, in the order of togglePlayerState
-std::vector<std::pair<PlayerState, AI::Info>> getPlayerStates(const bool isSinglePlayer)
+std::vector<std::pair<PlayerState, AI::Info>> getPlayerStates(const bool isSinglePlayer, const bool isSavegame)
 {
     std::vector<std::pair<PlayerState, AI::Info>> states;
     // Free slots of single player games get an AI anyway
@@ -157,7 +157,9 @@ std::vector<std::pair<PlayerState, AI::Info>> getPlayerStates(const bool isSingl
     for(const auto level : {AI::Level::Easy, AI::Level::Medium, AI::Level::Hard})
         states.emplace_back(PlayerState::AI, AI::Info(AI::Type::Default, level));
     states.emplace_back(PlayerState::AI, AI::Info(AI::Type::Dummy));
-    states.emplace_back(PlayerState::Locked, AI::Info());
+    // The server does not lock slots of saved games, it makes them a computer player again
+    if(!isSavegame)
+        states.emplace_back(PlayerState::Locked, AI::Info());
     return states;
 }
 } // namespace
@@ -1303,7 +1305,7 @@ void dskGameLobby::AddModPage()
     };
     for(const Nation nation : NATION_ORDER)
         controls.nationNames.push_back(_(NationNames[nation]));
-    for(const auto& [ps, aiInfo] : getPlayerStates(isSinglePlayer()))
+    for(const auto& [ps, aiInfo] : getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame()))
     {
         if(ps == PlayerState::AI)
             controls.nameSamples.push_back(JoinPlayerInfo::makeAIName(aiInfo, gameLobby_->getNumPlayers() - 1u));
@@ -1366,7 +1368,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
             source = [this, playerId]() {
                 const JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
                 picker::Choices choices{picker::Kind::List, _("Player"), {}, {}, std::nullopt, {}};
-                const auto states = getPlayerStates(isSinglePlayer());
+                const auto states = getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame());
                 for(unsigned i = 0; i < states.size(); ++i)
                 {
                     const auto& [ps, aiInfo] = states[i];
@@ -1381,7 +1383,7 @@ bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
                 return choices;
             };
             choose = [this, playerId](const unsigned index) {
-                const auto states = getPlayerStates(isSinglePlayer());
+                const auto states = getPlayerStates(isSinglePlayer(), gameLobby_->isSavegame());
                 if(gameLobby_->isHost() && index < states.size())
                     lobbyController->setPlayerState(playerId, states[index].first, states[index].second);
             };
