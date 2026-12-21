@@ -29,6 +29,11 @@ const float EDGE_NEAR_GROUND = 0.06;
 const float EDGE_FAR_GROUND = 0.18;
 // Rounding of the frame and of the cover to 8 bits
 const float EFFECT_TOLERANCE = 1.5 / 255.0;
+// The warm light of a burning ruin on the ground (light/Fire.ruin.frag.glsl, uGlow): its colour times its strength,
+// with 0.35 times the strength as cover. Under that light alone the effects are the cover times this colour; the
+// tolerance takes the rounding of the cover to 8 bits (divided by 0.35) and that of the frame.
+const vec3 RUIN_GLOW_PER_COVER = vec3(1.0, 0.5, 0.18) / 0.35;
+const float RUIN_GLOW_TOLERANCE = 3.0 / 255.0;
 float isGround(vec2 uv)
 {
     vec3 d = abs(texture2D(uFrame, uv).rgb - texture2D(uGround, uv).rgb);
@@ -74,12 +79,15 @@ float shadedGroundNear(vec2 uv)
     return shade;
 }
 // 1 if the frame is only effects with the given cover over the ground: then frame - (1 - cover) * ground is their
-// colour times their alpha, between 0 and the cover
+// colour times their alpha, between 0 and the cover, or only the light of a burning ruin (more than its cover: else
+// the shadow left out the lit ground, rings around a fire in the shadow of a building)
 float isGroundUnderEffects(vec3 frame, vec3 groundColor, float cover)
 {
     vec3 effects = frame - (1.0 - cover) * groundColor;
-    return step(-EFFECT_TOLERANCE, min(effects.r, min(effects.g, effects.b)))
-           * step(max(effects.r, max(effects.g, effects.b)), cover + EFFECT_TOLERANCE);
+    float over = step(-EFFECT_TOLERANCE, min(effects.r, min(effects.g, effects.b)))
+                 * step(max(effects.r, max(effects.g, effects.b)), cover + EFFECT_TOLERANCE);
+    vec3 glow = abs(effects - cover * RUIN_GLOW_PER_COVER);
+    return max(over, step(max(glow.r, max(glow.g, glow.b)), RUIN_GLOW_TOLERANCE));
 }
 void main()
 {
