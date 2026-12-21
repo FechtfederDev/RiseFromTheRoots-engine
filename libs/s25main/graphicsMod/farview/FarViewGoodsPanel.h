@@ -7,6 +7,7 @@
 #include "DrawPoint.h"
 #include "Point.h"
 #include "Rect.h"
+#include "graphicsMod/farview/FarViewChainDepth.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -37,13 +38,6 @@ struct Cell
     Rect rect;
     GoodType good;
 };
-/// A field of a control of the depth of the chain: the links before the producers (isUp) or after them
-struct DepthBox
-{
-    Rect rect;
-    bool isUp;
-    unsigned links;
-};
 /// A field of the buildings of the chain: a type of building with its number in the own land
 struct ChainCell
 {
@@ -53,12 +47,11 @@ struct ChainCell
 struct Layout
 {
     Rect frame;
+    /// At the top the settings of the map: their heading over the control of the depth of the chain
+    Rect settingsHeading;
+    chainDepth::Layout depth;
     std::vector<Heading> headings;
     std::vector<Cell> cells;
-    /// The two controls of the depth of the chain under it side by side (links before and after the producers), each
-    /// with its name at the left and a field for each depth
-    Rect upLine, downLine;
-    std::vector<DepthBox> depthBoxes;
     /// The button under the goods that opens and closes the window of the transport and the distribution beside it
     /// (FarViewSidePanel)
     Rect sidePanelButton;
@@ -76,7 +69,7 @@ struct Hit
     bool isInside = false;
     std::optional<GoodType> good;
     std::optional<goods::Category> category;
-    std::optional<DepthBox> depth;
+    std::optional<chainDepth::Stop> depth;
     bool isSidePanelButton = false;
 };
 Hit getHit(const Layout& layout, const Position& pos);

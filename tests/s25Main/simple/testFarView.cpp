@@ -7,6 +7,7 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewChainDepth.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
@@ -37,6 +38,7 @@ namespace reg = graphicsMod::reg;
 namespace farView = graphicsMod::farView;
 namespace blueprint = graphicsMod::farView::blueprint;
 namespace goods = graphicsMod::farView::goods;
+namespace chainDepth = graphicsMod::farView::chainDepth;
 namespace goodsPanel = graphicsMod::farView::goodsPanel;
 namespace economyPanel = graphicsMod::farView::economyPanel;
 namespace transportOrder = graphicsMod::farView::transportOrder;
@@ -492,30 +494,67 @@ BOOST_AUTO_TEST_CASE(OnlyMilitaryBuildingsThatTakeCoinsConsumeThem)
 
 BOOST_AUTO_TEST_CASE(TheDepthOfTheChainIsSetInTheWindowOfTheGoods)
 {
+    // The stops from the left: before the producers -2, -1, 0, the building, after them 0, 1, 2
+    const std::vector<int> numbers = {-2, -1, 0, 0, 1, 2};
     for(const Extent screen : {Extent(1280, 800), Extent(1024, 600), Extent(1828, 1028)})
     {
         const goodsPanel::Layout layout = goodsPanel::getLayout(screen);
-        BOOST_TEST(layout.depthBoxes.size() == 2 * (goods::MAX_DEPTH + 1));
+        BOOST_TEST_REQUIRE(layout.depth.stops.size() == 2 * (goods::MAX_DEPTH + 1));
         BOOST_TEST(layout.chainCells.empty() == (screen.y < 800));
         BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
-        for(const goodsPanel::DepthBox& box : layout.depthBoxes)
+        // The settings of the map stand at the top, over the goods
+        BOOST_TEST(layout.settingsHeading.top < layout.depth.building.top);
+        BOOST_TEST(layout.depth.building.bottom <= layout.headings.front().rect.top);
+        for(size_t i = 0; i < layout.depth.stops.size(); i++)
         {
-            const Position centre = box.rect.getOrigin() + Position(box.rect.getSize() / 2u);
+            const chainDepth::Stop& stop = layout.depth.stops[i];
+            BOOST_TEST(chainDepth::getNumber(stop) == numbers[i]);
+            BOOST_TEST(stop.isUp == (i <= goods::MAX_DEPTH));
+            // The building stands between the two sides
+            if(stop.isUp)
+                BOOST_TEST(stop.rect.right <= layout.depth.building.left);
+            else
+                BOOST_TEST(stop.rect.left >= layout.depth.building.right);
+            BOOST_TEST(stop.rect.left >= layout.frame.left);
+            BOOST_TEST(stop.rect.right <= layout.frame.right);
+            const Position centre = stop.rect.getOrigin() + Position(stop.rect.getSize() / 2u);
             const goodsPanel::Hit hit = goodsPanel::getHit(layout, centre);
             BOOST_TEST_REQUIRE(hit.depth.has_value());
-            BOOST_TEST(hit.depth->isUp == box.isUp);
-            BOOST_TEST(hit.depth->links == box.links);
+            BOOST_TEST(hit.depth->isUp == stop.isUp);
+            BOOST_TEST(hit.depth->links == stop.links);
         }
         for(const goodsPanel::ChainCell& cell : layout.chainCells)
             BOOST_TEST(cell.rect.bottom <= layout.frame.bottom);
     }
+    // At first a link before the producers (-1) and one after them (1) are chosen
     BOOST_TEST(reg::entry(reg::Key::far_view_goods_up).defaultValue == 1);
     BOOST_TEST(reg::entry(reg::Key::far_view_goods_down).defaultValue == 1);
-    reg::set(reg::Key::far_view_goods_up, 2);
-    reg::set(reg::Key::far_view_goods_down, 0);
+    const chainDepth::Layout depth = goodsPanel::getLayout(Extent(1280, 800)).depth;
+    std::vector<int> chosen;
+    for(const chainDepth::Stop& stop : depth.stops)
+    {
+        if(chainDepth::isChosen(stop, goods::getParams().depth))
+            chosen.push_back(chainDepth::getNumber(stop));
+    }
+    BOOST_TEST((chosen == std::vector<int>{-1, 1}));
+    // A click on a stop chooses its depth on its side only
+    chainDepth::choose(depth.stops.front());
+    chainDepth::choose(depth.stops[goods::MAX_DEPTH + 1]);
     BOOST_TEST((goods::getParams().depth == goods::Depth{2, 0}));
     reg::set(reg::Key::far_view_goods_up, 1);
     reg::set(reg::Key::far_view_goods_down, 1);
+}
+
+BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsAProducerOfTheGoods)
+{
+    const std::vector<goods::ChainPlace> bread = goods::getChainTypes({GoodType::Bread}, goods::Depth{1, 1});
+    BOOST_TEST((chainDepth::getBaseBuilding(bread) == BuildingType::Bakery));
+    BOOST_TEST((chainDepth::getBaseBuilding({}) == BuildingType::Storehouse));
+    // Its engraving leaves the free and the dark parts of the picture out and takes its bright parts in full
+    BOOST_TEST(chainDepth::getEngravingAlpha(0) == 0u);
+    BOOST_TEST(chainDepth::getEngravingAlpha(100) == 0u);
+    BOOST_TEST(chainDepth::getEngravingAlpha(255) == 255u);
+    BOOST_TEST(chainDepth::getEngravingAlpha(150) < chainDepth::getEngravingAlpha(170));
 }
 
 BOOST_AUTO_TEST_CASE(EachGameStartsWithoutAView)
@@ -613,6 +652,11 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheGoodsHoldsAllGoodsByTheirCategoriesOnTheScree
             const Position centre = heading.rect.getOrigin() + Position(heading.rect.getSize() / 2u);
             BOOST_TEST((goodsPanel::getHit(layout, centre).category == heading.category));
         }
+        // The weapons and the other goods, each of at most half a row, share one row
+        const goodsPanel::Heading& weapons = layout.headings[static_cast<unsigned>(goods::Category::Weapons)];
+        const goodsPanel::Heading& other = layout.headings[static_cast<unsigned>(goods::Category::Other)];
+        BOOST_TEST(weapons.rect.top == other.rect.top);
+        BOOST_TEST(weapons.rect.right <= other.rect.left);
         const goodsPanel::Hit outside = goodsPanel::getHit(layout, Position(layout.frame.left - 1, layout.frame.top));
         BOOST_TEST(!outside.isInside);
         BOOST_TEST(!outside.good);

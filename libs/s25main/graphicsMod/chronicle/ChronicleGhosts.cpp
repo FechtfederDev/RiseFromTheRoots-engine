@@ -37,29 +37,30 @@ namespace {
         return map;
     }
 
-    unsigned getTexture(const Picture& picture)
-    {
-        gl::Texture& texture = textures()[&picture];
-        if(texture.get() != 0)
-            return texture.get();
-        std::vector<uint8_t> rgba(picture.alpha.size() * 4u, 0xff);
-        for(size_t i = 0; i < picture.alpha.size(); ++i)
-            rgba[(i * 4u) + 3u] = picture.alpha[i];
-        texture.create();
-        GLint prev = 0;
-        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
-        glBindTexture(GL_TEXTURE_2D, texture.get());
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(picture.width),
-                     static_cast<GLsizei>(picture.height), 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
-        return texture.get();
-    }
 } // namespace
+
+unsigned getTexture(const Picture& picture)
+{
+    gl::Texture& texture = textures()[&picture];
+    if(texture.get() != 0)
+        return texture.get();
+    std::vector<uint8_t> rgba(picture.alpha.size() * 4u, 0xff);
+    for(size_t i = 0; i < picture.alpha.size(); ++i)
+        rgba[(i * 4u) + 3u] = picture.alpha[i];
+    texture.create();
+    GLint prev = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+    glBindTexture(GL_TEXTURE_2D, texture.get());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(picture.width), static_cast<GLsizei>(picture.height),
+                 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+    return texture.get();
+}
 
 bool isOn()
 {

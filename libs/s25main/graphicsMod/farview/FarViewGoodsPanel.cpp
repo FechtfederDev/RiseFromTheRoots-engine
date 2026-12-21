@@ -9,8 +9,6 @@
 #include "Loader.h"
 #include "buildings/nobMilitary.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/GraphicsModSwitches.h"
-#include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
@@ -36,6 +34,7 @@ namespace {
     /// Fields of goods side by side: six keep the window narrow beside the map of a screen of 1280 pixels and the
     /// longest category (the tools) in two rows
     constexpr int COLUMNS = 6;
+    constexpr size_t HALF_ROW = COLUMNS / 2;
     /// A field: the picture of the good (as large as a button of the window of the stock) over its amount
     constexpr Extent CELL_SIZE(38, 46);
     constexpr int PICTURE_SIZE = 26;
@@ -45,13 +44,12 @@ namespace {
     /// Free space inside the frame
     constexpr int PAD = 10;
     constexpr float HEADING_TEXT_SIZE = 14.f;
+    /// Free space between the headings of two categories that share a row
+    constexpr int PAIR_GAP = 6;
     constexpr float FRAME_RADIUS = 4.f;
-    /// Space between the last goods and the controls of the depth, and above the buildings of the chain
+    /// Space between the settings of the map and the goods, the goods and the button under them, and above the
+    /// buildings of the chain
     constexpr int SECTION_GAP = 4;
-    /// A field of a control of the depth: wide enough for its number
-    constexpr int DEPTH_BOX_WIDTH = 16;
-    /// Free space between the fields of the first control and the name of the second
-    constexpr int DEPTH_HALF_GAP = 6;
     /// Height of a row of the buildings of the chain, two fields side by side
     constexpr int CHAIN_ROW_HEIGHT = 17;
     constexpr int CHAIN_COLUMNS = 2;
@@ -116,27 +114,6 @@ namespace {
             isComputed = true;
         }
         return types;
-    }
-
-    void drawDepthLine(const Rect& line, const std::string& name)
-    {
-        const DrawPoint pos(line.left, getCentre(line).y);
-        drawText(uiFont::Face::Text, AMOUNT_TEXT_SIZE, pos, name, FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
-    }
-
-    void drawDepthBox(const DepthBox& box)
-    {
-        const goods::Depth depth = goods::getParams().depth;
-        const bool isChosen = (box.isUp ? depth.up : depth.down) == box.links;
-        const uiPainter::RectF r = toRect(box.rect).grown(-1.f);
-        if(isChosen)
-        {
-            uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
-            uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
-        } else
-            uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::LINE);
-        drawText(uiFont::Face::Text, AMOUNT_TEXT_SIZE, getCentre(box.rect), std::to_string(box.links),
-                 FontStyle::CENTER | FontStyle::VCENTER, isChosen ? tok::TEXT_SELECTED : tok::TEXT);
     }
 
     /// The button of the window beside it: a chevron points to where that window opens, back while it is open
@@ -234,45 +211,51 @@ Layout getLayout(const Extent& screenSize)
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
+    const int innerWidth = width - 2 * PAD;
     // (laid out from the origin, then moved to its place)
     int y = PAD;
+    layout.settingsHeading = Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT));
+    y += HEADING_HEIGHT + SECTION_GAP;
+    Rect depthArea(Position(PAD, y), Extent(innerWidth, chainDepth::HEIGHT));
+    y += chainDepth::HEIGHT + SECTION_GAP;
     for(unsigned i = 0; i < goods::NUM_CATEGORIES; ++i)
     {
         const auto category = static_cast<goods::Category>(i);
-        layout.headings.push_back(Heading{Rect(Position(PAD, y), Extent(width - 2 * PAD, HEADING_HEIGHT)), category});
-        y += HEADING_HEIGHT;
-        int column = 0;
-        for(const GoodType good : goods::getGoodsOf(category))
+        const std::vector<GoodType> goodsOf = goods::getGoodsOf(category);
+        // (a category of at most half a row shares its row with the next one of at most half a row, so the window
+        // keeps room on low screens)
+        const bool isPaired = i + 1 < goods::NUM_CATEGORIES && goodsOf.size() <= HALF_ROW
+                              && goods::getGoodsOf(static_cast<goods::Category>(i + 1)).size() <= HALF_ROW;
+        const unsigned numShared = isPaired ? 2 : 1;
+        for(unsigned part = 0; part < numShared; ++part)
         {
-            if(column == COLUMNS)
+            const auto partCategory = static_cast<goods::Category>(i + part);
+            const int left = PAD + static_cast<int>(part) * (innerWidth / 2);
+            const int headingWidth = isPaired ? innerWidth / 2 - PAIR_GAP : innerWidth;
+            layout.headings.push_back(
+              Heading{Rect(Position(left, y), Extent(headingWidth, HEADING_HEIGHT)), partCategory});
+            int column = 0;
+            int row = 0;
+            for(const GoodType good : goods::getGoodsOf(partCategory))
             {
-                column = 0;
-                y += static_cast<int>(CELL_SIZE.y);
+                if(column == COLUMNS)
+                {
+                    column = 0;
+                    ++row;
+                }
+                layout.cells.push_back(Cell{Rect(Position(left + column * static_cast<int>(CELL_SIZE.x),
+                                                          y + HEADING_HEIGHT + row * static_cast<int>(CELL_SIZE.y)),
+                                                 CELL_SIZE),
+                                            good});
+                ++column;
             }
-            layout.cells.push_back(
-              Cell{Rect(Position(PAD + column * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE), good});
-            ++column;
         }
-        y += static_cast<int>(CELL_SIZE.y);
+        const auto columns = static_cast<size_t>(COLUMNS);
+        const auto numRows = static_cast<int>((goodsOf.size() + columns - 1) / columns);
+        y += HEADING_HEIGHT + std::max(numRows, 1) * static_cast<int>(CELL_SIZE.y);
+        i += numShared - 1;
     }
-    const int innerWidth = width - 2 * PAD;
     y += SECTION_GAP;
-    // (both controls in one row, each in its half: the name at the left, the fields at the right)
-    const int halfWidth = innerWidth / 2;
-    for(const bool isUp : {true, false})
-    {
-        const int halfLeft = PAD + (isUp ? 0 : halfWidth);
-        Rect& line = isUp ? layout.upLine : layout.downLine;
-        line = Rect(Position(halfLeft, y), Extent(halfWidth, HEADING_HEIGHT));
-        for(unsigned links = 0; links <= goods::MAX_DEPTH; ++links)
-        {
-            const int boxLeft = halfLeft + halfWidth - static_cast<int>(goods::MAX_DEPTH + 1 - links) * DEPTH_BOX_WIDTH
-                                - (isUp ? DEPTH_HALF_GAP : 0);
-            layout.depthBoxes.push_back(
-              DepthBox{Rect(Position(boxLeft, y + 1), Extent(DEPTH_BOX_WIDTH, HEADING_HEIGHT - 2)), isUp, links});
-        }
-    }
-    y += HEADING_HEIGHT + SECTION_GAP;
     layout.sidePanelButton = Rect(Position(PAD, y), Extent(innerWidth, BUTTON_HEIGHT));
     y += BUTTON_HEIGHT;
     // (as many rows of the buildings of the chain as the screen has room for below the rest, none on a low screen)
@@ -300,12 +283,12 @@ Layout getLayout(const Extent& screenSize)
         heading.rect.move(offset);
     for(Cell& cell : layout.cells)
         cell.rect.move(offset);
-    for(DepthBox& box : layout.depthBoxes)
-        box.rect.move(offset);
     for(ChainCell& cell : layout.chainCells)
         cell.rect.move(offset);
-    for(Rect* rect : {&layout.upLine, &layout.downLine, &layout.sidePanelButton, &layout.chainHeading})
+    for(Rect* rect : {&layout.settingsHeading, &layout.sidePanelButton, &layout.chainHeading})
         rect->move(offset);
+    depthArea.move(offset);
+    layout.depth = chainDepth::getLayout(depthArea);
     return layout;
 }
 
@@ -323,11 +306,8 @@ Hit getHit(const Layout& layout, const Position& pos)
         if(isPointInRect(pos, cell.rect))
             return Hit{true, cell.good, std::nullopt, std::nullopt};
     }
-    for(const DepthBox& box : layout.depthBoxes)
-    {
-        if(isPointInRect(pos, box.rect))
-            return Hit{true, std::nullopt, std::nullopt, box};
-    }
+    if(const std::optional<chainDepth::Stop> stop = chainDepth::getStopAt(layout.depth, pos))
+        return Hit{true, std::nullopt, std::nullopt, stop};
     if(isPointInRect(pos, layout.sidePanelButton))
         return Hit{true, std::nullopt, std::nullopt, std::nullopt, true};
     return Hit{true, std::nullopt, std::nullopt, std::nullopt};
@@ -361,16 +341,15 @@ void draw(const GamePlayer& player)
         return;
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
     drawFrame(layout.frame);
+    drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
+    chainDepth::draw(layout.depth, player.nation, chainDepth::getBaseBuilding(getChainTypes()));
     for(const Heading& heading : layout.headings)
         drawHeading(heading);
     for(const Cell& cell : layout.cells)
         drawCell(cell, player);
-    drawDepthLine(layout.upLine, _("Before"));
-    drawDepthLine(layout.downLine, _("After"));
-    for(const DepthBox& box : layout.depthBoxes)
-        drawDepthBox(box);
     drawSidePanelButton(layout.sidePanelButton);
     drawChain(layout, player);
+    chainDepth::drawTooltip(layout.depth);
 }
 
 bool onClick(const Position& pos)
@@ -384,10 +363,8 @@ bool onClick(const Position& pos)
     else if(hit.category)
         goods::toggleCategory(*hit.category);
     else if(hit.depth)
-    {
-        const reg::Key key = hit.depth->isUp ? reg::Key::far_view_goods_up : reg::Key::far_view_goods_down;
-        switches::setByKey(reg::entry(key).key, static_cast<int>(hit.depth->links));
-    } else if(hit.isSidePanelButton)
+        chainDepth::choose(*hit.depth);
+    else if(hit.isSidePanelButton)
         sidePanel::setOpen(!sidePanel::isOpen());
     return hit.isInside;
 }

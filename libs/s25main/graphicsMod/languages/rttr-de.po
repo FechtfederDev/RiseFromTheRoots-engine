@@ -2488,14 +2488,6 @@ msgid "Category (window of the goods)"
 msgstr "Kategorie (Warenfenster)"
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Before"
-msgstr "Davor"
-
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "After"
-msgstr "Danach"
-
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Buildings of the chain"
 msgstr "Gebäude der Kette"
 
@@ -2698,3 +2690,15 @@ msgstr "Verteilung"
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Transport and distribution"
 msgstr "Transport und Verteilung"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Map settings"
+msgstr "Karteneinstellungen"
+
+#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
+msgid "Links of the chain shown before the producers"
+msgstr "Glieder der Kette vor den Erzeugern"
+
+#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
+msgid "Links of the chain shown after the producers"
+msgstr "Glieder der Kette nach den Erzeugern"

@@ -31,6 +31,8 @@ bool isOn();
 
 /// The shape of a picture of the original graphics
 Picture makePicture(const libsiedler2::ArchivItem_BitmapBase& bitmap);
+/// The texture of a shape, white with its opacity, made on first use and kept while the picture lives
+unsigned getTexture(const Picture& picture);
 
 /// Draw the shapes of the buildings standing at the game frame; pictureOf gives the picture of a building type, null
 /// for none
