@@ -192,7 +192,7 @@ BOOST_AUTO_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows)
 BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysWithoutCastShadows)
 {
     namespace reg = graphicsMod::reg;
-    BOOST_TEST(reg::entry(reg::Key::cast_shadow_rock_length).defaultValue == 100);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_rock_length).defaultValue == 200);
     const int before = reg::value(reg::Key::cast_shadow_rock_length);
     reg::set(reg::Key::cast_shadow_rock_length, 250);
     BOOST_TEST(cs::getRockLength() == 2.5f);
@@ -237,9 +237,16 @@ BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
                                               reg::Key::cast_shadow_building_soft};
     std::array<int, keys.size()> before{};
     std::transform(keys.begin(), keys.end(), before.begin(), [](reg::Key key) { return reg::value(key); });
-    // By default as other objects
+    // By default longer, a little darker and softer than other objects
     for(const reg::Key key : keys)
         reg::set(key, reg::entry(key).defaultValue);
+    BOOST_TEST(cs::getBuildingLength() == 1.5f);
+    BOOST_TEST(cs::getBuildingStrength() == 1.1f);
+    BOOST_TEST(cs::getBuildingBlurRadius() == 16.f);
+    // At 100 % and without a radius of their own as other objects
+    reg::set(reg::Key::cast_shadow_building_length, 100);
+    reg::set(reg::Key::cast_shadow_building_strength, 100);
+    reg::set(reg::Key::cast_shadow_building_soft, 0);
     BOOST_TEST(cs::getBuildingLength() == 1.f);
     BOOST_TEST(cs::getBuildingStrength() == 1.f);
     BOOST_TEST(cs::getBuildingBlurRadius() == 0.f);
