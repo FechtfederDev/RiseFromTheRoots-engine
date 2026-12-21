@@ -6,10 +6,12 @@
 #include "CaptureMask.h"
 #include "GamePlayer.h"
 #include "GlobalVars.h"
+#include "RttrForeachPt.h"
 #include "WindowManager.h"
 #include "desktops/dskGameInterface.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "network/GameClient.h"
+#include "nodeObjs/noFighting.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "gameData/GuiConsts.h"
@@ -477,6 +479,26 @@ namespace {
                       {"hq", hq.isValid() ? json::value(toArray(hq.x, hq.y)) : json::value(nullptr)}});
                 }
                 res["players"] = std::move(players);
+                // Running fights: position and the two players involved (to find combat scenes)
+                json::array fights;
+                RTTR_FOREACH_PT(MapPoint, world.getSize())
+                {
+                    for(const noBase& figure : world.getFigures(pt))
+                    {
+                        if(figure.getGOT() != GO_Type::Fighting)
+                            continue;
+                        const auto& fight = static_cast<const noFighting&>(figure);
+                        json::array fighters;
+                        for(unsigned i = 0; i < world.getNumPlayers(); i++)
+                        {
+                            if(fight.isSoldierOfPlayer(i))
+                                fighters.push_back(i);
+                        }
+                        fights.push_back(json::object{
+                          {"pt", toArray(pt.x, pt.y)}, {"players", fighters}, {"active", fight.isActive()}});
+                    }
+                }
+                res["fights"] = std::move(fights);
             }
         } else if(cmd == "pause")
         {
