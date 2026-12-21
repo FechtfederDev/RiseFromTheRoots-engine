@@ -66,3 +66,6 @@ GM_SWITCH(map_look_traffic, Main, false, true, 0, 3, 0x0F, 2, 2, Stages, Prototy
 GM_SWITCH(map_look_style, Main, false, true, 0, 2, 0x06, 2, 2, Stages, Prototype, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Map look style"), "map_look",
           gettext_noop("Style of the map look (1 sepia plan drawn in ink, 2 only the glow; 0 as 2)"))
+GM_SWITCH(map_look_border_smooth, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Map look smooth borders"), "map_look",
+          gettext_noop("Band of the borders in the map look (0 with corners, 1 smooth corners)"))
