@@ -1537,7 +1537,7 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uMud", "uMudLife", "uMudNoise", "uMudNoiseOn", "uMudShore", "uMudSize", "uToxic"},
   {"uRiverTexture", "uRiverTextureSize"},
   {"uWake", "uWakePts"},
-  {"uFloeLook", "uFloeMean", "uFloeTexture", "uFloeTint", "uFloeUv"},
+  {"uFloeLook", "uFloeMean", "uFloePack", "uFloeTexture", "uFloeTint", "uFloeUv"},
   {"uCoastSnow", "uSnowShore"},
 }};
 /// vec4 per kind of shore in uCoast and in uCoastSwamp, uCoastSnow (the profile of the coast)
@@ -1684,6 +1684,90 @@ BOOST_AUTO_TEST_CASE(IceFloesNeverTouch)
     const double halfGapPx = (1.0 - std::sqrt(2.0) * c("FLOE_JITTER")) / 2.0 * cellPx;
     BOOST_TEST(maxEdgePx + 1.25 * c("FLOE_SIDE_PX") + swayPx < halfGapPx);
     BOOST_TEST(c("FLOE_CELLS") <= 1.0);
+}
+
+BOOST_AUTO_TEST_CASE(DriftIceFloesStayInsideTheirSearch)
+{
+    using namespace graphicsMod::waterSurface;
+    // Drift ice: a floe reaches at most FLOE_DRIFT_REACH radii from its center (corners cut at FLOE_DRIFT_CLIP radii,
+    // stretched by the square root of 1 + FLOE_DRIFT_STRETCH, the ragged border) and the center stays in the middle
+    // FLOE_DRIFT_JITTER of its cell, so the search of the 3 x 3 cells around a place finds every floe over it, large
+    // and small (the last cell across the map is wider, its floe has only more room). The small floes stay below the
+    // smallest setting of the largest; the covers are shares of the water
+    const glslTest::Interface fs = glslTest::parse(getFragmentShader(PART_FLOES));
+    const auto c = [&fs](const char* name) { return fs.constants.at(name); };
+    BOOST_TEST(c("FLOE_DRIFT_JITTER") < 1.0);
+    const double reach = c("FLOE_DRIFT_REACH");
+    BOOST_TEST(reach >= c("FLOE_DRIFT_CLIP") * std::sqrt(1.0 + c("FLOE_DRIFT_STRETCH")) + c("FLOE_DRIFT_RAGGED") / 2.0);
+    BOOST_TEST(c("FLOE_DRIFT_EDGE_NEAR") + c("FLOE_DRIFT_EDGE_RANGE") <= c("FLOE_DRIFT_CLIP"));
+    // (no place nearer to a cell two away than this many cells)
+    const double halfFree = (1.0 - c("FLOE_DRIFT_JITTER")) / 2.0 + 1.0;
+    const double largeRadius = c("FLOE_DRIFT_LARGE_RADIUS") + c("FLOE_DRIFT_LARGE_RANGE");
+    // (a margin of 0.15 cells for the flank, the tilt and the sway: the cells of the largest floes are at least
+    // 30 / (2 * largeRadius) world pixels)
+    BOOST_TEST(largeRadius * reach + 0.15 < halfFree);
+    BOOST_TEST(1.25 * c("FLOE_DRIFT_FLANK_MAX_PX") + c("FLOE_DRIFT_LARGE_SWAY") * c("FLOE_SWAY_ALONG_PX")
+               < 0.15 * 30.0 / (2.0 * largeRadius));
+    const double smallPx = c("FLOE_DRIFT_SMALL_PX");
+    const double smallRadius = c("FLOE_DRIFT_SMALL_RADIUS") + c("FLOE_DRIFT_SMALL_RANGE");
+    BOOST_TEST(smallRadius * reach * smallPx + 1.25 * c("FLOE_SIDE_PX") + c("FLOE_SWAY_ALONG_PX") < halfFree * smallPx);
+    BOOST_TEST(2.0 * smallRadius * smallPx < 30.0);
+    for(const char* cover : {"FLOE_DRIFT_SMALL_COVER", "FLOE_DRIFT_LARGE_COVER", "FLOE_DRIFT_LARGE_SHARE"})
+    {
+        BOOST_TEST(c(cover) > 0.0, cover);
+        BOOST_TEST(c(cover) < 1.0, cover);
+    }
+    BOOST_TEST(c("FLOE_DRIFT_EDGE") < c("FLOE_DRIFT_FULL"));
+    BOOST_TEST(c("FLOE_DRIFT_GAP_PX") > 0.0);
+}
+
+BOOST_AUTO_TEST_CASE(DriftIceEndsShortOfTheLandAndOfTheFringe)
+{
+    using namespace graphicsMod::waterSurface;
+    // Drift ice: close to the land a floe is pulled in by up to its reach, none comes closer than FLOE_DRIFT_COAST_PX
+    // to it; towards the fringe of the field the floes are gone before the share of floes ends (the smooth share at
+    // FLOE_SHARE_MIN), so none is cut there
+    const glslTest::Interface fs = glslTest::parse(getFragmentShader(PART_FLOES));
+    const auto c = [&fs](const char* name) { return fs.constants.at(name); };
+    BOOST_TEST(c("FLOE_DRIFT_COAST_PX") > 0.0);
+    BOOST_TEST(c("FLOE_DRIFT_COAST_SLOPE") > 0.0);
+    const double end = c("FLOE_DRIFT_FRINGE_END");
+    BOOST_TEST(end < c("FLOE_DRIFT_FRINGE"));
+    BOOST_TEST(end * end * (3.0 - 2.0 * end) > c("FLOE_SHARE_MIN"));
+}
+
+BOOST_AUTO_TEST_CASE(FloePackFromItsSettings)
+{
+    // Drift ice is off without its switch (the default); on, the share from which large floes form and the cover
+    // (percent of the settings as a share), the size of the largest floes in world pixels. The program takes them in
+    // one uniform
+    namespace ws = graphicsMod::waterSurface;
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    BOOST_TEST(reg::entry(K::water_floes_pack).defaultValue == 0);
+    const std::array<K, 4> keys = {
+      {K::water_floes_pack, K::water_floes_pack_from, K::water_floes_pack_px, K::water_floes_pack_cover}};
+    std::array<int, 4> prev{};
+    for(unsigned i = 0; i < keys.size(); i++)
+        prev[i] = reg::value(keys[i]);
+    reg::set(K::water_floes_pack, 0);
+    BOOST_TEST(!ws::getFloePack().on);
+    BOOST_TEST(ws::getFloePack().from == 0.f);
+    BOOST_TEST(ws::getFloePack().largestPx == 0.f);
+    BOOST_TEST(ws::getFloePack().cover == 0.f);
+    reg::set(K::water_floes_pack, 1);
+    reg::set(K::water_floes_pack_from, 70);
+    reg::set(K::water_floes_pack_px, 80);
+    reg::set(K::water_floes_pack_cover, 35);
+    BOOST_TEST(ws::getFloePack().on);
+    BOOST_TEST(ws::getFloePack().from == 0.7f);
+    BOOST_TEST(ws::getFloePack().largestPx == 80.f);
+    BOOST_TEST(ws::getFloePack().cover == 0.35f);
+    for(unsigned i = 0; i < keys.size(); i++)
+        reg::set(keys[i], prev[i]);
+    const glslTest::Interface fs = glslTest::parse(ws::getFragmentShader(ws::PART_FLOES));
+    BOOST_TEST_REQUIRE(fs.uniforms.count("uFloePack") == 1u);
+    BOOST_TEST((fs.uniforms.at("uFloePack") == glslTest::Variable{"vec4", 0}));
 }
 
 BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)

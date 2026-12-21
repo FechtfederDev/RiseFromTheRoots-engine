@@ -70,6 +70,20 @@ unsigned getSwamp();
 /// floes of the texture; they keep their place and only sway a little. Only with the coast (terrain_blend 2), the
 /// caller decides (TerrainHook).
 unsigned getFloes();
+/// Drift ice (setting "water_floes_pack", a prototype, only with water_floes): loose floes of many sizes scattered over
+/// the fields of ice floes with open water between them, few and small ones at the edge of a field, larger ones
+/// reaching over the nodes deep in large fields, and calm water there. from: share of floes around (the share of the
+/// corners, "water_floes_pack_from" in percent) from which large floes form; largestPx: size of the largest floes in
+/// world pixels ("water_floes_pack_px"); cover: share of the water covered where the field is full
+/// ("water_floes_pack_cover" in percent). Off: on = false, the rest 0
+struct FloePack
+{
+    bool on;
+    float from;
+    float largestPx;
+    float cover;
+};
+FloePack getFloePack();
 /// The ice the floes are made of: the HD ground of the ice terrain (texture 0: none, the floes take the mean color)
 struct FloeIce
 {

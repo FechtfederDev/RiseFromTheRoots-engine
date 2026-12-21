@@ -74,8 +74,8 @@ namespace {
         GLint texture = -1, dark = -1, depth = -1, flowPhase = -1, mud = -1, waveHeight = -1, foam = -1, floes = -1;
         GLint edge = -1, coast = -1, iceEdge = -1, iceBreaks = -1;
         GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
-        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, floeTexture = -1, floeUv = -1, floeTint = -1,
-              floeMean = -1, snowShore = -1, coastSnow = -1;
+        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, floePack = -1, floeTexture = -1, floeUv = -1,
+              floeTint = -1, floeMean = -1, snowShore = -1, coastSnow = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
         GLint surf = -1, seaColor = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1,
               swashEdge = -1, surfLace = -1, pondCalm = -1;
@@ -169,6 +169,7 @@ namespace {
             p.foam = glGetUniformLocation(program, "uFoam");
             p.floes = glGetUniformLocation(program, "uFloes");
             p.floeLook = glGetUniformLocation(program, "uFloeLook");
+            p.floePack = glGetUniformLocation(program, "uFloePack");
             p.floeTexture = glGetUniformLocation(program, "uFloeTexture");
             p.floeUv = glGetUniformLocation(program, "uFloeUv");
             p.floeTint = glGetUniformLocation(program, "uFloeTint");
@@ -327,6 +328,15 @@ unsigned getSwamp()
 unsigned getFloes()
 {
     return static_cast<unsigned>(reg::value(reg::Key::water_floes));
+}
+
+FloePack getFloePack()
+{
+    if(reg::value(reg::Key::water_floes_pack) == 0)
+        return {false, 0.f, 0.f, 0.f};
+    return {true, static_cast<float>(reg::value(reg::Key::water_floes_pack_from)) / 100.f,
+            static_cast<float>(reg::value(reg::Key::water_floes_pack_px)),
+            static_cast<float>(reg::value(reg::Key::water_floes_pack_cover)) / 100.f};
 }
 
 static_assert(static_cast<int>(MAX_WET) == reg::entry(reg::Key::water_wet).maxValue);
@@ -845,6 +855,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         floeBound_ = ice.texture && hasTextureUnit(FLOE_TEXTURE_UNIT);
         glUniform4f(prog->floeLook, static_cast<float>(std::fmod(t * FLOE_SWAY_RATE, math::TWO_PI)),
                     static_cast<float>(std::fmod(t * FLOE_ACROSS_RATE, math::TWO_PI)), floeBound_ ? 1.f : 0.f, 0.f);
+        const FloePack pack = getFloePack();
+        glUniform4f(prog->floePack, pack.on ? 1.f : 0.f, pack.from, pack.largestPx, pack.cover);
         glUniform4fv(prog->floeUv, 1, ice.uv.data());
         glUniform3fv(prog->floeTint, 1, ice.tint.data());
         glUniform3fv(prog->floeMean, 1, ice.mean.data());

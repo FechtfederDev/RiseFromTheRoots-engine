@@ -391,6 +391,7 @@ void main()
     float flowing = 0.0;
 #define WATER_AT WATER_AT_FLOW
 #include "water/river.glsl"
+#include "water/floes.glsl"
 #undef WATER_AT
     vec2 p = warped;
     if(coast > 0.0)
@@ -402,6 +403,7 @@ void main()
     vec2 riverWeight = vec2(1.0, 0.0);
 #define WATER_AT WATER_AT_FLOW_SHIFT
 #include "water/river.glsl"
+#include "water/floes.glsl"
 #undef WATER_AT
     if(swamp < 1.0)
     {
