@@ -17,6 +17,7 @@
 #include "drivers/AudioDriverWrapper.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
+#include "graphicsMod/core/FrameProfile.h"
 #include "network/GameClient.h"
 #include "network/GameServer.h"
 #include "ogl/glArchivItem_Bitmap.h"
@@ -147,10 +148,16 @@ bool GameManager::run()
         }
     } else if(!capture::skipDraw())
     {
-        videoDriver_.clearScreen();
+        graphicsMod::frameProfile::beginFrame();
+        {
+            const graphicsMod::frameProfile::Scope profileClear(graphicsMod::frameProfile::Clear);
+            videoDriver_.clearScreen();
+        }
         windowManager_.draw();
         capture::afterDraw();
+        graphicsMod::frameProfile::endDraw();
         videoDriver_.swapBuffers();
+        graphicsMod::frameProfile::endFrame();
     }
     gfCounter_.update();
 

@@ -16,6 +16,13 @@ if(RTTR_CAPTURE_MODE)
     find_package(ZLIB REQUIRED)
 endif()
 
+
+
+
+
+
+
+
 set(SOURCES_SUBDIRS )
 macro(AddDirectory dir)
     file(GLOB SUB_FILES CONFIGURE_DEPENDS ${dir}/*.cpp ${dir}/*.h ${dir}/*.hpp ${dir}/*.tpp)
@@ -35,6 +42,8 @@ AddDirectory(factories)
 AddDirectory(figures)
 AddDirectory(gameData)
 AddDirectory(gameTypes)
+AddDirectory(graphicsMod/terrain)
+AddDirectory(graphicsMod/water)
 AddDirectory(helpers)
 AddDirectory(ingameWindows)
 AddDirectory(lua)
@@ -61,6 +70,29 @@ set(s25Main_SRCS
     ${SOURCES_SUBDIRS}
 )
 
+# Core of the graphics mod (graphicsMod/core: GL helpers, post chain, noise, frame profiler, geometry): a library of
+# its own without the include paths of s25main, so a file there that includes a header of the game does not compile.
+# It needs only the standard library, glad and Boost.
+file(GLOB GRAPHICS_MOD_CORE_SRCS CONFIGURE_DEPENDS graphicsMod/core/*.cpp graphicsMod/core/*.h)
+source_group(graphicsMod/core FILES ${GRAPHICS_MOD_CORE_SRCS})
+# The GLSL files of the graphics mod (graphicsMod/**/*.glsl), embedded into the core at build time (core/Glsl.h)
+file(GLOB_RECURSE GRAPHICS_MOD_GLSL CONFIGURE_DEPENDS graphicsMod/*.glsl)
+source_group(graphicsMod/glsl FILES ${GRAPHICS_MOD_GLSL})
+set(GRAPHICS_MOD_GLSL_CPP ${CMAKE_CURRENT_BINARY_DIR}/graphicsModGlsl.cpp)
+add_custom_command(OUTPUT ${GRAPHICS_MOD_GLSL_CPP}
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod -DOUT=${GRAPHICS_MOD_GLSL_CPP}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod/core/EmbedGlsl.cmake
+    DEPENDS ${GRAPHICS_MOD_GLSL} ${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod/core/EmbedGlsl.cmake
+    COMMENT "Embedding the GLSL files of the graphics mod"
+    VERBATIM)
+add_library(graphicsModCore STATIC ${GRAPHICS_MOD_CORE_SRCS} ${GRAPHICS_MOD_GLSL} ${GRAPHICS_MOD_GLSL_CPP})
+target_include_directories(graphicsModCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod/core)
+# Development (switch glsl_reload): the GLSL files are read again from this folder, without a new build
+target_compile_definitions(graphicsModCore PRIVATE RTTR_GRAPHICS_MOD_GLSL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod")
+set_target_properties(graphicsModCore PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_features(graphicsModCore PUBLIC cxx_std_17)
+target_link_libraries(graphicsModCore PUBLIC glad Boost::filesystem Boost::disable_autolinking)
+
 add_library(s25Main STATIC ${s25Main_SRCS})
 target_include_directories(s25Main PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 set_target_properties(s25Main PROPERTIES CXX_EXTENSIONS OFF)
@@ -76,6 +108,7 @@ target_link_libraries(s25Main PUBLIC
     rttrConfig
     gamedata
     glad
+    graphicsModCore
     driver
     Boost::filesystem Boost::disable_autolinking
     PRIVATE BZip2::BZip2 Boost::iostreams Boost::locale Boost::nowide samplerate_cpp

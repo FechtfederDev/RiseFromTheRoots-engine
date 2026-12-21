@@ -1,0 +1,87 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "GlContext.h"
+#include "Fallback.h"
+#include "GlState.h"
+#include <vector>
+
+namespace graphicsMod::glContext {
+
+namespace {
+    /// Number of the current context and of the next one, constant initialized and never destroyed: the owners of GL
+    /// objects (gl::Handle) ask for it when static objects are destroyed during exit
+    unsigned currentId = 0;
+    unsigned nextId = 1;
+    /// Objects of the modules may exist in the current context (not released since it was created)
+    bool holding = false;
+
+    struct Modules
+    {
+        std::function<void*(const std::string&)> loader;
+        std::vector<std::function<void(bool)>> releasers;
+    };
+    /// Constructed before main, so it outlives the modules created later, which may register while objects of the
+    /// game are destroyed during exit
+    Modules modules;
+
+    void releaseAll(bool contextCurrent)
+    {
+        // (a copy: a release function may register another module)
+        const std::vector<std::function<void(bool)>> releasers = modules.releasers;
+        for(const auto& release : releasers)
+            release(contextCurrent);
+    }
+} // namespace
+
+void created(std::function<void*(const std::string&)> loader)
+{
+    modules.loader = std::move(loader);
+    if(holding)
+    {
+        // The old context is gone: its objects are only forgotten (gl::Handle deletes only in the current one)
+        currentId = 0;
+        releaseAll(false);
+    }
+    currentId = nextId++;
+    holding = true;
+    // The GL state of the new context is not known yet (and glad may have loaded new pointers)
+    glState::install();
+}
+
+void destroying()
+{
+    if(holding)
+        releaseAll(true);
+    holding = false;
+    currentId = 0;
+    modules.loader = {};
+}
+
+void rebuild()
+{
+    if(!holding)
+        return;
+    // With new shaders every feature that failed may try again
+    fallback::reset();
+    releaseAll(true);
+    currentId = nextId++;
+}
+
+const std::function<void*(const std::string&)>& getProcLoader()
+{
+    return modules.loader;
+}
+
+unsigned getId()
+{
+    return currentId;
+}
+
+void addReleaser(std::function<void(bool contextCurrent)> release)
+{
+    modules.releasers.push_back(std::move(release));
+}
+
+} // namespace graphicsMod::glContext

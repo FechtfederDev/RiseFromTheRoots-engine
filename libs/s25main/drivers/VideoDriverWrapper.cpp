@@ -7,6 +7,7 @@
 #include "RTTR_Version.h"
 #include "WindowManager.h"
 #include "driver/VideoInterface.h"
+#include "graphicsMod/core/GlContext.h"
 #include "helpers/containerUtils.h"
 #include "helpers/roundToNextPow2.h"
 #include "mygettext/mygettext.h"
@@ -106,6 +107,8 @@ bool VideoDriverWrapper::createScreen(const VideoMode size, const DisplayMode di
         s25util::fatal_error("Failed to initialize the OpenGL context!");
         return false;
     }
+    // Graphics mod: its GL objects are created in this context
+    graphicsMod::glContext::created([this](const std::string& name) { return loadExtension(name); });
 
     renewViewport();
 
@@ -150,6 +153,8 @@ bool VideoDriverWrapper::destroyScreen()
         return false;
     }
 
+    // Graphics mod: delete its GL objects while the context is current
+    graphicsMod::glContext::destroying();
     LOG.write("Clearing textures: ");
     unsigned ladezeit = getTickCount();
     cleanUp();
