@@ -45,6 +45,9 @@ struct FittedText
     std::string text;
     float size;
 };
+/// Size of the portrait of a player in a room of this height, in the proportions of the portraits of the game
+Extent getPortraitSize(int height);
+
 /// The line of the winners for this room right of the tabs: smaller if it is too long, then shortened with an ellipsis
 FittedText fitWinnerText(const std::string& text, float room);
 
@@ -83,6 +86,7 @@ private:
         std::string name;
         std::string nation;
         uiTokens::Rgba color;
+        unsigned portraitIndex;
         bool isWinner;
     };
 

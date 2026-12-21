@@ -6,6 +6,7 @@
 #include "CollisionDetection.h"
 #include "GamePlayer.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "WindowManager.h"
 #include "controls/ctrlTextButton.h"
 #include "driver/MouseCoords.h"
@@ -24,6 +25,7 @@
 #include "ogl/FontStyle.h"
 #include "world/GameWorldBase.h"
 #include "gameData/NationConsts.h"
+#include "gameData/PortraitConsts.h"
 #include "gameData/const_gui_ids.h"
 #include <algorithm>
 #include <cmath>
@@ -76,6 +78,13 @@ namespace {
     /// Distance of the two lines of a player
     constexpr int LINE_HEIGHT = 16;
     constexpr int SHARE_WIDTH = 44;
+    /// The portraits of the game are pictures of this size
+    constexpr Extent PORTRAIT_SIZE(34, 47);
+    constexpr int PORTRAIT_GAP = 6;
+    /// The bar in the colour of a player beside the portrait
+    constexpr int PLAYER_BAR_WIDTH = 6;
+    /// Space between the rows of the players beside the map
+    constexpr int PLAYER_ROW_GAP = 6;
     /// Players without land stand back
     constexpr float FALLEN_ALPHA = 0.44f;
     constexpr int MAX_TABLE_ROW_HEIGHT = 26;
@@ -86,6 +95,8 @@ namespace {
     /// Two players fill the table
     constexpr int MAX_VALUE_COLUMN_WIDTH = 405;
     constexpr int COLUMN_GAP = 8;
+    /// In a narrower column the portrait stands beside the name only, the nation has the whole width
+    constexpr int MIN_LARGE_PORTRAIT_COLUMN_WIDTH = 110;
     constexpr int TABLE_HEAD_HEIGHT = 40;
     constexpr int NOTE_HEIGHT = 18;
 
@@ -111,6 +122,14 @@ namespace {
                    const tok::Rgba color)
     {
         panels::drawText(uiFont::Face::Text, size, pos, text, style, color);
+    }
+
+    void drawPortrait(const unsigned portraitIndex, const Rect& box)
+    {
+        RTTR_Assert(portraitIndex < Portraits.size());
+        const PortraitInfo& portrait = Portraits[portraitIndex];
+        if(ITexture* texture = LOADER.getTextureN(portrait.resourceId, portrait.resourceIndex))
+            panels::drawFittedPicture(*texture, box);
     }
 } // namespace
 
@@ -148,6 +167,12 @@ Layout getLayout(const Rect& content, const float mapAspect)
     return layout;
 }
 
+Extent getPortraitSize(const int height)
+{
+    const unsigned portraitHeight = std::clamp(height, 1, static_cast<int>(PORTRAIT_SIZE.y));
+    return Extent(std::max(1u, PORTRAIT_SIZE.x * portraitHeight / PORTRAIT_SIZE.y), portraitHeight);
+}
+
 FittedText fitWinnerText(const std::string& text, const float room)
 {
     constexpr uiFont::Face face = uiFont::Face::Title;
@@ -170,7 +195,8 @@ CourseWindow::CourseWindow(const GameWorldBase& world, Course course, const std:
     {
         const GamePlayer& player = world.getPlayer(id);
         const bool isWinner = helpers::contains(winners, id);
-        players_.push_back({id, player.name, _(NationNames[player.nation]), colors[id], isWinner});
+        players_.push_back(
+          {id, player.name, _(NationNames[player.nation]), colors[id], player.portraitIndex, isWinner});
         if(isWinner)
             winnerNames.push_back(player.name);
     }
@@ -400,9 +426,15 @@ void CourseWindow::drawSide(const Rect& side) const
     {
         const unsigned land = sizes[player.id];
         const float alpha = land > 0 ? 1.f : FALLEN_ALPHA;
-        const int textLeft = side.left + PAD + 4;
-        uiPainter::fillRect(uiPainter::toRectF(Rect(Position(side.left, y + 1), Extent(6, std::max(4, rowHeight - 8)))),
-                            withAlpha(player.color, alpha));
+        // The portrait beside a bar in the colour of the player
+        const Extent portraitSize = getPortraitSize(rowHeight - PLAYER_ROW_GAP);
+        const Rect bar(Position(side.left, y), Extent(PLAYER_BAR_WIDTH, portraitSize.y));
+        uiPainter::fillRect(uiPainter::toRectF(bar), withAlpha(player.color, alpha));
+        const Rect portrait(Position(bar.right + 2, y), portraitSize);
+        drawPortrait(player.portraitIndex, portrait);
+        if(land == 0)
+            uiPainter::fillRect(uiPainter::toRectF(portrait), withAlpha(tok::SURFACE, 1.f - FALLEN_ALPHA));
+        const int textLeft = portrait.right + PORTRAIT_GAP;
         const std::string name = uiTable::fitLabel(panels::ROW_TEXT_SIZE, player.name,
                                                    static_cast<float>(side.right - textLeft - SHARE_WIDTH));
         drawLabel(panels::ROW_TEXT_SIZE, DrawPoint(textLeft, y), name, FontStyle::LEFT | FontStyle::TOP,
@@ -427,11 +459,21 @@ void CourseWindow::drawTableHead(const Rect& head, const int nameWidth, const in
     drawLabel(panels::ROW_TEXT_SIZE, head.getOrigin() + DrawPoint(0, LINE_HEIGHT),
               GAMECLIENT.formatGFTime(course_.endGF), FontStyle::LEFT | FontStyle::TOP, tok::TEXT_TITLE);
     int x = head.left + nameWidth;
+    const Extent portraitSize =
+      getPortraitSize(columnWidth < MIN_LARGE_PORTRAIT_COLUMN_WIDTH ? LINE_HEIGHT : 2 * LINE_HEIGHT);
     for(const Player& player : players_)
     {
         const Rect cell(Position(x + COLUMN_GAP, head.top), Extent(columnWidth - COLUMN_GAP, head.getSize().y));
         const std::string name =
-          uiTable::fitLabel(panels::ROW_TEXT_SIZE, player.name, static_cast<float>(cell.getSize().x));
+          uiTable::fitLabel(panels::ROW_TEXT_SIZE, player.name,
+                            static_cast<float>(cell.getSize().x) - static_cast<float>(portraitSize.x + PORTRAIT_GAP));
+        // (right of the longer one of the lines beside it)
+        int textWidth = panels::getTextWidth(name, panels::ROW_TEXT_SIZE);
+        if(portraitSize.y > LINE_HEIGHT)
+            textWidth = std::max(textWidth, panels::getTextWidth(player.nation, panels::HINT_TEXT_SIZE));
+        const int portraitRight = cell.right - textWidth - PORTRAIT_GAP;
+        drawPortrait(player.portraitIndex,
+                     Rect(Position(portraitRight - static_cast<int>(portraitSize.x), cell.top), portraitSize));
         drawLabel(panels::ROW_TEXT_SIZE, DrawPoint(cell.right, cell.top), name, FontStyle::RIGHT | FontStyle::TOP,
                   player.isWinner ? tok::TEXT_SELECTED : tok::TEXT);
         drawLabel(panels::HINT_TEXT_SIZE, DrawPoint(cell.right, cell.top + LINE_HEIGHT), player.nation,

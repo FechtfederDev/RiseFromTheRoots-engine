@@ -303,6 +303,15 @@ BOOST_AUTO_TEST_CASE(ATimeChosenIsShownAtOnce)
     testBordersOf(fade, playback, course.mapSize);
 }
 
+BOOST_AUTO_TEST_CASE(PortraitsKeepTheirProportions)
+{
+    BOOST_TEST(getPortraitSize(47) == Extent(34, 47));
+    BOOST_TEST(getPortraitSize(100) == Extent(34, 47));
+    BOOST_TEST(getPortraitSize(16) == Extent(11, 16));
+    // A row without any room
+    BOOST_TEST(getPortraitSize(-3) == Extent(1, 1));
+}
+
 BOOST_AUTO_TEST_CASE(NumbersInGroups)
 {
     BOOST_TEST(formatNumber(999) == "999");
