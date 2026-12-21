@@ -5,6 +5,7 @@
 #include "CaptureMask.h"
 #include "GlslInterface.h"
 #include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/core/Glsl.h"
@@ -21,8 +22,20 @@ struct NeutralFixture
     ~NeutralFixture() { resetAll(); }
     void resetAll()
     {
-        for(unsigned c = 0; c < cb::NUM_CLASSES; c++)
-            cb::reset(settings, static_cast<cb::Class>(c));
+        graphicsMod::landscapeChoice::leaveGame();
+        for(unsigned l = 0; l < cb::NUM_LANDSCAPES; l++)
+        {
+            for(unsigned c = 0; c < cb::NUM_CLASSES; c++)
+            {
+                for(unsigned p = 0; p < cb::NUM_PARAMS; p++)
+                {
+                    const auto key =
+                      cb::getKey(static_cast<cb::Landscape>(l), static_cast<cb::Class>(c), static_cast<cb::Param>(p));
+                    settings.set(key, 0);
+                    reg::set(key, 0);
+                }
+            }
+        }
     }
 };
 } // namespace
@@ -31,10 +44,18 @@ BOOST_FIXTURE_TEST_SUITE(ColourBalanceSuite, NeutralFixture)
 
 BOOST_AUTO_TEST_CASE(NeutralByDefaultAndSkipped)
 {
-    for(unsigned c = 0; c < cb::NUM_CLASSES; c++)
+    for(unsigned l = 0; l < cb::NUM_LANDSCAPES; l++)
     {
-        for(unsigned p = 0; p < cb::NUM_PARAMS; p++)
-            BOOST_TEST(reg::entry(cb::getKey(static_cast<cb::Class>(c), static_cast<cb::Param>(p))).defaultValue == 0);
+        for(unsigned c = 0; c < cb::NUM_CLASSES; c++)
+        {
+            for(unsigned p = 0; p < cb::NUM_PARAMS; p++)
+            {
+                BOOST_TEST(reg::entry(cb::getKey(static_cast<cb::Landscape>(l), static_cast<cb::Class>(c),
+                                                 static_cast<cb::Param>(p)))
+                             .defaultValue
+                           == 0);
+            }
+        }
     }
     BOOST_TEST(!cb::isWanted());
     cb::setValue(settings, cb::Class::Foliage, cb::Param::Hue, 5);
@@ -70,6 +91,48 @@ BOOST_AUTO_TEST_CASE(SuggestionSetsTheMeasuredValuesOfItsClassOnly)
     BOOST_TEST(cb::getValue(cb::Class::Ground, cb::Param::Contrast) == 10);
     cb::setSuggestion(settings, cb::Class::Ground);
     BOOST_TEST(cb::getValue(cb::Class::Ground, cb::Param::Contrast) == 0);
+}
+
+BOOST_AUTO_TEST_CASE(EveryLandscapeHasItsOwnValues)
+{
+    namespace landscapeChoice = graphicsMod::landscapeChoice;
+    // The hue of the foliage set in the greenland
+    cb::setValue(settings, cb::Class::Foliage, cb::Param::Hue, -15);
+    BOOST_TEST(settings.get(reg::Key::colour_balance_foliage_hue_degrees) == -15);
+    BOOST_TEST(cb::isWanted());
+
+    // In the wasteland the foliage stays unturned: the pass is not even wanted
+    landscapeChoice::enterGame(1);
+    BOOST_TEST((cb::getLandscape() == cb::Landscape::Wasteland));
+    BOOST_TEST(cb::getValue(cb::Class::Foliage, cb::Param::Hue) == 0);
+    BOOST_TEST(!cb::isWanted());
+    cb::setValue(settings, cb::Class::Ground, cb::Param::Contrast, 5);
+    BOOST_TEST(settings.get(reg::Key::colour_balance_ground_contrast_percent_wasteland) == 5);
+    BOOST_TEST(settings.get(reg::Key::colour_balance_ground_contrast_percent) == 0);
+    BOOST_TEST(cb::isWanted());
+    // The measured start of the foliage is neutral there, that of the buildings the same as in the greenland
+    cb::setSuggestion(settings, cb::Class::Foliage);
+    BOOST_TEST(cb::getValue(cb::Class::Foliage, cb::Param::Hue) == 0);
+    cb::setSuggestion(settings, cb::Class::Building);
+    BOOST_TEST(cb::getValue(cb::Class::Building, cb::Param::Shadow) == 52);
+
+    landscapeChoice::enterGame(2);
+    BOOST_TEST((cb::getLandscape() == cb::Landscape::Winter));
+    BOOST_TEST(!cb::isWanted());
+    BOOST_TEST(reg::entry(cb::getKey(cb::Class::Foliage, cb::Param::Hue)).key
+               == std::string("colour_balance_foliage_hue_degrees_winter"));
+
+    // The greenland value still acts in the greenland, and in landscapes of add-ons without values of their own
+    for(const unsigned landscape : {0u, 3u})
+    {
+        landscapeChoice::enterGame(landscape);
+        BOOST_TEST((cb::getLandscape() == cb::Landscape::Greenland));
+        BOOST_TEST(cb::getValue(cb::Class::Foliage, cb::Param::Hue) == -15);
+        BOOST_TEST(cb::getValue(cb::Class::Building, cb::Param::Shadow) == 0);
+    }
+    landscapeChoice::leaveGame();
+    BOOST_TEST((cb::getLandscape() == cb::Landscape::Greenland));
+    BOOST_TEST(cb::getLandscapeName(cb::Landscape::Wasteland) == "Wasteland");
 }
 
 BOOST_AUTO_TEST_CASE(ShaderReadsWhatTheCodeSets)

@@ -4,6 +4,7 @@
 
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -16,18 +17,40 @@
 #include <array>
 #include <cmath>
 #include <mygettext/mygettext.h>
+#include <optional>
 #include <stdexcept>
 
 namespace graphicsMod::colourBalance {
 
 namespace {
-    constexpr std::array<std::array<reg::Key, NUM_PARAMS>, NUM_CLASSES> KEYS = {{
-      {reg::Key::colour_balance_building_shadow_percent, reg::Key::colour_balance_building_contrast_percent,
-       reg::Key::colour_balance_building_saturation_percent, reg::Key::colour_balance_building_hue_degrees},
-      {reg::Key::colour_balance_foliage_shadow_percent, reg::Key::colour_balance_foliage_contrast_percent,
-       reg::Key::colour_balance_foliage_saturation_percent, reg::Key::colour_balance_foliage_hue_degrees},
-      {reg::Key::colour_balance_ground_shadow_percent, reg::Key::colour_balance_ground_contrast_percent,
-       reg::Key::colour_balance_ground_saturation_percent, reg::Key::colour_balance_ground_hue_degrees},
+    using ClassKeys = std::array<std::array<reg::Key, NUM_PARAMS>, NUM_CLASSES>;
+    /// Rows of the register per landscape, class and parameter
+    using K = reg::Key;
+    constexpr std::array<ClassKeys, NUM_LANDSCAPES> KEYS = {{
+      {{
+        {K::colour_balance_building_shadow_percent, K::colour_balance_building_contrast_percent,
+         K::colour_balance_building_saturation_percent, K::colour_balance_building_hue_degrees},
+        {K::colour_balance_foliage_shadow_percent, K::colour_balance_foliage_contrast_percent,
+         K::colour_balance_foliage_saturation_percent, K::colour_balance_foliage_hue_degrees},
+        {K::colour_balance_ground_shadow_percent, K::colour_balance_ground_contrast_percent,
+         K::colour_balance_ground_saturation_percent, K::colour_balance_ground_hue_degrees},
+      }},
+      {{
+        {K::colour_balance_building_shadow_percent_wasteland, K::colour_balance_building_contrast_percent_wasteland,
+         K::colour_balance_building_saturation_percent_wasteland, K::colour_balance_building_hue_degrees_wasteland},
+        {K::colour_balance_foliage_shadow_percent_wasteland, K::colour_balance_foliage_contrast_percent_wasteland,
+         K::colour_balance_foliage_saturation_percent_wasteland, K::colour_balance_foliage_hue_degrees_wasteland},
+        {K::colour_balance_ground_shadow_percent_wasteland, K::colour_balance_ground_contrast_percent_wasteland,
+         K::colour_balance_ground_saturation_percent_wasteland, K::colour_balance_ground_hue_degrees_wasteland},
+      }},
+      {{
+        {K::colour_balance_building_shadow_percent_winter, K::colour_balance_building_contrast_percent_winter,
+         K::colour_balance_building_saturation_percent_winter, K::colour_balance_building_hue_degrees_winter},
+        {K::colour_balance_foliage_shadow_percent_winter, K::colour_balance_foliage_contrast_percent_winter,
+         K::colour_balance_foliage_saturation_percent_winter, K::colour_balance_foliage_hue_degrees_winter},
+        {K::colour_balance_ground_shadow_percent_winter, K::colour_balance_ground_contrast_percent_winter,
+         K::colour_balance_ground_saturation_percent_winter, K::colour_balance_ground_hue_degrees_winter},
+      }},
     }};
 
     /// Median L* and dark end (3rd percentile of L*) of a class in the greenland of the new look, measured over
@@ -39,10 +62,12 @@ namespace {
     constexpr std::array<Tones, NUM_CLASSES> TONES = {{{37.45f, 11.23f}, {22.63f, 9.25f}, {38.71f, 18.76f}}};
 
     /// Values measured for the buildings and the foliage (setSuggestion): lift the shadows until the shady side is a
-    /// third as bright as the sunny one, buildings as colourful as the ground, foliage hue turned to that of the grass
+    /// third as bright as the sunny one, buildings as colourful as the ground (the buildings look the same in every
+    /// landscape), foliage hue turned to that of the grass. The hue was measured in the greenland only: turned like
+    /// that, the olive foliage of the wasteland gets red, so the other landscapes start with it neutral
     constexpr int SUGGESTED_BUILDING_SHADOW_PERCENT = 52;
     constexpr int SUGGESTED_BUILDING_SATURATION_PERCENT = -36;
-    constexpr int SUGGESTED_FOLIAGE_HUE_DEGREES = -15;
+    constexpr std::array<int, NUM_LANDSCAPES> SUGGESTED_FOLIAGE_HUE_DEGREES = {-15, 0, 0};
 
     struct Gl
     {
@@ -82,7 +107,7 @@ namespace {
                                          "colour balance shader", "colour balance program");
         } catch(const std::exception& e)
         {
-            reg::fail(KEYS[0][0], e.what());
+            reg::fail(KEYS[0][0][0], e.what());
             LOG.write("Colour balance is not available: %1%\n") % e.what();
             return false;
         }
@@ -121,18 +146,36 @@ namespace {
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
     }
 
-    bool isClassSet(unsigned cls)
+    const ClassKeys& getKeys() { return KEYS[static_cast<unsigned>(getLandscape())]; }
+
+    bool isClassSet(const ClassKeys& keys, unsigned cls)
     {
-        return std::any_of(KEYS[cls].begin(), KEYS[cls].end(), [](reg::Key key) { return reg::value(key) != 0; });
+        return std::any_of(keys[cls].begin(), keys[cls].end(), [](reg::Key key) { return reg::value(key) != 0; });
     }
 
     constexpr float PERCENT = 0.01f;
     constexpr float DEGREES_TO_RADIANS = 3.14159265358979f / 180.f;
 } // namespace
 
+Landscape getLandscape()
+{
+    const std::optional<unsigned> landscape = landscapeChoice::getLandscape();
+    return landscape && *landscape < NUM_LANDSCAPES ? static_cast<Landscape>(*landscape) : Landscape::Greenland;
+}
+
+std::string getLandscapeName(Landscape landscape)
+{
+    return landscapeChoice::getLandscapeName(static_cast<unsigned>(landscape));
+}
+
+reg::Key getKey(Landscape landscape, Class cls, Param param)
+{
+    return KEYS[static_cast<unsigned>(landscape)][static_cast<unsigned>(cls)][static_cast<unsigned>(param)];
+}
+
 reg::Key getKey(Class cls, Param param)
 {
-    return KEYS[static_cast<unsigned>(cls)][static_cast<unsigned>(param)];
+    return getKey(getLandscape(), cls, param);
 }
 
 int getValue(Class cls, Param param)
@@ -164,7 +207,9 @@ void setSuggestion(GraphicsModSettings& settings, Class cls)
             setValue(settings, cls, Param::Shadow, SUGGESTED_BUILDING_SHADOW_PERCENT);
             setValue(settings, cls, Param::Saturation, SUGGESTED_BUILDING_SATURATION_PERCENT);
             break;
-        case Class::Foliage: setValue(settings, cls, Param::Hue, SUGGESTED_FOLIAGE_HUE_DEGREES); break;
+        case Class::Foliage:
+            setValue(settings, cls, Param::Hue, SUGGESTED_FOLIAGE_HUE_DEGREES[static_cast<unsigned>(getLandscape())]);
+            break;
         case Class::Ground: break;
     }
 }
@@ -200,11 +245,12 @@ std::string getValueText(Param param, int value)
 
 bool isWanted()
 {
-    if(reg::isFailed(KEYS[0][0]))
+    if(reg::isFailed(KEYS[0][0][0]))
         return false;
+    const ClassKeys& keys = getKeys();
     for(unsigned cls = 0; cls < NUM_CLASSES; cls++)
     {
-        if(isClassSet(cls))
+        if(isClassSet(keys, cls))
             return true;
     }
     return false;
@@ -217,11 +263,12 @@ void apply(unsigned maskTexture, unsigned width, unsigned height)
     Gl& g = gl();
     if(!ensureProgram(g))
         return;
+    const ClassKeys& keys = getKeys();
     std::array<float, NUM_CLASSES> shadow{}, contrast{}, saturation{}, hueCos{}, hueSin{}, median{}, darkEnd{};
     for(unsigned cls = 0; cls < NUM_CLASSES; cls++)
     {
-        const auto value = [cls](Param param) {
-            return static_cast<float>(reg::value(KEYS[cls][static_cast<unsigned>(param)]));
+        const auto value = [&keys, cls](Param param) {
+            return static_cast<float>(reg::value(keys[cls][static_cast<unsigned>(param)]));
         };
         const float hue = value(Param::Hue) * DEGREES_TO_RADIANS;
         shadow[cls] = value(Param::Shadow) * PERCENT;

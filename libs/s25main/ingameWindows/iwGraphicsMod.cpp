@@ -61,14 +61,15 @@ enum
     ID_pgBalance = 2000, // + 4 * class + parameter: slider of the colour balance
     ID_txtBalanceName = 2100,
     ID_txtBalanceValue = 2200,
-    ID_btBalanceSuggest = 2300, // + class
-    ID_btBalanceReset = 2310,   // + class
-    ID_btBalanceClass = 2320,   // + class: opens and closes the sliders of the class
-    ID_btSliderToggle = 2400,   // + page: switch of a page of sliders
-    ID_pgSlider = 2500,         // + 10 * page + value: slider of a value
-    ID_txtSliderName = 2600,    // + 10 * page + value
-    ID_txtSliderValue = 2700,   // + 10 * page + value
-    ID_balanceSlots = 2800      // + colourBalance::SlotRows::NUM_IDS: the slots of the colour balance
+    ID_btBalanceSuggest = 2300,    // + class
+    ID_btBalanceReset = 2310,      // + class
+    ID_btBalanceClass = 2320,      // + class: opens and closes the sliders of the class
+    ID_txtBalanceLandscape = 2330, // the landscape whose values the colour balance shows
+    ID_btSliderToggle = 2400,      // + page: switch of a page of sliders
+    ID_pgSlider = 2500,            // + 10 * page + value: slider of a value
+    ID_txtSliderName = 2600,       // + 10 * page + value
+    ID_txtSliderValue = 2700,      // + 10 * page + value
+    ID_balanceSlots = 2800         // + colourBalance::SlotRows::NUM_IDS: the slots of the colour balance
 };
 
 constexpr unsigned rowHeight = 25;
@@ -161,12 +162,12 @@ unsigned countPages()
     return pages;
 }
 
-/// Rows of the page of a group: its items, with the colour balance one per class, the sliders of the opened one and the
-/// slots
+/// Rows of the page of a group: its items, with the colour balance the landscape, one per class, the sliders of the
+/// opened one and the slots
 unsigned getPageRows(const unsigned group, const unsigned openClass)
 {
     if(group == getBalanceGroup())
-        return colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0)
+        return 1 + colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0)
                + colourBalance::SlotRows::NUM_ROWS;
     if(isSliderGroup(group))
         return static_cast<unsigned>(1 + sliderPages[group - getSliderGroup(0)].values.size());
@@ -374,6 +375,11 @@ void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& b
                           NormalFont);
     ctrlGroup* page = addGroup(ID_grpCategory + group);
     page->setVisible(false);
+    // The values shown and set are those of the landscape of the game
+    page->addText(ID_txtBalanceLandscape, pos,
+                  helpers::format(_("Values of the landscape: %1%"),
+                                  colourBalance::getLandscapeName(colourBalance::getLandscape())),
+                  COLOR_YELLOW, FontStyle{}, NormalFont);
     for(unsigned c = 0; c < colourBalance::NUM_CLASSES; c++)
     {
         const auto cls = static_cast<colourBalance::Class>(c);
@@ -471,6 +477,8 @@ void iwGraphicsMod::layoutBalance()
     const int stagesX = getStagesX(getBalanceGroup());
     auto& page = getPage(*this, getBalanceGroup());
     int y = top;
+    page.getCtrl<Window>(ID_txtBalanceLandscape)->setPos(DrawPoint(contentX, y + 4));
+    y += rowHeight;
     for(unsigned c = 0; c < colourBalance::NUM_CLASSES; c++)
     {
         const bool isOpen = c == openClass_;

@@ -8,6 +8,7 @@
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlProgress.h"
+#include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
@@ -230,6 +231,8 @@ BOOST_AUTO_TEST_CASE(ColourBalanceSlotsStoreRecallAndCompare)
         Window& base = wnd;
         base.msgOptionGroupChange(1, balanceGroup);
         auto* page = wnd.getCtrl<ctrlGroup>(idPage + balanceGroup);
+        // The heading names the landscape whose values are shown: the greenland outside of a game
+        BOOST_TEST(page->getCtrl<ctrlText>(2330)->getText() == "Values of the landscape: Greenland");
         BOOST_TEST(!page->getCtrl<ctrlButton>(idRecall)->getEnabled());
         BOOST_TEST(!page->getCtrl<ctrlButton>(idCompare)->getEnabled());
 
@@ -256,7 +259,7 @@ BOOST_AUTO_TEST_CASE(ColourBalanceSlotsStoreRecallAndCompare)
         BOOST_TEST(cb::getValues() == stored);
     }
     BOOST_TEST(cb::getValues() == cb::Values{});
-    cb::Slots slots(RTTRCONFIG.expandPath(cb::SLOTS_FILE));
+    cb::Slots slots(RTTRCONFIG.expandPath(cb::SLOTS_FILE), cb::getLandscape());
     slots.load();
     BOOST_TEST(slots.get(0).isSet);
     BOOST_TEST(slots.get(0).values == stored);

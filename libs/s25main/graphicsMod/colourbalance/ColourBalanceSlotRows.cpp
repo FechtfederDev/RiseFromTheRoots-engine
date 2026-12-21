@@ -41,7 +41,7 @@ namespace {
 } // namespace
 
 SlotRows::SlotRows(Window& parent, const unsigned firstId, boost::filesystem::path file)
-    : parent_(parent), firstId_(firstId), slots_(std::move(file))
+    : parent_(parent), firstId_(firstId), slots_(std::move(file), getLandscape())
 {
     slots_.load();
     const DrawPoint pos(0, 0);

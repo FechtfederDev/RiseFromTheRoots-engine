@@ -18,6 +18,10 @@ struct GraphicsModSettings;
 /// The colour is changed in CIE Lab with the same formulas as the offline measurement, so a measurement of a
 /// recording and the game agree. The median tone and the dark end of a class are fixed values per class.
 ///
+/// Each landscape of the map has its own twelve values (greenland, wasteland, winter world): the colours of the
+/// foliage and the ground differ between them. The keys without a suffix are those of the greenland (and of the
+/// landscapes of add-ons, which have no values of their own), the others end in _wasteland or _winter.
+///
 /// Display only: nothing in game state, savegames, replays or network. With all values 0 (the default) the pass is
 /// skipped and the picture is exactly as before; without the world look nothing happens.
 namespace graphicsMod::colourBalance {
@@ -35,17 +39,31 @@ enum class Param
     Saturation,
     Hue
 };
+/// Landscapes with values of their own, in the order of the landscapes of the game
+enum class Landscape
+{
+    Greenland,
+    Wasteland,
+    Winter
+};
 constexpr unsigned NUM_CLASSES = 3;
 constexpr unsigned NUM_PARAMS = 4;
+constexpr unsigned NUM_LANDSCAPES = 3;
 
-/// Row of the register of a class and a parameter
+/// Landscape whose values apply: that of the game, the greenland outside of a game and for the landscapes of add-ons
+Landscape getLandscape();
+/// Name of a landscape in the language of the game
+std::string getLandscapeName(Landscape landscape);
+/// Row of the register of a class and a parameter in a landscape
+reg::Key getKey(Landscape landscape, Class cls, Param param);
+/// Row of the register of a class and a parameter in the landscape whose values apply
 reg::Key getKey(Class cls, Param param);
-/// Value of a parameter in the running game (percent or degrees)
+/// Value of a parameter in the running game (percent or degrees), in the landscape whose values apply
 int getValue(Class cls, Param param);
-/// Sets a parameter, clamped to its range, in the settings and in the running game
+/// Sets a parameter of the landscape whose values apply, clamped to its range, in the settings and in the running game
 void setValue(GraphicsModSettings& settings, Class cls, Param param, int value);
-/// Sets the four values of a class to the values measured for it (the start for fine tuning), all of them neutral for
-/// the ground
+/// Sets the four values of a class to the values measured for it in the landscape whose values apply (the start for
+/// fine tuning): the buildings in every landscape, the hue of the foliage only in the greenland, the ground neutral
 void setSuggestion(GraphicsModSettings& settings, Class cls);
 /// Sets all values of a class to 0
 void reset(GraphicsModSettings& settings, Class cls);
