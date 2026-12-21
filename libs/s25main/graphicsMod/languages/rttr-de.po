@@ -46,6 +46,22 @@ msgid "Autumnal"
 msgstr "Herbstlich"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank between land and ice: a sharp border, the ice shaded along it where the land lies towards the sun"
+msgstr "Eisufer: scharfe Kante, das Eis daneben beschattet, wo das Land zur Sonne liegt"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank between land and ice: darkening of the ice at the border in percent"
+msgstr "Eisufer: Abdunklung des Eises an der Kante in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank between land and ice: width of the shade on the ice in world pixels"
+msgstr "Eisufer: Breite des Schattens auf dem Eis in Weltpixeln"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank of the ice"
+msgstr "Eisufer"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Bare patches without pattern"
 msgstr "Kahle Flecken ohne Muster"
 

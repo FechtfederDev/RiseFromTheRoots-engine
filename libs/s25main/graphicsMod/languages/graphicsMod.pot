@@ -46,6 +46,22 @@ msgid "Autumnal"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank between land and ice: a sharp border, the ice shaded along it where the land lies towards the sun"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank between land and ice: darkening of the ice at the border in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank between land and ice: width of the shade on the ice in world pixels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bank of the ice"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Bare patches without pattern"
 msgstr ""
 
