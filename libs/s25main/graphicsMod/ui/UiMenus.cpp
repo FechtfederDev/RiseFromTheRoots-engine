@@ -7,9 +7,12 @@
 #include "UiCharts.h"
 #include "UiFont.h"
 #include "UiFooter.h"
+#include "UiLoadingScreen.h"
 #include "UiOrnament.h"
 #include "UiSplash.h"
 #include "UiTheme.h"
+#include "WindowManager.h"
+#include "desktops/Desktop.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/chronicle/ChronicleMenu.h"
 #include "graphicsMod/core/DevConfig.h"
@@ -257,6 +260,14 @@ float getDesktopFrameBottom(const RectF& desktop, const bool hasStatusLine)
     return getFrameBottom(desktop, hasStatusLine) - FRAME_INNER;
 }
 
+void drawDesktopGround(const RectF& desktop, const RectF& onScreen, const bool hasStatusLine, const float scale)
+{
+    uiPainter::fillRect(desktop, tok::GROUND);
+    uiPainter::grid(desktop, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
+    uiPainter::grid(desktop, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
+    drawDesktopFrame(onScreen, hasStatusLine, scale);
+}
+
 bool drawTitle(const RectF& logo)
 {
     const float alpha = uiTheme::getEntranceAlpha();
@@ -280,10 +291,7 @@ bool drawSplash(const RectF& desktop)
     if(!uiTheme::hasFonts())
         return false;
     const float scale = uiPainter::getScale();
-    uiPainter::fillRect(desktop, tok::GROUND);
-    uiPainter::grid(desktop, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
-    uiPainter::grid(desktop, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
-    drawDesktopFrame(desktop, false, scale);
+    drawDesktopGround(desktop, desktop, false, scale);
 
     const float centreX = (desktop.left + desktop.right) / 2.f;
     const float titleSize = desktop.getHeight() * SPLASH_TITLE_HEIGHT;
@@ -418,14 +426,16 @@ namespace {
 
 bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original)
 {
+    // The loading screen of a game follows the loading also when the screen of RttR is shown
+    if(Desktop* desktop = WINDOWMANAGER.getCurrentDesktop(); desktop && uiLoadingScreen::follow(*desktop))
+    {
+        uiMenus::drawDesktopGround(toRectF(rect), getFrameRect(rect), false, uiPainter::getScale());
+        uiLoadingScreen::draw(*desktop, original);
+        return true;
+    }
     if(!isActive() || !isMenuBackground(original))
         return false;
-    const float scale = uiPainter::getScale();
-    const RectF r = toRectF(rect);
-    uiPainter::fillRect(r, tok::GROUND);
-    uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
-    uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
-    uiMenus::drawDesktopFrame(getFrameRect(rect), hasStatusLine(original), scale);
+    uiMenus::drawDesktopGround(toRectF(rect), getFrameRect(rect), hasStatusLine(original), uiPainter::getScale());
     return true;
 }
 

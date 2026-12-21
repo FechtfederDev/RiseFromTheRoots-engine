@@ -94,20 +94,26 @@ void SymbolButton::drawContent() const
     const float scale = uiPainter::getScale();
     uiPainter::strokeRoundRect(uiPainter::snap(uiPainter::toRectF(Rect(getDrawPos(), getSize())), scale), tok::RADIUS,
                                tok::LINE_WIDTH, tok::withAlpha(OUTLINE_COLOR, alpha));
-    // The symbols in a column at the left, each text left-aligned beside its symbol
-    const uiPainter::RectF visible = getVisible(getParent()->getSize());
-    const float symbolWidth = getSymbolWidth(visible);
-    const float gap = getSymbolGap(visible);
     const bool isPressed = state == ButtonState::Pressed || isChecked;
     const int offset = isPressed ? static_cast<int>(contentOffset) : 0;
     const DrawPoint origin = getDrawPos() + DrawPoint(offset, offset);
-    const float symbolCentre = static_cast<float>(origin.x) + (SYMBOL_COLUMN * symbolWidth);
     const int middle = origin.y + static_cast<int>(getSize().y / 2u);
     const bool isAccent = getTexture() == TextureColor::Red1 || getTexture() == TextureColor::Red2;
     const tok::Rgba color = tok::withAlpha(isAccent ? SYMBOL_ON_ACCENT_COLOR : SYMBOL_COLOR, alpha);
-    drawSymbol(symbol_, visible, symbolCentre, static_cast<float>(middle), color);
-    font->draw(DrawPoint(static_cast<int>(symbolCentre + (symbolWidth / 2.f) + gap), middle), text,
-               FontStyle::LEFT | FontStyle::VCENTER, GetCurrentTextColor());
+    drawSymbolAndText(getVisible(getParent()->getSize()), DrawPoint(origin.x, middle), symbol_, color, *font, text,
+                      GetCurrentTextColor());
+}
+
+void drawSymbolAndText(const uiPainter::RectF& visible, const DrawPoint& leftMiddle, const Symbol symbol,
+                       const tok::Rgba symbolColor, const glFont& font, const std::string& text,
+                       const unsigned textColor)
+{
+    // The symbols in a column at the left, each text left-aligned beside its symbol
+    const float symbolWidth = getSymbolWidth(visible);
+    const float symbolCentre = static_cast<float>(leftMiddle.x) + (SYMBOL_COLUMN * symbolWidth);
+    drawSymbol(symbol, visible, symbolCentre, static_cast<float>(leftMiddle.y), symbolColor);
+    font.draw(DrawPoint(static_cast<int>(symbolCentre + (symbolWidth / 2.f) + getSymbolGap(visible)), leftMiddle.y),
+              text, FontStyle::LEFT | FontStyle::VCENTER, textColor);
 }
 
 TreePicture::TreePicture(Window* parent, unsigned id, std::string heading)
@@ -140,25 +146,32 @@ void TreePicture::drawImpl()
         chronicleMenu::draw(getChronicleRoom(visible), isContinued_ ? 1.f : alpha);
     }
     if(!heading_.empty())
+        drawColumnHeading(visible, heading_, alpha);
+}
+
+void drawColumnHeading(const uiPainter::RectF& visible, const std::string& heading, const float alpha)
+{
+    const uiPainter::RectF first = getColumnButtonRect(visible, FIRST_BUTTON_TOP);
+    const float row = getColumnButtonRect(visible, FIRST_BUTTON_TOP + ORIGINAL_ROW).top - first.top;
+    float size = HEADING_SIZE_ROWS * row;
+    // A heading wider than the column is made smaller until it fits
+    if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Title, size, heading);
+       width && *width > first.getWidth())
+        size *= first.getWidth() / *width;
+    const float middle = first.top - (HEADING_ROWS_ABOVE * row);
+    const DrawPoint pos(static_cast<int>(first.left), static_cast<int>(middle - (size / 2.f)));
+    const tok::Rgba color = tok::withAlpha(HEADING_COLOR, alpha);
+    uiTheme::drawLabel(uiFont::Face::Title, size, pos, heading, FontStyle::LEFT | FontStyle::TOP,
+                       makeColor(color.a, color.r, color.g, color.b));
+    if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Title, size, heading))
     {
-        const uiPainter::RectF first = getColumnButtonRect(visible, FIRST_BUTTON_TOP);
-        const float row = getColumnButtonRect(visible, FIRST_BUTTON_TOP + ORIGINAL_ROW).top - first.top;
-        const float size = HEADING_SIZE_ROWS * row;
-        const float middle = first.top - (HEADING_ROWS_ABOVE * row);
-        const DrawPoint pos(static_cast<int>(first.left), static_cast<int>(middle - (size / 2.f)));
-        const tok::Rgba color = tok::withAlpha(HEADING_COLOR, alpha);
-        uiTheme::drawLabel(uiFont::Face::Title, size, pos, heading_, FontStyle::LEFT | FontStyle::TOP,
-                           makeColor(color.a, color.r, color.g, color.b));
-        if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Title, size, heading_))
+        const float scale = uiPainter::getScale();
+        const float left = first.left + *width + (HEADING_LINE_GAP * size);
+        if(left < first.right)
         {
-            const float scale = uiPainter::getScale();
-            const float left = first.left + *width + (HEADING_LINE_GAP * size);
-            if(left < first.right)
-            {
-                uiPainter::fillRect(
-                  uiPainter::snap(uiPainter::RectF(left, middle, first.right, middle + tok::LINE_WIDTH), scale),
-                  tok::withAlpha(HEADING_LINE_COLOR, alpha));
-            }
+            uiPainter::fillRect(
+              uiPainter::snap(uiPainter::RectF(left, middle, first.right, middle + tok::LINE_WIDTH), scale),
+              tok::withAlpha(HEADING_LINE_COLOR, alpha));
         }
     }
 }

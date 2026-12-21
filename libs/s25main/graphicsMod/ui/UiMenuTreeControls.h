@@ -75,6 +75,15 @@ private:
 /// The visible part of the desktop of the size in units
 uiPainter::RectF getVisible(const Extent& desktopSize);
 
+/// Draws the symbol in the column of the symbols of a button of the column whose left edge and vertical middle are
+/// leftMiddle, and the text left-aligned beside it
+void drawSymbolAndText(const uiPainter::RectF& visible, const DrawPoint& leftMiddle, Symbol symbol,
+                       uiTokens::Rgba symbolColor, const glFont& font, const std::string& text, unsigned textColor);
+
+/// Draws the heading above the column of buttons beside the tree: inscription capitals in bronze with a hairline after
+/// them to the right edge of the column, smaller where the heading is wider than the column
+void drawColumnHeading(const uiPainter::RectF& visible, const std::string& heading, float alpha);
+
 /// Rectangle of a button of the column in units of the desktop (see getButtonRect), its edges on lines of the grid of
 /// the background
 uiPainter::RectF getColumnButtonRect(const uiPainter::RectF& visible, int originalTop);

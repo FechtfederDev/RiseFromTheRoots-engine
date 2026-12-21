@@ -16,6 +16,10 @@ namespace graphicsMod::uiMenus {
 void drawDesktopFrame(const uiPainter::RectF& desktop, bool hasStatusLine, float scale);
 /// The inner, lower hairline of that frame
 float getDesktopFrameBottom(const uiPainter::RectF& desktop, bool hasStatusLine);
+/// Ground of the plan over the desktop, slate with its fine and its coarse grid, and the frame (drawDesktopFrame)
+/// around the part of it on the screen
+void drawDesktopGround(const uiPainter::RectF& desktop, const uiPainter::RectF& onScreen, bool hasStatusLine,
+                       float scale);
 
 /// Title of the title page in place of the logo of RttR: the name in inscription capitals, a terracotta stroke and the
 /// subtitle (an HD mod for RttR). False without the fonts of the theme.

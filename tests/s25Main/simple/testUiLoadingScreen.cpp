@@ -1,0 +1,110 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/Register.h"
+#include "graphicsMod/ui/UiLoadingScreen.h"
+#include <boost/test/unit_test.hpp>
+#include <algorithm>
+#include <array>
+
+namespace reg = graphicsMod::reg;
+namespace screen = graphicsMod::uiLoadingScreen;
+using graphicsMod::uiPainter::RectF;
+
+namespace {
+/// The pictures of the loading screens of RttR are 640 x 480
+constexpr float PICTURE_ASPECT = 4.f / 3.f;
+constexpr float TOLERANCE = 0.01f;
+
+/// Room beside the column of the tree (on the canvas 1680 to 3760 wide, 560 to 1800 high, the right edge kept off a
+/// narrower screen) and the left edge of the column at 660 of the canvas: units of 4K with a GUI scale of 210 %,
+/// 1080p at 150 %, the Steam Deck at 100 % and the smallest desktop of RttR
+struct Display
+{
+    float width, height;
+};
+constexpr std::array<Display, 4> DISPLAYS{
+  {{3840.f / 2.1f, 2160.f / 2.1f}, {1280.f, 720.f}, {1280.f, 800.f}, {800.f, 600.f}}};
+constexpr float CANVAS_HEIGHT = 2160.f;
+constexpr float CANVAS_WIDTH = 3840.f;
+
+RectF getRoom(const Display& s, float scale)
+{
+    const float right = std::min(3760.f * scale, s.width - (CANVAS_WIDTH - 3760.f) * scale);
+    return RectF(1680.f * scale, 560.f * scale, right, 1800.f * scale);
+}
+
+bool isInside(const RectF& r, const RectF& outer)
+{
+    return r.left >= outer.left - TOLERANCE && r.right <= outer.right + TOLERANCE && r.top >= outer.top - TOLERANCE
+           && r.bottom <= outer.bottom + TOLERANCE;
+}
+
+struct Defaults
+{
+    ~Defaults() { reg::set(reg::Key::ui_loading_screen, reg::entry(reg::Key::ui_loading_screen).defaultValue); }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(UiLoadingScreen, Defaults)
+
+BOOST_AUTO_TEST_CASE(OnByDefaultButShownWithTheTreeOfTheNewInterfaceOnly)
+{
+    BOOST_TEST(reg::entry(reg::Key::ui_loading_screen).defaultValue == 1);
+    // The tests run without the new interface: the loading screen of RttR stays
+    BOOST_TEST(!screen::isShown());
+    reg::set(reg::Key::ui_loading_screen, 0);
+    BOOST_TEST(!screen::isShown());
+}
+
+BOOST_AUTO_TEST_CASE(PictureKeepsItsAspectInTheRoomAndTheBarRunsBelowFromTheColumn)
+{
+    for(const Display& s : DISPLAYS)
+    {
+        const float scale = s.height / CANVAS_HEIGHT;
+        const RectF room = getRoom(s, scale);
+        const float columnLeft = 660.f * scale;
+        const screen::Layout layout = screen::getLayout(room, columnLeft, scale, PICTURE_ASPECT);
+        BOOST_TEST(layout.picture.getWidth() / layout.picture.getHeight() == PICTURE_ASPECT,
+                   boost::test_tools::tolerance(TOLERANCE));
+        BOOST_TEST(isInside(layout.picture, room));
+        // Large enough to be seen: at least half of the height of the room
+        BOOST_TEST(layout.picture.getHeight() >= room.getHeight() / 2.f);
+        // The picture stands in the middle of the room
+        BOOST_TEST(layout.picture.left - room.left == room.right - layout.picture.right,
+                   boost::test_tools::tolerance(TOLERANCE * s.width));
+        BOOST_TEST(layout.bar.left == columnLeft);
+        BOOST_TEST(layout.bar.right == layout.picture.right);
+        BOOST_TEST(layout.bar.bottom == room.bottom);
+        BOOST_TEST(layout.bar.top > layout.picture.bottom);
+        BOOST_TEST(layout.bar.getHeight() > 0.f);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(AWidePictureFillsTheWidthOfTheRoom)
+{
+    const Display& s = DISPLAYS[3];
+    const float scale = s.height / CANVAS_HEIGHT;
+    const RectF room = getRoom(s, scale);
+    const screen::Layout layout = screen::getLayout(room, 0.f, scale, 4.f);
+    BOOST_TEST(layout.picture.getWidth() / layout.picture.getHeight() == 4.f, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(isInside(layout.picture, room));
+    BOOST_TEST(layout.picture.getWidth() > room.getWidth() * 0.9f);
+}
+
+BOOST_AUTO_TEST_CASE(TheLinesOfTheStepsTellThePartOfTheLoading)
+{
+    using Part = graphicsMod::loadProgress::Part;
+    // The name of the map, the map loaded and the chiefs assembled come before the textures
+    BOOST_TEST(!screen::getRunningPart(0).has_value());
+    BOOST_TEST(!screen::getRunningPart(1).has_value());
+    BOOST_TEST((screen::getRunningPart(2) == Part::Archives));
+    BOOST_TEST((screen::getRunningPart(3) == Part::World));
+    BOOST_TEST(!screen::getRunningPart(4).has_value());
+    BOOST_TEST(!screen::isLoaded(3));
+    BOOST_TEST(screen::isLoaded(4));
+    BOOST_TEST(screen::isLoaded(5));
+}
+
+BOOST_AUTO_TEST_SUITE_END()
