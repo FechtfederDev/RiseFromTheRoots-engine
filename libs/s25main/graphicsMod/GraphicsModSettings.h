@@ -35,6 +35,9 @@ struct GraphicsModSettings
     /// Graphics set chosen for each landscape (greenland, wasteland, winter; graphicsMod::landscapeChoice): the name of
     /// a texture pack, "original" or empty for the HD package hdPackageId
     std::array<std::string, NUM_TEXTURE_PACK_KEYS> texturePacks;
+    /// The choices of the landscapes apply (graphicsMod::landscapeChoice::getChoice), off: every landscape shows the
+    /// HD package and the choices stay saved for the next time it is on
+    bool isTexturePackOn = false;
     /// Look package folder (look.json) loaded at start, empty: none. The command line option --look takes precedence.
     std::string lookPackage;
     /// Font folder (overlay_font.txt and its atlases) for the texts over the buildings, empty: original font. The

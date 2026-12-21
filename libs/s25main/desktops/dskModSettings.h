@@ -19,13 +19,13 @@ class SetPreview;
 
 /// Pages "Graphics" and "Game options" of the workshop of the graphics mod: the settings of the mod outside of a game,
 /// in the same settings ([graphics_mod]) the developer menu (iwGraphicsMod) changes. Tabs on the left, the rows of the
-/// chosen tab on the right. For every player, the graphics: the new look as one switch, the graphics set, the ground
-/// textures and the choice of each landscape (the graphics set, the original files or a texture pack); the game
-/// options: the theme of the interface (turning it off tells first that the all key in the main menu turns it back on)
-/// and the extensions of the play (graphicsMod::menu::getGameOptions), each on or off. With the developer menu (setting
-/// dev_menu) also the single switches of the look by the groups of the menu (graphics) and the finer settings of the
-/// zoom (game options). The graphics show a preview of a few buildings in the chosen set and of the terrain of each
-/// landscape. A change acts at once and is saved. Offered while the theme of the interface is.
+/// chosen tab on the right. For every player, the graphics: the new look as one switch, the graphics set with a
+/// preview of a few buildings in it, the switch of the texture packs and the choice of each landscape (the original
+/// files or a texture pack, locked while the switch is off) with its terrain below it; the game options: the theme of
+/// the interface (turning it off tells first that the all key in the main menu turns it back on) and the extensions of
+/// the play (graphicsMod::menu::getGameOptions), each on or off. With the developer menu (setting dev_menu) also the
+/// single switches of the look by the groups of the menu (graphics) and the finer settings of the zoom (game options).
+/// A change acts at once and is saved. Offered while the theme of the interface is.
 class dskModSettings : public Desktop
 {
 public:
@@ -63,7 +63,7 @@ private:
     void addGraphicsTabs();
     /// The tabs of the game options: the options for the players, with the developer menu the finer zoom settings
     void addGameOptionTabs();
-    /// Adds the choices of the graphics set, the ground and the landscapes below the rows of the tab
+    /// Adds the choice of the graphics set with its preview and the group of the landscapes below the rows of the tab
     void addPackageRows(Window& tab, int top);
     void showTab(unsigned index);
     void selectSet(unsigned index);
@@ -71,15 +71,19 @@ private:
     /// Every row and choice of the shown tab from the running game (the keys and the developer menu change it too)
     void updateRows();
     void updatePackageRows(Window& tab);
-    /// Adds the frames of the preview of the graphics set and of the terrain of each landscape
-    void addPreview(Window& tab, int top);
+    void updateLandscapeRows(Window& group);
+    /// Adds the switch of the texture packs, the choice of each landscape with its terrain below it and, for
+    /// development, the choice of the ground textures
+    void addLandscapeRows(Window& group, int top);
+    /// Adds the frames of the preview of the graphics set, returns the top below them
+    int addPreview(Window& tab, int top);
     /// The preview follows the graphics set and the choices of the landscapes in the running game
     void updatePreview();
 
     const Page page_;
     std::vector<Tab> tabs_;
     unsigned shownTab_ = 0;
-    /// Choices of each landscape after the graphics set and the original files: the names of the packs
+    /// Choices of each landscape after the original files: the names of the packs
     std::vector<std::vector<std::string>> landscapePacks_;
     /// Graphics of the chosen set and terrain of the landscapes, only on the page of the graphics
     std::unique_ptr<graphicsMod::assetViewer::SetPreview> preview_;

@@ -79,6 +79,7 @@ namespace graphicsMod { namespace switches {
                                                       "texture_pack_green",
                                                       "texture_pack_waste",
                                                       "texture_pack_winter",
+                                                      "texture_pack_on",
                                                       "look_package",
                                                       "overlay_font",
                                                       "all_key",

@@ -9,6 +9,7 @@
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
+#include "controls/ctrlTextButton.h"
 #include "desktops/dskModSettings.h"
 #include "driver/KeyEvent.h"
 #include "graphicsMod/GraphicsModSettings.h"
@@ -26,6 +27,7 @@
 #include "texturePacks/TexturePacks.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Ini.h"
 #include "libsiedler2/ArchivItem_Palette.h"
 #include "libsiedler2/PixelBufferBGRA.h"
 #include "libsiedler2/PixelBufferPaletted.h"
@@ -222,11 +224,12 @@ BOOST_AUTO_TEST_CASE(EachLandscapeShowsItsChoiceAtTheStartOfAGame)
     BOOST_TEST(getCurrent() == "good");
     BOOST_TEST(!hdAssets::isShown());
 
+    // With the texture packs on, a landscape without a choice shows the original files
     startGameOn(WINTER);
     BOOST_TEST(!texturePacks::getActive());
-    BOOST_TEST(getCurrent() == "a");
-    BOOST_TEST(hdAssets::isShown());
-    BOOST_TEST(!choice::isHeldBack(settings));
+    BOOST_TEST(getCurrent() == "<original>");
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(choice::isHeldBack(settings));
 
     startGameOn(GREENLAND);
     BOOST_TEST(texturePacks::getActive()->name == "good");
@@ -234,15 +237,68 @@ BOOST_AUTO_TEST_CASE(EachLandscapeShowsItsChoiceAtTheStartOfAGame)
     BOOST_TEST(getChoices() == "good||");
 }
 
-BOOST_AUTO_TEST_CASE(PackForAnotherLandscapeLeavesTheGameAsItIs)
+BOOST_AUTO_TEST_CASE(PackForAnotherLandscapeLeavesTheGameWithoutAPack)
 {
     selectEntry("a");
     BOOST_TEST_REQUIRE(choice::selectPack("winterOnly", settings));
     BOOST_TEST(getChoices() == "||winterOnly");
+    BOOST_TEST(settings.isTexturePackOn);
     choice::sync(settings);
     BOOST_TEST(!texturePacks::getActive());
+    BOOST_TEST(getCurrent() == "<original>");
+}
+
+BOOST_AUTO_TEST_CASE(SwitchOffShowsTheHdPackageEverywhereAndKeepsTheChoices)
+{
+    selectEntry("good");
+    BOOST_TEST_REQUIRE(choice::selectFor(WASTELAND, texturePacks::ORIGINAL_NAME, settings));
+    choice::sync(settings);
+    BOOST_TEST(isPackAtlasShown());
+
+    choice::setTexturePackOn(false, settings);
+    BOOST_TEST(choice::sync(settings));
+    BOOST_TEST(!isPackAtlasShown());
+    BOOST_TEST(hdAssets::isShown());
+    BOOST_TEST(!choice::isHeldBack(settings));
+    BOOST_TEST(getChoices() == "good|original|");
+    for(const unsigned landscape : {GREENLAND, WASTELAND, WINTER})
+        BOOST_TEST(choice::getChoice(settings, landscape).empty());
+
+    choice::setTexturePackOn(true, settings);
+    BOOST_TEST(choice::sync(settings));
+    BOOST_TEST(isPackAtlasShown());
+    BOOST_TEST(choice::getChoice(settings, GREENLAND) == "good");
+    BOOST_TEST(choice::getChoice(settings, WASTELAND) == "original");
+    BOOST_TEST(choice::getChoice(settings, WINTER) == "original");
+}
+
+// Settings from before the switch: off, the HD package everywhere; on, a saved pack is back and an empty choice (the
+// HD package before) is the original files
+BOOST_AUTO_TEST_CASE(SettingsWithoutTheSwitchAreOffAndOnBringsTheSavedPacksBack)
+{
+    libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+    section.setValue("texture_pack_green", "");
+    section.setValue("texture_pack_waste", "original");
+    section.setValue("texture_pack_winter", "winterOnly");
+    settings.load(&section);
+    BOOST_TEST(!settings.isTexturePackOn);
+    for(const unsigned landscape : {GREENLAND, WASTELAND, WINTER})
+        BOOST_TEST(choice::getChoice(settings, landscape).empty());
+    startGameOn(WINTER);
     BOOST_TEST(getCurrent() == "a");
     BOOST_TEST(hdAssets::isShown());
+
+    choice::setTexturePackOn(true, settings);
+    BOOST_TEST(choice::getChoice(settings, GREENLAND) == "original");
+    BOOST_TEST(choice::getChoice(settings, WASTELAND) == "original");
+    BOOST_TEST(choice::getChoice(settings, WINTER) == "winterOnly");
+    choice::sync(settings);
+    BOOST_TEST(getCurrent() == "winterOnly");
+
+    libsiedler2::ArchivItem_Ini saved(GraphicsModSettings::SECTION_NAME);
+    settings.save(saved);
+    BOOST_TEST(saved.getValue("texture_pack_on") == "1");
+    BOOST_TEST(saved.getValue("texture_pack_green").empty());
 }
 
 BOOST_AUTO_TEST_CASE(OriginalShowsNothingOfTheNewLookAndKeepsTheValues)
@@ -377,6 +433,7 @@ BOOST_AUTO_TEST_CASE(AllKeyTakesTheThemeOfTheInterfaceWithThePackToTheOriginal)
 BOOST_AUTO_TEST_CASE(MainSwitchOffShowsTheOriginalUntilTheKeyOrTheMenuSaysOtherwise)
 {
     settings.set(graphicsMod::reg::Key::new_look, 0);
+    settings.isTexturePackOn = true;
     settings.texturePacks[GREENLAND] = "good";
     choice::sync(settings);
     BOOST_TEST(!isPackAtlasShown());
@@ -393,6 +450,7 @@ BOOST_AUTO_TEST_CASE(MainSwitchOffShowsTheOriginalUntilTheKeyOrTheMenuSaysOtherw
 
 BOOST_AUTO_TEST_CASE(SavedPackIsShownAndHoldsTheNewLookBack)
 {
+    settings.isTexturePackOn = true;
     settings.texturePacks[GREENLAND] = "good";
     BOOST_TEST_REQUIRE(hdAssets::selectGroundPackage("ground"));
     BOOST_TEST(choice::sync(settings));
@@ -405,6 +463,7 @@ BOOST_AUTO_TEST_CASE(SavedPackIsShownAndHoldsTheNewLookBack)
 
 BOOST_AUTO_TEST_CASE(LeavingTheGameEndsTheHoldUntilTheNextGame)
 {
+    settings.isTexturePackOn = true;
     settings.texturePacks[GREENLAND] = "good";
     choice::sync(settings);
     BOOST_TEST(!hdAssets::isShown());
@@ -435,6 +494,7 @@ BOOST_AUTO_TEST_CASE(DamagedPackKeepsTheChoiceAndIsReported)
 
 BOOST_AUTO_TEST_CASE(SavedDamagedPackIsTriedOnceAndTheHdPackageApplies)
 {
+    settings.isTexturePackOn = true;
     settings.texturePacks[GREENLAND] = "damaged";
     BOOST_TEST(!choice::sync(settings));
     BOOST_TEST(choice::getFailedPack() == "damaged");
@@ -453,6 +513,7 @@ BOOST_AUTO_TEST_CASE(ChosenPackThatIsGoneOrHasNoFilesForTheLandscapeLeavesTheHdP
     {
         BOOST_TEST_CONTEXT(name)
         {
+            settings.isTexturePackOn = true;
             settings.texturePacks[GREENLAND] = name;
             BOOST_TEST(!choice::sync(settings));
             BOOST_TEST(choice::getFailedPack().empty());
@@ -613,55 +674,81 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
                 tab = group;
         }
         BOOST_TEST_REQUIRE(tab);
-        const auto lists = tab->getCtrls<ctrlComboBox>();
-        BOOST_TEST_REQUIRE(lists.size() == 5u);
+        // The graphics set in the tab, the landscapes in their own group
+        const ctrlGroup* landscapes = nullptr;
+        for(const ctrlGroup* group : tab->getCtrls<ctrlGroup>())
+        {
+            if(!dynamic_cast<const ctrlOptionGroup*>(group))
+                landscapes = group;
+        }
+        BOOST_TEST_REQUIRE(landscapes);
+        auto lists = tab->getCtrls<ctrlComboBox>();
+        for(const ctrlComboBox* list : landscapes->getCtrls<ctrlComboBox>())
+            lists.push_back(list);
+        BOOST_TEST_REQUIRE(lists.size() == 4u);
         const auto getLabels = [](const ctrlComboBox& list) {
             std::vector<std::string> labels;
             for(unsigned i = 0; i < list.getNumItems(); i++)
                 labels.push_back(list.getText(i));
             return labels;
         };
-        // The HD packages, the ground textures, then each landscape with the packs that have files for it
+        // The HD packages, then each landscape with the original files and the packs that have files for it; no choice
+        // of the ground textures for the players
         BOOST_TEST(getLabels(*lists[0]) == (std::vector<std::string>{"Set A", "Set B (experimental)"}),
                    boost::test_tools::per_element());
-        BOOST_TEST(getLabels(*lists[1]) == (std::vector<std::string>{"Original", "ground"}),
+        BOOST_TEST(getLabels(*lists[1])
+                     == (std::vector<std::string>{"Original", "damaged", "good", "greenAndWinter", "zweite"}),
                    boost::test_tools::per_element());
-        BOOST_TEST(getLabels(*lists[2])
-                     == (std::vector<std::string>{"Graphics set above", "Original", "damaged", "good", "greenAndWinter",
-                                                  "zweite"}),
+        BOOST_TEST(getLabels(*lists[2]) == (std::vector<std::string>{"Original"}), boost::test_tools::per_element());
+        BOOST_TEST(getLabels(*lists[3]) == (std::vector<std::string>{"Original", "greenAndWinter", "winterOnly"}),
                    boost::test_tools::per_element());
-        BOOST_TEST(getLabels(*lists[3]) == (std::vector<std::string>{"Graphics set above", "Original"}),
-                   boost::test_tools::per_element());
-        BOOST_TEST(getLabels(*lists[4])
-                     == (std::vector<std::string>{"Graphics set above", "Original", "greenAndWinter", "winterOnly"}),
-                   boost::test_tools::per_element());
+
+        // Off: the choices of the landscapes are locked and show what is back when the switch is on
+        const auto switches = landscapes->getCtrls<ctrlOptionGroup>();
+        BOOST_TEST_REQUIRE(switches.size() == 1u);
+        const auto onOff = switches.begin();
+        BOOST_TEST((*onOff)->getCtrl<ctrlTextButton>(1)->getText() == "On");
+        BOOST_TEST((*onOff)->getSelection() == 0u);
+        for(unsigned i = 1; i < lists.size(); i++)
+            BOOST_TEST(!lists[i]->isVisible());
+        base.msgGroupOptionGroupChange(tab->getID(), (*onOff)->getID(), 1);
+        BOOST_TEST(saved.isTexturePackOn);
+        for(unsigned i = 1; i < lists.size(); i++)
+        {
+            BOOST_TEST(lists[i]->isVisible());
+            BOOST_TEST(lists[i]->getSelection().value_or(99u) == 0u);
+        }
 
         // A pack only for its landscape, the others stay
-        base.msgGroupComboSelectItem(tab->getID(), lists[4]->getID(), 2);
+        base.msgGroupComboSelectItem(tab->getID(), lists[3]->getID(), 1);
         BOOST_TEST(saved.texturePacks[WINTER] == "greenAndWinter");
         BOOST_TEST(saved.texturePacks[GREENLAND].empty());
-        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 3);
+        base.msgGroupComboSelectItem(tab->getID(), lists[1]->getID(), 2);
         BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
-        BOOST_TEST(lists[2]->getSelection().value_or(99u) == 3u);
+        BOOST_TEST(lists[1]->getSelection().value_or(99u) == 2u);
         // A damaged pack keeps the choice and is reported
-        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 2);
+        base.msgGroupComboSelectItem(tab->getID(), lists[1]->getID(), 1);
         BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
         BOOST_TEST(choice::getFailedPack() == "damaged");
-        base.msgGroupComboSelectItem(tab->getID(), lists[3]->getID(), 1);
+        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 0);
         BOOST_TEST(saved.texturePacks[WASTELAND] == "original");
         BOOST_TEST(choice::getFailedPack().empty());
-        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 0);
-        BOOST_TEST(saved.texturePacks[GREENLAND].empty());
 
-        // The HD package leaves the choices of the landscapes
+        // Off again keeps the choices, the HD package leaves them too
+        base.msgGroupOptionGroupChange(tab->getID(), (*onOff)->getID(), 0);
+        BOOST_TEST(!saved.isTexturePackOn);
+        BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
+        BOOST_TEST(!lists[1]->isVisible());
         base.msgGroupComboSelectItem(tab->getID(), lists[0]->getID(), 1);
         BOOST_TEST(saved.hdPackageId == "b");
         BOOST_TEST(saved.texturePacks[WASTELAND] == "original");
         BOOST_TEST(saved.texturePacks[WINTER] == "greenAndWinter");
+        base.msgGroupOptionGroupChange(tab->getID(), (*onOff)->getID(), 1);
         base.msgPaintBefore();
         BOOST_TEST(lists[0]->getSelection().value_or(99u) == 1u);
+        BOOST_TEST(lists[1]->getSelection().value_or(99u) == 2u);
+        BOOST_TEST(lists[2]->getSelection().value_or(99u) == 0u);
         BOOST_TEST(lists[3]->getSelection().value_or(99u) == 1u);
-        BOOST_TEST(lists[4]->getSelection().value_or(99u) == 2u);
     }
     saved = before;
 }

@@ -1340,11 +1340,11 @@ msgstr ""
 
 #. Choice of a landscape: the graphics set chosen in the row above
 #: libs/s25main/desktops/dskModSettings.cpp
-msgid "Graphics set above"
+msgid "Alternative texture pack"
 msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp
-msgid "A pack or the original files show their landscape without the new look"
+msgid "(turns off the HD effects in that landscape)"
 msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp

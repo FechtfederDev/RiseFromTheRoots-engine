@@ -768,13 +768,13 @@ namespace {
       "hello", "status",  "pause", "resume", "step", "camera",     "zoom",        "fow", "set",          "get",
       "water", "terrain", "frame", "world",  "quit", "wall_light", "glsl_reload", "hd",  "texture_pack", "chronicle"};
 
-    /// The graphics set chosen for each landscape and what applies to the landscape of the game
+    /// The graphics set that applies to each landscape (empty: the HD package) and to the landscape of the game
     json::object texturePackChoiceInfo()
     {
         const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
         json::object chosen;
         for(unsigned i = 0; i < GraphicsModSettings::NUM_TEXTURE_PACK_KEYS; i++)
-            chosen[GraphicsModSettings::TEXTURE_PACK_KEYS[i]] = settings.texturePacks[i];
+            chosen[GraphicsModSettings::TEXTURE_PACK_KEYS[i]] = graphicsMod::landscapeChoice::getChoice(settings, i);
         const auto landscape = graphicsMod::landscapeChoice::getLandscape();
         const texturePacks::Pack* active = texturePacks::getActive();
         return json::object{{"chosen", std::move(chosen)},

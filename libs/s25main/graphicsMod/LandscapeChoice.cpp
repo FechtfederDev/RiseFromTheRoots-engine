@@ -48,7 +48,7 @@ namespace {
     {
         if(!gameLandscape)
             return nullptr;
-        const std::string& choice = settings.texturePacks[*gameLandscape];
+        const std::string choice = getChoice(settings, *gameLandscape);
         if(choice.empty() || choice == failedPack)
             return nullptr;
         const texturePacks::Pack* pack = findPack(choice);
@@ -57,7 +57,7 @@ namespace {
 
     bool isOriginalChosen(const GraphicsModSettings& settings)
     {
-        return gameLandscape && settings.texturePacks[*gameLandscape] == texturePacks::ORIGINAL_NAME;
+        return gameLandscape && getChoice(settings, *gameLandscape) == texturePacks::ORIGINAL_NAME;
     }
 
     bool isListed(const texturePacks::Pack& pack)
@@ -141,6 +141,7 @@ bool select(const Entry& entry, GraphicsModSettings& settings)
     } else
     {
         settings.texturePacks.fill(texturePacks::ORIGINAL_NAME);
+        settings.isTexturePackOn = true;
         failedPack.clear();
         packKey.reset();
     }
@@ -160,6 +161,7 @@ bool selectPack(const std::string& name, GraphicsModSettings& settings)
         if(texturePacks::hasLandscape(*pack, i))
             settings.texturePacks[i] = name;
     }
+    settings.isTexturePackOn = true;
     failedPack.clear();
     packKey = true;
     return true;
@@ -185,6 +187,22 @@ std::vector<std::string> getPacks(const unsigned landscape)
     return names;
 }
 
+std::string getChoice(const GraphicsModSettings& settings, const unsigned landscape)
+{
+    RTTR_Assert(landscape < texturePacks::NUM_LANDSCAPES);
+    if(!settings.isTexturePackOn)
+        return std::string();
+    const std::string& choice = settings.texturePacks[landscape];
+    return choice.empty() ? texturePacks::ORIGINAL_NAME : choice;
+}
+
+void setTexturePackOn(const bool isOn, GraphicsModSettings& settings)
+{
+    settings.isTexturePackOn = isOn;
+    failedPack.clear();
+    packKey.reset();
+}
+
 bool selectFor(const unsigned landscape, const std::string& choice, GraphicsModSettings& settings)
 {
     RTTR_Assert(landscape < texturePacks::NUM_LANDSCAPES);
@@ -199,6 +217,7 @@ bool selectFor(const unsigned landscape, const std::string& choice, GraphicsModS
         }
     }
     settings.texturePacks[landscape] = choice;
+    settings.isTexturePackOn = true;
     failedPack.clear();
     if(isPack)
         packKey = true;
@@ -210,6 +229,7 @@ bool selectFor(const unsigned landscape, const std::string& choice, GraphicsModS
 void useHdPackage(GraphicsModSettings& settings)
 {
     settings.texturePacks.fill(std::string());
+    settings.isTexturePackOn = false;
     failedPack.clear();
     packKey.reset();
 }

@@ -13,9 +13,12 @@ namespace hdAssets {
 struct PackageInfo;
 }
 
-/// The graphics sets of the menu: the original files, the texture packs (texturePacks) and the HD packages. Each
-/// landscape remembers its set and a choice applies to all landscapes the set has: an HD package has all of them, a
-/// texture pack those it has files for. A texture pack and the original files are shown like the original game: while
+/// The graphics sets of the menu: the original files, the texture packs (texturePacks) and the HD packages. The HD
+/// package applies to every landscape until the texture packs are on (GraphicsModSettings::isTexturePackOn), then
+/// each landscape shows its choice: the original files or a texture pack, an empty choice counts as the original
+/// files. Turning them off keeps the choices for the next time. A choice in the list of sets applies to all landscapes
+/// the set has: an HD package has all of them (and turns the packs off), a texture pack those it has files for. A
+/// texture pack and the original files are shown like the original game: while
 /// one of them is chosen for the landscape of the game the new look (HD graphics, ground textures, look with its
 /// shaders, overlay font) is held back. That is derived from the choice: the switches and settings of the new look keep
 /// their values and all of it is back as soon as the set is an HD package again. The all key switches between a pack
@@ -51,11 +54,16 @@ bool selectPack(const std::string& name, GraphicsModSettings& settings);
 std::string getLandscapeName(unsigned landscape);
 /// Names of the texture packs with files for the landscape (0 greenland, 1 wasteland, 2 winter), sorted by name
 std::vector<std::string> getPacks(unsigned landscape);
+/// The choice that applies to the landscape (0 greenland, 1 wasteland, 2 winter): empty for the HD package while the
+/// texture packs are off, else the saved choice with ORIGINAL_NAME of texturePacks for an empty one
+std::string getChoice(const GraphicsModSettings& settings, unsigned landscape);
+/// Turn the texture packs on or off (not saved), the choices of the landscapes stay
+void setTexturePackOn(bool isOn, GraphicsModSettings& settings);
 /// Make the choice for one landscape (not saved): the name of a pack with files for it, ORIGINAL_NAME of texturePacks
-/// or empty for the HD package. Returns false and keeps the choice for a pack that cannot be read, its name is then
-/// getFailedPack.
+/// or empty for the original files; it turns the texture packs on. Returns false and keeps the choice for a pack that
+/// cannot be read, its name is then getFailedPack.
 bool selectFor(unsigned landscape, const std::string& choice, GraphicsModSettings& settings);
-/// All landscapes follow the chosen HD package again (not saved)
+/// All landscapes follow the chosen HD package again: the texture packs are off and the choices empty (not saved)
 void useHdPackage(GraphicsModSettings& settings);
 /// Choose the HD package with the graphics of the buildings and the world. Returns false if it cannot be read.
 bool selectHdPackage(const std::string& id);
