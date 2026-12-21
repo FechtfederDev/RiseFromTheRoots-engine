@@ -71,6 +71,9 @@ GM_SWITCH(water_surf_stone_grain_percent, Water, false, true, 0, 100, 0, 95, 95,
 GM_SWITCH(water_surf_stone_spray_percent, Water, false, true, 0, 300, 0, 170, 170, Switch, Prototype, "2026-11-23",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Stones at the shore"),
           "water_surf_stone", gettext_noop("Stones at the shore: opacity of the spray in percent"))
+GM_SWITCH(water_surf_stone_border_percent, Water, false, true, 0, 100, 0, 35, 35, Switch, Prototype, "2026-11-23",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Stones at the shore"),
+          "water_surf_stone", gettext_noop("Stones at the shore: strength at border stones in the water in percent"))
 GM_SWITCH(water_surf, Water, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Surf and open sea"))
