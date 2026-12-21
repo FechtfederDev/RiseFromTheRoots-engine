@@ -86,3 +86,52 @@ GM_SWITCH(fire_render, Smoke, false, true, 0, 4, 0, 2, 2, Switch, Accepted, "202
 GM_SWITCH(gbuffer, Diagnosis, false, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("G-buffer"), "",
           gettext_noop("G-buffer in the mask pass"))
+GM_SWITCH(colour_balance_building_shadow_percent, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype, "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_building_contrast_percent, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance buildings: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_building_saturation_percent, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_building_hue_degrees, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance buildings: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_foliage_shadow_percent, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype, "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_foliage_contrast_percent, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance foliage: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_foliage_saturation_percent, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance foliage: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_foliage_hue_degrees, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance foliage: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_ground_shadow_percent, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype, "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_ground_contrast_percent, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance ground: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_ground_saturation_percent, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance ground: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_ground_hue_degrees, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-11-20",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance ground: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))

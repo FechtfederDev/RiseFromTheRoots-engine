@@ -1747,3 +1747,67 @@ msgstr ""
 #: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
 msgid "No map file of this name"
 msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: lift the dark tones of the class in percent (only below its median, the lights stay)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: contrast of the class around its median in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: colour strength of the class in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: hue of the class turned in degrees"
+msgstr ""

@@ -1747,3 +1747,67 @@ msgstr "Kartendatei"
 #: libs/s25main/graphicsMod/ui/UiLoadPage.cpp
 msgid "No map file of this name"
 msgstr "Keine Kartendatei mit diesem Namen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: lift the shadows"
+msgstr "Farbbilanz Gebäude: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: contrast"
+msgstr "Farbbilanz Gebäude: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: saturation"
+msgstr "Farbbilanz Gebäude: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings: hue"
+msgstr "Farbbilanz Gebäude: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: lift the shadows"
+msgstr "Farbbilanz Laub: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: contrast"
+msgstr "Farbbilanz Laub: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: saturation"
+msgstr "Farbbilanz Laub: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage: hue"
+msgstr "Farbbilanz Laub: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: lift the shadows"
+msgstr "Farbbilanz Gelände: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: contrast"
+msgstr "Farbbilanz Gelände: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: saturation"
+msgstr "Farbbilanz Gelände: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground: hue"
+msgstr "Farbbilanz Gelände: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: lift the dark tones of the class in percent (only below its median, the lights stay)"
+msgstr "Farbbilanz: dunkle Töne der Klasse in Prozent aufhellen (nur unter ihrem Median, die Lichter bleiben)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: contrast of the class around its median in percent"
+msgstr "Farbbilanz: Kontrast der Klasse um ihren Median in Prozent"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: colour strength of the class in percent"
+msgstr "Farbbilanz: Farbstärke der Klasse in Prozent"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: hue of the class turned in degrees"
+msgstr "Farbbilanz: Farbton der Klasse, gedreht in Grad"
