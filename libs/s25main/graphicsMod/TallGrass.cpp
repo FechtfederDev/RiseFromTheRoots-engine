@@ -1113,6 +1113,8 @@ Footprint getFootprint(Obstacle obstacle)
         case Obstacle::Large: return {18.f, 9.f, 0.f, 0.f};
         case Obstacle::Stone: return {14.f, 7.f, 0.f, 0.f};
         case Obstacle::Field: return {25.f, 12.f, 0.f, 0.f};
+        // (the yard of a small building is 40 to 56 wide in front of its walls, with the widest strip around it)
+        case Obstacle::Building: return {.rx = 34.f, .ry = 17.f, .bodyHalfWidth = 0.f, .bodyHeight = 0.f};
     }
     return {0.f, 0.f, 0.f, 0.f};
 }
@@ -1154,6 +1156,13 @@ float getScaleAtObstacle(const Clump& clump, Obstacle obstacle, float dx, float 
     if(obstacle == Obstacle::None)
         return clump.scale;
     const Footprint f = getFootprint(obstacle);
+    // (a building: none on its yard and the strip around it; in front the strip is calm ground, the clumps that grow
+    // beyond it stay as they are)
+    if(obstacle == Obstacle::Building)
+    {
+        const float bx = dx / f.rx, by = (dy + BUILDING_BACK) / f.ry;
+        return (bx * bx) + (by * by) < 1.f ? 0.f : clump.scale;
+    }
     const float ex = dx / f.rx, ey = dy / f.ry;
     // (on the foot of the object)
     if(ex * ex + ey * ey < 1.f)

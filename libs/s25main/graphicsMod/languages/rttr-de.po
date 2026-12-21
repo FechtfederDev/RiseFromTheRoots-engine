@@ -65,6 +65,14 @@ msgstr "Helligkeit"
 msgid "Bunch grass in the wasteland"
 msgstr "Horstgras im Ödland"
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground apron"
+msgstr "Bodensaum"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Calm ground around the buildings, without grass (0 off, 1 narrow, 2 medium, 3 wide)"
+msgstr "Ruhiger Boden um die Gebäude, ohne Gras (0 aus, 1 schmal, 2 mittel, 3 breit)"
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows (0 original)"
 msgstr "Schlagschatten (0 Original)"

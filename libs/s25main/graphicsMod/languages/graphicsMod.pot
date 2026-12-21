@@ -65,6 +65,14 @@ msgstr ""
 msgid "Bunch grass in the wasteland"
 msgstr ""
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground apron"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Calm ground around the buildings, without grass (0 off, 1 narrow, 2 medium, 3 wide)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows (0 original)"
 msgstr ""

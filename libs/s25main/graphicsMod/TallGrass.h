@@ -236,7 +236,10 @@ enum class Obstacle : uint8_t
     Medium, ///< static objects of size 1 (big stones, dead trees, stalagmites)
     Large,  ///< static objects of size 2 (ruins, castles)
     Stone,  ///< granite
-    Field   ///< grain and grape fields, harvested ones as well
+    Field,  ///< grain and grape fields, harvested ones as well
+    /// a building, a building site or a node of a large building (only with the ground apron of the buildings, the
+    /// calm ground at their foot): no clump on the ground of its yard and the strip around it
+    Building
 };
 /// Lower outline of an object of a kind in world pixels from the node it stands on: an ellipse on the ground (half
 /// width rx, half height ry on the screen) where nothing grows and whose front edge is the bottom of the object, above
@@ -247,6 +250,9 @@ struct Footprint
     float bodyHalfWidth, bodyHeight;
 };
 Footprint getFootprint(Obstacle obstacle);
+/// The yard of a building and the strip around it lie further behind its node than the foot of other objects: the
+/// center of the ellipse of Obstacle::Building is this many world pixels behind (above) the node
+constexpr float BUILDING_BACK = 8.f;
 /// Columns of one world pixel of a cell of the atlas
 constexpr unsigned CELL_COLUMNS = 20;
 /// Height of the blades of a variant per column of its cell above the root, in world pixels at scale 1 (0 where there

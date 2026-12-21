@@ -15,6 +15,7 @@
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/WaterReflection.h"
+#include "graphicsMod/apron/GroundApron.h"
 #include "graphicsMod/clouds/CloudShadow.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/core/GlContext.h"
@@ -462,8 +463,9 @@ DrawScope::DrawScope(GameWorldView& view)
     const bool farFull = farShare >= 1.f;
     // Wall light: needs the mask pass, also if the look itself does not read the mask
     const bool wallLight = !farFull && graphicsMod::wallLight::isWanted();
-    // The G-buffer is drawn in the mask pass too, also for the object shadows that read it
-    const bool objectShadow = !farFull && graphicsMod::objectShadow::isWanted();
+    // The G-buffer is drawn in the mask pass too, also for the object shadows and the ground apron that read it
+    const bool objectShadow =
+      !farFull && (graphicsMod::objectShadow::isWanted() || graphicsMod::groundApron::isWanted());
     // Water reflections only where the zoom shows them: far out neither the pass nor the figures in the G-buffer
     const float screenPerWorld = view.getZoomFactor() * VIDEODRIVER.getDpiScale();
     const bool waterReflection = !farFull && graphicsMod::waterReflection::beginFrame(screenPerWorld);
@@ -655,11 +657,14 @@ void DrawScope::finish()
     context().lookDrawing = false;
     if(s.chain)
     {
-        // Shadows of the objects on each other: onto the world before the passes of the look
+        // Calm ground at the foot of the buildings, then the shadows of the objects on each other on it: onto the world
+        // before the passes of the look
         if(s.objectShadow)
         {
             s.objectShadow = false;
             const graphicsMod::frameProfile::Scope profileObjectShadow(graphicsMod::frameProfile::ObjectShadow);
+            graphicsMod::groundApron::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
+                                            s.farKeep);
             graphicsMod::objectShadow::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
                                              s.farKeep);
         }

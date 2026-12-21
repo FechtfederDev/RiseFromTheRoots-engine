@@ -4,6 +4,7 @@
 
 #include "CaptureMask.h"
 #include "FOWObjects.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "helpers/EnumRange.h"
@@ -45,6 +46,16 @@ namespace {
             default: return Obstacle::None;
         }
     }
+
+    /// The ground apron of the buildings is shown (graphicsMod::groundApron)
+    bool hasApron() { return reg::value(reg::Key::ground_apron) > 0; }
+
+    bool isBuilding(const noBase& obj)
+    {
+        const NodalObjectType type = obj.getType();
+        return type == NodalObjectType::Building || type == NodalObjectType::Buildingsite
+               || type == NodalObjectType::Extension;
+    }
 } // namespace
 
 namespace terrainGround {
@@ -74,6 +85,9 @@ namespace terrainGround {
             }
             if(mapNode.obj)
                 ground.obstacle = getObstacle(*mapNode.obj);
+            // (the ground apron keeps the tall grass off the yard of a building and the strip around it)
+            if(mapNode.obj && isBuilding(*mapNode.obj) && hasApron())
+                ground.obstacle = tallGrass::Obstacle::Building;
         } else if(const FOWObject* fow = gwv.getYoungestFOWObject(pt))
         {
             const FoW_Type type = fow->getType();
@@ -81,6 +95,8 @@ namespace terrainGround {
             ground.obstacle = type == FoW_Type::Tree ?
                                 tallGrass::Obstacle::Tree :
                                 (type == FoW_Type::Granite ? tallGrass::Obstacle::Stone : tallGrass::Obstacle::None);
+            if((type == FoW_Type::Building || type == FoW_Type::Buildingsite) && hasApron())
+                ground.obstacle = tallGrass::Obstacle::Building;
         }
         const BoundaryStones& stones =
           vis == Visibility::FogOfWar ? gwv.getYoungestFOWNode(pt).boundary_stones : mapNode.boundary_stones;
