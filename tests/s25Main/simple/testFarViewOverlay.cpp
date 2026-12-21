@@ -525,6 +525,14 @@ BOOST_AUTO_TEST_CASE(WithTheMarkOfEnemiesAnEnemyBearsTheMarkBesidesTheHighlight)
     BOOST_TEST(mark.radius == mapTable::getEnemyMark(params, 500.f, 900.f, 0xFF405060).radius);
 }
 
+BOOST_AUTO_TEST_CASE(WithoutSettingsTheMapTableMarksTheEnemiesItHighlights)
+{
+    const mapTable::Params params = mapTable::getParams();
+    BOOST_TEST(params.hasEnemyMark);
+    BOOST_TEST(params.enemies > 0.f);
+    BOOST_TEST(mapTable::marksEnemy(params, true, Visibility::Visible) == params.isShown);
+}
+
 BOOST_AUTO_TEST_CASE(TheLinesOfTheGridAreAsWideAtEveryZoomAndGrowWithTheInterface)
 {
     mapTable::Params params{true, 1.f, 5.f, 2.5f};
