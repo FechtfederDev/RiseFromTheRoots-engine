@@ -58,3 +58,7 @@ GM_SWITCH(wind_forest_brighten_percent, Hd, false, true, 0, 100, 0, 50, 50, Swit
 GM_SWITCH(wind_forest_gust_gap_s, Hd, false, true, 0, 600, 0, 120, 120, Switch, Prototype, "2026-11-23",
           gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
           gettext_noop("Wind in the forests: mean time between two fronts of gusts in seconds (0: all the time)"))
+GM_SWITCH(wind_forest_trunk_percent, Hd, false, true, 0, 80, 0, 25, 25, Switch, Prototype, "2026-11-30",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
+          gettext_noop("Wind in the forests: share of the height of a tree from its foot that stays rigid in "
+                       "percent, the crown above it bends"))

@@ -3376,3 +3376,11 @@ msgstr ""
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original (0 original, 1 line)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: share of the height of a tree from its foot that stays rigid in percent, the crown above it bends"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Rigid trunk"
+msgstr ""
