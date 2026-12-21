@@ -550,6 +550,14 @@ msgid "Main menu as a tree: a bronze engraving of a tree beside the buttons, its
 msgstr "Hauptmenü als Baum: ein Kupferstich eines Baums in Bronze neben den Knöpfen, seine Wurzeln am unteren Rand (0 aus, 1 an)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu tree still"
+msgstr "Standbild des Hauptmenü-Baums"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu as a tree: still at this time after it was first shown (frames of 1/30 s, 0 runs)"
+msgstr "Hauptmenü als Baum: Standbild zu dieser Zeit nach dem ersten Zeigen (Bilder zu 1/30 s, 0 läuft)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Settlement chronicle size"
 msgstr "Siedlungs-Chronik: Größe"
 

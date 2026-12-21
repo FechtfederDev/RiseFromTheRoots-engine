@@ -35,6 +35,9 @@ GM_SWITCH(ui_menu_tree, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, 
           gettext_noop("Top level"), "", gettext_noop("Main menu as a tree"), "ui_theme",
           gettext_noop("Main menu as a tree: a bronze engraving of a tree beside the buttons, its roots along the "
                        "bottom (0 off, 1 on)"))
+GM_SWITCH(ui_menu_tree_at, Main, false, false, 0, 960, 0, 0, 0, Internal, Prototype, "2026-11-15",
+          gettext_noop("Top level"), "", gettext_noop("Main menu tree still"), "ui_menu_tree",
+          gettext_noop("Main menu as a tree: still at this time after it was first shown (frames of 1/30 s, 0 runs)"))
 GM_SWITCH(smooth_zoom, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Smooth wheel zoom"), "",
           gettext_noop("Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"))
