@@ -9,6 +9,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/JsonNumber.h"
+#include "graphicsMod/core/LoadProgress.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "helpers/containerUtils.h"
 #include "ogl/glBitmapItem.h"
@@ -1759,7 +1760,9 @@ void preload(const std::vector<glSmartBitmap*>& sprites)
     s.preloadOrder.assign(sprites.begin(), sprites.end());
     s.preloaded.clear();
     s.preloaded.insert(sprites.begin(), sprites.end());
+    graphicsMod::loadProgress::enter(graphicsMod::loadProgress::Part::HdTextures);
     repeatPreload();
+    graphicsMod::loadProgress::enter(graphicsMod::loadProgress::Part::Packing);
 }
 
 void repeatPreload()
@@ -1775,6 +1778,7 @@ void repeatPreload()
     // Sprites of the world
     const unsigned world = idx(Area::World);
     std::unordered_set<const libsiedler2::ArchivItem_BitmapBase*> inSprites;
+    std::vector<const glSmartBitmap*> withLayer;
     for(const glSmartBitmap* sprite : s.preloadOrder)
     {
         if(!s.preloaded.contains(sprite))
@@ -1785,8 +1789,25 @@ void repeatPreload()
             inSprites.insert(item.bmp);
             hasLayer |= s.byBitmap[world].count(item.bmp) > 0;
         }
-        if(!hasLayer)
-            continue;
+        if(hasLayer)
+            withLayer.push_back(sprite);
+    }
+    // Bitmaps drawn on their own: everything in the UI, in the world only what is not part of a sprite
+    std::vector<std::pair<Area, SpecMap::value_type>> direct;
+    for(const Area area : {Area::World, Area::Ui})
+    {
+        for(const auto& entry : s.byBitmap[idx(area)])
+        {
+            if(area != Area::World || !inSprites.count(entry.first))
+                direct.emplace_back(area, entry);
+        }
+    }
+    // A loading screen shows the progress texture by texture
+    const auto numToMake = static_cast<unsigned>(withLayer.size() + direct.size());
+    unsigned numMade = 0;
+    graphicsMod::loadProgress::count(numMade, numToMake);
+    for(const glSmartBitmap* sprite : withLayer)
+    {
         const auto it = s.textures[world].emplace(sprite, createTexture(*sprite, Area::World, 0)).first;
         numTextures += it->second ? 1 : 0;
         for(unsigned variant = 0; variant < numVariants(*sprite, Area::World); variant++)
@@ -1801,17 +1822,17 @@ void repeatPreload()
                 numTextures += itVariant.first->second ? 1 : 0;
             }
         }
+        graphicsMod::loadProgress::count(++numMade, numToMake);
     }
-    // Bitmaps drawn on their own: everything in the UI, in the world only what is not part of a sprite
-    for(const Area area : {Area::World, Area::Ui})
+    for(const auto& [area, entry] : direct)
     {
-        for(const auto& [bmp, spec] : s.byBitmap[idx(area)])
-        {
-            if(area == Area::World && inSprites.count(bmp))
-                continue;
-            const auto it = s.directTextures[idx(area)].emplace(bmp, createDirectTexture(*bmp, *spec)).first;
-            numTextures += it->second ? 1 : 0;
-        }
+        // The loading screen may have made the texture of its picture already, when it drew itself in between
+        auto& textures = s.directTextures[idx(area)];
+        auto it = textures.find(entry.first);
+        if(it == textures.end())
+            it = textures.emplace(entry.first, createDirectTexture(*entry.first, *entry.second)).first;
+        numTextures += it->second ? 1 : 0;
+        graphicsMod::loadProgress::count(++numMade, numToMake);
     }
     const auto ms =
       std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
