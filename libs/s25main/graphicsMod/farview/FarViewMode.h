@@ -13,10 +13,10 @@ namespace graphicsMod::farView {
 /// is drawn over the map, nothing in game state, savegames, replays or network.
 enum class View : unsigned
 {
-    Off,      ///< only the map, no light of the roads
+    Off,       ///< only the map, no light of the roads
     Transport, ///< the light of the roads (as the map look alone shows it)
-    Military, ///< strength of the own military buildings
-    Economy   ///< productivity of the own production buildings
+    Military,  ///< strength of the own military buildings
+    Economy    ///< productivity of the own production buildings
 };
 
 constexpr unsigned NUM_VIEWS = 4;
@@ -29,7 +29,10 @@ View before(View view);
 /// Name of a view in English (the language of the register, not translated)
 const char* getKey(View view);
 
-/// The view shown now (register far_view_mode)
+/// The views are on (register far_view, a game option): off, there is no switch and no view but the transport view,
+/// the far map is as it is without the views
+bool isEnabled();
+/// The view shown now (register far_view_mode), the transport view while the views are off
 View current();
 /// Makes a view the current one and remembers it (settings file). False if the register refuses (nothing changes).
 bool set(View view);

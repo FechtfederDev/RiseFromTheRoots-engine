@@ -124,6 +124,9 @@ GM_SWITCH(map_look_border_smooth, Main, false, true, 0, 1, 0x03, 1, 1, Stages, P
 GM_SWITCH(map_look_roads_smooth, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Accepted, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Map look smooth roads"), "map_look",
           gettext_noop("Light of the roads in the map look (0 with corners, 1 bends as the soft roads, 2 round)"))
+GM_SWITCH(far_view, Main, true, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-22",
+          gettext_noop("Top level"), "", gettext_noop("Views of the far map"), "",
+          gettext_noop("Views of the far map with the switch at the top (0 off: the far map as without views, 1 on)"))
 GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x0F, 1, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
           gettext_noop("View of the map far out (0 off, 1 goods and roads, 2 military, 3 workshops)"))

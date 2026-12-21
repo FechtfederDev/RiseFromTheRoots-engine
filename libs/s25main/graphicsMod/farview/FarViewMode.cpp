@@ -31,8 +31,16 @@ const char* getKey(const View view)
     return "Off";
 }
 
+bool isEnabled()
+{
+    return reg::value(reg::Key::far_view) != 0;
+}
+
 View current()
 {
+    // Without the views the far map is as it is without them: only the light of the roads
+    if(!isEnabled())
+        return View::Transport;
     const int value = reg::value(reg::Key::far_view_mode);
     return static_cast<View>(std::clamp(value, 0, static_cast<int>(NUM_VIEWS) - 1));
 }

@@ -37,10 +37,7 @@ namespace {
         return {};
     }
 
-    uiPainter::RectF toRect(const Rect& rect)
-    {
-        return uiPainter::toRectF(rect);
-    }
+    uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
     /// A chevron pointing left (direction -1) or right (1) in the rectangle
     void drawArrow(const Rect& rect, const int direction)
@@ -80,7 +77,7 @@ std::string getLabel()
 
 bool isShown()
 {
-    return mapLook::isGlowing(frame::current());
+    return isEnabled() && mapLook::isGlowing(frame::current());
 }
 
 void draw()
