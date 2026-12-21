@@ -135,3 +135,129 @@ GM_SWITCH(colour_balance_ground_saturation_percent, Light, false, true, -50, 30,
 GM_SWITCH(colour_balance_ground_hue_degrees, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-11-20",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Colour balance ground: hue"), "",
           gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_building_shadow_percent_wasteland, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the wasteland: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_building_contrast_percent_wasteland, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the wasteland: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_building_saturation_percent_wasteland, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the wasteland: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_building_hue_degrees_wasteland, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the wasteland: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_foliage_shadow_percent_wasteland, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the wasteland: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_foliage_contrast_percent_wasteland, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the wasteland: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_foliage_saturation_percent_wasteland, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the wasteland: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_foliage_hue_degrees_wasteland, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the wasteland: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_ground_shadow_percent_wasteland, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the wasteland: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_ground_contrast_percent_wasteland, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the wasteland: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_ground_saturation_percent_wasteland, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the wasteland: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_ground_hue_degrees_wasteland, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the wasteland: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_building_shadow_percent_winter, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the winter: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_building_contrast_percent_winter, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the winter: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_building_saturation_percent_winter, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the winter: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_building_hue_degrees_winter, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance buildings in the winter: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_foliage_shadow_percent_winter, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the winter: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_foliage_contrast_percent_winter, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the winter: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_foliage_saturation_percent_winter, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the winter: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_foliage_hue_degrees_winter, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance foliage in the winter: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_ground_shadow_percent_winter, Light, false, true, 0, 80, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the winter: lift the shadows"), "",
+          gettext_noop("Colour balance: lift the dark tones of the class in percent "
+                       "(only below its median, the lights stay)"))
+GM_SWITCH(colour_balance_ground_contrast_percent_winter, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the winter: contrast"), "",
+          gettext_noop("Colour balance: contrast of the class around its median in percent"))
+GM_SWITCH(colour_balance_ground_saturation_percent_winter, Light, false, true, -50, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the winter: saturation"), "",
+          gettext_noop("Colour balance: colour strength of the class in percent"))
+GM_SWITCH(colour_balance_ground_hue_degrees_winter, Light, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-11-21",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance ground in the winter: hue"), "",
+          gettext_noop("Colour balance: hue of the class turned in degrees"))

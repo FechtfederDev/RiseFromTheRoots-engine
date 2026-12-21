@@ -1837,6 +1837,102 @@ msgid "Colour balance ground: hue"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: lift the shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Colour balance: lift the dark tones of the class in percent (only below its median, the lights stay)"
 msgstr ""
 

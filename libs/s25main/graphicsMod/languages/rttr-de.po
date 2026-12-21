@@ -1837,6 +1837,102 @@ msgid "Colour balance ground: hue"
 msgstr "Farbbilanz Gelände: Farbton"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: lift the shadows"
+msgstr "Farbbilanz Gebäude im Ödland: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: contrast"
+msgstr "Farbbilanz Gebäude im Ödland: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: saturation"
+msgstr "Farbbilanz Gebäude im Ödland: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the wasteland: hue"
+msgstr "Farbbilanz Gebäude im Ödland: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: lift the shadows"
+msgstr "Farbbilanz Laub im Ödland: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: contrast"
+msgstr "Farbbilanz Laub im Ödland: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: saturation"
+msgstr "Farbbilanz Laub im Ödland: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the wasteland: hue"
+msgstr "Farbbilanz Laub im Ödland: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: lift the shadows"
+msgstr "Farbbilanz Gelände im Ödland: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: contrast"
+msgstr "Farbbilanz Gelände im Ödland: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: saturation"
+msgstr "Farbbilanz Gelände im Ödland: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the wasteland: hue"
+msgstr "Farbbilanz Gelände im Ödland: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: lift the shadows"
+msgstr "Farbbilanz Gebäude im Winter: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: contrast"
+msgstr "Farbbilanz Gebäude im Winter: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: saturation"
+msgstr "Farbbilanz Gebäude im Winter: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance buildings in the winter: hue"
+msgstr "Farbbilanz Gebäude im Winter: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: lift the shadows"
+msgstr "Farbbilanz Laub im Winter: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: contrast"
+msgstr "Farbbilanz Laub im Winter: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: saturation"
+msgstr "Farbbilanz Laub im Winter: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance foliage in the winter: hue"
+msgstr "Farbbilanz Laub im Winter: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: lift the shadows"
+msgstr "Farbbilanz Gelände im Winter: Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: contrast"
+msgstr "Farbbilanz Gelände im Winter: Kontrast"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: saturation"
+msgstr "Farbbilanz Gelände im Winter: Sättigung"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance ground in the winter: hue"
+msgstr "Farbbilanz Gelände im Winter: Farbton"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Colour balance: lift the dark tones of the class in percent (only below its median, the lights stay)"
 msgstr "Farbbilanz: dunkle Töne der Klasse in Prozent aufhellen (nur unter ihrem Median, die Lichter bleiben)"
 
