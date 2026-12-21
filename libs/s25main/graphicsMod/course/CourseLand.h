@@ -51,7 +51,8 @@ public:
     using Border = Fading<BorderPiece>;
     using Building = Fading<BuildingMark>;
 
-    /// ground: the colour of each node without an owner
+    /// ground: the colour of each node without an owner. Empty for the land alone, a layer to draw over a picture of
+    /// the ground: its colours are multiplied with their alpha, which is 0 without an owner
     LandFade(const MapExtent& mapSize, const std::vector<uiTokens::Rgba>& ground,
              std::vector<uiTokens::Rgba> playerColors);
 

@@ -6,8 +6,10 @@
 
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/course/CourseLand.h"
+#include "graphicsMod/overview/OverviewPicture.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include <memory>
 #include <vector>
 
 class GameWorldBase;
@@ -30,10 +32,17 @@ public:
 
 private:
     void updateTexture();
+    /// Draws the detailed picture of the ground (setting ui_minimap_picture). False until there is one
+    bool drawGround(const uiPainter::RectF& rect);
 
     const MapExtent mapSize_;
     const std::vector<uiTokens::Rgba> playerColors_;
-    LandFade land_;
+    const std::vector<uiTokens::Rgba> groundColors_;
+    /// The ground as a detailed picture, nullptr without
+    std::unique_ptr<overview::Picture> ground_;
+    /// The land is drawn as a layer over the detailed picture
+    bool isLandLayer_ = false;
+    std::unique_ptr<LandFade> land_;
     std::vector<uiTokens::Rgba> picture_;
     gl::Texture texture_;
 };

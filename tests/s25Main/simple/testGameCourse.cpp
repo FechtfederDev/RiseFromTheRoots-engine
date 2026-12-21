@@ -210,6 +210,27 @@ BOOST_AUTO_TEST_CASE(LandFadesOverToItsNewOwner)
     BOOST_TEST(!fade.update(playback, NO_FLASH, 0.5f));
 }
 
+// Over a picture of the ground: the same as on a ground of one colour, and nothing where nobody owns the land
+BOOST_AUTO_TEST_CASE(LandAloneIsALayerOverTheGround)
+{
+    const Course course = makeCourse();
+    Playback playback(course);
+    LandFade fade = makeFade(course);
+    LandFade layer(course.mapSize, {}, {RED, BLUE});
+    for(const unsigned gf : {100u, 250u, 400u})
+    {
+        playback.seek(gf);
+        fade.update(playback, NO_FLASH, 0.5f);
+        layer.update(playback, NO_FLASH, 0.5f);
+        BOOST_TEST_REQUIRE(layer.getNodeColors().size() == course.getNumNodes());
+        // (the ground of the other one is black, rounding twice may differ by one)
+        BOOST_TEST(getDifference(fade.getNodeColors(), layer.getNodeColors()) <= 1);
+    }
+    layer.update(playback, NO_FLASH, 1.f);
+    for(unsigned i = 0; i < course.getNumNodes(); ++i)
+        BOOST_TEST((layer.getNodeColors()[i].a == 0u) == (playback.getLand()[i] == 0u));
+}
+
 BOOST_AUTO_TEST_CASE(LandTakenAgainWhileItFadesDoesNotJump)
 {
     const Course course = makeCourse();

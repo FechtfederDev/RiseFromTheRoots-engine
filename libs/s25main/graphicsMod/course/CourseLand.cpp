@@ -139,9 +139,13 @@ std::vector<BorderPiece> getBorderPieces(const std::vector<uint8_t>& land, const
 LandFade::LandFade(const MapExtent& mapSize, const std::vector<Rgba>& ground, std::vector<Rgba> playerColors)
     : mapSize_(mapSize), playerColors_(std::move(playerColors))
 {
-    ground_.reserve(ground.size());
+    const size_t numNodes = static_cast<size_t>(mapSize.x) * mapSize.y;
+    RTTR_Assert(ground.empty() || ground.size() == numNodes);
+    // (mixing from nothing to a colour multiplies it with its alpha)
+    ground_.reserve(numNodes);
     for(const Rgba color : ground)
         ground_.push_back(mix(Rgba(0, 0, 0, 0xff), color, GROUND_BRIGHTNESS));
+    ground_.resize(numNodes, Rgba(0, 0, 0, 0));
     shown_ = ground_;
     from_ = ground_;
     progress_.resize(ground_.size(), 1.f);
