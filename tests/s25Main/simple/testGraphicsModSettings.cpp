@@ -267,6 +267,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
     const std::vector<std::tuple<const char*, int, int>> USER_VALUES_20261023 = {{"hd_world", 1, 1},
                                                                                  {"hd_ui", 1, 1},
                                                                                  {"new_look", 1, 1},
+                                                                                 {"ui_theme", 0, 0},
                                                                                  {"look", 1, 1},
                                                                                  {"shaders", 0, 0},
                                                                                  {"water", 1, 1},
