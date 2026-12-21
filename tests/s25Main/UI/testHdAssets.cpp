@@ -20,6 +20,7 @@
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -591,6 +592,127 @@ BOOST_AUTO_TEST_CASE(EntriesForALandscape)
 
     writePackage(dir, withField(entry("testarch", 1, "img.png", 2), "landschaft", "\"wasteland\""));
     BOOST_TEST(!hdAssets::load(dir.get().string()));
+}
+
+BOOST_AUTO_TEST_CASE(VariantsOfAGraphic)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Variant 1 is told apart by its ground mask, variant 2 by its light map
+    writePng(dir / "map.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    const std::string base = entry("testarch", 1, "img.png", 2);
+    const std::string variant1 = withField(withField(base, "bodenmaske", "\"map.png\""), "variante", "1");
+    const std::string variant2 = withField(withLight(base, "map.png"), "variante", "2");
+    enum class Shown
+    {
+        Original,
+        Variant0,
+        Variant1,
+        Variant2
+    };
+    const auto shownBy = [](const auto* tex) {
+        if(!tex)
+            return Shown::Original;
+        if(tex->groundTexture)
+            return Shown::Variant1;
+        return tex->lightTexture ? Shown::Variant2 : Shown::Variant0;
+    };
+    const auto archive = makeArchive();
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archive)[1]);
+    glSmartBitmap sprite;
+    sprite.add(&bmp);
+    // As a sprite and as a bitmap drawn on its own
+    const auto shown = [&](unsigned variant) {
+        const hdAssets::WorldScope world;
+        const hdAssets::VariantScope scope(variant);
+        const Shown bySprite = shownBy(hdAssets::getTexture(sprite));
+        BOOST_TEST((shownBy(hdAssets::getDirectTexture(bmp)) == bySprite), variant);
+        return bySprite;
+    };
+
+    writePackage(dir, variant2 + ", " + base + ", " + variant1);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST(hdAssets::getNumResolved() == 3u);
+    {
+        const hdAssets::WorldScope world;
+        BOOST_TEST(hdAssets::getNumVariants(sprite) == 3u);
+        BOOST_TEST((shownBy(hdAssets::getTexture(sprite)) == Shown::Variant0));
+    }
+    BOOST_TEST((shown(0) == Shown::Variant0));
+    BOOST_TEST((shown(1) == Shown::Variant1));
+    BOOST_TEST((shown(2) == Shown::Variant2));
+    // A variant the graphic does not have: variant 0
+    BOOST_TEST((shown(3) == Shown::Variant0));
+    // The same texture on every call
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::VariantScope scope(1);
+        BOOST_TEST(hdAssets::getTexture(sprite) == hdAssets::getTexture(sprite));
+    }
+
+    // Without variant 0 the others keep the original
+    writePackage(dir, variant1);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST((shown(0) == Shown::Original));
+    BOOST_TEST((shown(1) == Shown::Variant1));
+    BOOST_TEST((shown(2) == Shown::Original));
+
+    // Without variants a variant scope changes nothing: the same texture as without it
+    writePackage(dir, base);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    {
+        const hdAssets::WorldScope world;
+        BOOST_TEST(hdAssets::getNumVariants(sprite) == 1u);
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        const hdAssets::VariantScope scope(1);
+        BOOST_TEST(hdAssets::getTexture(sprite) == tex);
+    }
+
+    for(const std::string invalid : {"-1", "16", "1.5"})
+    {
+        writePackage(dir, withField(base, "variante", invalid));
+        BOOST_TEST(!hdAssets::load(dir.get().string()), invalid);
+    }
+    sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(VariantIsFixedByThePositionAndWellSpread)
+{
+    constexpr unsigned NUM_VARIANTS = 3;
+    constexpr unsigned MAP_SIZE = 64;
+    // Share of the nodes per variant and of neighbours in each direction (east, south-east, south, south-west) with
+    // the same variant: as by chance, 1 / NUM_VARIANTS, without stripes or diagonals
+    std::array<unsigned, NUM_VARIANTS> perVariant{};
+    std::array<unsigned, 4> sameAsNeighbour{};
+    const std::array<std::array<int, 2>, 4> directions = {{{1, 0}, {1, 1}, {0, 1}, {-1, 1}}};
+    for(unsigned y = 0; y < MAP_SIZE; y++)
+    {
+        for(unsigned x = 0; x < MAP_SIZE; x++)
+        {
+            const MapPoint pt(x, y);
+            const unsigned variant = hdAssets::chooseVariant(pt, NUM_VARIANTS);
+            BOOST_TEST_REQUIRE(variant < NUM_VARIANTS);
+            BOOST_TEST(hdAssets::chooseVariant(pt, NUM_VARIANTS) == variant);
+            BOOST_TEST(hdAssets::chooseVariant(pt, 1) == 0u);
+            perVariant[variant]++;
+            for(unsigned dir = 0; dir < directions.size(); dir++)
+            {
+                const MapPoint other((x + MAP_SIZE + directions[dir][0]) % MAP_SIZE,
+                                     (y + directions[dir][1]) % MAP_SIZE);
+                sameAsNeighbour[dir] += hdAssets::chooseVariant(other, NUM_VARIANTS) == variant ? 1 : 0;
+            }
+        }
+    }
+    constexpr float NUM_NODES = MAP_SIZE * MAP_SIZE;
+    constexpr float TOLERANCE = 0.05f;
+    for(const unsigned count : perVariant)
+        BOOST_TEST(std::abs(count / NUM_NODES - 1.f / NUM_VARIANTS) < TOLERANCE);
+    for(const unsigned count : sameAsNeighbour)
+        BOOST_TEST(std::abs(count / NUM_NODES - 1.f / NUM_VARIANTS) < TOLERANCE);
 }
 
 BOOST_AUTO_TEST_CASE(WallLightMaps)

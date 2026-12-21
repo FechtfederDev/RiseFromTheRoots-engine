@@ -255,6 +255,14 @@ msgstr "HD-Texturen aktiv"
 msgid "HD textures world"
 msgstr "HD-Texturen Welt"
 
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD variants"
+msgstr "HD-Varianten"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD variants by position (0 variant 0 everywhere)"
+msgstr "HD-Varianten je Position (0 überall Variante 0)"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Holes in the middle"
 msgstr "Löcher in der Wegmitte"

@@ -255,6 +255,14 @@ msgstr ""
 msgid "HD textures world"
 msgstr ""
 
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD variants"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD variants by position (0 variant 0 everywhere)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Holes in the middle"
 msgstr ""

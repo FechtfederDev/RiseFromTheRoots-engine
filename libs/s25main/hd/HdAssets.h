@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include "Rect.h"
+#include "gameTypes/MapCoordinates.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -47,6 +48,32 @@ std::optional<Area> parseAreaName(const std::string& name);
 /// Set the landscape of the map by the name of its description (LandscapeDesc::name: "greenland", "wasteland",
 /// "winterworld"; any other name: only the entries for every landscape). A change maps the entries again.
 void setLandscape(const std::string& landscapeName);
+
+/// An entry may be one of several variants of its graphic (field "variante", 0 without it, at most MAX_VARIANT), so
+/// that equal objects of the world do not all look the same. Variant 0 is the graphic as without variants. While a
+/// VariantScope with variant v exists, a sprite takes the layers of the entries of variant v; if none of its layers has
+/// one, it takes those of variant 0 (and the original where these have none either). Which variant an object shows is
+/// up to the code that draws it (chooseVariant), it is display only.
+constexpr unsigned MAX_VARIANT = 15;
+/// Number of variants of the sprite in the current area: 1 + the highest variant of an entry bound to one of its
+/// layers (1 if it has none)
+unsigned getNumVariants(const glSmartBitmap& bmp);
+/// Variant of the object at the node pt if numVariants (> 0) are there: fixed by the position and well spread, so
+/// neighbours differ without a pattern
+unsigned chooseVariant(MapPoint pt, unsigned numVariants);
+
+/// While an instance exists, the graphics drawn take the given variant
+class VariantScope
+{
+public:
+    explicit VariantScope(unsigned variant);
+    ~VariantScope();
+    VariantScope(const VariantScope&) = delete;
+    VariantScope& operator=(const VariantScope&) = delete;
+
+private:
+    unsigned prevVariant_;
+};
 
 struct Texture
 {

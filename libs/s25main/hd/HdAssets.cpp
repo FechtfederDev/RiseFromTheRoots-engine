@@ -5,8 +5,10 @@
 #include "HdAssets.h"
 #include "HdPng.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/GlContext.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "helpers/containerUtils.h"
 #include "ogl/glBitmapItem.h"
 #include "ogl/glSmartBitmap.h"
@@ -19,6 +21,7 @@
 #include "s25util/Log.h"
 #include <glad/glad.h>
 #include <boost/filesystem/path.hpp>
+#include <boost/functional/hash.hpp>
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <algorithm>
@@ -73,6 +76,8 @@ namespace {
         Area area = Area::World;
         /// Landscape of the entry in the names of the package, empty: every landscape
         std::string landscape;
+        /// Variant of the graphic (field "variante"), 0: the graphic without variants
+        unsigned variant = 0;
         /// Resource id of the archive, nullopt if the name is invalid
         std::optional<ResourceId> resId;
         /// Loaded original bitmap this layer matches (nullptr: not loaded or not matching). It replaces it if it is for
@@ -96,6 +101,11 @@ namespace {
     template<typename T>
     using PerArea = std::array<T, NUM_AREAS>;
     using SpecMap = std::unordered_map<const libsiedler2::ArchivItem_BitmapBase*, const LayerSpec*>;
+    /// A graphic in one of its variants from 1 on
+    template<typename T>
+    using VariantKey = std::pair<const T*, unsigned>;
+    template<typename T, typename Value>
+    using VariantMap = std::unordered_map<VariantKey<T>, Value, boost::hash<VariantKey<T>>>;
 
     struct State
     {
@@ -115,6 +125,14 @@ namespace {
         PerArea<std::unordered_map<const glSmartBitmap*, std::optional<Texture>>> textures;
         PerArea<std::unordered_map<const libsiedler2::ArchivItem_BitmapBase*, std::optional<DirectTexture>>>
           directTextures;
+        /// Layers of the variants from 1 on (variant 0: byBitmap), the highest variant bound to a bitmap (only bitmaps
+        /// with variants) and the textures made of them
+        PerArea<VariantMap<libsiedler2::ArchivItem_BitmapBase, const LayerSpec*>> byVariant;
+        PerArea<std::unordered_map<const libsiedler2::ArchivItem_BitmapBase*, unsigned>> maxVariant;
+        PerArea<VariantMap<glSmartBitmap, std::optional<Texture>>> variantTextures;
+        PerArea<VariantMap<libsiedler2::ArchivItem_BitmapBase, std::optional<DirectTexture>>> directVariantTextures;
+        /// Variant drawn right now (VariantScope)
+        unsigned currentVariant = 0;
         /// Bytes uploaded to HD textures (without mipmaps), for the log
         size_t uploadedBytes = 0;
         /// Softening of the player color mask (setPlayerSmooth): 0 the blocks of the original, 1 and 2 softer
@@ -145,27 +163,13 @@ namespace {
         return hdState;
     }
 
-    void deleteTextures()
+    /// Delete the GL textures of the HD textures in the maps and empty them
+    template<typename Map>
+    void deleteTextures(PerArea<Map>& perArea)
     {
-        for(auto& textures : state().textures)
+        for(Map& textures : perArea)
         {
-            for(auto& it : textures)
-            {
-                if(!it.second)
-                    continue;
-                VIDEODRIVER.deleteTexture(it.second->texture);
-                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture,
-                                          it.second->groundTexture})
-                {
-                    if(map)
-                        VIDEODRIVER.deleteTexture(map);
-                }
-            }
-            textures.clear();
-        }
-        for(auto& textures : state().directTextures)
-        {
-            for(auto& it : textures)
+            for(const auto& it : textures)
             {
                 if(!it.second)
                     continue;
@@ -181,6 +185,15 @@ namespace {
         }
     }
 
+    void deleteTextures()
+    {
+        State& s = state();
+        deleteTextures(s.textures);
+        deleteTextures(s.directTextures);
+        deleteTextures(s.variantTextures);
+        deleteTextures(s.directVariantTextures);
+    }
+
     void releaseGl(bool contextCurrent)
     {
         if(contextCurrent)
@@ -188,6 +201,10 @@ namespace {
         for(auto& textures : state().textures)
             textures.clear();
         for(auto& textures : state().directTextures)
+            textures.clear();
+        for(auto& textures : state().variantTextures)
+            textures.clear();
+        for(auto& textures : state().directVariantTextures)
             textures.clear();
     }
 
@@ -643,17 +660,53 @@ namespace {
         }
     }
 
-    std::optional<Texture> createTexture(const glSmartBitmap& bmp, Area area)
+    /// Layer bound to the bitmap in the area for the variant (nullptr: none, the original)
+    const LayerSpec* findLayer(const libsiedler2::ArchivItem_BitmapBase* bmp, Area area, unsigned variant)
     {
-        const SpecMap& byBitmap = state().byBitmap[idx(area)];
+        const State& s = state();
+        if(variant)
+        {
+            const auto& byVariant = s.byVariant[idx(area)];
+            const auto it = byVariant.find({bmp, variant});
+            return it != byVariant.end() ? it->second : nullptr;
+        }
+        const SpecMap& byBitmap = s.byBitmap[idx(area)];
+        const auto it = byBitmap.find(bmp);
+        return it != byBitmap.end() ? it->second : nullptr;
+    }
+
+    unsigned numVariants(const glSmartBitmap& bmp, Area area)
+    {
+        const auto& maxVariant = state().maxVariant[idx(area)];
+        unsigned result = 1;
+        if(maxVariant.empty())
+            return result;
+        for(const glBitmapItem& item : bmp.getItems())
+        {
+            const auto it = maxVariant.find(item.bmp);
+            if(it != maxVariant.end())
+                result = std::max(result, it->second + 1);
+        }
+        return result;
+    }
+
+    /// True if a layer of the sprite has an entry of the variant in the area
+    bool hasVariant(const glSmartBitmap& bmp, Area area, unsigned variant)
+    {
+        return std::any_of(bmp.getItems().begin(), bmp.getItems().end(), [area, variant](const glBitmapItem& item) {
+            return findLayer(item.bmp, area, variant) != nullptr;
+        });
+    }
+
+    std::optional<Texture> createTexture(const glSmartBitmap& bmp, Area area, unsigned variant)
+    {
         unsigned factor = 0, margin = 0;
         for(const glBitmapItem& item : bmp.getItems())
         {
-            const auto it = byBitmap.find(item.bmp);
-            if(it != byBitmap.end())
+            if(const LayerSpec* spec = findLayer(item.bmp, area, variant))
             {
-                factor = std::max(factor, it->second->factor);
-                margin = std::max(margin, it->second->border);
+                factor = std::max(factor, spec->factor);
+                margin = std::max(margin, spec->border);
             }
         }
         if(!factor)
@@ -677,8 +730,7 @@ namespace {
         {
             if(item.size.x == 0 || item.size.y == 0)
                 continue;
-            const auto it = byBitmap.find(item.bmp);
-            const LayerSpec* spec = it != byBitmap.end() ? it->second : nullptr;
+            const LayerSpec* spec = findLayer(item.bmp, area, variant);
             if(spec && spec->factor != factor)
             {
                 spec->warn("factor differs from the other layers of the sprite");
@@ -892,17 +944,32 @@ namespace {
         State& s = state();
         for(SpecMap& byBitmap : s.byBitmap)
             byBitmap.clear();
+        for(auto& byVariant : s.byVariant)
+            byVariant.clear();
+        for(auto& maxVariant : s.maxVariant)
+            maxVariant.clear();
+        const auto bind = [&s](const LayerSpec& spec) {
+            const unsigned area = idx(spec.area);
+            if(!spec.variant)
+            {
+                s.byBitmap[area][spec.bitmap] = &spec;
+                return;
+            }
+            s.byVariant[area][{spec.bitmap, spec.variant}] = &spec;
+            unsigned& maxVariant = s.maxVariant[area][spec.bitmap];
+            maxVariant = std::max(maxVariant, spec.variant);
+        };
         for(const LayerSpec& spec : s.specs)
         {
             if(spec.bitmap && spec.landscape.empty())
-                s.byBitmap[idx(spec.area)][spec.bitmap] = &spec;
+                bind(spec);
         }
         if(s.landscape.empty())
             return;
         for(const LayerSpec& spec : s.specs)
         {
             if(spec.bitmap && spec.landscape == s.landscape)
-                s.byBitmap[idx(spec.area)][spec.bitmap] = &spec;
+                bind(spec);
         }
     }
 } // namespace
@@ -965,6 +1032,14 @@ bool load(const std::string& dir)
                     throw std::runtime_error("'landschaft' must be 'gruen', 'oed' or 'winter'");
                 spec.landscape = *landscape;
             }
+            if(entry.get_child_optional("variante"))
+            {
+                // (without a default: a value that is no whole number is an error, not variant 0)
+                const int variant = entry.get<int>("variante");
+                if(variant < 0 || std::cmp_greater(variant, MAX_VARIANT))
+                    throw std::runtime_error("'variante' must be in [0, " + std::to_string(MAX_VARIANT) + "]");
+                spec.variant = static_cast<unsigned>(variant);
+            }
             if(const auto player = entry.get_optional<std::string>("ebenen.spieler"))
                 spec.player = (dirPath / *player).string();
             // Wall light (optional): on the top level of the entry, not in "ebenen"
@@ -997,6 +1072,7 @@ bool load(const std::string& dir)
                 shadow.factor = spec.factor;
                 shadow.area = spec.area;
                 shadow.landscape = spec.landscape;
+                shadow.variant = spec.variant;
                 shadow.isShadow = true;
                 shadow.owner = static_cast<int>(specs.size()) - 1;
                 specs.push_back(shadow);
@@ -1044,6 +1120,10 @@ void unload()
     deleteTextures();
     for(SpecMap& byBitmap : s.byBitmap)
         byBitmap.clear();
+    for(auto& byVariant : s.byVariant)
+        byVariant.clear();
+    for(auto& maxVariant : s.maxVariant)
+        maxVariant.clear();
     s.specs.clear();
     s.numEntries = 0;
     s.numLightMaps = 0;
@@ -1169,7 +1249,33 @@ unsigned getNumResolved()
     size_t result = 0;
     for(const SpecMap& byBitmap : state().byBitmap)
         result += byBitmap.size();
+    for(const auto& byVariant : state().byVariant)
+        result += byVariant.size();
     return static_cast<unsigned>(result);
+}
+
+unsigned getNumVariants(const glSmartBitmap& bmp)
+{
+    return numVariants(bmp, state().currentArea);
+}
+
+unsigned chooseVariant(const MapPoint pt, const unsigned numVariants)
+{
+    RTTR_Assert(numVariants > 0);
+    constexpr graphicsMod::math::GridHash gridHash(graphicsMod::math::HASH_KEYS_C);
+    // Any salt other than those of the ground features (the letters "vari"): the variants do not follow their patterns
+    constexpr uint32_t VARIANT_SALT = 0x76617269u;
+    return gridHash(pt.x, pt.y, VARIANT_SALT) % numVariants;
+}
+
+VariantScope::VariantScope(const unsigned variant) : prevVariant_(state().currentVariant)
+{
+    state().currentVariant = variant;
+}
+
+VariantScope::~VariantScope()
+{
+    state().currentVariant = prevVariant_;
 }
 
 WorldScope::WorldScope() : prevArea_(state().currentArea)
@@ -1257,8 +1363,16 @@ void repeatPreload()
         }
         if(!hasLayer)
             continue;
-        const auto it = s.textures[world].emplace(sprite, createTexture(*sprite, Area::World)).first;
+        const auto it = s.textures[world].emplace(sprite, createTexture(*sprite, Area::World, 0)).first;
         numTextures += it->second ? 1 : 0;
+        for(unsigned variant = 1; variant < numVariants(*sprite, Area::World); variant++)
+        {
+            if(!hasVariant(*sprite, Area::World, variant))
+                continue;
+            const auto itVariant = s.variantTextures[world].emplace(VariantKey<glSmartBitmap>(sprite, variant),
+                                                                    createTexture(*sprite, Area::World, variant));
+            numTextures += itVariant.first->second ? 1 : 0;
+        }
     }
     // Bitmaps drawn on their own: everything in the UI, in the world only what is not part of a sprite
     for(const Area area : {Area::World, Area::Ui})
@@ -1284,12 +1398,23 @@ const Texture* getTexture(const glSmartBitmap& bmp)
 {
     State& s = state();
     const Area area = s.currentArea;
-    if(!isActive() || s.byBitmap[idx(area)].empty())
+    if(!isActive())
+        return nullptr;
+    if(s.currentVariant && !s.byVariant[idx(area)].empty() && hasVariant(bmp, area, s.currentVariant))
+    {
+        auto& textures = s.variantTextures[idx(area)];
+        const VariantKey<glSmartBitmap> key(&bmp, s.currentVariant);
+        auto it = textures.find(key);
+        if(it == textures.end())
+            it = textures.emplace(key, createTexture(bmp, area, s.currentVariant)).first;
+        return it->second ? &*it->second : nullptr;
+    }
+    if(s.byBitmap[idx(area)].empty())
         return nullptr;
     auto& textures = s.textures[idx(area)];
     auto it = textures.find(&bmp);
     if(it == textures.end())
-        it = textures.emplace(&bmp, createTexture(bmp, area)).first;
+        it = textures.emplace(&bmp, createTexture(bmp, area, 0)).first;
     return it->second ? &*it->second : nullptr;
 }
 
@@ -1299,6 +1424,18 @@ const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& 
     if(!isActive())
         return nullptr;
     const unsigned area = idx(s.currentArea);
+    if(s.currentVariant)
+    {
+        if(const LayerSpec* spec = findLayer(&bmp, s.currentArea, s.currentVariant))
+        {
+            auto& textures = s.directVariantTextures[area];
+            const VariantKey<libsiedler2::ArchivItem_BitmapBase> key(&bmp, s.currentVariant);
+            auto it = textures.find(key);
+            if(it == textures.end())
+                it = textures.emplace(key, createDirectTexture(bmp, *spec)).first;
+            return it->second ? &*it->second : nullptr;
+        }
+    }
     const auto spec = s.byBitmap[area].find(&bmp);
     if(spec == s.byBitmap[area].end())
         return nullptr;
@@ -1354,6 +1491,20 @@ void forget(const glSmartBitmap& bmp)
         if(it->second)
             VIDEODRIVER.deleteTexture(it->second->texture);
         textures.erase(it);
+    }
+    for(auto& textures : state().variantTextures)
+    {
+        for(auto it = textures.begin(); it != textures.end();)
+        {
+            if(it->first.first != &bmp)
+            {
+                ++it;
+                continue;
+            }
+            if(it->second)
+                VIDEODRIVER.deleteTexture(it->second->texture);
+            it = textures.erase(it);
+        }
     }
 }
 

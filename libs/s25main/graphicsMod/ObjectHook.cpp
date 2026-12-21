@@ -152,6 +152,26 @@ namespace {
         return effects;
     }
 
+    /// Number of HD variants of the trees in the image drawn now (set by beginObjects), 1: none or switched off
+    unsigned numTreeVariants = 1;
+
+    /// The highest number of HD variants of a sprite of the trees (hdAssets::getNumVariants). The variant of a tree
+    /// stays the same in all its states; a tree type with fewer variants than this shows variant 0 for the others.
+    unsigned countTreeVariants()
+    {
+        // (the switch is looked up by its key, without it the variants are shown)
+        static const reg::Entry* const entry = reg::find("hd_variants");
+        if(!hdAssets::isActive() || (entry && reg::value(reg::keyOf(*entry)) == 0))
+            return 1;
+        unsigned result = 1;
+        for(unsigned type = 0; type < LOADER.tree_cache.size(); type++)
+        {
+            for(const glSmartBitmap& sprite : LOADER.tree_cache[type])
+                result = std::max(result, hdAssets::getNumVariants(sprite));
+        }
+        return result;
+    }
+
     /// Trees counted by the image (noTree::queryDrawCounter, for the bird sounds) while the mask pass draws the objects
     /// again: they do not count twice
     std::optional<unsigned short> treesOfImage;
@@ -256,7 +276,7 @@ namespace {
                     RTTR_Assert(e.scope == Kind::Fow ? e.fow != nullptr : e.world && e.object);
                     if(e.scope == Kind::Fow)
                     {
-                        const FowScope scope(*e.fow, e.pos);
+                        const FowScope scope(*e.fow, e.pt, e.pos);
                         e.fow->draw(e.pos);
                     } else if(e.scope == Kind::Node)
                     {
@@ -289,7 +309,7 @@ namespace {
                 case Kind::Fow:
                 {
                     RTTR_Assert(e.fow != nullptr);
-                    const FowScope scope(*e.fow, e.pos);
+                    const FowScope scope(*e.fow, e.pt, e.pos);
                     i = drawList(list, i);
                     break;
                 }
@@ -350,6 +370,7 @@ bool beginObjects(const GameWorldView& view)
         castShadow::beginObjects(frameContext());
     }
     objectEffects().beginObjects();
+    numTreeVariants = countTreeVariants();
     const objectList::Key key = keyOf(view);
     if(captureMask::isActive())
         treesOfImage = noTree::queryDrawCounter();
@@ -497,6 +518,9 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
       plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(smoke::getDrawCount()) :
                                                            std::nullopt)
 {
+    // A tree shows the HD variant of its node in every state (swaying, growing, falling)
+    if(numTreeVariants > 1 && obj.getGOT() == GO_Type::Tree)
+        variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
     if(canSmoke(obj))
     {
         objectEffects().beginSmoke(checkedCast<const noCoordBase*>(&obj)->getPos());
@@ -558,10 +582,11 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
 }
 
-FowScope::FowScope(const FOWObject& obj, const DrawPoint& pos)
-    : list_(objectList::Kind::Fow, nullptr, nullptr, &obj, MapPoint::invalid(), pos),
-      maskLayer_(captureMask::layerOf(obj.getType()))
+FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos)
+    : list_(objectList::Kind::Fow, nullptr, nullptr, &obj, pt, pos), maskLayer_(captureMask::layerOf(obj.getType()))
 {
+    if(numTreeVariants > 1 && obj.getType() == FoW_Type::Tree)
+        variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
     if(!castShadow::isActive())
         return;
     switch(obj.getType())
