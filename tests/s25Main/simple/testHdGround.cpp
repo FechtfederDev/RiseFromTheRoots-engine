@@ -160,6 +160,9 @@ struct FakeTextureGl
 {
     static GLuint nextName;
     static std::vector<GLuint> deleted;
+    static std::string extensions;
+    /// Anisotropy set per texture parameter call (0x84FE)
+    static std::vector<GLfloat> anisotropy;
 
     static void APIENTRY gen(GLsizei n, GLuint* names)
     {
@@ -171,9 +174,21 @@ struct FakeTextureGl
     static void APIENTRY parameter(GLenum, GLenum, GLint) {}
     static void APIENTRY image(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) {}
     static void APIENTRY getInteger(GLenum, GLint* value) { *value = 0; }
+    static void APIENTRY getFloat(GLenum, GLfloat* value) { *value = 16.f; }
+    static void APIENTRY parameterFloat(GLenum, GLenum name, GLfloat value)
+    {
+        if(name == 0x84FE)
+            anisotropy.push_back(value);
+    }
+    static const GLubyte* APIENTRY getString(GLenum name)
+    {
+        return reinterpret_cast<const GLubyte*>(name == GL_EXTENSIONS ? extensions.c_str() : "");
+    }
 };
 GLuint FakeTextureGl::nextName = 0;
 std::vector<GLuint> FakeTextureGl::deleted;
+std::string FakeTextureGl::extensions;
+std::vector<GLfloat> FakeTextureGl::anisotropy;
 
 /// The fake driver in the glad pointers (in a context of its own), the real ones back and no package after the test
 struct FakeTextureGlFixture
@@ -184,6 +199,9 @@ struct FakeTextureGlFixture
     PFNGLTEXPARAMETERIPROC texParameteri = glad_glTexParameteri;
     PFNGLTEXIMAGE2DPROC texImage2D = glad_glTexImage2D;
     PFNGLGETINTEGERVPROC getIntegerv = glad_glGetIntegerv;
+    PFNGLGETFLOATVPROC getFloatv = glad_glGetFloatv;
+    PFNGLTEXPARAMETERFPROC texParameterf = glad_glTexParameterf;
+    PFNGLGETSTRINGPROC getString = glad_glGetString;
 
     FakeTextureGlFixture()
     {
@@ -193,7 +211,12 @@ struct FakeTextureGlFixture
         glad_glTexParameteri = &FakeTextureGl::parameter;
         glad_glTexImage2D = &FakeTextureGl::image;
         glad_glGetIntegerv = &FakeTextureGl::getInteger;
+        glad_glGetFloatv = &FakeTextureGl::getFloat;
+        glad_glTexParameterf = &FakeTextureGl::parameterFloat;
+        glad_glGetString = &FakeTextureGl::getString;
         FakeTextureGl::deleted.clear();
+        FakeTextureGl::anisotropy.clear();
+        FakeTextureGl::extensions.clear();
         graphicsMod::glContext::created();
     }
     ~FakeTextureGlFixture()
@@ -206,6 +229,9 @@ struct FakeTextureGlFixture
         glad_glTexParameteri = texParameteri;
         glad_glTexImage2D = texImage2D;
         glad_glGetIntegerv = getIntegerv;
+        glad_glGetFloatv = getFloatv;
+        glad_glTexParameterf = texParameterf;
+        glad_glGetString = getString;
     }
 
     /// Images by file name: "<edge>.png" gives a gray square of that edge, other names fail
@@ -260,6 +286,23 @@ BOOST_FIXTURE_TEST_CASE(SwitchingThePackageReadsItsGround, FakeTextureGlFixture)
     // No package: every terrain original
     BOOST_TEST(hdg::sync("", decode).empty());
     BOOST_TEST(!hdg::find("gl_steppe"));
+}
+
+BOOST_FIXTURE_TEST_CASE(TexturesAreFilteredAnisotropicallyWhereTheDriverCan, FakeTextureGlFixture)
+{
+    const rttr::test::TmpFolder tmp;
+    const bfs::path dirA = tmp.get() / "a", dirB = tmp.get() / "b";
+    writePackage(dirA, R"([{"terrain": "gl_meadow1", "datei": "512.png"}])");
+    writePackage(dirB, R"([{"terrain": "gl_meadow2", "datei": "512.png"}])");
+    hdg::sync(dirA.string(), decode);
+    BOOST_TEST(FakeTextureGl::anisotropy.empty());
+
+    FakeTextureGl::extensions = "GL_ARB_texture_rg GL_EXT_texture_filter_anisotropic";
+    hdg::sync(dirB.string(), decode);
+    BOOST_TEST_REQUIRE(FakeTextureGl::anisotropy.size() == 1u);
+    // (more than the shortening of the ground plane, less than the driver allows)
+    BOOST_TEST(FakeTextureGl::anisotropy[0] > 1.8f);
+    BOOST_TEST(FakeTextureGl::anisotropy[0] < 16.f);
 }
 
 BOOST_AUTO_TEST_CASE(GlslIsPartOfTheTerrainShader)

@@ -61,7 +61,25 @@ namespace {
 
     bool isPowerOfTwo(unsigned value) { return value != 0u && (value & (value - 1u)) == 0u; }
 
-    /// Upload with mipmaps, repeating and filtered linearly
+    /// Names of EXT_texture_filter_anisotropic (core since OpenGL 4.6, not in the loader of OpenGL 2.1)
+    constexpr GLenum TEXTURE_MAX_ANISOTROPY = 0x84FE;
+    constexpr GLenum MAX_TEXTURE_MAX_ANISOTROPY = 0x84FF;
+    /// Anisotropy of the filtering: the ground plane is seen shortened by sqrt(3) in y, the textures have blades of a
+    /// few texels that would blur with the mipmap of the shorter direction
+    constexpr float ANISOTROPY = 4.f;
+
+    /// Anisotropic filtering of the bound texture, if the driver has it
+    void setAnisotropy()
+    {
+        if(!glContext::hasExtension("GL_EXT_texture_filter_anisotropic")
+           && !glContext::hasExtension("GL_ARB_texture_filter_anisotropic"))
+            return;
+        GLfloat maxAnisotropy = 1.f;
+        glGetFloatv(MAX_TEXTURE_MAX_ANISOTROPY, &maxAnisotropy);
+        glTexParameterf(GL_TEXTURE_2D, TEXTURE_MAX_ANISOTROPY, std::min(ANISOTROPY, maxAnisotropy));
+    }
+
+    /// Upload with mipmaps, repeating and filtered linearly (anisotropic if available)
     gl::Texture upload(const Image& image)
     {
         gl::Texture texture;
@@ -71,6 +89,7 @@ namespace {
         glBindTexture(GL_TEXTURE_2D, texture.get());
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        setAnisotropy();
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);

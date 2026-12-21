@@ -63,7 +63,7 @@ bool isValidSize(unsigned width, unsigned height);
 /// Mean color (RGB 0..1) of an image
 std::array<float, 3> getMeanColor(const Image& image);
 
-/// Texture of a terrain, uploaded with mipmaps
+/// Texture of a terrain, uploaded with mipmaps and anisotropic filtering where the driver has it
 struct Tile
 {
     unsigned texture = 0;
