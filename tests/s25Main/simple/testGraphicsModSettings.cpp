@@ -306,7 +306,10 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"water_waves", 3, 3},
                                                                                  {"water_depth", 2, 2},
                                                                                  {"water_swamp", 3, 3},
+                                                                                 {"water_wet", 3, 3},
                                                                                  {"water_mud_shore", 2, 2},
+                                                                                 {"water_mud_bank", 1, 1},
+                                                                                 {"water_surf_winter", 3, 3},
                                                                                  {"water_surf", 4, 4},
                                                                                  {"water_floes", 1, 1},
                                                                                  {"water_floes_pack", 1, 1},
@@ -537,12 +540,12 @@ BOOST_AUTO_TEST_CASE(FixedAndInternalValuesAreNotRead)
 
 BOOST_AUTO_TEST_CASE(WetBandIsReadFromTheSettings)
 {
-    // Width of the wet band at the coast: default 3 without the key, a stage of the file is kept and saved, too high
+    // Width of the wet band at the coast: default 4 without the key, a stage of the file is kept and saved, too high
     // values are clamped
     GraphicsModSettings missing;
     libsiedler2::ArchivItem_Ini empty(GraphicsModSettings::SECTION_NAME);
     missing.load(&empty);
-    BOOST_TEST(missing.get(K::water_wet) == 3);
+    BOOST_TEST(missing.get(K::water_wet) == 4);
     for(const int stage : {0, 1, 3, 4, 7})
     {
         libsiedler2::ArchivItem_Ini ini(GraphicsModSettings::SECTION_NAME);

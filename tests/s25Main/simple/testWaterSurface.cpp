@@ -1808,13 +1808,13 @@ BOOST_AUTO_TEST_CASE(FloePackFromItsSettings)
 
 BOOST_AUTO_TEST_CASE(MudBankFromItsSettings)
 {
-    // The sunken mud is off without its switch (the default); on, the width of the bank and the spacing of the lines
+    // The sunken mud is on by default and off with its switch; on, the width of the bank and the spacing of the lines
     // in world pixels, the shading (percent of the settings as a share) and the number of lines. The program takes them
     // in one uniform of the mud
     namespace ws = graphicsMod::waterSurface;
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
-    BOOST_TEST(reg::entry(K::water_mud_bank).defaultValue == 0);
+    BOOST_TEST(reg::entry(K::water_mud_bank).defaultValue == 1);
     const std::array<K, 8> keys = {{K::water_mud_bank, K::water_mud_bank_width_px, K::water_mud_bank_shade_percent,
                                     K::water_mud_bank_rings, K::water_mud_bank_ring_spacing_px,
                                     K::water_mud_bank_lip_percent, K::water_mud_bank_soft_px,

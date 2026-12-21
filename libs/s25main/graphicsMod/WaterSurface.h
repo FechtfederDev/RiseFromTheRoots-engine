@@ -784,7 +784,7 @@ constexpr CoastProfile COAST_SWAMP = {0.52f, 0.f, 0.09f, 0.03f, 0.26f, 0.35f, 0.
 constexpr CoastProfile COAST_SNOW = {0.52f, 0.07f, 0.1f, 0.03f, 0.26f, 0.45f, 0.f, 0.6f, 0.f, 0.35f, 1.4f, 0.f};
 // END COAST PROFILES
 const CoastProfile& getCoastProfile(Landscape landscape, ShoreKind kind);
-/// Snow shores (water_surf_winter, prototype): from this stage on the land shores of the winter that are not rock
+/// Snow shores (water_surf_winter): from this stage on the land shores of the winter that are not rock
 /// (tundra, taiga, snow) get the surf and the swash of a beach (SNOW_SURF instead of SURF_GRASS) and the coast profile
 /// COAST_SNOW, the band of wet snow tinted as slush (SNOW_SLUSH). The rocky shores of the mountains keep their surf.
 constexpr unsigned SNOW_SHORE_STAGE = 3;

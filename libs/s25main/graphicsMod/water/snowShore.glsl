@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Building block of the family water: snow shores of the winter (water_surf_winter, prototype;
+// Building block of the family water: snow shores of the winter (water_surf_winter;
 // waterSurface::PART_SNOW, drawn only with the surf). Land shores that are not rock (tundra, taiga, snow) get the surf
 // and the swash of a beach (SURF_LAND, SWASH_BEACH in water/surf.glsl) and the coast profile of a snow shore instead
 // of that of the land: a wide, irregular band of wet snow tinted as slush, the surge running up a little, foam at the

@@ -41,7 +41,7 @@ std::vector<std::string> getKeys(const std::vector<K>& keys)
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 54 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 57 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -87,7 +87,10 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Terrain", "Soft roads"},
                             {"Water & coast", "Water"},
                             {"Water & coast", "Water color"},
+                            {"Water & coast", "Wet band at the coast"},
+                            {"Water & coast", "Mud bank"},
                             {"Water & coast", "Surf"},
+                            {"Water & coast", "Surf in winter"},
                             {"Water & coast", "Ice floes"},
                             {"Water & coast", "Water decoration"},
                             {"Water & coast", "Reflections"},
@@ -140,15 +143,18 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
     // darker
     BOOST_TEST((menu::getStages(getItem("Ground shader")) == (std::vector<unsigned>{0, 1})));
     BOOST_TEST((menu::getStages(getItem("Colour world")) == (std::vector<unsigned>{0, 1, 2, 3, 4})));
+    BOOST_TEST((menu::getStages(getItem("Wet band at the coast")) == (std::vector<unsigned>{0, 1, 2, 3, 4})));
+    BOOST_TEST((menu::getStages(getItem("Mud bank")) == (std::vector<unsigned>{0, 1})));
+    BOOST_TEST((menu::getStages(getItem("Surf in winter")) == (std::vector<unsigned>{0, 1, 2, 3})));
     BOOST_TEST((menu::getStages(getItem("Water color")) == (std::vector<unsigned>{0, 2, 3})));
     BOOST_TEST((menu::getStages(getItem("Shadows")) == (std::vector<unsigned>{0, 2, 3, 4})));
     BOOST_TEST((menu::getStages(getItem("Shadow softness")) == (std::vector<unsigned>{0, 1, 2, 3, 4})));
     BOOST_TEST((getItem("Shadows").kind == menu::Kind::Stages));
     BOOST_TEST((getItem("Shadows").stageKey == K::cast_shadow_strength));
 
-    // No item: internal and fixed rows
+    // No item: internal and fixed rows and values in units
     for(const K key : {K::hd_player_smooth, K::terrain_detail_style, K::cast_shadow_length, K::terrain_mountain_meadow,
-                       K::water_wet, K::lava_rim, K::deco, K::gbuffer, K::deco_density, K::wall_light_slope})
+                       K::water_mud_bank_width_px, K::water_mud_bank_shade_percent, K::lava_rim, K::deco, K::gbuffer, K::deco_density, K::wall_light_slope})
         BOOST_TEST(!menu::findItem(key), reg::entry(key).key);
 }
 
@@ -295,8 +301,9 @@ BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)
     BOOST_TEST((menu::getMenuValues(K::cast_shadow_strength) == (std::vector<int>{2, 3, 4})));
     BOOST_TEST((menu::getMenuValues(K::object_shadow) == (std::vector<int>{0, 3})));
     BOOST_TEST((menu::getMenuValues(K::water_style) == (std::vector<int>{0, 2, 3})));
-    // A prototype without a menu item: every value of its range
     BOOST_TEST((menu::getMenuValues(K::water_wet) == (std::vector<int>{0, 1, 2, 3, 4})));
+    // A value in units: every value of its range
+    BOOST_TEST((menu::getMenuValues(K::water_mud_bank_ring_spacing_px) == (std::vector<int>{1, 2, 3, 4, 5})));
     BOOST_TEST((menu::getMenuValues(K::hd_player_smooth) == (std::vector<int>{2})));
     BOOST_TEST((menu::getMenuValues(K::cast_shadow_soft) == (std::vector<int>{0, 1, 2, 3, 4})));
     // The register for external tools carries them for every row, with the value of "on"
