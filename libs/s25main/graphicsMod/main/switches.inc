@@ -100,7 +100,7 @@ GM_SWITCH(glsl_reload, Diagnosis, true, true, 0, 1, 0x03, 0, 1, Diagnosis, Diagn
 GM_SWITCH(far_zoom_lod, Main, false, true, 0, 2, 0x07, 0, 2, Stages, Prototype, "2026-10-26",
           gettext_noop("Top level"), "", gettext_noop("Simplify far zoom"), "",
           gettext_noop("Simplify far zoom (0 off, 1 subtle, 2 strong)"))
-GM_SWITCH(far_zoom_shadows, Main, false, true, 0, 3, 0x0F, 0, 2, Stages, Prototype, "2026-11-26",
+GM_SWITCH(far_zoom_shadows, Main, false, true, 0, 3, 0x0F, 3, 3, Stages, Accepted, "2026-11-26",
           gettext_noop("Top level"), "", gettext_noop("Far zoom shadows"), "far_view",
           gettext_noop("Far zoom shadows with the views on and none chosen and the map look on: 0 all effects as near, "
                        "1 effects left out, 2 cast shadows without the mask pass, 3 cast shadows on the ground only"))

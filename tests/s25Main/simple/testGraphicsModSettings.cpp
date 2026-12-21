@@ -338,6 +338,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"roads_detail", 2, 2},
                                                                                  {"roads_wild", 4, 4},
                                                                                  {"roads_holes", 1, 1},
+                                                                                 {"far_zoom_shadows", 3, 3},
                                                                                  {"map_look", 0, 0},
                                                                                  {"map_look_onset", 2, 2},
                                                                                  {"map_look_exponent", 7, 7},

@@ -210,11 +210,15 @@ BOOST_AUTO_TEST_CASE(WithTheViewsTheZoomStartsNoLookButAViewTakesTheWholeMap)
 {
     reg::set(reg::Key::far_view, 1);
     reg::set(reg::Key::map_look, 3);
-    // No view chosen, far_zoom_shadows at its default: the map is as it is with all effects at every zoom
+    // No view chosen, far_zoom_shadows at its default: far out the cast shadows stay on the ground only
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::GroundOnly));
+    BOOST_TEST(contextAt(0.5f).farViewStage() == 1u);
+    // far_zoom_shadows 0: the map is as it is with all effects at every zoom
+    reg::set(reg::Key::far_zoom_shadows, 0);
     BOOST_TEST(contextAt(0.5f).farViewStage() == 0u);
     BOOST_TEST(contextAt(0.5f).farViewShare() == 0.f);
     BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::All));
-    // far_zoom_shadows on: far out the map keeps its colours and glows nowhere, only the effects are left out
+    // far_zoom_shadows above 0: far out the map keeps its colours and glows nowhere, only the effects are left out
     // over the zooms of the far zoom simplification (stage 1): nothing changes from FAR_ZOOM_FADE in
     reg::set(reg::Key::far_zoom_shadows, 2);
     BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::CastShadows));
