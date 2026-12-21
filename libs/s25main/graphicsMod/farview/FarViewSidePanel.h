@@ -14,15 +14,17 @@ class GamePlayer;
 
 /// The window at the right of the goods and roads view as a plan, floating off the right edge of the screen as the
 /// window of the goods (FarViewGoodsPanel) floats off the left one. Its tabs show the settings of the economy that go
-/// with the view: the transport order (FarViewTransportOrder). Other views may add their own tabs to it.
+/// with the view: the transport order (FarViewTransportOrder) and the distribution of the goods (FarViewDistribution).
+/// Other views may add their own tabs to it.
 namespace graphicsMod::farView::sidePanel {
 
 /// The tabs of the window
 enum class Tab : uint8_t
 {
-    Transport
+    Transport,
+    Distribution
 };
-constexpr unsigned NUM_TABS = 1;
+constexpr unsigned NUM_TABS = 2;
 
 /// A tab with its name at the top of the window
 struct TabBox

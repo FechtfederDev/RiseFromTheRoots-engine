@@ -6,6 +6,7 @@
 #include "CollisionDetection.h"
 #include "GamePlayer.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "mygettext/mygettext.h"
@@ -32,13 +33,16 @@ namespace {
         switch(tab)
         {
             case Tab::Transport: return _("Transport");
+            case Tab::Distribution: return _("Distribution");
         }
         return {};
     }
 
     unsigned getContentHeight(const GamePlayer& player)
     {
-        return transportOrder::getHeight(transportOrder::getNumEntries(player));
+        // (as high as the highest tab, so the window keeps its place when the tab changes)
+        return std::max(transportOrder::getHeight(transportOrder::getNumEntries(player)),
+                        distribution::getHeight(player));
     }
 
     Layout getLayoutFor(const GamePlayer& player)
@@ -85,6 +89,7 @@ void setTab(const Tab tab)
 {
     tab_ = tab;
     transportOrder::cancelDrag();
+    distribution::cancelDrag();
 }
 
 bool isShown()
@@ -108,6 +113,7 @@ void draw(const GamePlayer& player)
     switch(tab_)
     {
         case Tab::Transport: transportOrder::draw(player, layout.content); break;
+        case Tab::Distribution: distribution::draw(player, layout.content); break;
     }
 }
 
@@ -126,6 +132,7 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
     switch(tab_)
     {
         case Tab::Transport: transportOrder::onLeftDown(pos, player, layout.content); break;
+        case Tab::Distribution: distribution::onLeftDown(pos, player, layout.content); break;
     }
     return true;
 }
@@ -138,6 +145,7 @@ bool onMouseMove(const Position& pos, const GamePlayer& player)
     switch(tab_)
     {
         case Tab::Transport: return transportOrder::onMouseMove(pos, player, layout.content);
+        case Tab::Distribution: return distribution::onMouseMove(pos, player, layout.content);
     }
     return false;
 }
@@ -150,6 +158,7 @@ bool onLeftUp(const Position& pos, const GamePlayer& player)
     switch(tab_)
     {
         case Tab::Transport: return transportOrder::onLeftUp(pos, player, layout.content);
+        case Tab::Distribution: return distribution::onLeftUp(pos, player, layout.content);
     }
     return false;
 }

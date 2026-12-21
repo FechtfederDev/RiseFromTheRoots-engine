@@ -2706,3 +2706,7 @@ msgstr "Ansicht Betriebe als Plan: Deckkraft der Arbeitsbereiche der gewählten 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Work areas (percent)"
 msgstr "Arbeitsbereiche (Prozent)"
+
+#: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
+msgid "Distribution"
+msgstr "Verteilung"
