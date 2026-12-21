@@ -275,6 +275,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"ui_menu_chronicle_fx", 1, 1},
                                                                                  {"ui_menu_tree", 1, 1},
                                                                                  {"ui_menu_tree_at", 0, 0},
+                                                                                 {"ui_map_gallery", 0, 0},
                                                                                  {"smooth_zoom", 1, 1},
                                                                                  {"smooth_zoom_step", 2, 2},
                                                                                  {"smooth_zoom_speedup", 2, 2},

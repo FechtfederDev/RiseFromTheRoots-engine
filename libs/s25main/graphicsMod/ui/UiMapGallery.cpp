@@ -6,7 +6,6 @@
 #include "CollisionDetection.h"
 #include "Loader.h"
 #include "PreviewMinimap.h"
-#include "RTTR_Assert.h"
 #include "UiMenuTree.h"
 #include "UiMenuTreeControls.h"
 #include "UiTable.h"
@@ -42,6 +41,9 @@ namespace {
     /// The picture of a tile has the aspect of the preview of the selection, below it two lines of text
     constexpr float PICTURE_ASPECT = 388.f / 448.f;
     constexpr float TEXT_LINES = 2.4f;
+    /// Middle of the name below the picture and of the facts below the name, in lines of the text
+    constexpr float NAME_MIDDLE_LINES = 0.75f;
+    constexpr float FACTS_BELOW_NAME_LINES = 1.05f;
     /// On a low screen the pictures get smaller, down to this many lines of the text, so that two rows fit
     constexpr float MIN_PICTURE_LINES = 5.f;
     /// Pictures kept for scrolling back and forth, and pictures made in one frame (each reads a map file)
@@ -59,13 +61,6 @@ namespace {
     constexpr float CHOSEN_ALPHA = 0.16f;
     constexpr float EDGE_ALPHA = 0.25f;
     constexpr float SYMBOL_OFF_ALPHA = 0.45f;
-
-    const reg::Entry& getEntry()
-    {
-        static const reg::Entry* const entry = reg::find("ui_map_gallery");
-        RTTR_Assert(entry);
-        return *entry;
-    }
 
     RectF moved(const RectF& rect, const DrawPoint& by)
     {
@@ -88,12 +83,12 @@ namespace {
 
 bool isChosen()
 {
-    return reg::value(reg::keyOf(getEntry())) != 0;
+    return reg::value(reg::Key::ui_map_gallery) != 0;
 }
 
 void choose(const bool isGallery)
 {
-    reg::set(reg::keyOf(getEntry()), isGallery ? 1 : 0);
+    reg::set(reg::Key::ui_map_gallery, isGallery ? 1 : 0);
 }
 
 Layout::Layout(const RectF& area, const float lineHeight) : area_(area), lineHeight_(lineHeight)
@@ -134,12 +129,12 @@ RectF Layout::getPicture(const RectF& tile) const
 
 float Layout::getNameMiddle(const RectF& tile) const
 {
-    return getPicture(tile).bottom + 0.75f * lineHeight_;
+    return getPicture(tile).bottom + (NAME_MIDDLE_LINES * lineHeight_);
 }
 
 float Layout::getFactsMiddle(const RectF& tile) const
 {
-    return getNameMiddle(tile) + 1.05f * lineHeight_;
+    return getNameMiddle(tile) + (FACTS_BELOW_NAME_LINES * lineHeight_);
 }
 
 PictureCache::PictureCache(const unsigned capacity) : capacity_(capacity) {}

@@ -221,6 +221,8 @@ BOOST_AUTO_TEST_CASE(PicturesOfFewMapsAreKept)
 
 BOOST_AUTO_TEST_CASE(AClickOnATileChoosesTheMapAndTheChoiceOfTheViewIsKept)
 {
+    // The table comes first, its symbols choose the pictures
+    BOOST_TEST(reg::entry(reg::Key::ui_map_gallery).defaultValue == 0);
     set("ui_menu_tree", 1);
     graphicsMod::uiMapGallery::choose(true);
     auto desktop = std::make_unique<dskSelectMap>(CreateServerInfo(ServerType::Local, 0, "", "", false));
