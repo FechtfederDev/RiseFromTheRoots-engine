@@ -91,9 +91,9 @@ GM_SWITCH(deco_swamp, Deco, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-
 GM_SWITCH(deco_coast, Deco, false, true, 0, 4, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco",
           gettext_noop("Reeds at the coast"))
-GM_SWITCH(deco_grass, Deco, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+GM_SWITCH(deco_grass, Deco, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-11-01",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "", gettext_noop("Tall grass"))
-GM_SWITCH(deco_grass_fill, Deco, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+GM_SWITCH(deco_grass_fill, Deco, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-11-01",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "deco_grass",
           gettext_noop("Tall grass without large gaps"))
 GM_SWITCH(deco_grass_free, Deco, false, true, 0, 3, 0, 1, 1, Switch, Accepted, "2026-10-24",

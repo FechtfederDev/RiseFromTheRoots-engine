@@ -21,8 +21,8 @@ BOOST_AUTO_TEST_SUITE(TallGrassSuite)
 
 BOOST_AUTO_TEST_CASE(StagesAndZoom)
 {
-    // Dense by default; stages clamped; more clumps from stage to stage
-    BOOST_TEST(tg::DEFAULT_STAGE == 3u);
+    // Medium by default; stages clamped; more clumps from stage to stage
+    BOOST_TEST(tg::DEFAULT_STAGE == 2u);
     BOOST_TEST(tg::getStage() == tg::DEFAULT_STAGE);
     tg::setStage(7);
     BOOST_TEST(tg::getStage() == tg::MAX_STAGE);

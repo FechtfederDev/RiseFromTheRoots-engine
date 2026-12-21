@@ -168,10 +168,10 @@ BOOST_AUTO_TEST_CASE(ItemSetsItsRows)
     const menu::Item& grass = getItem("Tall grass");
     BOOST_TEST(
       (menu::getRowValues(grass, 0, 0)
-       == Rows{{K::deco_grass, 0}, {K::deco_grass_fill, 3}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 0}}));
+       == Rows{{K::deco_grass, 0}, {K::deco_grass_fill, 2}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 0}}));
     BOOST_TEST(
       (menu::getRowValues(grass, 1, 0)
-       == Rows{{K::deco_grass, 3}, {K::deco_grass_fill, 3}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 2}}));
+       == Rows{{K::deco_grass, 2}, {K::deco_grass_fill, 2}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 2}}));
     BOOST_TEST((menu::getRowValues(getItem("Water color"), 0, 3) == Rows{{K::water_style, 0}}));
 
     GraphicsModSettings settings;
@@ -212,7 +212,7 @@ BOOST_AUTO_TEST_CASE(LoadedSettingsGetItems)
     BOOST_TEST(settings.get(K::water_style) == 3);
     BOOST_TEST(settings.get(K::deco_grass) == 0);
     BOOST_TEST(settings.get(K::deco_wasteland_grass) == 0);
-    BOOST_TEST(settings.get(K::deco_grass_fill) == 3);
+    BOOST_TEST(settings.get(K::deco_grass_fill) == 2);
     // Shadows off keep a darkness of the menu
     settings.set(K::cast_shadow, 0);
     settings.set(K::object_shadow, 0);

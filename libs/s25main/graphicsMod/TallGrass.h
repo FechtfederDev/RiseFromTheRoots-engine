@@ -33,7 +33,7 @@ struct FrameContext;
 /// coverage of their clumps (a level of detail, the shape of the patches stays).
 ///
 /// Display only: nothing in game state, savegames, replays or network changes. Shown with the ground decoration (deco,
-/// world look) and its own setting deco_grass (default 3); stage 0
+/// world look) and its own setting deco_grass (default 2); stage 0
 /// draws nothing and changes no GL state.
 ///
 /// Wind: the clumps sway with the rhythm of the trees of the game (GameClient::getGlobalAnimation(8, 7 - x % 2,
@@ -48,8 +48,8 @@ enum class Profile : uint8_t
     Wasteland
 };
 
-/// Setting "deco_grass": 0 off, 1 sparse, 2 medium, 3 dense (default)
-constexpr unsigned DEFAULT_STAGE = 3;
+/// Setting "deco_grass": 0 off, 1 sparse, 2 medium (default), 3 dense
+constexpr unsigned DEFAULT_STAGE = 2;
 constexpr unsigned MAX_STAGE = 3;
 void setStage(unsigned stage);
 unsigned getStage();

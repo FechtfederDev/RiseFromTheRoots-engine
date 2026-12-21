@@ -758,6 +758,7 @@ namespace {
 } // namespace
 
 static_assert(static_cast<int>(MAX_STAGE) == reg::entry(reg::Key::deco_grass).maxValue);
+static_assert(static_cast<int>(DEFAULT_STAGE) == reg::entry(reg::Key::deco_grass).defaultValue);
 void setStage(unsigned stage)
 {
     reg::set(reg::Key::deco_grass, static_cast<int>(std::min(stage, MAX_STAGE)));
