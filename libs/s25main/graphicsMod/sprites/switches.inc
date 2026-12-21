@@ -38,6 +38,13 @@ GM_SWITCH(construction_aid_float, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Pro
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"), "hd",
           gettext_noop("The symbols of the building sites with an HD shadow float over their shadow and pulse gently "
                        "(0 they stand on the ground as in the original)"))
+GM_VALUE_PAGE(construction_aid_float, 95, Listed, gettext_noop("Floating construction aid"))
+GM_SLIDER(construction_aid_pulse_percent, construction_aid_float, gettext_noop("Size of the pulse"))
+GM_SLIDER(construction_aid_period_ms, construction_aid_float, gettext_noop("Length of a pulse"))
+GM_SLIDER(construction_aid_height_px, construction_aid_float, gettext_noop("Height over the shadow"))
+GM_SLIDER(construction_aid_shadow_percent, construction_aid_float, gettext_noop("Shadow against the pulse"))
+GM_SLIDER(construction_aid_phase_percent, construction_aid_float, gettext_noop("Spread of the pulses"))
+GM_SLIDER(construction_aid_shadow_opacity_percent, construction_aid_float, gettext_noop("Opacity of the shadow"))
 GM_SWITCH(construction_aid_pulse_percent, Hd, false, true, 0, 20, 0, 5, 5, Switch, Prototype, "2026-12-14",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
           "construction_aid_float",

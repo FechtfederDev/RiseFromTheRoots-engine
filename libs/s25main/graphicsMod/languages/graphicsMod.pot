@@ -3947,3 +3947,27 @@ msgid ""
 "Floating construction aid: opacity of the shadow on the ground in percent "
 "(the package gives only its shape)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Size of the pulse"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Length of a pulse"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Height over the shadow"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Shadow against the pulse"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Spread of the pulses"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Opacity of the shadow"
+msgstr ""

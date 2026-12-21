@@ -79,8 +79,6 @@ namespace {
     constexpr float FADE = 0.02f;
     /// Part of the course a new border needs to grow out
     constexpr float BORDER_GROW = 0.012f;
-    /// Unit of the strength of the light in the register
-    constexpr float PERCENT = 100.f;
     /// The outline of a finished building glows like fresh gilding for this part of the light, the tip of the burin
     /// tracing a new site is a spark of this radius (pixels of the world)
     constexpr float GILDING = 0.6f;
@@ -574,7 +572,7 @@ Light getLight()
 {
     const std::chrono::milliseconds duration(reg::value(reg::Key::ui_menu_chronicle_light_ms));
     return Light{std::chrono::duration<float>(duration).count(),
-                 static_cast<float>(reg::value(reg::Key::ui_menu_chronicle_light_percent)) / PERCENT};
+                 static_cast<float>(reg::value(reg::Key::ui_menu_chronicle_light_percent)) / math::PERCENT};
 }
 
 float getCycleSeconds()

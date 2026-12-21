@@ -247,19 +247,32 @@ private:
     gbuffer::FigureScope gbuffer_;
 };
 
-/// GameWorldView::drawConstructionAid: the symbols of the building qualities are a help over the world, not a part of
-/// it: they neither cast nor take on shadows (castShadow::Unshaded) and stay out of the mask pass
-/// (objectList::Unrecorded)
+/// GameWorldView::drawConstructionAid of node pt: the symbols of the building qualities are a help over the world, not
+/// a part of it: they neither cast nor take on shadows (castShadow::Unshaded) and stay out of the mask pass
+/// (objectList::Unrecorded); a symbol with an HD shadow floats over it (floatingAid)
 class ConstructionAidScope
 {
 public:
-    ConstructionAidScope();
+    explicit ConstructionAidScope(MapPoint pt);
     ConstructionAidScope(const ConstructionAidScope&) = delete;
     ConstructionAidScope& operator=(const ConstructionAidScope&) = delete;
 
 private:
+    /// A symbol with an HD shadow is drawn floating over it instead of the bitmap (floatingAid::getSymbol)
+    class FloatingSymbols final : public spriteHook::Replacement
+    {
+    public:
+        explicit FloatingSymbols(MapPoint pt);
+        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) override;
+
+    private:
+        MapPoint pt_;
+        spriteHook::ReplaceScope scope_;
+    };
+
     castShadow::Unshaded shadow_;
     objectList::Unrecorded list_;
+    FloatingSymbols floating_;
 };
 
 /// GameWorldView::Draw: the flying stone of a catapult (mask layer of the other objects)

@@ -416,6 +416,17 @@ bool collect(const Texture& wholeTexture, GLsizei numVertices, unsigned playerCo
     return true;
 }
 
+void drawQuad(const Texture& texture, const Arrays& arrays)
+{
+    if(collect(texture, QUAD_VERTICES, 0, false, arrays))
+        return;
+    glVertexPointer(2, GL_FLOAT, 0, arrays.vertices);
+    glTexCoordPointer(2, GL_FLOAT, 0, arrays.texCoords);
+    VIDEODRIVER.bindTexture(texture.texture);
+    glColor4ub(arrays.color[0], arrays.color[1], arrays.color[2], arrays.color[3]);
+    draw(texture, QUAD_VERTICES, 0, false, &arrays);
+}
+
 void drawListed(const objectList::Entry& sprite)
 {
     RTTR_Assert(sprite.kind == objectList::Kind::Sprite);

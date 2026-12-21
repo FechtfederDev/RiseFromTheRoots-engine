@@ -20,6 +20,8 @@ namespace graphicsMod::math {
 constexpr float PI = 3.14159265f;
 /// A full turn in double precision, for the phases of the effects driven by the game time
 constexpr double TWO_PI = 6.283185307179586;
+/// The whole in percent, for the values of the register in percent
+constexpr float PERCENT = 100.f;
 
 /// count values at a and b the same bit for bit, unlike ==: -0 is not 0 and a NaN equals itself. For the keys of
 /// caches that hold a result as long as its input stays the very same. T: no padding between its bytes.

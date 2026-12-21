@@ -159,6 +159,16 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
          {"wind_forest_brighten_percent", "Lighter leaves", "0 %", "100 %"},
          {"wind_forest_gust_gap_s", "Gust gap", "0 s", "600 s"},
        }},
+      {"Floating construction aid",
+       "construction_aid_float",
+       {
+         {"construction_aid_pulse_percent", "Size of the pulse", "0 %", "20 %"},
+         {"construction_aid_period_ms", "Length of a pulse", "500 ms", "10000 ms"},
+         {"construction_aid_height_px", "Height over the shadow", "0 px", "16 px"},
+         {"construction_aid_shadow_percent", "Shadow against the pulse", "-100 %", "100 %"},
+         {"construction_aid_phase_percent", "Spread of the pulses", "0 %", "100 %"},
+         {"construction_aid_shadow_opacity_percent", "Opacity of the shadow", "0 %", "100 %"},
+       }},
       {"Plants in groups",
        "deco_clusters",
        {

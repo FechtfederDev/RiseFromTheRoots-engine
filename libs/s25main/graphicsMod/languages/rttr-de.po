@@ -3983,3 +3983,27 @@ msgid ""
 msgstr ""
 "Schwebende Bauhilfe: Deckkraft des Schattens am Boden in Prozent (das "
 "Paket gibt nur seine Form)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Size of the pulse"
+msgstr "Stärke des Pulses"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Length of a pulse"
+msgstr "Dauer eines Pulses"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Height over the shadow"
+msgstr "Höhe über dem Schatten"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Shadow against the pulse"
+msgstr "Schatten gegen den Puls"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Spread of the pulses"
+msgstr "Verteilung der Pulse"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Opacity of the shadow"
+msgstr "Deckkraft des Schattens"

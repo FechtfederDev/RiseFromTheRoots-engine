@@ -15,6 +15,7 @@
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/FarViewHooks.h"
 #include "graphicsMod/Fire.h"
+#include "graphicsMod/FloatingAid.h"
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ShipWake.h"
@@ -44,6 +45,7 @@
 #include "nodeObjs/noTree.h"
 #include "gameTypes/GO_Type.h"
 #include "gameData/MapConsts.h"
+#include "s25util/colors.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <array>
@@ -955,7 +957,33 @@ FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos
 
 BorderScope::BorderScope() : maskLayer_(captureMask::Layer::Border) {}
 
-ConstructionAidScope::ConstructionAidScope() : shadow_(castShadows()) {}
+ConstructionAidScope::ConstructionAidScope(const MapPoint pt) : shadow_(castShadows()), floating_(pt) {}
+
+ConstructionAidScope::FloatingSymbols::FloatingSymbols(const MapPoint pt) : pt_(pt), scope_(*this) {}
+
+bool ConstructionAidScope::FloatingSymbols::replace(const glArchivItem_Bitmap& bmp, const Position& origin,
+                                                    const unsigned color)
+{
+    const std::optional<floatingAid::Symbol> symbol = floatingAid::getSymbol(bmp, pt_, origin, color);
+    if(!symbol)
+        return false;
+    for(const floatingAid::Layer* layer : {&symbol->shadow, &symbol->body})
+    {
+        spriteHook::Texture texture;
+        texture.texture = layer->texture;
+        texture.texSize = symbol->texSize;
+        texture.margin = symbol->margin;
+        texture.hd = true;
+        texture.foot = origin;
+        spriteHook::Arrays arrays;
+        arrays.vertices = &layer->vertices[0].x;
+        arrays.texCoords = &layer->texCoords[0].x;
+        arrays.color = {static_cast<GLubyte>(getRed(layer->color)), static_cast<GLubyte>(getGreen(layer->color)),
+                        static_cast<GLubyte>(getBlue(layer->color)), static_cast<GLubyte>(getAlpha(layer->color))};
+        spriteHook::drawQuad(texture, arrays);
+    }
+    return true;
+}
 
 StoneScope::StoneScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& foot, const float altitude)
     : list_(objectList::Kind::Stone, &world, nullptr, nullptr, pt, foot, altitude),

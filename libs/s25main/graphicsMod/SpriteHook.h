@@ -189,6 +189,10 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor = 0,
 /// GL arrays. false: no batch, the sprite class draws as before (set up the arrays, then draw()).
 bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays& arrays);
 
+/// A quad of a single bitmap whose arrays are set up (4 vertices, no player color): collected into the batch of the
+/// objects, else drawn now from these arrays with their color, as glArchivItem_Bitmap::draw draws a bitmap
+void drawQuad(const Texture& texture, const Arrays& arrays);
+
 /// Mask pass: draws a sprite of the object list (graphicsMod::objectList) as draw() would draw it in the mask pass,
 /// from its recorded vertex arrays (objectList::glData, bound with objectList::bindData)
 void drawListed(const objectList::Entry& sprite);
