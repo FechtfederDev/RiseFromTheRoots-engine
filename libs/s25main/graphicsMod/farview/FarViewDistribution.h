@@ -62,6 +62,10 @@ uint8_t getValueAt(const Rect& bar, int x);
 /// through factory and keeps it in current when the command is taken. True if a command was sent.
 bool change(GameCommandFactory& factory, Distributions& current, unsigned index, uint8_t value);
 
+/// Sends the standard distribution through factory, as the button "Default" of the distribution window does, and keeps
+/// it in current when the command is taken. True if a command was sent: only if the distribution changes.
+bool setStandard(GameCommandFactory& factory, Distributions& current, const Distributions& standard);
+
 /// The height of the tab for player
 unsigned getHeight(const GamePlayer& player);
 /// Lets go of the dragged bar without sending anything

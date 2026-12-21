@@ -214,6 +214,14 @@ bool change(GameCommandFactory& factory, Distributions& current, const unsigned 
     return true;
 }
 
+bool setStandard(GameCommandFactory& factory, Distributions& current, const Distributions& standard)
+{
+    if(standard == current || !factory.ChangeDistribution(standard))
+        return false;
+    current = standard;
+    return true;
+}
+
 unsigned getHeight(const GamePlayer& player)
 {
     unsigned mostEntries = 0;

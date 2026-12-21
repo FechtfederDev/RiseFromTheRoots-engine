@@ -71,6 +71,12 @@ private:
 /// when the command is taken. True if a command was sent. Without an active drag nothing is sent.
 bool drop(Drag& drag, unsigned slot, GameCommandFactory& factory, TransportOrders& current, bool hasLeather);
 
+/// Sends the standard order through factory, as the button "Default" of the transport window does (without the
+/// leather addon with the leather last), and keeps it in current when the command is taken. True if a command was sent:
+/// only if the order changes.
+bool setStandard(GameCommandFactory& factory, TransportOrders& current, const TransportOrders& standard,
+                 bool hasLeather);
+
 /// The number of entries of the list for player: one less without the leather addon
 unsigned getNumEntries(const GamePlayer& player);
 /// Lets go of the dragged entry without moving it

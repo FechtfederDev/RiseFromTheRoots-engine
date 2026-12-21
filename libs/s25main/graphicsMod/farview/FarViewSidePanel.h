@@ -39,6 +39,8 @@ struct Layout
     std::vector<TabBox> tabs;
     /// The room for the content of the chosen tab
     Rect content;
+    /// The button under the content that sets the standard values of the chosen tab, as in the windows of the game
+    Rect standardButton;
 };
 /// The window with room for content of this height for a screen of this size, floating a little off its right edge
 /// and centred in its height
@@ -57,7 +59,8 @@ bool isShown();
 bool canChange(const GamePlayer& player);
 /// Draws the window for player, if it is shown
 void draw(const GamePlayer& player);
-/// Chooses the tab or hands the press to the chosen tab; true if it is inside the window (the press is used up)
+/// Chooses the tab, sets the standard values of the chosen tab (the button under it) or hands the press to the chosen
+/// tab; true if it is inside the window (the press is used up)
 bool onLeftDown(const Position& pos, const GamePlayer& player);
 /// Hands the move to the chosen tab; true while it drags something
 bool onMouseMove(const Position& pos, const GamePlayer& player);

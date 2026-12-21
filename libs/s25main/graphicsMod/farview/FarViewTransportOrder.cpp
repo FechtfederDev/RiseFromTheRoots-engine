@@ -246,6 +246,16 @@ bool drop(Drag& drag, const unsigned slot, GameCommandFactory& factory, Transpor
     return true;
 }
 
+bool setStandard(GameCommandFactory& factory, TransportOrders& current, const TransportOrders& standard,
+                 const bool hasLeather)
+{
+    const TransportOrders order = toTransmitted(getShownOrder(standard, hasLeather), hasLeather);
+    if(order == current || !factory.ChangeTransport(order))
+        return false;
+    current = order;
+    return true;
+}
+
 unsigned getNumEntries(const GamePlayer& player)
 {
     return static_cast<unsigned>(getCurrentShownOrder(player).size());
