@@ -50,7 +50,7 @@ struct GraphicsModSettings
     /// by the cheat mode of RttR, the mod keys take them while the mod is active), KeyType::Invalid: no key.
     /// Key switching all effects together (HD graphics and shaders)
     KeyType allKey = KeyType::F5;
-    /// Key switching the HD graphics
+    /// Key opening the console of the mod, with dev_menu the developer menu
     KeyType hdKey = KeyType::F6;
     /// Key switching the shaders (world look with water, terrain and coast)
     KeyType shaderKey = KeyType::F7;

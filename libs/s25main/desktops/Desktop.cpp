@@ -12,7 +12,6 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/ModKeys.h"
-#include "graphicsMod/NewLook.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "helpers/toString.h"
 #include "ingameWindows/iwGraphicsMod.h"
@@ -58,11 +57,8 @@ void Desktop::drawImpl()
 bool Desktop::msgKeyDown(const KeyEvent& ke)
 {
     const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
-    if(graphicsMod::modKeys::opensMenu(ke, settings, graphicsMod::newLook::isAvailable()))
-    {
-        WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsMod>());
+    if(iwGraphicsMod::toggleWindowOfKey(ke))
         return true;
-    }
     // Only the all key: the other keys of the mod act on the game world
     return graphicsMod::modKeys::getAction(ke, settings) == graphicsMod::modKeys::Action::All
            && !graphicsMod::modKeys::onKey(ke, settings).empty();

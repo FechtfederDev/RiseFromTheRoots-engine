@@ -1469,10 +1469,6 @@ msgid "%1% = %2% (was %3%)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/SwitchConsole.cpp
-msgid "%1% is out of %2%..%3%"
-msgstr ""
-
-#: libs/s25main/graphicsMod/SwitchConsole.cpp
 msgid "Expected key=value: %1%"
 msgstr ""
 
@@ -1489,14 +1485,6 @@ msgid "Unknown key %1%, meant %2%?"
 msgstr ""
 
 #: libs/s25main/graphicsMod/SwitchConsole.cpp
-msgid "%1% = %2% (%3%..%4%, default %5%): %6%"
-msgstr ""
-
-#: libs/s25main/graphicsMod/SwitchConsole.cpp
-msgid "key=value, several separated by blanks. Tab: complete, up/down: earlier lines"
-msgstr ""
-
-#: libs/s25main/graphicsMod/SwitchConsole.cpp
 msgid "No key contains %1%"
 msgstr ""
 
@@ -1504,8 +1492,88 @@ msgstr ""
 msgid "%1% keys: %2%"
 msgstr ""
 
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "Commands"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "reset graphics: all graphics back to the factory settings, asks first"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "help: all commands and keys"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "help <word>: the keys with this word in their name or description"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "help <key>: what the key does, its range and its factory setting"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "<key>=<value>: sets the value at once and saves it, several separated by blanks"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "<key>: shows the value"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "reset <key>: one value back to its factory setting"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid ", factory setting %1%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "Value now %1%, range %2%..%3%, factory setting %4%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ConsoleHelp.cpp
+msgid "See also: %1%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1%: %2% is out of %3%..%4%, nothing changed"
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "No key has %1%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% values of the graphics differ from the factory settings. Type yes to reset them, anything else cancels."
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "The graphics have their factory settings already."
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "Expected reset graphics or reset <key>"
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% values reset to the factory settings."
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "Cancelled, nothing changed."
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% = %2% (%3%..%4%, factory setting %5%): %6%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "help lists all commands. Tab: complete, up/down: earlier lines"
+msgstr ""
+
 #: libs/s25main/ingameWindows/iwGraphicsModConsole.cpp
-msgid "Set switches"
+msgid "Console"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
@@ -3561,10 +3629,6 @@ msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Shows or hides the groups of all settings"
-msgstr ""
-
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
-msgid "General"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp

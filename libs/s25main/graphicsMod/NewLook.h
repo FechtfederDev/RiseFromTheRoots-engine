@@ -23,6 +23,8 @@ namespace newLook {
     /// theme of the interface is chosen. Without them the game is the original and the options menu entry has no
     /// effect.
     bool isAvailable();
+    /// A package of the mod is loaded: HD graphics, a look (or its shaders) or an overlay font
+    bool hasPackage();
     /// True if any measure is shown (as the all key counts it). Without anything available: false.
     bool isOn();
     /// Target of the all key (graphicsMod::modKeys): true to switch on. Only loaded parts count: if any of them is
@@ -35,6 +37,9 @@ namespace newLook {
     bool hasGraphics();
     bool areGraphicsOn();
     void setGraphicsOn(bool on);
+    /// The choice of the player (setting new_look): saved with the settings and acting on the graphics alone, the
+    /// interface and the font have switches of their own
+    void choose(GraphicsModSettings& settings, bool on);
     /// At start: with new_look 0 the graphics are hidden (the single switches are kept for switching on again). On the
     /// first start (no switch in the settings) with a package of the mod loaded the settings get the recommended look.
     /// The colour world is always the one of the recommended look, it has no entry in a menu of the players (another

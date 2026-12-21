@@ -5,14 +5,18 @@
 #pragma once
 
 #include "IngameWindow.h"
+#include "graphicsMod/SwitchConsole.h"
 #include <string>
+#include <vector>
 
-/// Input line of the developer menu of the graphics mod (iwGraphicsMod, button "Set switches"): sets switches by their
-/// key, also those without an item of the menu (prototypes), e.g. "lava_look=2 water_color=1", pasted with Ctrl+V.
-/// Tab completes the key, up calls up earlier lines and down later ones (on a fresh line the newest one), the lines
-/// are kept in the user data folder between runs. Return sets, Escape closes; a right click does not. A value acts at
-/// once in the running game and is saved in the settings file (graphicsMod::switchConsole). Display only: nothing here
-/// touches game state, savegames, replays or network.
+/// Console of the graphics mod, opened with the HD key (graphicsMod::modKeys) or from the developer menu
+/// (iwGraphicsMod, button "Set switches..."): below the answers a line that sets switches by their key, also those
+/// without an item of a menu (prototypes), e.g. "lava_look=2 water_color=1", pasted with Ctrl+V. "help" lists all
+/// commands and keys, "reset graphics" restores the factory settings. Tab completes the key, up calls up earlier lines
+/// and down later ones (on a fresh line the newest one), the lines are kept in the user data folder between runs.
+/// Return sets, Escape closes; a right click does not. A value acts at once in the running game and is saved in the
+/// settings file (graphicsMod::switchConsole). Display only: nothing here touches game state, savegames, replays or
+/// network.
 class iwGraphicsModConsole : public IngameWindow
 {
 public:
@@ -24,7 +28,9 @@ public:
 
 private:
     void setLine(const std::string& line);
+    void addMessages(const std::vector<graphicsMod::switchConsole::Message>& messages);
 
+    graphicsMod::switchConsole::Session session_;
     /// Line before the first completion step and the number of steps, so Tab steps through the matching keys
     std::string completionBase_;
     unsigned completionStep_ = 0;

@@ -112,7 +112,7 @@ namespace graphicsMod { namespace menu {
     /// (rttr/register.json "menuestufen").
     std::vector<int> getMenuValues(reg::Key key);
 
-    /// Name of the item and of a group in the language of the game (the first group is "General" in the menu, its
+    /// Name of the item and of a group in the language of the game (the first group is "Common" in the menu, its
     /// most used items stand on the overview)
     std::string getLabel(const Item& item);
     std::string getGroupName(const std::string& group);

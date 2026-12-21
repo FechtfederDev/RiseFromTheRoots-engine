@@ -141,7 +141,9 @@ namespace graphicsMod { namespace modKeys {
             const bool lookLoaded = switches::isAvailable(look);
             switch(action)
             {
-                case Action::None: break;
+                case Action::None:
+                case Action::Hd: // opens a window (getWindowOfHdKey)
+                    break;
                 case Action::All:
                 {
                     const switches::Switch& newLook = getSwitch("new_look");
@@ -150,13 +152,6 @@ namespace graphicsMod { namespace modKeys {
                     const bool on = !isShown(newLook);
                     switches::applyToGame(newLook, on ? 1u : 0u);
                     return switchNotice::allText(on, lookLoaded ? switches::getProblem(look) : "");
-                }
-                case Action::Hd:
-                {
-                    const auto shown = switches::toggle(getSwitch("hd"), 0u, 1u);
-                    if(!shown)
-                        break;
-                    return switchNotice::hdText(*shown);
                 }
                 case Action::Shaders:
                 {
@@ -217,9 +212,11 @@ namespace graphicsMod { namespace modKeys {
         return Action::None;
     }
 
-    bool opensMenu(const KeyEvent& ke, const GraphicsModSettings& settings, bool available)
+    KeyWindow getWindowOfHdKey(const KeyEvent& ke, const GraphicsModSettings& settings, bool available)
     {
-        return settings.devMenu && available && getAction(ke, settings) == Action::Hd;
+        if(!available || getAction(ke, settings) != Action::Hd)
+            return KeyWindow::None;
+        return settings.devMenu ? KeyWindow::DeveloperMenu : KeyWindow::Console;
     }
 
     std::string onKey(const KeyEvent& ke, const GraphicsModSettings& settings)

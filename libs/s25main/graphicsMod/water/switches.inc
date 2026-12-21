@@ -101,7 +101,7 @@ GM_SWITCH(water_river, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "202
 GM_SWITCH(water_river_lake, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water_river",
           gettext_noop("Rivers: tilted lakes calm"))
-GM_SWITCH(water_river_view, Water, true, false, 0, 1, 0x03, 1, 1, Diagnosis, Diagnosis, "2026-10-24",
+GM_SWITCH(water_river_view, Water, true, false, 0, 1, 0x03, 0, 1, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Water"), gettext_noop("River view"), "water_river",
           gettext_noop("Rivers: data view"))
 GM_SWITCH(water_toxic, Water, false, true, 0, 5, 0, 5, 5, Switch, Accepted, "2026-10-24",

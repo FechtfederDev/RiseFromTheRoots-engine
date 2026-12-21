@@ -8,10 +8,12 @@
 #include "Settings.h"
 #include "controls/ctrlEdit.h"
 #include "controls/ctrlMultiline.h"
+#include "controls/ctrlScrollBar.h"
 #include "driver/KeyEvent.h"
-#include "graphicsMod/SwitchConsole.h"
+#include "graphicsMod/ConsoleHelp.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
+#include <limits>
 #include <mygettext/mygettext.h>
 
 namespace console = graphicsMod::switchConsole;
@@ -26,9 +28,18 @@ enum
 
 constexpr int border = 15;
 constexpr int top = 30;
-constexpr Extent windowSize(520, 220);
+constexpr int spacing = 4;
+constexpr Extent windowSize(640, 420);
 constexpr unsigned lineHeight = 22;
+/// Two lines
 constexpr unsigned hintHeight = 36;
+
+unsigned getColor(const console::Message& message)
+{
+    if(!message.ok)
+        return COLOR_RED;
+    return message.style == console::Style::Entry ? COLOR_WHITE : COLOR_YELLOW;
+}
 
 boost::filesystem::path historyFile()
 {
@@ -48,19 +59,22 @@ console::History& getHistory()
 } // namespace
 
 iwGraphicsModConsole::iwGraphicsModConsole()
-    : IngameWindow(CGI_GRAPHICS_MOD_CONSOLE, IngameWindow::posLastOrCenter, windowSize, _("Set switches"),
+    : IngameWindow(CGI_GRAPHICS_MOD_CONSOLE, IngameWindow::posLastOrCenter, windowSize, _("Console"),
                    LOADER.getImageN("resource", 41), false, CloseBehavior::NoRightClick)
 {
     const unsigned width = windowSize.x - (2 * border);
-    ctrlEdit* edit = addEdit(ID_edLine, DrawPoint(border, top), Extent(width, lineHeight), TextureColor::Grey,
+    // The answers, below them the line and its hint
+    constexpr int hintTop = windowSize.y - border - hintHeight;
+    constexpr int lineTop = hintTop - spacing - lineHeight;
+    addMultiline(ID_txtLog, DrawPoint(border, top), Extent(width, lineTop - spacing - top), TextureColor::Grey,
+                 NormalFont);
+    ctrlEdit* edit = addEdit(ID_edLine, DrawPoint(border, lineTop), Extent(width, lineHeight), TextureColor::Grey,
                              NormalFont, 0, false, false, true);
-    ctrlMultiline* hint = addMultiline(ID_txtHint, DrawPoint(border, top + lineHeight + 4), Extent(width, hintHeight),
+    ctrlMultiline* hint = addMultiline(ID_txtHint, DrawPoint(border, hintTop), Extent(width, hintHeight),
                                        TextureColor::Invisible, NormalFont);
     hint->showBackground(false);
     hint->setScrollBarAllowed(false);
-    const int logTop = top + lineHeight + 4 + hintHeight + 4;
-    addMultiline(ID_txtLog, DrawPoint(border, logTop), Extent(width, windowSize.y - logTop - border),
-                 TextureColor::Grey, NormalFont);
+    addMessages(graphicsMod::consoleHelp::getCommands());
     edit->setFocus();
     setLine("");
 }
@@ -98,18 +112,34 @@ void iwGraphicsModConsole::msgEditEnter(const unsigned ctrl_id)
     if(ctrl_id != ID_edLine)
         return;
     const std::string line = getCtrl<ctrlEdit>(ID_edLine)->getText();
-    if(line.empty())
+    if(line.empty() && !session_.isAsking())
         return;
+    const bool isAnswer = session_.isAsking();
+    const console::Outcome outcome = session_.enter(line, SETTINGS.getGraphicsMod());
     auto* log = getCtrl<ctrlMultiline>(ID_txtLog);
+    // A list is read from its start
+    if(outcome.isHelp)
+        log->clear();
     log->addString("> " + line, COLOR_GREY);
-    const console::Outcome outcome = console::run(line, SETTINGS.getGraphicsMod());
-    for(const console::Message& message : outcome.messages)
-        log->addString(message.text, message.ok ? COLOR_YELLOW : COLOR_RED);
+    addMessages(outcome.messages);
+    // To the start of a list, else to the newest answer (the bar stops at its ends)
+    constexpr int wholeLog = std::numeric_limits<unsigned short>::max();
+    log->getCtrl<ctrlScrollBar>(0)->scroll(outcome.isHelp ? -wholeLog : wholeLog);
     if(outcome.settingsChanged)
         SETTINGS.save();
-    getHistory().add(line);
-    getHistory().save(historyFile());
+    if(!isAnswer)
+    {
+        getHistory().add(line);
+        getHistory().save(historyFile());
+    }
     setLine("");
+}
+
+void iwGraphicsModConsole::addMessages(const std::vector<console::Message>& messages)
+{
+    auto* log = getCtrl<ctrlMultiline>(ID_txtLog);
+    for(const console::Message& message : messages)
+        log->addString(message.text, getColor(message), false);
 }
 
 void iwGraphicsModConsole::msgEditChange(const unsigned ctrl_id)

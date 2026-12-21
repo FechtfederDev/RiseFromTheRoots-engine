@@ -57,8 +57,7 @@ void set(const Option& option, GraphicsModSettings& settings, const bool isOn)
 {
     if(option.key == Key::new_look)
     {
-        settings.set(option.key, isOn);
-        newLook::setGraphicsOn(isOn);
+        newLook::choose(settings, isOn);
         return;
     }
     switches::set(getSwitch(option), settings, isOn ? 1u : 0u);

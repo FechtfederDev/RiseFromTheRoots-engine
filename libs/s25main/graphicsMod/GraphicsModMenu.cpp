@@ -228,7 +228,7 @@ namespace graphicsMod { namespace menu {
         /// Rows that act only without the views of the far map, which show the map by their own switch
         constexpr std::array NO_MORE_ACTING_KEYS{Key::map_look_onset, Key::map_look_exponent};
         /// Name of the first group of the register in the developer menu, below the overview
-        constexpr const char* GENERAL_GROUP = gettext_noop("General");
+        constexpr const char* GENERAL_GROUP = gettext_noop("Common");
         /// The rows of the colour balance (graphicsMod::colourBalance) begin with this, it has a page of its own
         constexpr const char* COLOUR_BALANCE_PREFIX = "colour_balance_";
 

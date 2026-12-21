@@ -8,7 +8,9 @@
 #include "WindowManager.h"
 #include "controls/ctrlButton.h"
 #include "controls/ctrlCheck.h"
+#include "controls/ctrlEdit.h"
 #include "controls/ctrlGroup.h"
+#include "controls/ctrlMultiline.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
@@ -28,6 +30,8 @@
 #include "graphicsMod/SwitchConsole.h"
 #include "graphicsMod/ui/UiPlayerOptions.h"
 #include "graphicsMod/ui/UiTheme.h"
+#include "ingameWindows/iwGraphicsMod.h"
+#include "ingameWindows/iwGraphicsModConsole.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwSettings.h"
 #include "uiHelper/uiHelpers.hpp"
@@ -415,6 +419,58 @@ BOOST_AUTO_TEST_CASE(TurningTheInterfaceOffTellsTheWayBackFirst)
     BOOST_TEST(*switches::getByKey("ui_theme") == 1u);
     BOOST_TEST(graphicsMod::uiTheme::isShown());
     logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(HdKeyOpensAndClosesTheConsoleOrTheDeveloperMenu)
+{
+    graphicsMod::uiTheme::setShown(true);
+    // The theme chosen: the mod has something to switch
+    reg::set(K::ui_theme, 1);
+    auto shown = std::make_unique<dskMainMenu>();
+    Window& menu = *shown;
+    WINDOWMANAGER.switchTo(std::move(shown));
+    graphicsMod::uiTheme::setShown(false);
+    WINDOWMANAGER.draw();
+    const KeyEvent hdKey(KeyType::F6);
+    for(const bool devMenu : {false, true})
+    {
+        SETTINGS.getGraphicsMod().devMenu = devMenu;
+        BOOST_TEST(menu.msgKeyDown(hdKey));
+        IngameWindow* window = WINDOWMANAGER.getTopMostWindow();
+        BOOST_TEST_REQUIRE(window);
+        BOOST_TEST((dynamic_cast<iwGraphicsMod*>(window) != nullptr) == devMenu);
+        BOOST_TEST((dynamic_cast<iwGraphicsModConsole*>(window) != nullptr) == !devMenu);
+        BOOST_TEST(menu.msgKeyDown(hdKey));
+        WINDOWMANAGER.draw();
+        BOOST_TEST(!WINDOWMANAGER.getTopMostWindow());
+    }
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(ConsoleShowsItsAnswersAboveTheLine)
+{
+    iwGraphicsModConsole window;
+    Window& base = window;
+    const auto texts = base.getCtrls<ctrlMultiline>();
+    ctrlEdit& line = *base.getCtrls<ctrlEdit>().front();
+    ctrlMultiline& log = **std::max_element(
+      texts.begin(), texts.end(), [](const auto* a, const auto* b) { return a->getSize().y < b->getSize().y; });
+    BOOST_TEST(log.getPos().y + static_cast<int>(log.getSize().y) <= line.getPos().y);
+    // It opens with the commands, the way back to the factory settings first
+    BOOST_TEST_REQUIRE(log.getNumLines() == 2u);
+    BOOST_TEST(log.getLine(1).rfind("reset graphics", 0) == 0u);
+    const auto enter = [&](const std::string& text) {
+        line.setText(text);
+        base.msgEditEnter(line.getID());
+    };
+    enter("power_saving=1");
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::power_saving) == 1);
+    BOOST_TEST(log.getNumLines() == 4u);
+    enter("help power");
+    // A list replaces what was there before
+    BOOST_TEST(log.getLine(0) == "> help power");
+    BOOST_TEST(log.getLine(2).rfind("power_saving = 1", 0) == 0u);
+    BOOST_TEST(line.getText().empty());
 }
 
 BOOST_AUTO_TEST_CASE(AllKeyInTheMainMenuTurnsTheInterfaceOnAndMakesTheMenuAgain)

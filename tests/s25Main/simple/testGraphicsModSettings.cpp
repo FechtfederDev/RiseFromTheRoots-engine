@@ -44,7 +44,7 @@ BOOST_AUTO_TEST_CASE(DefaultsWithoutSection)
     BOOST_TEST(settings.overlayFont.empty());
     BOOST_TEST(settings.wallLightK == 0);
     BOOST_TEST(!settings.devMenu);
-    // Layout of the keys: F5 all effects, F6 HD graphics, F7 shaders, F4 one feature
+    // Layout of the keys: F5 all effects, F6 the console, F7 shaders, F4 one feature
     BOOST_TEST((settings.allKey == KeyType::F5));
     BOOST_TEST((settings.hdKey == KeyType::F6));
     BOOST_TEST((settings.shaderKey == KeyType::F7));

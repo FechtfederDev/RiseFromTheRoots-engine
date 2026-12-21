@@ -35,6 +35,10 @@ public:
     iwGraphicsMod();
     ~iwGraphicsMod() override;
 
+    /// Opens or closes the window of the graphics mod that belongs to the key (graphicsMod::modKeys): this one or the
+    /// console. Returns false for another key.
+    static bool toggleWindowOfKey(const KeyEvent& ke);
+
     void msgOptionGroupChange(unsigned ctrl_id, unsigned selection) override;
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgGroupComboSelectItem(unsigned group_id, unsigned ctrl_id, unsigned selection) override;

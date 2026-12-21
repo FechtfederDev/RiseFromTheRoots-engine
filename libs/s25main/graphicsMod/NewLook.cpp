@@ -29,9 +29,9 @@ namespace graphicsMod { namespace newLook {
         }
         bool isShown(const switches::Switch& sw) { return switches::getCurrent(sw, GraphicsModSettings()) != 0; }
         const PartHooks& ui() { return getInterfaceHooks(); }
-        /// A package of the mod is loaded: HD graphics, a look (or its shaders) or an overlay font
-        bool hasPackage() { return hasGraphics() || switches::isAvailable(font()); }
     } // namespace
+
+    bool hasPackage() { return hasGraphics() || switches::isAvailable(font()); }
 
     bool isAvailable() { return hasPackage() || ui().isChosen(); }
 
@@ -68,6 +68,12 @@ namespace graphicsMod { namespace newLook {
             switches::toggle(look(), 0u, 1u);
         else if(!on)
             switches::applyToGame(look(), 0u); // Shown as off while held back, the switch itself can still be on
+    }
+
+    void choose(GraphicsModSettings& settings, bool on)
+    {
+        settings.set(reg::Key::new_look, on ? 1 : 0);
+        setGraphicsOn(on);
     }
 
     bool getAllTarget(bool hdLoaded, bool hdShown, bool lookLoaded, bool lookShown, bool fontLoaded, bool fontShown,

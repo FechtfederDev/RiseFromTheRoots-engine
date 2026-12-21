@@ -4,47 +4,60 @@
 
 #pragma once
 
+#include "ConsoleMessage.h"
 #include <boost/filesystem/path.hpp>
 #include <string>
 #include <vector>
 
 struct GraphicsModSettings;
 
-/// Input line of the developer menu of the graphics mod (iwGraphicsModConsole): sets switches of the register by their
-/// key, also those without an item of the menu (prototypes), from a line like "lava_look=2 water_color=1" that can be
-/// pasted. A value acts as a change in the menu does: at once in the running game and in the settings. Only the
-/// switches of [graphics_mod]: nothing here touches game state, savegames, replays or network.
+/// Console of the graphics mod (iwGraphicsModConsole): sets switches of the register by their key, also those without
+/// an item of a menu (prototypes), from a line like "lava_look=2 water_color 1" that can be pasted, gives them back
+/// their factory setting ("reset") and tells what there is ("help", graphicsMod::consoleHelp). A value acts as a
+/// change in the menu does: at once in the running game and in the settings. Only the switches of [graphics_mod]:
+/// nothing here touches game state, savegames, replays or network.
 namespace graphicsMod::switchConsole {
-
-struct Message
-{
-    /// The assignment or query was done; false for an unknown key or a value that is no number
-    bool ok = false;
-    std::string text;
-};
 
 struct Outcome
 {
     std::vector<Message> messages;
     /// A saved value changed, so the settings file should be written
     bool settingsChanged = false;
+    /// The graphics are restored if the next line confirms it (Session)
+    bool asksToRestore = false;
+    /// A list to read from its start
+    bool isHelp = false;
 };
 
 /// The words of a line: separated by blanks, ';' or ',', blanks around '=' are ignored ("a = 1; b=2" gives "a=1",
 /// "b=2")
 std::vector<std::string> splitWords(const std::string& line);
 
-/// Runs every word of the line: "key=value" sets the switch (the value clamped to its stages), a key alone tells
-/// its value. One message per word, in their order.
+/// Runs a line: "help" and "reset" with their words, else "key=value" and "key value" set the switch (a value out of
+/// its range changes nothing) and a key alone tells its value, one message per key in their order.
 Outcome run(const std::string& line, GraphicsModSettings& settings);
+
+/// The lines entered in an open console: "reset graphics" asks first, the next line confirms or cancels
+class Session
+{
+public:
+    Outcome enter(const std::string& line, GraphicsModSettings& settings);
+    bool isAsking() const { return isAsking_; }
+
+private:
+    bool isAsking_ = false;
+};
 
 /// Keys of the register for a part of a key: those starting with it, then those containing it, each in the order of
 /// the register. All keys for an empty part.
 std::vector<std::string> findKeys(const std::string& part);
+/// The keys meant by an unknown one, the most similar first: those containing it, else those differing in a few
+/// letters. At most three.
+std::vector<std::string> findSimilarKeys(const std::string& unknown);
 
 struct Completion
 {
-    /// The line with its last word replaced by the match and '=', unchanged without a match
+    /// The line with its last word replaced by the match and '=' (no '=' after a command), unchanged without a match
     std::string line;
     std::vector<std::string> matches;
 };
@@ -52,7 +65,7 @@ struct Completion
 /// so repeated completion steps through them. A last word with '=' is not completed.
 Completion complete(const std::string& line, unsigned n);
 
-/// Key, value in the running game, stages, default and label of a switch, empty if the key is unknown
+/// Key, value in the running game, range, factory setting and label of a switch, empty if the key is unknown
 std::string describe(const std::string& key);
 /// Hint for the line being typed: the description of the key of its last word, else the keys matching it
 std::string hint(const std::string& line);

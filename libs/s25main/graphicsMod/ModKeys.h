@@ -15,11 +15,11 @@ struct KeyEvent;
 ///  - all key (default F5): all effects together, the HD graphics and the shaders (world look with water, terrain and
 ///    coast). If any of them is on, all go off, otherwise all go on. So if they differ, the first press switches all
 ///    off and the next one all on. The overlay font (overlay_font) counts as a third part, it goes with the others.
-///  - HD key (default F6): the HD graphics
+///  - HD key (default F6): opens and closes the console of the mod, for development its menu (getWindowOfHdKey)
 ///  - shader key (default F7): the shaders
 ///  - feature key (default F4): a single feature, see Feature
-/// A key only acts without Ctrl and Shift and only while the mod has something to switch for it (an HD package for the
-/// HD graphics, a look package for the shaders). Otherwise it goes on to the game as without the mod: F6 and F7 then
+/// A key only acts without Ctrl and Shift and only while the mod has something to switch for it (a look package for the
+/// shaders). Otherwise it goes on to the game as without the mod: F6 and F7 then
 /// keep their meaning in the cheat mode of RttR. Every key switches a switch of the register (graphicsMod::switches):
 /// whether something is loaded for it and the value it gets when switched on come from there (Entry::onValue), so the
 /// keys know no feature.
@@ -67,9 +67,17 @@ namespace graphicsMod { namespace modKeys {
     /// shaders, feature is taken.
     Action getAction(const KeyEvent& ke, const GraphicsModSettings& settings);
 
-    /// With the developer menu (setting dev_menu) the HD key opens and closes the menu (iwGraphicsMod) instead of
-    /// switching the HD graphics, like the other keys only while the mod has something to switch (available)
-    bool opensMenu(const KeyEvent& ke, const GraphicsModSettings& settings, bool available);
+    /// Window the HD key opens and closes: the console (iwGraphicsModConsole), with the developer menu (setting
+    /// dev_menu) that menu (iwGraphicsMod)
+    enum class KeyWindow
+    {
+        None,
+        Console,
+        DeveloperMenu
+    };
+    /// Window this key opens and closes, none for another key. Like the other keys only while the mod has something to
+    /// switch (available).
+    KeyWindow getWindowOfHdKey(const KeyEvent& ke, const GraphicsModSettings& settings, bool available);
 
     /// Handle a key in game: switch and return the text of the notice (graphicsMod::switchNotice). Empty if the key is
     /// not one of the mod or there is nothing to switch for it: then the key goes on to the game as without the mod.

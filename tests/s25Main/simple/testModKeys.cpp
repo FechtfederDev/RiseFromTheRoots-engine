@@ -103,22 +103,28 @@ BOOST_AUTO_TEST_CASE(KeysOfTheSettings)
     BOOST_TEST((mk::getAction(key(KeyType::Invalid), settings) == mk::Action::None));
 }
 
-// Developer menu (dev_menu): the HD key opens it while the mod has something to switch, otherwise as before
-BOOST_AUTO_TEST_CASE(DevMenuTakesTheHdKey)
+// The HD key opens the console, with the developer menu (dev_menu) that menu, while the mod has something to switch
+BOOST_AUTO_TEST_CASE(HdKeyOpensTheConsoleOrTheDeveloperMenu)
 {
+    using Window = mk::KeyWindow;
     GraphicsModSettings settings;
     BOOST_TEST(!settings.devMenu);
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F6), settings, true));
-    settings.devMenu = true;
-    BOOST_TEST(mk::opensMenu(key(KeyType::F6), settings, true));
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F6), settings, false));
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F6, true), settings, true));
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F6, false, true), settings, true));
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F5), settings, true));
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F7), settings, true));
-    settings.hdKey = KeyType::F1;
-    BOOST_TEST(mk::opensMenu(key(KeyType::F1), settings, true));
-    BOOST_TEST(!mk::opensMenu(key(KeyType::F6), settings, true));
+    for(const Window window : {Window::Console, Window::DeveloperMenu})
+    {
+        settings.devMenu = window == Window::DeveloperMenu;
+        settings.hdKey = KeyType::F6;
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F6), settings, true) == window));
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F6), settings, false) == Window::None));
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F6, true), settings, true) == Window::None));
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F6, false, true), settings, true) == Window::None));
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F5), settings, true) == Window::None));
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F7), settings, true) == Window::None));
+        settings.hdKey = KeyType::F1;
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F1), settings, true) == window));
+        BOOST_TEST((mk::getWindowOfHdKey(key(KeyType::F6), settings, true) == Window::None));
+        // The key switches nothing
+        BOOST_TEST(mk::onKey(key(KeyType::F1), settings).empty());
+    }
 }
 
 BOOST_AUTO_TEST_CASE(AllKeyTarget)

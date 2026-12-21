@@ -19,6 +19,7 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/MenuRows.h"
+#include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
@@ -404,6 +405,18 @@ iwGraphicsMod::iwGraphicsMod()
 }
 
 iwGraphicsMod::~iwGraphicsMod() = default;
+
+bool iwGraphicsMod::toggleWindowOfKey(const KeyEvent& ke)
+{
+    using graphicsMod::modKeys::KeyWindow;
+    switch(graphicsMod::modKeys::getWindowOfHdKey(ke, SETTINGS.getGraphicsMod(), graphicsMod::newLook::isAvailable()))
+    {
+        case KeyWindow::None: break;
+        case KeyWindow::Console: WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsModConsole>()); return true;
+        case KeyWindow::DeveloperMenu: WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsMod>()); return true;
+    }
+    return false;
+}
 
 void iwGraphicsMod::addOverview()
 {

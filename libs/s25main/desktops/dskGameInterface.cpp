@@ -852,10 +852,9 @@ bool dskGameInterface::msgRightUp(const MouseCoords& /*mc*/) //-V524
 
 bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
 {
-    // Developer menu of the graphics mod (setting dev_menu): the HD key opens and closes it instead
-    if(graphicsMod::modKeys::opensMenu(ke, SETTINGS.getGraphicsMod(), graphicsMod::newLook::isAvailable()))
+    // Console of the graphics mod or its developer menu
+    if(iwGraphicsMod::toggleWindowOfKey(ke))
     {
-        WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsMod>());
         cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
         return true;
     }
