@@ -96,5 +96,20 @@ void draw(const frame::FrameContext& context);
 
 /// The middles of count symbols each width wide and step apart in a row centred over top, in pixels of the world
 std::vector<PointF> getPlaces(const PointF& top, unsigned count, float width, float step);
+/// The part of a picture of the game that is not transparent, in its pixels from its top left corner
+struct PictureBox
+{
+    PointF middle;
+    PointF size;
+};
+/// A picture drawn scaled by scale with its top left corner at topLeft
+struct PicturePlace
+{
+    float scale;
+    PointF topLeft;
+};
+/// The place of a picture whose box fills size at its larger side, centred on centre: the pictures of the goods and
+/// jobs have margins of their own, unlike each other
+PicturePlace placePicture(const PictureBox& box, const PointF& centre, float size);
 
 } // namespace graphicsMod::farView::workshopCauses

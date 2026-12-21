@@ -24,7 +24,10 @@
 #include "gameData/BuildingProperties.h"
 #include "gameData/GameConsts.h"
 #include "gameData/JobConsts.h"
+#include "libsiedler2/ArchivItem_BitmapBase.h"
+#include "libsiedler2/ColorBGRA.h"
 #include "s25util/colors.h"
+#include <glad/glad.h>
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
@@ -134,20 +137,49 @@ namespace {
         return missing;
     }
 
-    /// A picture of the game as large as fits size centred on centre, in its colours times color
+    /// The box of the pixels of a picture that are not transparent (all of it if it is no bitmap or has none)
+    PictureBox getPictureBox(const ITexture& texture)
+    {
+        static std::unordered_map<const ITexture*, PictureBox> boxes;
+        if(const auto it = boxes.find(&texture); it != boxes.end())
+            return it->second;
+        const Extent extent = texture.getSize();
+        PictureBox box{PointF(extent) / 2.f, PointF(extent)};
+        if(const auto* bitmap = dynamic_cast<const libsiedler2::ArchivItem_BitmapBase*>(&texture))
+        {
+            Position low(bitmap->getWidth(), bitmap->getHeight()), high(-1, -1);
+            for(uint16_t y = 0; y < bitmap->getHeight(); y++)
+            {
+                for(uint16_t x = 0; x < bitmap->getWidth(); x++)
+                {
+                    if(bitmap->getPixel(x, y).getAlpha() == 0)
+                        continue;
+                    low = Position(std::min<int>(low.x, x), std::min<int>(low.y, y));
+                    high = Position(std::max<int>(high.x, x), std::max<int>(high.y, y));
+                }
+            }
+            if(high.x >= low.x)
+            {
+                const PointF size(static_cast<float>(high.x - low.x + 1), static_cast<float>(high.y - low.y + 1));
+                box = PictureBox{PointF(low) + size / 2.f, size};
+            }
+        }
+        boxes.emplace(&texture, box);
+        return box;
+    }
+
+    /// A picture of the game whose visible part fills size, centred on centre, in its colours times color
     void drawPicture(ITexture* texture, const PointF& centre, const float size, const unsigned color)
     {
-        if(!texture)
+        if(!texture || texture->getSize().x == 0 || texture->getSize().y == 0)
             return;
-        const Extent extent = texture->getSize();
-        if(extent.x == 0 || extent.y == 0)
-            return;
-        const float scale = size / static_cast<float>(std::max(extent.x, extent.y));
-        const Extent drawn(static_cast<unsigned>(std::lround(static_cast<float>(extent.x) * scale)),
-                           static_cast<unsigned>(std::lround(static_cast<float>(extent.y) * scale)));
-        const DrawPoint origin(static_cast<int>(std::lround(centre.x - (static_cast<float>(drawn.x) / 2.f))),
-                               static_cast<int>(std::lround(centre.y - (static_cast<float>(drawn.y) / 2.f))));
-        texture->draw(Rect(origin, drawn), Rect(Position(0, 0), extent), color);
+        const PicturePlace place = placePicture(getPictureBox(*texture), centre, size);
+        glPushMatrix();
+        glTranslatef(place.topLeft.x, place.topLeft.y, 0.f);
+        glScalef(place.scale, place.scale, 1.f);
+        // (a picture is drawn with its origin at the point given)
+        texture->drawFull(texture->getOrigin(), color);
+        glPopMatrix();
     }
 
     /// A patch of land engraved: a rhombus of a node with two furrows across it
@@ -319,6 +351,13 @@ std::vector<PointF> getPlaces(const PointF& top, const unsigned count, const flo
     for(unsigned i = 0; i < count; i++, x += step)
         places.emplace_back(x, top.y);
     return places;
+}
+
+PicturePlace placePicture(const PictureBox& box, const PointF& centre, const float size)
+{
+    RTTR_Assert(box.size.x > 0.f && box.size.y > 0.f);
+    const float scale = size / std::max(box.size.x, box.size.y);
+    return PicturePlace{scale, centre - box.middle * scale};
 }
 
 void draw(const frame::FrameContext& context)

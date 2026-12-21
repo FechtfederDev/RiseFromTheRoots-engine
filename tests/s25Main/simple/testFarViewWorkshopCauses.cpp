@@ -122,4 +122,19 @@ BOOST_AUTO_TEST_CASE(TheSymbolsStandInARowCentredOverTheBuilding)
     BOOST_TEST(causes::getPlaces(PointF(0.f, 0.f), 0, 20.f, 22.f).empty());
 }
 
+BOOST_AUTO_TEST_CASE(APictureIsCentredOnItsVisiblePartAndFillsTheSizeWithIt)
+{
+    // A picture of 20 by 16 pixels whose visible part is the 8 by 6 pixels from 10,2 (as a good drawn up right)
+    const causes::PictureBox box{PointF(14.f, 5.f), PointF(8.f, 6.f)};
+    const causes::PicturePlace place = causes::placePicture(box, PointF(100.f, 50.f), 16.f);
+    BOOST_TEST(place.scale == 2.f);
+    // The middle of the visible part lies on the centre, whatever the margins
+    BOOST_TEST(place.topLeft.x + box.middle.x * place.scale == 100.f);
+    BOOST_TEST(place.topLeft.y + box.middle.y * place.scale == 50.f);
+    // A tall picture fills the size with its height
+    BOOST_TEST(
+      causes::placePicture(causes::PictureBox{PointF(4.f, 8.f), PointF(4.f, 16.f)}, PointF(0.f, 0.f), 16.f).scale
+      == 1.f);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
