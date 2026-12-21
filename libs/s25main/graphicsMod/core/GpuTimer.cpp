@@ -8,7 +8,6 @@
 #include <glad/glad.h>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <vector>
 
 namespace graphicsMod::gpuTimer {
@@ -76,13 +75,8 @@ namespace {
         if(!id || !glGenQueries || !glBeginQuery || !glGetQueryObjectuiv)
             return s;
         const unsigned version = glVersion();
-        if(version >= 33)
-            s.available = true;
-        else
-        {
-            const auto* e = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
-            s.available = e && std::strstr(e, "timer_query");
-        }
+        s.available = version >= 33 || glContext::hasExtension("GL_ARB_timer_query")
+                      || glContext::hasExtension("GL_EXT_timer_query");
         const auto& loader = glContext::getProcLoader();
         if(!s.available || version < 45 || !loader || !glGenBuffers || !glBindBuffer)
             return s;

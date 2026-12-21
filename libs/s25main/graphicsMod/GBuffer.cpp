@@ -246,10 +246,7 @@ namespace {
             fallback::require(gl.fb.load(glContext::getProcLoader()), "no framebuffer objects");
             linkPrograms(gl);
             const auto* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
-            const auto* extensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
-            gl.rg =
-              (version && version[0] >= '3' && version[0] <= '9')
-              || (extensions && (std::string(" ") + extensions + " ").find(" GL_ARB_texture_rg ") != std::string::npos);
+            gl.rg = (version && version[0] >= '3' && version[0] <= '9') || glContext::hasExtension("GL_ARB_texture_rg");
         }
         if(!gl.heightProgram.isValid() || !gl.bodyProgram.isValid())
             throw std::runtime_error("not available");

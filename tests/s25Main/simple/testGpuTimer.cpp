@@ -20,12 +20,15 @@ namespace {
 struct FakeGl
 {
     static std::string version;
+    static std::string extensions;
     static unsigned waits;
     static GLuint nextQuery;
     static std::vector<uint32_t> memory;
 
     static const GLubyte* APIENTRY getString(GLenum name)
     {
+        if(name == GL_EXTENSIONS)
+            return reinterpret_cast<const GLubyte*>(extensions.c_str());
         return reinterpret_cast<const GLubyte*>(name == GL_VERSION ? version.c_str() : "");
     }
     static void APIENTRY genQueries(GLsizei n, GLuint* ids)
@@ -79,6 +82,7 @@ struct FakeGl
     }
 };
 std::string FakeGl::version;
+std::string FakeGl::extensions;
 unsigned FakeGl::waits = 0;
 GLuint FakeGl::nextQuery = 0;
 std::vector<uint32_t> FakeGl::memory;
@@ -108,6 +112,7 @@ struct FakeGlFixture
         glad_glDeleteBuffers = &FakeGl::deleteBuffers;
         glad_glBindBuffer = &FakeGl::bindBuffer;
         FakeGl::waits = 0;
+        FakeGl::extensions.clear();
     }
     ~FakeGlFixture()
     {
@@ -194,6 +199,20 @@ BOOST_FIXTURE_TEST_CASE(QueryBufferGivesTimesWithoutWaits, FakeGlFixture)
     BOOST_TEST(!gpuTimer::poll(slot, ms));
     gpuTimer::release(slot);
     BOOST_TEST(gpuTimer::begin() != slot);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(GlContextSuite)
+
+BOOST_FIXTURE_TEST_CASE(ExtensionsByWholeName, FakeGlFixture)
+{
+    FakeGl::extensions = "GL_ARB_texture_float GL_EXT_texture_filter_anisotropic";
+    BOOST_TEST(glContext::hasExtension("GL_ARB_texture_float"));
+    BOOST_TEST(glContext::hasExtension("GL_EXT_texture_filter_anisotropic"));
+    BOOST_TEST(!glContext::hasExtension("GL_ARB_texture"));
+    BOOST_TEST(!glContext::hasExtension("texture_float"));
+    BOOST_TEST(!glContext::hasExtension(""));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -27,6 +27,8 @@ void destroying();
 void rebuild();
 /// Number of the current context: 0 before the first, changes with every new one
 unsigned getId();
+/// The current context has the extension with exactly this name (e.g. GL_ARB_timer_query), false without a context
+bool hasExtension(const std::string& name);
 
 /// Registers the release function of a module (once per module, e.g. when it creates its first GL object).
 /// contextCurrent: true delete the objects (the context is still current), false only forget them. Owners of type

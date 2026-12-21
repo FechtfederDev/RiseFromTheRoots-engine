@@ -5,6 +5,7 @@
 #include "GlContext.h"
 #include "Fallback.h"
 #include "GlState.h"
+#include <glad/glad.h>
 #include <vector>
 
 namespace graphicsMod::glContext {
@@ -77,6 +78,16 @@ const std::function<void*(const std::string&)>& getProcLoader()
 unsigned getId()
 {
     return currentId;
+}
+
+bool hasExtension(const std::string& name)
+{
+    const auto* extensions = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+    if(!extensions || name.empty())
+        return false;
+    // (whole names only: one name can be the start of another)
+    const std::string all = " " + std::string(extensions) + " ";
+    return all.find(" " + name + " ") != std::string::npos;
 }
 
 void addReleaser(std::function<void(bool contextCurrent)> release)

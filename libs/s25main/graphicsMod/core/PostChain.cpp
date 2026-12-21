@@ -4,6 +4,7 @@
 
 #include "PostChain.h"
 #include "FrameProfile.h"
+#include "GlContext.h"
 #include "GlProgram.h"
 #include "GpuTimer.h"
 #include <glad/glad.h>
@@ -60,16 +61,6 @@ namespace {
         if(version >= 150)
             return "#version " + std::to_string(version) + " compatibility\nvoid main() { gl_Position = gl_Vertex; }\n";
         return "#version " + std::to_string(version) + "\nvoid main() { gl_Position = gl_Vertex; }\n";
-    }
-
-    /// Version number "4.60" -> 460, "3.0 Mesa" -> 300
-    bool hasExtension(const char* name)
-    {
-        const auto* ext = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
-        if(!ext)
-            return false;
-        const std::string all = std::string(" ") + ext + " ";
-        return all.find(std::string(" ") + name + " ") != std::string::npos;
     }
 
     /// Numbers in look.json are written with '.', independent of the locale of the game (e.g. de_DE: ',' decimal)
@@ -296,9 +287,10 @@ PostChain::PostChain(PostChainDesc desc, const GlProcLoader& loader)
                                  + std::to_string(glslVersion) + " (GL_SHADING_LANGUAGE_VERSION '"
                                  + (glslVersionText ? glslVersionText : "") + "', GL_VERSION '"
                                  + (glVersionText ? glVersionText : "") + "')");
-    if(desc_.needsHalfFloat() && glVersion < 30 && !hasExtension("GL_ARB_texture_float"))
+    if(desc_.needsHalfFloat() && glVersion < 30 && !glContext::hasExtension("GL_ARB_texture_float"))
         throw std::runtime_error("floating point textures (OpenGL 3.0) are not available");
-    gl.timerQuery = glVersion >= 33 || hasExtension("GL_ARB_timer_query") || hasExtension("GL_EXT_timer_query");
+    gl.timerQuery =
+      glVersion >= 33 || glContext::hasExtension("GL_ARB_timer_query") || glContext::hasExtension("GL_EXT_timer_query");
 
     // (all programs first: a shader that fails leaves no program bound)
     for(const PostChainDesc::Pass& pass : desc_.passes)
