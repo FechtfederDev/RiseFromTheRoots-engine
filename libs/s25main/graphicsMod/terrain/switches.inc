@@ -25,6 +25,9 @@ GM_SWITCH(terrain_detail, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted,
 GM_SWITCH(terrain_detail_style, Terrain, false, false, 0, 3, 0, 1, 1, Fixed, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground detail: style"), "terrain",
           gettext_noop("Style of the detail"))
+GM_SWITCH(terrain_hd_materials, Terrain, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-10-31",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("HD ground textures"), "terrain",
+          gettext_noop("HD ground: blend of materials (0 one texture per terrain)"))
 GM_SWITCH(terrain_zoom_soft, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground shader"), "terrain",
           gettext_noop("Soft when zoomed in"))
