@@ -154,10 +154,9 @@ const std::array<SliderPage, 7> sliderPages = {{
   {gettext_noop("Far view goods and roads"),
    graphicsMod::reg::Key::far_view_goods_plan,
    {{graphicsMod::reg::Key::far_view_goods, graphicsMod::reg::Key::far_view_goods_category,
-     graphicsMod::reg::Key::far_view_goods_links, graphicsMod::reg::Key::far_view_goods_threads_percent,
-     graphicsMod::reg::Key::far_view_goods_tint_percent}},
-   {{gettext_noop("Good (key W)"), gettext_noop("Category (window of the goods)"), gettext_noop("Links of suppliers"),
-     gettext_noop("Threads"), gettext_noop("Tint of the roles")}}},
+     graphicsMod::reg::Key::far_view_goods_threads_percent, graphicsMod::reg::Key::far_view_goods_tint_percent}},
+   {{gettext_noop("Good (key W)"), gettext_noop("Category (window of the goods)"), gettext_noop("Threads"),
+     gettext_noop("Tint of the roles")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens

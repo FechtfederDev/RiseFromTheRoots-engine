@@ -2428,12 +2428,20 @@ msgid "Goods and roads view: the good whose chain is shown, in the order of the 
 msgstr "Ansicht Waren und Wege: die Ware, deren Kette gezeigt wird, in der Reihenfolge der Auswahl unter dem Namen der Ansicht (Taste W, Umschalt+W zurück)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Links of the chain"
-msgstr "Glieder der Kette"
+msgid "Links before"
+msgstr "Glieder davor"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Goods and roads view: how many links of suppliers before the producers are shown (0 only producers, consumers and stores)"
-msgstr "Ansicht Waren und Wege: wie viele Glieder von Zulieferern vor den Erzeugern gezeigt werden (0 nur Erzeuger, Verbraucher und Lager)"
+msgid "Goods and roads view: how many links of suppliers before the producers are shown, set in the window of the goods (0 none)"
+msgstr "Ansicht Waren und Wege: wie viele Glieder von Zulieferern vor den Erzeugern gezeigt werden, eingestellt im Warenfenster (0 keine)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Links after"
+msgstr "Glieder danach"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: how many links of consumers after the producers are shown, set in the window of the goods (0 none, 2 also those that need what the consumers make)"
+msgstr "Ansicht Waren und Wege: wie viele Glieder von Verbrauchern nach den Erzeugern gezeigt werden, eingestellt im Warenfenster (0 keine, 2 auch die, die brauchen, was die Verbraucher machen)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Threads"
@@ -2458,10 +2466,6 @@ msgstr "Weitsicht Waren und Wege"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Good (key W)"
 msgstr "Ware (Taste W)"
-
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Links of suppliers"
-msgstr "Glieder der Zulieferer"
 
 #: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
 msgid "Building materials"
@@ -2502,6 +2506,18 @@ msgstr "Kategorie (Warenfenster)"
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Transport order"
 msgstr "Transportreihenfolge"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Before"
+msgstr "Davor"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "After"
+msgstr "Danach"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Buildings of the chain"
+msgstr "Gebäude der Kette"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Blueprint outline of the highlighted"

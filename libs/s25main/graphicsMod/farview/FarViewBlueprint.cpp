@@ -54,7 +54,7 @@ namespace {
         /// The goods and roads view: the chain of the good with links of suppliers instead of the group
         bool isGoods = false;
         std::vector<GoodType> goods;
-        unsigned links = 0;
+        goods::Depth depth;
         bool isValid = false;
         /// The edges of the gold roads with their share of the gold
         std::unordered_map<unsigned, float> edges;
@@ -192,7 +192,7 @@ namespace {
             };
             for(const GoodType good : c.goods)
             {
-                const goods::PlaceTable chainPlaces = goods::getChainPlaces(good, c.links, has);
+                const goods::PlaceTable chainPlaces = goods::getChainPlaces(good, c.depth, has);
                 goods::mergePlaces(c.chainPlaces, chainPlaces);
                 const std::vector<goods::ChainMember> members =
                   goods::getChainMembers(player, good, chainPlaces, MAX_CHAIN_MEMBERS);
@@ -317,16 +317,16 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
     const Group group = getGroup();
     const bool isGoods = showsGoodsPlan();
     const std::vector<GoodType> goods = goods::getGoods();
-    const unsigned links = goods::getParams().links;
+    const goods::Depth depth = goods::getParams().depth;
     if(!c.isValid || c.world != &world || c.period != period || c.group != group || c.isGoods != isGoods
-       || (isGoods && (c.goods != goods || c.links != links)) || c.player != viewer.getPlayerId())
+       || (isGoods && (c.goods != goods || c.depth != depth)) || c.player != viewer.getPlayerId())
     {
         c.world = &world;
         c.period = period;
         c.group = group;
         c.isGoods = isGoods;
         c.goods = goods;
-        c.links = links;
+        c.depth = depth;
         c.player = viewer.getPlayerId();
         c.isValid = true;
         search(c, viewer);

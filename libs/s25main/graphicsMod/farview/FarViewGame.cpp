@@ -80,6 +80,15 @@ namespace {
                 facts.role = facts.stored > 0 ? ChainRole::Store : ChainRole::None;
                 break;
             }
+            case GO_Type::NobMilitary:
+            {
+                const auto& military = static_cast<const nobMilitary&>(building);
+                const goods::ChainPlace& place = blueprint::getChainPlace(building.getBuildingType());
+                const bool isConsuming = goods::takesCoins(military.isGoldDisabledVirtual(), military.getNumCoins());
+                facts.role = isConsuming ? place.role : ChainRole::None;
+                facts.stage = place.stage;
+                break;
+            }
             default:
             {
                 const goods::ChainPlace& place = blueprint::getChainPlace(building.getBuildingType());

@@ -2427,11 +2427,19 @@ msgid "Goods and roads view: the good whose chain is shown, in the order of the 
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Links of the chain"
+msgid "Links before"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Goods and roads view: how many links of suppliers before the producers are shown (0 only producers, consumers and stores)"
+msgid "Goods and roads view: how many links of suppliers before the producers are shown, set in the window of the goods (0 none)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Links after"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: how many links of consumers after the producers are shown, set in the window of the goods (0 none, 2 also those that need what the consumers make)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
@@ -2456,10 +2464,6 @@ msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Good (key W)"
-msgstr ""
-
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Links of suppliers"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
@@ -2500,6 +2504,18 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Transport order"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Before"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "After"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Buildings of the chain"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

@@ -20,6 +20,7 @@
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/EnumRange.h"
+#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "world/GameWorldBase.h"
 #include "gameData/BuildingConsts.h"
@@ -86,10 +87,21 @@ namespace {
         return f;
     }
 
-    bool produces(const BuildingType type, const GoodType good)
+    /// What a type of building makes: the armory makes shields in turn with the swords, though its description names
+    /// the swords alone
+    std::vector<GoodType> getProducts(const BuildingType type)
     {
         const auto* made = boost::variant2::get_if<GoodType>(&BLD_WORK_DESC[type].producedWare);
-        return made && *made == good;
+        if(!made)
+            return {};
+        if(*made == GoodType::Sword)
+            return {GoodType::Sword, GoodType::ShieldRomans};
+        return {*made};
+    }
+
+    bool produces(const BuildingType type, const GoodType good)
+    {
+        return helpers::contains(getProducts(type), convertShields(good));
     }
 
     bool needs(const BuildingType type, const GoodType good)
@@ -144,16 +156,72 @@ namespace {
         return distance;
     }
 
+    /// After how many links (1 for a consumer of the good itself) a type of building consumes what the chain of good
+    /// makes, up to maxLinks
+    std::optional<unsigned> getConsumeLinks(const GoodType good, const BuildingType type, const unsigned maxLinks)
+    {
+        std::vector<GoodType> made = {good};
+        std::vector<bool> isSeen(helpers::NumEnumValues_v<GoodType>, false);
+        isSeen[static_cast<unsigned>(good)] = true;
+        for(unsigned link = 1; link <= maxLinks && !made.empty(); link++)
+        {
+            if(std::ranges::any_of(made, [type](const GoodType g) { return needs(type, g); }))
+                return link;
+            std::vector<GoodType> next;
+            for(const BuildingType user : helpers::EnumRange<BuildingType>{})
+            {
+                if(!std::ranges::any_of(made, [user](const GoodType g) {
+                       return needs(user, g) && !(BuildingProperties::isMine(user) && isProvision(g));
+                   }))
+                    continue;
+                for(const GoodType product : getProducts(user))
+                {
+                    if(isSeen[static_cast<unsigned>(product)])
+                        continue;
+                    isSeen[static_cast<unsigned>(product)] = true;
+                    next.push_back(product);
+                }
+            }
+            made = std::move(next);
+        }
+        return std::nullopt;
+    }
+
     unsigned getStored(const nobBaseWarehouse& store, const GoodType good) { return store.getInventory()[good]; }
 } // namespace
 
 namespace {
     /// The good chosen in the window (none: the good of the register); a category chosen in the window is the register
     /// far_view_goods_category, so scenes can choose one
-    std::optional<GoodType>& windowGood()
+    /// The goods picked in the window, while there is a pick (else the registers choose)
+    std::optional<std::vector<GoodType>>& picked()
     {
-        static std::optional<GoodType> good;
-        return good;
+        static std::optional<std::vector<GoodType>> goods;
+        return goods;
+    }
+
+    /// The goods the registers choose: all of the category, else the good
+    std::vector<GoodType> getRegisterGoods()
+    {
+        const int value = reg::value(reg::Key::far_view_goods_category);
+        if(value >= 1 && value <= static_cast<int>(NUM_CATEGORIES))
+            return getGoodsOf(static_cast<Category>(value - 1));
+        return {getGood()};
+    }
+
+    /// Starts a pick of the window from what is shown, so a click adds to it
+    std::vector<GoodType>& startPick()
+    {
+        if(!picked())
+            picked() = getGoods();
+        return *picked();
+    }
+
+    /// The goods in the order of GOODS
+    void sortGoods(std::vector<GoodType>& goods)
+    {
+        std::ranges::sort(goods, {},
+                          [](const GoodType good) { return std::ranges::find(GOODS, good) - GOODS.begin(); });
     }
 
     void setCategoryValue(const int value)
@@ -170,29 +238,34 @@ GoodType getGood()
 
 std::string getGoodName()
 {
-    if(const std::optional<Category> category = getChosenCategory())
-        return getCategoryName(*category);
-    return _(WARE_NAMES[windowGood().value_or(getGood())]);
+    const std::vector<GoodType> goods = getGoods();
+    for(unsigned i = 0; i < NUM_CATEGORIES; ++i)
+    {
+        if(goods == getGoodsOf(static_cast<Category>(i)))
+            return getCategoryName(static_cast<Category>(i));
+    }
+    return goods.empty() ? std::string() : _(WARE_NAMES[goods.front()]);
 }
 
 void choose(const int step)
 {
-    windowGood().reset();
+    picked().reset();
     setCategoryValue(0);
     const auto num = static_cast<int>(CHOICES.size());
     const auto at = std::ranges::find(CHOICES, getGood()) - CHOICES.begin();
     switches::setByKey(reg::entry(reg::Key::far_view_goods).key, static_cast<int>((((at + step) % num) + num) % num));
 }
 
-ChainPlace getPlace(const GoodType good, const BuildingType type, const unsigned maxLinks)
+ChainPlace getPlace(const GoodType good, const BuildingType type, const Depth depth)
 {
+    RTTR_Assert(depth.up <= MAX_DEPTH && depth.down <= MAX_DEPTH);
     if(produces(type, good))
         return ChainPlace{ChainRole::Producer, type, 0};
-    if(needs(type, good))
-        return ChainPlace{ChainRole::Consumer, type, 1};
-    if(maxLinks > 0)
+    if(const std::optional<unsigned> links = getConsumeLinks(good, type, depth.down))
+        return ChainPlace{ChainRole::Consumer, type, static_cast<int>(*links)};
+    if(depth.up > 0)
     {
-        if(const std::optional<unsigned> links = getSupplyLinks(good, type, maxLinks))
+        if(const std::optional<unsigned> links = getSupplyLinks(good, type, depth.up))
             return ChainPlace{ChainRole::Supplier, type, -static_cast<int>(*links)};
     }
     return ChainPlace{ChainRole::None, type, 0};
@@ -274,40 +347,54 @@ std::string getCategoryName(const Category category)
     return _("Other");
 }
 
-void chooseGood(const GoodType good)
+void toggleGood(const GoodType good)
 {
-    RTTR_Assert(std::ranges::find(GOODS, convertShields(good)) != GOODS.end());
-    windowGood() = convertShields(good);
-    setCategoryValue(0);
+    const GoodType general = convertShields(good);
+    RTTR_Assert(std::ranges::find(GOODS, general) != GOODS.end());
+    std::vector<GoodType>& goods = startPick();
+    if(const auto it = std::ranges::find(goods, general); it != goods.end())
+        goods.erase(it);
+    else
+    {
+        goods.push_back(general);
+        sortGoods(goods);
+    }
 }
 
-void chooseCategory(const Category category)
+void toggleCategory(const Category category)
 {
-    windowGood().reset();
-    setCategoryValue(static_cast<int>(category) + 1);
+    const bool isChosenBefore = isCategoryChosen(category);
+    std::vector<GoodType>& goods = startPick();
+    for(const GoodType good : getGoodsOf(category))
+    {
+        const auto it = std::ranges::find(goods, good);
+        if(isChosenBefore)
+            goods.erase(it);
+        else if(it == goods.end())
+            goods.push_back(good);
+    }
+    sortGoods(goods);
 }
 
-std::optional<Category> getChosenCategory()
+bool isCategoryChosen(const Category category)
 {
-    const int value = reg::value(reg::Key::far_view_goods_category);
-    if(value < 1 || value > static_cast<int>(NUM_CATEGORIES))
-        return std::nullopt;
-    return static_cast<Category>(value - 1);
+    const std::vector<GoodType> ofCategory = getGoodsOf(category);
+    return !ofCategory.empty() && std::ranges::all_of(ofCategory, [](const GoodType good) { return isChosen(good); });
+}
+
+void resetPicked()
+{
+    picked().reset();
 }
 
 std::vector<GoodType> getGoods()
 {
-    if(const std::optional<Category> category = getChosenCategory())
-        return getGoodsOf(*category);
-    return {windowGood().value_or(getGood())};
+    return picked() ? *picked() : getRegisterGoods();
 }
 
 bool isChosen(const GoodType good)
 {
-    const GoodType general = convertShields(good);
-    if(const std::optional<Category> category = getChosenCategory())
-        return std::ranges::find(GOODS, general) != GOODS.end() && getCategory(general) == *category;
-    return general == windowGood().value_or(getGood());
+    return helpers::contains(getGoods(), convertShields(good));
 }
 
 void mergePlaces(PlaceTable& into, const PlaceTable& from)
@@ -319,6 +406,7 @@ void mergePlaces(PlaceTable& into, const PlaceTable& from)
             case ChainRole::Producer: return 0;
             case ChainRole::Supplier: return -place.stage;
             case ChainRole::Consumer:
+                return std::numeric_limits<int>::max() - 1 - static_cast<int>(MAX_DEPTH) + place.stage;
             case ChainRole::Store: return std::numeric_limits<int>::max() - 1;
             case ChainRole::None: break;
         }
@@ -331,22 +419,22 @@ void mergePlaces(PlaceTable& into, const PlaceTable& from)
     }
 }
 
-ChainRole getRole(const GoodType good, const BuildingType type, const unsigned maxLinks)
+ChainRole getRole(const GoodType good, const BuildingType type, const Depth depth)
 {
-    return getPlace(good, type, maxLinks).role;
+    return getPlace(good, type, depth).role;
 }
 
-PlaceTable getChainPlaces(const GoodType good, const unsigned maxLinks, const std::function<bool(BuildingType)>& has)
+PlaceTable getChainPlaces(const GoodType good, const Depth depth, const std::function<bool(BuildingType)>& has)
 {
     PlaceTable places;
     for(const BuildingType type : helpers::EnumRange<BuildingType>{})
     {
-        places[type] = getPlace(good, type, maxLinks);
+        places[type] = getPlace(good, type, depth);
         if(!has(type))
             places[type].role = ChainRole::None;
     }
     // The suppliers link by link away from the producers: kept where a building of the link before is kept
-    for(int stage = -1; stage >= -static_cast<int>(maxLinks); stage--)
+    for(int stage = -1; stage >= -static_cast<int>(depth.up); stage--)
     {
         for(const BuildingType type : helpers::EnumRange<BuildingType>{})
         {
@@ -361,12 +449,27 @@ PlaceTable getChainPlaces(const GoodType good, const unsigned maxLinks, const st
                 place.role = ChainRole::None;
         }
     }
+    // (a consumer after the first link only where a building of the player makes what it needs)
+    for(int stage = 2; stage <= static_cast<int>(depth.down); stage++)
+    {
+        for(const BuildingType type : helpers::EnumRange<BuildingType>{})
+        {
+            ChainPlace& place = places[type];
+            if(place.role != ChainRole::Consumer || place.stage != stage)
+                continue;
+            bool isFed = false;
+            for(const BuildingType from : helpers::EnumRange<BuildingType>{})
+                isFed = isFed || (places[from].role != ChainRole::None && isNextLink(good, places[from], place));
+            if(!isFed)
+                place.role = ChainRole::None;
+        }
+    }
     return places;
 }
 
 float getLinkShare(const int stage)
 {
-    const int beyondFirst = -stage - 1;
+    const int beyondFirst = std::abs(stage) - 1;
     return beyondFirst > 0 ? std::pow(FARTHER_LINK_SHARE, static_cast<float>(beyondFirst)) : 1.f;
 }
 
@@ -381,9 +484,20 @@ bool isNextLink(const GoodType good, const ChainPlace& from, const ChainPlace& t
             const auto* made = boost::variant2::get_if<GoodType>(&BLD_WORK_DESC[from.type].producedWare);
             return made && needs(to.type, *made) && !(BuildingProperties::isMine(to.type) && isProvision(*made));
         }
-        case ChainRole::Producer: return to.role == ChainRole::Consumer || to.role == ChainRole::Store;
+        case ChainRole::Producer:
+            return (to.role == ChainRole::Consumer && to.stage == 1) || to.role == ChainRole::Store;
         case ChainRole::Consumer:
+        {
+            if(to.role == ChainRole::Consumer && to.stage == from.stage + 1)
+            {
+                const std::vector<GoodType> made = getProducts(from.type);
+                return std::ranges::any_of(made, [&to](const GoodType g) { return needs(to.type, g); })
+                       && !BuildingProperties::isMine(from.type);
+            }
+            if(from.stage != 1)
+                return false;
             return (to.role == ChainRole::Producer && produces(to.type, good)) || to.role == ChainRole::Store;
+        }
         case ChainRole::Store:
         case ChainRole::None: break;
     }
@@ -418,7 +532,10 @@ getLinks(const GoodType good, const std::vector<ChainPlace>& places,
 Params getParams()
 {
     const auto share = [](const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; };
-    return Params{static_cast<unsigned>(reg::value(reg::Key::far_view_goods_links)),
+    const auto links = [](const reg::Key key) {
+        return static_cast<unsigned>(std::clamp(reg::value(key), 0, static_cast<int>(MAX_DEPTH)));
+    };
+    return Params{Depth{links(reg::Key::far_view_goods_up), links(reg::Key::far_view_goods_down)},
                   share(reg::Key::far_view_goods_threads_percent), share(reg::Key::far_view_goods_tint_percent)};
 }
 
@@ -442,7 +559,10 @@ std::vector<ChainMember> getChainMembers(const GamePlayer& player, const GoodTyp
     if(good == GoodType::Coins)
     {
         for(const nobMilitary* building : reg.getMilitaryBuildings())
-            add(*building, places[building->getBuildingType()]);
+        {
+            if(takesCoins(building->isGoldDisabledVirtual(), building->getNumCoins()))
+                add(*building, places[building->getBuildingType()]);
+        }
     }
     for(const nobBaseWarehouse* store : reg.getStorehouses())
     {
@@ -453,6 +573,23 @@ std::vector<ChainMember> getChainMembers(const GamePlayer& player, const GoodTyp
     if(members.size() > max)
         members.resize(max);
     return members;
+}
+
+bool takesCoins(const bool isGoldDisabled, const unsigned numCoins)
+{
+    return !isGoldDisabled || numCoins > 0;
+}
+
+std::vector<ChainPlace> getChainTypes(const std::vector<GoodType>& goods, const Depth depth)
+{
+    PlaceTable places;
+    for(const GoodType good : goods)
+        mergePlaces(places, getChainPlaces(good, depth, [](BuildingType) { return true; }));
+    std::vector<ChainPlace> types;
+    std::ranges::copy_if(places, std::back_inserter(types),
+                         [](const ChainPlace& place) { return place.role != ChainRole::None; });
+    std::ranges::stable_sort(types, {}, [](const ChainPlace& place) { return place.stage; });
+    return types;
 }
 
 unsigned getRoleColor(const ChainRole role)

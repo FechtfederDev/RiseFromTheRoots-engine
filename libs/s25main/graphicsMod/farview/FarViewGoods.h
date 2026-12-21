@@ -72,26 +72,41 @@ Category getCategory(GoodType good);
 std::vector<GoodType> getGoodsOf(Category category);
 /// Name of a category in the language of the game
 std::string getCategoryName(Category category);
-/// Chooses a good of GOODS in the window: the view shows its chain
-void chooseGood(GoodType good);
-/// Chooses a category in the window: the view shows the chains of all its goods at once
-void chooseCategory(Category category);
-/// The category chosen in the window (register far_view_goods_category), none while a good is chosen
-std::optional<Category> getChosenCategory();
-/// The goods the view shows: those of the chosen category, else the good chosen in the window, else the one of the
-/// register. A shield stands for the shields of all nations.
+/// Adds a good of GOODS to the goods the view shows, or takes it out again if it is shown (a click in the window): the
+/// view shows the chains of all of them at once
+void toggleGood(GoodType good);
+/// Adds all goods of a category to the goods the view shows, or takes them all out again if all are shown
+void toggleCategory(Category category);
+/// All goods of the category are shown (by the window or the category of the register far_view_goods_category)
+bool isCategoryChosen(Category category);
+/// Forgets the goods picked in the window, so the registers choose again (as at the start of a game)
+void resetPicked();
+/// The goods the view shows in the order of GOODS: those picked in the window (maybe none), else those of the category
+/// of the register, else the good of the register. A shield stands for the shields of all nations.
 std::vector<GoodType> getGoods();
 /// The good is one the view shows (a shield of any nation for a chosen shield)
 bool isChosen(GoodType good);
 
+/// How many links of the chain are shown before the producers and after them
+struct Depth
+{
+    unsigned up = 1;   ///< links of suppliers before the producers
+    unsigned down = 1; ///< links of consumers after them: the first ones need the good, the next what those make
+
+    bool operator==(const Depth&) const = default;
+};
+/// Most links on either side of the producers: more light up half of the economy over coal and iron
+constexpr unsigned MAX_DEPTH = 2;
+
 /// The role of a type of building in the chain of good. A producer makes the good, a supplier makes what a producer
-/// (or a supplier nearer to it) needs, at most maxLinks links before the producers, a consumer needs the good. The
-/// provisions of the miners are no material of what a mine yields: the chain does not follow them. Stores have no
-/// type of their own here (None).
-ChainRole getRole(GoodType good, BuildingType type, unsigned maxLinks);
+/// (or a supplier nearer to it) needs, at most depth.up links before the producers, a consumer needs the good (or,
+/// up to depth.down links after the producers, what a consumer nearer to them makes). The provisions of the miners are
+/// no material of what a mine yields: the chain does not follow them. Stores have no type of their own here (None).
+ChainRole getRole(GoodType good, BuildingType type, Depth depth);
 
 /// The place of a type of building in the chain of good: its role and its stage along the flow of the good, the
-/// suppliers by their links before the producers (-1, -2, ...), the producers 0, the consumers and the stores 1
+/// suppliers by their links before the producers (-1, -2, ...), the producers 0, the consumers by their links after
+/// them (1, 2) and the stores 1
 struct ChainPlace
 {
     ChainRole role = ChainRole::None;
@@ -99,7 +114,7 @@ struct ChainPlace
     int stage = 0;
 };
 /// The place of a type of building that is no store (role None if it is not in the chain)
-ChainPlace getPlace(GoodType good, BuildingType type, unsigned maxLinks);
+ChainPlace getPlace(GoodType good, BuildingType type, Depth depth);
 /// The place of a store holding the good
 ChainPlace getStorePlace(BuildingType type);
 
@@ -111,10 +126,11 @@ float getLinkShare(int stage);
 /// place that is nearer the heart of a chain, a producer before a supplier before a consumer
 using PlaceTable = helpers::EnumArray<ChainPlace, BuildingType>;
 void mergePlaces(PlaceTable& into, const PlaceTable& from);
-/// The places of all types of buildings in the chain of good with maxLinks links of suppliers, of the types the player
-/// has (has): a supplier only where the player has a building it delivers to straight on, so the chain shows what the
-/// economy of the player makes of the good
-PlaceTable getChainPlaces(GoodType good, unsigned maxLinks, const std::function<bool(BuildingType)>& has);
+/// The places of all types of buildings in the chain of good with the links of depth, of the types the player has
+/// (has): a supplier only where the player has a building it delivers to straight on, a consumer after the first link
+/// only where the player has one that makes what it needs, so the chain shows what the economy of the player makes of
+/// the good
+PlaceTable getChainPlaces(GoodType good, Depth depth, const std::function<bool(BuildingType)>& has);
 
 /// Whether the good of the chain goes from a building at the place from straight on to one at the place to: a supplier
 /// to a building of the next stage that needs what it makes, a producer to a consumer or a store. A consumer takes the
@@ -131,20 +147,27 @@ getLinks(GoodType good, const std::vector<ChainPlace>& places,
 /// The values of the settings in their units
 struct Params
 {
-    unsigned links; ///< "far_view_goods_links": links of suppliers
-    float threads;  ///< "far_view_goods_threads_percent" as a share
-    float tint;     ///< "far_view_goods_tint_percent" as a share
+    Depth depth;   ///< "far_view_goods_up" and "far_view_goods_down": links before and after the producers
+    float threads; ///< "far_view_goods_threads_percent" as a share
+    float tint;    ///< "far_view_goods_tint_percent" as a share
 };
 Params getParams();
 
 /// The buildings of the player at the places of the chain of good, and the stores that hold the good, with their places
-/// (as many as max at most, the nearest links to the producers first)
+/// (as many as max at most, the nearest links to the producers first). Of the military buildings only those that take
+/// coins (or hold some) consume them.
 struct ChainMember
 {
     const noBaseBuilding* building;
     ChainPlace place;
 };
 std::vector<ChainMember> getChainMembers(const GamePlayer& player, GoodType good, const PlaceTable& places, size_t max);
+/// A military building with the coins it holds consumes them only while it takes them (the virtual state the window of
+/// the building shows) or holds some
+bool takesCoins(bool isGoldDisabled, unsigned numCoins);
+/// The types of buildings in the chains of all goods with the links of depth (no stores), whatever the player has, in
+/// the order of the flow: the farthest suppliers first, the last consumers at the end
+std::vector<ChainPlace> getChainTypes(const std::vector<GoodType>& goods, Depth depth);
 
 /// Colour of the light a role gives the ground round its building (0xAARRGGBB), each in a hue of its own that reads on
 /// the slate blue and against the gold of the roads: the producers gold, the suppliers copper red, the consumers the

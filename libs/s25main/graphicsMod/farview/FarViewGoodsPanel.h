@@ -21,7 +21,7 @@ class ITexture;
 
 /// The window of the goods at the left of the goods and roads view as a plan: all goods of goods::GOODS by their
 /// categories with the amounts in the stock of the player, as the window of the stock shows them. A click on a good or
-/// on the name of a category chooses it (goods::chooseGood, goods::chooseCategory). Display only: it reads the stock of
+/// on the name of a category chooses it (goods::toggleGood, goods::toggleCategory). Display only: it reads the stock of
 /// the own player and nothing else. The line under the goods opens the list of the transport order beside the window
 /// (FarViewTransportOrder).
 namespace graphicsMod::farView::goodsPanel {
@@ -39,6 +39,18 @@ struct Cell
     GoodType good;
 };
 /// Where the parts of the window stand on the screen, in pixels of the interface
+/// A field of a control of the depth of the chain: the links before the producers (isUp) or after them
+struct DepthBox
+{
+    Rect rect;
+    bool isUp;
+    unsigned links;
+};
+/// A field of the buildings of the chain: a type of building with its number in the own land
+struct ChainCell
+{
+    Rect rect;
+};
 struct Layout
 {
     Rect frame;
@@ -46,6 +58,14 @@ struct Layout
     std::vector<Cell> cells;
     /// The line under the goods that opens and closes the list of the transport order
     Rect orderLine;
+    /// The two controls of the depth of the chain under it side by side (links before and after the producers), each
+    /// with its name at the left and a field for each depth
+    Rect upLine, downLine;
+    std::vector<DepthBox> depthBoxes;
+    /// The buildings of the chain of the goods shown under them: the heading and the fields, two in each row (none
+    /// where the screen is too low)
+    Rect chainHeading;
+    std::vector<ChainCell> chainCells;
 };
 /// The window for a screen of this size, floating a little off its left edge and centred in its height
 Layout getLayout(const Extent& screenSize);
@@ -57,6 +77,7 @@ struct Hit
     std::optional<GoodType> good;
     std::optional<goods::Category> category;
     bool isOrderLine = false;
+    std::optional<DepthBox> depth;
 };
 Hit getHit(const Layout& layout, const Position& pos);
 
@@ -64,6 +85,8 @@ Hit getHit(const Layout& layout, const Position& pos);
 bool isShown();
 /// The amount of a good of goods::GOODS in the stock of player, a shield for those of all nations
 unsigned getAmount(const GamePlayer& player, GoodType good);
+/// The number of buildings of a type of the chain in the own land: of the military buildings those that take coins
+unsigned getChainCount(const GamePlayer& player, BuildingType type);
 /// Draws the window with the stock of player, if it is shown
 void draw(const GamePlayer& player);
 /// Chooses what a click hits; true if it is inside the window or the list of the transport order (the click is used
