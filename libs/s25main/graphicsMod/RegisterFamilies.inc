@@ -7,3 +7,4 @@
 #include "graphicsMod/main/switches.inc"
 #include "graphicsMod/sprites/switches.inc"
 #include "graphicsMod/terrain/switches.inc"
+#include "graphicsMod/water/switches.inc"
