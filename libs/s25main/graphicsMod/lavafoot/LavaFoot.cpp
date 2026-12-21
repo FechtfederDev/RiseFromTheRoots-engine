@@ -48,18 +48,6 @@ namespace {
         return c;
     }
 
-    /// The settings, found by their keys (nullptr without them)
-    const reg::Entry* getSetting()
-    {
-        static const reg::Entry* const entry = reg::find(SETTING_KEY);
-        return entry;
-    }
-    const reg::Entry* getRingSetting()
-    {
-        static const reg::Entry* const entry = reg::find(RING_KEY);
-        return entry;
-    }
-
     struct Gl
     {
         bool tried = false;
@@ -94,8 +82,7 @@ namespace {
                                          "lava foot program");
         } catch(const std::exception& e)
         {
-            if(const reg::Entry* const entry = getSetting())
-                reg::fail(reg::keyOf(*entry), e.what());
+            reg::fail(reg::Key::lava_foot, e.what());
             LOG.write("Rocks in the lava are drawn as before: %1%\n") % e.what();
             return false;
         }
@@ -117,17 +104,12 @@ namespace {
         return static_cast<float>(std::min(getRingPercent(), MAX_PERCENT)) / static_cast<float>(MAX_PERCENT);
     }
 
-    bool isOn()
-    {
-        const reg::Entry* const entry = getSetting();
-        return entry && reg::value(reg::keyOf(*entry)) > 0 && !reg::isFailed(reg::keyOf(*entry));
-    }
+    bool isOn() { return reg::value(reg::Key::lava_foot) > 0 && !reg::isFailed(reg::Key::lava_foot); }
 } // namespace
 
 unsigned getRingPercent()
 {
-    const reg::Entry* const entry = getRingSetting();
-    return entry && isOn() ? static_cast<unsigned>(std::max(0, reg::value(reg::keyOf(*entry)))) : 0u;
+    return isOn() ? static_cast<unsigned>(std::max(0, reg::value(reg::Key::lava_foot_ring))) : 0u;
 }
 
 float getStrength(const unsigned numLavaTriangles)

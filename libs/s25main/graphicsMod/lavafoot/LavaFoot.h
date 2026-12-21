@@ -20,15 +20,11 @@ class GameWorldBase;
 /// ring, which it draws on a quad a little wider and lower than the sprite. All distances are world pixels.
 ///
 /// Display only: no game state; nothing while the setting is 0, without GLSL, or if the program fails (then the
-/// sprite is drawn as before).
+/// sprite is drawn as without it).
 namespace graphicsMod::lavaFoot {
 
-/// Setting "lava_foot": the effect on (1) or off (0)
-constexpr const char* SETTING_KEY = "lava_foot";
-/// Setting "lava_foot_ring": strength of the ring in percent
-constexpr const char* RING_KEY = "lava_foot_ring";
 constexpr unsigned MAX_PERCENT = 100;
-/// Strength of the ring, read by its key: 0 while the effect is off or without the settings
+/// Strength of the ring in percent (setting "lava_foot_ring"): 0 while the effect is off
 unsigned getRingPercent();
 
 /// Strength of the effect on a node with this many of its six triangles of lava: 0 at the shore with two or fewer, 1

@@ -191,6 +191,10 @@ msgid "Height of the sun (degrees)"
 msgstr "Höhe der Sonne (Grad)"
 
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Ring of melt at the foot (percent)"
+msgstr "Schmelzring am Fuß (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Shadows of rocks, buildings and decoration"
 msgstr "Schatten von Felsen, Gebäuden und Deko"
 

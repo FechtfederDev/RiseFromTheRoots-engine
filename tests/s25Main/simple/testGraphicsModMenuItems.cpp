@@ -38,11 +38,31 @@ std::vector<std::string> getKeys(const std::vector<K>& keys)
         names.emplace_back(reg::entry(key).key);
     return names;
 }
+
+/// The values are accepted with these defaults and sliders of the page of values with the title and toggle, no item of
+/// the menu
+void checkPageOfValues(const std::string& title, const K toggle, const std::vector<std::pair<K, int>>& defaults)
+{
+    const auto& pages = menu::getValuePages();
+    const auto page =
+      std::find_if(pages.begin(), pages.end(), [&title](const menu::ValuePage& p) { return title == p.title; });
+    BOOST_TEST_REQUIRE((page != pages.end()), title);
+    BOOST_TEST((page->toggle == toggle), title);
+    for(const auto& [key, value] : defaults)
+    {
+        const reg::Entry& e = reg::entry(key);
+        BOOST_TEST_INFO(e.key);
+        BOOST_TEST((e.status == reg::Status::Accepted));
+        BOOST_TEST(e.defaultValue == value);
+        BOOST_TEST(!menu::findItem(key));
+        BOOST_TEST(helpers::contains(page->values, key));
+    }
+}
 } // namespace
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 63 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 65 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -103,6 +123,8 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Mountains", "Snow"},
                             {"Mountains", "Cobble ground"},
                             {"Mountains", "Lava"},
+                            {"Mountains", "Lava look"},
+                            {"Mountains", "Rocks in the lava"},
                             {"Mountains", "Lava glow"},
                             {"Light & shadow", "Shader look"},
                             {"Light & shadow", "Shadows"},
@@ -305,26 +327,18 @@ BOOST_AUTO_TEST_CASE(AcceptedValuesInUnitsKeepTheirValue)
 // units with the values of the player as their defaults: sliders of a page of values, no item of the menu
 BOOST_AUTO_TEST_CASE(ShadowsOfTheObjectsOnTheirPageOfValues)
 {
-    const std::vector<std::pair<K, int>> defaults = {{K::cast_shadow_rock_length, 200},
-                                                     {K::cast_shadow_building_length, 150},
-                                                     {K::cast_shadow_deco_length, 100},
-                                                     {K::cast_shadow_building_strength, 110},
-                                                     {K::cast_shadow_building_soft, 16}};
-    const auto& pages = menu::getValuePages();
-    const auto page = std::find_if(pages.begin(), pages.end(), [](const menu::ValuePage& p) {
-        return std::string(p.title) == "Shadows of rocks, buildings and decoration";
-    });
-    BOOST_TEST_REQUIRE((page != pages.end()));
-    BOOST_TEST((page->toggle == K::cast_shadow));
-    for(const auto& [key, value] : defaults)
-    {
-        const reg::Entry& e = reg::entry(key);
-        BOOST_TEST_INFO(e.key);
-        BOOST_TEST((e.status == reg::Status::Accepted));
-        BOOST_TEST(e.defaultValue == value);
-        BOOST_TEST(!menu::findItem(key));
-        BOOST_TEST(helpers::contains(page->values, key));
-    }
+    checkPageOfValues("Shadows of rocks, buildings and decoration", K::cast_shadow,
+                      {{K::cast_shadow_rock_length, 200},
+                       {K::cast_shadow_building_length, 150},
+                       {K::cast_shadow_deco_length, 100},
+                       {K::cast_shadow_building_strength, 110},
+                       {K::cast_shadow_building_soft, 16}});
+}
+
+// The ring of melt at the foot of rocks in the lava is an accepted value in percent with the value of the player
+BOOST_AUTO_TEST_CASE(RocksInTheLavaOnTheirPageOfValues)
+{
+    checkPageOfValues("Rocks in the lava", K::lava_foot, {{K::lava_foot_ring, 80}});
 }
 
 // The values a row gets from the menu (rttr/register.json "menuestufen", external tools set only these)

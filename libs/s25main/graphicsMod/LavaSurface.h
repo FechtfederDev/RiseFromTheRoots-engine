@@ -68,7 +68,7 @@ unsigned getRim();
 /// molten surface with skins drifting on it; 2 and 3 basalt, and the stones of lava with stones in the tone of the
 /// cobbles of the ground: 2 melt with skins drifting on it between the stones (no plates of the crust), 3 the crust of
 /// the plain lava going on between the stones in the same pattern, a little warmer, closing towards the ground. Each
-/// look is its own program. Without the switch the basalt look.
+/// look is its own program.
 constexpr unsigned MAX_LOOK = 3;
 constexpr unsigned LOOK_BASALT = 1;
 constexpr unsigned LOOK_STONES_MELT = 2;

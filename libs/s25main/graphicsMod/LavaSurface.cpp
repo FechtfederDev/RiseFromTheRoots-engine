@@ -523,9 +523,7 @@ unsigned getRim()
 
 unsigned getLook()
 {
-    // The switch is looked up by its key, without it the basalt look
-    static const reg::Entry* const entry = reg::find("lava_look");
-    return entry ? std::min(static_cast<unsigned>(reg::value(reg::keyOf(*entry))), MAX_LOOK) : LOOK_BASALT;
+    return std::min(static_cast<unsigned>(reg::value(reg::Key::lava_look)), MAX_LOOK);
 }
 
 std::array<float, 2> getBrightFactors(unsigned bright)

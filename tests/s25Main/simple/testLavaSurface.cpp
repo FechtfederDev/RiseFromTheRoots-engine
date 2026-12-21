@@ -371,21 +371,17 @@ BOOST_AUTO_TEST_CASE(LookOfTheLava)
 {
     namespace ls = graphicsMod::lavaSurface;
     namespace reg = graphicsMod::reg;
-    // The switch is optional: without it the basalt look, with it its value
-    const reg::Entry* const entry = reg::find("lava_look");
-    if(!entry)
-    {
-        BOOST_TEST(ls::getLook() == ls::LOOK_BASALT);
-        return;
-    }
-    const reg::Key key = reg::keyOf(*entry);
+    // Accepted, by default the stones in the crust; each look up to the last is a stage of the switch
+    const reg::Key key = reg::Key::lava_look;
+    const reg::Entry& entry = reg::entry(key);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
+    BOOST_TEST(entry.defaultValue == static_cast<int>(ls::LOOK_STONES_CRUST));
+    BOOST_TEST(entry.maxValue == static_cast<int>(ls::MAX_LOOK));
     const int prev = reg::value(key);
     reg::set(key, 0);
     BOOST_TEST(ls::getLook() == 0u);
     reg::set(key, static_cast<int>(ls::LOOK_BASALT));
     BOOST_TEST(ls::getLook() == ls::LOOK_BASALT);
-    // Each look up to the last is a stage of the switch
-    BOOST_TEST(entry->maxValue == static_cast<int>(ls::MAX_LOOK));
     reg::set(key, static_cast<int>(ls::MAX_LOOK));
     BOOST_TEST(ls::getLook() == ls::MAX_LOOK);
     reg::set(key, prev);

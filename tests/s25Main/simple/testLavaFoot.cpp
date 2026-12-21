@@ -14,25 +14,10 @@ namespace lf = graphicsMod::lavaFoot;
 namespace reg = graphicsMod::reg;
 
 namespace {
-const reg::Entry& entryOf(const char* key)
-{
-    const reg::Entry* const entry = reg::find(key);
-    BOOST_TEST_REQUIRE(entry);
-    return *entry;
-}
-const reg::Entry& setting()
-{
-    return entryOf(lf::SETTING_KEY);
-}
-const reg::Entry& ringSetting()
-{
-    return entryOf(lf::RING_KEY);
-}
-
 void resetSettings()
 {
-    reg::set(reg::keyOf(setting()), setting().defaultValue);
-    reg::set(reg::keyOf(ringSetting()), ringSetting().defaultValue);
+    for(const reg::Key key : {reg::Key::lava_foot, reg::Key::lava_foot_ring})
+        reg::set(key, reg::entry(key).defaultValue);
 }
 
 struct SwitchFixture
@@ -57,22 +42,23 @@ graphicsMod::frame::SpriteArrays spriteArrays()
 
 BOOST_FIXTURE_TEST_SUITE(LavaFootSuite, SwitchFixture)
 
-BOOST_AUTO_TEST_CASE(OffByDefault)
+BOOST_AUTO_TEST_CASE(OnByDefault)
 {
-    const reg::Entry& e = setting();
-    const reg::Entry& ring = ringSetting();
-    BOOST_TEST(e.defaultValue == 0);
+    const reg::Entry& e = reg::entry(reg::Key::lava_foot);
+    const reg::Entry& ring = reg::entry(reg::Key::lava_foot_ring);
+    BOOST_TEST((e.status == reg::Status::Accepted));
+    BOOST_TEST((ring.status == reg::Status::Accepted));
+    BOOST_TEST(e.defaultValue == 1);
     BOOST_TEST(e.onValue == 1);
     BOOST_TEST(ring.maxValue == static_cast<int>(lf::MAX_PERCENT));
-    BOOST_TEST(ring.defaultValue > 0);
-    BOOST_TEST(std::string(ring.dependsOn) == lf::SETTING_KEY);
-    // Off: no ring whatever its strength
-    BOOST_TEST(lf::getRingPercent() == 0u);
-    BOOST_TEST(!lf::isInLava());
-    reg::set(reg::keyOf(e), e.onValue);
+    BOOST_TEST(ring.defaultValue == 80);
+    BOOST_TEST(std::string(ring.dependsOn) == e.key);
     BOOST_TEST(lf::getRingPercent() == static_cast<unsigned>(ring.defaultValue));
-    reg::set(reg::keyOf(ring), 30);
+    reg::set(reg::Key::lava_foot_ring, 30);
     BOOST_TEST(lf::getRingPercent() == 30u);
+    // Off: no ring whatever its strength
+    reg::set(reg::Key::lava_foot, 0);
+    BOOST_TEST(lf::getRingPercent() == 0u);
     // (outside of a node in the lava nothing changes)
     BOOST_TEST(!lf::isInLava());
 }
