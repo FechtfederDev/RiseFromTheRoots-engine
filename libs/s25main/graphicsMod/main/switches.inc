@@ -204,6 +204,11 @@ GM_SWITCH(far_view_military_grid_percent, Main, false, true, 0, 100, 0, 20, 20, 
 GM_SWITCH(far_view_military_grid_nodes, Main, false, true, 1, 6, 0, 1, 1, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Cell of the grid"), "far_view_military_table",
           gettext_noop("Military view as a map table: nodes across a cell of the grid"))
+GM_SWITCH(far_view_military_grid_width_percent, Main, false, true, 20, 300, 0, 70, 70, Switch, Prototype,
+          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Width of the lines of the grid"),
+          "far_view_military_table",
+          gettext_noop("Military view as a map table: width of a line of the grid in percent of a pixel of the "
+                       "interface, the same at every zoom (cells smaller than at zoom 1 fade by their size)"))
 GM_SWITCH(far_view_military_borders, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Borders of the map table"), "far_view_military_table",
           gettext_noop("Military view as a map table: the own border strong, those of others dashed where they are "

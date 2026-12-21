@@ -2791,6 +2791,14 @@ msgstr ""
 msgid "Cell of the grid"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the lines of the grid"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: width of a line of the grid in percent of a pixel of the interface, the same at every zoom (cells smaller than at zoom 1 fade by their size)"
+msgstr ""
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Width of the lines"
 msgstr ""

@@ -2791,6 +2791,14 @@ msgstr "Militär als Kartentisch: Deckkraft der Linien des Sechseckgitters, eine
 msgid "Cell of the grid"
 msgstr "Zelle des Gitters"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the lines of the grid"
+msgstr "Linienbreite des Gitters"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: width of a line of the grid in percent of a pixel of the interface, the same at every zoom (cells smaller than at zoom 1 fade by their size)"
+msgstr "Militär als Kartentisch: Breite einer Linie des Gitters in Prozent eines Pixels der Oberfläche, bei jedem Zoom gleich (Zellen kleiner als bei Zoom 1 blassen nach ihrer Größe aus)"
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Width of the lines"
 msgstr "Linienbreite"
