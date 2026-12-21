@@ -12,7 +12,8 @@
 // the map table (radius in pixels, strength the power), 7 a band as 4 without its fill: a strong edge with a glow
 // inwards, 8 the mark of an enemy on the map table (radius in pixels, strength its opacity), 9 and 10 the
 // plate of a workshop on the map table with gears or with ears of corn (radius across in whole pixels, half of it in
-// depth, its fraction the productivity; colour that of the productivity, strength the opacity).
+// depth, its fraction the productivity; colour that of the productivity, strength the opacity), 11 to 14 the circle
+// as 6 with the ornament of a nation instead of the ticks: a meander, a zigzag, waves, rosettes.
 #ifndef GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 #define GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 
@@ -138,6 +139,20 @@ const float FV_RUNE_SPARK_S = 3.0;
 // The engraved lines are this many pixels of the map wide, at least a pixel of the screen
 const float FV_RUNE_LINE = 0.9;
 
+// The ornaments of the nations (FarViewMapTable): 1 with them, then the ticks too fade out far away
+uniform float fvRuneNation;
+// The ornament fades out while the band between the rings gets narrower on the screen than the second of these pixels
+// and is gone below the first (FarViewMapTable ORNAMENT_LOD_FROM_PX, ORNAMENT_LOD_FULL_PX)
+const float FV_ORNAMENT_LOD_FROM_PX = 6.0;
+const float FV_ORNAMENT_LOD_FULL_PX = 12.0;
+// An ornament is engraved fainter than the rings: it tells nothing, only the nation; a faint fill in its shapes
+const float FV_ORNAMENT_INK = 0.6;
+const float FV_ORNAMENT_FILL = 0.12;
+// Repeats of an ornament round the circle (a quarter of them, as the circle turns a quarter in a loop): the meander,
+// the zigzag and the waves nearly square between the rings, the rosettes wider
+const float FV_ORNAMENT_CELLS = 28.0;
+const float FV_ORNAMENT_ROSETTES = 16.0;
+
 // The grid of the map table (FarViewMapTable): opacity of its lines (0 none), nodes across a cell, width of a line in
 // pixels of the screen, pixels of the screen per pixel of the interface
 uniform vec4 fvGrid;
@@ -235,6 +250,134 @@ float fvGridLine(vec2 flat, float screenPx)
     return fvGrid.x * covered * min(cellZoom, 1.0);
 }
 
+// Distance in pixels of the screen of p to the segment from a to b, scale the pixels per unit along each axis
+float fvSegmentPx(vec2 p, vec2 a, vec2 b, vec2 scale)
+{
+    vec2 pa = (p - a) * scale;
+    vec2 ba = (b - a) * scale;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+
+// Distance in pixels of the screen of the offset q from a centre to a circle of radius rr round it (scale as above)
+float fvRingPx(vec2 q, float rr, vec2 scale)
+{
+    float len = max(length(q), 1e-4);
+    return abs(len - rr) / max(length((q / len) / scale), 1e-4);
+}
+
+// An engraved line at this distance in pixels of the screen
+float fvEngraved(float px)
+{
+    return 1.0 - smoothstep(0.5, 1.4, px);
+}
+
+// The ornament of a nation (1 meander, 2 zigzag, 3 waves, 4 rosettes) in the band between the rings of a circle: its
+// lines (x) and the fill of its shapes (y). q is the place in the band: along it in its cells (the fraction the place
+// in a cell), across from the inner ring (0) to the outer (1); scale the pixels of the screen per cell and per band,
+// aspect the width of a cell on the ground in bands.
+vec2 fvOrnament(int ornament, vec2 q, vec2 scale, float aspect)
+{
+    float x = fract(q.x);
+    float y = q.y;
+    vec2 p = vec2(x, y);
+    if(ornament == 1)
+    {
+        // A meander: up from the inner ring, along the top and turning in twice as a key
+        float d = fvSegmentPx(p, vec2(0.0, 0.0), vec2(0.0, 0.85), scale);
+        d = min(d, fvSegmentPx(p, vec2(1.0, 0.0), vec2(1.0, 0.85), scale));
+        d = min(d, fvSegmentPx(p, vec2(0.0, 0.85), vec2(0.75, 0.85), scale));
+        d = min(d, fvSegmentPx(p, vec2(0.75, 0.85), vec2(0.75, 0.28), scale));
+        d = min(d, fvSegmentPx(p, vec2(0.75, 0.28), vec2(0.25, 0.28), scale));
+        d = min(d, fvSegmentPx(p, vec2(0.25, 0.28), vec2(0.25, 0.57), scale));
+        d = min(d, fvSegmentPx(p, vec2(0.25, 0.57), vec2(0.5, 0.57), scale));
+        return vec2(fvEngraved(d), 0.0);
+    }
+    if(ornament == 2)
+    {
+        // A zigzag over triangles standing on the inner ring, a dot in each triangle between them
+        float d = fvSegmentPx(p, vec2(0.0, 0.12), vec2(0.5, 0.88), scale);
+        d = min(d, fvSegmentPx(p, vec2(0.5, 0.88), vec2(1.0, 0.12), scale));
+        float top = 0.12 + 0.76 * (1.0 - abs(2.0 * x - 1.0));
+        float fill = step(0.0, y) * (1.0 - smoothstep(-0.5, 0.5, (y - top) * scale.y));
+        float spot = min(length((p - vec2(0.0, 0.7)) * scale), length((p - vec2(1.0, 0.7)) * scale));
+        return vec2(max(fvEngraved(d), 1.0 - smoothstep(0.8, 1.8, spot)), fill);
+    }
+    // (the shapes round a middle in units of the band on the ground, a cell aspect of them wide)
+    vec2 g = vec2(x * aspect, y);
+    vec2 unit = vec2(scale.x / aspect, scale.y);
+    if(ornament == 3)
+    {
+        // Waves of the sea as scales: rows of rings half a band apart and half a band wide, the lower rows in front
+        vec2 c = vec2(0.5 * aspect, 0.0);
+        if(length(g - c) >= 0.5)
+        {
+            c = vec2(x < 0.5 ? 0.0 : aspect, 0.5);
+            if(length(g - c) >= 0.5)
+                c = vec2(0.5 * aspect, 1.0);
+        }
+        float d = min(fvRingPx(g - c, 0.5, unit), min(fvRingPx(g - c, 0.34, unit), fvRingPx(g - c, 0.18, unit)));
+        return vec2(fvEngraved(d) * step(0.0, y) * step(y, 1.0), 0.0);
+    }
+    // Rosettes of eight petals with a dot in the middle, a double bar between them
+    vec2 o = g - vec2(0.5 * aspect, 0.5);
+    float len = max(length(o), 1e-4);
+    float petal = 0.36 * (0.62 + 0.38 * abs(cos(4.0 * atan(o.y, o.x))));
+    float perUnit = 1.0 / max(length((o / len) / unit), 1e-4);
+    float d = abs(len - petal) * perUnit;
+    float middle = 1.0 - smoothstep(-0.5, 0.5, (len - 0.08) * perUnit);
+    float bars = min(fvSegmentPx(p, vec2(0.04, 0.2), vec2(0.04, 0.8), scale),
+                     fvSegmentPx(p, vec2(0.96, 0.2), vec2(0.96, 0.8), scale));
+    float inside = 1.0 - smoothstep(-0.5, 0.5, (len - petal) * perUnit);
+    return vec2(max(max(fvEngraved(d), middle), fvEngraved(bars)), inside);
+}
+
+// Share of the ornament of a circle of the radius, screenPx the pixels of the map per pixel of the screen
+float fvOrnamentShare(float radius, float screenPx)
+{
+    return smoothstep(FV_ORNAMENT_LOD_FROM_PX, FV_ORNAMENT_LOD_FULL_PX,
+                      radius * (FV_RUNE_RING - FV_RUNE_INNER) / screenPx);
+}
+
+// The ornament of a circle between its rings at the offset d from its middle (radius in pixels, phase of the pulse):
+// the turning ticks with their studs (0) or that of a nation; its lines (x) and the fill of its shapes (y), faded out
+// far away with the ornaments of the nations
+vec2 fvCircleOrnament(vec2 d, float radius, float phase, int ornament, float screenPx)
+{
+    vec2 e = vec2(d.x, d.y * FV_RUNE_FLAT);
+    float r = length(e);
+    float slope = r > 1e-3 ? length(vec2(e.x, e.y * FV_RUNE_FLAT)) / r : 1.0;
+    float line = max(1.0, FV_RUNE_LINE / screenPx);
+    float perPx = 1.0 / (slope * screenPx * line);
+    float ringR = radius * FV_RUNE_RING;
+    float innerR = radius * FV_RUNE_INNER;
+    float turn = atan(e.y, e.x) / FV_TAU;
+    float share = fvRuneNation > 0.5 ? fvOrnamentShare(radius, screenPx) : 1.0;
+    if(ornament == 0)
+    {
+        float tickTurn = (turn - phase * FV_RUNE_TURN) * FV_RUNE_TICKS;
+        float tick = floor(tickTurn + 0.5);
+        float tickPx = abs(tickTurn - tick) / FV_RUNE_TICKS * FV_TAU * r / (screenPx * line);
+        bool isLong = mod(tick, FV_RUNE_LONG_EVERY) < 0.5;
+        float from = isLong ? innerR : mix(innerR, ringR, 0.4);
+        float to = isLong ? ringR + radius * FV_RUNE_LONG_OUT : ringR;
+        float tickA = (1.0 - smoothstep(0.6, 1.5, tickPx)) * step(from, r) * step(r, to);
+        // (a stud at the end of each long tick, as the stones of a surveyor mark the quarters)
+        float studPx = length(vec2(tickPx, (r - to) * perPx));
+        float studA = isLong ? 1.0 - smoothstep(1.2, 2.4, studPx) : 0.0;
+        return vec2(max(studA * share, tickA * 0.9 * share), 0.0);
+    }
+    // (pixels of the screen per unit of the arc at this place: the circle is flat, along it a unit is longer at the
+    // sides)
+    float alongSlope = r > 1e-3 ? length(vec2(e.y, e.x * FV_RUNE_FLAT)) / r : 1.0;
+    float cells = ornament == 4 ? FV_ORNAMENT_ROSETTES : FV_ORNAMENT_CELLS;
+    float band = ringR - innerR;
+    vec2 q = vec2((turn - phase * FV_RUNE_TURN) * cells, (r - innerR) / band);
+    vec2 scale = vec2(FV_TAU * r / (cells * alongSlope * screenPx * line), band * perPx);
+    vec2 o = fvOrnament(ornament, q, scale, FV_TAU * r / (cells * band)) * share * step(innerR, r) * step(r, ringR);
+    return vec2(o.x * FV_ORNAMENT_INK, o.y);
+}
+
 // Layer over: premultiplied top over the layers below
 vec4 fvOver(vec4 below, vec3 colour, float alpha)
 {
@@ -242,10 +385,10 @@ vec4 fvOver(vec4 below, vec3 colour, float alpha)
 }
 
 // The circle of the map table at the offset d from its middle, a the spot (radius in whole pixels with the phase of
-// the pulse as the fraction in z, power in w), seed its own place of the sparks, screenPx the pixels of the map per
-// pixel of the screen
-void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, float screenPx, inout vec4 ink, inout vec3 add,
-                  inout vec3 mark)
+// the pulse as the fraction in z, power in w), seed its own place of the sparks, ornament that of its nation (0 the
+// ticks), screenPx the pixels of the map per pixel of the screen
+void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float screenPx, inout vec4 ink,
+                  inout vec3 add, inout vec3 mark)
 {
     float radius = floor(a.z);
     float phase = fract(a.z);
@@ -277,21 +420,14 @@ void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, float screenPx, inout
         float front = (r - ringR * wave) / (radius * 0.07);
         add = max(add, colour * bright * exp(-front * front) * (1.0 - wave * 0.6));
     }
-    // Engraved rings and the turning ticks between them
+    // Engraved rings and the ornament between them
     float ringA = 1.0 - smoothstep(0.6, 1.6, abs(r - ringR) * perPx);
     float innerA = 1.0 - smoothstep(0.3, 1.1, abs(r - innerR) * perPx);
-    float tickTurn = (turn - phase * FV_RUNE_TURN) * FV_RUNE_TICKS;
-    float tick = floor(tickTurn + 0.5);
-    float tickPx = abs(tickTurn - tick) / FV_RUNE_TICKS * FV_TAU * r / (screenPx * line);
-    bool isLong = mod(tick, FV_RUNE_LONG_EVERY) < 0.5;
-    float from = isLong ? innerR : mix(innerR, ringR, 0.4);
-    float to = isLong ? ringR + radius * FV_RUNE_LONG_OUT : ringR;
-    float tickA = (1.0 - smoothstep(0.6, 1.5, tickPx)) * step(from, r) * step(r, to);
-    // (a stud at the end of each long tick, as the stones of a surveyor mark the quarters)
-    float studPx = length(vec2(tickPx, (r - to) * perPx));
-    float studA = isLong ? 1.0 - smoothstep(1.2, 2.4, studPx) : 0.0;
-    float lines = max(max(ringA, studA), max(innerA * 0.75, tickA * 0.9));
     float linesA = min(fvRune, 1.0) * mix(0.55, 0.95, power) * (1.0 + 0.5 * flash);
+    vec2 ornamentA = fvCircleOrnament(d, radius, phase, ornament, screenPx);
+    if(ornamentA.y > 0.0)
+        ink = fvOver(ink, colour, clamp(ornamentA.y * FV_ORNAMENT_FILL * linesA, 0.0, 1.0));
+    float lines = max(max(ringA, innerA * 0.75), ornamentA.x);
     ink = fvOver(ink, colour, clamp(lines * linesA, 0.0, 1.0));
     // The ring glows a little, the light running round it with its tail behind it more
     float behind = fract(phase - turn);
@@ -481,11 +617,11 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         vec4 b = fvB[i];
         vec2 d = w - a.xy;
         int kind = int(b.w + 0.5);
-        if(kind == 6)
+        if(kind == 6 || (kind >= 11 && kind <= 14))
         {
             if(abs(d.x) > a.z * 1.1 || d.y > a.z * 0.6 || d.y < -(a.z * 0.6 + FV_RUNE_RISE + 4.0))
                 continue;
-            fvRuneCircle(d, a, b.rgb, fvHash(a.xy), abs(planScale.x), ink, add, mark);
+            fvRuneCircle(d, a, b.rgb, fvHash(a.xy), kind == 6 ? 0 : kind - 10, abs(planScale.x), ink, add, mark);
             continue;
         }
         if(kind == 8)

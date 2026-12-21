@@ -127,6 +127,10 @@ std::array<float, 2> getExtent(const Spot& spot)
         case SpotKind::PlinthEars:
             return {spot.radius + PLINTH_EDGE_BEYOND_PX, (spot.radius / 2.f) + PLINTH_EDGE_BEYOND_PX};
         case SpotKind::RuneCircle:
+        case SpotKind::CircleMeander:
+        case SpotKind::CircleZigzag:
+        case SpotKind::CircleWaves:
+        case SpotKind::CircleRosettes:
             return {RUNE_EXTENT_PER_RADIUS[0] * spot.radius, (RUNE_EXTENT_PER_RADIUS[1] * spot.radius) + RUNE_RISE_PX};
         case SpotKind::EnemyMark:
             return {spot.radius + ENEMY_MARK_BEYOND_PX, (spot.radius / 2.f) + ENEMY_MARK_BEYOND_PX};

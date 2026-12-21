@@ -8,6 +8,7 @@
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "helpers/EnumRange.h"
 #include "gameTypes/MapTypes.h"
 #include "gameData/MapConsts.h"
 #include <boost/test/unit_test.hpp>
@@ -278,6 +279,72 @@ BOOST_AUTO_TEST_CASE(TheCircleLiesInTheMiddleOfTheGroundOfItsBuilding)
     BOOST_TEST(castle.x < small.x);
     BOOST_TEST(castle.x == militaryPlan::getGroundMiddle(BuildingQuality::Harbor).x);
     BOOST_TEST(small.x == militaryPlan::getGroundMiddle(BuildingQuality::House).x);
+}
+
+BOOST_AUTO_TEST_CASE(TheCircleBearsTheOrnamentOfTheNationOfItsBuilding)
+{
+    militaryPlan::Params params{1.f, 0.2f, 1.f};
+    params.hasRuneCircle = true;
+    params.hasNationOrnament = true;
+    farView::BuildingFacts building = makeFortress(11, 3);
+    const auto kindOf = [&building](const militaryPlan::Params& p, const Nation nation) {
+        building.nation = nation;
+        return militaryPlan::PlanRenderer(p).getSpots(building).at(0).kind;
+    };
+    // Each nation its own, the ticks of the circle are those of the Vikings
+    BOOST_TEST((kindOf(params, Nation::Romans) == farView::SpotKind::CircleMeander));
+    BOOST_TEST((kindOf(params, Nation::Vikings) == farView::SpotKind::RuneCircle));
+    BOOST_TEST((kindOf(params, Nation::Africans) == farView::SpotKind::CircleZigzag));
+    BOOST_TEST((kindOf(params, Nation::Japanese) == farView::SpotKind::CircleWaves));
+    BOOST_TEST((kindOf(params, Nation::Babylonians) == farView::SpotKind::CircleRosettes));
+    // The ornament tells nothing else: the same place, size, phase and power as the ticks
+    const farView::Spot ornament = militaryPlan::PlanRenderer(params).getSpots(building).at(0);
+    building.nation = Nation::Vikings;
+    const farView::Spot ticks = militaryPlan::PlanRenderer(params).getSpots(building).at(0);
+    BOOST_TEST(ornament.x == ticks.x);
+    BOOST_TEST(ornament.y == ticks.y);
+    BOOST_TEST(ornament.radius == ticks.radius);
+    BOOST_TEST(ornament.strength == ticks.strength);
+    BOOST_TEST(ornament.color == ticks.color);
+    // Without the setting the ticks for all
+    params.hasNationOrnament = false;
+    for(const Nation nation : helpers::enumRange<Nation>())
+        BOOST_TEST((kindOf(params, nation) == farView::SpotKind::RuneCircle));
+    // A circle with an ornament reaches as far as one with ticks
+    const auto extent = overlay::getExtent(ticks);
+    for(const farView::SpotKind kind : {farView::SpotKind::CircleMeander, farView::SpotKind::CircleZigzag,
+                                        farView::SpotKind::CircleWaves, farView::SpotKind::CircleRosettes})
+    {
+        farView::Spot spot = ticks;
+        spot.kind = kind;
+        BOOST_TEST((overlay::getExtent(spot) == extent));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(FarAwayTheOrnamentLeavesOnlyThePlainRings)
+{
+    // A weak circle (a node and a fifth): near all of its ornament, far away none of it
+    const float weak = 1.2f * farView::NODE_WIDTH;
+    const float strong = 3.f * farView::NODE_WIDTH;
+    BOOST_TEST(mapTable::getOrnamentShare(weak, 2.f) == 1.f);
+    BOOST_TEST(mapTable::getOrnamentShare(weak, 3.f) == 1.f);
+    BOOST_TEST(mapTable::getOrnamentShare(weak, 0.5f) == 0.f);
+    // It fades with the zoom, a larger circle keeps it further out
+    BOOST_TEST(mapTable::getOrnamentShare(weak, 1.f) > 0.f);
+    BOOST_TEST(mapTable::getOrnamentShare(weak, 1.f) < 1.f);
+    BOOST_TEST(mapTable::getOrnamentShare(strong, 1.f) == 1.f);
+    BOOST_TEST(mapTable::getOrnamentShare(strong, 0.5f) > mapTable::getOrnamentShare(weak, 0.5f));
+    // The shader fades it as far: none below the band of its first constant, all from the second
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.uniforms.at("fvRuneNation").type == "float");
+    const auto band = static_cast<float>(fs.constants.at("FV_RUNE_RING") - fs.constants.at("FV_RUNE_INNER"));
+    const auto from = static_cast<float>(fs.constants.at("FV_ORNAMENT_LOD_FROM_PX"));
+    const auto full = static_cast<float>(fs.constants.at("FV_ORNAMENT_LOD_FULL_PX"));
+    BOOST_TEST(mapTable::getOrnamentShare(weak, from / (band * weak)) == 0.f, boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(mapTable::getOrnamentShare(weak, full / (band * weak)) == 1.f, boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(mapTable::getOrnamentShare(weak, (from + full) / (2.f * band * weak)) == 0.5f,
+               boost::test_tools::tolerance(1e-4f));
 }
 
 BOOST_AUTO_TEST_CASE(TheStrongerCircleLoopsFaster)

@@ -67,9 +67,10 @@ namespace {
 Params getParams()
 {
     const auto share = [](const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; };
-    return Params{share(reg::Key::far_view_military_glow_percent), share(reg::Key::far_view_military_band_percent),
-                  share(reg::Key::far_view_military_troops_percent), mapTable::hasRuneCircle(mapTable::getParams()),
-                  reg::value(reg::Key::far_view_military_band_rim) > 0};
+    const mapTable::Params table = mapTable::getParams();
+    return Params{share(reg::Key::far_view_military_glow_percent),      share(reg::Key::far_view_military_band_percent),
+                  share(reg::Key::far_view_military_troops_percent),    mapTable::hasRuneCircle(table),
+                  reg::value(reg::Key::far_view_military_band_rim) > 0, table.hasNationOrnament};
 }
 
 bool isMilitaryType(const BuildingType type)
@@ -149,7 +150,7 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
             const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size);
             if(params_.hasRuneCircle)
                 return {Spot{middle.x, middle.y, mapTable::packRadiusAndPhase(radius, building.pulsePhase), power,
-                             RUNE_COLOR, SpotKind::RuneCircle}};
+                             RUNE_COLOR, mapTable::getCircleKind(params_.hasNationOrnament, building.nation)}};
             return {Spot{middle.x, middle.y, radius,
                          params_.glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)),
                          GLOW_COLOR}};

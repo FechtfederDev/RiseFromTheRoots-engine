@@ -527,6 +527,7 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
                                            "fvGroundArea",
                                            "fvP",
                                            "fvRune",
+                                           "fvRuneNation",
                                            "fvTime",
                                            "glow",
                                            "hue",

@@ -237,6 +237,7 @@ namespace {
         facts.x = static_cast<float>(pos.x);
         facts.y = static_cast<float>(pos.y);
         facts.size = building.getSize();
+        facts.nation = building.getNation();
         facts.color = world.getPlayer(building.getPlayer()).color;
         for(const Spot& spot : renderer->getSpots(facts))
             overlay::add(spot);

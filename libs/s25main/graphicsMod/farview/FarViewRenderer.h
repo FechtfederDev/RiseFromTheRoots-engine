@@ -6,6 +6,7 @@
 
 #include "graphicsMod/farview/FarViewMode.h"
 #include "gameTypes/BuildingQuality.h"
+#include "gameTypes/Nation.h"
 #include <array>
 #include <string>
 #include <vector>
@@ -43,6 +44,8 @@ struct BuildingFacts
     float x = 0.f, y = 0.f;
     /// Size of the building: how much ground it covers behind its foot
     BuildingQuality size = BuildingQuality::Hut;
+    /// Nation of the building as the game draws it (that of its builder, also when taken by another player)
+    Nation nation = Nation::Romans;
     /// Colour of the owner (0xAARRGGBB)
     unsigned color = 0;
     std::array<unsigned, NUM_RANKS> soldiersByRank{};
@@ -77,7 +80,14 @@ enum class SpotKind : unsigned
     PlinthGears, ///< the plate of a workshop on the map table with a ring of gears, on the ground only (radius
                  ///< across in whole world pixels, half of it in depth, its fraction the productivity; strength the
                  ///< opacity)
-    PlinthEars   ///< the plate as PlinthGears with a ring of ears of corn
+    PlinthEars,  ///< the plate as PlinthGears with a ring of ears of corn
+    /// The circle as RuneCircle with an ornament of a nation between its rings instead of the ticks: a meander (the
+    /// Romans), a zigzag over triangles (the Africans), waves of the sea as scales (the Japanese), rosettes (the
+    /// Babylonians). The ticks of RuneCircle are those of the Vikings.
+    CircleMeander,
+    CircleZigzag,
+    CircleWaves,
+    CircleRosettes
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius

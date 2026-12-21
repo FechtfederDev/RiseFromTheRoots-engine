@@ -5,6 +5,7 @@
 #pragma once
 
 #include "graphicsMod/farview/FarViewRenderer.h"
+#include "gameTypes/Nation.h"
 #include <cstdint>
 #include <vector>
 
@@ -37,6 +38,7 @@ struct Params
     bool hasBorders = false;   ///< "far_view_military_borders": the own border strong, those of others dashed
     float enemies = 0.f;       ///< "far_view_military_enemy_percent" as a share: the highlight of an enemy, 1 as an own
     bool hasEnemyMark = false; ///< "far_view_military_enemy_mark": a mark of the opacity of enemies, no highlight
+    bool hasNationOrnament = false; ///< "far_view_military_rune_nation": the ornament of the nation in the circle
 };
 /// The values of the settings; isShown only while the military view as a plan is shown
 Params getParams();
@@ -53,6 +55,14 @@ float getLoopSeconds(const Params& params, float power);
 bool isDashedBorder(const Params& params, unsigned viewerId, unsigned ownerPlusOne);
 /// The light of the borders on the plan times this: more while the borders of the map table are shown, else 1
 float getBorderGain(const Params& params);
+
+/// The kind of the circle under a building of the nation: with the ornament of the nations that of its nation (the
+/// ticks of RuneCircle are those of the Vikings), else RuneCircle for all
+SpotKind getCircleKind(bool hasNationOrnament, Nation nation);
+/// Share of the ornament between the rings of a circle of radiusPx world pixels at the zoom (pixels of the screen per
+/// world pixel): it fades out when the band between the rings gets too narrow to read, then only the plain rings are
+/// left
+float getOrnamentShare(float radiusPx, float zoom);
 
 /// The phase (cycles, 0 to 1) of the pulse of the circle of the military building with this id at the time of the
 /// views: the clock of the pulses of the workshops (workshops::PulseClock), its period getLoopSeconds of the power, so

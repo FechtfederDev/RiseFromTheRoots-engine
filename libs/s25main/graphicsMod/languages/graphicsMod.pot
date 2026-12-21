@@ -2875,6 +2875,10 @@ msgstr ""
 msgid "Enemies as a mark (0 highlight, 1 mark)"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Ornament of the nations (0 off, 1 on)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Reach of the catapults as a rim"
 msgstr ""

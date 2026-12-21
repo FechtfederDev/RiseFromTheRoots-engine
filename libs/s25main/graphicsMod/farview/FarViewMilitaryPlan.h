@@ -39,6 +39,8 @@ struct Params
     bool hasRuneCircle = false;
     /// "far_view_military_band_rim": the reach of a catapult is a rim (SpotKind::BandRim), not an even band
     bool hasBandRim = false;
+    /// The circle bears the ornament of the nation of its building (mapTable::getCircleKind)
+    bool hasNationOrnament = false;
 };
 Params getParams();
 

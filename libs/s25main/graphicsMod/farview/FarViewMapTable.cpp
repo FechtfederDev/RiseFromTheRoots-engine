@@ -8,6 +8,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlHandle.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
@@ -31,6 +32,13 @@ namespace {
     /// The mark of an enemy is as wide as the circle under the weakest own building, a node and a fifth (in world
     /// pixels)
     constexpr float ENEMY_MARK_RADIUS = 1.2f * NODE_WIDTH;
+    /// The ornament fades out over a band between the rings of these pixels of the screen and is all there from the
+    /// second (FV_ORNAMENT_LOD_FROM_PX and FV_ORNAMENT_LOD_FULL_PX of the shader); the band lies between the rings at
+    /// these shares of the radius (FV_RUNE_INNER and FV_RUNE_RING)
+    constexpr float ORNAMENT_LOD_FROM_PX = 6.f;
+    constexpr float ORNAMENT_LOD_FULL_PX = 12.f;
+    constexpr float RUNE_INNER_SHARE = 0.64f;
+    constexpr float RUNE_RING_SHARE = 0.8f;
     /// Texture unit of the altitudes of the ground in the colour pass of the map look (it binds 0 to 2)
     constexpr int GROUND_UNIT = 3;
 
@@ -66,7 +74,30 @@ Params getParams()
                   static_cast<float>(reg::value(reg::Key::far_view_military_grid_width_percent)) / 100.f,
                   reg::value(reg::Key::far_view_military_borders) > 0,
                   static_cast<float>(reg::value(reg::Key::far_view_military_enemy_percent)) / 100.f,
-                  reg::value(reg::Key::far_view_military_enemy_mark) > 0};
+                  reg::value(reg::Key::far_view_military_enemy_mark) > 0,
+                  reg::value(reg::Key::far_view_military_rune_nation) > 0};
+}
+
+SpotKind getCircleKind(const bool hasNationOrnament, const Nation nation)
+{
+    if(!hasNationOrnament)
+        return SpotKind::RuneCircle;
+    switch(nation)
+    {
+        case Nation::Romans: return SpotKind::CircleMeander;
+        case Nation::Vikings: return SpotKind::RuneCircle;
+        case Nation::Africans: return SpotKind::CircleZigzag;
+        case Nation::Japanese: return SpotKind::CircleWaves;
+        case Nation::Babylonians: return SpotKind::CircleRosettes;
+    }
+    return SpotKind::RuneCircle;
+}
+
+float getOrnamentShare(const float radiusPx, const float zoom)
+{
+    RTTR_Assert(zoom > 0.f);
+    return math::smoothstep(ORNAMENT_LOD_FROM_PX, ORNAMENT_LOD_FULL_PX,
+                            (RUNE_RING_SHARE - RUNE_INNER_SHARE) * radiusPx * zoom);
 }
 
 bool hasRuneCircle(const Params& params)
@@ -181,6 +212,7 @@ void upload(const unsigned program)
     const Params p = getParams();
     const float rune = hasRuneCircle(p) ? p.rune * militaryPlan::getParams().glow : 0.f;
     glUniform1f(glGetUniformLocation(program, "fvRune"), rune);
+    glUniform1f(glGetUniformLocation(program, "fvRuneNation"), p.hasNationOrnament ? 1.f : 0.f);
     glUniform1f(glGetUniformLocation(program, "bpBorderGain"), getBorderGain(p));
     const float guiScale = static_cast<float>(VIDEODRIVER.getGuiScale().percent()) / 100.f;
     glUniform4f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes),
