@@ -4,15 +4,12 @@
 
 #include "UiSplash.h"
 #include "RttrConfig.h"
-#include "UiFont.h"
-#include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "hd/HdPng.h"
-#include "ogl/FontStyle.h"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ArchivItem_BitmapBase.h"
 #include "libsiedler2/libsiedler2.h"
@@ -31,18 +28,13 @@ namespace {
     /// (a tenth), the paw the quieter of the two
     constexpr float LOGO_HEIGHT = 0.1f;
     constexpr float PAW_HEIGHT = 0.075f;
-    /// Distance of the pictures in the corners to the left and right edge, of the logo to the line of origin and to
-    /// the subtitle, of the paw to its name (parts of the height of the desktop)
+    /// Distance of the pictures in the corners to the left and right edge and of the logo to the line of origin and to
+    /// the subtitle (parts of the height of the desktop)
     constexpr float CORNER_MARGIN = 0.06f;
     constexpr float FOOT_GAP = 0.03f;
     constexpr float TITLE_GAP = 0.08f;
-    constexpr float NAME_GAP = 0.012f;
-    /// Size of the name below the paw (units of the interface), that of the line of origin
-    constexpr float NAME_SIZE = 12.f;
     /// The paw print: white with the print in its alpha, tinted when drawn
     constexpr const char* PAW_FILE = "<RTTR_RTTR>/dedication/paw.png";
-    /// The name of the dog of the paw print
-    constexpr const char* NAME = "Attila";
     /// The logo is shown in its own colours
     constexpr tok::Rgba LOGO_COLOR(0xff, 0xff, 0xff, 0xff);
     /// Opacity of the paw in the bronze of the ornaments: a print, quieter than the lines of the frame
@@ -191,11 +183,9 @@ Places getPlaces(const Room& room, const Layout layout, const float logoAspect, 
     const float logoHeight = LOGO_HEIGHT * height, pawHeight = PAW_HEIGHT * height;
     const float margin = CORNER_MARGIN * height;
 
-    // The paw stands in the lower right corner above its name, which stands on the line of origin
-    const float pawWidth = pawHeight * pawAspect;
-    const float pawLeft = desktop.right - margin - pawWidth;
-    places.paw = getRect(pawLeft, room.originBottom - NAME_SIZE - (NAME_GAP * height), pawHeight, pawAspect);
-    places.name = PointF(pawLeft + (pawWidth / 2.f), room.originBottom);
+    // The paw stands in the lower right corner on the line of origin
+    const float pawLeft = desktop.right - margin - (pawHeight * pawAspect);
+    places.paw = getRect(pawLeft, room.originBottom, pawHeight, pawAspect);
 
     switch(layout)
     {
@@ -225,12 +215,7 @@ void draw(const Room& room)
     if(places.logo && s.logo.texture.isValid())
         uiPainter::texturedRect(*places.logo, whole, s.logo.texture.get(), LOGO_COLOR);
     if(places.paw && s.paw.texture.isValid())
-    {
         uiPainter::texturedRect(*places.paw, whole, s.paw.texture.get(), tok::withAlpha(tok::ORNAMENT, PAW_ALPHA));
-        uiTheme::drawLabel(
-          uiFont::Face::Title, NAME_SIZE, DrawPoint(static_cast<int>(places.name.x), static_cast<int>(places.name.y)),
-          NAME, FontStyle::CENTER | FontStyle::BOTTOM, tok::toArgb(tok::withAlpha(tok::ORNAMENT, PAW_ALPHA)));
-    }
 }
 
 } // namespace graphicsMod::uiSplash

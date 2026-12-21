@@ -8,7 +8,7 @@
 #include <optional>
 
 /// The tributes on the splash screen of the interface theme (register ui_splash_tributes): the logo of Return to the
-/// Roots, on which the mod builds, and a paw print with a name in memory of a dog. Both are pictures from the data
+/// Roots, on which the mod builds, and a paw print in memory of a dog. Both are pictures from the data
 /// folder of RTTR; a picture that cannot be read is left out.
 namespace graphicsMod::uiSplash {
 
@@ -42,8 +42,6 @@ struct Room
 struct Places
 {
     std::optional<uiPainter::RectF> logo, paw;
-    /// Middle and bottom of the name below the paw
-    PointF name{0.f, 0.f};
 };
 
 /// Where the tributes of the layout stand in the room; the pictures keep their aspect (width to height)

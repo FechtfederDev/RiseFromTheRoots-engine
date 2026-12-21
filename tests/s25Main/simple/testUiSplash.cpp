@@ -61,10 +61,8 @@ BOOST_AUTO_TEST_CASE(EveryLayoutKeepsBothBelowTheSubtitleApartAndOnTheDesktop)
                    boost::test_tools::tolerance(0.001f));
         BOOST_TEST(places.paw->getWidth() / places.paw->getHeight() == PAW_ASPECT,
                    boost::test_tools::tolerance(0.001f));
-        // The name stands below the paw on the line of origin
-        BOOST_TEST(places.name.y == ROOM.originBottom);
-        BOOST_TEST(places.paw->bottom < ROOM.originTop);
-        BOOST_TEST(places.name.x == (places.paw->left + places.paw->right) / 2.f);
+        // The paw stands on the line of origin, without a name below it
+        BOOST_TEST(places.paw->bottom == ROOM.originBottom);
     }
 }
 
