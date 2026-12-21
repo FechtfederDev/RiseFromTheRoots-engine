@@ -1533,6 +1533,7 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uMud", "uMudLife", "uMudNoise", "uMudNoiseOn", "uMudShore", "uMudSize", "uToxic"},
   {"uRiverTexture", "uRiverTextureSize"},
   {"uWake", "uWakePts"},
+  {"uFloeLook"},
 }};
 /// vec4 per kind of shore in uCoast and in uCoastSwamp (the profile of the coast)
 constexpr unsigned VEC4_PER_COAST_PROFILE = 3;

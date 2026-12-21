@@ -86,6 +86,8 @@ struct TerrainHook::Map : TerrainMap
     /// nullptr: nothing is left out
     const GameWorldViewer* viewer = nullptr;
     bool swamp = false;
+    /// The ice floes are drawn by the water shader (waterSurface::getFloes), not from their texture
+    bool floes = false;
     GroundOccupancy occupancy;
     bool allVisible = false;
     Game gameView;
@@ -118,9 +120,15 @@ public:
     void draw(Stage stage) override;
 
     /// Distance to the shore drawn in this frame: with the swamp as water or without
-    const waterSurface::ShoreDistance* shore() const { return map_.swamp ? swampShore_.get() : waterShore_.get(); }
+    const waterSurface::ShoreDistance* shore() const
+    {
+        if(map_.swamp)
+            return swampShore_.get();
+        return map_.floes && floeShore_ ? floeShore_.get() : waterShore_.get();
+    }
     const waterSurface::ShoreDistance* getWaterShore() const { return waterShore_.get(); }
     const waterSurface::ShoreDistance* getSwampShore() const { return swampShore_.get(); }
+    const waterSurface::ShoreDistance* getFloeShore() const { return floeShore_.get(); }
     /// Per triangle: water without the swamp, the swamp
     const std::vector<bool>& getWaterTriangles() const { return waterTriangles_; }
     const std::vector<bool>& getSwampTriangles() const { return swampTriangles_; }
@@ -138,6 +146,8 @@ private:
     std::unique_ptr<waterSurface::ShoreDistance> waterShore_;
     /// The same with the swamp of the greenland as water (only if the map has swamp)
     std::unique_ptr<waterSurface::ShoreDistance> swampShore_;
+    /// The same as waterShore_ with the share of ice floes of the corners (only if the map has ice floes, water_floes)
+    std::unique_ptr<waterSurface::ShoreDistance> floeShore_;
     /// Water per triangle without the swamp (for the flow of the rivers), the triangles of the swamp
     std::vector<bool> waterTriangles_;
     std::vector<bool> swampTriangles_;
@@ -231,6 +241,8 @@ private:
     /// The swamp is drawn as water (with the coast, waterSurface::getSwamp)
     bool swamp_ = false;
     bool swampShown_ = false;
+    /// The ice floes are drawn by the water shader (with the coast, waterSurface::getFloes)
+    bool floes_ = false;
     unsigned blendSet_ = 0;
     /// This frame: calm zone of the fine detail around objects on the ground (TerrainSurfaceData::calm)
     bool calmZone_ = false;

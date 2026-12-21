@@ -117,6 +117,7 @@ void TerrainHook::Water::buildShore(const MapView& desc, unsigned numTriangles)
     const MapPt size = r.size;
     const auto& terrain = r.terrain;
     std::vector<bool> isWater(terrain.size() * 2), isIce(terrain.size() * 2), isSwamp(terrain.size() * 2);
+    std::vector<bool> isFloe(terrain.size() * 2);
     for(unsigned i = 0; i < terrain.size(); i++)
     {
         for(unsigned j = 0; j < 2; j++)
@@ -124,6 +125,7 @@ void TerrainHook::Water::buildShore(const MapView& desc, unsigned numTriangles)
             // (ice floes count as water: the water goes on between and under them, only their floes are ice)
             const bool floes = isFloeTerrain(desc, terrain[i][j]);
             isWater[i * 2 + j] = desc.get(terrain[i][j]).kind == MapTerrainKind::Water || floes;
+            isFloe[i * 2 + j] = floes;
             isIce[i * 2 + j] = isIceTerrain(desc, terrain[i][j]);
             isSwamp[i * 2 + j] = isSwampTerrain(desc, terrain[i][j]);
         }
@@ -242,6 +244,12 @@ void TerrainHook::Water::buildShore(const MapView& desc, unsigned numTriangles)
             withSwamp[i] = isWater[i] || isSwamp[i];
         swampShore_ = build(withSwamp, isSwamp);
     }
+    // With the share of the ice floes, only if the map has ice floes (drawn by the shader, water_floes)
+    if(std::find(isFloe.begin(), isFloe.end(), true) != isFloe.end())
+    {
+        floeShore_ = build(isWater, isFloe);
+        floeShore_->setFloeShare(true);
+    }
 }
 
 void TerrainHook::Water::beginRiverFrame()
@@ -279,6 +287,8 @@ void TerrainHook::Water::beginRiverFrame()
         shore.setRiver(field.get());
         if(swampShore_)
             swampShore_->setRiver(field.get());
+        if(floeShore_)
+            floeShore_->setRiver(field.get());
         ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
     } else
         field->setLakes(riverFlow::getLake()); // (tilted lakes: only the strengths and the texture change)

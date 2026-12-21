@@ -65,6 +65,10 @@ unsigned getDepth();
 constexpr unsigned MAX_SWAMP = 3;
 void setSwamp(unsigned swamp);
 unsigned getSwamp();
+/// Ice floes (water_floes, prototype): 1 draws drifting floes in the color of the ice where the share of floes of the
+/// corners says (a shore distance built with the floes as its share, ShoreDistance::isFloeShare), instead of the
+/// floes of the texture. Only with the coast (terrain_blend 2), the caller decides (TerrainHook).
+unsigned getFloes();
 /// Width of the wet band on the land at the coast (setting "water_wet"): 0 narrow, 1 to 3 wider (COAST_WET_STAGES), at
 /// stage 3 the grass shore as wide as the narrow beach and the beach about twice as wide; WET_NARROW_BEACH the grass
 /// shore as at 3 and the beach as narrow as at 0. A key of the settings file without a menu item (default 3).
@@ -417,6 +421,9 @@ public:
     const std::vector<float>& getCornerSurf() const { return surfCorners_; }
     /// True if any triangle is swamp
     bool hasSwamp() const { return !swampCorners_.empty(); }
+    /// The share of swamp is a share of ice floes (built with the floes as "swamp", water_floes): drawn as floes
+    void setFloeShare(bool floes) { floeShare_ = floes; }
+    bool isFloeShare() const { return floeShare_; }
     /// Rounds of blending the share of swamp over the neighbouring water nodes: the swamp fades into open water over
     /// several nodes (a long, soft change from blue to brown)
     static constexpr unsigned SWAMP_BLEND_ROUNDS = 6;
@@ -475,6 +482,7 @@ private:
     std::vector<float> attributes_;
     std::vector<float> swampNodes_;
     std::vector<float> swampCorners_;
+    bool floeShare_ = false;
     std::vector<float> surfNodes_;
     std::vector<float> surfCorners_;
     std::vector<uint16_t> surfTexture_;
@@ -750,8 +758,9 @@ enum Part : unsigned
     PART_MUD = 1u << 4,   ///< mud of the wasteland with its shore and the toxic mud (water_mud_shore, water_toxic)
     PART_RIVER = 1u << 5, ///< flow of the rivers and its data view (water_river, water_river_view)
     PART_WAKE = 1u << 6,  ///< wake of the ships (water_wake)
+    PART_FLOES = 1u << 7, ///< drifting ice floes (water_floes)
 };
-constexpr unsigned NUM_PARTS = 7;
+constexpr unsigned NUM_PARTS = 8;
 constexpr unsigned ALL_PARTS = (1u << NUM_PARTS) - 1u;
 /// Name of the #define of part i (bit 1 << i), e.g. "WATER_SURF"
 const char* getPartDefine(unsigned i);

@@ -42,6 +42,11 @@ namespace {
     // worldNoise::getGlsl() goes after line 1
     const graphicsMod::glsl::Source FRAGMENT_SHADER("water/WaterSurface.frag.glsl");
 
+    // Ice floes (water_floes): drift in world pixels per second (slowly towards the lower right) and a slow sway
+    constexpr std::array<double, 2> FLOE_DRIFT = {{1.6, 0.7}};
+    constexpr double FLOE_SWAY_PX = 3.0;
+    constexpr double FLOE_SWAY_RATE = 0.21;
+
     const std::array<WaveLayer, NUM_WAVE_LAYERS> WAVE_LAYERS = {{
       // Lattices rotated by 26.6, 56.3, 18.4, 63.4, 33.7 and 71.6 degrees (modulo 90): no common axis
       {170.f, {{8.f, 3.f}}, {{1.f, 2.f}}},
@@ -68,7 +73,7 @@ namespace {
         GLint texture = -1, dark = -1, depth = -1, flowPhase = -1, mud = -1, waveHeight = -1, foam = -1, floes = -1;
         GLint edge = -1, coast = -1, iceEdge = -1, iceBreaks = -1;
         GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
-        GLint toxic = -1, mudSize = -1, mudShore = -1;
+        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
         GLint surf = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1, swashEdge = -1,
               surfLace = -1;
@@ -161,6 +166,7 @@ namespace {
             p.waveHeight = glGetUniformLocation(program, "uWaveHeight");
             p.foam = glGetUniformLocation(program, "uFoam");
             p.floes = glGetUniformLocation(program, "uFloes");
+            p.floeLook = glGetUniformLocation(program, "uFloeLook");
             p.edge = glGetUniformLocation(program, "uEdge");
             p.coast = glGetUniformLocation(program, "uCoast");
             p.iceEdge = glGetUniformLocation(program, "uIceEdge");
@@ -306,6 +312,11 @@ void setSwamp(unsigned swamp)
 unsigned getSwamp()
 {
     return static_cast<unsigned>(reg::value(reg::Key::water_swamp));
+}
+
+unsigned getFloes()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_floes));
 }
 
 static_assert(static_cast<int>(MAX_WET) == reg::entry(reg::Key::water_wet).maxValue);
@@ -530,8 +541,9 @@ const char* getVertexShader()
 
 const char* getPartDefine(unsigned i)
 {
-    static constexpr std::array<const char*, NUM_PARTS> DEFINES = {
-      {"WATER_WAVES", "WATER_SEA", "WATER_SURF", "WATER_SWAMP", "WATER_MUD", "WATER_RIVER", "WATER_WAKE"}};
+    static constexpr std::array<const char*, NUM_PARTS> DEFINES = {{"WATER_WAVES", "WATER_SEA", "WATER_SURF",
+                                                                    "WATER_SWAMP", "WATER_MUD", "WATER_RIVER",
+                                                                    "WATER_WAKE", "WATER_FLOES"}};
     return i < NUM_PARTS ? DEFINES[i] : "";
 }
 
@@ -721,12 +733,14 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         return;
     const WaterProfile& profile = getProfile(landscape);
     // Swamp: only where the shore distance was built with it (the caller shows the swamp as water)
-    const bool swamp = shore.hasSwamp() && getSwamp() > 0 && !profile.mud;
+    const bool swamp = shore.hasSwamp() && !shore.isFloeShare() && getSwamp() > 0 && !profile.mud;
+    // Ice floes drawn by the shader where the shore distance carries their share (water_floes)
+    const bool floeShare = shore.hasSwamp() && shore.isFloeShare() && getFloes() > 0 && !profile.mud;
     // Surf and open sea: greenland; winter with water_surf_winter (1: the surf on the colors of the winter water,
     // 2: also the shallows and the deep sea of the open sea); the wasteland keeps its water
     const int surfWinter = reg::value(reg::Key::water_surf_winter);
     const bool hasSurf = landscape == Landscape::Greenland || (landscape == Landscape::Winter && surfWinter > 0);
-    const unsigned surfStage = hasSurf && !profile.mud && !floes ? getSurf() : 0;
+    const unsigned surfStage = hasSurf && !profile.mud && (!floes || floeShare) ? getSurf() : 0;
     SurfStage surf = SURF_STAGES[surfStage];
     if(landscape == Landscape::Winter && surfWinter < 2)
         surf.color = 0.f;
@@ -750,6 +764,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         parts |= PART_RIVER;
     if(graphicsMod::shipWake::getLevel() > 0 && !profile.mud)
         parts |= PART_WAKE;
+    if(floeShare)
+        parts |= PART_FLOES;
     const Program* prog = getProgram(parts);
     if(!prog)
         return;
@@ -782,7 +798,14 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glUniform1f(prog->mud, profile.mud ? 1.f : 0.f);
     glUniform1f(prog->waveHeight, profile.waveHeight);
     glUniform1f(prog->foam, profile.foam);
-    glUniform1f(prog->floes, floes && !profile.mud ? 1.f : 0.f);
+    glUniform1f(prog->floes, floes && !profile.mud && !floeShare ? 1.f : 0.f);
+    if(floeShare)
+    {
+        // (the floes drift slowly with the game time and sway a little, in world pixels)
+        const double t = getTime();
+        glUniform4f(prog->floeLook, static_cast<float>(t * FLOE_DRIFT[0]),
+                    static_cast<float>(t * FLOE_DRIFT[1] + FLOE_SWAY_PX * std::sin(t * FLOE_SWAY_RATE)), 0.f, 0.f);
+    }
     glUniform1f(prog->edge, 0.f);
     std::array<float, 4 * 3 * NUM_SHORE_KINDS> coast;
     for(unsigned k = 0; k < NUM_SHORE_KINDS; k++)
@@ -944,9 +967,9 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glClientActiveTexture(GL_TEXTURE1);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glTexCoordPointer(4, GL_FLOAT, 0, shore.getCornerAttributes().data());
-    // Share of swamp per corner on unit 2 (without swamp a constant 0)
-    swampArray_ = swamp;
-    if(swamp)
+    // Share of swamp (or of the ice floes) per corner on unit 2 (without them a constant 0)
+    swampArray_ = swamp || floeShare;
+    if(swampArray_)
     {
         glClientActiveTexture(GL_TEXTURE2);
         glEnableClientState(GL_TEXTURE_COORD_ARRAY);

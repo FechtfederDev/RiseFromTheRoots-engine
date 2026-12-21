@@ -144,8 +144,11 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
              && water_->getWaterShore() && waterSurface::isShown(context);
     // (and the swamp as water: only with the coast, which makes its edges soft)
     swamp_ = coast_ && water_->getSwampShore() && waterSurface::getSwamp() > 0;
+    // (and the ice floes drawn by the water shader: also only with the coast)
+    floes_ = coast_ && !swamp_ && water_->getFloeShore() && waterSurface::getFloes() > 0;
     rockSeam_ = softTransitions_ && mountainLook::hasSeam() && !surface_->rockBorder.empty();
     map_.swamp = swamp_;
+    map_.floes = floes_;
     // (the mask pass shows no water surface: the G-buffer marks the swamp as the frame drawn in colour showed it)
     if(!captureMask::isActive())
         swampShown_ = swamp_;
@@ -239,7 +242,8 @@ void TerrainHook::Ground::prepareCaches()
     const bool field = snow_ && (snow_->isShown() || snow_->isRockShown());
     const std::array<unsigned, 5> key = {{blendSet_ + 1u, calmZone_ ? 1u : 0u,
                                           snow_ ? (snow_->isShown() ? 1u : 0u) | (snow_->isRockShown() ? 2u : 0u) : 0u,
-                                          field ? snow_->getVersion() : 0u, rockSeam_ ? 1u : 0u}};
+                                          field ? snow_->getVersion() : 0u,
+                                          (rockSeam_ ? 1u : 0u) | (floes_ ? 2u : 0u)}};
     if(key != s.cacheKey)
     {
         s.cacheKey = key;

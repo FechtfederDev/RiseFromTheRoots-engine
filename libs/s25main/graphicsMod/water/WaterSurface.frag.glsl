@@ -17,6 +17,7 @@
 #define WATER_MUD 1
 #define WATER_RIVER 1
 #define WATER_WAKE 1
+#define WATER_FLOES 1
 #endif
 // Docking points of the parts: while the core includes their files, WATER_AT names the point (the order
 // is the core's, a part cannot change it)
@@ -168,6 +169,7 @@ void waveLayers(vec2 p, float drift, float footprint, float w, float height, flo
 #include "water/mud.glsl"
 #include "water/river.glsl"
 #include "water/wake.glsl"
+#include "water/floes.glsl"
 #undef WATER_AT
 
 void main()
@@ -224,6 +226,7 @@ void main()
     float swamp = 0.0;
 #define WATER_AT WATER_AT_SHARE
 #include "water/swamp.glsl"
+#include "water/floes.glsl"
 #undef WATER_AT
     // Edge of the water on a land triangle: the water line meanders with the still noise and runs up and back with the
     // surge (the same phase as the coast below); above the highest line a wet band stays. How depends on the kind of
@@ -453,6 +456,7 @@ void main()
 #include "water/swamp.glsl"
 #include "water/sea.glsl"
 #include "water/surf.glsl"
+#include "water/floes.glsl"
 #undef WATER_AT
     body *= 0.84 + 0.32 * dot(normal, light) + lift;
 
@@ -497,6 +501,7 @@ void main()
 #include "water/river.glsl"
 #include "water/surf.glsl"
 #include "water/wake.glsl"
+#include "water/floes.glsl"
 #undef WATER_AT
     // Ice floes: kept from the texture where it is light (the water between them is dark there), a soft edge over one
     // step of the texture colors; fixed to the world with the texture coordinates
