@@ -260,6 +260,8 @@ namespace {
         /// The objects take on the shadows of the others in this frame (getReceiveRamp): every visible sprite in the
         /// order drawn, the vertices of the receive pass
         bool receiving = false;
+        /// The receive pass of this frame draws sorted by texture (isReceiveSorted)
+        bool receiveSorted = false;
         std::vector<Quad> seen;
         std::vector<ReceiveVertex> receiveVertices;
         std::vector<ReceiveRun> receiveRuns;
@@ -554,9 +556,53 @@ namespace {
 
     unsigned fine(unsigned value) { return std::min(value, MAX_FINE); }
 
+    /// Setting "far_zoom_shadows": the cast shadows stay where the far view leaves out the effects of the look. They
+    /// need no mask pass.
+    bool keepsCastShadowsFarOut(const frame::FrameContext& context)
+    {
+        switch(context.farZoomShadows())
+        {
+            case frame::FarZoomShadows::All:
+            case frame::FarZoomShadows::None: return false;
+            case frame::FarZoomShadows::CastShadows:
+            case frame::FarZoomShadows::GroundOnly: return true;
+        }
+        return false;
+    }
+
+    /// Setting "far_zoom_cast_shadow": share of the darkness the cast shadows keep where far_zoom_shadows keeps them
+    /// far out (keepsCastShadowsFarOut), 0 otherwise
+    float getFarCastShadowShare(const frame::FrameContext& context)
+    {
+        if(!keepsCastShadowsFarOut(context))
+            return 0.f;
+        constexpr float percent = 100.f;
+        return static_cast<float>(reg::value(reg::Key::far_zoom_cast_shadow)) / percent;
+    }
+
+    /// The far view is at its full share: the mask pass and the effects of the look are left out
+    bool isFarOut(const frame::FrameContext& context) { return context.farViewKeep() <= 0.f; }
+
     /// Setting "cast_shadow_receive_batch": the receive pass draws the visible sprites sorted by texture (a call per
     /// texture instead of one per sprite), the later in front of the earlier by the depth of its place in the order
     bool isReceiveBatched() { return reg::value(reg::Key::cast_shadow_receive_batch) != 0; }
+
+    /// The objects take on the shadows of the others: not far out where far_zoom_shadows keeps the cast shadows on the
+    /// ground only
+    bool isReceiving(const frame::FrameContext& context)
+    {
+        if(isFarOut(context) && context.farZoomShadows() == frame::FarZoomShadows::GroundOnly)
+            return false;
+        return getReceiveRamp() > 0.f;
+    }
+
+    /// The receive pass draws sorted by texture (isReceiveBatched), and always far out where far_zoom_shadows keeps
+    /// the cast shadows on the ground and the objects
+    bool isReceiveSorted(const frame::FrameContext& context)
+    {
+        return isReceiveBatched()
+               || (isFarOut(context) && context.farZoomShadows() == frame::FarZoomShadows::CastShadows);
+    }
 
     // getEffectCover: the alpha of the effects into that of the snapshot of the ground (cleared when the objects began)
     void bindCover()
@@ -1457,7 +1503,7 @@ namespace {
     void drawReceived(State& s, const Params& p, const GLuint heights, const float scale)
     {
         Gl& gl = s.gl;
-        const bool sorted = isReceiveBatched();
+        const bool sorted = s.receiveSorted;
         {
             const frameProfile::Scope profileBuild(frameProfile::ShadowReceiveBuild);
             buildReceiveVertices(s, p, sorted);
@@ -1858,8 +1904,9 @@ void beginObjects(const frame::FrameContext& context)
     s.hasCover = false;
     if(!isShown(context))
         return;
-    s.receiving = getReceiveRamp() > 0.f;
-    s.farKeep = context.farViewKeep();
+    s.receiving = isReceiving(context);
+    s.receiveSorted = isReceiveSorted(context);
+    s.farKeep = std::max(context.farViewKeep(), getFarCastShadowShare(context));
     if(s.farKeep <= 0.f)
     {
         s.active = true;

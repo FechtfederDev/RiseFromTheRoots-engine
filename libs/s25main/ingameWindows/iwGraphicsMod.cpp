@@ -114,7 +114,7 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 11> sliderPages = {{
+const std::array<SliderPage, 12> sliderPages = {{
   {gettext_noop("Mud bank"),
    graphicsMod::reg::Key::water_mud_bank,
    {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -139,6 +139,12 @@ const std::array<SliderPage, 11> sliderPages = {{
      graphicsMod::reg::Key::wind_forest_brighten_percent, graphicsMod::reg::Key::wind_forest_gust_gap_s}},
    {{gettext_noop("Lean"), gettext_noop("Speed of the gusts"), gettext_noop("Width of a gust"),
      gettext_noop("Swing back"), gettext_noop("Lighter leaves"), gettext_noop("Gust gap")}}},
+  {gettext_noop("Far zoom shadows"),
+   graphicsMod::reg::Key::far_zoom_shadows,
+   {{graphicsMod::reg::Key::far_zoom_shadows, graphicsMod::reg::Key::far_zoom_cast_shadow,
+     graphicsMod::reg::Key::cast_shadow_receive_batch}},
+   {{gettext_noop("Variant (0 all, 1 none, 2 cast shadows, 3 on the ground)"), gettext_noop("Darkness far out"),
+     gettext_noop("Sorted at every zoom (0 off, 1 on)")}}},
   {gettext_noop("Far view military"),
    graphicsMod::reg::Key::far_view,
    {{graphicsMod::reg::Key::far_view_military_look, graphicsMod::reg::Key::far_view_aura_edge_px,

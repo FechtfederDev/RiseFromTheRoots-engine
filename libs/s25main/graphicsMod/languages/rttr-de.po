@@ -2415,6 +2415,18 @@ msgstr "Wind in den Wäldern: mittlerer Abstand zweier Böenfronten in Sekunden 
 msgid "Gust gap"
 msgstr "Böenabstand"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Variant (0 all, 1 none, 2 cast shadows, 3 on the ground)"
+msgstr "Variante (0 alle, 1 keine, 2 Schlagschatten, 3 auf dem Boden)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Darkness far out"
+msgstr "Dunkelheit weit draußen"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Sorted at every zoom (0 off, 1 on)"
+msgstr "Sortiert bei jedem Zoom (0 aus, 1 an)"
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Goods and roads as a plan"
 msgstr "Waren und Wege als Plan"

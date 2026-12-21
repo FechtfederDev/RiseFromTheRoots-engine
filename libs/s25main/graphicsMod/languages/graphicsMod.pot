@@ -2414,6 +2414,18 @@ msgstr ""
 msgid "Gust gap"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Variant (0 all, 1 none, 2 cast shadows, 3 on the ground)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Darkness far out"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Sorted at every zoom (0 off, 1 on)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Goods and roads as a plan"
 msgstr ""
