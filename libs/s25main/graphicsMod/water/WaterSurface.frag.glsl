@@ -253,6 +253,10 @@ void main()
     float swashCarpet = 0.0;
     float swashWet = 0.0;
     float swashDepth = 0.0;
+    // (water_surf: the phase of the crest the sheet of the swash carries on the beach and the index of that crest,
+    // below 0 where the crest is the one at the fragment)
+    float swashCrestQ = -1.0;
+    float swashCrestN = 0.0;
     float edgeFine = 0.0;
     vec4 coastA = vec4(0.0);
     vec4 coastB = vec4(0.0);

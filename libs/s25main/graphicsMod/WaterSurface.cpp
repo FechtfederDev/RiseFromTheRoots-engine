@@ -78,7 +78,7 @@ namespace {
               floeTint = -1, floeMean = -1, snowShore = -1, coastSnow = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
         GLint surf = -1, seaColor = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1,
-              swashEdge = -1, surfLace = -1, pondCalm = -1;
+              swashEdge = -1, swashFollow = -1, surfLace = -1, pondCalm = -1;
         GLint surfCycle = -1;
         GLint river = -1, riverTexture = -1, riverTextureSize = -1, riverFlow = -1;
         GLint trainBase = -1, trainRot = -1, trainShift = -1, trainK = -1, trainPhase = -1, waves = -1;
@@ -195,6 +195,7 @@ namespace {
             p.swashLook = glGetUniformLocation(program, "uSwashLook");
             p.surfRock = glGetUniformLocation(program, "uSurfRock");
             p.swashEdge = glGetUniformLocation(program, "uSwashEdge");
+            p.swashFollow = glGetUniformLocation(program, "uSwashFollow");
             p.surfLace = glGetUniformLocation(program, "uSurfLace");
             p.pondCalm = glGetUniformLocation(program, "uPondCalm");
             p.surfCycle = glGetUniformLocation(program, "uSurfCycle");
@@ -954,6 +955,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     const RockSurfStage& rockSurf = ROCK_SURF_STAGES[surf.surf > 0.f ? getSurfRock() : 0];
     glUniform4f(prog->surfRock, rockSurf.surf, rockSurf.burst, rockSurf.height, rockSurf.spray);
     glUniform1f(prog->swashEdge, SWASH_EDGE_STAGES[surf.surf > 0.f ? getSwashEdge() : 0]);
+    glUniform1f(prog->swashFollow, surf.surf > 0.f && reg::value(reg::Key::water_swash_follow) > 0 ? 1.f : 0.f);
     glUniform1f(prog->groundY, frame::GROUND_Y_SCALE);
     // Wake of the ships (water_wake): the trails of the ships drawn lately (graphicsMod::shipWake)
     {
