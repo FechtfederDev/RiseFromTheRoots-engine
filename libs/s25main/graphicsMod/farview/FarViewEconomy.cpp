@@ -1,0 +1,34 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/farview/FarViewEconomy.h"
+#include "graphicsMod/farview/FarViewMilitary.h"
+#include <algorithm>
+#include <cmath>
+
+namespace graphicsMod::farView {
+
+unsigned getProductivityColor(const unsigned productivity)
+{
+    constexpr unsigned MAX_PER_CENT = 100;
+    const float share = static_cast<float>(std::min(productivity, MAX_PER_CENT)) / static_cast<float>(MAX_PER_CENT);
+    unsigned color = 0xFF000000;
+    for(unsigned shift = 0; shift <= 16; shift += 8)
+    {
+        const auto bad = static_cast<float>((PRODUCTIVITY_BAD_COLOR >> shift) & 0xFF);
+        const auto good = static_cast<float>((PRODUCTIVITY_GOOD_COLOR >> shift) & 0xFF);
+        color |= static_cast<unsigned>(std::lround(bad + (good - bad) * share)) << shift;
+    }
+    return color;
+}
+
+std::vector<Spot> EconomyRenderer::getSpots(const BuildingFacts& building) const
+{
+    if(building.kind != BuildingFacts::Kind::Production)
+        return {};
+    return {Spot{building.x, building.y - BUILDING_CENTRE_UP, spotRadiusNodes_ * NODE_WIDTH, opacity_,
+                 getProductivityColor(building.productivity)}};
+}
+
+} // namespace graphicsMod::farView
