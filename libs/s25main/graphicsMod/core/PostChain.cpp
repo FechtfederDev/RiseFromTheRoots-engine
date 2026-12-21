@@ -455,6 +455,13 @@ void PostChain::bindMask()
         glEnable(GL_SCISSOR_TEST);
 }
 
+void PostChain::continueMask()
+{
+    if(!maskFramebuffer_.isValid())
+        throw std::logic_error("the look has no mask");
+    gl_->bindFramebuffer(FRAMEBUFFER, maskFramebuffer_.get());
+}
+
 void PostChain::endMask()
 {
     gl_->bindFramebuffer(FRAMEBUFFER, static_cast<GLuint>(prevFramebuffer_));

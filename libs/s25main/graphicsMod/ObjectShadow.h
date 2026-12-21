@@ -51,8 +51,9 @@ float occlusion(float casterHeight, float rayHeight, float t);
 
 /// worldLook::DrawScope::finish: multiplies the shadows onto the world just drawn into the bound framebuffer. The
 /// G-buffer must come from the mask pass of the same frame, maskTexture is the mask of the look (layers, player
-/// colors), width and height the size of the world (viewport at 0, 0). Does nothing if switched off or unavailable.
-void apply(unsigned maskTexture, unsigned width, unsigned height);
+/// colors), width and height the size of the world (viewport at 0, 0), keep the share of the strength kept far out
+/// (frame::FrameContext::farViewKeep). Does nothing if switched off or unavailable.
+void apply(unsigned maskTexture, unsigned width, unsigned height, float keep);
 
 /// Last error (empty: none); after an error the switch stays without effect
 const char* getError();

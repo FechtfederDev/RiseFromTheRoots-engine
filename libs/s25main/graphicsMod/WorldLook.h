@@ -124,6 +124,9 @@ private:
     {
         bool wallLight, gbuffer, objectShadow, waterReflection;
         float screenPerWorld;
+        /// Share of the far view (frame::FrameContext::farViewShare): that share of the pixels of the mask is neutral
+        /// ground; at 1 the world is not drawn again
+        float farShare;
         unsigned width, height;
         /// Matrices of the frame before GameWorldView::Draw changes them (the mask pass draws the world again)
         std::array<float, 16> projection, modelview;
@@ -133,6 +136,8 @@ private:
     GameWorldView& view_;
     bool active_;
     const GameWorldViewer* prevViewer_;
+    /// View of the frame context before this scope (graphicsMod::frame::World): restored by the destructor
+    float prevZoom_, prevScreenArea_, prevScreenPerView_;
     std::optional<Mask> mask_;
 };
 

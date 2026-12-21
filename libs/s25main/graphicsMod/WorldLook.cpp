@@ -53,6 +53,8 @@ namespace {
         bool waterReflection = false;
         PointF reflectionCenter;
         unsigned reflectionMapHeight = 0;
+        /// Share of their strength the passes after the mask pass keep in the far view of this frame
+        float farKeep = 1.f;
         /// Folder of the package and the mood wanted (setting); its moods (sub folders mood1..moodN) and the one shown
         /// are in the frame context
         std::string dir;
@@ -139,6 +141,83 @@ namespace {
         cloudView.mapSize =
           PointF(static_cast<float>(world.getWidth() * TR_W), static_cast<float>(world.getHeight() * TR_H));
         return cloudView;
+    }
+
+    /// Side of the dither pattern of the far view in the mask (the pattern of glPolygonStipple)
+    constexpr unsigned DITHER_SIDE = 32;
+    /// Rank of the pixel (x, y) of the ordered dither (Bayer matrix) of side DITHER_SIDE: every aligned square block
+    /// of a power of two holds ranks spread evenly over [0, DITHER_SIDE^2), so the share of the pixels below a rank is
+    /// the same in each block the passes of the look average over
+    unsigned getDitherRank(const unsigned x, const unsigned y)
+    {
+        unsigned rank = 0;
+        for(unsigned bit = 1; bit < DITHER_SIDE; bit <<= 1)
+            rank = (rank << 2) | (((x & bit) ^ (y & bit)) != 0 ? 2u : 0u) | ((y & bit) != 0 ? 1u : 0u);
+        return rank;
+    }
+
+    /// Mask value of the ground without anything on it (red = layer, green = player, blue = shadow strength)
+    constexpr std::array<GLfloat, 4> NEUTRAL_MASK = {static_cast<float>(captureMask::Layer::Terrain) / 255.f, 0.f, 0.f,
+                                                     1.f};
+
+    /// Far view: the share of the pixels of the mask bound now (width x height at the origin) becomes neutral ground,
+    /// evenly spread by an ordered dither. The passes of the look read the mask in blocks, so its features fade evenly.
+    void drawNeutralMask(const float share, const unsigned width, const unsigned height)
+    {
+        if(share >= 1.f)
+        {
+            glPushAttrib(GL_COLOR_BUFFER_BIT | GL_SCISSOR_BIT);
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(NEUTRAL_MASK[0], NEUTRAL_MASK[1], NEUTRAL_MASK[2], NEUTRAL_MASK[3]);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glPopAttrib();
+            return;
+        }
+        constexpr unsigned numRanks = DITHER_SIDE * DITHER_SIDE;
+        const auto threshold = static_cast<unsigned>(share * static_cast<float>(numRanks));
+        // glPolygonStipple: DITHER_SIDE rows from the bottom, each the bits of its pixels from the left, the first
+        // pixel in the highest bit of the first byte
+        std::array<GLubyte, numRanks / 8> pattern{};
+        for(unsigned y = 0; y < DITHER_SIDE; y++)
+        {
+            for(unsigned x = 0; x < DITHER_SIDE; x++)
+            {
+                if(getDitherRank(x, y) < threshold)
+                    pattern[((y * DITHER_SIDE) + x) / 8] |= static_cast<GLubyte>(0x80u >> (x % 8));
+            }
+        }
+        glPushAttrib(GL_ENABLE_BIT | GL_POLYGON_STIPPLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_VIEWPORT_BIT
+                     | GL_PIXEL_MODE_BIT);
+        glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glPixelStorei(GL_UNPACK_LSB_FIRST, GL_FALSE);
+        glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_BLEND);
+        glDisable(GL_ALPHA_TEST);
+        glDisable(GL_SCISSOR_TEST);
+        glEnable(GL_POLYGON_STIPPLE);
+        glPolygonStipple(pattern.data());
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glColor4fv(NEUTRAL_MASK.data());
+        glMatrixMode(GL_PROJECTION);
+        glPushMatrix();
+        glLoadIdentity();
+        glMatrixMode(GL_MODELVIEW);
+        glPushMatrix();
+        glLoadIdentity();
+        glBegin(GL_QUADS);
+        glVertex2f(-1.f, -1.f);
+        glVertex2f(1.f, -1.f);
+        glVertex2f(1.f, 1.f);
+        glVertex2f(-1.f, 1.f);
+        glEnd();
+        glPopMatrix();
+        glMatrixMode(GL_PROJECTION);
+        glPopMatrix();
+        glMatrixMode(GL_MODELVIEW);
+        glPopClientAttrib();
+        glPopAttrib();
     }
 
     /// Show the mood wanted (or the highest the package has): load its description, the chain is set up on first use
@@ -339,13 +418,19 @@ bool readMask(std::vector<uint8_t>& rgba, unsigned& width, unsigned& height)
     return true;
 }
 
-DrawScope::DrawScope(GameWorldView& view) : view_(view), active_(false), prevViewer_(context().world.viewer)
+DrawScope::DrawScope(GameWorldView& view)
+    : view_(view), active_(false), prevViewer_(context().world.viewer), prevZoom_(context().world.zoom),
+      prevScreenArea_(context().world.screenArea), prevScreenPerView_(context().world.screenPerView)
 {
     // The ground decoration of the terrain leaves out what the game shows on the ground in this view
     graphicsMod::frame::FrameContext& ctx = context();
     ctx.world.viewer = &view.getViewer();
-    // The far zoom simplification follows the zoom of this view (FrameContext::farZoomKeep)
+    // The far zoom simplification follows the zoom of this view (FrameContext::farZoomKeep), the far view also its
+    // size on the screen (FrameContext::farViewShare)
     ctx.world.zoom = view.getZoomFactor();
+    const auto viewOnScreen = VIDEODRIVER.getGuiScale().viewToScreen<PointF>(view.getSize());
+    ctx.world.screenArea = viewOnScreen.x * viewOnScreen.y;
+    ctx.world.screenPerView = VIDEODRIVER.getDpiScale();
     graphicsMod::wallLight::setFarKeep(ctx.farZoomKeep(1));
     // The frame profiler reports the time per pass of the frame (graphicsMod::frame::getPasses)
     static const bool profileGroups = [] {
@@ -370,17 +455,23 @@ DrawScope::DrawScope(GameWorldView& view) : view_(view), active_(false), prevVie
     std::optional<graphicsMod::frameProfile::Scope> profileSetup;
     profileSetup.emplace(graphicsMod::frameProfile::LookSetup);
     chain->setVariant(world.getDescription().get(world.getLandscapeType()).name);
+    // Far view: its share of the mask is neutral, at full share the world is not drawn a second time and nothing that
+    // needs the mask pass is drawn (all of it has faded out by then)
+    const float farShare = ctx.farViewShare();
+    const bool farFull = farShare >= 1.f;
     // Wall light: needs the mask pass, also if the look itself does not read the mask
-    const bool wallLight = graphicsMod::wallLight::isWanted();
+    const bool wallLight = !farFull && graphicsMod::wallLight::isWanted();
     // The G-buffer is drawn in the mask pass too, also for the object shadows that read it
-    const bool objectShadow = graphicsMod::objectShadow::isWanted();
+    const bool objectShadow = !farFull && graphicsMod::objectShadow::isWanted();
     // Water reflections only where the zoom shows them: far out neither the pass nor the figures in the G-buffer
     const float screenPerWorld = view.getZoomFactor() * VIDEODRIVER.getDpiScale();
-    const bool waterReflection = graphicsMod::waterReflection::beginFrame(screenPerWorld);
-    const bool gbuffer = graphicsMod::gbuffer::isWanted() || objectShadow || waterReflection;
+    const bool waterReflection = !farFull && graphicsMod::waterReflection::beginFrame(screenPerWorld);
+    const bool gbuffer = !farFull && (graphicsMod::gbuffer::isWanted() || objectShadow || waterReflection);
     s.objectShadow = false;
     s.waterReflection = false;
-    chain->setMaskWanted(wallLight || gbuffer);
+    // (kept as it was while the far view is full: changing it recreates the textures of the chain)
+    if(!farFull)
+        chain->setMaskWanted(wallLight || gbuffer);
     chain->setSourceFilter(nullptr);
     try
     {
@@ -402,6 +493,7 @@ DrawScope::DrawScope(GameWorldView& view) : view_(view), active_(false), prevVie
                   objectShadow,
                   waterReflection,
                   screenPerWorld,
+                  farShare,
                   static_cast<unsigned>(viewport[2]),
                   static_cast<unsigned>(viewport[3]),
                   {},
@@ -409,7 +501,8 @@ DrawScope::DrawScope(GameWorldView& view) : view_(view), active_(false), prevVie
         glGetFloatv(GL_PROJECTION_MATRIX, mask.projection.data());
         glGetFloatv(GL_MODELVIEW_MATRIX, mask.modelview.data());
         mask_ = mask;
-        graphicsMod::objectList::request();
+        if(!farFull)
+            graphicsMod::objectList::request();
     }
     ctx.lookDrawing = true;
     active_ = true;
@@ -422,6 +515,15 @@ void DrawScope::drawMask(const Mask& mask)
     graphicsMod::PostChain* chain = s.chain.get();
     GameWorldView& view = view_;
     const GameWorldBase& world = view.getWorld();
+    if(mask.farShare >= 1.f)
+    {
+        // Far view in full: the mask is neutral ground, the world is not drawn again
+        const graphicsMod::frameProfile::Scope profileClear(graphicsMod::frameProfile::MaskClear);
+        chain->bindMask();
+        drawNeutralMask(mask.farShare, mask.width, mask.height);
+        chain->endMask();
+        return;
+    }
     // The world is drawn again from the matrices of the frame (GameWorldView::Draw has moved them for the image)
     std::array<float, 16> projection{}, modelview{};
     glGetFloatv(GL_PROJECTION_MATRIX, projection.data());
@@ -481,16 +583,31 @@ void DrawScope::drawMask(const Mask& mask)
                 s.reflectionMapHeight = world.getHeight();
                 s.objectShadowSize[0] = mask.width;
                 s.objectShadowSize[1] = mask.height;
+                s.farKeep = 1.f - mask.farShare;
             }
         }
         ctx.world.reflectingNodes = nullptr;
         if(recordLight)
-        {
             graphicsMod::wallLight::endMask();
+        // Filter of the image before the passes: the wall light, then (after everything else that reads the mask
+        // per pixel) the share of the far view as neutral ground of the mask the passes read
+        const bool farDither = mask.farShare > 0.f;
+        if(recordLight || farDither)
+        {
             const unsigned width = mask.width, height = mask.height;
-            chain->setSourceFilter([width, height](unsigned image, unsigned maskTexture) {
-                graphicsMod::wallLight::filterImage(image, maskTexture, width, height);
-            });
+            const float farShare = mask.farShare;
+            chain->setSourceFilter(
+              [recordLight, farDither, farShare, width, height](unsigned image, unsigned maskTexture) {
+                  if(recordLight)
+                      graphicsMod::wallLight::filterImage(image, maskTexture, width, height);
+                  graphicsMod::PostChain* const filtered = state().chain.get();
+                  if(farDither && filtered)
+                  {
+                      filtered->continueMask();
+                      drawNeutralMask(farShare, width, height);
+                      filtered->endMask();
+                  }
+              });
         }
         chain->endMask();
     } catch(const std::exception& e)
@@ -511,8 +628,12 @@ void DrawScope::drawMask(const Mask& mask)
 DrawScope::~DrawScope()
 {
     finish();
-    context().world.viewer = prevViewer_;
-    context().world.zoom = 1.f;
+    // (the mask pass draws the world again in a scope of its own: the view of this scope stays for what follows it)
+    graphicsMod::frame::World& world = context().world;
+    world.viewer = prevViewer_;
+    world.zoom = prevZoom_;
+    world.screenArea = prevScreenArea_;
+    world.screenPerView = prevScreenPerView_;
 }
 
 void DrawScope::finish()
@@ -535,7 +656,8 @@ void DrawScope::finish()
         {
             s.objectShadow = false;
             const graphicsMod::frameProfile::Scope profileObjectShadow(graphicsMod::frameProfile::ObjectShadow);
-            graphicsMod::objectShadow::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1]);
+            graphicsMod::objectShadow::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
+                                             s.farKeep);
         }
         // Shadows of the clouds over the whole world, with its objects and their shadows
         if(graphicsMod::cloudShadow::isWanted())
@@ -550,7 +672,7 @@ void DrawScope::finish()
             s.waterReflection = false;
             const graphicsMod::frameProfile::Scope profileReflection(graphicsMod::frameProfile::WaterReflection);
             graphicsMod::waterReflection::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
-                                                s.reflectionCenter, s.reflectionMapHeight);
+                                                s.reflectionCenter, s.reflectionMapHeight, s.farKeep);
         }
         s.chain->finish();
         // The chain leaves texture 0 bound on unit 0: keep the texture cache of the video driver in sync

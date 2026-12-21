@@ -149,7 +149,8 @@ bool beginFrame(const float screenPerWorld)
            && getZoomFade(screenPerWorld, getLevel()) > 0.f;
 }
 
-void apply(unsigned maskTexture, unsigned width, unsigned height, const PointF& worldCenter, unsigned mapHeight)
+void apply(unsigned maskTexture, unsigned width, unsigned height, const PointF& worldCenter, unsigned mapHeight,
+           const float keep)
 {
     State& s = state();
     s.shown = false;
@@ -158,7 +159,7 @@ void apply(unsigned maskTexture, unsigned width, unsigned height, const PointF& 
     gbuffer::Target target{};
     if(!gbuffer::getTarget(target) || !ensureProgram(s))
         return;
-    const float strength = STRENGTH * getZoomFade(target.screenPerWorld, getLevel());
+    const float strength = STRENGTH * getZoomFade(target.screenPerWorld, getLevel()) * keep;
     if(strength <= 0.f)
         return;
     glPushAttrib(GL_COLOR_BUFFER_BIT | GL_ENABLE_BIT | GL_VIEWPORT_BIT);

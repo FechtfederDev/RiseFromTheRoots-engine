@@ -135,6 +135,10 @@ namespace {
     struct State
     {
         bool active = false;
+        /// Share of the darkness kept in the far view of this frame (frame::FrameContext::farViewKeep); at 0 the frame
+        /// is silent: the shadows of the original stay left out, nothing is collected or drawn
+        float farKeep = 1.f;
+        bool silent = false;
         /// A Caster exists: sprites drawn now cast with this foot
         bool casterOn = false;
         DrawPoint casterFoot;
@@ -429,10 +433,10 @@ namespace {
     void collect(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays, const DrawPoint& foot,
                  bool flat, float darkness, bool body = false)
     {
-        const auto [vp, tp] = spriteArrays(arrays);
-        if(!vp || !tp)
-            return;
         State& s = state();
+        const auto [vp, tp] = spriteArrays(arrays);
+        if(!vp || !tp || s.silent)
+            return;
         Quad q;
         q.texture = texture.texture;
         std::copy_n(static_cast<const GLfloat*>(vp), 8, q.v.begin());
@@ -473,7 +477,7 @@ namespace {
                          const frame::SpriteArrays* arrays)
     {
         const auto [vp, tp] = spriteArrays(arrays);
-        if(!vp || !tp || numVertices <= 0)
+        if(!vp || !tp || numVertices <= 0 || s.silent)
             return;
         const auto n = static_cast<size_t>(numVertices);
         s.receivers.push_back(
@@ -788,7 +792,8 @@ namespace {
     void renderShadows(State& s, const GLint* viewport)
     {
         Gl& gl = s.gl;
-        const Params p = getParams();
+        Params p = getParams();
+        p.strength *= s.farKeep;
         const int width = viewport[2], height = viewport[3];
         GLint prevFbo = 0;
         glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
@@ -1046,10 +1051,18 @@ void beginObjects(const frame::FrameContext& context)
 {
     State& s = state();
     s.active = false;
+    s.silent = false;
     s.quads.clear();
     clearReceivers(s);
     if(!isShown(context))
         return;
+    s.farKeep = context.farViewKeep();
+    if(s.farKeep <= 0.f)
+    {
+        s.active = true;
+        s.silent = true;
+        return;
+    }
     GLint viewport[4];
     glGetIntegerv(GL_VIEWPORT, viewport);
     if(viewport[0] != 0 || viewport[1] != 0 || viewport[2] <= 0 || viewport[3] <= 0)
@@ -1072,6 +1085,12 @@ void endObjects()
     s.active = false;
     s.casterOn = false;
     s.receiverOn = false;
+    if(s.silent)
+    {
+        s.silent = false;
+        s.stats.casters = 0;
+        return;
+    }
     const auto start = Clock::now();
     GLint viewport[4];
     glGetIntegerv(GL_VIEWPORT, viewport);

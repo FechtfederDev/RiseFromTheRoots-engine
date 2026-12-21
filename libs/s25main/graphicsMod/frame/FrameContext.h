@@ -68,6 +68,10 @@ struct World
     unsigned reflectingWidth = 0;
     /// Zoom factor of the view drawn now (GameWorldView::getZoomFactor), 1 outside a view
     float zoom = 1.f;
+    /// Area of the view drawn now on the screen in screen pixels (0 outside a view) and the screen pixels per pixel of
+    /// the view (high DPI screens): where the far view starts (getFarViewRange)
+    float screenArea = 0.f;
+    float screenPerView = 1.f;
     /// The terrain drawn now has HD ground textures (hdGround) for some of its terrains
     bool hdGround = false;
 };
@@ -76,6 +80,50 @@ struct World
 /// fade out, below they are left out (smooth, so that nothing pops up while zooming)
 constexpr float FAR_ZOOM_FADE = 0.75f;
 constexpr float FAR_ZOOM_GONE = 0.6f;
+
+/// Far view (setting map_look): far out the world is drawn as a map, the features too small to be seen fade out and
+/// are left out. It starts at the zoom where a screen of this many pixels, 3840 x 2160, starts it, on another screen
+/// at that zoom times (area of the reference / area of the screen) to the power of the setting map_look_exponent: a
+/// smaller screen shows less of the map at the same zoom and starts further in.
+constexpr float FAR_VIEW_REFERENCE_AREA = 3840.f * 2160.f;
+/// Zoom of the reference screen where the far view starts with the onset in the middle of the menu
+constexpr float FAR_VIEW_START_ZOOM = 1.5f;
+/// Factor of that zoom per stage of the setting map_look_onset from its middle stage, earlier stages start further in
+constexpr float FAR_VIEW_ONSET_STEP = 1.25f;
+/// The middle stage of map_look_onset, its default
+constexpr int FAR_VIEW_MIDDLE_ONSET_STAGE = 2;
+/// Exponent of the ratio of the areas per stage of the setting map_look_exponent: 0 starts at the same zoom on every
+/// screen, 0.5 where the same part of the map is shown
+constexpr float FAR_VIEW_EXPONENT_STEP = 0.05f;
+/// Its default stage, 0.35: fitted to the zooms the map look was chosen to start at on a 4K screen (1.45) and on one
+/// of 1280 x 800 (0.7); the area alone (0.5) would start it there at 0.53
+constexpr int FAR_VIEW_DEFAULT_EXPONENT_STAGE = 7;
+/// The far view is full this factor further in than the smallest zoom of the game (ZOOM_FACTORS), on every screen
+constexpr float FAR_VIEW_FULL_AHEAD = 1.05f;
+/// It starts at least this factor further in than where it is full: no sudden change also where it would start near
+/// the smallest zoom (small screens, later onsets)
+constexpr float FAR_VIEW_MIN_RANGE = 1.4f;
+/// Factor of the zooms the glow of the far view starts and is full at, further in than its colours: the borders light
+/// up before the world grows paler
+constexpr float FAR_VIEW_GLOW_LEAD = 1.25f;
+/// Zooms of the view where the far view starts (0 above) and is full (1 below), start above full
+struct FarViewRange
+{
+    float start = 0.f;
+    float full = 0.f;
+};
+/// Exponent of the ratio of the areas at a stage of map_look_exponent
+float getFarViewExponent(int stage);
+/// Factor of the zoom where the far view starts at a stage of map_look_onset (1 at FAR_VIEW_MIDDLE_ONSET_STAGE)
+float getFarViewOnset(int stage);
+/// Zooms where the far view starts and is full in a view of screenArea screen pixels (as the reference without an area)
+/// with screenPerView screen pixels per pixel of the view
+FarViewRange getFarViewRange(float screenPerView, float screenArea, float exponent, float onset);
+/// The range of the glow: both zooms FAR_VIEW_GLOW_LEAD times further in
+FarViewRange getFarViewGlowRange(const FarViewRange& range);
+/// Share of the far view at zoom: 0 from the start of the range in, 1 from its full out, smooth over the logarithm of
+/// the zoom in between (each step of the wheel changes it by as much)
+float getFarViewShare(float zoom, const FarViewRange& range);
 
 struct FrameContext
 {
@@ -110,8 +158,20 @@ struct FrameContext
     bool isMaskPass() const { return lookDrawing && maskActive; }
     /// Far zoom simplification: share of its detail a feature of the level (1 hardly visible far out, 2 more visible)
     /// keeps at the zoom of the view drawn now. 1 near (zoom >= FAR_ZOOM_FADE) and while the setting far_zoom_lod is
-    /// below the level, 0 far out (zoom <= FAR_ZOOM_GONE), smooth in between.
+    /// below the level, 0 far out (zoom <= FAR_ZOOM_GONE), smooth in between. While the far view is on, its keep for
+    /// every level (farViewKeep).
     float farZoomKeep(unsigned level) const;
+    /// Stage of the far view (setting map_look, looked up by its key: 0 without it)
+    unsigned farViewStage() const;
+    /// Zooms where the far view starts and is full in the view drawn now (getFarViewRange with the settings
+    /// map_look_exponent and map_look_onset, their defaults without them)
+    FarViewRange farViewRange() const;
+    /// Share of the far view at the zoom of the view drawn now (getFarViewShare in farViewRange), 0 while it is off
+    float farViewShare() const;
+    /// Share of the glow of the far view: as farViewShare in its glow range (getFarViewGlowRange)
+    float farViewGlowShare() const;
+    /// Share of their detail the features of the far view keep: 1 - farViewShare. At 0 they are left out.
+    float farViewKeep() const { return 1.f - farViewShare(); }
     /// The look draws the image of the world, its mask pass follows (worldLook::isImageBeforeMaskPass)
     bool isImageBeforeMaskPass() const { return lookDrawing && !maskActive; }
 };

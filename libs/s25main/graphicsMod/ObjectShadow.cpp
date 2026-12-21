@@ -131,7 +131,7 @@ float occlusion(float casterHeight, float rayHeight, float t)
     return above * thick;
 }
 
-void apply(unsigned maskTexture, unsigned width, unsigned height)
+void apply(unsigned maskTexture, unsigned width, unsigned height, const float keep)
 {
     State& s = state();
     s.stats = Stats();
@@ -152,7 +152,7 @@ void apply(unsigned maskTexture, unsigned width, unsigned height)
     glUniform1f(s.gl.margin, static_cast<float>(target.margin));
     glUniform2f(s.gl.ray, -castShadow::SUN_X * target.screenPerWorld,
                 -(1.f - castShadow::SUN_Y) * target.screenPerWorld);
-    const float strength = getStrength(getLevel());
+    const float strength = getStrength(getLevel()) * keep;
     glUniform1f(s.gl.strength, strength);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, maskTexture);

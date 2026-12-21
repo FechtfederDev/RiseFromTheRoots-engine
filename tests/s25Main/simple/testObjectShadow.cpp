@@ -24,7 +24,7 @@ BOOST_AUTO_TEST_CASE(LevelsAndStrengths)
     BOOST_TEST(os::getLevel() == os::MAX_LEVEL);
     os::setLevel(0);
     // Off: no pass, no statistics
-    os::apply(1, 64, 64);
+    os::apply(1, 64, 64, 1.f);
     BOOST_TEST(!os::getStats().shown);
 }
 

@@ -108,6 +108,8 @@ public:
     /// Bind the framebuffer of the mask (same size as the image) and clear it. Call between begin and finish,
     /// followed by endMask when the mask is drawn.
     void bindMask();
+    /// Bind the framebuffer of the mask again after it was drawn, keeping its content; followed by endMask
+    void continueMask();
     void endMask();
     /// Texture of the mask (0 without mask): the G-buffer (graphicsMod::gbuffer) draws the mask pass into its own,
     /// larger framebuffer and copies the visible part into it, instead of bindMask

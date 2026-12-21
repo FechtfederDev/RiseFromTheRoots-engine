@@ -70,8 +70,10 @@ bool beginFrame(float screenPerWorld);
 /// worldLook::DrawScope::finish: mirrors the shore into the water of the world just drawn into the bound framebuffer.
 /// The G-buffer must come from the mask pass of the same frame, maskTexture is the mask of the look, width and height
 /// the size of the world (viewport at 0, 0), worldCenter the world position (pixels) at the centre of the view,
-/// mapHeight the rows of the map. Does nothing if switched off or unavailable.
-void apply(unsigned maskTexture, unsigned width, unsigned height, const PointF& worldCenter, unsigned mapHeight);
+/// mapHeight the rows of the map, keep the share of the strength kept far out (frame::FrameContext::farViewKeep).
+/// Does nothing if switched off or unavailable.
+void apply(unsigned maskTexture, unsigned width, unsigned height, const PointF& worldCenter, unsigned mapHeight,
+           float keep);
 /// Last error (empty: none); after an error the switch stays without effect
 const char* getError();
 /// The pass ran in the last frame drawn with the look (control channel)
