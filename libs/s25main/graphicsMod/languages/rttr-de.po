@@ -1700,8 +1700,8 @@ msgid "Object %1%"
 msgstr "Objekt %1%"
 
 #: libs/s25main/graphicsMod/ui/UiFooter.cpp
-msgid "Build #%1%"
-msgstr "Build #%1%"
+msgid "Build #%1% of %2%"
+msgstr "Build #%1% vom %2%"
 
 #: libs/s25main/desktops/dskOptions.cpp
 msgid "Controls"

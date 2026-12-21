@@ -1700,7 +1700,7 @@ msgid "Object %1%"
 msgstr ""
 
 #: libs/s25main/graphicsMod/ui/UiFooter.cpp
-msgid "Build #%1%"
+msgid "Build #%1% of %2%"
 msgstr ""
 
 #: libs/s25main/desktops/dskOptions.cpp

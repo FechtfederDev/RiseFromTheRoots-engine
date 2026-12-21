@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Point.h"
+#include "s25util/MyTime.h"
 #include <array>
 #include <string>
 
@@ -30,13 +31,18 @@ std::string getWindowTitle();
 
 /// Number of the build of the mod, set when building (CMake option RTTR_GRAPHICS_MOD_BUILD)
 unsigned getBuildNumber();
+/// Time of the build of the mod in seconds since 1970: the last build in which a source of the game changed
+s25util::time64_t getBuildTime();
+/// The time of the build to the minute in the local time of the player: "2026-11-28 14:05"
+std::string getBuildTimeText();
 
 /// The three texts of a footer line: left, centred, right
 struct Line
 {
     std::string left, center, right;
 };
-/// The line of the mod: name and build, project page, copyright from FIRST_YEAR to the year of the build
+/// The line of the mod: name, number and time of the build, project page, copyright from FIRST_YEAR to the year of the
+/// build
 Line getModLine();
 /// Years of the copyright: the first year alone, or the first and the last as RttR writes them ("2026 - 2027")
 std::string getCopyrightYears(int firstYear, int lastYear);

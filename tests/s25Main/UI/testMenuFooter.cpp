@@ -19,9 +19,11 @@
 #include "mockupDrivers/MockupVideoDriver.h"
 #include "ogl/glFont.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "s25util/MyTime.h"
 #include "s25util/colors.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
+#include <cctype>
 #include <memory>
 #include <string>
 #include <vector>
@@ -78,10 +80,29 @@ BOOST_AUTO_TEST_CASE(CopyrightYearsSpanFromTheFirstToTheLastYear)
     BOOST_TEST(footer::getCopyrightYears(2026, 2027) == "2026 - 2027");
 }
 
+BOOST_AUTO_TEST_CASE(BuildTimeIsAMinuteOfThisBuild)
+{
+    // The time of a build that has the time in the footer, not later than now
+    constexpr s25util::time64_t FIRST_BUILD_WITH_TIME = 1795824000; // 2026-11-28 00:00 UTC
+    BOOST_TEST(footer::getBuildTime() >= FIRST_BUILD_WITH_TIME);
+    BOOST_TEST(footer::getBuildTime() <= s25util::Time::currentTime());
+    // Shown to the minute like "2026-11-28 14:05": digits where the pattern has a 0
+    const std::string pattern = "0000-00-00 00:00";
+    const std::string text = footer::getBuildTimeText();
+    BOOST_TEST_REQUIRE(text.size() == pattern.size());
+    for(unsigned i = 0; i < text.size(); ++i)
+    {
+        const bool isDigit = std::isdigit(static_cast<unsigned char>(text[i])) != 0;
+        BOOST_TEST((pattern[i] == '0' ? isDigit : text[i] == pattern[i]), "'" << text << "' at " << i);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(ModLineNamesTheBuildThePageAndTheCopyrightUpToTheBuildYear)
 {
     const footer::Line line = footer::getModLine();
-    BOOST_TEST(line.left == "Rise from the Roots - Build #" + std::to_string(footer::getBuildNumber()));
+    BOOST_TEST(line.left
+               == "Rise from the Roots - Build #" + std::to_string(footer::getBuildNumber()) + " of "
+                    + footer::getBuildTimeText());
     BOOST_TEST(line.center == footer::PROJECT_URL);
     const int buildYear = std::stoi(rttr::version::getYear());
     const std::string years = buildYear > footer::FIRST_YEAR ? "2026 - " + rttr::version::getYear() : "2026";
@@ -95,7 +116,8 @@ BOOST_AUTO_TEST_CASE(TreeLinesNameTheModAboveRttRAndJoinThePartsWithAnEnDash)
     const std::string year = rttr::version::getYear();
     const bool isAfterFirstYear = std::stoi(year) > footer::FIRST_YEAR;
     BOOST_TEST(lines[0].left
-               == std::string(footer::MOD_NAME) + dash + "Build #" + std::to_string(footer::getBuildNumber()));
+               == std::string(footer::MOD_NAME) + dash + "Build #" + std::to_string(footer::getBuildNumber()) + " of "
+                    + footer::getBuildTimeText());
     BOOST_TEST(lines[0].center == footer::PROJECT_URL);
     BOOST_TEST(lines[0].right == "\xC2\xA9 2026" + (isAfterFirstYear ? dash + year : std::string()) + " FechtfederDev");
     BOOST_TEST(lines[1].left == "Return to the Roots" + dash + rttr::version::getReadableVersion());

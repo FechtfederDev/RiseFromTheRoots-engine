@@ -29,6 +29,8 @@ namespace {
     constexpr const char* DASH = " \xE2\x80\x93 ";
     constexpr const char* COPYRIGHT_SIGN = "\xC2\xA9 ";
     constexpr int RTTR_FIRST_YEAR = 2005;
+    /// The time of the build to the minute as in ISO 8601 (s25util::Time::formatTime), the same in every language
+    constexpr const char* BUILD_TIME_FORMAT = "%Y-%m-%d %H:%i";
 
     std::string getYears(const int firstYear, const int lastYear, const std::string& dash)
     {
@@ -36,6 +38,8 @@ namespace {
             return std::to_string(firstYear);
         return std::to_string(firstYear) + dash + std::to_string(lastYear);
     }
+
+    std::string getBuild() { return helpers::format(_("Build #%1% of %2%"), getBuildNumber(), getBuildTimeText()); }
 } // namespace
 
 std::string getWindowTitle()
@@ -50,10 +54,15 @@ unsigned getBuildNumber()
     return build::NUMBER;
 }
 
+std::string getBuildTimeText()
+{
+    return s25util::Time::formatTime(BUILD_TIME_FORMAT, getBuildTime());
+}
+
 Line getModLine()
 {
     const int buildYear = std::stoi(rttr::version::getYear());
-    return {std::string(MOD_NAME) + " - " + helpers::format(_("Build #%1%"), getBuildNumber()), PROJECT_URL,
+    return {std::string(MOD_NAME) + " - " + getBuild(), PROJECT_URL,
             "\xC2\xA9 " + getCopyrightYears(FIRST_YEAR, buildYear) + " " + AUTHOR};
 }
 
@@ -75,7 +84,7 @@ bool isTreeFooter()
 std::array<Line, 2> getTreeLines()
 {
     const int buildYear = std::stoi(rttr::version::getYear());
-    const Line modLine{std::string(MOD_NAME) + DASH + helpers::format(_("Build #%1%"), getBuildNumber()), PROJECT_URL,
+    const Line modLine{std::string(MOD_NAME) + DASH + getBuild(), PROJECT_URL,
                        COPYRIGHT_SIGN + getYears(FIRST_YEAR, buildYear, DASH) + " " + AUTHOR};
     const Line rttrLine{"Return to the Roots" + std::string(DASH) + rttr::version::getReadableVersion(),
                         "http://www.siedler25.org",

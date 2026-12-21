@@ -227,7 +227,7 @@ endif()
 if(NOT RTTR_GRAPHICS_MOD_BUILD MATCHES "^[0-9]+$")
     message(FATAL_ERROR "RTTR_GRAPHICS_MOD_BUILD must be a number: '${RTTR_GRAPHICS_MOD_BUILD}'")
 endif()
-configure_file(${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod/ui/UiFooterBuild.h.cmake graphicsModBuild.h @ONLY)
+include(${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod/ui/UiFooter.cmake)
 target_include_directories(s25Main PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 
 # For clock_gettime etc. this is required on some platforms/compilers
