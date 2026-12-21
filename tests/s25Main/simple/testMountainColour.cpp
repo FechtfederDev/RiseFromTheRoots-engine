@@ -28,7 +28,7 @@ constexpr std::array<std::array<Key, 4>, 3> KEYS = {{
 }};
 constexpr unsigned NUM_VALUES = KEYS.size() * KEYS[0].size();
 /// The defaults per landscape, the values the player chose in the game: hue, saturation, brightness, contrast
-constexpr std::array<mc::Change, 3> DEFAULTS = {{{-3, 6, 5, -9}, {13, -11, 17, -1}, {0, 0, 17, 0}}};
+constexpr std::array<mc::Change, 3> DEFAULTS = {{{-3, 6, 5, -9}, {0, -1, 1, 1}, {0, 0, 17, 0}}};
 /// Bounds of L* in CIE Lab
 constexpr float MIN_LIGHTNESS = 0.f;
 constexpr float MAX_LIGHTNESS = 100.f;
