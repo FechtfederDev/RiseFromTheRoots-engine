@@ -5,6 +5,7 @@
 #include "glArchivItem_Bob.h"
 #include "DrawPoint.h"
 #include "glArchivItem_Bitmap_Player.h"
+#include "graphicsMod/SpriteHook.h"
 #include "s25util/colors.h"
 
 /**
@@ -13,6 +14,8 @@
 void glArchivItem_Bob::draw(unsigned item, libsiedler2::ImgDir direction, bool fat, unsigned animationstep,
                             DrawPoint drawPt, unsigned color)
 {
+    // Graphics mod: body and overlay stand on drawPt (cast shadows)
+    const graphicsMod::spriteHook::FootScope foot(drawPt);
     auto* body = dynamic_cast<glArchivItem_Bitmap_Player*>(getBody(fat, direction, animationstep));
     if(body)
         body->drawFull(drawPt, COLOR_WHITE, color);

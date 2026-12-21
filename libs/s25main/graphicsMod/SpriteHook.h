@@ -1,0 +1,98 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Rect.h"
+#include "graphicsMod/frame/SpriteDraw.h"
+#include <glad/glad.h>
+#include <array>
+#include <optional>
+
+class glArchivItem_Bitmap;
+class glArchivItem_BitmapBase;
+class glSmartBitmap;
+namespace graphicsMod::objectList {
+struct Entry;
+}
+
+/// The graphics mod where sprites are drawn (glArchivItem_Bitmap, glArchivItem_Bitmap_Player, glSmartBitmap): the HD
+/// replacement of the texture (hdAssets) and the mask pass (captureMask). The sprite classes ask for the texture, set
+/// up their vertices as always and draw through draw(). Without HD graphics and outside the mask pass everything is
+/// drawn exactly as in the original.
+namespace graphicsMod::spriteHook {
+
+/// Texture a sprite is drawn with (graphicsMod::frame::SpriteTexture)
+using Texture = frame::SpriteTexture;
+
+/// Texture of a single bitmap drawn directly (glArchivItem_Bitmap, glArchivItem_Bitmap_Player)
+Texture getTexture(glArchivItem_BitmapBase& bmp);
+/// The same for a draw of the bitmap whose origin is at origin: Texture::foot is origin, or the foot of a FootScope
+Texture getTexture(glArchivItem_BitmapBase& bmp, const Position& origin);
+/// glArchivItem_Bob: while an instance exists, the single bitmaps drawn stand on foot (Texture::foot), not on their own
+/// origin: the overlay of a figure (ware, tool) is drawn higher up but stands where its body stands
+class FootScope
+{
+public:
+    explicit FootScope(const Position& foot);
+    ~FootScope();
+    FootScope(const FootScope&) = delete;
+    FootScope& operator=(const FootScope&) = delete;
+
+private:
+    std::optional<Position> prev_;
+};
+
+/// An effect of the mod drawn instead of single bitmaps of the original (the smoke and the fire of the objects in the
+/// world, set by the object hook of the adapter around an object that has them)
+class Replacement
+{
+public:
+    /// True if the effect was drawn instead of bmp, whose origin is drawn at origin: the bitmap is left out
+    virtual bool replace(const glArchivItem_Bitmap& bmp, const Position& origin) = 0;
+
+protected:
+    ~Replacement() = default;
+};
+/// While an instance exists, replace() asks replacement
+class ReplaceScope
+{
+public:
+    explicit ReplaceScope(Replacement& replacement);
+    ~ReplaceScope();
+    ReplaceScope(const ReplaceScope&) = delete;
+    ReplaceScope& operator=(const ReplaceScope&) = delete;
+
+private:
+    Replacement* prev_;
+};
+/// glArchivItem_Bitmap::Draw, before anything else: true if an effect was drawn instead of bmp (see Replacement)
+bool replace(const glArchivItem_Bitmap& bmp, const Position& origin);
+/// Extends the areas of a single bitmap (size) drawn with this texture by its margin at the edges of the bitmap and
+/// moves the source area into the texture. Without margin nothing changes.
+void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea);
+/// Texture of a sprite of the sprite caches (its own texture and coordinates). An HD texture with soft edges beyond the
+/// sprite extends the areas of the draw call.
+Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<PointF, 8>& texCoords,
+                   const Extent& size, Rect& dstArea, Rect& srcArea);
+
+/// The vertex arrays the sprite class set up for the draw (graphicsMod::frame::SpriteArrays)
+using Arrays = frame::SpriteArrays;
+
+/// Draws the sprite from the current vertex arrays (replaces glDrawArrays(GL_QUADS, 0, numVertices)): 4 vertices for
+/// the body, 8 with the player color layer. shadow: the bitmap is a shadow (BobType::BitmapShadow), an HD shadow has
+/// its strength in the alpha of the texture. arrays: the vertex arrays set up for this draw (nullptr: asked from GL).
+void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor = 0, bool shadow = false,
+          const Arrays* arrays = nullptr);
+
+/// Collects the sprite into the batch of the objects of the image (graphicsMod::spriteBatch) instead of drawing it:
+/// does what draw() does, the draw itself comes with the batch. The sprite classes call it before they set up their
+/// GL arrays. false: no batch, the sprite class draws as before (set up the arrays, then draw()).
+bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays& arrays);
+
+/// Mask pass: draws a sprite of the object list (graphicsMod::objectList) as draw() would draw it in the mask pass,
+/// from its recorded vertex arrays (objectList::glData, bound with objectList::bindData)
+void drawListed(const objectList::Entry& sprite);
+
+} // namespace graphicsMod::spriteHook

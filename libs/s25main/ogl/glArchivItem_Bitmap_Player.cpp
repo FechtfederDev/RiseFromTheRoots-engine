@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glArchivItem_Bitmap_Player.h"
-#include "CaptureMask.h"
 #include "Loader.h"
 #include "Point.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/SpriteHook.h"
 #include "libsiedler2/PixelBufferBGRA.h"
 #include <glad/glad.h>
 
@@ -72,6 +72,7 @@ void glArchivItem_Bitmap_Player::draw(Rect dstArea, Rect srcArea, unsigned color
 
     std::array<Point<GLfloat>, 8> texCoords, vertices;
 
+    const Position origin = dstArea.getOrigin() - srcArea.getOrigin();
     dstArea.move(-getOrigin());
 
     vertices[0].x = vertices[1].x = GLfloat(dstArea.left);
@@ -79,8 +80,10 @@ void glArchivItem_Bitmap_Player::draw(Rect dstArea, Rect srcArea, unsigned color
     vertices[0].y = vertices[3].y = GLfloat(dstArea.top);
     vertices[1].y = vertices[2].y = GLfloat(dstArea.bottom);
 
-    Point<GLfloat> srcOrig = Point<GLfloat>(srcArea.getOrigin()) / getTexSize();
-    Point<GLfloat> srcEndPt = Point<GLfloat>(srcArea.getEndPt()) / getTexSize();
+    // Graphics mod: texture or its HD replacement (same vertices)
+    const graphicsMod::spriteHook::Texture tex = graphicsMod::spriteHook::getTexture(*this, origin);
+    Point<GLfloat> srcOrig = Point<GLfloat>(srcArea.getOrigin()) / tex.texSize;
+    Point<GLfloat> srcEndPt = Point<GLfloat>(srcArea.getEndPt()) / tex.texSize;
     texCoords[0].x = texCoords[1].x = srcOrig.x;
     texCoords[2].x = texCoords[3].x = srcEndPt.x;
     texCoords[0].y = texCoords[3].y = srcOrig.y;
@@ -107,12 +110,19 @@ void glArchivItem_Bitmap_Player::draw(Rect dstArea, Rect srcArea, unsigned color
     colors[4].a = getAlpha(player_color);
     colors[7] = colors[6] = colors[5] = colors[4];
 
+    graphicsMod::spriteHook::Arrays arrays;
+    arrays.vertices = &vertices[0].x;
+    arrays.texCoords = &texCoords[0].x;
+    arrays.colors = reinterpret_cast<const GLubyte*>(colors.data());
+    // Graphics mod: collected into the batch of the objects instead of drawn now
+    if(graphicsMod::spriteHook::collect(tex, 8, player_color, false, arrays))
+        return;
     glEnableClientState(GL_COLOR_ARRAY);
     glVertexPointer(2, GL_FLOAT, 0, vertices.data());
     glTexCoordPointer(2, GL_FLOAT, 0, texCoords.data());
     glColorPointer(4, GL_UNSIGNED_BYTE, 0, colors.data());
-    VIDEODRIVER.bindTexture(getTexture());
-    captureMask::drawSprite(8, player_color);
+    VIDEODRIVER.bindTexture(tex.texture);
+    graphicsMod::spriteHook::draw(tex, 8, player_color, false, &arrays);
     glDisableClientState(GL_COLOR_ARRAY);
 }
 

@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glFont.h"
+#include "CaptureMask.h"
 #include "FontStyle.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "glArchivItem_Bitmap_Raw.h"
+#include "graphicsMod/EffectBatch.h"
 #include "helpers/containerUtils.h"
 #include "libsiedler2/ArchivItem_Bitmap_Player.h"
 #include "libsiedler2/ArchivItem_Font.h"
@@ -248,10 +250,14 @@ void glFont::draw(DrawPoint pos, const std::string& text, FontStyle format, unsi
     for(GlPoint& pt : texList.texCoords)
         pt /= texSize;
 
+    // Graphics mod: rendered fire and smoke collected in the objects of the image are drawn before the text
+    graphicsMod::effectBatch::beforeOther();
     glVertexPointer(2, GL_FLOAT, 0, texList.vertices.data());
     glTexCoordPointer(2, GL_FLOAT, 0, texList.texCoords.data());
     VIDEODRIVER.bindTexture(texture);
     glColor4ub(getRed(color), getGreen(color), getBlue(color), getAlpha(color));
+    // Graphics mod: text in the mask pass of the world look is drawn with the fixed function
+    captureMask::restoreState();
     glDrawArrays(GL_QUADS, 0, texList.vertices.size());
 }
 

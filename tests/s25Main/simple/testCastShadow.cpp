@@ -1,0 +1,184 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/CastShadow.h"
+#include "graphicsMod/SpriteHook.h"
+#include <boost/test/unit_test.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+
+namespace cs = graphicsMod::castShadow;
+
+BOOST_AUTO_TEST_SUITE(CastShadowSuite)
+
+BOOST_AUTO_TEST_CASE(LevelAndFineValuesAreClampedAndNotShownWithoutLook)
+{
+    const unsigned level = cs::getLevel(), strength = cs::getStrength(), length = cs::getLength(),
+                   soft = cs::getSoftness();
+    cs::setLevel(9);
+    BOOST_TEST(cs::getLevel() == cs::MAX_LEVEL);
+    BOOST_TEST(!cs::isShown(graphicsMod::frame::current())); // no world look in the tests
+    BOOST_TEST(!cs::isActive());
+    // Without the look nothing is collected and no shadow bitmap left out
+    cs::beginObjects(graphicsMod::frame::current());
+    BOOST_TEST(!cs::isActive());
+    cs::endObjects();
+    cs::setStrength(99);
+    cs::setLength(11);
+    cs::setSoftness(cs::MAX_FINE);
+    BOOST_TEST(cs::getStrength() == cs::MAX_FINE);
+    BOOST_TEST(cs::getLength() == cs::MAX_FINE);
+    BOOST_TEST(cs::getSoftness() == cs::MAX_FINE);
+    cs::setLevel(0);
+    BOOST_TEST(cs::getLevel() == 0u);
+    BOOST_TEST(!cs::isShown(graphicsMod::frame::current()));
+    cs::setLevel(level);
+    cs::setStrength(strength);
+    cs::setLength(length);
+    cs::setSoftness(soft);
+}
+
+BOOST_AUTO_TEST_CASE(PresetsGrowWithTheLevel)
+{
+    const cs::Params off = cs::getParams(0, 2, 2, 2);
+    BOOST_TEST(off.strength == 0.f); // level 0: the shadows of the original, fine values do not apply
+    for(unsigned level = 2; level <= cs::MAX_LEVEL; level++)
+    {
+        const cs::Params a = cs::getParams(level - 1, 0, 0, 0), b = cs::getParams(level, 0, 0, 0);
+        BOOST_TEST(b.strength > a.strength);
+        BOOST_TEST(b.length >= a.length);
+        BOOST_TEST(b.softness >= a.softness);
+    }
+    for(unsigned level = 1; level <= cs::MAX_LEVEL; level++)
+    {
+        const cs::Params p = cs::getParams(level, 0, 0, 0);
+        BOOST_TEST(p.strength > 0.f);
+        // Black at most right at the foot: above 1 only level 3 (1.04, the look as it was with the scale 2 of the
+        // terrain left set in the silhouette pass), below 1 everywhere a tenth of the height above the foot
+        BOOST_TEST(p.strength <= 1.04f);
+        BOOST_TEST(p.strength * (1.f - p.fade * 0.1f) < 1.f);
+        BOOST_TEST(p.fade >= 0.f);
+        BOOST_TEST(p.fade < 1.f);
+        BOOST_TEST(p.softness > 0.f);
+        BOOST_TEST(p.softness <= 1.f);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(FineValuesReplaceThePreset)
+{
+    const cs::Params preset = cs::getParams(2, 0, 0, 0);
+    const cs::Params p = cs::getParams(2, 2, 3, cs::MAX_FINE);
+    BOOST_TEST(p.strength == 0.7f, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(p.length == 1.f, boost::test_tools::tolerance(1e-5f)); // 3: as long as the shadows of the original
+    BOOST_TEST(p.softness == 1.f, boost::test_tools::tolerance(1e-5f));
+    // Only the given values change
+    const cs::Params onlyLength = cs::getParams(2, 0, 1, 0);
+    BOOST_TEST(onlyLength.strength == preset.strength);
+    BOOST_TEST(onlyLength.softness == preset.softness);
+    BOOST_TEST(onlyLength.fade == preset.fade);
+    BOOST_TEST(onlyLength.length < preset.length);
+    // Monotonic in every fine value, clamped at MAX_FINE
+    for(unsigned v = 2; v <= cs::MAX_FINE; v++)
+    {
+        BOOST_TEST(cs::getParams(1, v, 0, 0).strength > cs::getParams(1, v - 1, 0, 0).strength);
+        BOOST_TEST(cs::getParams(1, 0, v, 0).length > cs::getParams(1, 0, v - 1, 0).length);
+        BOOST_TEST(cs::getParams(1, 0, 0, v).softness > cs::getParams(1, 0, 0, v - 1).softness);
+    }
+    BOOST_TEST(cs::MAX_FINE == 4u); // the menu has room for 5 stages
+    BOOST_TEST(cs::getParams(3, 50, 0, 0).strength == cs::getParams(3, cs::MAX_FINE, 0, 0).strength);
+}
+
+BOOST_AUTO_TEST_CASE(SunFromTheFrontLeft)
+{
+    // Measured on the shadow bitmaps of the original trees: the shadow falls to the right and backwards (up)
+    BOOST_TEST(cs::SUN_X > 0.f);
+    BOOST_TEST(cs::SUN_Y > 0.f);
+    BOOST_TEST(cs::SUN_X > cs::SUN_Y);
+    // The baked shadow of a glSmartBitmap (alpha 0x40) fails the alpha test of a body
+    BOOST_TEST(0x40 / 255.f < cs::BODY_MIN_ALPHA);
+    BOOST_TEST(cs::BODY_MIN_ALPHA < 0.5f);
+}
+
+BOOST_AUTO_TEST_CASE(PadOfShipsAtTheWaterline)
+{
+    // Full at and below the foot, fading upwards, gone where the sails begin
+    BOOST_TEST(cs::getHullPad(-5.f) == 1.f);
+    BOOST_TEST(cs::getHullPad(0.f) == 1.f);
+    BOOST_TEST(cs::getHullPad(cs::HULL_PAD_HEIGHT / 2.f) == 0.5f);
+    BOOST_TEST(cs::getHullPad(cs::HULL_PAD_HEIGHT) == 0.f);
+    BOOST_TEST(cs::getHullPad(cs::HULL_PAD_HEIGHT * 3.f) == 0.f);
+    for(float h = 0.f; h < cs::HULL_PAD_HEIGHT; h += 1.f)
+        BOOST_TEST(cs::getHullPad(h + 1.f) <= cs::getHullPad(h));
+    // The shadow bitmaps (alpha up to 0x40) pass the alpha test of the pad, not that of a body
+    BOOST_TEST(cs::HULL_PAD_MIN_ALPHA < 0x40 / 255.f);
+    BOOST_TEST(cs::HULL_PAD_MIN_ALPHA > 0.f);
+    BOOST_TEST(cs::HULL_PAD_DARKNESS > 0.f);
+    BOOST_TEST(cs::HULL_PAD_DARKNESS <= 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(ToByteRoundsAsLround)
+{
+    const auto reference = [](float v) { return static_cast<GLubyte>(std::lround(std::clamp(v, 0.f, 1.f) * 255.f)); };
+    const auto fromBits = [](uint32_t bits) {
+        float f;
+        std::memcpy(&f, &bits, sizeof(f));
+        return f;
+    };
+    const auto toBits = [](float f) {
+        uint32_t bits;
+        std::memcpy(&bits, &f, sizeof(bits));
+        return bits;
+    };
+    // Both are monotonic in the value (a product with a positive constant, a sum and the rounding are): equal at each
+    // step of the reference (the first float giving the byte and the one before it) means equal on all of [0, 1].
+    // Positive floats are ordered as their bits, the steps are found by bisection.
+    const uint32_t one = toBits(1.f);
+    for(unsigned byte = 1; byte <= 255; byte++)
+    {
+        uint32_t lo = 0, hi = one; // reference(lo) < byte <= reference(hi)
+        while(hi - lo > 1)
+        {
+            const uint32_t mid = lo + (hi - lo) / 2;
+            (reference(fromBits(mid)) >= byte ? hi : lo) = mid;
+        }
+        BOOST_TEST(reference(fromBits(hi)) == byte);
+        BOOST_TEST(cs::toByte(fromBits(hi)) == byte);
+        BOOST_TEST(cs::toByte(fromBits(lo)) == reference(fromBits(lo)));
+    }
+    // A sweep over [0, 1] and the values out of it
+    unsigned differ = 0;
+    for(uint32_t bits = 0; bits <= one; bits += 997)
+        differ += cs::toByte(fromBits(bits)) != reference(fromBits(bits)) ? 1u : 0u;
+    BOOST_TEST(differ == 0u);
+    for(const float v : {0.f, -0.f, 1.f, -1.f, 2.f, 1e30f, -1e30f, std::numeric_limits<float>::infinity(),
+                         -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::denorm_min(),
+                         std::nextafter(1.f, 2.f), 0.5f / 255.f, std::nextafter(0.5f / 255.f, 0.f)})
+        BOOST_TEST(cs::toByte(v) == reference(v));
+    BOOST_TEST(cs::toByte(std::numeric_limits<float>::quiet_NaN()) == 0);
+}
+
+BOOST_AUTO_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows)
+{
+    // Without the world look (tests) the scopes of buildings and fields change nothing: every sprite, its shadow
+    // bitmap included, is drawn as in the original
+    cs::beginObjects(graphicsMod::frame::current());
+    graphicsMod::spriteHook::Texture baked;
+    baked.bakedShadow = true;
+    const graphicsMod::spriteHook::Texture plain;
+    {
+        const cs::Receiver field;
+        BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
+        BOOST_TEST((cs::onSprite(plain, 4, true) == cs::SpriteUse::Draw));
+        const cs::Caster building(DrawPoint(10, 20));
+        BOOST_TEST((cs::onSprite(plain, 8, false) == cs::SpriteUse::Draw));
+    }
+    BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
+    cs::endObjects();
+    BOOST_TEST(!cs::isActive());
+}
+
+BOOST_AUTO_TEST_SUITE_END()

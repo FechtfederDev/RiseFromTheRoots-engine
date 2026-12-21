@@ -1,0 +1,207 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/SpriteHook.h"
+#include "CaptureMask.h"
+#include "RTTR_Assert.h"
+#include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/CastShadow.h"
+#include "graphicsMod/EffectBatch.h"
+#include "graphicsMod/GBuffer.h"
+#include "graphicsMod/ObjectList.h"
+#include "graphicsMod/SpriteBatch.h"
+#include "graphicsMod/WallLight.h"
+#include "hd/HdAssets.h"
+#include "ogl/glArchivItem_BitmapBase.h"
+#include "ogl/glBitmapItem.h"
+#include "ogl/glSmartBitmap.h"
+#include <algorithm>
+#include <cstdint>
+
+namespace graphicsMod::spriteHook {
+
+namespace {
+    Replacement* currentReplacement = nullptr;
+    std::optional<Position> currentFoot;
+} // namespace
+
+Texture getTexture(glArchivItem_BitmapBase& bmp, const Position& origin)
+{
+    Texture result = getTexture(bmp);
+    result.foot = currentFoot.value_or(origin);
+    return result;
+}
+
+FootScope::FootScope(const Position& foot) : prev_(currentFoot)
+{
+    currentFoot = foot;
+}
+
+FootScope::~FootScope()
+{
+    currentFoot = prev_;
+}
+
+ReplaceScope::ReplaceScope(Replacement& replacement) : prev_(currentReplacement)
+{
+    currentReplacement = &replacement;
+}
+
+ReplaceScope::~ReplaceScope()
+{
+    currentReplacement = prev_;
+}
+
+bool replace(const glArchivItem_Bitmap& bmp, const Position& origin)
+{
+    return currentReplacement && currentReplacement->replace(bmp, origin);
+}
+
+Texture getTexture(glArchivItem_BitmapBase& bmp)
+{
+    Texture result;
+    result.texture = bmp.getTexture();
+    result.texSize = PointF(bmp.getTexSize());
+    if(hdAssets::isActive())
+    {
+        if(const hdAssets::DirectTexture* hdTex = hdAssets::getDirectTexture(bmp))
+        {
+            result.texture = hdTex->texture;
+            result.texSize = hdTex->texSize;
+            result.margin = hdTex->margin;
+            result.hd = true;
+            result.light = hdTex->lightTexture;
+            result.lightScale = hdTex->lightScale;
+            result.height = hdTex->heightTexture;
+            result.geometryScale = hdTex->geometryScale;
+        }
+    }
+    return result;
+}
+
+void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea)
+{
+    if(!texture.margin)
+        return;
+    hdAssets::extendToMargin(texture.margin, size, dstArea, srcArea);
+    // The texture starts margin pixels before the bitmap
+    srcArea.move(Position::all(texture.margin));
+}
+
+Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<PointF, 8>& texCoords,
+                   const Extent& size, Rect& dstArea, Rect& srcArea)
+{
+    Texture result;
+    result.texture = texture;
+    result.texCoords = &texCoords;
+    result.smartBitmap = &bmp;
+    // Cast shadows: the sprite stands where its origin is drawn
+    result.foot = dstArea.getOrigin() - srcArea.getOrigin();
+    result.bakedShadow = std::any_of(bmp.getItems().begin(), bmp.getItems().end(), [](const glBitmapItem& item) {
+        return item.type == glBitmapItemType::ShadowBitmap;
+    });
+    if(hdAssets::isActive())
+    {
+        if(const hdAssets::Texture* hdTex = hdAssets::getTexture(bmp))
+        {
+            result.texture = hdTex->texture;
+            result.texCoords = &hdTex->texCoords;
+            result.hd = true;
+            result.light = hdTex->lightTexture;
+            result.lightScale = hdTex->lightScale;
+            result.height = hdTex->heightTexture;
+            result.geometryScale = hdTex->geometryScale;
+            hdAssets::extendToMargin(*hdTex, size, dstArea, srcArea);
+        }
+    }
+    return result;
+}
+
+void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays* arrays)
+{
+    RTTR_Assert(numVertices > 0 && numVertices % 4 == 0); // quads
+    // Rendered fire and smoke collected under this sprite are drawn before it
+    effectBatch::beforeSprite(arrays, numVertices, texture.texture);
+    // Object list of the mask pass: the sprite as the mask pass draws it, before the cast shadows leave out the shadows
+    // of the original (the mask keeps them)
+    if(objectList::isRecording())
+        objectList::addSprite(texture, numVertices, playerColor, shadow, arrays);
+    // Cast shadows: the shadows of the original are left out, the objects cast their own
+    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, arrays);
+    if(use == castShadow::SpriteUse::Skip)
+        return;
+    if(use == castShadow::SpriteUse::DrawBody)
+        glAlphaFunc(GL_GREATER, castShadow::BODY_MIN_ALPHA);
+    if(shadow)
+        captureMask::drawShadow(GL_QUADS, 0, numVertices, texture.hd);
+    else
+    {
+        // Wall light: the mask pass writes the light of this sprite
+        const wallLight::SpriteScope light(texture.light, texture.lightScale);
+        const gbuffer::SpriteScope geometry(texture.height, texture.geometryScale, texture.texture,
+                                            arrays ? arrays->vertices : nullptr, arrays ? arrays->texCoords : nullptr);
+        captureMask::drawSprite(numVertices, playerColor, texture.hd);
+    }
+    if(use == castShadow::SpriteUse::DrawBody)
+    {
+        glAlphaFunc(GL_GREATER, 0.f);
+        captureMask::forgetState();
+    }
+}
+
+bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays& arrays)
+{
+    RTTR_Assert(numVertices > 0 && numVertices % 4 == 0); // quads
+    RTTR_Assert(arrays.vertices && arrays.texCoords);
+    if(!spriteBatch::isCollecting())
+        return false;
+    // As draw(): fire and smoke under it before it (they draw the batch before them; the color array of the sprite
+    // is not set up, nothing to switch), the object list, the cast shadows
+    Arrays noColorArray = arrays;
+    noColorArray.colors = nullptr;
+    effectBatch::beforeSprite(&noColorArray, numVertices, texture.texture);
+    if(objectList::isRecording())
+        objectList::addSprite(texture, numVertices, playerColor, shadow, &arrays);
+    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays);
+    if(use == castShadow::SpriteUse::Skip)
+        return true;
+    // (outside of the mask pass the sprite draws its quads as they are, shadows as bodies)
+    spriteBatch::add(texture.texture, numVertices, arrays,
+                     use == castShadow::SpriteUse::DrawBody ? castShadow::BODY_MIN_ALPHA : 0.f);
+    if(use == castShadow::SpriteUse::DrawBody)
+        captureMask::forgetState();
+    return true;
+}
+
+void drawListed(const objectList::Entry& sprite)
+{
+    RTTR_Assert(sprite.kind == objectList::Kind::Sprite);
+    // As the sprite classes set up their draw, with the recorded arrays (the mask pass reads no vertex colors)
+    const auto texCoords = static_cast<size_t>(sprite.numVertices) * 2u;
+    // (the batch of the mask pass and the G-buffer take the CPU copy of the arrays)
+    const GLfloat* data = objectList::data(sprite);
+    const captureMask::ListedSprite listed(sprite.texture, data, data + texCoords);
+    if(!listed.isBatched())
+    {
+        const GLfloat* arrays = objectList::glData(sprite);
+        glVertexPointer(2, GL_FLOAT, 0, arrays);
+        // (an offset into the buffer object of the list: computed as an address, not as a pointer)
+        glTexCoordPointer(
+          2, GL_FLOAT, 0,
+          reinterpret_cast<const GLfloat*>(reinterpret_cast<uintptr_t>(arrays) + texCoords * sizeof(GLfloat)));
+        VIDEODRIVER.bindTexture(sprite.texture);
+    }
+    const captureMask::ScopedLayer layer(sprite.layer);
+    if(sprite.shadow)
+        captureMask::drawShadow(GL_QUADS, 0, sprite.numVertices, sprite.hd);
+    else
+    {
+        const wallLight::SpriteScope light(sprite.light, sprite.lightScale);
+        const gbuffer::SpriteScope geometry(sprite.height, sprite.geometryScale, sprite.texture, data,
+                                            data + texCoords);
+        captureMask::drawSprite(sprite.numVertices, sprite.playerColor, sprite.hd);
+    }
+}
+
+} // namespace graphicsMod::spriteHook

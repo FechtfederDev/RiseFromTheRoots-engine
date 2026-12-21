@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glSmartBitmap.h"
-#include "CaptureMask.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/SpriteHook.h"
+#include "hd/HdAssets.h"
 #include "helpers/mathFuncs.h"
 #include "ogl/glBitmapItem.h"
 #include "libsiedler2/ArchivItem_Bitmap.h"
@@ -32,6 +33,7 @@ glSmartBitmap::~glSmartBitmap()
 
 void glSmartBitmap::reset()
 {
+    hdAssets::forget(*this);
     if(texture && !sharedTexture)
         VIDEODRIVER.deleteTexture(texture);
     texture = 0;
@@ -276,6 +278,10 @@ void glSmartBitmap::drawRect(Rect dstArea, Rect srcArea, unsigned color /*= 0xFF
             return;
     }
 
+    // Graphics mod: texture or its HD replacement (same vertices)
+    const auto tex = graphicsMod::spriteHook::getTexture(*this, texture, texCoords, size_, dstArea, srcArea);
+    const std::array<PointF, 8>& tc = *tex.texCoords;
+
     std::array<Point<GLfloat>, 8> vertices, curTexCoords;
     std::array<GL_RGBAColor, 8> colors;
 
@@ -299,10 +305,10 @@ void glSmartBitmap::drawRect(Rect dstArea, Rect srcArea, unsigned color /*= 0xFF
     //  |   |   |
     //  1--2/5--6
     // Remap srcArea to texture coords
-    curTexCoords[0].x = helpers::lerp(texCoords[0].x, texCoords[3].x, srcArea.getOrigin().x / float(size_.x));
-    curTexCoords[0].y = helpers::lerp(texCoords[0].y, texCoords[1].y, srcArea.getOrigin().y / float(size_.y));
-    curTexCoords[2].x = helpers::lerp(texCoords[0].x, texCoords[3].x, srcArea.getEndPt().x / float(size_.x));
-    curTexCoords[2].y = helpers::lerp(texCoords[0].y, texCoords[1].y, srcArea.getEndPt().y / float(size_.y));
+    curTexCoords[0].x = helpers::lerp(tc[0].x, tc[3].x, srcArea.getOrigin().x / float(size_.x));
+    curTexCoords[0].y = helpers::lerp(tc[0].y, tc[1].y, srcArea.getOrigin().y / float(size_.y));
+    curTexCoords[2].x = helpers::lerp(tc[0].x, tc[3].x, srcArea.getEndPt().x / float(size_.x));
+    curTexCoords[2].y = helpers::lerp(tc[0].y, tc[1].y, srcArea.getEndPt().y / float(size_.y));
 
     curTexCoords[1] = PointF(curTexCoords[0].x, curTexCoords[2].y);
     curTexCoords[3] = PointF(curTexCoords[2].x, curTexCoords[0].y);
@@ -318,21 +324,28 @@ void glSmartBitmap::drawRect(Rect dstArea, Rect srcArea, unsigned color /*= 0xFF
         colors[4].a = getAlpha(player_color);
         colors[7] = colors[6] = colors[5] = colors[4];
 
-        curTexCoords[4] = texCoords[4];
-        curTexCoords[5] = texCoords[5];
-        curTexCoords[6] = texCoords[6];
-        curTexCoords[7] = texCoords[7];
+        curTexCoords[4] = tc[4];
+        curTexCoords[5] = tc[5];
+        curTexCoords[6] = tc[6];
+        curTexCoords[7] = tc[7];
         curTexCoords[4].y = curTexCoords[7].y = curTexCoords[0].y;
 
         numQuads = 8;
     } else
         numQuads = 4;
 
+    graphicsMod::spriteHook::Arrays arrays;
+    arrays.vertices = &vertices[0].x;
+    arrays.texCoords = &curTexCoords[0].x;
+    arrays.colors = reinterpret_cast<const GLubyte*>(colors.data());
+    // Graphics mod: collected into the batch of the objects instead of drawn now
+    if(graphicsMod::spriteHook::collect(tex, numQuads, player_color, false, arrays))
+        return;
     glEnableClientState(GL_COLOR_ARRAY);
     glVertexPointer(2, GL_FLOAT, 0, vertices.data());
     glTexCoordPointer(2, GL_FLOAT, 0, curTexCoords.data());
     glColorPointer(4, GL_UNSIGNED_BYTE, 0, colors.data());
-    VIDEODRIVER.bindTexture(texture);
-    captureMask::drawSprite(numQuads, player_color);
+    VIDEODRIVER.bindTexture(tex.texture);
+    graphicsMod::spriteHook::draw(tex, numQuads, player_color, false, &arrays);
     glDisableClientState(GL_COLOR_ARRAY);
 }

@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glArchivItem_Bitmap.h"
-#include "CaptureMask.h"
 #include "Point.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/SpriteHook.h"
 #include "libsiedler2/PixelBufferBGRA.h"
 #include <glad/glad.h>
 
@@ -41,7 +41,16 @@ void glArchivItem_Bitmap::draw(Rect dstArea, Rect srcArea, unsigned color /*= CO
 
     RTTR_Assert(getBobType() != libsiedler2::BobType::BitmapPlayer);
 
+    // Graphics mod: an effect drawn instead of the sprite (smoke, fire)
+    const Position origin = dstArea.getOrigin() - srcArea.getOrigin();
+    if(graphicsMod::spriteHook::replace(*this, origin))
+        return;
+
     std::array<Point<GLfloat>, 4> texCoords, vertices;
+
+    // Graphics mod: texture or its HD replacement (same vertices, an HD shadow may reach beyond them)
+    const graphicsMod::spriteHook::Texture tex = graphicsMod::spriteHook::getTexture(*this, origin);
+    graphicsMod::spriteHook::extendToMargin(tex, getSize(), dstArea, srcArea);
 
     dstArea.move(-getOrigin());
 
@@ -50,21 +59,27 @@ void glArchivItem_Bitmap::draw(Rect dstArea, Rect srcArea, unsigned color /*= CO
     vertices[0].y = vertices[3].y = GLfloat(dstArea.top);
     vertices[1].y = vertices[2].y = GLfloat(dstArea.bottom);
 
-    Point<GLfloat> srcOrig = Point<GLfloat>(srcArea.getOrigin()) / getTexSize();
-    Point<GLfloat> srcEndPt = Point<GLfloat>(srcArea.getEndPt()) / getTexSize();
+    Point<GLfloat> srcOrig = Point<GLfloat>(srcArea.getOrigin()) / tex.texSize;
+    Point<GLfloat> srcEndPt = Point<GLfloat>(srcArea.getEndPt()) / tex.texSize;
     texCoords[0].x = texCoords[1].x = srcOrig.x;
     texCoords[2].x = texCoords[3].x = srcEndPt.x;
     texCoords[0].y = texCoords[3].y = srcOrig.y;
     texCoords[1].y = texCoords[2].y = srcEndPt.y;
 
+    graphicsMod::spriteHook::Arrays arrays;
+    arrays.vertices = &vertices[0].x;
+    arrays.texCoords = &texCoords[0].x;
+    arrays.color = {static_cast<GLubyte>(getRed(color)), static_cast<GLubyte>(getGreen(color)),
+                    static_cast<GLubyte>(getBlue(color)), static_cast<GLubyte>(getAlpha(color))};
+    const bool shadow = getBobType() == libsiedler2::BobType::BitmapShadow;
+    // Graphics mod: collected into the batch of the objects instead of drawn now
+    if(graphicsMod::spriteHook::collect(tex, 4, 0, shadow, arrays))
+        return;
     glVertexPointer(2, GL_FLOAT, 0, vertices.data());
     glTexCoordPointer(2, GL_FLOAT, 0, texCoords.data());
-    VIDEODRIVER.bindTexture(getTexture());
+    VIDEODRIVER.bindTexture(tex.texture);
     glColor4ub(getRed(color), getGreen(color), getBlue(color), getAlpha(color));
-    if(getBobType() == libsiedler2::BobType::BitmapShadow)
-        captureMask::drawShadow(GL_QUADS, 0, 4);
-    else
-        captureMask::drawSprite(4);
+    graphicsMod::spriteHook::draw(tex, 4, 0, shadow, &arrays);
 }
 
 void glArchivItem_Bitmap::drawFull(const Rect& destArea, unsigned color)
