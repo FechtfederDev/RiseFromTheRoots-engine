@@ -107,6 +107,8 @@ public:
     void msgMouseMove(const MouseCoords& mc) override;
     /// Verarbeitung Keyboard-Event
     void msgKeyDown(const KeyEvent& ke) override;
+    /// Release of a special key: only for the desktop, whatever window is active, so it sees the end of a held key
+    void msgKeyUp(const KeyEvent& ke) override;
     // Show a tooltip
     // ttw: Window that the tooltip is for, used when updating current tooltip
     // tooltip: The tooltip text, empty to hide

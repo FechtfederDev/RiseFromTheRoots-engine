@@ -39,6 +39,8 @@ enum class KeyType
     Home, // Pos1
     Escape,
     Print,
+    PageUp,
+    PageDown,
     Char
 };
 

@@ -63,6 +63,36 @@ void setSpecialKeys(KeyEvent& ke)
 {
     setSpecialKeys(ke, SDL_GetModState());
 }
+
+/// Special key of an SDL key, Invalid for the keys of characters
+KeyType getKeyType(const SDL_Keycode key)
+{
+    switch(key)
+    {
+        case SDLK_RETURN: return KeyType::Return;
+        case SDLK_SPACE: return KeyType::Space;
+        case SDLK_LEFT: return KeyType::Left;
+        case SDLK_RIGHT: return KeyType::Right;
+        case SDLK_UP: return KeyType::Up;
+        case SDLK_DOWN: return KeyType::Down;
+        case SDLK_BACKSPACE: return KeyType::Backspace;
+        case SDLK_DELETE: return KeyType::Delete;
+        case SDLK_LSHIFT:
+        case SDLK_RSHIFT: return KeyType::Shift;
+        case SDLK_TAB: return KeyType::Tab;
+        case SDLK_HOME: return KeyType::Home;
+        case SDLK_END: return KeyType::End;
+        case SDLK_PAGEUP: return KeyType::PageUp;
+        case SDLK_PAGEDOWN: return KeyType::PageDown;
+        case SDLK_ESCAPE: return KeyType::Escape;
+        case SDLK_PRINTSCREEN: return KeyType::Print;
+        default:
+            // The 12 function keys
+            if(key >= SDLK_F1 && key <= SDLK_F12)
+                return static_cast<KeyType>(rttr::enumCast(KeyType::F1) + key - SDLK_F1);
+            return KeyType::Invalid;
+    }
+}
 } // namespace
 
 IVideoDriver* CreateVideoInstance(VideoDriverLoaderInterface* CallBack)
@@ -353,42 +383,13 @@ bool VideoSDL2::messageLoop()
 
             case SDL_KEYDOWN:
             {
-                KeyEvent ke;
-
-                switch(ev.key.keysym.sym)
+                if(ev.key.keysym.sym == SDLK_v && (SDL_GetModState() & KMOD_CTRL))
                 {
-                    default:
-                    {
-                        // Die 12 F-Tasten
-                        if(ev.key.keysym.sym >= SDLK_F1 && ev.key.keysym.sym <= SDLK_F12)
-                            ke.kt = static_cast<KeyType>(rttr::enumCast(KeyType::F1) + ev.key.keysym.sym - SDLK_F1);
-                    }
-                    break;
-                    case SDLK_RETURN: ke.kt = KeyType::Return; break;
-                    case SDLK_SPACE: ke.kt = KeyType::Space; break;
-                    case SDLK_LEFT: ke.kt = KeyType::Left; break;
-                    case SDLK_RIGHT: ke.kt = KeyType::Right; break;
-                    case SDLK_UP: ke.kt = KeyType::Up; break;
-                    case SDLK_DOWN: ke.kt = KeyType::Down; break;
-                    case SDLK_BACKSPACE: ke.kt = KeyType::Backspace; break;
-                    case SDLK_DELETE: ke.kt = KeyType::Delete; break;
-                    case SDLK_LSHIFT:
-                    case SDLK_RSHIFT: ke.kt = KeyType::Shift; break;
-                    case SDLK_TAB: ke.kt = KeyType::Tab; break;
-                    case SDLK_HOME: ke.kt = KeyType::Home; break;
-                    case SDLK_END: ke.kt = KeyType::End; break;
-                    case SDLK_ESCAPE: ke.kt = KeyType::Escape; break;
-                    case SDLK_PRINTSCREEN: ke.kt = KeyType::Print; break;
-                    // case SDLK_BACKQUOTE: ev.key.keysym.scancode = '^'; break;
-                    case SDLK_v:
-                        if(SDL_GetModState() & KMOD_CTRL)
-                        {
-                            handlePaste();
-                            continue;
-                        }
-                        break;
+                    handlePaste();
+                    continue;
                 }
-
+                KeyEvent ke;
+                ke.kt = getKeyType(ev.key.keysym.sym);
                 setSpecialKeys(ke, SDL_Keymod(ev.key.keysym.mod));
 
                 if(ke.kt != KeyType::Invalid)
@@ -405,6 +406,14 @@ bool VideoSDL2::messageLoop()
                         CallBack->msgKeyDown(ke);
                     }
                 }
+            }
+            break;
+            case SDL_KEYUP:
+            {
+                KeyEvent ke(getKeyType(ev.key.keysym.sym));
+                setSpecialKeys(ke, SDL_Keymod(ev.key.keysym.mod));
+                if(ke.kt != KeyType::Invalid)
+                    CallBack->msgKeyUp(ke);
             }
             break;
             case SDL_TEXTINPUT:

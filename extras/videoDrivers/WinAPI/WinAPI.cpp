@@ -25,6 +25,36 @@ void setSpecialKeys(KeyEvent& ke, LPARAM lParam)
     ke.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     ke.alt = (HIWORD(lParam) & KF_ALTDOWN) != 0;
 }
+
+/// Special key of a virtual key code, Invalid for the keys of characters
+KeyType getKeyType(unsigned c)
+{
+    switch(c)
+    {
+        case VK_RETURN: return KeyType::Return;
+        case VK_SPACE: return KeyType::Space;
+        case VK_LEFT: return KeyType::Left;
+        case VK_RIGHT: return KeyType::Right;
+        case VK_UP: return KeyType::Up;
+        case VK_DOWN: return KeyType::Down;
+        case VK_BACK: return KeyType::Backspace;
+        case VK_DELETE: return KeyType::Delete;
+        case VK_LSHIFT:
+        case VK_RSHIFT: return KeyType::Shift;
+        case VK_TAB: return KeyType::Tab;
+        case VK_END: return KeyType::End;
+        case VK_HOME: return KeyType::Home;
+        case VK_PRIOR: return KeyType::PageUp;
+        case VK_NEXT: return KeyType::PageDown;
+        case VK_ESCAPE: return KeyType::Escape;
+        case VK_PRINT: return KeyType::Print;
+        default:
+            // The 12 function keys
+            if(c >= VK_F1 && c <= VK_F12)
+                return static_cast<KeyType>(rttr::enumCast(KeyType::F1) + c - VK_F1);
+            return KeyType::Invalid;
+    }
+}
 } // namespace
 
 static VideoWinAPI* pVideoWinAPI = nullptr;
@@ -476,43 +506,22 @@ void VideoWinAPI::onWMChar(unsigned c, bool disablepaste, LPARAM lParam)
 
 void VideoWinAPI::onWMKeyDown(unsigned c, LPARAM lParam)
 {
-    KeyEvent ke;
+    KeyEvent ke(getKeyType(c));
     setSpecialKeys(ke, lParam);
-
-    switch(c)
-    {
-        case VK_RETURN:
-        {
-            // Don't report Alt+Return events, as WinAPI seems to fire them in a lot of cases
-            ke.kt = KeyType::Return;
-            ke.alt = false;
-        }
-        break;
-        case VK_SPACE: ke.kt = KeyType::Space; break;
-        case VK_LEFT: ke.kt = KeyType::Left; break;
-        case VK_RIGHT: ke.kt = KeyType::Right; break;
-        case VK_UP: ke.kt = KeyType::Up; break;
-        case VK_DOWN: ke.kt = KeyType::Down; break;
-        case VK_BACK: ke.kt = KeyType::Backspace; break;
-        case VK_DELETE: ke.kt = KeyType::Delete; break;
-        case VK_LSHIFT: ke.kt = KeyType::Shift; break;
-        case VK_RSHIFT: ke.kt = KeyType::Shift; break;
-        case VK_TAB: ke.kt = KeyType::Tab; break;
-        case VK_END: ke.kt = KeyType::End; break;
-        case VK_HOME: ke.kt = KeyType::Home; break;
-        case VK_ESCAPE: ke.kt = KeyType::Escape; break;
-        case VK_PRINT: ke.kt = KeyType::Print; break;
-        default:
-        {
-            // Die 12 F-Tasten
-            if(c >= VK_F1 && c <= VK_F12)
-                ke.kt = static_cast<KeyType>(rttr::enumCast(KeyType::F1) + c - VK_F1);
-        }
-        break;
-    }
+    // Don't report Alt+Return events, as WinAPI seems to fire them in a lot of cases
+    if(ke.kt == KeyType::Return)
+        ke.alt = false;
 
     if(ke.kt != KeyType::Invalid)
         CallBack->msgKeyDown(ke);
+}
+
+void VideoWinAPI::onWMKeyUp(unsigned c, LPARAM lParam)
+{
+    KeyEvent ke(getKeyType(c));
+    setSpecialKeys(ke, lParam);
+    if(ke.kt != KeyType::Invalid)
+        CallBack->msgKeyUp(ke);
 }
 
 void VideoWinAPI::onWMPaste()
@@ -627,6 +636,7 @@ LRESULT CALLBACK VideoWinAPI::windowProc(HWND window, UINT msg, WPARAM wParam, L
             //  case WM_SYSKEYDOWN: // auch abfangen, wenn linkes ALT mit gedrückt wurde
             pVideoWinAPI->onWMKeyDown((unsigned)wParam, lParam);
             return 0;
+        case WM_KEYUP: pVideoWinAPI->onWMKeyUp((unsigned)wParam, lParam); return 0;
         case WM_CHAR:
         case WM_SYSCHAR: // auch abfangen, wenn linkes ALT mit gedrückt wurde
             pVideoWinAPI->onWMChar((unsigned)wParam, false, lParam);

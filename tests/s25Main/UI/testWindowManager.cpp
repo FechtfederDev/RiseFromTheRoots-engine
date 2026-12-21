@@ -38,6 +38,7 @@ MOCK_BASE_CLASS(TestDesktop, Desktop)
     MOCK_METHOD(msgLeftDown, 1)
     MOCK_METHOD(msgLeftUp, 1)
     MOCK_METHOD(msgMouseMove, 1)
+    MOCK_METHOD(msgKeyUp, 1)
 };
 
 struct WMFixture : mock::cleanup
@@ -611,6 +612,28 @@ BOOST_FIXTURE_TEST_CASE(EscClosesWindow, uiHelper::Fixture)
     MOCK_EXPECT(wnd2->drawContent).once();
     WINDOWMANAGER.draw();
     BOOST_TEST_REQUIRE(WINDOWMANAGER.getTopMostWindow() == wnd2);
+}
+
+BOOST_FIXTURE_TEST_CASE(KeyUpGoesToTheDesktop, WMFixture)
+{
+    MOCK_EXPECT(dsk->msgKeyUp).once().returns(true);
+    WINDOWMANAGER.msgKeyUp(KeyEvent(KeyType::PageUp));
+    mock::verify(*dsk);
+
+    // Also while a window is active, and releasing Escape closes no window
+    auto* wnd = &WINDOWMANAGER.show(std::make_unique<TestIngameWnd>(CGI_HELP));
+    BOOST_TEST_REQUIRE(WINDOWMANAGER.getTopMostWindow() == wnd);
+    MOCK_EXPECT(dsk->msgKeyUp).exactly(2).returns(false);
+    WINDOWMANAGER.msgKeyUp(KeyEvent(KeyType::PageDown));
+    WINDOWMANAGER.msgKeyUp(KeyEvent(KeyType::Escape));
+    MOCK_EXPECT(wnd->drawContent).once();
+    MOCK_EXPECT(dsk->msgMouseMove).returns(true);
+    WINDOWMANAGER.draw();
+    REQUIRE_WINDOW_ALIVE(wnd);
+    BOOST_TEST(WINDOWMANAGER.getTopMostWindow() == wnd);
+    wnd->close();
+    WINDOWMANAGER.draw();
+    REQUIRE_WINDOW_DESTROYED(wnd);
 }
 
 BOOST_FIXTURE_TEST_CASE(RightclickClosesWindow, uiHelper::Fixture)

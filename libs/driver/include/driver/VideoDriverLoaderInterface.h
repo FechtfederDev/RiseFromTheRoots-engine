@@ -24,6 +24,8 @@ public:
     virtual void msgMouseMove(const MouseCoords& mc) = 0;
 
     virtual void msgKeyDown(const KeyEvent& ke) = 0;
+    /// A special key (not a character) was released
+    virtual void msgKeyUp(const KeyEvent& ke) = 0;
 
     virtual void windowResized() = 0;
 };

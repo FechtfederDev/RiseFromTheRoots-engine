@@ -234,6 +234,7 @@ public:
     virtual bool msgWheelDown(const MouseCoords&) { return false; }
     virtual bool msgMouseMove(const MouseCoords&) { return false; }
     virtual bool msgKeyDown(const KeyEvent&) { return false; }
+    virtual bool msgKeyUp(const KeyEvent&) { return false; }
     virtual void msgScreenResize(const ScreenResizeEvent& sr);
 
     // Callback messages that are passed upwards (from controls to window)

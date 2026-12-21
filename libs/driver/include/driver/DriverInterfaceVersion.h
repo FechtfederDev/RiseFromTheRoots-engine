@@ -4,4 +4,4 @@
 
 #pragma once
 
-#define DRIVERAPIVERSION 8
+#define DRIVERAPIVERSION 9

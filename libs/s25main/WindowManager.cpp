@@ -395,6 +395,12 @@ void WindowManager::msgKeyDown(const KeyEvent& ke)
         relayKeyboardMessage(&Window::msgKeyDown, ke);
 }
 
+void WindowManager::msgKeyUp(const KeyEvent& ke)
+{
+    if(curDesktop)
+        curDesktop->msgKeyUp(ke);
+}
+
 /**
  *  Handle resize of the window or change of resolution
  */

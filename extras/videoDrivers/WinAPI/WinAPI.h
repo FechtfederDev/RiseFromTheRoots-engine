@@ -78,6 +78,7 @@ private:
     /// Callback for pressed character keys
     void onWMChar(unsigned c, bool disablepaste = false, LPARAM lParam = 0);
     void onWMKeyDown(unsigned c, LPARAM lParam = 0);
+    void onWMKeyUp(unsigned c, LPARAM lParam);
 
     /// Handle paste from clipboard (CTRL+V)
     void onWMPaste();
