@@ -2486,3 +2486,15 @@ msgstr "Waffen"
 #: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
 msgid "Other"
 msgstr "Sonstiges"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Chosen category"
+msgstr "Gewählte Kategorie"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: the category whose goods are all shown at once, chosen in the window of the goods (0 none, 1 building materials, 2 food, 3 metal, 4 tools, 5 weapons, 6 other)"
+msgstr "Ansicht Waren und Wege: die Kategorie, deren Waren alle zugleich gezeigt werden, gewählt im Warenfenster (0 keine, 1 Baustoffe, 2 Nahrung, 3 Metall, 4 Werkzeuge, 5 Waffen, 6 Sonstiges)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Category (window of the goods)"
+msgstr "Kategorie (Warenfenster)"
