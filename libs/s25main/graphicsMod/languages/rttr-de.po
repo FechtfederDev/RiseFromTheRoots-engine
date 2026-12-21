@@ -203,8 +203,12 @@ msgid "Ground details"
 msgstr "Streudetails"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Ground textures"
-msgstr "Bodentexturen"
+msgid "Landscape"
+msgstr "Landschaft"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Texture pack %1% is damaged"
+msgstr "Texturenpack %1% ist defekt"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Ground details overall"

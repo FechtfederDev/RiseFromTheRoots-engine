@@ -24,6 +24,7 @@
 #include "controls/ctrlText.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
@@ -168,7 +169,10 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
 
     initPlayer();
     if(initOGL)
+    {
+        graphicsMod::landscapeChoice::sync(SETTINGS.getGraphicsMod());
         worldViewer.initTerrainRenderer();
+    }
 
     VIDEODRIVER.setTargetFramerate(SETTINGS.video.framerate); // Use requested setting for ingame
 }
@@ -1024,6 +1028,10 @@ void dskGameInterface::run()
 {
     // Reset draw counter of the trees before drawing
     noTree::resetDrawCounter();
+
+    // Another texture pack or the new look switched: the textures of the terrain are cut again
+    if(graphicsMod::landscapeChoice::sync(SETTINGS.getGraphicsMod()))
+        worldViewer.initTerrainRenderer();
 
     unsigned waterPercent;
     // Draw mouse only if not on window

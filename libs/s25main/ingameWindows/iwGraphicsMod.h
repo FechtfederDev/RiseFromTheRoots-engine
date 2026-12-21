@@ -5,6 +5,8 @@
 #pragma once
 
 #include "IngameWindow.h"
+#include "graphicsMod/LandscapeChoice.h"
+#include <vector>
 
 /// Developer menu of the graphics mod (setting dev_menu, opened by the HD key): the items of graphicsMod::menu (one
 /// per building block or group of them) with their stages, by group, the top group (new look, colour world)
@@ -28,12 +30,12 @@ private:
     void showGroup(unsigned group);
     /// Loads the texture pack with this index in hdAssets::getTexturePacks and saves the choice in the settings
     void selectPackage(unsigned index);
-    /// Draws the ground with the package with this index in hdAssets::getGroundPackages (after the original ground at
-    /// 0) and saves the choice in the settings
-    void selectGround(unsigned index);
+    /// Draws the terrain from the entry with this index of landscapes_ and saves the choice in the settings
+    void selectLandscape(unsigned index);
     /// Selection of every row from the value in the running game (keys and control channel change it too)
     void updateRows();
     void updatePackageRows();
 
     unsigned shownGroup_;
+    std::vector<graphicsMod::landscapeChoice::Entry> landscapes_;
 };
