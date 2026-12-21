@@ -78,7 +78,7 @@ namespace {
               floeMean = -1, snowShore = -1, coastSnow = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
         GLint surf = -1, seaColor = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1,
-              swashEdge = -1, surfLace = -1;
+              swashEdge = -1, surfLace = -1, pondCalm = -1;
         GLint surfCycle = -1;
         GLint river = -1, riverTexture = -1, riverTextureSize = -1, riverFlow = -1;
         GLint trainBase = -1, trainRot = -1, trainShift = -1, trainK = -1, trainPhase = -1, waves = -1;
@@ -195,6 +195,7 @@ namespace {
             p.surfRock = glGetUniformLocation(program, "uSurfRock");
             p.swashEdge = glGetUniformLocation(program, "uSwashEdge");
             p.surfLace = glGetUniformLocation(program, "uSurfLace");
+            p.pondCalm = glGetUniformLocation(program, "uPondCalm");
             p.surfCycle = glGetUniformLocation(program, "uSurfCycle");
             p.wake = glGetUniformLocation(program, "uWake");
             p.wakePts = glGetUniformLocation(program, "uWakePts");
@@ -933,6 +934,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glUniform4f(prog->surf, surf.surf, surf.spray, surf.ripple, surf.color);
     glUniform3fv(prog->seaColor, NUM_SEA_COLORS, getSeaColors(landscape)[0].data());
     glUniform1f(prog->surfLace, surfStage >= SURF_LACE_STAGE ? 1.f : 0.f);
+    // (the winter: cold ponds and small lakes stay calm, also at rock)
+    glUniform1f(prog->pondCalm, landscape == Landscape::Winter ? 1.f : 0.f);
     glUniform1f(prog->surfCycle, getFlowCycle(flowTime));
     const SwashStage& swash = SWASH_STAGES[surf.surf > 0.f ? getSwash() : 0];
     glUniform3f(prog->swashLook, swash.cover, swash.blue, swash.keep);

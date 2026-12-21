@@ -218,6 +218,8 @@ void main()
     // (rocks break the waves even in a sheltered bay: the strength of the surf there at least ROCK_OPEN)
     // (water_river: no surf where the water flows, the more the stronger)
     float surfOpen = vSurf.y;
+    // (how open the water is for its waves: 1, in the winter less in ponds and small lakes, see water/surf.glsl)
+    float openWater = 1.0;
     float riverCalm = 0.0;
 #define WATER_AT WATER_AT_OPEN
 #include "water/surf.glsl"

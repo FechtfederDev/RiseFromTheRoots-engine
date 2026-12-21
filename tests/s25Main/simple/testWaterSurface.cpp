@@ -1532,7 +1532,7 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uSwell", "uSwellCapShift", "uSwellDrift", "uSwellK", "uSwellPhase", "uTrainBase", "uTrainK", "uTrainPhase",
    "uTrainRot", "uTrainShift", "uWaves"},
   {"uSea", "uSeaBase", "uSeaRot", "uSeaShift"},
-  {"uSurfCycle", "uSurfLace", "uSurfRock", "uSwashEdge", "uSwashLook"},
+  {"uPondCalm", "uSurfCycle", "uSurfLace", "uSurfRock", "uSwashEdge", "uSwashLook"},
   {"uCoastSwamp", "uSwamp", "uSwampDeep"},
   {"uMud", "uMudLife", "uMudNoise", "uMudNoiseOn", "uMudShore", "uMudSize", "uToxic"},
   {"uRiverTexture", "uRiverTextureSize"},

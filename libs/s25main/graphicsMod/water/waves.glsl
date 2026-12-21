@@ -94,7 +94,7 @@ vec2 swellCapFoam(float dens, vec2 cp, vec2 dir, float footprint)
         float from = 0.246 - 0.364 * uWaves;
         float wavePx = 6.2831853 / length(uTrainK);
         float train = smoothstep(from, from + 0.22, m) * smoothstep(0.08, 0.3, vShore)
-                      * (1.0 - smoothstep(0.15, 0.45, footprint / wavePx)) * (1.0 - coast) * (1.0 - swamp);
+                      * (1.0 - smoothstep(0.15, 0.45, footprint / wavePx)) * (1.0 - coast) * (1.0 - swamp) * openWater;
         float theta = dot(uTrainK, vGround) - uTrainPhase + 1.4 * still;
         float s = 0.5 + 0.5 * sin(theta);
         // Height (1.2 + 1.8 uWaves) * s^3: sharp crests, flat troughs
@@ -113,7 +113,7 @@ vec2 swellCapFoam(float dens, vec2 cp, vec2 dir, float footprint)
     {
         float gA = worldNoise(vGround * uTrainBase[0] / uPeriod + uTrainShift[0], uTrainBase[0], uTrainRot[0]).x;
         float gB = worldNoise(vGround * uTrainBase[1] / uPeriod + uTrainShift[1], uTrainBase[1], uTrainRot[1]).x;
-        float openSea = smoothstep(0.08, 0.4, vShore) * (1.0 - coast) * (1.0 - swamp);
+        float openSea = smoothstep(0.08, 0.4, vShore) * (1.0 - coast) * (1.0 - swamp) * openWater;
         // (calmer zoomed out: zoom 0.5 has a footprint of 2 ground pixels)
         float amp = uSwell.x * openSea * mix(1.0, SWELL_FAR, smoothstep(1.0, 2.0, footprint));
         float pile = 0.0;

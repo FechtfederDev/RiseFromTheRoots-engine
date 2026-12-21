@@ -16,6 +16,8 @@ uniform vec4 uSurfRock;
 uniform float uSwashEdge;
 // Lace of the foam (water_surf waterSurface::SURF_LACE_STAGE, prototype): 1 threads around holes, 0 = as before
 uniform float uSurfLace;
+// 1: small enclosed waters stay calm (the winter): no surf even at rock, no swell, wave trains or glints in a pond
+uniform float uPondCalm;
 // Whole cycles of the flow phase, modulo SURF_LACE_WAVES (waterSurface::getFlowCycle): the index of a wave counts on
 // when uFlowPhase wraps, so each wave keeps its stretch of the shore
 uniform float uSurfCycle;
@@ -96,13 +98,19 @@ const float SURF_LACE_WAVES = 16.0;
     // (water_surf 4: small enclosed waters, ponds and lakes, get no surf)
     if(uSurfLace > 0.0)
         surfOpen = smoothstep(SURF_LACE_OPEN_FROM, 1.0, surfOpen);
+    // (cold still water: a pond or small lake stays calm, also at rock, its waves fade in with the openness)
+    if(uPondCalm > 0.0)
+    {
+        openWater = smoothstep(SURF_LACE_OPEN_FROM, 1.0, vSurf.y);
+        surfOpen = min(surfOpen, openWater);
+    }
 #endif
 #if WATER_AT == WATER_AT_FIELD
     float rockOpen = surfOpen;
     if(uSurfRock.x > 0.0 && uSurf.x > 0.0)
     {
         rock = surfRock(vSurf.zw);
-        rockOpen = mix(surfOpen, max(surfOpen, ROCK_OPEN), min(2.0 * rock, 1.0));
+        rockOpen = mix(surfOpen, max(surfOpen, ROCK_OPEN * openWater), min(2.0 * rock, 1.0));
         if(uRiver.x > 0.0)
             rockOpen *= 1.0 - riverCalm;
         if(rock > 0.004)
@@ -359,16 +367,17 @@ const float SURF_LACE_WAVES = 16.0;
 #endif
 #if WATER_AT == WATER_AT_LIGHT
     // Open water (water_surf): fine ripples catch the light of the sky stronger, small glints of the sun on them
-    if(uSurf.z > 0.0)
+    float rippleOpen = uSurf.z * openWater;
+    if(rippleOpen > 0.0)
     {
-        vec3 ripple = normalize(vec3(-grad * (1.0 + 0.7 * uSurf.z), 1.0));
+        vec3 ripple = normalize(vec3(-grad * (1.0 + 0.7 * rippleOpen), 1.0));
         float fresnel2 = 0.04 + 0.96 * pow(1.0 - max(dot(ripple, view), 0.0), 5.0);
         float sheen = (min(fresnel2 * 2.0, 0.7) - min(fresnel * 2.0, 0.6)) * (1.0 - 0.5 * coast);
-        color = mix(color, sky, clamp(sheen * uSurf.z * (1.0 - swamp), -0.15, 0.25));
-        color *= 1.0 + 0.15 * uSurf.z * (dot(ripple, light) - dot(normal, light)) * (1.0 - swamp);
+        color = mix(color, sky, clamp(sheen * rippleOpen * (1.0 - swamp), -0.15, 0.25));
+        color *= 1.0 + 0.15 * rippleOpen * (dot(ripple, light) - dot(normal, light)) * (1.0 - swamp);
         // (soft glints: a narrow lobe would light single pixels that blink from frame to frame)
         float sparkle = pow(max(dot(ripple, normalize(light + view)), 0.0), 90.0) * swellGlint;
-        color += vec3(1.0, 0.97, 0.9) * sparkle * 0.25 * uSurf.z * (1.0 - swamp) * (1.0 - coast);
+        color += vec3(1.0, 0.97, 0.9) * sparkle * 0.25 * rippleOpen * (1.0 - swamp) * (1.0 - coast);
     }
 #endif
 #if WATER_AT == WATER_AT_FOAM
