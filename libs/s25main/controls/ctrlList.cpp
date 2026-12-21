@@ -48,7 +48,7 @@ bool ctrlList::msgMouseMove(const MouseCoords& mc)
     tooltip_.hideTooltip();
 
     // Für die Scrollbar weiterleiten
-    return scrollbar->msgMouseMove(mc);
+    return scrollbar->isVisible() && scrollbar->msgMouseMove(mc);
 }
 
 bool ctrlList::msgLeftDown(const MouseCoords& mc)
@@ -64,7 +64,7 @@ bool ctrlList::msgLeftDown(const MouseCoords& mc)
     }
 
     // Für die Scrollbar weiterleiten
-    return scrollbar->msgLeftDown(mc);
+    return scrollbar->isVisible() && scrollbar->msgLeftDown(mc);
 }
 
 bool ctrlList::msgRightDown(const MouseCoords& mc)
@@ -80,7 +80,7 @@ bool ctrlList::msgRightDown(const MouseCoords& mc)
     }
 
     // Für die Scrollbar weiterleiten
-    return scrollbar->msgRightDown(mc);
+    return scrollbar->isVisible() && scrollbar->msgRightDown(mc);
 }
 
 bool ctrlList::msgLeftUp(const MouseCoords& mc)
@@ -98,7 +98,7 @@ bool ctrlList::msgLeftUp(const MouseCoords& mc)
     }
 
     // Für die Scrollbar weiterleiten
-    return scrollbar->msgLeftUp(mc);
+    return scrollbar->isVisible() && scrollbar->msgLeftUp(mc);
 }
 
 bool ctrlList::msgWheelUp(const MouseCoords& mc)

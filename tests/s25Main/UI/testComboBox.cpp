@@ -4,7 +4,10 @@
 
 #include "Loader.h"
 #include "controls/ctrlComboBox.h"
+#include "controls/ctrlList.h"
+#include "controls/ctrlScrollBar.h"
 #include "driver/MouseCoords.h"
+#include "ogl/glFont.h"
 #include "uiHelper/uiHelpers.hpp"
 #include <rttr/test/random.hpp>
 #include <turtle/mock.hpp>
@@ -177,6 +180,28 @@ BOOST_AUTO_TEST_CASE(ListRemove)
     REQUIRE(list->getNumLines() == 0);
     REQUIRE(!list->getSelection());
     REQUIRE(list->getSelItemText() == "");
+}
+
+BOOST_AUTO_TEST_CASE(ListWithoutScrollBarIgnoresClicksBesideItsLines)
+{
+    TestWindow wnd;
+    ctrlList list(&wnd, 1, DrawPoint(0, 0), Extent(200, 4), TextureColor::Green1, NormalFont);
+    for(const char* line : {"a", "b", "c"})
+        list.addItem(line);
+    // All lines fit: no scroll bar, the list is lower than its two buttons
+    const Extent size(200, 3 * NormalFont->getHeight() + 4);
+    list.resize(size);
+    const auto* scrollBar = list.getCtrl<ctrlScrollBar>(0);
+    REQUIRE(!scrollBar->isVisible());
+    // Clicks where the scroll bar would be keep the first line on top
+    for(unsigned y = 0; y < size.y; ++y)
+    {
+        const MouseCoords mc(static_cast<int>(size.x) - 2, static_cast<int>(y));
+        list.msgLeftDown(mc);
+        list.msgLeftUp(mc);
+        TEST(scrollBar->getScrollPos() == 0u);
+    }
+    TEST(!list.getSelection());
 }
 
 BOOST_AUTO_TEST_SUITE_END()
