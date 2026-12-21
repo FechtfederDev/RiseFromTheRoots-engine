@@ -10,20 +10,22 @@
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "helpers/EnumRange.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noFlag.h"
+#include "gameTypes/BuildingCount.h"
 #include "gameTypes/GO_Type.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <queue>
-#include <set>
-#include <unordered_set>
+#include <unordered_map>
 #include <vector>
 
 namespace graphicsMod::farView::blueprint {
@@ -33,6 +35,12 @@ namespace {
     constexpr unsigned SEARCH_PERIOD_GF = 20;
     /// Most flags of buildings the ways are searched between (the pairs grow with the square)
     constexpr size_t MAX_TERMINALS = 64;
+    /// At most this many buildings of a chain of the goods and roads view are joined, the nearest links first (its ways
+    /// are searched from each of them once a second)
+    constexpr size_t MAX_CHAIN_MEMBERS = 128;
+    /// Share of the gold shimmer round the highlighted buildings in the goods and roads view, where the light of their
+    /// roles tells them apart
+    constexpr float GOODS_SHIMMER_SHARE = 0.2f;
     /// The directions of a road from a node: East, SouthEast and SouthWest are those of RoadDir
     constexpr unsigned NUM_ROAD_DIRS = 3;
     /// The first of these directions as a Direction (the three before it are the opposite ones)
@@ -43,8 +51,16 @@ namespace {
         const GameWorldBase* world = nullptr;
         unsigned period = 0, player = 0;
         Group group = Group::Wood;
+        /// The goods and roads view: the chain of the good with links of suppliers instead of the group
+        bool isGoods = false;
+        GoodType good = GoodType::Nothing;
+        unsigned links = 0;
         bool isValid = false;
-        std::unordered_set<unsigned> edges;
+        /// The edges of the gold roads with their share of the gold
+        std::unordered_map<unsigned, float> edges;
+        std::vector<GoldSegment> segments;
+        /// The places of the types of buildings in the chain of the goods and roads view
+        goods::PlaceTable chainPlaces;
     };
 
     Cache& cache()
@@ -59,8 +75,10 @@ namespace {
     }
 
     /// Adds the edges of a segment of a road: each as the road from a node in one of the three RoadDirs
-    void addEdges(const GameWorldBase& world, const RoadSegment& segment, std::unordered_set<unsigned>& edges)
+    void addEdges(const GameWorldBase& world, const RoadSegment& segment, const float share,
+                  std::unordered_map<unsigned, float>& edges)
     {
+        const auto add = [&edges, share](const unsigned key) { edges[key] = std::max(edges[key], share); };
         MapPoint pt = segment.getF1()->getPos();
         for(unsigned i = 0; i < segment.getLength(); i++)
         {
@@ -68,9 +86,9 @@ namespace {
             const auto value = static_cast<unsigned>(dir);
             const MapPoint next = world.getNeighbour(pt, dir);
             if(value >= FIRST_ROAD_DIRECTION)
-                edges.insert(getEdgeKey(world.getWidth(), pt, static_cast<RoadDir>(value - FIRST_ROAD_DIRECTION)));
+                add(getEdgeKey(world.getWidth(), pt, static_cast<RoadDir>(value - FIRST_ROAD_DIRECTION)));
             else
-                edges.insert(getEdgeKey(world.getWidth(), next, static_cast<RoadDir>(value)));
+                add(getEdgeKey(world.getWidth(), next, static_cast<RoadDir>(value)));
             pt = next;
         }
     }
@@ -146,24 +164,63 @@ namespace {
     void search(Cache& c, const GameWorldViewer& viewer)
     {
         c.edges.clear();
+        c.segments.clear();
         const GameWorldBase& world = viewer.getWorld();
         if(c.player >= world.getNumPlayers())
             return;
-        const std::vector<const noFlag*> terminals = getTerminals(world.getPlayer(c.player), c.group);
-        std::set<const RoadSegment*> segments;
-        for(size_t i = 0; i + 1 < terminals.size(); i++)
+        // The segments of the gold roads with their share of the gold, the largest of the ways over them
+        std::map<const RoadSegment*, float> segments;
+        // (the way back from the flag to the source of the ways, if the roads join them)
+        const auto addWay = [&segments](const std::map<const noFlag*, Way>& ways, const noFlag* to, const float share) {
+            for(auto it = ways.find(to); it != ways.end() && it->second.segment; it = ways.find(it->second.previous))
+                segments[it->second.segment] = std::max(segments[it->second.segment], share);
+        };
+        if(c.isGoods)
         {
-            const auto ways = getWays(*terminals[i]);
-            for(size_t j = i + 1; j < terminals.size(); j++)
+            // The goods and roads view: the ways of the links of the chain only, not between all of its buildings
+            const GamePlayer& player = world.getPlayer(c.player);
+            const BuildingCount count = player.getBuildingRegister().getBuildingNums();
+            c.chainPlaces = goods::getChainPlaces(
+              c.good, c.links, [&count](const BuildingType type) { return count.buildings[type] > 0; });
+            const std::vector<goods::ChainMember> members =
+              goods::getChainMembers(player, c.good, c.chainPlaces, MAX_CHAIN_MEMBERS);
+            std::vector<goods::ChainPlace> places;
+            for(const goods::ChainMember& member : members)
+                places.push_back(member.place);
+            std::map<size_t, std::map<const noFlag*, Way>> ways;
+            const auto waysFrom = [&](const size_t i) -> const std::map<const noFlag*, Way>& {
+                auto it = ways.find(i);
+                if(it == ways.end())
+                    it = ways.emplace(i, getWays(*members[i].building->getFlag())).first;
+                return it->second;
+            };
+            const auto distance = [&](const size_t from, const size_t to) -> std::optional<unsigned> {
+                const noFlag* flag = members[to].building->getFlag();
+                const auto& found = waysFrom(from);
+                const auto it = found.find(flag);
+                return it != found.end() ? std::optional<unsigned>(it->second.length) : std::nullopt;
+            };
+            for(const auto& [from, to] : goods::getLinks(c.good, places, distance))
             {
-                // (the way back from the other flag to this one, if the roads join them)
-                for(auto it = ways.find(terminals[j]); it != ways.end() && it->second.segment;
-                    it = ways.find(it->second.previous))
-                    segments.insert(it->second.segment);
+                const float share =
+                  std::min(goods::getLinkShare(places[from].stage), goods::getLinkShare(places[to].stage));
+                addWay(waysFrom(from), members[to].building->getFlag(), share);
+            }
+        } else
+        {
+            const std::vector<const noFlag*> terminals = getTerminals(world.getPlayer(c.player), c.group);
+            for(size_t i = 0; i + 1 < terminals.size(); i++)
+            {
+                const auto ways = getWays(*terminals[i]);
+                for(size_t j = i + 1; j < terminals.size(); j++)
+                    addWay(ways, terminals[j], 1.f);
             }
         }
-        for(const RoadSegment* segment : segments)
-            addEdges(world, *segment, c.edges);
+        for(const auto& [segment, share] : segments)
+        {
+            addEdges(world, *segment, share, c.edges);
+            c.segments.push_back(GoldSegment{segment->getF1()->getPos(), segment->getF2()->getPos(), share});
+        }
     }
 } // namespace
 
@@ -243,17 +300,24 @@ Params getParams()
 
 GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 {
-    if(!showsBlueprint())
+    if(!showsPlanLook())
         return;
     Cache& c = cache();
     const GameWorldBase& world = viewer.getWorld();
     const unsigned period = world.getEvMgr().getCurrentGF() / SEARCH_PERIOD_GF;
     const Group group = getGroup();
-    if(!c.isValid || c.world != &world || c.period != period || c.group != group || c.player != viewer.getPlayerId())
+    const bool isGoods = showsGoodsPlan();
+    const GoodType good = goods::getGood();
+    const unsigned links = goods::getParams().links;
+    if(!c.isValid || c.world != &world || c.period != period || c.group != group || c.isGoods != isGoods
+       || (isGoods && (c.good != good || c.links != links)) || c.player != viewer.getPlayerId())
     {
         c.world = &world;
         c.period = period;
         c.group = group;
+        c.isGoods = isGoods;
+        c.good = good;
+        c.links = links;
         c.player = viewer.getPlayerId();
         c.isValid = true;
         search(c, viewer);
@@ -264,7 +328,19 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 
 float GoldRoads::getShare(const MapPoint pt, const RoadDir dir) const
 {
-    return cache().edges.count(getEdgeKey(width_, pt, dir)) ? 1.f : 0.f;
+    const auto& edges = cache().edges;
+    const auto it = edges.find(getEdgeKey(width_, pt, dir));
+    return it != edges.end() ? it->second : 0.f;
+}
+
+const goods::ChainPlace& getChainPlace(const BuildingType type)
+{
+    return cache().chainPlaces[type];
+}
+
+const std::vector<GoldSegment>& getGoldSegments()
+{
+    return cache().segments;
 }
 
 void upload(const unsigned program)
@@ -272,6 +348,8 @@ void upload(const unsigned program)
     const Params p = getParams();
     glUniform4f(glGetUniformLocation(program, "bpLook"), p.opacity, p.outline, p.outlineWidthPx, p.glow);
     glUniform1f(glGetUniformLocation(program, "bpTime"), static_cast<float>(std::fmod(overlay::getSeconds(), 1000.0)));
+    // (the goods and roads view tells the roles apart by the colour of their light, the gold shimmer would cover it)
+    glUniform1f(glGetUniformLocation(program, "bpShimmer"), showsGoodsPlan() ? GOODS_SHIMMER_SHARE : 1.f);
 }
 
 } // namespace graphicsMod::farView::blueprint

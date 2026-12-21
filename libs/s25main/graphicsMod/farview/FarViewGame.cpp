@@ -6,11 +6,13 @@
 #include "GamePlayer.h"
 #include "TerrainRenderer.h"
 #include "buildings/noBaseBuilding.h"
+#include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
@@ -19,6 +21,7 @@
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
+#include "nodeObjs/noFlag.h"
 #include "gameTypes/GO_Type.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
@@ -38,8 +41,49 @@ namespace {
         return facts;
     }
 
+    bool isBuilding(const GO_Type got)
+    {
+        switch(got)
+        {
+            case GO_Type::NobMilitary:
+            case GO_Type::NobUsual:
+            case GO_Type::NobHq:
+            case GO_Type::NobStorehouse:
+            case GO_Type::NobHarborbuilding: return true;
+            default: return false;
+        }
+    }
+
+    /// The role of a building in the chain of the good of the goods and roads view (a store by what it holds), and
+    /// the pieces it holds
+    BuildingFacts getChainFacts(const noBaseBuilding& building)
+    {
+        BuildingFacts facts;
+        facts.kind = BuildingFacts::Kind::Chain;
+        const GoodType good = goods::getGood();
+        switch(building.getGOT())
+        {
+            case GO_Type::NobHq:
+            case GO_Type::NobStorehouse:
+            case GO_Type::NobHarborbuilding:
+                facts.stored = static_cast<const nobBaseWarehouse&>(building).getInventory()[good];
+                facts.role = facts.stored > 0 ? ChainRole::Store : ChainRole::None;
+                break;
+            default:
+            {
+                const goods::ChainPlace& place = blueprint::getChainPlace(building.getBuildingType());
+                facts.role = place.role;
+                facts.stage = place.stage;
+                break;
+            }
+        }
+        return facts;
+    }
+
     /// Nodes of a reach of the land the aura and the lines of the military look draw (the fortress reaches 11)
     constexpr float AURA_REACH_NODES = 12.f;
+    /// Nodes the light of a role of the goods and roads view reaches (with a little to spare)
+    constexpr float GOODS_GLOW_REACH_NODES = 2.f;
 
     /// How far in pixels the glow of the view shown reaches from a building, 0 if the view has none
     float getGlowReachPx()
@@ -52,21 +96,66 @@ namespace {
                           AURA_REACH_NODES)
                        * NODE_WIDTH;
             case View::Economy: return static_cast<float>(reg::value(reg::Key::far_view_spot_radius)) * NODE_WIDTH;
+            case View::Transport: return showsGoodsPlan() ? GOODS_GLOW_REACH_NODES * NODE_WIDTH : 0.f;
             default: return 0.f;
         }
+    }
+} // namespace
+
+namespace {
+    /// The goods and roads view as a plan: the own flags for the threads, the own buildings of the chain for the light
+    /// of their roles
+    void observeChain(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
+                      const DrawPoint& pos)
+    {
+        const unsigned viewerId = context.world.viewer->getPlayerId();
+        if(object.getGOT() == GO_Type::Flag)
+        {
+            const auto& flag = static_cast<const noFlag&>(object);
+            if(isOwnLand(viewerId, flag.getPlayer() + 1u))
+                goods::addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+            return;
+        }
+        if(!isBuilding(object.getGOT()))
+            return;
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        // Only what the viewer owns: the chains of others are no business of the viewer
+        if(!isOwnLand(viewerId, building.getPlayer() + 1u))
+            return;
+        const Renderer* renderer = getRenderer(View::Transport);
+        if(!renderer)
+            return;
+        BuildingFacts facts = getChainFacts(building);
+        if(facts.role == ChainRole::None)
+            return;
+        facts.x = static_cast<float>(pos.x);
+        facts.y = static_cast<float>(pos.y);
+        facts.color = world.getPlayer(building.getPlayer()).color;
+        for(const Spot& spot : renderer->getSpots(facts))
+            overlay::add(spot);
     }
 } // namespace
 
 HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object)
 {
     // (called for every object drawn: the cheap tests first)
-    if(!showsBlueprint() || !context.world.viewer || !mapLook::isGlowing(context))
+    if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
-    if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
-        return;
-    const auto& building = static_cast<const noBaseBuilding&>(object);
-    isHighlighted_ = blueprint::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
-                                              blueprint::getGroup(), building.getBuildingType());
+    if(showsGoodsPlan())
+    {
+        if(!isBuilding(object.getGOT()))
+            return;
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        isHighlighted_ = isOwnLand(context.world.viewer->getPlayerId(), building.getPlayer() + 1u)
+                         && getChainFacts(building).role != ChainRole::None;
+    } else
+    {
+        if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+            return;
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        isHighlighted_ = blueprint::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
+                                                  blueprint::getGroup(), building.getBuildingType());
+    }
     if(isHighlighted_)
         mapLook::setHighlight(true);
 }
@@ -81,6 +170,11 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
                    const DrawPoint& pos)
 {
     // (called for every object drawn: the cheap tests first)
+    if(showsGoodsPlan() && context.world.viewer)
+    {
+        observeChain(context, world, object, pos);
+        return;
+    }
     if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
         return;
     const Renderer* renderer = getRenderer(current());
@@ -143,7 +237,7 @@ void observeSurroundings(const frame::FrameContext& context, const GameWorldBase
             Position nodeOffset;
             const MapPoint pt = terrainRenderer.convertCoords(Position(x, y), &nodeOffset);
             const noBase* object = world.getNO(pt);
-            if(object->getGOT() != GO_Type::NobMilitary && object->getGOT() != GO_Type::NobUsual)
+            if(!isBuilding(object->getGOT()))
                 continue;
             observeObject(context, world, *object, world.getNodePos(pt) - offset + nodeOffset);
         }

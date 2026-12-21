@@ -2410,3 +2410,55 @@ msgstr "Wind in den Wäldern: mittlerer Abstand zweier Böenfronten in Sekunden 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Gust gap"
 msgstr "Böenabstand"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads as a plan"
+msgstr "Waren und Wege als Plan"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view on the slate blue plan: the chain of a chosen good in the own land, the roads between its buildings in gold with threads (0 the light of the roads only)"
+msgstr "Ansicht Waren und Wege auf dem schieferblauen Plan: die Kette einer gewählten Ware im eigenen Land, die Wege zwischen ihren Gebäuden in Gold mit Fäden (0 nur das Licht der Wege)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Chosen good"
+msgstr "Gewählte Ware"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: the good whose chain is shown, in the order of the chooser under the name of the view (key W, Shift+W back)"
+msgstr "Ansicht Waren und Wege: die Ware, deren Kette gezeigt wird, in der Reihenfolge der Auswahl unter dem Namen der Ansicht (Taste W, Umschalt+W zurück)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Links of the chain"
+msgstr "Glieder der Kette"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: how many links of suppliers before the producers are shown (0 only producers, consumers and stores)"
+msgstr "Ansicht Waren und Wege: wie viele Glieder von Zulieferern vor den Erzeugern gezeigt werden (0 nur Erzeuger, Verbraucher und Lager)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Threads"
+msgstr "Fäden"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: opacity of the threads between the flags of the chain in percent"
+msgstr "Ansicht Waren und Wege: Deckkraft der Fäden zwischen den Fahnen der Kette in Prozent"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Tint of the roles"
+msgstr "Licht der Rollen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: strength of the light on the ground that tells suppliers, producers, consumers and stores apart in percent"
+msgstr "Ansicht Waren und Wege: Stärke des Lichts am Boden, das Zulieferer, Erzeuger, Verbraucher und Lager unterscheidet, in Prozent"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view goods and roads"
+msgstr "Weitsicht Waren und Wege"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Good (key W)"
+msgstr "Ware (Taste W)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Links of suppliers"
+msgstr "Glieder der Zulieferer"

@@ -17,24 +17,30 @@ namespace graphicsMod::farView::switcher {
 
 /// The key that switches on to the next view (with Shift: back to the one before)
 constexpr char32_t KEY = 'a';
+/// The key that chooses the next good of the goods and roads view as a plan (with Shift: the one before)
+constexpr char32_t GOODS_KEY = 'w';
 
 /// Where the parts stand on the screen, in pixels of the interface
 struct Layout
 {
     Rect previous, label, next;
+    /// The chooser of the good under it (goods and roads view as a plan)
+    Rect goodsPrevious, goodsLabel, goodsNext;
 };
 
 enum class Hit
 {
     None,
     Previous,
-    Next
+    Next,
+    GoodsPrevious,
+    GoodsNext
 };
 
 /// The parts for a screen of this width, centred at the top
 Layout getLayout(unsigned screenWidth);
-/// What a click at pos hits
-Hit getHit(const Layout& layout, const Position& pos);
+/// What a click at pos hits (the chooser of the good only if isGoodsShown)
+Hit getHit(const Layout& layout, const Position& pos, bool isGoodsShown);
 
 /// Name of the view shown now in the language of the game
 std::string getLabel();

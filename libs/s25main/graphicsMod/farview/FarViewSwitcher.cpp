@@ -6,6 +6,7 @@
 #include "CollisionDetection.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
@@ -27,6 +28,10 @@ namespace {
     constexpr float TEXT_SIZE = 24.f;
     /// Free space between the longest name and each arrow
     constexpr float TEXT_PAD = 10.f;
+    /// The chooser of the good: its text size, its arrows and how far its middle stands under that of the view
+    constexpr float GOODS_TEXT_SIZE = 18.f;
+    constexpr int GOODS_ARROW_SIZE = 26;
+    constexpr int GOODS_BELOW = 30;
 
     /// Name of a view for the player (translated)
     std::string getViewName(const View view)
@@ -49,13 +54,17 @@ namespace {
     }
 
     /// Width of a caption in units, estimated where the theme font is not there
-    float getCaptionWidth(const View view)
+    float getTitleWidth(const std::string& caption, const float textSize)
     {
-        const std::string caption = getCaption(view);
-        if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Title, TEXT_SIZE, caption))
+        if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Title, textSize, caption))
             return *width;
-        return static_cast<float>(uiFont::decode(caption).size()) * TEXT_SIZE * 0.75f;
+        return static_cast<float>(uiFont::decode(caption).size()) * textSize * 0.75f;
     }
+
+    float getCaptionWidth(const View view) { return getTitleWidth(getCaption(view), TEXT_SIZE); }
+
+    /// The name of the chosen good in capitals
+    std::string getGoodsCaption() { return uiFont::encode(uiFont::toUpper(uiFont::decode(goods::getGoodName()))); }
 
     /// The longest caption of all views, so the arrows do not move when the view changes
     float getWidestCaption()
@@ -83,11 +92,11 @@ namespace {
     }
 
     /// The caption centred in the rectangle, on a soft dark halo and a hard shadow, no box
-    void drawCaption(const Rect& rect, const std::string& caption)
+    void drawCaption(const Rect& rect, const std::string& caption, const float textSize, const float width)
     {
         const uiPainter::RectF r = toRect(rect);
         const float cx = (r.left + r.right) / 2.f, cy = (r.top + r.bottom) / 2.f;
-        const float half = getCaptionWidth(current()) / 2.f;
+        const float half = width / 2.f;
         for(float x = cx - half + 6.f; x < cx + half - 4.f; x += 14.f)
             uiPainter::glow(PointF(x, cy), 24.f, tok::withAlpha(tok::INK, 0.5f));
         const DrawPoint centre(static_cast<int>(std::lround(cx)), static_cast<int>(std::lround(cy)));
@@ -97,8 +106,8 @@ namespace {
             // A ring of dark copies round the letters keeps them readable on light ground
             const unsigned ink = tok::toArgb(tok::withAlpha(tok::INK, 0.55f));
             for(const DrawPoint& offset : {DrawPoint(-1, 0), DrawPoint(1, 0), DrawPoint(0, -1), DrawPoint(0, 2)})
-                uiTheme::drawLabel(uiFont::Face::Title, TEXT_SIZE, centre + offset, caption, style, ink);
-            uiTheme::drawLabel(uiFont::Face::Title, TEXT_SIZE, centre, caption, style, tok::toArgb(tok::TEXT));
+                uiTheme::drawLabel(uiFont::Face::Title, textSize, centre + offset, caption, style, ink);
+            uiTheme::drawLabel(uiFont::Face::Title, textSize, centre, caption, style, tok::toArgb(tok::TEXT));
         } else
             NormalFont->draw(centre, caption, style, tok::toArgb(tok::TEXT));
     }
@@ -110,17 +119,27 @@ Layout getLayout(const unsigned screenWidth)
     const int left = (static_cast<int>(screenWidth) - (2 * ARROW_SIZE + labelWidth)) / 2;
     const int top = static_cast<int>(zoomLens::BAND_Y) - ARROW_SIZE / 2;
     const Extent arrow(ARROW_SIZE, ARROW_SIZE);
+    const Extent goodsArrow(GOODS_ARROW_SIZE, GOODS_ARROW_SIZE);
+    const int goodsTop = top + (ARROW_SIZE - GOODS_ARROW_SIZE) / 2 + GOODS_BELOW;
+    const int goodsLeft = left + ARROW_SIZE - GOODS_ARROW_SIZE;
     return Layout{Rect(Position(left, top), arrow),
                   Rect(Position(left + ARROW_SIZE, top), Extent(labelWidth, ARROW_SIZE)),
-                  Rect(Position(left + ARROW_SIZE + labelWidth, top), arrow)};
+                  Rect(Position(left + ARROW_SIZE + labelWidth, top), arrow),
+                  Rect(Position(goodsLeft, goodsTop), goodsArrow),
+                  Rect(Position(left + ARROW_SIZE, goodsTop), Extent(labelWidth, GOODS_ARROW_SIZE)),
+                  Rect(Position(left + ARROW_SIZE + labelWidth, goodsTop), goodsArrow)};
 }
 
-Hit getHit(const Layout& layout, const Position& pos)
+Hit getHit(const Layout& layout, const Position& pos, const bool isGoodsShown)
 {
     if(isPointInRect(pos, layout.previous))
         return Hit::Previous;
     if(isPointInRect(pos, layout.next))
         return Hit::Next;
+    if(isGoodsShown && isPointInRect(pos, layout.goodsPrevious))
+        return Hit::GoodsPrevious;
+    if(isGoodsShown && isPointInRect(pos, layout.goodsNext))
+        return Hit::GoodsNext;
     return Hit::None;
 }
 
@@ -140,19 +159,28 @@ void draw()
     if(!isShown())
         return;
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize().x);
-    drawCaption(layout.label, getCaption(current()));
+    drawCaption(layout.label, getCaption(current()), TEXT_SIZE, getCaptionWidth(current()));
     drawArrow(layout.previous, -1);
     drawArrow(layout.next, 1);
+    if(showsGoodsPlan())
+    {
+        const std::string caption = getGoodsCaption();
+        drawCaption(layout.goodsLabel, caption, GOODS_TEXT_SIZE, getTitleWidth(caption, GOODS_TEXT_SIZE));
+        drawArrow(layout.goodsPrevious, -1);
+        drawArrow(layout.goodsNext, 1);
+    }
 }
 
 bool onClick(const Position& pos)
 {
     if(!isShown())
         return false;
-    switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
+    switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos, showsGoodsPlan()))
     {
         case Hit::Previous: previous(); return true;
         case Hit::Next: next(); return true;
+        case Hit::GoodsPrevious: goods::choose(-1); return true;
+        case Hit::GoodsNext: goods::choose(1); return true;
         case Hit::None: break;
     }
     return false;
@@ -162,6 +190,11 @@ bool onKeyDown(const KeyEvent& ke)
 {
     if(!isShown() || ke.kt != KeyType::Char || ke.ctrl || ke.alt)
         return false;
+    if(showsGoodsPlan() && (ke.c == GOODS_KEY || ke.c == U'W'))
+    {
+        goods::choose(ke.shift || ke.c == U'W' ? -1 : 1);
+        return true;
+    }
     if(ke.c != KEY && ke.c != U'A')
         return false;
     // (Shift gives the capital letter)

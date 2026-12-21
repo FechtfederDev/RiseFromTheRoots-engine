@@ -1,0 +1,129 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "graphicsMod/farview/FarViewRenderer.h"
+#include "helpers/EnumArray.h"
+#include "gameTypes/BuildingType.h"
+#include "gameTypes/GoodTypes.h"
+#include "gameTypes/MapCoordinates.h"
+#include <array>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+class GamePlayer;
+class GameWorldBase;
+class noBaseBuilding;
+namespace graphicsMod::frame {
+struct FrameContext;
+}
+
+/// The goods and roads view as a plan (register far_view_goods_plan): the slate blue map of the blueprint view, the
+/// own buildings of the chain of a chosen good highlighted and told apart by their role, the roads between them in gold
+/// with threads between their flags. Display only: reads the buildings, stores and roads of the viewer.
+namespace graphicsMod::farView::goods {
+
+/// The goods the view chooses from (register far_view_goods) in the order of the chooser: along the chains of the
+/// economy, building materials, food, drink, metal and the soldiers
+constexpr std::array<GoodType, 16> CHOICES = {GoodType::Wood,  GoodType::Boards, GoodType::Stones, GoodType::Grain,
+                                              GoodType::Flour, GoodType::Bread,  GoodType::Fish,   GoodType::Meat,
+                                              GoodType::Water, GoodType::Beer,   GoodType::Coal,   GoodType::IronOre,
+                                              GoodType::Iron,  GoodType::Gold,   GoodType::Coins,  GoodType::Sword};
+
+/// The good chosen in the register, the first one for a value out of range
+GoodType getGood();
+/// Name of the chosen good in the language of the game
+std::string getGoodName();
+/// Chooses the good step places after (before for a negative step) the chosen one, round
+void choose(int step);
+
+/// The role of a type of building in the chain of good. A producer makes the good, a supplier makes what a producer
+/// (or a supplier nearer to it) needs, at most maxLinks links before the producers, a consumer needs the good. The
+/// provisions of the miners are no material of what a mine yields: the chain does not follow them. Stores have no
+/// type of their own here (None).
+ChainRole getRole(GoodType good, BuildingType type, unsigned maxLinks);
+
+/// The place of a type of building in the chain of good: its role and its stage along the flow of the good, the
+/// suppliers by their links before the producers (-1, -2, ...), the producers 0, the consumers and the stores 1
+struct ChainPlace
+{
+    ChainRole role = ChainRole::None;
+    BuildingType type = BuildingType::Headquarters;
+    int stage = 0;
+};
+/// The place of a type of building that is no store (role None if it is not in the chain)
+ChainPlace getPlace(GoodType good, BuildingType type, unsigned maxLinks);
+/// The place of a store holding the good
+ChainPlace getStorePlace(BuildingType type);
+
+/// Share of the light and the gold of a building at a stage of the chain and of its links: in full up to the first link
+/// of suppliers, half for each link further off, so the heart of the chain stands out from its farther suppliers
+float getLinkShare(int stage);
+
+/// The places of all types of buildings in the chain of good with maxLinks links of suppliers, of the types the player
+/// has (has): a supplier only where the player has a building it delivers to straight on, so the chain shows what the
+/// economy of the player makes of the good
+using PlaceTable = helpers::EnumArray<ChainPlace, BuildingType>;
+PlaceTable getChainPlaces(GoodType good, unsigned maxLinks, const std::function<bool(BuildingType)>& has);
+
+/// Whether the good of the chain goes from a building at the place from straight on to one at the place to: a supplier
+/// to a building of the next stage that needs what it makes, a producer to a consumer or a store. A consumer takes the
+/// good from a producer or a store, the opposite way.
+bool isNextLink(GoodType good, const ChainPlace& from, const ChainPlace& to);
+/// The links of the chain between its buildings at places, as their indices: each supplier and producer to the nearest
+/// building it delivers to straight on, each consumer from the nearest producer or store. Nearest is the length of the
+/// way between two of them over the roads that distance gives (none where no roads join them). Only these links are
+/// gold, not the ways between all of them, so the chain stays legible.
+std::vector<std::pair<size_t, size_t>>
+getLinks(GoodType good, const std::vector<ChainPlace>& places,
+         const std::function<std::optional<unsigned>(size_t from, size_t to)>& distance);
+
+/// The values of the settings in their units
+struct Params
+{
+    unsigned links; ///< "far_view_goods_links": links of suppliers
+    float threads;  ///< "far_view_goods_threads_percent" as a share
+    float tint;     ///< "far_view_goods_tint_percent" as a share
+};
+Params getParams();
+
+/// The buildings of the player at the places of the chain of good, and the stores that hold the good, with their places
+/// (as many as max at most, the nearest links to the producers first)
+struct ChainMember
+{
+    const noBaseBuilding* building;
+    ChainPlace place;
+};
+std::vector<ChainMember> getChainMembers(const GamePlayer& player, GoodType good, const PlaceTable& places, size_t max);
+
+/// Colour of the light a role gives the ground round its building (0xAARRGGBB), each in a hue of its own that reads on
+/// the slate blue and against the gold of the roads: the producers gold, the suppliers copper red, the consumers the
+/// green of patina, the stores ivory
+unsigned getRoleColor(ChainRole role);
+
+/// The light of the roles on the ground round the buildings of the chain
+class GoodsRenderer : public Renderer
+{
+public:
+    explicit GoodsRenderer(float tint) : tint_(tint) {}
+    std::vector<Spot> getSpots(const BuildingFacts& building) const override;
+
+private:
+    float tint_;
+};
+
+/// A new frame of objects starts: the flags of the frame before are gone
+void beginFrame();
+/// A flag of the viewer is drawn at pos (pixels of the world as the objects are drawn): kept if it is on the gold
+/// roads of the chain
+void addFlag(MapPoint pt, const PointF& pos);
+/// The threads between the flags of the chain over the map of the far view, in the matrices of the objects
+void drawThreads(const frame::FrameContext& context, const GameWorldBase& world);
+
+} // namespace graphicsMod::farView::goods

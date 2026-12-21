@@ -9,6 +9,7 @@
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/farview/FarViewGame.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -59,6 +60,7 @@ bool DrawScope::beginObjects()
     RTTR_Assert(!profile_); // once per frame, before endObjects
     profile_.emplace(frameProfile::Objects);
     const bool drawObjects = objectHook::beginObjects(view_);
+    farView::goods::beginFrame();
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
         farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),
@@ -75,6 +77,8 @@ void DrawScope::endObjects()
     look_.finish();
     // The map of the far view onto the world with its look
     mapLook::apply(frame::current());
+    // The threads of the goods and roads view over the map
+    farView::goods::drawThreads(frame::current(), view_.getWorld());
     profile_.emplace(frameProfile::Gui);
 }
 

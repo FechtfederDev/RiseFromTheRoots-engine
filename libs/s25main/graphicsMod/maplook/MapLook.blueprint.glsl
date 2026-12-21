@@ -15,6 +15,8 @@
 uniform vec4 bpLook;
 // Seconds, for the flow of the gold roads
 uniform float bpTime;
+// Share of the gold shimmer round the highlighted buildings (1, less in the goods and roads view)
+uniform float bpShimmer;
 
 // ---- Ground ----
 // Slate blue of the land from its darkest to its brightest tone, and the brightness of the world that spans them
@@ -132,7 +134,7 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
                    + bpHighlight(uv + vec2(0.0, h.y)) + bpHighlight(uv - vec2(0.0, h.y)) + bpHighlight(uv + hd)
                    + bpHighlight(uv - hd) + bpHighlight(uv + vec2(hd.x, -hd.y)) + bpHighlight(uv + vec2(-hd.x, hd.y));
     float shimmer = clamp(spread / 16.0 * 2.2, 0.0, 1.0) * (1.0 - kept);
-    result = mix(result, GOLD, shimmer * SHIMMER_STRENGTH * min(gold, 1.0));
+    result = mix(result, GOLD, shimmer * SHIMMER_STRENGTH * bpShimmer * min(gold, 1.0));
     vec2 e = invSize * max(bpLook.z, 1.0);
     float edge = max(max(bpHighlight(uv + vec2(e.x, 0.0)), bpHighlight(uv - vec2(e.x, 0.0))),
                      max(bpHighlight(uv + vec2(0.0, e.y)), bpHighlight(uv - vec2(0.0, e.y))));

@@ -5,7 +5,9 @@
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
+#include "graphicsMod/farview/FarViewMode.h"
 
 namespace graphicsMod::farView {
 
@@ -19,6 +21,7 @@ const Renderer* getRenderer(const View view)
     // The renderers take their values from the register whenever a frame asks for them
     static MilitaryRenderer military(0.f, 0.f);
     static EconomyRenderer economy(0.f, 0.f);
+    static goods::GoodsRenderer goodsPlan(0.f);
     switch(view)
     {
         case View::Military:
@@ -28,8 +31,12 @@ const Renderer* getRenderer(const View view)
         case View::Economy:
             economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity());
             return &economy;
-        case View::Off:
         case View::Transport:
+            if(!showsGoodsPlan())
+                break;
+            goodsPlan = goods::GoodsRenderer(goods::getParams().tint);
+            return &goodsPlan;
+        case View::Off:
         case View::Blueprint: break;
     }
     return nullptr;

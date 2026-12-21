@@ -58,6 +58,10 @@ bool showsRoadLight();
 
 /// The blueprint view is shown (it takes the whole map at every zoom)
 bool showsBlueprint();
+/// The goods and roads view is shown as a plan (register far_view_goods_plan): on the map of the blueprint view
+bool showsGoodsPlan();
+/// The map is the slate blue plan of the blueprint view: in that view or in the goods and roads view as a plan
+bool showsPlanLook();
 
 /// What a view shows is shown for the own land only, never for that of others (allies count as others for now): true
 /// if the owner of a node or building (a player number, or one more than it for nodes: nodeOwner 0 is nobody's) is the

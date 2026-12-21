@@ -2409,3 +2409,55 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Gust gap"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads as a plan"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view on the slate blue plan: the chain of a chosen good in the own land, the roads between its buildings in gold with threads (0 the light of the roads only)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Chosen good"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: the good whose chain is shown, in the order of the chooser under the name of the view (key W, Shift+W back)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Links of the chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: how many links of suppliers before the producers are shown (0 only producers, consumers and stores)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Threads"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: opacity of the threads between the flags of the chain in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Tint of the roles"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view: strength of the light on the ground that tells suppliers, producers, consumers and stores apart in percent"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view goods and roads"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Good (key W)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Links of suppliers"
+msgstr ""

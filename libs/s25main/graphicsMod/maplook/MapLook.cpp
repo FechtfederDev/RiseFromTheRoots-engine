@@ -622,7 +622,7 @@ namespace {
                 if(sprite.onlyCover && mode != SpriteMode::Alpha)
                     continue;
                 // (in the blueprint view only the highlighted objects keep their colour)
-                if(mode == SpriteMode::Cover && farView::showsBlueprint() && !sprite.isHighlighted)
+                if(mode == SpriteMode::Cover && farView::showsPlanLook() && !sprite.isHighlighted)
                     continue;
                 const auto from = static_cast<std::ptrdiff_t>(sprite.first * 2u);
                 const auto to = static_cast<std::ptrdiff_t>((sprite.first + sprite.count) * 2u);
@@ -884,7 +884,7 @@ Params getParams(unsigned stage, unsigned roadStage, float share, float glowShar
 Style getStyle()
 {
     // The stage 0 draws only the glow as the stage 2 does, so every stage a settings file holds stays valid
-    if(farView::showsBlueprint())
+    if(farView::showsPlanLook())
         return Style::Blueprint;
     return reg::value(reg::Key::map_look_style) == 1 ? Style::SepiaPlan : Style::GlowOnly;
 }
@@ -1004,10 +1004,10 @@ bool beginRoads(const frame::FrameContext& context)
     // With the light by the traffic the busiest roads shine brighter, all of them in a band narrower than the borders
     const auto trafficStage = static_cast<unsigned>(reg::value(reg::Key::map_look_traffic));
     s.roadLightScale = roadTraffic::getLightScale(trafficStage);
-    if(trafficStage > 0 || farView::showsBlueprint())
+    if(trafficStage > 0 || farView::showsPlanLook())
         s.roadLightRadius = TRAFFIC_ROAD_LIGHT_RADIUS;
     // (the blueprint view lights the gold roads alone, each with the whole light)
-    if(farView::showsBlueprint())
+    if(farView::showsPlanLook())
         s.roadLightScale = 1.f;
     return s.roadsCollected;
 }

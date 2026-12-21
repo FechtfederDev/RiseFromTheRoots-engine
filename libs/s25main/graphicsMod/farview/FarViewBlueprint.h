@@ -7,8 +7,13 @@
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
+#include <utility>
+#include <vector>
 
 class GameWorldViewer;
+namespace graphicsMod::farView::goods {
+struct ChainPlace;
+}
 
 namespace graphicsMod::farView::blueprint {
 
@@ -45,7 +50,8 @@ struct Params
 Params getParams();
 
 /// The edges of the roads of the viewer that lie on the shortest ways between the flags of its highlighted
-/// buildings, found again once a second of the game
+/// buildings (of the group, or of the chain of the goods and roads view as a plan), found again once a second of the
+/// game
 class GoldRoads
 {
 public:
@@ -59,6 +65,17 @@ private:
     bool isActive_ = false;
     unsigned width_ = 0;
 };
+
+/// A segment of the gold roads: the flags at its two ends as nodes, and its share of the gold (1 in full)
+struct GoldSegment
+{
+    MapPoint from, to;
+    float share;
+};
+/// The segments of the gold roads of the last search (GoldRoads)
+const std::vector<GoldSegment>& getGoldSegments();
+/// The place of a type of building in the chain of the goods and roads view of the last search (GoldRoads)
+const goods::ChainPlace& getChainPlace(BuildingType type);
 
 /// Sets the uniforms of the blueprint look in the colour program (bound)
 void upload(unsigned program);

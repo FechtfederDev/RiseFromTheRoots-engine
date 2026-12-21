@@ -16,14 +16,25 @@ constexpr unsigned NUM_RANKS = 5;
 /// Width of a node in world pixels: the radii of the views are given in nodes
 constexpr float NODE_WIDTH = 56.f;
 
+/// What a building is in the chain of a good (the goods and roads view)
+enum class ChainRole
+{
+    None,
+    Supplier, ///< makes what the producers need
+    Producer, ///< makes the good
+    Consumer, ///< needs the good
+    Store     ///< holds the good
+};
+
 /// What a view needs to know of one of the own buildings of the viewer. Read from the game state by FarViewGame, the
 /// renderers see nothing else (and so nothing of other players or of the fog of war).
 struct BuildingFacts
 {
     enum class Kind
     {
-        Military,  ///< a military building: soldiersByRank and coinsAccepted are valid
-        Production ///< a building that produces: productivity is valid
+        Military,   ///< a military building: soldiersByRank and coinsAccepted are valid
+        Production, ///< a building that produces: productivity is valid
+        Chain       ///< a building in the chain of the chosen good: role, stage and stored are valid
     };
     Kind kind = Kind::Production;
     /// Foot of the building in world pixels as the objects draw it
@@ -36,6 +47,11 @@ struct BuildingFacts
     unsigned reachNodes = 8;
     /// Productivity in per cent as the window of the building shows it (0 to 100)
     unsigned productivity = 0;
+    ChainRole role = ChainRole::None;
+    /// Stage along the flow of the good (suppliers by their links before the producers negative)
+    int stage = 0;
+    /// Pieces of the good a store holds
+    unsigned stored = 0;
 };
 
 /// What a Spot looks like on the map
@@ -70,8 +86,8 @@ public:
     virtual std::string getSidePanelName() const { return {}; }
 };
 
-/// The renderer of a view, nullptr for the views without spots (off and transport: the light of the roads is the
-/// transport view)
+/// The renderer of a view, nullptr for the views without spots (off, the blueprint and transport without its plan: the
+/// light of the roads is the transport view)
 const Renderer* getRenderer(View view);
 
 } // namespace graphicsMod::farView

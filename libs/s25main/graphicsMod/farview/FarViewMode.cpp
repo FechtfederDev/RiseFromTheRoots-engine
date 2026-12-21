@@ -93,6 +93,17 @@ bool showsBlueprint()
     return isEnabled() && current() == View::Blueprint;
 }
 
+bool showsGoodsPlan()
+{
+    // (with the views off the transport view is the light of the roads alone)
+    return isEnabled() && current() == View::Transport && reg::value(reg::Key::far_view_goods_plan) != 0;
+}
+
+bool showsPlanLook()
+{
+    return showsBlueprint() || showsGoodsPlan();
+}
+
 bool isOwnLand(const unsigned viewerId, const unsigned nodeOwnerPlusOne)
 {
     return nodeOwnerPlusOne == viewerId + 1u;
