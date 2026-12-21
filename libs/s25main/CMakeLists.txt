@@ -23,6 +23,10 @@ if(RTTR_HD_ASSETS)
     find_package(ZLIB REQUIRED)
 endif()
 
+# World look (--look <package>): the game world is post-processed with GLSL shaders from a look package.
+# Needs no library, only OpenGL framebuffer objects and shaders at runtime (else the world is drawn as before).
+# Off: --look reports that it is not available.
+option(RTTR_WORLD_LOOK "Build support for world look packages (--look <folder>, GLSL post-processing)" OFF)
 
 # Water surface (graphicsMod/WaterSurface): water terrain drawn with a GLSL shader instead of the animated texture,
 # shown together with the world look (needs RTTR_WORLD_LOOK to be switched on in game). Needs no library.
@@ -145,6 +149,9 @@ target_link_libraries(s25Main PUBLIC
 
 if(RTTR_CAPTURE_MODE)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
+endif()
+if(RTTR_WORLD_LOOK)
+    target_compile_definitions(s25Main PRIVATE RTTR_WORLD_LOOK)
 endif()
 if(RTTR_WATER_SHADER)
     target_compile_definitions(s25Main PRIVATE RTTR_WATER_SHADER)

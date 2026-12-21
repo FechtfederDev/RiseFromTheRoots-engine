@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "world/GameWorldView.h"
-#include "CaptureMask.h"
 #include "CatapultStone.h"
 #include "Cheats.h"
 #include "FOWObjects.h"
@@ -22,6 +21,7 @@
 #include "buildings/nobUsual.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "figures/nofFarmhand.h"
+#include "graphicsMod/WorldViewHook.h"
 #include "helpers/EnumArray.h"
 #include "helpers/Range.h"
 #include "helpers/containerUtils.h"
@@ -138,7 +138,9 @@ struct ObjectBetweenLines
 
 void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool drawMouse, unsigned* water)
 {
-    setNextZoomFactor();
+    graphicsMod::worldViewHook::DrawScope modScope(*this);
+    if(modScope.isZoomAdvancing())
+        setNextZoomFactor();
 
     const auto windowSize = VIDEODRIVER.getWindowSize();
     const auto& guiScale = VIDEODRIVER.getGuiScale();
@@ -169,8 +171,10 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
 
     glTranslatef(static_cast<GLfloat>(-offset.x), static_cast<GLfloat>(-offset.y), 0.0f);
     const TerrainRenderer& terrainRenderer = gwv.getTerrainRenderer();
+    modScope.beginTerrain();
     terrainRenderer.draw(getFirstPt(), getLastPt(), gwv, water);
     glTranslatef(static_cast<GLfloat>(offset.x), static_cast<GLfloat>(offset.y), 0.0f);
+    const bool drawObjects = modScope.beginObjects();
 
     const auto& world = getWorld();
     const auto resourceRevealMode = world.getGameInterface()->GI_GetCheats().getResourceRevealMode();
@@ -179,6 +183,8 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
     std::vector<ObjectBetweenLines> objsBetweenRows;
     for(const int y : helpers::range(firstPt.y, lastPt.y + 1))
     {
+        if(!drawObjects)
+            break;
         objsBetweenRows.clear();
         for(const int x : helpers::range(firstPt.x, lastPt.x + 1))
         {
@@ -195,12 +201,9 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
                 shortestDistToMouse = std::abs(mouseDist.x) + std::abs(mouseDist.y);
             }
 
-            const Visibility visibility = gwv.getVisibility(curPt);
+            const Visibility visibility = modScope.getVisibility(curPt);
 
-            {
-                const captureMask::ScopedLayer maskLayer(captureMask::Layer::Border);
-                drawBoundaryStone(curPt, curPos, visibility);
-            }
+            drawBoundaryStone(curPt, curPos, visibility);
 
             if(visibility == Visibility::Visible)
             {
@@ -217,7 +220,7 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
                 const FOWObject* fowobj = gwv.getYoungestFOWObject(MapPoint(curPt));
                 if(fowobj)
                 {
-                    const captureMask::ScopedLayer maskLayer(captureMask::layerOf(fowobj->getType()));
+                    const graphicsMod::worldViewHook::FowScope objectScope(*fowobj, curPos);
                     fowobj->draw(curPos);
                 }
             }
@@ -229,13 +232,18 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
         // Draw objects that are between rows now
         for(auto& betweenLine : objsBetweenRows)
         {
-            const captureMask::ScopedLayer maskLayer(captureMask::layerOf(betweenLine.obj.getGOT()));
+            const graphicsMod::worldViewHook::FigureScope objectScope(world, betweenLine.obj, betweenLine.pos);
             betweenLine.obj.draw(betweenLine.pos);
         }
     }
 
+    modScope.endObjects();
+
     if(show_names || show_productivity)
+    {
+        const graphicsMod::worldViewHook::OverlayScope overlayScope(*this);
         drawNameProductivityOverlay(terrainRenderer);
+    }
 
     if(isBuildingRadiusEnabled_)
     {
@@ -252,7 +260,7 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
         if(gwv.getVisibility(catapultStone->dest_building) == Visibility::Visible
            || gwv.getVisibility(catapultStone->dest_map) == Visibility::Visible)
         {
-            const captureMask::ScopedLayer maskLayer(captureMask::Layer::Other);
+            const graphicsMod::worldViewHook::CatapultScope objectScope;
             catapultStone->draw(offset);
         }
     }
@@ -424,9 +432,8 @@ void GameWorldView::drawNameProductivityOverlay(const TerrainRenderer& terrainRe
             if(show_names)
             {
                 unsigned color = (no->getGOT() == GO_Type::Buildingsite) ? COLOR_GREY : COLOR_YELLOW;
-                SmallFont->draw(curPos, _(BUILDING_NAMES[no->getBuildingType()]),
-                                FontStyle::CENTER | FontStyle::VCENTER, color);
-                curPos.y += SmallFont->getHeight();
+                graphicsMod::worldViewHook::drawOverlayText(curPos, _(BUILDING_NAMES[no->getBuildingType()]), color);
+                curPos.y += graphicsMod::worldViewHook::getOverlayLineHeight();
             }
 
             // Draw productivity/soldiers
@@ -444,7 +451,7 @@ void GameWorldView::drawProductivity(const noBaseBuilding& no, const DrawPoint& 
         unsigned color = COLOR_GREY;
 
         unsigned short p = static_cast<const noBuildingSite&>(no).getBuildProgress();
-        SmallFont->draw(curPos, (boost::format("(%1% %%)") % p).str(), FontStyle::CENTER | FontStyle::VCENTER, color);
+        graphicsMod::worldViewHook::drawOverlayText(curPos, (boost::format("(%1% %%)") % p).str(), color);
     } else if(got == GO_Type::NobUsual || got == GO_Type::NobShipyard || got == GO_Type::NobTemple)
     {
         const auto& n = static_cast<const nobUsual&>(no);
@@ -470,7 +477,7 @@ void GameWorldView::drawProductivity(const noBaseBuilding& no, const DrawPoint& 
             else if(p >= 20)
                 color = COLOR_20_PERCENT;
         }
-        SmallFont->draw(curPos, text, FontStyle::CENTER | FontStyle::VCENTER, color);
+        graphicsMod::worldViewHook::drawOverlayText(curPos, text, color);
     } else if(got == GO_Type::NobMilitary)
     {
         // Display amount of soldiers
@@ -481,8 +488,7 @@ void GameWorldView::drawProductivity(const noBaseBuilding& no, const DrawPoint& 
         else
             sSoldiers = boost::str(boost::format(_("(%d soldiers)")) % soldiers_count);
 
-        SmallFont->draw(curPos, sSoldiers, FontStyle::CENTER | FontStyle::VCENTER,
-                        (soldiers_count > 0) ? COLOR_YELLOW : COLOR_RED);
+        graphicsMod::worldViewHook::drawOverlayText(curPos, sSoldiers, (soldiers_count > 0) ? COLOR_YELLOW : COLOR_RED);
     }
 }
 
@@ -503,7 +509,7 @@ void GameWorldView::drawFigures(const MapPoint& pt, const DrawPoint& curPos,
             objsBetweenRows.push_back(ObjectBetweenLines(figure, curPos)); // TODO: Why special handling for ships?
         else
         {
-            const captureMask::ScopedLayer maskLayer(captureMask::layerOf(figure.getGOT()));
+            const graphicsMod::worldViewHook::FigureScope objectScope(getWorld(), figure, curPos, pt);
             figure.draw(curPos); // Draw normally
         }
     }
@@ -567,7 +573,7 @@ void GameWorldView::drawObject(const MapPoint& pt, const DrawPoint& curPos) cons
     if(!obj)
         return;
 
-    const captureMask::ScopedLayer maskLayer(captureMask::layerOf(obj->getGOT()));
+    const graphicsMod::worldViewHook::NodeScope objectScope(getWorld(), pt, curPos, *obj);
     obj->draw(curPos);
 }
 
@@ -575,6 +581,7 @@ void GameWorldView::drawBoundaryStone(const MapPoint& pt, const DrawPoint pos, V
 {
     if(vis == Visibility::Invisible)
         return;
+    const graphicsMod::worldViewHook::BorderScope objectScope;
 
     const bool isFoW = vis == Visibility::FogOfWar;
 
@@ -602,6 +609,7 @@ void GameWorldView::drawBoundaryStone(const MapPoint& pt, const DrawPoint pos, V
                                  / 2.0f);
         else
             continue;
+        const graphicsMod::worldViewHook::StoneScope stoneScope(getWorld(), pt, curPos, bPos);
         LOADER.boundary_stone_cache[nation].draw(curPos, isFoW ? FOW_DRAW_COLOR : COLOR_WHITE, player_color);
     }
 }

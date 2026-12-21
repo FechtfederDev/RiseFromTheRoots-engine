@@ -1,0 +1,156 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+class GameWorldView;
+class GameWorldViewer;
+
+/// New look of the game world: after drawing the world, a chain of GLSL shaders from a look package (--look <dir>,
+/// graphicsMod::PostChainDesc) processes it on the GPU and writes the result back. Overlays of the world view
+/// (names, build marks, mouse) and the user interface are drawn afterwards, unchanged.
+///
+/// Display only: nothing in game state, savegames, replays or network changes. An own key (look_key of the graphics
+/// mod, independent of the key for HD graphics) switches instantly between new and original look. Without a package,
+/// when switched off or when the OpenGL driver lacks something (framebuffer objects, GLSL version), the world is drawn
+/// directly as before.
+namespace graphicsMod::worldLook {
+
+/// Load the package <dir>/look.json (shaders are compiled on first use). Returns false on errors.
+bool load(const std::string& dir);
+/// Drop the package and its GL resources (needs the GL context if it was used)
+void unload();
+/// True if a package is loaded
+bool isLoaded();
+/// Shaders of the world (water, terrain, coast, lava; each with its own switch) also without a package: the world
+/// pass then only draws them, without passes. Off by default, so without package nothing changes (settings key
+/// "shaders", command line --shaders). A package loaded later takes precedence.
+void setShadersWithoutPackage(bool enabled);
+bool isShadersWithoutPackage();
+/// True if the look can be shown: a package is loaded or the shaders are switched on without one
+bool isAvailable();
+/// Main switch: true if the look is available and switched on
+bool isShown();
+void setShown(bool shown);
+/// Switch the look on or off (sets the shaders up when switched on, needs the GL context). Returns false (and does
+/// nothing) if the look is not available
+bool toggle();
+/// Switch of the passes of the package (color and light), default on. Off: while the look is shown, the world is drawn
+/// without the passes, the water and terrain shaders stay (they follow isShown, see appliesToWorld). Display only, for
+/// comparing single features in game (graphicsMod::modKeys, feature "look_net").
+void setPassesEnabled(bool enabled);
+bool arePassesEnabled();
+/// Mood of the light (setting look_mood): 0 the package itself, n > 0 the package in its sub folder mood<n> (same
+/// format, e.g. the light net trained on another target). Moods are found when the package is loaded (mood1, mood2,
+/// ... as long as the folder has a look.json). A mood the package lacks falls back to the highest one it has (0
+/// without moods). The shaders of the new mood are set up on first use (needs the GL context). Display only.
+void setMood(unsigned mood);
+/// Highest mood of the setting look_mood
+constexpr unsigned MAX_MOOD = 3;
+/// Mood shown (after the fall back) and the number of moods of the package (without 0)
+unsigned getMood();
+unsigned getNumMoods();
+
+/// State for status displays
+struct Info
+{
+    /// Name of the package, empty for the shaders without package
+    std::string name;
+    /// A package is loaded (false: only the shaders of the world, see setShadersWithoutPackage)
+    bool package = false;
+    unsigned numPasses = 0;
+    bool needsMask = false;
+    /// Selected variant of the package (landscape)
+    std::string variant;
+    /// The look could not be set up with this driver (the world is drawn as before), see error
+    bool failed = false;
+    std::string error;
+    /// GPU time of the shaders in an earlier frame, negative if unknown
+    double gpuMs = -1;
+    /// Video memory of the buffers in MB
+    double textureMB = 0;
+    /// Mood shown (setMood) and number of moods of the package
+    unsigned mood = 0;
+    unsigned numMoods = 0;
+};
+Info getInfo();
+
+/// The mask of the last frame drawn with the look (control channel, diagnosis): rows bottom-up as glReadPixels, RGBA.
+/// False without mask.
+bool readMask(std::vector<uint8_t>& rgba, unsigned& width, unsigned& height);
+
+/// Brackets the drawing of the game world in GameWorldView::Draw: while the look is shown, finish() applies the
+/// shaders to what was drawn since construction (the mask, if the look needs it, is drawn in the constructor).
+/// Inactive in the mask pass of the capture mode, while suppressed and when drawn recursively. While it exists, the
+/// viewer of the view is the viewer of the frame context (graphicsMod::frame::World::viewer).
+class DrawScope
+{
+public:
+    explicit DrawScope(GameWorldView& view);
+    ~DrawScope();
+    DrawScope(const DrawScope&) = delete;
+    DrawScope& operator=(const DrawScope&) = delete;
+
+    /// Apply the look now (everything drawn afterwards is not affected). Called automatically at the end. With a
+    /// mask it first draws the mask pass of the image just drawn (objects from the object list of the image).
+    void finish();
+
+private:
+    /// The mask pass the image asked for (drawn in finish)
+    struct Mask
+    {
+        bool wallLight, gbuffer, objectShadow, waterReflection;
+        float screenPerWorld;
+        unsigned width, height;
+        /// Matrices of the frame before GameWorldView::Draw changes them (the mask pass draws the world again)
+        std::array<float, 16> projection, modelview;
+    };
+    void drawMask(const Mask& mask);
+
+    GameWorldView& view_;
+    bool active_;
+    const GameWorldViewer* prevViewer_;
+    std::optional<Mask> mask_;
+};
+
+/// True if what is drawn of the world now gets the new look: the look is shown, not suppressed and this is not a
+/// mask pass. For parts of the look drawn with the world itself (e.g. the water surface), also when its shaders
+/// are not available.
+bool appliesToWorld();
+
+/// True while the look draws the world a second time for its mask (GameWorldView must not advance its zoom then)
+bool isMaskPass();
+
+/// True while the look draws the image of the world, before its mask pass in the same frame (the mask pass may take
+/// what the image prepared for the same view, e.g. the sorted roads)
+bool isImageBeforeMaskPass();
+
+/// While an instance exists, the mask is drawn (captureMask::begin .. end, the mask pass of the look and the masks of
+/// the capture mode): nothing drawn gets the new look (graphicsMod::frame::FrameContext::maskActive)
+class MaskScope
+{
+public:
+    explicit MaskScope(std::vector<unsigned> playerColors);
+    ~MaskScope();
+    MaskScope(const MaskScope&) = delete;
+    MaskScope& operator=(const MaskScope&) = delete;
+};
+
+/// While an instance exists, the world is drawn without the look (e.g. raw images of the capture mode)
+class Suppress
+{
+public:
+    Suppress();
+    ~Suppress();
+    Suppress(const Suppress&) = delete;
+    Suppress& operator=(const Suppress&) = delete;
+};
+
+} // namespace graphicsMod::worldLook

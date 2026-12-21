@@ -2,20 +2,32 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "CaptureMask.h"
 #include "PointOutput.h"
+#include "graphicsMod/ObjectHook.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
+#include "nodeObjs/noTree.h"
 #include "gameData/MapConsts.h"
 #include "rttr/test/random.hpp"
+#include <glad/glad.h>
 #include <boost/test/unit_test.hpp>
 
 BOOST_AUTO_TEST_SUITE(GameWorldViewTests)
 
 namespace {
 using EmptyWorldFixture1P = WorldFixture<CreateEmptyWorld, 1>;
+
+// GL state calls of captureMask::end, not provided by the dummy renderer of the tests
+void APIENTRY noTexEnvi(GLenum, GLenum, GLint) {}
+void APIENTRY noTexEnvf(GLenum, GLenum, GLfloat) {}
+void APIENTRY noTexEnvfv(GLenum, GLenum, const GLfloat*) {}
+void APIENTRY noColorMask(GLboolean, GLboolean, GLboolean, GLboolean) {}
+void APIENTRY noAlphaFunc(GLenum, GLfloat) {}
+void APIENTRY noEnable(GLenum) {}
 } // namespace
 
 BOOST_FIXTURE_TEST_CASE(HasCorrectDrawCoords, EmptyWorldFixture1P)
@@ -105,6 +117,42 @@ BOOST_FIXTURE_TEST_CASE(GetsCorrectMaxHeight, EmptyWorldFixture1P)
         BOOST_TEST(view.getFirstPt() == view2.getFirstPt());
         BOOST_TEST(view.getLastPt() == view2.getLastPt());
     }
+}
+
+BOOST_FIXTURE_TEST_CASE(TreesCountOnceWithMaskPass, EmptyWorldFixture1P)
+{
+    // The mask pass of the graphics mod (world look, capture mode) draws the objects a second time, between
+    // objectHook::beginObjects and endObjects. The trees drawn there must not count for the bird sounds (display only,
+    // nothing audible may change).
+    uiHelper::initGUITests();
+    GameWorldViewer gwv(0, world);
+    const GameWorldView view(gwv, Position(0, 0), Extent(200, 200));
+    const MapPoint pt(3, 4);
+    world.setNO(pt, new noTree(pt, 0, 3));
+    noBase& tree = *world.getNode(pt).obj;
+
+    noTree::resetDrawCounter();
+    tree.draw(DrawPoint(10, 10));
+    BOOST_TEST(noTree::queryDrawCounter() == 1u);
+
+    if(!glTexEnvi)
+    {
+        glTexEnvi = noTexEnvi;
+        glTexEnvf = noTexEnvf;
+        glTexEnvfv = noTexEnvfv;
+        glColorMask = noColorMask;
+        glAlphaFunc = noAlphaFunc;
+        glEnable = noEnable;
+    }
+    captureMask::begin({});
+    graphicsMod::objectHook::beginObjects(view);
+    tree.draw(DrawPoint(10, 10));
+    graphicsMod::objectHook::endObjects();
+    captureMask::end();
+    BOOST_TEST(noTree::queryDrawCounter() == 1u);
+
+    tree.draw(DrawPoint(10, 10));
+    BOOST_TEST(noTree::queryDrawCounter() == 2u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

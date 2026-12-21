@@ -10,11 +10,17 @@
 GM_SWITCH(hd, Main, true, false, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("HD graphics"), "",
           gettext_noop("HD graphics (F6)"))
+GM_SWITCH(look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Shader look"), "",
+          gettext_noop("Shaders (F7)"))
 GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("New look"), "", gettext_noop("New look (F5)"))
 GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("Shaders without look package"), "",
           gettext_noop("Shaders without look package"))
+GM_SWITCH(look_passes, Diagnosis, true, false, 0, 1, 0x03, 1, 1, Diagnosis, Diagnosis, "2026-10-24",
+          gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Look passes"), "look",
+          gettext_noop("Look passes (light and color)"))
 GM_SWITCH(glsl_reload, Diagnosis, true, false, 0, 1, 0x03, 0, 1, Diagnosis, Diagnosis, "2026-10-25",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("GLSL from the source folder"), "",
           gettext_noop("GLSL from the source folder (reload)"))

@@ -1,0 +1,264 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/GraphicsModMenu.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/Register.h"
+#include "helpers/containerUtils.h"
+#include <boost/property_tree/json_parser.hpp>
+#include <boost/property_tree/ptree.hpp>
+#include <boost/test/unit_test.hpp>
+#include <map>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace menu = graphicsMod::menu;
+namespace reg = graphicsMod::reg;
+using K = reg::Key;
+
+namespace {
+const menu::Item& getItem(const std::string& name)
+{
+    for(const menu::Item& item : menu::getItems())
+    {
+        if(name == item.name)
+            return item;
+    }
+    throw std::runtime_error("No item " + name);
+}
+
+std::vector<std::string> getKeys(const std::vector<K>& keys)
+{
+    std::vector<std::string> names;
+    for(const K key : keys)
+        names.emplace_back(reg::entry(key).key);
+    return names;
+}
+} // namespace
+
+BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
+
+// The menu of the target picture: 24 items for the player in six groups, four for diagnosis
+BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
+{
+    using Items = std::vector<std::pair<std::string, std::string>>;
+    const Items expected = {{"Top level", "New look"},
+                            {"Top level", "Colour world"},
+                            {"Sprites", "HD graphics"},
+                            {"Sprites", "HD in the world"},
+                            {"Sprites", "HD in windows and menus"},
+                            {"Sprites", "Overlay font"},
+                            {"Terrain", "Ground shader"},
+                            {"Terrain", "Ground detail"},
+                            {"Terrain", "Ground details"},
+                            {"Terrain", "Shore and swamp plants"},
+                            {"Terrain", "Tall grass"},
+                            {"Terrain", "Soft roads"},
+                            {"Water & coast", "Water"},
+                            {"Water & coast", "Water color"},
+                            {"Water & coast", "Surf"},
+                            {"Water & coast", "Water decoration"},
+                            {"Water & coast", "Reflections"},
+                            {"Mountains", "Snow"},
+                            {"Mountains", "Cobble ground"},
+                            {"Mountains", "Lava"},
+                            {"Light & shadow", "Shader look"},
+                            {"Light & shadow", "Shadows"},
+                            {"Light & shadow", "Wall light"},
+                            {"Light & shadow", "Fire and smoke"},
+                            {"Developer/diagnosis", "Shaders without look package"},
+                            {"Developer/diagnosis", "Look passes"},
+                            {"Developer/diagnosis", "GLSL from the source folder"},
+                            {"Developer/diagnosis", "River view"},
+                            {"Developer/diagnosis", "Shadow softness"}};
+    Items items;
+    for(const menu::Item& item : menu::getItems())
+        items.emplace_back(item.group, item.name);
+    BOOST_TEST_REQUIRE(items.size() == expected.size());
+    for(unsigned i = 0; i < items.size(); i++)
+        BOOST_TEST((items[i] == expected[i]),
+                   items[i].first << ": " << items[i].second << " != " << expected[i].second);
+
+    // Groups of rows
+    const std::map<std::string, std::vector<std::string>> keys = {
+      {"Ground shader", {"terrain", "terrain_variation", "terrain_blend", "terrain_desert_edge", "terrain_zoom_soft"}},
+      {"Ground details", {"deco_greenland", "deco_wasteland", "deco_winter", "deco_wasteland_look"}},
+      {"Tall grass", {"deco_grass", "deco_grass_fill", "deco_grass_free", "deco_wasteland_grass"}},
+      {"Water",
+       {"water", "water_waves", "water_depth", "water_swamp", "water_mud_shore", "water_swash_edge", "water_toxic",
+        "water_route_alpha"}},
+      {"Surf", {"water_surf", "water_swash", "water_surf_rock"}},
+      {"Water decoration", {"water_river", "water_river_lake", "water_wake", "water_fish"}},
+      {"Shadows", {"terrain_shadow", "cast_shadow", "object_shadow", "cast_shadow_strength"}},
+      {"Fire and smoke", {"smoke_render", "fire_render"}}};
+    for(const auto& it : keys)
+        BOOST_TEST((getKeys(getItem(it.first).keys) == it.second), it.first);
+    // Leads: switched off with the item; the others keep their value and act only with their lead
+    BOOST_TEST((getKeys(getItem("Ground shader").leads) == std::vector<std::string>{"terrain"}));
+    BOOST_TEST(
+      (getKeys(getItem("Tall grass").leads) == (std::vector<std::string>{"deco_grass", "deco_wasteland_grass"})));
+    BOOST_TEST((getKeys(getItem("Water decoration").leads)
+                == (std::vector<std::string>{"water_river", "water_wake", "water_fish"})));
+    BOOST_TEST((getKeys(getItem("Shadows").leads)
+                == (std::vector<std::string>{"terrain_shadow", "cast_shadow", "object_shadow"})));
+
+    // Stages: on/off; the colour world and the color of the water without "off"; the shadows off, lighter, normal,
+    // darker
+    BOOST_TEST((menu::getStages(getItem("Ground shader")) == (std::vector<unsigned>{0, 1})));
+    BOOST_TEST((menu::getStages(getItem("Colour world")) == (std::vector<unsigned>{0, 1, 2, 3})));
+    BOOST_TEST((menu::getStages(getItem("Water color")) == (std::vector<unsigned>{0, 2, 3})));
+    BOOST_TEST((menu::getStages(getItem("Shadows")) == (std::vector<unsigned>{0, 2, 3, 4})));
+    BOOST_TEST((menu::getStages(getItem("Shadow softness")) == (std::vector<unsigned>{0, 1, 2, 3, 4})));
+    BOOST_TEST((getItem("Shadows").kind == menu::Kind::Stages));
+    BOOST_TEST((getItem("Shadows").stageKey == K::cast_shadow_strength));
+
+    // No item: internal and fixed rows
+    for(const K key : {K::hd_player_smooth, K::terrain_detail_style, K::cast_shadow_length, K::terrain_mountain_meadow,
+                       K::water_wet, K::lava_rim, K::deco, K::gbuffer, K::deco_density, K::wall_light_slope})
+        BOOST_TEST(!menu::findItem(key), reg::entry(key).key);
+}
+
+// Rules of the register for the menu, so a new row cannot break it
+BOOST_AUTO_TEST_CASE(EveryRowFitsTheMenu)
+{
+    for(const reg::Entry& e : reg::ENTRIES)
+    {
+        BOOST_TEST_INFO(e.key);
+        BOOST_TEST(helpers::contains(menu::getGroups(), std::string(e.group)));
+        const bool stages = e.art == reg::Art::Stages || e.art == reg::Art::Diagnosis;
+        // Only the stage key of an item and a diagnosis show stages of their own
+        BOOST_TEST((e.menuStages != 0u) == stages);
+        if(stages)
+        {
+            BOOST_TEST(e.isMenuStage(e.defaultValue));
+            BOOST_TEST(e.isMenuStage(e.onValue));
+        }
+        if(e.art == reg::Art::Internal || e.art == reg::Art::Fixed)
+        {
+            BOOST_TEST(!e.saved);
+            BOOST_TEST(e.onValue == e.defaultValue);
+        }
+        if(e.art == reg::Art::Switch)
+            BOOST_TEST(e.defaultValue == e.onValue, "an item on by default has its rows at their value when on");
+    }
+    for(const menu::Item& item : menu::getItems())
+    {
+        BOOST_TEST_INFO(item.name);
+        if(item.kind == menu::Kind::OnOff)
+            BOOST_TEST(!item.leads.empty());
+        if(item.kind == menu::Kind::Stages && !item.leads.empty())
+            BOOST_TEST(!reg::entry(item.stageKey).isMenuStage(0), "the stage 0 is off");
+    }
+}
+
+// Switching an item sets its rows: off sets the leads to 0 and keeps the others (and the stage key) for switching on
+BOOST_AUTO_TEST_CASE(ItemSetsItsRows)
+{
+    using Rows = std::vector<std::pair<K, int>>;
+    const menu::Item& shadows = getItem("Shadows");
+    BOOST_TEST(
+      (menu::getRowValues(shadows, 0, 4)
+       == Rows{{K::terrain_shadow, 0}, {K::cast_shadow, 0}, {K::object_shadow, 0}, {K::cast_shadow_strength, 4}}));
+    BOOST_TEST(
+      (menu::getRowValues(shadows, 2, 4)
+       == Rows{{K::terrain_shadow, 2}, {K::cast_shadow, 3}, {K::object_shadow, 3}, {K::cast_shadow_strength, 2}}));
+    const menu::Item& grass = getItem("Tall grass");
+    BOOST_TEST(
+      (menu::getRowValues(grass, 0, 0)
+       == Rows{{K::deco_grass, 0}, {K::deco_grass_fill, 3}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 0}}));
+    BOOST_TEST(
+      (menu::getRowValues(grass, 1, 0)
+       == Rows{{K::deco_grass, 3}, {K::deco_grass_fill, 3}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 2}}));
+    BOOST_TEST((menu::getRowValues(getItem("Water color"), 0, 3) == Rows{{K::water_style, 0}}));
+
+    GraphicsModSettings settings;
+    const auto get = [&settings](K key) { return settings.get(key); };
+    BOOST_TEST(menu::getValue(shadows, get) == 3u);
+    settings.set(K::object_shadow, 0);
+    settings.set(K::cast_shadow, 0);
+    settings.set(K::terrain_shadow, 0);
+    BOOST_TEST(menu::getValue(shadows, get) == 0u);
+    settings.set(K::object_shadow, 3);
+    BOOST_TEST(menu::getValue(shadows, get) == 3u);
+}
+
+// After loading, every item has one of its stages: single keys of an old file are taken as the item
+BOOST_AUTO_TEST_CASE(LoadedSettingsGetItems)
+{
+    // The defaults are items already
+    GraphicsModSettings defaults;
+    menu::toItems(defaults);
+    for(const reg::Entry& e : reg::ENTRIES)
+        BOOST_TEST(defaults.get(reg::keyOf(e)) == e.defaultValue, e.key);
+
+    GraphicsModSettings settings;
+    // The shadows of the player: the objects off, the darkness of the preset (0)
+    settings.set(K::object_shadow, 0);
+    settings.set(K::cast_shadow_strength, 0);
+    // A part of an item off, a stage of the water color the menu does not show
+    settings.set(K::terrain_blend, 1);
+    settings.set(K::water_style, 1);
+    // Grass off by its lead
+    settings.set(K::deco_grass, 0);
+    settings.set(K::deco_wasteland_grass, 0);
+    settings.set(K::deco_grass_fill, 0);
+    menu::toItems(settings);
+    BOOST_TEST(settings.get(K::object_shadow) == 3);
+    BOOST_TEST(settings.get(K::cast_shadow_strength) == 3);
+    BOOST_TEST(settings.get(K::terrain_blend) == 2);
+    BOOST_TEST(settings.get(K::water_style) == 3);
+    BOOST_TEST(settings.get(K::deco_grass) == 0);
+    BOOST_TEST(settings.get(K::deco_wasteland_grass) == 0);
+    BOOST_TEST(settings.get(K::deco_grass_fill) == 3);
+    // Shadows off keep a darkness of the menu
+    settings.set(K::cast_shadow, 0);
+    settings.set(K::object_shadow, 0);
+    settings.set(K::terrain_shadow, 0);
+    settings.set(K::cast_shadow_strength, 4);
+    menu::toItems(settings);
+    BOOST_TEST(settings.get(K::cast_shadow) == 0);
+    BOOST_TEST(settings.get(K::cast_shadow_strength) == 4);
+    // A diagnosis keeps its value
+    settings.set(K::cast_shadow_soft, 3);
+    menu::toItems(settings);
+    BOOST_TEST(settings.get(K::cast_shadow_soft) == 3);
+}
+
+// The values a row gets from the menu (rttr/register.json "menuestufen", external tools set only these)
+BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)
+{
+    BOOST_TEST((menu::getMenuValues(K::terrain) == (std::vector<int>{0, 1})));
+    BOOST_TEST((menu::getMenuValues(K::terrain_blend) == (std::vector<int>{2})));
+    BOOST_TEST((menu::getMenuValues(K::terrain_detail) == (std::vector<int>{0, 2})));
+    BOOST_TEST((menu::getMenuValues(K::cast_shadow_strength) == (std::vector<int>{2, 3, 4})));
+    BOOST_TEST((menu::getMenuValues(K::object_shadow) == (std::vector<int>{0, 3})));
+    BOOST_TEST((menu::getMenuValues(K::water_style) == (std::vector<int>{0, 2, 3})));
+    BOOST_TEST((menu::getMenuValues(K::water_wet) == (std::vector<int>{3})));
+    BOOST_TEST((menu::getMenuValues(K::hd_player_smooth) == (std::vector<int>{2})));
+    BOOST_TEST((menu::getMenuValues(K::cast_shadow_soft) == (std::vector<int>{0, 1, 2, 3, 4})));
+    // The register for external tools carries them for every row, with the value of "on"
+    std::stringstream json;
+    menu::writeJson(json);
+    boost::property_tree::ptree tree;
+    boost::property_tree::read_json(json, tree);
+    unsigned rows = 0;
+    for(const auto& row : tree.get_child("eintraege"))
+    {
+        const reg::Entry& e = reg::ENTRIES.at(rows++);
+        BOOST_TEST_CONTEXT(e.key)
+        {
+            BOOST_TEST(row.second.get<std::string>("key") == e.key);
+            std::vector<int> values;
+            for(const auto& value : row.second.get_child("menuestufen"))
+                values.push_back(value.second.get_value<int>());
+            BOOST_TEST(values == menu::getMenuValues(reg::keyOf(e)), boost::test_tools::per_element());
+            BOOST_TEST(row.second.get<int>("wert_an") == e.onValue);
+        }
+    }
+    BOOST_TEST(rows == reg::ENTRIES.size());
+}
+
+BOOST_AUTO_TEST_SUITE_END()

@@ -1,0 +1,406 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "driver/KeyEvent.h"
+#include "graphicsMod/ColourWorld.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/ModKeys.h"
+#include "graphicsMod/NewLook.h"
+#include "graphicsMod/TerrainSurface.h"
+#include "graphicsMod/WaterSurface.h"
+#include "graphicsMod/WorldLook.h"
+#include "hd/HdAssets.h"
+#include "mygettext/mygettext.h"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/filesystem/operations.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <boost/test/unit_test.hpp>
+#include <clocale>
+#include <string>
+
+using K = graphicsMod::reg::Key;
+
+namespace mk = graphicsMod::modKeys;
+
+namespace {
+KeyEvent key(KeyType kt, bool ctrl = false, bool shift = false, bool alt = false)
+{
+    KeyEvent ke(kt);
+    ke.ctrl = ctrl;
+    ke.shift = shift;
+    ke.alt = alt;
+    return ke;
+}
+
+struct English
+{
+    std::string prev;
+    English() : prev(mygettext::setlocale(LC_ALL, nullptr)) { mygettext::setlocale(LC_ALL, "en_GB"); }
+    ~English() { mygettext::setlocale(LC_ALL, prev.c_str()); }
+};
+
+/// A look package loaded (shaders are only compiled when the look is drawn or switched on by a key)
+struct LookFixture
+{
+    English english;
+    rttr::test::TmpFolder dir;
+    bool loaded;
+    LookFixture()
+    {
+        boost::nowide::ofstream(dir / "look.json")
+          << R"({"format": "s2rtt-look", "version": 1, "name": "test", )"
+          << R"("passes": [{"shader": "a.frag", "inputs": ["src"], "outputs": ["out"]}]})";
+        boost::nowide::ofstream(dir / "a.frag") << "#version 120\nvoid main() {}\n";
+        loaded = graphicsMod::worldLook::load(dir.get().string());
+    }
+    ~LookFixture()
+    {
+        graphicsMod::worldLook::unload();
+        graphicsMod::worldLook::setPassesEnabled(true);
+        graphicsMod::terrainSurface::setEnabled(true);
+        graphicsMod::terrainSurface::setBlend(graphicsMod::terrainSurface::DEFAULT_BLEND);
+        graphicsMod::waterSurface::setEnabled(true);
+    }
+};
+} // namespace
+
+BOOST_AUTO_TEST_SUITE(ModKeysSuite)
+
+BOOST_AUTO_TEST_CASE(KeysOfTheSettings)
+{
+    GraphicsModSettings settings;
+    BOOST_TEST((mk::getAction(key(KeyType::F5), settings) == mk::Action::All));
+    BOOST_TEST((mk::getAction(key(KeyType::F6), settings) == mk::Action::Hd));
+    BOOST_TEST((mk::getAction(key(KeyType::F7), settings) == mk::Action::Shaders));
+    BOOST_TEST((mk::getAction(key(KeyType::F4), settings) == mk::Action::Feature));
+    for(KeyType kt : {KeyType::Invalid, KeyType::F1, KeyType::F2, KeyType::F3, KeyType::F8, KeyType::F12, KeyType::Char,
+                      KeyType::Return})
+        BOOST_TEST((mk::getAction(key(kt), settings) == mk::Action::None));
+    // With Ctrl or Shift the keys stay with the game: Ctrl+Shift+F6 of the cheat mode
+    BOOST_TEST((mk::getAction(key(KeyType::F6, true, true), settings) == mk::Action::None));
+    BOOST_TEST((mk::getAction(key(KeyType::F5, true), settings) == mk::Action::None));
+    BOOST_TEST((mk::getAction(key(KeyType::F4, false, true), settings) == mk::Action::None));
+    // Alt is not checked (SDL reports it for every key on some X servers)
+    BOOST_TEST((mk::getAction(key(KeyType::F7, false, false, true), settings) == mk::Action::Shaders));
+
+    // Other keys, no key, same key twice: the first of all, HD, shaders, feature
+    settings.allKey = KeyType::F1;
+    settings.hdKey = KeyType::F4;
+    settings.shaderKey = KeyType::Invalid;
+    settings.featureKey = KeyType::F4;
+    BOOST_TEST((mk::getAction(key(KeyType::F1), settings) == mk::Action::All));
+    BOOST_TEST((mk::getAction(key(KeyType::F4), settings) == mk::Action::Hd));
+    BOOST_TEST((mk::getAction(key(KeyType::F5), settings) == mk::Action::None));
+    BOOST_TEST((mk::getAction(key(KeyType::F7), settings) == mk::Action::None));
+    BOOST_TEST((mk::getAction(key(KeyType::Invalid), settings) == mk::Action::None));
+}
+
+// Developer menu (dev_menu): the HD key opens it while the mod has something to switch, otherwise as before
+BOOST_AUTO_TEST_CASE(DevMenuTakesTheHdKey)
+{
+    GraphicsModSettings settings;
+    BOOST_TEST(!settings.devMenu);
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F6), settings, true));
+    settings.devMenu = true;
+    BOOST_TEST(mk::opensMenu(key(KeyType::F6), settings, true));
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F6), settings, false));
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F6, true), settings, true));
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F6, false, true), settings, true));
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F5), settings, true));
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F7), settings, true));
+    settings.hdKey = KeyType::F1;
+    BOOST_TEST(mk::opensMenu(key(KeyType::F1), settings, true));
+    BOOST_TEST(!mk::opensMenu(key(KeyType::F6), settings, true));
+}
+
+BOOST_AUTO_TEST_CASE(AllKeyTarget)
+{
+    // Both on: off. Both off: on. Different: off first, the next press on.
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(true, true, true, true));
+    BOOST_TEST(graphicsMod::newLook::getAllTarget(true, false, true, false));
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(true, true, true, false));
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(true, false, true, true));
+    // Only loaded parts count
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(true, true, false, false));
+    BOOST_TEST(graphicsMod::newLook::getAllTarget(true, false, false, true));
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(false, false, true, true));
+    BOOST_TEST(graphicsMod::newLook::getAllTarget(false, true, true, false));
+    // The overlay font counts as a part: shown alone it goes off, off alone it goes on
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(false, false, false, false, true, true));
+    BOOST_TEST(graphicsMod::newLook::getAllTarget(false, false, false, false, true, false));
+    BOOST_TEST(!graphicsMod::newLook::getAllTarget(true, false, true, false, true, true));
+    BOOST_TEST(graphicsMod::newLook::getAllTarget(true, false, true, false, false, true));
+}
+
+BOOST_AUTO_TEST_CASE(FeatureNames)
+{
+    for(mk::Feature f :
+        {mk::Feature::Terrain, mk::Feature::Water, mk::Feature::Blend, mk::Feature::Shore, mk::Feature::LookNet,
+         mk::Feature::HdWorld, mk::Feature::HdUi, mk::Feature::Lava, mk::Feature::Swamp, mk::Feature::Toxic,
+         mk::Feature::Deco, mk::Feature::Roads, mk::Feature::Detail, mk::Feature::Snow, mk::Feature::Smoke,
+         mk::Feature::Fire, mk::Feature::OverlayFont})
+    {
+        const std::string name = mk::getFeatureName(f);
+        BOOST_TEST_REQUIRE(mk::parseFeatureName(name).has_value(), name);
+        BOOST_TEST((*mk::parseFeatureName(name) == f), name);
+    }
+    BOOST_TEST(mk::getFeatureName(mk::Feature::LookNet) == std::string("look_net"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Lava) == std::string("lava"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Deco) == std::string("deco"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Roads) == std::string("roads"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Detail) == std::string("detail"));
+    // (the mountain look was removed in the refactor: its name is unknown, the key then has no target)
+    BOOST_TEST(!mk::parseFeatureName("mountain").has_value());
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Snow) == std::string("snow"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Smoke) == std::string("smoke"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::Fire) == std::string("fire"));
+    BOOST_TEST(mk::getFeatureName(mk::Feature::OverlayFont) == std::string("overlay_font"));
+    BOOST_TEST(!mk::parseFeatureName("coast"));
+    BOOST_TEST(!mk::parseFeatureName(""));
+    // Default of the settings is a known feature
+    BOOST_TEST(mk::parseFeatureName(GraphicsModSettings().featureKeyTarget).has_value());
+}
+
+BOOST_AUTO_TEST_CASE(WithoutModKeysGoToTheGame)
+{
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    GraphicsModSettings settings;
+    for(KeyType kt : {KeyType::F4, KeyType::F5, KeyType::F6, KeyType::F7})
+        BOOST_TEST(mk::onKey(key(kt), settings).empty());
+}
+
+BOOST_AUTO_TEST_CASE(NewLookSwitchWithoutPackages)
+{
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    namespace nl = graphicsMod::newLook;
+    // Nothing to show: no effect, original game
+    BOOST_TEST(!nl::isAvailable());
+    BOOST_TEST(!nl::isOn());
+    {
+        English english;
+        BOOST_TEST(nl::getTitle(true) == "New look:");
+        BOOST_TEST(nl::getTitle(false) == "New look");
+        BOOST_TEST(nl::getTooltip(false) == "Needs the HD package");
+    }
+    nl::setOn(true);
+    BOOST_TEST(!nl::isOn());
+    GraphicsModSettings settings;
+    BOOST_TEST(settings.get(K::new_look));
+    nl::applyAtStart(settings);
+    settings.set(K::new_look, 0);
+    nl::applyAtStart(settings);
+    BOOST_TEST(!nl::isOn());
+}
+
+BOOST_FIXTURE_TEST_CASE(NewLookSwitchSharesTheAllKey, LookFixture)
+{
+    if(!loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    namespace nl = graphicsMod::newLook;
+    GraphicsModSettings settings;
+    BOOST_TEST_REQUIRE(nl::isAvailable());
+    BOOST_TEST(nl::isOn());
+    // new_look 0: everything hidden at start, the single switches are kept
+    settings.set(K::new_look, 0);
+    nl::applyAtStart(settings);
+    BOOST_TEST(!nl::isOn());
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+    BOOST_TEST(graphicsMod::terrainSurface::isEnabled());
+    // The all key switches on, the menu switch shows the same state
+    BOOST_TEST(mk::onKey(key(KeyType::F5), settings).rfind("All effects on", 0) == 0u);
+    BOOST_TEST(nl::isOn());
+    nl::setOn(false);
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+    BOOST_TEST(mk::onKey(key(KeyType::F5), settings).rfind("All effects on", 0) == 0u);
+    nl::setOn(true);
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+    BOOST_TEST(mk::onKey(key(KeyType::F5), settings) == "All effects off");
+    BOOST_TEST(!nl::isOn());
+}
+
+BOOST_FIXTURE_TEST_CASE(LookMoods, LookFixture)
+{
+    if(!loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    // Without sub folders there are no moods: every mood shows the package
+    BOOST_TEST(graphicsMod::worldLook::getNumMoods() == 0u);
+    graphicsMod::worldLook::setMood(2);
+    BOOST_TEST(graphicsMod::worldLook::getMood() == 0u);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test");
+    // Moods mood1, mood2 (mood4 is not found: mood3 is missing)
+    for(const char* sub : {"mood1", "mood2", "mood4"})
+    {
+        boost::filesystem::create_directories(dir / sub);
+        boost::nowide::ofstream(dir / sub / "look.json")
+          << R"({"format": "s2rtt-look", "version": 1, "name": "test-)" << sub << R"(", )"
+          << R"("passes": [{"shader": "a.frag", "inputs": ["src"], "outputs": ["out"]}]})";
+        boost::nowide::ofstream(dir / sub / "a.frag") << "#version 120\nvoid main() {}\n";
+    }
+    // The wanted mood (2) is kept across loading
+    BOOST_TEST_REQUIRE(graphicsMod::worldLook::load(dir.get().string()));
+    BOOST_TEST(graphicsMod::worldLook::getNumMoods() == 2u);
+    BOOST_TEST(graphicsMod::worldLook::getMood() == 2u);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test-mood2");
+    BOOST_TEST(graphicsMod::worldLook::getInfo().mood == 2u);
+    graphicsMod::worldLook::setMood(1);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test-mood1");
+    // More than the package has: the highest mood
+    graphicsMod::worldLook::setMood(3);
+    BOOST_TEST(graphicsMod::worldLook::getMood() == 2u);
+    graphicsMod::worldLook::setMood(0);
+    BOOST_TEST(graphicsMod::worldLook::getMood() == 0u);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test");
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+}
+
+// Colour world of the options menu: contract of the moods, the choice sets look_mood
+BOOST_FIXTURE_TEST_CASE(ColourWorldMoods, LookFixture)
+{
+    namespace cw = graphicsMod::colourWorld;
+    BOOST_TEST(cw::getMood(cw::Value::European) == 0u);
+    BOOST_TEST(cw::getMood(cw::Value::Autumn) == 1u);
+    BOOST_TEST(cw::getMood(cw::Value::Original) == 2u);
+    for(const cw::Value value : {cw::Value::Original, cw::Value::European, cw::Value::Autumn})
+        BOOST_TEST((cw::fromMood(cw::getMood(value)) == value));
+    BOOST_TEST(!cw::fromMood(3));
+    BOOST_TEST(cw::getTitle(true) == "Colour world:");
+    BOOST_TEST(cw::getName(cw::Value::Autumn) == "Autumnal");
+    BOOST_TEST(cw::getTooltip(false) == "Needs the HD package with colour worlds");
+    // Without moods: nothing to choose, the settings are kept as they are
+    BOOST_TEST(!cw::isAvailable());
+    BOOST_TEST(!cw::getCurrent());
+    if(!loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    for(const char* sub : {"mood1", "mood2"})
+    {
+        boost::filesystem::create_directories(dir / sub);
+        boost::nowide::ofstream(dir / sub / "look.json")
+          << R"({"format": "s2rtt-look", "version": 1, "name": "test-)" << sub << R"(", )"
+          << R"("passes": [{"shader": "a.frag", "inputs": ["src"], "outputs": ["out"]}]})";
+        boost::nowide::ofstream(dir / sub / "a.frag") << "#version 120\nvoid main() {}\n";
+    }
+    graphicsMod::worldLook::setMood(0);
+    BOOST_TEST_REQUIRE(graphicsMod::worldLook::load(dir.get().string()));
+    BOOST_TEST(cw::isAvailable());
+    BOOST_TEST((cw::getCurrent() == cw::Value::European));
+    GraphicsModSettings settings;
+    cw::set(cw::Value::Original, settings);
+    BOOST_TEST(settings.get(K::look_mood) == 2);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test-mood2");
+    BOOST_TEST((cw::getCurrent() == cw::Value::Original));
+    cw::set(cw::Value::Autumn, settings);
+    BOOST_TEST(settings.get(K::look_mood) == 1);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test-mood1");
+    cw::set(cw::Value::European, settings);
+    BOOST_TEST(settings.get(K::look_mood) == 0);
+    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test");
+}
+
+BOOST_FIXTURE_TEST_CASE(KeysWithLookPackage, LookFixture)
+{
+    if(!loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    BOOST_TEST_REQUIRE(graphicsMod::worldLook::isShown());
+    GraphicsModSettings settings;
+    // No HD package: the HD key goes to the game (cheat mode)
+    BOOST_TEST(mk::onKey(key(KeyType::F6), settings).empty());
+
+    if(graphicsMod::terrainSurface::isAvailable())
+    {
+        // Feature key, default: the coast (soft beaches and edge of the water)
+        BOOST_TEST_REQUIRE(graphicsMod::terrainSurface::getBlend() == graphicsMod::terrainSurface::BLEND_COAST);
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Coast off");
+        BOOST_TEST(graphicsMod::terrainSurface::getBlend() == graphicsMod::terrainSurface::BLEND_COAST - 1);
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Coast on");
+        BOOST_TEST(graphicsMod::terrainSurface::getBlend() == graphicsMod::terrainSurface::BLEND_COAST);
+
+        settings.featureKeyTarget = "blend";
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Soft transitions off");
+        BOOST_TEST(graphicsMod::terrainSurface::getBlend() == 0u);
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Soft transitions on");
+        BOOST_TEST(graphicsMod::terrainSurface::getBlend() == graphicsMod::terrainSurface::BLEND_COAST);
+
+        settings.featureKeyTarget = "terrain";
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Terrain shader off");
+        BOOST_TEST(!graphicsMod::terrainSurface::isEnabled());
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Terrain shader on");
+        BOOST_TEST(graphicsMod::terrainSurface::isEnabled());
+    }
+    if(graphicsMod::waterSurface::isAvailable())
+    {
+        settings.featureKeyTarget = "water";
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Water shader off");
+        BOOST_TEST(!graphicsMod::waterSurface::isEnabled());
+        mk::onKey(key(KeyType::F4), settings);
+        BOOST_TEST(graphicsMod::waterSurface::isEnabled());
+    }
+    settings.featureKeyTarget = "look_net";
+    BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Light and color off");
+    BOOST_TEST(!graphicsMod::worldLook::arePassesEnabled());
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+    mk::onKey(key(KeyType::F4), settings);
+    BOOST_TEST(graphicsMod::worldLook::arePassesEnabled());
+
+    // Features of the HD graphics need an HD package, unknown features do nothing
+    settings.featureKeyTarget = "hd_world";
+    BOOST_TEST(mk::onKey(key(KeyType::F4), settings).empty());
+    settings.featureKeyTarget = "coast";
+    BOOST_TEST(mk::onKey(key(KeyType::F4), settings).empty());
+
+    // All key: the shaders are on, so all go off
+    BOOST_TEST(mk::onKey(key(KeyType::F5), settings) == "All effects off");
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+    // A feature switched while the shaders are off says why it is not visible
+    settings.featureKeyTarget = "look_net";
+    BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Light and color off (Shaders off)");
+    graphicsMod::worldLook::setPassesEnabled(true);
+    // Shader key with Ctrl: the game gets it
+    BOOST_TEST(mk::onKey(key(KeyType::F7, true), settings).empty());
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+}
+
+BOOST_AUTO_TEST_CASE(ShadersWithoutPackage)
+{
+    English english;
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    GraphicsModSettings settings;
+    // Default: without package nothing to show, the keys go to the game
+    graphicsMod::worldLook::setShown(true);
+    BOOST_TEST(!graphicsMod::worldLook::isAvailable());
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+    BOOST_TEST(mk::onKey(key(KeyType::F7), settings).empty());
+
+    // Switched on (--shaders): the shader key switches the shaders of the world, their features work
+    graphicsMod::worldLook::setShadersWithoutPackage(true);
+    BOOST_TEST(graphicsMod::worldLook::isAvailable());
+    BOOST_TEST(!graphicsMod::worldLook::isLoaded());
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+    BOOST_TEST(!graphicsMod::worldLook::getInfo().package);
+    BOOST_TEST(!mk::onKey(key(KeyType::F7), settings).empty());
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+    BOOST_TEST(!mk::onKey(key(KeyType::F7), settings).empty());
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+    if(graphicsMod::waterSurface::isAvailable())
+    {
+        settings.featureKeyTarget = "water";
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Water shader off");
+        mk::onKey(key(KeyType::F4), settings);
+        BOOST_TEST(graphicsMod::waterSurface::isEnabled());
+    }
+    // No passes without package: the light and color feature has nothing to switch
+    settings.featureKeyTarget = "look_net";
+    BOOST_TEST(mk::onKey(key(KeyType::F4), settings).empty());
+    // All key: the shaders go off (no HD package)
+    BOOST_TEST(mk::onKey(key(KeyType::F5), settings) == "All effects off");
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+
+    graphicsMod::worldLook::setShadersWithoutPackage(false);
+    graphicsMod::worldLook::setShown(true);
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+}
+
+BOOST_AUTO_TEST_SUITE_END()

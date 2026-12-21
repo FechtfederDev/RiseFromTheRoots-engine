@@ -1,0 +1,93 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "DrawPoint.h"
+#include "graphicsMod/ObjectHook.h"
+#include "graphicsMod/WorldLook.h"
+#include "graphicsMod/core/FrameProfile.h"
+#include "hd/HdAssets.h"
+#include "gameTypes/FoWNode.h"
+#include "gameTypes/MapCoordinates.h"
+#include "gameTypes/MapTypes.h"
+#include <optional>
+#include <string>
+
+class GameWorldBase;
+class GameWorldView;
+
+/// The graphics mod in GameWorldView (adapter): the only interface the view of the world draws through. Draw opens a
+/// DrawScope and marks the terrain and the objects in it; each object it draws gets a scope of the object hook
+/// (graphicsMod::objectHook); the texts over the buildings go through the overlay font. Without the mod switched on,
+/// everything is drawn as the original.
+namespace graphicsMod::worldViewHook {
+
+/// GameWorldView::Draw from its start to its end: the frame profiler times the world and its parts, the HD graphics
+/// treat what is drawn as the game world (hdAssets::WorldScope), and the world look brackets the drawing of the world
+/// (worldLook::DrawScope; the names and the GUI after endObjects are not part of it).
+class DrawScope
+{
+public:
+    explicit DrawScope(GameWorldView& view);
+    ~DrawScope();
+    DrawScope(const DrawScope&) = delete;
+    DrawScope& operator=(const DrawScope&) = delete;
+
+    /// False while the world look draws the world a second time for its mask: the view must not advance its zoom then
+    bool isZoomAdvancing() const;
+    /// Before the terrain: the ships the player sees leave their trail for the wake, also out of the view
+    void beginTerrain();
+    /// After the terrain, before the objects. False if the view must not go through its objects: a mask whose image
+    /// recorded them draws them from its object list (objectHook::beginObjects)
+    bool beginObjects();
+    /// After the objects: the world look is applied to the world drawn so far, the GUI of the view follows
+    void endObjects();
+    /// What the viewer sees of the node in this frame (cached per frame for the terrain and the objects)
+    Visibility getVisibility(MapPoint pt) const;
+
+private:
+    GameWorldView& view_;
+    frameProfile::Scope profileWorld_;
+    hdAssets::WorldScope hdWorld_;
+    /// The part of the frame timed now
+    std::optional<frameProfile::Scope> profile_;
+    worldLook::DrawScope look_;
+};
+
+/// While the texts over the buildings are drawn: the zoom of the view scales the projection, the overlay font picks
+/// the atlas of the size really drawn
+class OverlayScope
+{
+public:
+    explicit OverlayScope(const GameWorldView& view);
+    ~OverlayScope();
+    OverlayScope(const OverlayScope&) = delete;
+    OverlayScope& operator=(const OverlayScope&) = delete;
+};
+
+/// Text over the buildings, centered at pos: with the overlay font if it is shown (overlay_font), else with the small
+/// font of the game
+void drawOverlayText(const DrawPoint& pos, const std::string& text, unsigned color);
+/// Distance of the lines of the texts over the buildings (name, then productivity or soldiers)
+unsigned getOverlayLineHeight();
+
+/// One boundary stone of node pt at its position bPos, drawn with its foot at foot (objectHook::StoneScope on the
+/// altitude of the ground there: of the node, or halfway to the neighbour the stone stands towards)
+class StoneScope
+{
+public:
+    StoneScope(const GameWorldBase& world, MapPoint pt, const DrawPoint& foot, BorderStonePos bPos);
+
+private:
+    objectHook::StoneScope scope_;
+};
+
+using objectHook::BorderScope;
+using objectHook::CatapultScope;
+using objectHook::FigureScope;
+using objectHook::FowScope;
+using objectHook::NodeScope;
+
+} // namespace graphicsMod::worldViewHook
