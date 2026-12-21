@@ -73,6 +73,7 @@ public:
     /// A fact of the map below its name: the top and the height of its row
     float getFactTop(unsigned index) const;
     float getFactHeight() const;
+    float getStartMarkSize() const;
 
     uiPainter::RectF getButton(Button button) const;
     /// Lowest part of the page: the bottom of the buttons
@@ -131,6 +132,8 @@ protected:
 private:
     void drawCategories(const Geometry& geometry) const;
     void drawPreview(const Geometry& geometry) const;
+    /// The start positions of the players on the map
+    void drawStarts(const Geometry& geometry) const;
     const std::string& getOriginalText(const Window& control) const;
 
     Controls controls_;

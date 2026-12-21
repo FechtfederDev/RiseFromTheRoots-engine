@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "WindowManager.h"
+#include "controls/ctrlPreviewMinimap.h"
 #include "controls/ctrlScrollBar.h"
 #include "controls/ctrlTable.h"
 #include "desktops/dskSelectMap.h"
@@ -17,7 +18,13 @@
 #include "helpers/EnumRange.h"
 #include "network/CreateServerInfo.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Map.h"
+#include "libsiedler2/ArchivItem_Map_Header.h"
+#include "libsiedler2/libsiedler2.h"
 #include "rttr/test/LogAccessor.hpp"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/filesystem/operations.hpp>
 #include <boost/test/unit_test.hpp>
 #include <map>
 #include <memory>
@@ -47,6 +54,7 @@ struct MapPageFixture : uiHelper::Fixture
     }
     ~MapPageFixture()
     {
+        set("ui_map_gallery", -1);
         set("ui_menu_tree", -1);
         set("ui_theme", -1);
         WINDOWMANAGER.cleanUp();
@@ -176,6 +184,23 @@ BOOST_AUTO_TEST_CASE(WithoutTheNewMenusTheSelectionKeepsTheLayoutOfRttR)
     BOOST_TEST((getPlaces(*desktop) == before));
 }
 
+BOOST_AUTO_TEST_CASE(StartPositionsAreSquaresOnlyWithoutTheNewMenus)
+{
+    auto desktop = std::make_unique<dskSelectMap>(CreateServerInfo(ServerType::Local, 0, "", "", false));
+    desktop->setActive(true);
+    const auto previews = desktop->getCtrls<ctrlPreviewMinimap>();
+    BOOST_TEST_REQUIRE(previews.size() == 1u);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    BOOST_TEST(previews[0]->hasStartPositionsShown());
+    // The page draws a symbol for each in their place
+    set("ui_menu_tree", 1);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    BOOST_TEST(!previews[0]->hasStartPositionsShown());
+    set("ui_menu_tree", 0);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    BOOST_TEST(previews[0]->hasStartPositionsShown());
+}
+
 BOOST_AUTO_TEST_CASE(PathsAreShownFromTheFolderOfTheGameOrOfTheUser)
 {
     const std::string game = "/usr/share/s25rttr";
@@ -219,6 +244,38 @@ BOOST_AUTO_TEST_CASE(PicturesOfFewMapsAreKept)
     BOOST_TEST(cache.size() == 2u);
 }
 
+// The file of the random map is written again for each new one
+BOOST_AUTO_TEST_CASE(AMapWrittenAnewGetsANewPicture)
+{
+    const rttr::test::TmpFolder folder;
+    const boost::filesystem::path path = folder / "Random.swd";
+    const auto writeMap = [&path](const uint16_t width) {
+        auto header = std::make_unique<libsiedler2::ArchivItem_Map_Header>();
+        header->setWidth(width);
+        header->setHeight(32);
+        auto map = std::make_unique<libsiedler2::ArchivItem_Map>();
+        map->init(std::move(header));
+        libsiedler2::Archiv archive;
+        archive.push(std::move(map));
+        BOOST_TEST_REQUIRE(libsiedler2::write(path, archive) == 0);
+    };
+    graphicsMod::uiMapGallery::PictureCache cache(2);
+    BOOST_TEST(!cache.make(path.string()));
+    for(const uint16_t width : {uint16_t(32), uint16_t(64)})
+    {
+        writeMap(width);
+        BOOST_TEST(!cache.find(path.string()));
+        const auto* picture = cache.make(path.string());
+        BOOST_TEST_REQUIRE(picture);
+        BOOST_TEST(picture->original.getMapSize().x == width);
+        BOOST_TEST(cache.find(path.string()) == picture);
+    }
+    // Another map of the same size, written later
+    boost::filesystem::last_write_time(path, boost::filesystem::last_write_time(path) + 10);
+    BOOST_TEST(!cache.find(path.string()));
+    BOOST_TEST(cache.size() == 0u);
+}
+
 BOOST_AUTO_TEST_CASE(AClickOnATileChoosesTheMapAndTheChoiceOfTheViewIsKept)
 {
     // The table comes first, its symbols choose the pictures
@@ -257,7 +314,6 @@ BOOST_AUTO_TEST_CASE(AClickOnATileChoosesTheMapAndTheChoiceOfTheViewIsKept)
     static_cast<Window&>(*desktop).msgPaintBefore();
     BOOST_TEST(table->isVisible());
     BOOST_TEST(!gallery->isVisible());
-    graphicsMod::uiMapGallery::choose(false);
 }
 
 BOOST_AUTO_TEST_CASE(TheBarAtTheRightScrollsThePicturesWithoutAWheel)
@@ -334,7 +390,6 @@ BOOST_AUTO_TEST_CASE(TheBarAtTheRightScrollsThePicturesWithoutAWheel)
     BOOST_TEST(!gallery->isVisible());
     BOOST_TEST(table->isVisible());
     BOOST_TEST(table->getCtrl<ctrlScrollBar>(0)->isVisible());
-    graphicsMod::uiMapGallery::choose(false);
 }
 
 // Scrolled far down, a category with fewer maps shows its last full page and not only the row of its last tile
@@ -372,7 +427,6 @@ BOOST_AUTO_TEST_CASE(FewerMapsKeepThePageOfThePicturesFull)
     setMaps(1);
     static_cast<Window&>(*desktop).msgPaintBefore();
     BOOST_TEST(gallery->getFirstRow() == 0u);
-    graphicsMod::uiMapGallery::choose(false);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

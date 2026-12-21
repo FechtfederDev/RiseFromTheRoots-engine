@@ -5,6 +5,7 @@
 #include "GamePlayer.h"
 #include "RttrForeachPt.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/overview/OverviewFile.h"
 #include "graphicsMod/overview/OverviewMap.h"
 #include "graphicsMod/overview/OverviewScene.h"
 #include "graphicsMod/overview/OverviewSnapshot.h"
@@ -18,10 +19,13 @@
 #include "nodeObjs/noTree.h"
 #include "gameData/TerrainDesc.h"
 #include "gameData/WorldDescription.h"
+#include "libsiedler2/ArchivItem_Map.h"
+#include "libsiedler2/ArchivItem_Map_Header.h"
 #include "rttr/test/LogAccessor.hpp"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -219,6 +223,67 @@ BOOST_FIXTURE_TEST_CASE(SceneNamesTheTerrainsOfTheMap, OverviewFixture)
     const auto terrain = world.getNode(MapPoint(0, 0)).t1.value;
     BOOST_TEST_REQUIRE(terrain < source.terrainNames.size());
     BOOST_TEST(!source.terrainNames[terrain].empty());
+}
+
+BOOST_FIXTURE_TEST_CASE(FileMapIsTheMapOfItsGame, OverviewFixture)
+{
+    using libsiedler2::MapLayer;
+    constexpr unsigned WIDTH = 12, HEIGHT = 8;
+    constexpr uint8_t TREE = 0xC5, GRANITE = 0xCC;
+    auto header = std::make_unique<libsiedler2::ArchivItem_Map_Header>();
+    header->setWidth(WIDTH);
+    header->setHeight(HEIGHT);
+    header->setGfxSet(0);
+    libsiedler2::ArchivItem_Map map;
+    map.init(std::move(header));
+    const WorldDescription& description = world.getDescription();
+    const auto landscape = world.getLandscapeType();
+    const auto water = description.terrain.find(
+      [&](const TerrainDesc& desc) { return desc.landscape == landscape && desc.kind == TerrainKind::Water; });
+    const auto mountain = description.terrain.find(
+      [&](const TerrainDesc& desc) { return desc.landscape == landscape && desc.kind == TerrainKind::Mountain; });
+    BOOST_TEST_REQUIRE(!!water);
+    BOOST_TEST_REQUIRE(!!mountain);
+    std::fill(map.getLayer(MapLayer::Terrain1).begin(), map.getLayer(MapLayer::Terrain1).end(),
+              description.get(water).s2Id);
+    std::fill(map.getLayer(MapLayer::Terrain2).begin(), map.getLayer(MapLayer::Terrain2).end(),
+              description.get(water).s2Id);
+    // A harbour is marked in the terrain
+    map.getLayer(MapLayer::Terrain1)[1] = description.get(mountain).s2Id | libsiedler2::HARBOR_MASK;
+    map.getLayer(MapLayer::Altitude)[2] = 17;
+    map.getLayer(MapLayer::ObjectType)[3] = TREE;
+    map.getLayer(MapLayer::ObjectType)[4] = GRANITE;
+
+    const std::optional<overview::FileMap> read = overview::readFileMap(map);
+    BOOST_TEST_REQUIRE(read.has_value());
+    BOOST_TEST(read->source.scene.width == WIDTH);
+    BOOST_TEST(read->source.scene.height == HEIGHT);
+    BOOST_TEST_REQUIRE(read->nodes.size() == WIDTH * HEIGHT);
+    Node expected;
+    expected.terrain1 = expected.terrain2 = water.value;
+    expected.sight = Sight::Visible;
+    BOOST_TEST((read->nodes[0] == expected));
+    BOOST_TEST(read->nodes[1].terrain1 == mountain.value);
+    BOOST_TEST(read->nodes[1].terrain2 == water.value);
+    BOOST_TEST(read->nodes[2].altitude == 17u);
+    BOOST_TEST((read->nodes[3].growth == Growth::Tree));
+    BOOST_TEST((read->nodes[4].growth == Growth::Granite));
+    // Only the terrains on the map are named
+    BOOST_TEST(read->source.terrainNames[mountain.value] == description.get(mountain).name);
+    const auto numNamed = std::count_if(read->source.terrainNames.begin(), read->source.terrainNames.end(),
+                                        [](const std::string& name) { return !name.empty(); });
+    BOOST_TEST(numNamed == 2);
+
+    // Without the HD ground the original map stays
+    for(const int value : {0, 1})
+    {
+        reg::set(reg::Key::ui_minimap_picture, value);
+        overview::FilePicture picture;
+        picture.setMap(&map);
+        picture.draw(graphicsMod::uiPainter::RectF(0.f, 0.f, 100.f, 80.f));
+        BOOST_TEST(!picture.isPainting());
+        BOOST_TEST(!picture.isCovering());
+    }
 }
 
 BOOST_AUTO_TEST_CASE(ShrunkTextureIsTheMeanOfItsBlocks)

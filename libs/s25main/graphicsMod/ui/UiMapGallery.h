@@ -4,9 +4,13 @@
 
 #pragma once
 
+#include "PreviewMinimap.h"
 #include "UiPainter.h"
 #include "UiTable.h"
 #include "Window.h"
+#include "graphicsMod/overview/OverviewFile.h"
+#include <cstdint>
+#include <ctime>
 #include <list>
 #include <memory>
 #include <optional>
@@ -14,7 +18,6 @@
 #include <utility>
 
 class ctrlTable;
-class PreviewMinimap;
 
 /// The maps of the selection of maps as pictures instead of a table: a tile for each row of the table with the drawn
 /// map, its name and below it the players and the size. The tiles show the rows of the table in its order, a click
@@ -63,6 +66,15 @@ private:
     float tileHeight_;
 };
 
+/// The map of a file: the detailed picture, or the original one while the pictures are not shown
+struct MapPicture
+{
+    explicit MapPicture(const libsiedler2::ArchivItem_Map& map);
+
+    PreviewMinimap original;
+    overview::FilePicture detailed;
+};
+
 /// Pictures of maps drawn from their files, the last ones used kept
 class PictureCache
 {
@@ -72,21 +84,39 @@ public:
     PictureCache(const PictureCache&) = delete;
     PictureCache& operator=(const PictureCache&) = delete;
 
-    /// The picture of the map file, nullptr while it is not made or if the file cannot be read
-    PreviewMinimap* find(const std::string& path);
+    /// The picture of the map file, nullptr while it is not made, if the file was written anew since (as the one of the
+    /// random map) or if it cannot be read
+    MapPicture* find(const std::string& path);
     /// Makes the picture of the map file (reads the file), nullptr if it cannot be read
-    PreviewMinimap* make(const std::string& path);
+    MapPicture* make(const std::string& path);
     unsigned size() const { return static_cast<unsigned>(pictures_.size()); }
+    /// Takes over finished paintings, also of pictures that are not drawn any more. Returns how many still run
+    unsigned updatePaintings();
 
 private:
+    /// Time of the last change and size of a file, tells whether it is still the one read
+    using Stamp = std::pair<std::time_t, uintmax_t>;
+    struct Entry
+    {
+        std::string path;
+        Stamp stamp;
+        /// nullptr for files that cannot be read
+        std::unique_ptr<MapPicture> picture;
+    };
+    static Stamp getStamp(const std::string& path);
+    /// The entry of the file as it is now, as the most recently used one, else nullptr
+    Entry* findEntry(const std::string& path);
+
     unsigned capacity_;
-    /// Most recently used first; nullptr for files that cannot be read
-    std::list<std::pair<std::string, std::unique_ptr<PreviewMinimap>>> pictures_;
+    /// Most recently used first
+    std::list<Entry> pictures_;
 };
 
+/// Where drawPicture draws the map, nothing for a map without nodes
+std::optional<uiPainter::RectF> getPlace(const MapPicture& picture, const uiPainter::RectF& room);
 /// Draws the picture of a map in the middle of the room in the aspect of the map (units of the screen) and returns
-/// where, nothing for a map without nodes
-std::optional<uiPainter::RectF> drawPicture(PreviewMinimap& picture, const uiPainter::RectF& room);
+/// where, nothing for a map without nodes. mayPaint: the painting of the detailed picture can start now
+std::optional<uiPainter::RectF> drawPicture(MapPicture& picture, const uiPainter::RectF& room, bool mayPaint = true);
 
 /// The tiles and the two symbols to switch between the table and the pictures, as a control of the desktop placed
 /// over the table and the line above it
@@ -139,6 +169,8 @@ private:
     /// Scrolls so that the chosen row is visible after it changed
     void followSelection();
     void drawSymbols() const;
+    /// Makes the pictures of the next tiles while nothing on the screen waits for its own: one in each frame
+    void makeAhead(const Layout& layout);
 
     ctrlTable& table_;
     Columns columns_;

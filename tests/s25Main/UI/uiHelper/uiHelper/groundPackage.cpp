@@ -4,6 +4,7 @@
 
 #include "groundPackage.hpp"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/overview/OverviewFile.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "pngFiles.hpp"
@@ -23,6 +24,7 @@ namespace {
     {
         const int value = isShown ? 1 : reg::entry(reg::Key::ui_minimap_picture).defaultValue;
         reg::set(reg::Key::ui_minimap_picture, value);
+        graphicsMod::overview::releaseFilePictures();
     }
 } // namespace
 

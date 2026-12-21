@@ -5,7 +5,6 @@
 #include "UiMapGallery.h"
 #include "CollisionDetection.h"
 #include "Loader.h"
-#include "PreviewMinimap.h"
 #include "UiMenuTree.h"
 #include "UiMenuTreeControls.h"
 #include "UiTable.h"
@@ -21,6 +20,7 @@
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ArchivItem_Map.h"
 #include "libsiedler2/prototypen.h"
+#include <boost/filesystem/operations.hpp>
 #include <boost/pointer_cast.hpp>
 #include <algorithm>
 #include <cmath>
@@ -137,35 +137,75 @@ float Layout::getFactsMiddle(const RectF& tile) const
     return getNameMiddle(tile) + (FACTS_BELOW_NAME_LINES * lineHeight_);
 }
 
+MapPicture::MapPicture(const libsiedler2::ArchivItem_Map& map) : original(&map)
+{
+    detailed.setMap(&map);
+}
+
 PictureCache::PictureCache(const unsigned capacity) : capacity_(capacity) {}
 
 PictureCache::~PictureCache() = default;
 
-PreviewMinimap* PictureCache::find(const std::string& path)
+PictureCache::Stamp PictureCache::getStamp(const std::string& path)
 {
-    const auto it =
-      std::find_if(pictures_.begin(), pictures_.end(), [&path](const auto& entry) { return entry.first == path; });
-    if(it == pictures_.end())
-        return nullptr;
-    pictures_.splice(pictures_.begin(), pictures_, it);
-    return pictures_.front().second.get();
+    boost::system::error_code ec;
+    const std::time_t time = boost::filesystem::last_write_time(path, ec);
+    const uintmax_t size = boost::filesystem::file_size(path, ec);
+    return {time, size};
 }
 
-PreviewMinimap* PictureCache::make(const std::string& path)
+PictureCache::Entry* PictureCache::findEntry(const std::string& path)
 {
-    if(PreviewMinimap* picture = find(path))
-        return picture;
-    std::unique_ptr<PreviewMinimap> picture;
+    const auto it =
+      std::find_if(pictures_.begin(), pictures_.end(), [&path](const Entry& entry) { return entry.path == path; });
+    if(it == pictures_.end())
+        return nullptr;
+    if(it->stamp != getStamp(path))
+    {
+        pictures_.erase(it);
+        return nullptr;
+    }
+    pictures_.splice(pictures_.begin(), pictures_, it);
+    return &pictures_.front();
+}
+
+MapPicture* PictureCache::find(const std::string& path)
+{
+    const Entry* entry = findEntry(path);
+    return entry ? entry->picture.get() : nullptr;
+}
+
+MapPicture* PictureCache::make(const std::string& path)
+{
+    if(const Entry* entry = findEntry(path))
+        return entry->picture.get();
+    // (before the file is read: one written meanwhile is read again)
+    const Stamp stamp = getStamp(path);
+    std::unique_ptr<MapPicture> picture;
     libsiedler2::Archiv archive;
     if(libsiedler2::loader::loadMAP(path, archive) == 0)
     {
         if(const auto* map = dynamic_cast<const libsiedler2::ArchivItem_Map*>(archive[0]))
-            picture = std::make_unique<PreviewMinimap>(map);
+            picture = std::make_unique<MapPicture>(*map);
     }
-    pictures_.emplace_front(path, std::move(picture));
+    pictures_.push_front(Entry{path, stamp, std::move(picture)});
     if(pictures_.size() > capacity_)
         pictures_.pop_back();
-    return pictures_.front().second.get();
+    return pictures_.front().picture.get();
+}
+
+unsigned PictureCache::updatePaintings()
+{
+    unsigned numPaintings = 0;
+    for(auto& entry : pictures_)
+    {
+        if(!entry.picture)
+            continue;
+        entry.picture->detailed.update(false);
+        if(entry.picture->detailed.isPainting())
+            ++numPaintings;
+    }
+    return numPaintings;
 }
 
 Gallery::Gallery(Window* parent, const unsigned id, ctrlTable& table, const Columns columns)
@@ -426,6 +466,7 @@ void Gallery::drawImpl()
     const Layout layout = getLayout();
     const unsigned numTiles = layout.getNumVisibleRows() * layout.getNumColumns();
     unsigned numNew = 0;
+    unsigned numPaintings = pictures_.updatePaintings();
     for(unsigned i = 0; i < numTiles && firstRow_ + i < table_.getNumRows(); ++i)
     {
         const unsigned row = firstRow_ + i;
@@ -436,7 +477,7 @@ void Gallery::drawImpl()
         uiPainter::strokeRoundRect(uiPainter::snap(tile, uiPainter::getScale()), 0.f, tok::LINE_WIDTH,
                                    tok::withAlpha(BRONZE_LIGHT, (isChosenRow ? 1.f : EDGE_ALPHA) * alpha));
         const std::string& path = table_.getItemText(row, columns_.path);
-        PreviewMinimap* picture = pictures_.find(path);
+        MapPicture* picture = pictures_.find(path);
         if(!picture && numNew < NEW_PICTURES_PER_FRAME)
         {
             ++numNew;
@@ -444,7 +485,12 @@ void Gallery::drawImpl()
         }
         const RectF room = layout.getPicture(tile);
         if(picture)
-            drawPicture(*picture, room);
+        {
+            const bool wasPainting = picture->detailed.isPainting();
+            drawPicture(*picture, room, numPaintings < overview::getMaxThreads());
+            if(!wasPainting && picture->detailed.isPainting())
+                ++numPaintings;
+        }
         const float textRoom = room.getWidth();
         const unsigned textColor = tok::toArgb(tok::withAlpha(tok::TEXT, alpha));
         const auto middleX = static_cast<int>(std::round((tile.left + tile.right) / 2.f));
@@ -457,25 +503,62 @@ void Gallery::drawImpl()
                               FontStyle::CENTER | FontStyle::VCENTER,
                               tok::toArgb(tok::withAlpha(tok::TEXT_QUIET, alpha)), textRoom);
     }
+    if(numNew == 0 && numPaintings == 0)
+        makeAhead(layout);
     uiTable::drawScrollBar(getScrollBar(), getButtonHeight(), getNumTileRows(layout), layout.getNumVisibleRows(),
                            firstRow_ / layout.getNumColumns(), hold_.getDirection());
 }
 
-std::optional<RectF> drawPicture(PreviewMinimap& picture, const RectF& room)
+void Gallery::makeAhead(const Layout& layout)
 {
-    if(prodOfComponents(picture.getMapSize()) == 0)
+    const unsigned numColumns = layout.getNumColumns();
+    const unsigned numTiles = layout.getNumVisibleRows() * numColumns;
+    // A row above and a page below, not more than are kept
+    const unsigned begin = firstRow_ - std::min(firstRow_, numColumns);
+    const unsigned end = std::min({unsigned(table_.getNumRows()), firstRow_ + 2u * numTiles, begin + CACHE_CAPACITY});
+    for(unsigned row = begin; row < end; ++row)
+    {
+        if(row >= firstRow_ && row < firstRow_ + numTiles)
+            continue;
+        const std::string& path = table_.getItemText(row, columns_.path);
+        MapPicture* picture = pictures_.find(path);
+        const bool isNew = !picture;
+        if(isNew)
+            picture = pictures_.make(path);
+        const std::optional<RectF> place =
+          picture ? getPlace(*picture, layout.getPicture(layout.getTile(row % numColumns))) : std::nullopt;
+        if(place)
+            picture->detailed.prepare(uiPainter::toRectF(toRect(*place)));
+        if(isNew || (picture && picture->detailed.isPainting()))
+            return;
+    }
+}
+
+std::optional<RectF> getPlace(const MapPicture& picture, const RectF& room)
+{
+    const MapExtent mapSize = picture.original.getMapSize();
+    if(prodOfComponents(mapSize) == 0)
         return std::nullopt;
     // The width of the map is scaled for the triangles of the nodes
-    const auto mapWidth = static_cast<float>(picture.getMapSize().x * MINIMAP_SCALE_X);
-    const auto mapHeight = static_cast<float>(picture.getMapSize().y);
+    const auto mapWidth = static_cast<float>(mapSize.x * MINIMAP_SCALE_X);
+    const auto mapHeight = static_cast<float>(mapSize.y);
     const float scale = std::min(room.getWidth() / mapWidth, room.getHeight() / mapHeight);
     const float width = mapWidth * scale;
     const float height = mapHeight * scale;
     const float left = (room.left + room.right - width) / 2.f;
     const float top = (room.top + room.bottom - height) / 2.f;
-    const RectF drawn(left, top, left + width, top + height);
-    picture.draw(toRect(drawn));
-    return drawn;
+    return RectF(left, top, left + width, top + height);
+}
+
+std::optional<RectF> drawPicture(MapPicture& picture, const RectF& room, const bool mayPaint)
+{
+    const std::optional<RectF> place = getPlace(picture, room);
+    if(!place)
+        return std::nullopt;
+    if(!picture.detailed.isCovering())
+        picture.original.draw(toRect(*place));
+    picture.detailed.draw(uiPainter::toRectF(toRect(*place)), mayPaint);
+    return place;
 }
 
 void Gallery::drawSymbols() const

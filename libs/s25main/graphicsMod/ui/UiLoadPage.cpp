@@ -4,7 +4,6 @@
 
 #include "UiLoadPage.h"
 #include "Loader.h"
-#include "PreviewMinimap.h"
 #include "RTTR_Assert.h"
 #include "Savegame.h"
 #include "UiFont.h"
@@ -379,7 +378,7 @@ void Page::drawPreview(const Geometry& geometry, const PointF& origin)
 {
     const float alpha = uiTheme::getEntranceAlpha();
     const RectF place = movedBy(geometry.getPreview(), origin.x, origin.y);
-    PreviewMinimap* picture = chosen_.mapFile ? pictures_.make(*chosen_.mapFile) : nullptr;
+    uiMapGallery::MapPicture* picture = chosen_.mapFile ? pictures_.make(*chosen_.mapFile) : nullptr;
     const std::optional<RectF> drawn = picture ? uiMapGallery::drawPicture(*picture, place) : std::nullopt;
     uiSettingsPage::drawPlateFrame(geometry.getPage(), drawn.value_or(place));
     const auto& selection = controls_.table->getSelection();

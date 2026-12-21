@@ -4,6 +4,7 @@
 
 #include "ctrlPreviewMinimap.h"
 #include "RTTR_Assert.h"
+#include "graphicsMod/overview/OverviewFile.h"
 #include "libsiedler2/ArchivItem_Map.h"
 #include "libsiedler2/ArchivItem_Map_Header.h"
 
@@ -18,6 +19,7 @@ ctrlPreviewMinimap::ctrlPreviewMinimap(Window* parent, const unsigned id, const 
                                        libsiedler2::ArchivItem_Map* s2map)
     : ctrlMinimap(parent, id, pos, size, Extent(2, 2), Extent(0, 0)), minimap(nullptr)
 {
+    detailedMap = std::make_shared<graphicsMod::overview::FilePicture>();
     setMap(s2map);
 }
 
@@ -34,6 +36,7 @@ void ctrlPreviewMinimap::drawImpl()
 
     // Map ansich zeichnen
     drawMap(minimap);
+    detailedMap->draw(graphicsMod::uiPainter::toRectF(getMapDrawArea()));
 
     if(!areStartPositionsShown)
         return;
@@ -66,6 +69,7 @@ void ctrlPreviewMinimap::setMap(const libsiedler2::ArchivItem_Map* const s2map)
 {
     for(auto& player : players)
         player.pos = MapPoint::invalid();
+    detailedMap->setMap(s2map);
     if(!s2map)
     {
         setMapSize(Extent::all(0));

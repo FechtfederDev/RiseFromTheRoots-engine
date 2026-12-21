@@ -6,6 +6,7 @@
 #include "GamePlayer.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/overview/OverviewFile.h"
 #include "graphicsMod/overview/OverviewHooks.h"
 #include "graphicsMod/overview/OverviewScene.h"
 #include "world/GameWorldBase.h"
@@ -270,6 +271,7 @@ void prepare(std::shared_ptr<OverviewMap>& map, const GameWorldViewer& viewer)
     {
         // (the old one ends first, two pictures are never in memory)
         map.reset();
+        releaseFilePictures();
         map = std::make_shared<OverviewMap>(viewer);
     }
 }

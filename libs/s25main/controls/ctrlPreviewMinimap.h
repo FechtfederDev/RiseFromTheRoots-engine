@@ -6,6 +6,7 @@
 
 #include "PreviewMinimap.h"
 #include "ctrlMinimap.h"
+#include "graphicsMod/overview/OverviewHooks.h"
 #include "gameTypes/MapCoordinates.h"
 #include "gameData/MaxPlayers.h"
 #include <array>
@@ -17,6 +18,8 @@ class ctrlPreviewMinimap : public ctrlMinimap
 {
     /// Minimap
     PreviewMinimap minimap;
+    /// Drawn over the minimap once it is painted
+    std::shared_ptr<graphicsMod::overview::FilePicture> detailedMap;
     /// Startpositionen der Spieler
     struct Player
     {
@@ -41,8 +44,10 @@ public:
     void setPlayerColor(unsigned id, unsigned color) { players[id].color = color; }
     /// Middle of the start position of the player on the screen, nothing if the map has none for him
     std::optional<DrawPoint> getStartPosition(unsigned id) const;
+    unsigned getPlayerColor(unsigned id) const { return players[id].color; }
     /// Draw the start positions as coloured squares (default) or leave them to others drawing above the map
     void setStartPositionsShown(bool shown) { areStartPositionsShown = shown; }
+    bool hasStartPositionsShown() const { return areStartPositionsShown; }
 
     void setMap(const libsiedler2::ArchivItem_Map* s2map);
 };

@@ -19,7 +19,6 @@
 #include "controls/ctrlMinimap.h"
 #include "controls/ctrlPreviewMinimap.h"
 #include "controls/ctrlText.h"
-#include "graphicsMod/core/MathHelpers.h"
 #include "helpers/EnumRange.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
@@ -64,11 +63,6 @@ namespace {
     constexpr float SYMBOL_CELL = 64.f;
     constexpr float NATION_SYMBOL_LINES = 1.6f;
     /// Start of a player on the map: the symbol of his nation in his colour with an edge, an open place as a ring
-    constexpr float START_SYMBOL_CELL = 56.f;
-    constexpr float START_SYMBOL_LINES = 1.4f;
-    constexpr unsigned START_EDGE_STEPS = 8;
-    constexpr float START_EDGE_PART = 1.f / 16.f;
-    constexpr float START_EDGE_ALPHA = 0.85f;
     constexpr float OPEN_START_PART = 0.18f;
     constexpr float OPEN_START_ALPHA = 0.8f;
     /// Widths of the columns: as in the design for the single player game, narrower with more columns; the name gets
@@ -350,7 +344,7 @@ float Geometry::getNationSymbolMiddle() const
 
 float Geometry::getStartSymbolSize() const
 {
-    return std::max(START_SYMBOL_CELL * getScale(), START_SYMBOL_LINES * lineHeight_);
+    return uiMenuTree::getStartMarkSize(getScale(), lineHeight_);
 }
 
 float Geometry::getSettingsTop() const
@@ -886,28 +880,7 @@ void Page::drawStarts(const Geometry& geometry) const
             continue;
         }
         const uiMenuTree::Symbol symbol = controls_.getNationSymbol(row);
-        const tok::Rgba playerColor = tok::withAlpha(tok::fromArgb(*color), alpha);
-        if(!uiMenuTree::hasSymbol(symbol, visible))
-        {
-            const float radius = OPEN_START_PART * size;
-            const RectF dot(x - radius, y - radius, x + radius, y + radius);
-            uiPainter::fillRoundRect(dot, radius, playerColor);
-            uiPainter::strokeRoundRect(dot, radius, tok::LINE_WIDTH,
-                                       tok::withAlpha(tok::INK, START_EDGE_ALPHA * alpha));
-            continue;
-        }
-        // An edge around the symbol, dark for most colours and light for dark ones: the symbol drawn in it a little
-        // to each side, then in the colour of the player
-        const float edge = std::max(1.f, START_EDGE_PART * size);
-        const tok::Rgba edgeColor =
-          tok::withAlpha(tok::fromArgb(uiTheme::getTextColorOn(*color)), START_EDGE_ALPHA * alpha);
-        for(unsigned step = 0; step < START_EDGE_STEPS; ++step)
-        {
-            const float angle = 2.f * math::PI * static_cast<float>(step) / static_cast<float>(START_EDGE_STEPS);
-            uiMenuTree::drawSymbol(symbol, visible, x + edge * std::cos(angle), y + edge * std::sin(angle), edgeColor,
-                                   size);
-        }
-        uiMenuTree::drawSymbol(symbol, visible, x, y, playerColor, size);
+        uiMenuTree::drawStartMark(symbol, visible, x, y, *color, alpha, size);
     }
 }
 

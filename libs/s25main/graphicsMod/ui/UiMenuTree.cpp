@@ -822,6 +822,40 @@ void drawSymbol(const Symbol symbol, const RectF& visible, const float x, const 
                             RectF(index / count, 0.f, (index + 1.f) / count, 1.f), getTexture(*p).texture.get(), color);
 }
 
+float getStartMarkSize(const float scale, const float lineHeight)
+{
+    constexpr float CELL = 56.f;
+    constexpr float NUM_LINES = 1.4f;
+    return std::max(CELL * scale, NUM_LINES * lineHeight);
+}
+
+void drawStartMark(const Symbol symbol, const RectF& visible, const float x, const float y, const unsigned playerColor,
+                   const float alpha, const float size)
+{
+    constexpr float EDGE_ALPHA = 0.85f;
+    constexpr float EDGE_PART = 1.f / 16.f;
+    constexpr unsigned NUM_EDGE_STEPS = 8;
+    constexpr float DOT_PART = 0.18f;
+    const tok::Rgba color = tok::withAlpha(tok::fromArgb(playerColor), alpha);
+    if(!hasSymbol(symbol, visible))
+    {
+        const float radius = DOT_PART * size;
+        const RectF dot(x - radius, y - radius, x + radius, y + radius);
+        uiPainter::fillRoundRect(dot, radius, color);
+        uiPainter::strokeRoundRect(dot, radius, tok::LINE_WIDTH, tok::withAlpha(tok::INK, EDGE_ALPHA * alpha));
+        return;
+    }
+    // The edge, dark for most colours and light for dark ones: the symbol drawn in it a little to each side
+    const float edge = std::max(1.f, EDGE_PART * size);
+    const tok::Rgba edgeColor = tok::withAlpha(tok::fromArgb(uiTheme::getTextColorOn(playerColor)), EDGE_ALPHA * alpha);
+    for(unsigned step = 0; step < NUM_EDGE_STEPS; ++step)
+    {
+        const float angle = 2.f * math::PI * static_cast<float>(step) / static_cast<float>(NUM_EDGE_STEPS);
+        drawSymbol(symbol, visible, x + edge * std::cos(angle), y + edge * std::sin(angle), edgeColor, size);
+    }
+    drawSymbol(symbol, visible, x, y, color, size);
+}
+
 void reload()
 {
     releaseGl(true);

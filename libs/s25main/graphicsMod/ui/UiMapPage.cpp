@@ -12,18 +12,20 @@
 #include "UiTokens.h"
 #include "controls/ctrlBaseText.h"
 #include "controls/ctrlButton.h"
-#include "controls/ctrlMinimap.h"
 #include "controls/ctrlOptionGroup.h"
+#include "controls/ctrlPreviewMinimap.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
 #include "helpers/EnumRange.h"
 #include "helpers/format.hpp"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "gameData/MaxPlayers.h"
 #include <boost/filesystem/path.hpp>
 #include <algorithm>
 #include <cmath>
 #include <mygettext/mygettext.h>
+#include <optional>
 
 namespace graphicsMod::uiMapPage {
 
@@ -188,6 +190,11 @@ RectF Geometry::getButton(const Button button) const
     return RectF(x + left * getScale(), top, x + right * getScale(), top + getButtonHeight());
 }
 
+float Geometry::getStartMarkSize() const
+{
+    return uiMenuTree::getStartMarkSize(getScale(), lineHeight_);
+}
+
 float Geometry::getBottom() const
 {
     return getButton(Button::RandomMap).bottom;
@@ -258,6 +265,8 @@ void Page::place()
     }
     placements_.setPlace(*controls_.table, geometry.getTable());
     placements_.setPlace(*controls_.preview, geometry.getPreview());
+    if(auto* preview = dynamic_cast<ctrlPreviewMinimap*>(controls_.preview))
+        preview->setStartPositionsShown(false);
     for(ctrlText* text : {controls_.mapName, controls_.mapFile})
     {
         placements_.save(*text);
@@ -281,6 +290,8 @@ void Page::restore()
         return;
     gallery_->hide();
     placements_.restore();
+    if(auto* preview = dynamic_cast<ctrlPreviewMinimap*>(controls_.preview))
+        preview->setStartPositionsShown(true);
     isPlaced_ = false;
 }
 
@@ -359,11 +370,28 @@ void Page::drawPreview(const Geometry& geometry) const
                                                                 movedBy(geometry.getPreview(), origin));
     if(!hasMap)
         return;
+    drawStarts(geometry);
     uiTheme::drawLabel(uiFont::Face::Title, geometry.getMapNameSize(), toPoint(left, geometry.getMapNameTop() + oy),
                        controls_.mapName->getText(), FontStyle::LEFT | FontStyle::TOP,
                        tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));
     drawFacts(controls_.getFacts(), left, right, geometry.getFactTop(0) + oy, geometry.getFactHeight(),
               uiSettingsPage::design::LABEL_GAP * geometry.getScale());
+}
+
+void Page::drawStarts(const Geometry& geometry) const
+{
+    const auto* preview = dynamic_cast<const ctrlPreviewMinimap*>(controls_.preview);
+    if(!preview)
+        return;
+    const RectF visible = uiMenuTree::getVisible(getParent()->getSize());
+    for(unsigned player = 0; player < MAX_PLAYERS; ++player)
+    {
+        // The nations are chosen on the next page: the sign of the Romans, the first choice there, for all
+        if(const std::optional<DrawPoint> start = preview->getStartPosition(player))
+            uiMenuTree::drawStartMark(uiMenuTree::Symbol::Romans, visible, static_cast<float>(start->x),
+                                      static_cast<float>(start->y), preview->getPlayerColor(player),
+                                      uiTheme::getEntranceAlpha(), geometry.getStartMarkSize());
+    }
 }
 
 void drawFacts(const std::vector<std::pair<std::string, std::string>>& facts, const float left, const float right,

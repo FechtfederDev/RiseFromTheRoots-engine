@@ -143,6 +143,13 @@ bool hasSymbol(Symbol symbol, const uiPainter::RectF& visible);
 void drawSymbol(Symbol symbol, const uiPainter::RectF& visible, float x, float y, uiTokens::Rgba color,
                 float cellSize = 0.f);
 
+/// Side of the cell of a start position on a map in units of the desktop. scale: of the canvas of the page
+float getStartMarkSize(float scale, float lineHeight);
+/// Marks a start position on a map: the symbol in the colour of its player (0xAARRGGBB) with an edge, so that it
+/// stands out from any ground. A dot if the picture of the symbols lacks it.
+void drawStartMark(Symbol symbol, const uiPainter::RectF& visible, float x, float y, unsigned playerColor, float alpha,
+                   float size);
+
 /// Forgets the description and the pictures: the next use reads them again from the folder (after it changed)
 void reload();
 
