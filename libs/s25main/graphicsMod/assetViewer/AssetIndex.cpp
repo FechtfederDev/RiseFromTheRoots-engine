@@ -3,8 +3,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/assetViewer/AssetIndex.h"
+#include "RTTR_Assert.h"
 #include "helpers/containerUtils.h"
 #include "s25util/Log.h"
+#include <boost/algorithm/string/classification.hpp>
+#include <boost/algorithm/string/split.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
@@ -20,14 +23,35 @@ namespace graphicsMod::assetViewer {
 namespace {
     /// Version of both files this reader understands
     constexpr unsigned FORMAT_VERSION = 1;
-    /// State of a finished building in the ids of the catalog, the other states of the building are its parts
-    constexpr const char* FINISHED_STATE = "fertig";
 
-    /// Id of the group without its state, empty if the id has a single part
-    std::string getObjectId(const Group& group)
+    /// Seasons of a building in the ids of the catalog (category/people/season/building/state)
+    constexpr const char* SUMMER = "sommer";
+    constexpr const char* WINTER = "winter";
+
+    /// What makes a group part of a building
+    struct BuildingId
     {
-        const auto pos = group.id.rfind('/');
-        return pos == std::string::npos ? std::string() : group.id.substr(0, pos);
+        /// The id without the season and the state, the same for all groups of the building; empty if the id has a
+        /// single part
+        std::string key;
+        /// Name of the building in the catalog, empty if the id names no season
+        std::string name;
+        bool isWinter = false;
+    };
+
+    BuildingId getBuildingId(const Group& group)
+    {
+        std::vector<std::string> parts;
+        boost::split(parts, group.id, boost::is_any_of("/"));
+        BuildingId id;
+        if(parts.size() == 5 && (parts[2] == SUMMER || parts[2] == WINTER))
+        {
+            id.key = parts[0] + "/" + parts[1] + "/" + parts[3];
+            id.name = parts[3];
+            id.isWinter = parts[2] == WINTER;
+        } else if(parts.size() > 1)
+            id.key = group.id.substr(0, group.id.rfind('/'));
+        return id;
     }
 
     ptree readFile(const bfs::path& file)
@@ -220,31 +244,72 @@ std::vector<std::string> getPeople(const Catalog& catalog, const std::string& ca
     return result;
 }
 
-std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups)
+std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups, const IsSamePicture& isSame)
 {
+    struct Building
+    {
+        std::optional<unsigned> entryIdx;
+        /// The groups of each season by their state, in the order of the catalog
+        std::vector<const Group*> summer, winter;
+    };
+    std::map<std::string, Building> buildings;
+    for(const Group* group : groups)
+    {
+        const BuildingId id = getBuildingId(*group);
+        if(getState(*group) == FINISHED_STATE && !id.key.empty())
+            buildings.emplace(id.key, Building{});
+    }
+    // An entry for each building where its first finished group is, the other groups in their place
     std::vector<ListEntry> entries;
-    std::map<std::string, unsigned> buildingEntries;
     for(const Group* group : groups)
     {
-        if(getState(*group) == FINISHED_STATE && !getObjectId(*group).empty())
-            buildingEntries.emplace(getObjectId(*group), 0u);
-    }
-    std::vector<const Group*> parts;
-    for(const Group* group : groups)
-    {
-        const std::string objectId = getObjectId(*group);
-        const auto building = buildingEntries.find(objectId);
-        if(building == buildingEntries.end())
-            entries.push_back(ListEntry{group->id, group, {}});
-        else if(getState(*group) == FINISHED_STATE)
+        const BuildingId id = getBuildingId(*group);
+        const auto building = buildings.find(id.key);
+        if(building == buildings.end())
         {
-            building->second = static_cast<unsigned>(entries.size());
-            entries.push_back(ListEntry{objectId, group, {}});
-        } else
-            parts.push_back(group);
+            entries.push_back(ListEntry{group->id, group, {}, {}, {}});
+            continue;
+        }
+        if(getState(*group) == FINISHED_STATE && !building->second.entryIdx)
+        {
+            building->second.entryIdx = static_cast<unsigned>(entries.size());
+            entries.push_back(ListEntry{id.key, group, {}, group->people, id.name});
+        }
+        (id.isWinter ? building->second.winter : building->second.summer).push_back(group);
     }
-    for(const Group* part : parts)
-        entries[buildingEntries.at(getObjectId(*part))].parts.push_back(part);
+    for(const auto& idAndBuilding : buildings)
+    {
+        const Building& building = idAndBuilding.second;
+        RTTR_Assert(building.entryIdx);
+        ListEntry& entry = entries[*building.entryIdx];
+        const auto findState = [](const std::vector<const Group*>& season, const std::string& state) -> const Group* {
+            const auto it = std::find_if(season.begin(), season.end(),
+                                         [&state](const Group* group) { return getState(*group) == state; });
+            return it == season.end() ? nullptr : *it;
+        };
+        const Group* summerFinished = findState(building.summer, FINISHED_STATE);
+        const Group* winterFinished = findState(building.winter, FINISHED_STATE);
+        entry.group = summerFinished ? summerFinished : winterFinished;
+        if(summerFinished && winterFinished)
+            entry.parts.push_back(ListPart{winterFinished, FINISHED_STATE, true});
+        for(const Group* summer : building.summer)
+        {
+            const std::string state = getState(*summer);
+            if(state == FINISHED_STATE)
+                continue;
+            entry.parts.push_back(ListPart{summer, state, false});
+            const Group* winter = findState(building.winter, state);
+            if(winter && !isSame(*summer, *winter))
+                entry.parts.push_back(ListPart{winter, state, true});
+        }
+        // States only in the winter, or of a building only of the winter
+        for(const Group* winter : building.winter)
+        {
+            const std::string state = getState(*winter);
+            if(winter != entry.group && state != FINISHED_STATE && !findState(building.summer, state))
+                entry.parts.push_back(ListPart{winter, state, summerFinished != nullptr});
+        }
+    }
     return entries;
 }
 

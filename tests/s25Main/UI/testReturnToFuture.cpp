@@ -18,6 +18,8 @@
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "gameTypes/BuildingType.h"
+#include "gameData/BuildingConsts.h"
 #include "rttr/test/LogAccessor.hpp"
 #include "rttr/test/TmpFolder.hpp"
 #include <boost/filesystem/operations.hpp>
@@ -25,6 +27,7 @@
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <memory>
+#include <mygettext/mygettext.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -343,8 +346,8 @@ BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
         static_cast<Window&>(desktop).msgTableLeftButton(table.getID(), table.getSelection());
     };
     using Texts = std::vector<std::string>;
-    const std::string mill = "Romans/sommer/Mill";
-    const std::string well = "Africans/sommer/Well";
+    const std::string mill = "Romans - Mill";
+    const std::string well = "Africans - Well";
     const std::string flag = "gruen/Truppenfahne";
 
     // Each building once, with the status of the finished one
@@ -394,6 +397,50 @@ BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
     BOOST_TEST((getColumn(table, 1) == Texts{mill, well, "   Under construction", flag}));
     BOOST_TEST((table.getSelection() == 2u));
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Africans/sommer/Well/rohbau, AFR_Z.LST 301");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(BuildingShowsItsWinterAndTheStatesWhoseWinterLooksDifferent)
+{
+    // The construction of the winter is the same image as that of the summer, the door another one
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "gebaeude", "titel": "Buildings"}],
+        "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+        "gruppen": [
+          {"id": "gebaeude/Romans/sommer/Tannery/fertig", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 250]]},
+          {"id": "gebaeude/Romans/sommer/Tannery/rohbau", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 251]]},
+          {"id": "gebaeude/Romans/sommer/Tannery/tuer", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 252]]},
+          {"id": "gebaeude/Romans/winter/Tannery/fertig", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 260]]},
+          {"id": "gebaeude/Romans/winter/Tannery/rohbau", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 251]]},
+          {"id": "gebaeude/Romans/winter/Tannery/tuer", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 262]]},
+          {"id": "gebaeude/Romans/winter/DonkeyBreeder/fertig", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 270]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    using Texts = std::vector<std::string>;
+    // One entry per people and building, named as in the game (the catalog names the donkey breeding otherwise)
+    const std::string donkeys = std::string("Romans - ") + _(BUILDING_NAMES[BuildingType::DonkeyBreeder]);
+    BOOST_TEST(getColumn(table, 1) == (Texts{"Romans - Tannery", donkeys}), boost::test_tools::per_element());
+    table.setSelection(0u);
+    static_cast<Window&>(desktop).msgTableLeftButton(table.getID(), table.getSelection());
+    BOOST_TEST(
+      getColumn(table, 1)
+        == (Texts{"Romans - Tannery", "   Winter", "   Under construction", "   Door", "   Door (winter)", donkeys}),
+      boost::test_tools::per_element());
+    // The summer is the entry itself, the winter its first part
+    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Tannery/fertig, AFR_Z.LST 250");
+    table.setSelection(1u);
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/winter/Tannery/fertig, AFR_Z.LST 260");
+    table.setSelection(4u);
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/winter/Tannery/tuer, AFR_Z.LST 262");
     logAcc.clearLog();
 }
 

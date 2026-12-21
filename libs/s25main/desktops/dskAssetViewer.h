@@ -19,8 +19,9 @@ struct PackageInfo;
 /// the HD packages and the sets only for viewing that the list of sets names. For the chosen set it lists the graphics
 /// of the catalog by category and people, marks which of them the set has (converted, crafted, missing) and shows the
 /// original beside the version of the set with what is known of how it was made (model, prompt, seed, method); a
-/// missing version is marked as not converted. A building is one entry of the list, a click on it opens its other
-/// states (construction, door) below it and closes those of another building, a click on it again closes them. Only
+/// missing version is marked as not converted. A building of a people is one entry of the list for both seasons, named
+/// as in the game; a click on it opens its winter and its other states (construction, door) below it, the winter of a
+/// state only where it looks different, and closes those of another building; a click on it again closes them. Only
 /// shows files, nothing is made or changed. Offered while the theme of the interface is.
 class dskAssetViewer : public Desktop
 {

@@ -1260,6 +1260,21 @@ msgstr "Tür"
 msgid "Standing still"
 msgstr "Stillstand"
 
+#. Part of a building in the list of the asset viewer: the finished building in the winter
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Winter"
+msgstr "Winter"
+
+#. Part of a building in the list of the asset viewer: %1% is the state (construction, door) in the winter
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "%1% (winter)"
+msgstr "%1% (Winter)"
+
+#. Building in the list of the asset viewer: %1% is the people, %2% the building
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "%1% - %2%"
+msgstr "%1% – %2%"
+
 #. Page of the interface and the extensions of the play (zoom) in the workshop
 #: libs/s25main/desktops/dskModSettings.cpp
 #: libs/s25main/desktops/dskReturnToFuture.cpp

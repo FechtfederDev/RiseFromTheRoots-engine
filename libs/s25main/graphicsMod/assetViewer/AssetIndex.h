@@ -5,6 +5,7 @@
 #pragma once
 
 #include <boost/filesystem/path.hpp>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -140,19 +141,39 @@ std::vector<const Group*> filterGroups(const Catalog& catalog, const std::string
 /// The people of the groups of the category, sorted, without the empty one
 std::vector<std::string> getPeople(const Catalog& catalog, const std::string& category);
 
+/// State of a finished building in the ids of the catalog, the other states of the building are its parts
+constexpr const char* FINISHED_STATE = "fertig";
+
+/// A part of an entry of the list: another state or the winter of a building
+struct ListPart
+{
+    const Group* group;
+    /// State of the group, the last part of its id
+    std::string state;
+    /// The group is of the winter
+    bool isWinter = false;
+};
+
 /// An entry of the list of graphics: a group with the groups that are parts of it
 struct ListEntry
 {
-    /// Id of what the entry shows: the id of the group, for a finished building without its state
+    /// Id of what the entry shows: the id of the group, for a building its category, people and name
     std::string id;
     const Group* group;
-    /// The other states of a finished building, like its construction and its door, in their order
-    std::vector<const Group*> parts;
+    /// The winter and the other states of a building, in the order of makeEntries
+    std::vector<ListPart> parts;
+    /// People and name of a building in the catalog, empty for another group
+    std::string people, building;
 };
 
-/// The groups as entries of the list in their order: a finished building with the other states of the same building as
-/// its parts, every other group as an entry of its own
-std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups);
+/// Whether two groups show the same pictures
+using IsSamePicture = std::function<bool(const Group&, const Group&)>;
+
+/// The groups as entries of the list in their order. A building is one entry for its seasons: the finished building
+/// of the summer (of the only season it has) with as its parts the finished building of the winter, then every other
+/// state of the summer, each followed by that of the winter if the winter looks different (isSame). Every other group
+/// is an entry of its own.
+std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups, const IsSamePicture& isSame);
 /// State of the group, the last part of its id
 std::string getState(const Group& group);
 

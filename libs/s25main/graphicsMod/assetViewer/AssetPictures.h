@@ -44,6 +44,9 @@ public:
     glArchivItem_BitmapBase* getFromFile(const ImageId& id);
     /// Number of entries of such a file, 0 if it cannot be read
     unsigned getNumImagesInFile(const std::string& file);
+    /// The groups show the same original pictures: each image the same one or one with the same pixels. False if one
+    /// cannot be loaded.
+    bool isSameOriginal(const Group& group, const Group& other);
 
 private:
     /// The archive loaded once, nullptr if it cannot be loaded; a resource of the game through the loader

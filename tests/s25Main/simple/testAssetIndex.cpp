@@ -10,6 +10,7 @@
 #include <boost/test/unit_test.hpp>
 #include <helpers/optional_io.h>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace av = graphicsMod::assetViewer;
@@ -236,20 +237,77 @@ BOOST_AUTO_TEST_CASE(FinishedBuildingHasItsOtherStatesAsParts)
     std::vector<const av::Group*> pointers;
     for(const av::Group& group : groups)
         pointers.push_back(&group);
-    const std::vector<av::ListEntry> entries = av::makeEntries(pointers);
+    const std::vector<av::ListEntry> entries =
+      av::makeEntries(pointers, [](const av::Group&, const av::Group&) { return false; });
     // In the order of the finished buildings and the other groups, a part before its building included
     BOOST_TEST_REQUIRE(entries.size() == 4u);
-    BOOST_TEST(entries[0].id == "gebaeude/Romans/sommer/Mill");
+    BOOST_TEST(entries[0].id == "gebaeude/Romans/Mill");
     BOOST_TEST(entries[0].group == &groups[1]);
-    BOOST_TEST((entries[0].parts == std::vector<const av::Group*>{&groups[2], &groups[3]}));
-    BOOST_TEST(entries[1].id == "gebaeude/Africans/sommer/Well");
-    BOOST_TEST((entries[1].parts == std::vector<const av::Group*>{&groups[0]}));
+    BOOST_TEST(entries[0].people == "Romans");
+    BOOST_TEST(entries[0].building == "Mill");
+    BOOST_TEST_REQUIRE(entries[0].parts.size() == 2u);
+    BOOST_TEST(entries[0].parts[0].group == &groups[2]);
+    BOOST_TEST(entries[0].parts[0].state == "rohbau");
+    BOOST_TEST(!entries[0].parts[0].isWinter);
+    BOOST_TEST(entries[0].parts[1].group == &groups[3]);
+    BOOST_TEST(entries[1].id == "gebaeude/Africans/Well");
+    BOOST_TEST_REQUIRE(entries[1].parts.size() == 1u);
+    BOOST_TEST(entries[1].parts[0].group == &groups[0]);
     // A state without a finished building stays an entry of its own
     BOOST_TEST(entries[2].id == "gebaeude/Romans/sommer/Harbor/feuer");
     BOOST_TEST(entries[2].parts.empty());
+    BOOST_TEST(entries[2].building.empty());
     BOOST_TEST(entries[3].group == &groups[6]);
     BOOST_TEST(av::getState(groups[2]) == "rohbau");
     BOOST_TEST(av::getState(av::Group{"gebaeude", "gebaeude", "", {}}) == "gebaeude");
+}
+
+BOOST_AUTO_TEST_CASE(BuildingIsOneEntryForBothSeasonsTheWinterOnlyWhereItLooksDifferent)
+{
+    const std::vector<av::Group> groups{{"gebaeude/Romans/sommer/Mill/fertig", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/sommer/Mill/rohbau", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/sommer/Mill/tuer", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/sommer/Mill/steht", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/winter/Mill/fertig", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/winter/Mill/rohbau", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/winter/Mill/tuer", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/winter/Mill/steht", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/winter/Well/fertig", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/winter/Well/rohbau", "gebaeude", "Romans", {}}};
+    std::vector<const av::Group*> pointers;
+    for(const av::Group& group : groups)
+        pointers.push_back(&group);
+    // The construction and the mill standing still look the same in both seasons, the doors not
+    std::vector<std::pair<std::string, std::string>> compared;
+    const std::vector<av::ListEntry> entries =
+      av::makeEntries(pointers, [&compared](const av::Group& group, const av::Group& other) {
+          compared.emplace_back(group.id, other.id);
+          return av::getState(group) != "tuer";
+      });
+    BOOST_TEST_REQUIRE(entries.size() == 2u);
+    const av::ListEntry& mill = entries[0];
+    BOOST_TEST(mill.id == "gebaeude/Romans/Mill");
+    // The entry shows the summer, its parts the winter, then each state with its winter if that differs
+    BOOST_TEST(mill.group == &groups[0]);
+    const std::vector<std::pair<const av::Group*, bool>> expected{
+      {&groups[4], true}, {&groups[1], false}, {&groups[2], false}, {&groups[6], true}, {&groups[3], false}};
+    BOOST_TEST_REQUIRE(mill.parts.size() == expected.size());
+    for(unsigned i = 0; i < expected.size(); ++i)
+    {
+        BOOST_TEST(mill.parts[i].group == expected[i].first);
+        BOOST_TEST(mill.parts[i].isWinter == expected[i].second);
+    }
+    BOOST_TEST(mill.parts[0].state == av::FINISHED_STATE);
+    // Only a state of both seasons is compared, summer with winter
+    BOOST_TEST(compared.size() == 3u);
+    BOOST_TEST(compared[0].first == groups[1].id);
+    BOOST_TEST(compared[0].second == groups[5].id);
+    // A building only of the winter shows it, its parts are no winter of another season
+    const av::ListEntry& well = entries[1];
+    BOOST_TEST(well.group == &groups[8]);
+    BOOST_TEST_REQUIRE(well.parts.size() == 1u);
+    BOOST_TEST(well.parts[0].group == &groups[9]);
+    BOOST_TEST(!well.parts[0].isWinter);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

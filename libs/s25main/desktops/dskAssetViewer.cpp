@@ -14,13 +14,17 @@
 #include "dskReturnToFuture.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
+#include "helpers/EnumRange.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "gameTypes/BuildingType.h"
+#include "gameData/BuildingConsts.h"
 #include "s25util/colors.h"
 #include <boost/filesystem/path.hpp>
 #include <array>
+#include <cctype>
 #include <mygettext/mygettext.h>
 #include <string>
 #include <vector>
@@ -95,6 +99,9 @@ constexpr const char* PART_INDENT = "   ";
 constexpr std::array<std::pair<const char*, const char*>, 3> PART_NAMES{{{"rohbau", gettext_noop("Under construction")},
                                                                          {"tuer", gettext_noop("Door")},
                                                                          {"steht", gettext_noop("Standing still")}}};
+/// Names of buildings in the catalog that differ from BUILDING_NAMES by more than spaces and case
+constexpr std::array<std::pair<const char*, BuildingType>, 1> BUILDING_ALIASES{
+  {{"DonkeyBreeder", BuildingType::DonkeyBreeder}}};
 
 const char* getStatusName(av::Status status)
 {
@@ -134,11 +141,47 @@ std::string getName(const std::string& id, const av::Group& group)
     return id.compare(0, prefix.size(), prefix) == 0 ? id.substr(prefix.size()) : id;
 }
 
-std::string getPartName(const av::Group& part)
+/// The name in lower case without spaces
+std::string getComparable(const std::string& name)
 {
-    const std::string state = av::getState(part);
-    const auto it = helpers::findIf(PART_NAMES, [&state](const auto& name) { return state == name.first; });
-    return PART_INDENT + (it == PART_NAMES.end() ? state : std::string(_(it->second)));
+    std::string result;
+    for(const char c : name)
+    {
+        if(c != ' ')
+            result += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return result;
+}
+
+/// Name of a building of the catalog in the language of the game, as it is if the game does not know it
+std::string getBuildingName(const std::string& building)
+{
+    const auto alias = helpers::findIf(BUILDING_ALIASES, [&building](const auto& a) { return building == a.first; });
+    if(alias != BUILDING_ALIASES.end())
+        return _(BUILDING_NAMES[alias->second]);
+    const std::string comparable = getComparable(building);
+    for(const auto type : helpers::enumRange<BuildingType>())
+    {
+        if(*BUILDING_NAMES[type] && getComparable(BUILDING_NAMES[type]) == comparable)
+            return _(BUILDING_NAMES[type]);
+    }
+    return building;
+}
+
+std::string getEntryName(const av::ListEntry& entry)
+{
+    if(entry.building.empty())
+        return getName(entry.id, *entry.group);
+    return helpers::format(_("%1% - %2%"), _(entry.people), getBuildingName(entry.building));
+}
+
+std::string getPartName(const av::ListPart& part)
+{
+    if(part.isWinter && part.state == av::FINISHED_STATE)
+        return PART_INDENT + std::string(_("Winter"));
+    const auto it = helpers::findIf(PART_NAMES, [&part](const auto& name) { return part.state == name.first; });
+    const std::string name = it == PART_NAMES.end() ? part.state : std::string(_(it->second));
+    return PART_INDENT + (part.isWinter ? helpers::format(_("%1% (winter)"), name) : name);
 }
 
 } // namespace
@@ -338,7 +381,7 @@ void dskAssetViewer::msgTableSelectItem(const unsigned ctrl_id, const std::optio
     {
         const RowKey key = getRowKey(*selection);
         const av::ListEntry& entry = entries_[key.entryIdx];
-        group = key.partIdx ? entry.parts[*key.partIdx] : entry.group;
+        group = key.partIdx ? entry.parts[*key.partIdx].group : entry.group;
     }
     isSelectedAgain_ = group && group == group_;
     group_ = group;
@@ -388,7 +431,8 @@ std::optional<unsigned> dskAssetViewer::findRow(const av::Group& group) const
     {
         if(entries_[i].group == &group)
             return findRow(RowKey{i, std::nullopt});
-        const auto partIdx = helpers::indexOf(entries_[i].parts, &group);
+        const auto partIdx =
+          helpers::indexOfIf(entries_[i].parts, [&group](const av::ListPart& part) { return part.group == &group; });
         if(partIdx >= 0)
             return findRow(RowKey{i, static_cast<unsigned>(partIdx)});
     }
@@ -398,12 +442,12 @@ std::optional<unsigned> dskAssetViewer::findRow(const av::Group& group) const
 std::vector<std::string> dskAssetViewer::makeRow(const RowKey& key) const
 {
     const av::ListEntry& entry = entries_[key.entryIdx];
-    const av::Group& group = key.partIdx ? *entry.parts[*key.partIdx] : *entry.group;
+    const av::Group& group = key.partIdx ? *entry.parts[*key.partIdx].group : *entry.group;
     std::string mark;
     if(!key.partIdx && !entry.parts.empty())
         mark = openEntryIdx_ == key.entryIdx ? OPEN_MARK : CLOSED_MARK;
     const std::optional<av::PackageView> view = getView();
-    return {mark, key.partIdx ? getPartName(group) : getName(entry.id, group),
+    return {mark, key.partIdx ? getPartName(entry.parts[*key.partIdx]) : getEntryName(entry),
             view ? _(getStatusName(view->getStatus(group))) : "", std::to_string(key.entryIdx),
             key.partIdx ? std::to_string(*key.partIdx) : ""};
 }
@@ -477,7 +521,9 @@ void dskAssetViewer::fillGroups()
         std::optional<std::string> wantedPeople;
         if(people && *people > 0u)
             wantedPeople = people_[*people - 1u];
-        entries_ = av::makeEntries(av::filterGroups(*catalog_, catalog_->categories[*category].id, wantedPeople));
+        entries_ = av::makeEntries(
+          av::filterGroups(*catalog_, catalog_->categories[*category].id, wantedPeople),
+          [this](const av::Group& group, const av::Group& other) { return pictures_.isSameOriginal(group, other); });
     }
     for(unsigned i = 0; i < entries_.size(); ++i)
         table->addRow(makeRow(RowKey{i, std::nullopt}));
@@ -485,8 +531,10 @@ void dskAssetViewer::fillGroups()
     if(!keptRow && keptGroup)
     {
         // A part of an entry: open it
-        const auto entryIdx = helpers::indexOfIf(
-          entries_, [keptGroup](const av::ListEntry& entry) { return helpers::contains(entry.parts, keptGroup); });
+        const auto entryIdx = helpers::indexOfIf(entries_, [keptGroup](const av::ListEntry& entry) {
+            return helpers::containsIf(entry.parts,
+                                        [keptGroup](const av::ListPart& part) { return part.group == keptGroup; });
+        });
         if(entryIdx >= 0)
         {
             openEntry(static_cast<unsigned>(entryIdx));

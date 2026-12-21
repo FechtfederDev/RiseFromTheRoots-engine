@@ -78,6 +78,25 @@ glArchivItem_BitmapBase* Pictures::getOriginal(const ImageId& id)
     return getImage(id, true);
 }
 
+bool Pictures::isSameOriginal(const Group& group, const Group& other)
+{
+    if(group.images.size() != other.images.size())
+        return false;
+    for(unsigned i = 0; i < group.images.size(); ++i)
+    {
+        if(group.images[i] == other.images[i])
+            continue;
+        const glArchivItem_BitmapBase* image = getOriginal(group.images[i]);
+        const glArchivItem_BitmapBase* otherImage = getOriginal(other.images[i]);
+        if(!image || !otherImage || image->getWidth() != otherImage->getWidth()
+           || image->getHeight() != otherImage->getHeight() || image->getNx() != otherImage->getNx()
+           || image->getNy() != otherImage->getNy() || image->getFormat() != otherImage->getFormat()
+           || image->getPixelData() != otherImage->getPixelData())
+            return false;
+    }
+    return true;
+}
+
 glArchivItem_BitmapBase* Pictures::getFromFile(const ImageId& id)
 {
     return getImage(id, false);
