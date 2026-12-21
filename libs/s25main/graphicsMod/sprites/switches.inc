@@ -27,3 +27,22 @@ GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted,
           gettext_noop("Soft player color"))
 GM_SWITCH(overlay_font_shown, Font, true, false, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Font"), gettext_noop("Overlay font"), "", gettext_noop("Overlay font"))
+GM_SWITCH(wind_forest, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-22",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "",
+          gettext_noop("Wind in the forests: gusts run over the trees, the crowns lean and swing back, the leaves "
+                       "turn lighter"))
+GM_SWITCH(wind_forest_tilt_deg, Hd, false, true, 0, 15, 0, 9, 9, Switch, Prototype, "2026-11-22",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
+          gettext_noop("Wind in the forests: largest lean of the crowns in degrees"))
+GM_SWITCH(wind_forest_speed_nodes_s, Hd, false, true, 1, 12, 0, 4, 4, Switch, Prototype, "2026-11-22",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
+          gettext_noop("Wind in the forests: speed of the gusts in nodes per second"))
+GM_SWITCH(wind_forest_width_nodes, Hd, false, true, 4, 40, 0, 9, 9, Switch, Prototype, "2026-11-22",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
+          gettext_noop("Wind in the forests: width of a gust in nodes"))
+GM_SWITCH(wind_forest_recoil_percent, Hd, false, true, 0, 100, 0, 30, 30, Switch, Prototype, "2026-11-22",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
+          gettext_noop("Wind in the forests: swing back after the gust in percent of the lean"))
+GM_SWITCH(wind_forest_brighten_percent, Hd, false, true, 0, 100, 0, 50, 50, Switch, Prototype, "2026-11-22",
+          gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
+          gettext_noop("Wind in the forests: brightening of the leaves in the gust in percent"))

@@ -2339,3 +2339,51 @@ msgstr ""
 #: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
 msgid "%1% maps"
 msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: gusts run over the trees, the crowns lean and swing back, the leaves turn lighter"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: largest lean of the crowns in degrees"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: speed of the gusts in nodes per second"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: width of a gust in nodes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: swing back after the gust in percent of the lean"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: brightening of the leaves in the gust in percent"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Lean"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Speed of the gusts"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Width of a gust"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Swing back"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Lighter leaves"
+msgstr ""

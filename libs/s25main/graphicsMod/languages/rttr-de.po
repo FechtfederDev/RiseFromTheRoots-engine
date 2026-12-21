@@ -2339,3 +2339,50 @@ msgstr "Missionen"
 #: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
 msgid "%1% maps"
 msgstr "%1% Karten"
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests"
+msgstr "Wind in den Wäldern"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: gusts run over the trees, the crowns lean and swing back, the leaves turn lighter"
+msgstr "Wind in den Wäldern: Böen laufen über die Bäume, die Kronen neigen sich und federn zurück, das Laub wird heller"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: largest lean of the crowns in degrees"
+msgstr "Wind in den Wäldern: größte Neigung der Kronen in Grad"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: speed of the gusts in nodes per second"
+msgstr "Wind in den Wäldern: Geschwindigkeit der Böen in Knoten pro Sekunde"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: width of a gust in nodes"
+msgstr "Wind in den Wäldern: Breite einer Bö in Knoten"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: swing back after the gust in percent of the lean"
+msgstr "Wind in den Wäldern: Zurückfedern nach der Bö in Prozent der Neigung"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: brightening of the leaves in the gust in percent"
+msgstr "Wind in den Wäldern: Aufhellen des Laubs in der Bö in Prozent"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Lean"
+msgstr "Neigung"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Speed of the gusts"
+msgstr "Geschwindigkeit der Böen"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Width of a gust"
+msgstr "Breite einer Bö"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Swing back"
+msgstr "Zurückfedern"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Lighter leaves"
+msgstr "Helleres Laub"
