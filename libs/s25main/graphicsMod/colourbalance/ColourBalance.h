@@ -22,8 +22,9 @@ struct GraphicsModSettings;
 /// foliage and the ground differ between them. The keys without a suffix are those of the greenland (and of the
 /// landscapes of add-ons, which have no values of their own), the others end in _wasteland or _winter.
 ///
-/// Display only: nothing in game state, savegames, replays or network. With all values 0 (the default) the pass is
-/// skipped and the picture is exactly as before; without the world look nothing happens.
+/// The defaults fit the colours of the recommended graphics set into each other. Display only: nothing in game state,
+/// savegames, replays or network. With all values of the landscape 0 the pass is skipped and the picture is exactly as
+/// before; without the world look nothing happens.
 namespace graphicsMod::colourBalance {
 
 enum class Class

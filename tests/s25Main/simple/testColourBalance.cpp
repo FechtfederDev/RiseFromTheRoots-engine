@@ -4,6 +4,7 @@
 
 #include "CaptureMask.h"
 #include "GlslInterface.h"
+#include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/Register.h"
@@ -18,9 +19,7 @@ namespace {
 struct NeutralFixture
 {
     GraphicsModSettings settings;
-    NeutralFixture() { resetAll(); }
-    ~NeutralFixture() { resetAll(); }
-    void resetAll()
+    NeutralFixture()
     {
         graphicsMod::landscapeChoice::leaveGame();
         for(unsigned l = 0; l < cb::NUM_LANDSCAPES; l++)
@@ -37,26 +36,45 @@ struct NeutralFixture
             }
         }
     }
+    ~NeutralFixture()
+    {
+        graphicsMod::landscapeChoice::leaveGame();
+        reg::resetToDefaults();
+    }
 };
 } // namespace
 
 BOOST_FIXTURE_TEST_SUITE(ColourBalanceSuite, NeutralFixture)
 
-BOOST_AUTO_TEST_CASE(NeutralByDefaultAndSkipped)
+// The greenland and the wasteland are balanced by default, the winter world keeps its colours and needs no pass. None
+// of the values is an item of the menu, which would set it back at the start.
+BOOST_AUTO_TEST_CASE(GreenlandAndWastelandAreBalancedByDefault)
 {
+    reg::resetToDefaults();
     for(unsigned l = 0; l < cb::NUM_LANDSCAPES; l++)
     {
         for(unsigned c = 0; c < cb::NUM_CLASSES; c++)
         {
             for(unsigned p = 0; p < cb::NUM_PARAMS; p++)
             {
-                BOOST_TEST(reg::entry(cb::getKey(static_cast<cb::Landscape>(l), static_cast<cb::Class>(c),
-                                                 static_cast<cb::Param>(p)))
-                             .defaultValue
-                           == 0);
+                const reg::Key key =
+                  cb::getKey(static_cast<cb::Landscape>(l), static_cast<cb::Class>(c), static_cast<cb::Param>(p));
+                BOOST_TEST_INFO(reg::entry(key).key);
+                BOOST_TEST(!graphicsMod::menu::findItem(key));
+                if(static_cast<cb::Landscape>(l) == cb::Landscape::Winter)
+                    BOOST_TEST(reg::entry(key).defaultValue == 0);
             }
         }
+        graphicsMod::landscapeChoice::enterGame(l);
+        BOOST_TEST(cb::isWanted() == (static_cast<cb::Landscape>(l) != cb::Landscape::Winter));
     }
+    BOOST_TEST(reg::entry(reg::Key::colour_balance_building_shadow_percent).defaultValue == 6);
+    BOOST_TEST(reg::entry(reg::Key::colour_balance_foliage_saturation_percent).defaultValue == -13);
+    BOOST_TEST(reg::entry(reg::Key::colour_balance_ground_contrast_percent_wasteland).defaultValue == 9);
+}
+
+BOOST_AUTO_TEST_CASE(NeutralIsSkipped)
+{
     BOOST_TEST(!cb::isWanted());
     cb::setValue(settings, cb::Class::Foliage, cb::Param::Hue, 5);
     BOOST_TEST(cb::isWanted());

@@ -29,7 +29,7 @@ struct SlotsFixture
     rttr::test::TmpFolder dir;
     bfs::path file = dir.get() / "ColourBalanceSlots.ini";
     SlotsFixture() { cb::setValues(settings, {}); }
-    ~SlotsFixture() { cb::setValues(settings, {}); }
+    ~SlotsFixture() { graphicsMod::reg::resetToDefaults(); }
 };
 
 /// Value of a key in a section of the file as a reader of INI files sees it, empty if missing
