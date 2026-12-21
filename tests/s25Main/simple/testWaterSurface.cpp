@@ -1670,15 +1670,20 @@ BOOST_AUTO_TEST_CASE(WinterSeaStaysStrongBlue)
 BOOST_AUTO_TEST_CASE(IceFloesNeverTouch)
 {
     using namespace graphicsMod::waterSurface;
-    // At most one floe per cell of the lattice, its center in the middle FLOE_JITTER of the cell: its farthest edge
-    // (1.2 radii) and its side below it stay inside half the smallest distance of two centers, so neighbouring floes
-    // keep open water between them and none is cut by another
+    // At most one floe per cell of a hexagonal lattice (all six neighbours one cell away), its center in the middle
+    // FLOE_JITTER of the cell along both axes, so two centers are at least 1 - sqrt(2) * FLOE_JITTER cells apart: the
+    // farthest edge, the side below it (a quarter more when tilted) and the sway of each floe stay inside half of it,
+    // so neighbouring floes keep open water between them and none is cut by another
     const glslTest::Interface fs = glslTest::parse(getFragmentShader(PART_FLOES));
-    const double cellPx = fs.constants.at("FLOE_CELL_PX");
-    const double maxRadius = fs.constants.at("FLOE_RADIUS") + fs.constants.at("FLOE_RADIUS_RANGE");
-    const double halfGap = (1.0 - fs.constants.at("FLOE_JITTER")) / 2.0;
-    BOOST_TEST(1.2 * maxRadius * cellPx + fs.constants.at("FLOE_SIDE_PX") * 1.25 < halfGap * cellPx);
-    BOOST_TEST(fs.constants.at("FLOE_CELLS") <= 1.0);
+    const auto c = [&fs](const char* name) { return fs.constants.at(name); };
+    const double cellPx = c("FLOE_CELL_PX");
+    BOOST_TEST(c("FLOE_ROW") == std::sqrt(3.0) / 2.0, boost::test_tools::tolerance(1e-6));
+    const double maxEdgePx =
+      (c("FLOE_RADIUS") + c("FLOE_RADIUS_RANGE")) * (c("FLOE_EDGE_NEAR") + c("FLOE_EDGE_RANGE")) * cellPx;
+    const double swayPx = std::hypot(c("FLOE_SWAY_ALONG_PX"), c("FLOE_SWAY_ACROSS_PX"));
+    const double halfGapPx = (1.0 - std::sqrt(2.0) * c("FLOE_JITTER")) / 2.0 * cellPx;
+    BOOST_TEST(maxEdgePx + 1.25 * c("FLOE_SIDE_PX") + swayPx < halfGapPx);
+    BOOST_TEST(c("FLOE_CELLS") <= 1.0);
 }
 
 BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
