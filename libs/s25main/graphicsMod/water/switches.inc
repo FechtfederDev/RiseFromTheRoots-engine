@@ -119,3 +119,31 @@ GM_SWITCH(water_fish, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026
 GM_SWITCH(water_route_alpha, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Subtle waterway line"))
+GM_SWITCH(water_natural, Water, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-12-11",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water",
+          gettext_noop("Natural coast: the ground shows through the shallow water at every coast, a fine ripple with "
+                       "glitter and streaks of foam on the open sea, torn foam along the shore"))
+GM_SWITCH(water_natural_shallows, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-11",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: the ground through the shallow water, by the kind of shore and the size of the "
+                       "water"))
+GM_SWITCH(water_natural_sea, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-11",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: fine ripple with glitter and streaks of foam along the crests on the open sea"))
+GM_SWITCH(water_natural_surf, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-11",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: torn foam along the water line instead of even lines of foam"))
+GM_SWITCH(water_natural_calm, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-12",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: rivers and small lakes calmer than the open sea, by the fetch of the wind"))
+GM_SWITCH(water_natural_stones, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-12",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: the waves end at the foot of the stones at the water with a seam of white "
+                       "water, run through the gaps and are calmer behind them"))
+GM_SWITCH(water_natural_level, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-13",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: the water lies level, the heights of the nodes under it shade it no longer"))
+GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: what is left at least of the waves at the rim of ponds and calm water, in "
+                       "percent of those of the open coast"))

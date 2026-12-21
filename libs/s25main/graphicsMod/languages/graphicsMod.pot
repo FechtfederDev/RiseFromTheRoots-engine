@@ -3766,3 +3766,49 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
 msgid "Nothing to work in reach"
 msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Natural coast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Natural coast: the ground shows through the shallow water at every coast, a fine ripple with glitter and streaks of foam on the open sea, torn foam along the shore"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Natural coast: the ground through the shallow water, by the kind of shore and the size of the water"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Natural coast: fine ripple with glitter and streaks of foam along the crests on the open sea"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Natural coast: torn foam along the water line instead of even lines of foam"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Natural coast: rivers and small lakes calmer than the open sea, by the fetch of the wind"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: the waves end at the foot of the stones at the water with a "
+"seam of white water, run through the gaps and are calmer behind them"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: the water lies level, the heights of the nodes under it shade "
+"it no longer"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Waves at the rim of calm water"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: what is left at least of the waves at the rim of ponds and "
+"calm water, in percent of those of the open coast"
+msgstr ""
