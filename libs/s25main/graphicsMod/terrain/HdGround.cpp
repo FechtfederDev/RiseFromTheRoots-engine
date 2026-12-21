@@ -43,7 +43,7 @@ namespace {
     struct Uniforms
     {
         unsigned program = 0;
-        GLint on = -1, texture = -1, uv = -1, cell = -1, cells = -1, mean = -1, tint = -1;
+        GLint on = -1, texture = -1, uv = -1, cell = -1, cells = -1, mean = -1, tint = -1, tintOnGrass = -1;
         GLint materials = -1, materialTextures = -1, materialUv = -1, materialMean = -1, leads = -1, blend = -1,
               weights = -1, weightScale = -1;
     };
@@ -557,7 +557,7 @@ std::array<float, 9> getTone(const Paint& paint, const std::optional<std::array<
         return colorMatrix::IDENTITY;
     std::array<float, 3> shown{};
     for(unsigned c = 0; c < 3; c++)
-        shown[c] = paint.tile->meanColor[c] * paint.tint[c];
+        shown[c] = paint.tile->meanColor[c] * (paint.isTintOnGrassOnly ? 1.f : paint.tint[c]);
     const auto chroma = [](const std::array<float, 3>& color) {
         const float luma = colorMatrix::getLuma(color);
         float sum = 0.f;
@@ -700,6 +700,7 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
         u.cells = loc("uHdCells");
         u.mean = loc("uHdMean");
         u.tint = loc("uHdTint");
+        u.tintOnGrass = loc("uHdTintOnGrass");
         u.materials = loc("uHdMaterials");
         u.materialTextures = loc("uHdMat");
         u.materialUv = loc("uHdMatUv");
@@ -766,6 +767,7 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
     glUniform4f(u.cells, static_cast<float>(lattice.cellsX), static_cast<float>(lattice.cellsY), 0.f, 0.f);
     glUniform3fv(u.mean, 1, tile.meanColor.data());
     glUniform3fv(u.tint, 1, paint->tint.data());
+    glUniform1f(u.tintOnGrass, paint->isTintOnGrassOnly ? 1.f : 0.f);
     return true;
 }
 

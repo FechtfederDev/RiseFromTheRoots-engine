@@ -168,6 +168,8 @@ struct Paint
 {
     const Tile* tile = nullptr;
     std::array<float, 3> tint = {{1.f, 1.f, 1.f}};
+    /// The tint moves only the grass of the texture (where green is above red and blue), not the sand between it
+    bool isTintOnGrassOnly = false;
 };
 
 /// Range of the brightness and the saturation of getTone
@@ -175,8 +177,9 @@ constexpr float MIN_TONE = 0.5f;
 constexpr float MAX_TONE = 2.f;
 /// Color matrix (colorMatrix::makeToneMatrix) for what grows on the ground in the colors of the original: the luma and
 /// the chroma of the mean color of the original texture changed as in the mean color the ground is drawn in (the tile
-/// with its tint); the identity without a tile or an original mean color. Luma and chroma only, as a factor per
-/// channel would blow up the channels the original hardly has (the blue of the meadows)
+/// with its tint, without a tint on the grass only, as the sand makes most of such a ground); the identity without a
+/// tile or an original mean color. Luma and chroma only, as a factor per channel would blow up the channels the
+/// original hardly has (the blue of the meadows)
 std::array<float, 9> getTone(const Paint& paint, const std::optional<std::array<float, 3>>& originalMean);
 
 /// Expected share of each material in the blend of a terrain over the map (height left out), for its mean color

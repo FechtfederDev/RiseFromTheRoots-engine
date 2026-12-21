@@ -14,9 +14,10 @@ uniform vec4 uHdUv;
 uniform vec4 uHdCell;
 // cells over one period of the map (x, y; the period in y also moves y / 2 cells in x), unused, unused
 uniform vec4 uHdCells;
-// mean color of the texture, factor per channel (color match)
+// mean color of the texture, factor per channel (color match); 1: the factor only on the grass (hdGrassShare)
 uniform vec3 uHdTint;
 uniform vec3 uHdMean;
+uniform float uHdTintOnGrass;
 // 1: the blend of the materials instead of the texture. Per material its texture (color, height in alpha), its uv
 // (as uHdUv), its mean (color, height) and its lead; variety, edge, height blend and the number of materials; the
 // weight map (noise per material, 0..1 for -HD_WEIGHT_RANGE..HD_WEIGHT_RANGE) and ground position -> its uv
@@ -32,6 +33,8 @@ uniform vec2 uHdWeightScale;
 const float HD_SHARPNESS = 3.0;
 // Range of the noise in the weight map (hdGround::WEIGHT_RANGE)
 const float HD_WEIGHT_RANGE = 3.0;
+// Green above red and blue from which a color is all grass (the grass of the HD meadows is about 0.11 to 0.13 above)
+const float HD_GRASS_GREEN = 0.1;
 
 // The corners of the triangle of cells around the pixel, in the order of the lookups, their weights and the factor
 // that keeps the variance of the blend
@@ -110,6 +113,13 @@ vec3 hdMaterials(vec2 ground)
     return w.x * m0.rgb + w.y * m1.rgb + w.z * m2.rgb + w.w * m3.rgb;
 }
 
+// Share of the grass in a color of a ground of sand and grass: 0 where green is not above red and blue (sand, gray), 1
+// from HD_GRASS_GREEN above them
+float hdGrassShare(vec3 color)
+{
+    return clamp((color.g - max(color.r, color.b)) / HD_GRASS_GREEN, 0.0, 1.0);
+}
+
 vec3 terrainHdGround(vec2 ground)
 {
     hdCorners(ground);
@@ -118,5 +128,6 @@ vec3 terrainHdGround(vec2 ground)
         color = hdMaterials(ground);
     else
         color = hdLookup(uHdTex, hdUv(uHdUv, ground), vec4(uHdMean, 0.0), vec2(5.0, 17.0)).rgb;
-    return clamp(color * uHdTint, 0.0, 1.0);
+    vec3 tint = uHdTintOnGrass > 0.5 ? mix(vec3(1.0), uHdTint, hdGrassShare(color)) : uHdTint;
+    return clamp(color * tint, 0.0, 1.0);
 }

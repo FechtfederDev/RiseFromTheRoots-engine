@@ -481,8 +481,29 @@ void TerrainHook::Ground::updateHdPaints()
         }
         // (the colour world may move the grass closer to the original than the package does)
         const float colorMatch = std::max(tile->colorMatch, worldLook::getGroundColorMatch(view_.get(t).name));
-        if(colorMatch > 0.f)
+        paint.isTintOnGrassOnly = colorMatch > 0.f && !worldLook::getGrassOnSand(view_.get(t).name).empty();
+        if(colorMatch > 0.f && !paint.isTintOnGrassOnly)
             paint.tint = hdGround::getTint(*tile, originalMeans_[t.value], colorMatch);
+    }
+    // (a ground of sand and grass takes the tint of the terrain of its grass, so that grass matches it and the sand
+    // keeps the color of the sand next to it; the whole ground moved to the mean of its original would tint the sand)
+    for(const auto t : view_.terrainIndices())
+    {
+        hdGround::Paint& paint = hdPaints_[t.value];
+        if(!paint.isTintOnGrassOnly)
+            continue;
+        const std::string grass = worldLook::getGrassOnSand(view_.get(t).name);
+        for(const auto other : view_.terrainIndices())
+        {
+            if(view_.get(other).name == grass)
+                paint.tint = hdPaints_[other.value].tint;
+        }
+    }
+    for(const auto t : view_.terrainIndices())
+    {
+        const hdGround::Paint& paint = hdPaints_[t.value];
+        if(!paint.tile)
+            continue;
         hdTones_.resize(numTerrains, colorMatrix::IDENTITY);
         hdTones_[t.value] = hdGround::getTone(paint, originalMeans_[t.value]);
     }

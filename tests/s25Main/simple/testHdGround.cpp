@@ -287,6 +287,12 @@ BOOST_AUTO_TEST_CASE(ToneIsTheShownGroundAgainstTheOriginal)
     const cm::Matrix matched = hdg::getTone(paint, original);
     for(unsigned i = 0; i < matched.size(); i++)
         BOOST_TEST(matched[i] == cm::IDENTITY[i], boost::test_tools::tolerance(1e-4f));
+    // A tint on the grass only leaves the sand that makes most of the ground: the tone of the ground without the tint
+    paint.isTintOnGrassOnly = true;
+    hdg::Paint untinted;
+    untinted.tile = &tile;
+    BOOST_TEST(hdg::getTone(paint, original) == hdg::getTone(untinted, original));
+    paint.isTintOnGrassOnly = false;
     // Limited for a gray original and a far off ground
     paint.tint = {{1.f, 1.f, 1.f}};
     BOOST_TEST(hdg::getTone(paint, cm::Color{{0.5f, 0.5f, 0.5f}})
@@ -618,6 +624,8 @@ BOOST_AUTO_TEST_CASE(GlslIsPartOfTheTerrainShader)
     BOOST_TEST((glsl.uniforms.at("uHdCells") == glslTest::Variable{"vec4"}));
     BOOST_TEST((glsl.uniforms.at("uHdMean") == glslTest::Variable{"vec3"}));
     BOOST_TEST((glsl.uniforms.at("uHdTint") == glslTest::Variable{"vec3"}));
+    BOOST_TEST((glsl.uniforms.at("uHdTintOnGrass") == glslTest::Variable{"float"}));
+    BOOST_TEST(glsl.functions.count("hdGrassShare") == 1u);
     BOOST_TEST((glsl.uniforms.at("uHdMaterials") == glslTest::Variable{"float"}));
     BOOST_TEST((glsl.uniforms.at("uHdMat") == glslTest::Variable{"sampler2D", hdg::MAX_MATERIALS}));
     BOOST_TEST((glsl.uniforms.at("uHdMatUv") == glslTest::Variable{"vec4", hdg::MAX_MATERIALS}));

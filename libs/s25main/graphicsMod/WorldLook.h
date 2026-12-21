@@ -71,6 +71,11 @@ unsigned getNumMoods();
 /// original texture by the mood wanted (hdGround::getTint): for the grass of the greenland with MOOD_GRASS_CLOSER the
 /// switch "look_grass_match" in percent of the whole way, else 0
 float getGroundColorMatch(const std::string& terrain);
+/// Terrain whose grass the ground of the terrain with this name (in the game data) shows on its sand: the meadow for
+/// the steppe and the savannah of the greenland, empty for any other terrain. The color match of such a ground takes
+/// the tint of that terrain and moves only its grass (hdGround::Paint::isTintOnGrassOnly), so its sand keeps the color
+/// of the sand next to it
+std::string getGrassOnSand(const std::string& terrain);
 
 /// State for status displays
 struct Info
