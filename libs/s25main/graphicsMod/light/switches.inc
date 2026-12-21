@@ -34,6 +34,12 @@ GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Dia
 GM_SWITCH(cast_shadow_ground, Light, false, true, 0, 2, 0x07, 0, 1, Stages, Prototype, "2026-11-02",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Ground without shadow"), "cast_shadow",
           gettext_noop("Cast shadows: the ground parts of the HD graphics cast none (0 off, 2 walls on own foot)"))
+GM_SWITCH(sun_azimuth, Light, false, true, 0, 359, 0, 215, 215, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
+          gettext_noop("Sun: where the light comes from in degrees (90 right, 180 front, 270 left, 215 original)"))
+GM_SWITCH(sun_elevation, Light, false, true, 15, 80, 0, 52, 52, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
+          gettext_noop("Sun: height above the horizon in degrees (lower: longer shadows, 52 original)"))
 GM_SWITCH(wall_light, Light, false, true, 0, 7, 0, 5, 5, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light"), "",
           gettext_noop("Wall light (0 off, 4 flatter, 5 level 2.5)"))

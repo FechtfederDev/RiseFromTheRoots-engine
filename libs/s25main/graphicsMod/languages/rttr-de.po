@@ -134,6 +134,18 @@ msgstr "Grasfarbe der Farbwelt"
 msgid "Colour world 4: grass of the green land to S2 (0 as orig., 100 colours of S2, in percent)"
 msgstr "Farbwelt 4: Gras des Grünlands Richtung S2 (0 wie Orig., 100 Farben von S2, in Prozent)"
 
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Sun"
+msgstr "Sonne"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Sun: where the light comes from in degrees (90 right, 180 front, 270 left, 215 original)"
+msgstr "Sonne: woher das Licht kommt, in Grad (90 rechts, 180 vorn, 270 links, 215 Original)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Sun: height above the horizon in degrees (lower: longer shadows, 52 original)"
+msgstr "Sonne: Höhe über dem Horizont in Grad (tiefer: längere Schatten, 52 Original)"
+
 #: libs/s25main/graphicsMod/ColourWorld.cpp
 msgid "Colours and light of the new look: as in the original game, cool European or warm autumnal"
 msgstr "Farben und Licht der neuen Optik: wie im Originalspiel, kühl europäisch oder warm herbstlich"
