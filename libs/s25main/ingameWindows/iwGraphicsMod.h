@@ -9,10 +9,11 @@
 #include <vector>
 
 /// Developer menu of the graphics mod (setting dev_menu, opened by the HD key): the items of graphicsMod::menu (one
-/// per building block or group of them) with their stages, by group, the top group (new look, colour world)
-/// above, and the HD packages for the graphics and for the ground (hdAssets::getTexturePacks, getGroundPackages). A
-/// change acts at once in the running game (as the control channel does) and is saved in the settings file. Display
-/// only: nothing here touches game state, savegames, replays or network, and the game runs on while the window is open.
+/// per building block or group of them) with their stages. One page per group is shown, the window is as high as that
+/// page needs; the first page holds the top group (new look, colour world), and the HD packages for the graphics and
+/// for the ground (hdAssets::getTexturePacks, getGroundPackages). A change acts at once in the running game (as the
+/// control channel does) and is saved in the settings file. Display only: nothing here touches game state, savegames,
+/// replays or network, and the game runs on while the window is open.
 class ctrlOptionGroup;
 
 class iwGraphicsMod : public IngameWindow
@@ -22,7 +23,7 @@ public:
 
     void msgOptionGroupChange(unsigned ctrl_id, unsigned selection) override;
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
-    void msgComboSelectItem(unsigned ctrl_id, unsigned selection) override;
+    void msgGroupComboSelectItem(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgButtonClick(unsigned ctrl_id) override;
     void msgGroupProgressChange(unsigned group_id, unsigned ctrl_id, unsigned short position) override;
     void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;
@@ -33,6 +34,10 @@ private:
     /// button for the measured start
     void addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos);
     void updateColourBalance();
+    /// Places the rows of the colour balance: per class a header, the sliders only for the class opened
+    void layoutBalance();
+    /// Sizes the window for the group shown and moves the buttons at its bottom
+    void relayout();
     void addRow(Window& parent, unsigned index, const DrawPoint& pos);
     void setItem(unsigned index, unsigned value);
     void showGroup(unsigned group);
@@ -45,5 +50,6 @@ private:
     void updatePackageRows();
 
     unsigned shownGroup_;
+    unsigned openClass_;
     std::vector<graphicsMod::landscapeChoice::Entry> sets_;
 };

@@ -11,7 +11,9 @@
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlProgress.h"
 #include "controls/ctrlText.h"
+#include "controls/ctrlTextButton.h"
 #include "controls/ctrlTextDeepening.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
@@ -20,6 +22,7 @@
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwGraphicsModConsole.h"
+#include "ogl/glFont.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
 #include <algorithm>
@@ -45,7 +48,7 @@ enum
     ID_cbGround,
     ID_txtGroundHeldBack,
     ID_btConsole,
-    ID_grpCategory = 10, // + group
+    ID_grpCategory = 10, // + group: the page of a group, the top group is the first page
     ID_txtRow = 100,     // + index of the item
     ID_grpRow = 1000,    // + index of the item, its buttons have the value of their stage as id
     ID_btGroup0 = 0,     // + group: the buttons of the groups
@@ -53,32 +56,40 @@ enum
     ID_txtBalanceName = 2100,
     ID_txtBalanceValue = 2200,
     ID_btBalanceSuggest = 2300, // + class
-    ID_btBalanceReset = 2310    // + class
+    ID_btBalanceReset = 2310,   // + class
+    ID_btBalanceClass = 2320    // + class: opens and closes the sliders of the class
 };
 
 constexpr unsigned rowHeight = 25;
-/// Rows of the colour balance: per class a row with its buttons and a slider for every parameter
-constexpr unsigned balanceRows = colourBalance::NUM_CLASSES * (1 + colourBalance::NUM_PARAMS);
 constexpr Extent balanceSliderSize(190, menuRows::CTRL_HEIGHT);
 constexpr Extent balanceButtonSize(110, menuRows::CTRL_HEIGHT);
+constexpr unsigned balanceValueWidth = 70;
 constexpr unsigned balanceResetWidth = 30;
 constexpr unsigned ctrlHeight = menuRows::CTRL_HEIGHT;
 constexpr int left = 15;
 constexpr int top = 30;
-constexpr Extent groupButtonSize(125, ctrlHeight);
+constexpr Extent groupButtonSize(112, ctrlHeight);
 constexpr int contentX = left + groupButtonSize.x + 12;
-constexpr int stagesX = contentX + 235;
+/// Room right of the names of the rows, at least
+constexpr unsigned minLabelWidth = 120;
 /// The window has room for at least this many numbered stage buttons in a row
 constexpr unsigned minStageButtons = 5;
 constexpr int right = left;
-/// Group shown above the others (Neue Optik, Farbwelt)
+constexpr int screenMargin = 12;
+/// Group shown first: the main switches of the menu, the graphics set and the ground textures
 constexpr unsigned topGroup = 0;
 /// Rows of the top group besides the items of the menu: the graphics set and the ground textures
 constexpr unsigned numExtraTopRows = 2;
+/// Class of the colour balance without its sliders shown
+constexpr unsigned noClass = colourBalance::NUM_CLASSES;
 /// Height of the opened list of a package choice
 constexpr unsigned short packageListHeight = 150;
 /// In front of the name of an HD package in the list of graphics sets, the same in every language
 constexpr const char* hdSetPrefix = "(HD) ";
+
+/// The page and the class of the colour balance shown last, kept for the next time the window opens
+unsigned lastGroup = topGroup;
+unsigned lastClass = 0;
 
 unsigned getGroupOf(const menu::Item& item)
 {
@@ -94,24 +105,73 @@ std::vector<unsigned> countRows()
     return rows;
 }
 
-Extent getWindowSize()
+/// Group of the colour balance: the one after the groups of the menu
+unsigned getBalanceGroup()
+{
+    return static_cast<unsigned>(menu::getGroups().size());
+}
+
+/// Groups with a page: the top group, the other groups with items and the colour balance
+unsigned countPages()
 {
     const auto rows = countRows();
-    unsigned maxRows = 0, numGroups = 0;
+    unsigned pages = 2;
     for(unsigned g = topGroup + 1; g < rows.size(); g++)
-    {
-        maxRows = std::max(maxRows, rows[g]);
-        if(rows[g] > 0)
-            numGroups++;
-    }
-    const unsigned contentTop = top + (rows[topGroup] + numExtraTopRows) * rowHeight + 10;
-    // (the group of the colour balance comes after the groups of the menu)
-    const unsigned bottom = contentTop + std::max({maxRows, numGroups + 1, balanceRows}) * rowHeight + 8;
-    // Room for the widest row of stage buttons (at least 5 numbered stages)
-    unsigned stagesWidth = minStageButtons * (menuRows::LEVEL_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
+        pages += rows[g] > 0 ? 1 : 0;
+    return pages;
+}
+
+/// Rows of the page of a group: its items, with the colour balance one per class and the sliders of the opened one
+unsigned getPageRows(const unsigned group, const unsigned openClass)
+{
+    if(group == getBalanceGroup())
+        return colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0);
+    return countRows()[group] + (group == topGroup ? numExtraTopRows : 0);
+}
+
+/// Width of the names of the rows of a group
+int getLabelWidth(const unsigned group)
+{
+    unsigned width = minLabelWidth;
     for(const menu::Item& item : menu::getItems())
-        stagesWidth = std::max(stagesWidth, menuRows::getStagesWidth(item));
-    return Extent(stagesX + stagesWidth + right, bottom + ctrlHeight + 12);
+    {
+        if(getGroupOf(item) == group)
+            width = std::max(width, NormalFont->getWidth(menu::getLabel(item)) + 12);
+    }
+    return static_cast<int>(width);
+}
+
+int getStagesX(const unsigned group)
+{
+    return contentX + getLabelWidth(group);
+}
+
+/// The window is as high as the group shown needs and as wide as its widest row
+Extent getWindowSize(const unsigned group, const unsigned openClass)
+{
+    const unsigned rows = std::max(getPageRows(group, openClass), countPages());
+    const unsigned bottom = top + rows * rowHeight + 8;
+    // Room for the widest row of stage buttons (at least 5 numbered stages) or for the slider of the colour balance
+    unsigned stagesWidth = minStageButtons * (menuRows::LEVEL_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
+    if(group == getBalanceGroup())
+        stagesWidth = std::max(stagesWidth, balanceSliderSize.x + 10 + balanceValueWidth);
+    for(const menu::Item& item : menu::getItems())
+    {
+        if(getGroupOf(item) == group)
+            stagesWidth = std::max(stagesWidth, menuRows::getStagesWidth(item));
+    }
+    return Extent(getStagesX(group) + stagesWidth + right, bottom + ctrlHeight + 12);
+}
+
+/// At the right edge of the screen, unless the user has put the window somewhere
+DrawPoint getStartPos()
+{
+    const auto it = SETTINGS.windows.persistentSettings.find(CGI_GRAPHICS_MOD);
+    if(it != SETTINGS.windows.persistentSettings.cend() && it->second.lastPos.isValid())
+        return IngameWindow::posLastOrCenter;
+    const Extent screen = VIDEODRIVER.getRenderSize();
+    const Extent size = getWindowSize(lastGroup, lastClass);
+    return DrawPoint(std::max(0, static_cast<int>(screen.x) - static_cast<int>(size.x) - screenMargin), screenMargin);
 }
 
 /// Name of a graphics set in the menu
@@ -120,12 +180,6 @@ std::string getSetLabel(const landscapeChoice::Entry& entry)
     if(entry.isOriginal())
         return _("Original");
     return entry.hdPackage ? hdSetPrefix + menuRows::getPackageLabel(*entry.hdPackage) : entry.packName;
-}
-
-/// Group of the colour balance: the one after the groups of the menu
-unsigned getBalanceGroup()
-{
-    return static_cast<unsigned>(menu::getGroups().size());
 }
 
 int getBalanceMin(colourBalance::Param param)
@@ -140,77 +194,77 @@ unsigned getBalanceMax(colourBalance::Param param)
       - getBalanceMin(param));
 }
 
+ctrlGroup& getPage(Window& wnd, unsigned group)
+{
+    return *wnd.getCtrl<ctrlGroup>(ID_grpCategory + group);
+}
+
 ctrlOptionGroup* getRowGroup(Window& wnd, unsigned index)
 {
-    const menu::Item& item = menu::getItems()[index];
-    if(getGroupOf(item) == topGroup)
-        return wnd.getCtrl<ctrlOptionGroup>(ID_grpRow + index);
-    return wnd.getCtrl<ctrlGroup>(ID_grpCategory + getGroupOf(item))->getCtrl<ctrlOptionGroup>(ID_grpRow + index);
+    return getPage(wnd, getGroupOf(menu::getItems()[index])).getCtrl<ctrlOptionGroup>(ID_grpRow + index);
 }
 
 ctrlText* getRowText(Window& wnd, unsigned index)
 {
-    const menu::Item& item = menu::getItems()[index];
-    if(getGroupOf(item) == topGroup)
-        return wnd.getCtrl<ctrlText>(ID_txtRow + index);
-    return wnd.getCtrl<ctrlGroup>(ID_grpCategory + getGroupOf(item))->getCtrl<ctrlText>(ID_txtRow + index);
+    return getPage(wnd, getGroupOf(menu::getItems()[index])).getCtrl<ctrlText>(ID_txtRow + index);
 }
 
 } // namespace
 
 iwGraphicsMod::iwGraphicsMod()
-    : IngameWindow(CGI_GRAPHICS_MOD, IngameWindow::posLastOrCenter, getWindowSize(), _("Graphics mod (development)"),
-                   LOADER.getImageN("resource", 41)),
-      shownGroup_(0)
+    : IngameWindow(CGI_GRAPHICS_MOD, getStartPos(), getWindowSize(lastGroup, lastClass),
+                   _("Graphics mod (development)"), LOADER.getImageN("resource", 41)),
+      shownGroup_(lastGroup), openClass_(lastClass)
 {
     landscapeChoice::findPacks();
     sets_ = landscapeChoice::getEntries();
     const auto& items = menu::getItems();
     const auto& groupNames = menu::getGroups();
     const auto rows = countRows();
+    const int stagesX = getStagesX(topGroup);
 
-    // Items of the top group above the others
-    DrawPoint pos(left, top);
+    // Page of the top group: its items, the graphics set and the ground textures
+    ctrlGroup* basics = addGroup(ID_grpCategory + topGroup);
+    basics->setVisible(false);
+    DrawPoint pos(contentX, top);
     for(unsigned i = 0; i < items.size(); i++)
     {
         if(getGroupOf(items[i]) != topGroup)
             continue;
-        addRow(*this, i, pos);
+        addRow(*basics, i, pos);
         pos.y += rowHeight;
     }
-    const Extent packageChoiceSize(getSize().x - right - contentX, ctrlHeight);
-    addText(ID_txtPackage, pos + DrawPoint(0, 4), _("Graphics set"), COLOR_YELLOW, FontStyle{}, NormalFont);
-    ctrlComboBox* packages = addComboBox(ID_cbPackage, DrawPoint(contentX, pos.y), packageChoiceSize,
-                                         TextureColor::Grey, NormalFont, packageListHeight);
+    const Extent packageChoiceSize(getWindowSize(topGroup, openClass_).x - right - stagesX, ctrlHeight);
+    basics->addText(ID_txtPackage, pos + DrawPoint(0, 4), _("Graphics set"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    ctrlComboBox* packages = basics->addComboBox(ID_cbPackage, DrawPoint(stagesX, pos.y), packageChoiceSize,
+                                                 TextureColor::Grey, NormalFont, packageListHeight);
     for(const landscapeChoice::Entry& entry : sets_)
         packages->addItem(getSetLabel(entry));
     pos.y += rowHeight;
-    addText(ID_txtGround, pos + DrawPoint(0, 4), _("Ground textures"), COLOR_YELLOW, FontStyle{}, NormalFont);
-    ctrlComboBox* grounds = addComboBox(ID_cbGround, DrawPoint(contentX, pos.y), packageChoiceSize, TextureColor::Grey,
-                                        NormalFont, packageListHeight);
+    basics->addText(ID_txtGround, pos + DrawPoint(0, 4), _("Ground textures"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    ctrlComboBox* grounds = basics->addComboBox(ID_cbGround, DrawPoint(stagesX, pos.y), packageChoiceSize,
+                                                TextureColor::Grey, NormalFont, packageListHeight);
     grounds->addItem(_("Original"));
     for(const hdAssets::PackageInfo* package : hdAssets::getGroundPackages())
         grounds->addItem(menuRows::getPackageLabel(*package));
     // Stands in for the list while the set of the landscape has no use for ground textures
-    addTextDeepening(ID_txtGroundHeldBack, DrawPoint(contentX, pos.y), packageChoiceSize, TextureColor::Grey,
-                     _("Original"), NormalFont, COLOR_GREY);
-    pos.y += rowHeight;
-    const int contentTop = pos.y + 10;
+    basics->addTextDeepening(ID_txtGroundHeldBack, DrawPoint(stagesX, pos.y), packageChoiceSize, TextureColor::Grey,
+                             _("Original"), NormalFont, COLOR_GREY);
 
-    // Groups on the left, their items on the right (one group shown)
+    // Groups on the left, the page of the one shown on the right
     ctrlOptionGroup* groups = addOptionGroup(ID_grpGroups, GroupSelectType::Check);
-    std::vector<DrawPoint> rowPos(groupNames.size());
-    DrawPoint groupPos(left, contentTop);
+    std::vector<DrawPoint> rowPos(groupNames.size(), DrawPoint(contentX, top));
+    DrawPoint groupPos(left, top);
+    groups->addTextButton(ID_btGroup0 + topGroup, groupPos, groupButtonSize, TextureColor::Green2, _("Basics"),
+                          NormalFont);
+    groupPos.y += rowHeight;
     for(unsigned g = topGroup + 1; g < groupNames.size(); g++)
     {
-        rowPos[g] = DrawPoint(contentX, contentTop);
         if(rows[g] == 0)
             continue;
         groups->addTextButton(ID_btGroup0 + g, groupPos, groupButtonSize, TextureColor::Green2,
                               menu::getGroupName(groupNames[g]), NormalFont);
         addGroup(ID_grpCategory + g)->setVisible(false);
-        if(shownGroup_ == 0)
-            shownGroup_ = g;
         groupPos.y += rowHeight;
     }
     for(unsigned i = 0; i < items.size(); i++)
@@ -218,11 +272,11 @@ iwGraphicsMod::iwGraphicsMod()
         const unsigned g = getGroupOf(items[i]);
         if(g == topGroup)
             continue;
-        addRow(*getCtrl<ctrlGroup>(ID_grpCategory + g), i, rowPos[g]);
+        addRow(getPage(*this, g), i, rowPos[g]);
         rowPos[g].y += rowHeight;
     }
 
-    addColourBalance(groups, groupPos, DrawPoint(contentX, contentTop));
+    addColourBalance(groups, groupPos, DrawPoint(contentX, top));
 
     const int bottom = getSize().y - ctrlHeight - 12;
     addTextButton(ID_btDefaults, DrawPoint(left, bottom), groupButtonSize, TextureColor::Red1, _("Defaults"),
@@ -232,17 +286,17 @@ iwGraphicsMod::iwGraphicsMod()
     addText(ID_txtHint, DrawPoint(contentX + groupButtonSize.x + 10, bottom + 4), _("Acts at once, is saved"),
             COLOR_GREY, FontStyle{}, NormalFont);
 
-    if(shownGroup_ != 0)
-    {
-        groups->setSelection(ID_btGroup0 + shownGroup_);
-        showGroup(shownGroup_);
-    }
+    if(getCtrl<ctrlGroup>(ID_grpCategory + shownGroup_) == nullptr)
+        shownGroup_ = topGroup;
+    groups->setSelection(ID_btGroup0 + shownGroup_);
+    showGroup(shownGroup_);
     updateRows();
 }
 
 void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos)
 {
     const unsigned group = getBalanceGroup();
+    const int stagesX = getStagesX(group);
     groups->addTextButton(ID_btGroup0 + group, buttonPos, groupButtonSize, TextureColor::Green2, _("Colour balance"),
                           NormalFont);
     ctrlGroup* page = addGroup(ID_grpCategory + group);
@@ -250,27 +304,56 @@ void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& b
     for(unsigned c = 0; c < colourBalance::NUM_CLASSES; c++)
     {
         const auto cls = static_cast<colourBalance::Class>(c);
-        page->addText(ID_txtBalanceName + 10 * c, pos + DrawPoint(0, 4), colourBalance::getClassName(cls), COLOR_YELLOW,
-                      FontStyle{}, NormalFont);
-        page->addTextButton(ID_btBalanceSuggest + c, DrawPoint(stagesX, pos.y), balanceButtonSize, TextureColor::Green1,
-                            _("Measured start"), NormalFont,
+        // The position of the controls follows from the class opened (layoutBalance)
+        page->addTextButton(ID_btBalanceClass + c, pos, Extent(stagesX - contentX - 4, ctrlHeight), TextureColor::Grey,
+                            colourBalance::getClassName(cls), NormalFont, _("Show the sliders of the class"));
+        page->addTextButton(ID_btBalanceSuggest + c, pos, balanceButtonSize, TextureColor::Green1, _("Measured start"),
+                            NormalFont,
                             _("Values that bring the class to the measured target: a start for fine tuning"));
-        page->addTextButton(ID_btBalanceReset + c, DrawPoint(stagesX + balanceButtonSize.x + 4, pos.y),
-                            Extent(balanceResetWidth, ctrlHeight), TextureColor::Red1, "0", NormalFont,
-                            _("All four values of the class neutral"));
-        pos.y += rowHeight;
+        page->addTextButton(ID_btBalanceReset + c, pos, Extent(balanceResetWidth, ctrlHeight), TextureColor::Red1, "0",
+                            NormalFont, _("All four values of the class neutral"));
         for(unsigned p = 0; p < colourBalance::NUM_PARAMS; p++)
         {
             const auto param = static_cast<colourBalance::Param>(p);
             const unsigned index = c * colourBalance::NUM_PARAMS + p;
-            page->addText(ID_txtBalanceName + 10 * c + 1 + p, pos + DrawPoint(12, 4),
-                          colourBalance::getParamName(param), COLOR_YELLOW, FontStyle{}, NormalFont);
-            page->addProgress(ID_pgBalance + index, DrawPoint(stagesX, pos.y), balanceSliderSize, TextureColor::Grey,
-                              139, 138, static_cast<unsigned short>(getBalanceMax(param)),
+            page->addText(ID_txtBalanceName + 10 * c + 1 + p, pos, colourBalance::getParamName(param), COLOR_YELLOW,
+                          FontStyle{}, NormalFont);
+            page->addProgress(ID_pgBalance + index, pos, balanceSliderSize, TextureColor::Grey, 139, 138,
+                              static_cast<unsigned short>(getBalanceMax(param)),
                               graphicsMod::reg::entry(colourBalance::getKey(cls, param)).key);
-            page->addText(ID_txtBalanceValue + index, DrawPoint(stagesX + balanceSliderSize.x + 10, pos.y + 4), "",
-                          COLOR_WHITE, FontStyle{}, NormalFont);
-            pos.y += rowHeight;
+            page->addText(ID_txtBalanceValue + index, pos, "", COLOR_WHITE, FontStyle{}, NormalFont);
+        }
+    }
+    layoutBalance();
+}
+
+void iwGraphicsMod::layoutBalance()
+{
+    const int stagesX = getStagesX(getBalanceGroup());
+    auto& page = getPage(*this, getBalanceGroup());
+    int y = top;
+    for(unsigned c = 0; c < colourBalance::NUM_CLASSES; c++)
+    {
+        const bool isOpen = c == openClass_;
+        const auto cls = static_cast<colourBalance::Class>(c);
+        auto* name = page.getCtrl<ctrlTextButton>(ID_btBalanceClass + c);
+        name->setPos(DrawPoint(contentX, y));
+        name->setText((isOpen ? "- " : "+ ") + colourBalance::getClassName(cls));
+        page.getCtrl<Window>(ID_btBalanceSuggest + c)->setPos(DrawPoint(stagesX, y));
+        page.getCtrl<Window>(ID_btBalanceReset + c)->setPos(DrawPoint(stagesX + balanceButtonSize.x + 4, y));
+        y += rowHeight;
+        for(unsigned p = 0; p < colourBalance::NUM_PARAMS; p++)
+        {
+            const unsigned index = c * colourBalance::NUM_PARAMS + p;
+            page.getCtrl<Window>(ID_txtBalanceName + 10 * c + 1 + p)->setPos(DrawPoint(contentX + 12, y + 4));
+            page.getCtrl<Window>(ID_pgBalance + index)->setPos(DrawPoint(stagesX, y));
+            page.getCtrl<Window>(ID_txtBalanceValue + index)
+              ->setPos(DrawPoint(stagesX + balanceSliderSize.x + 10, y + 4));
+            for(const unsigned id :
+                {ID_txtBalanceName + 10 * c + 1 + p, ID_pgBalance + index, ID_txtBalanceValue + index})
+                page.getCtrl<Window>(id)->setVisible(isOpen);
+            if(isOpen)
+                y += rowHeight;
         }
     }
 }
@@ -309,6 +392,14 @@ void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned
 
 void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ctrl_id)
 {
+    if(ctrl_id >= ID_btBalanceClass && ctrl_id < ID_btBalanceClass + colourBalance::NUM_CLASSES)
+    {
+        const unsigned cls = ctrl_id - ID_btBalanceClass;
+        openClass_ = lastClass = (cls == openClass_ ? noClass : cls);
+        layoutBalance();
+        relayout();
+        return;
+    }
     const bool isSuggest = ctrl_id >= ID_btBalanceSuggest && ctrl_id < ID_btBalanceSuggest + colourBalance::NUM_CLASSES;
     const bool isReset = ctrl_id >= ID_btBalanceReset && ctrl_id < ID_btBalanceReset + colourBalance::NUM_CLASSES;
     if(!isSuggest && !isReset)
@@ -324,7 +415,8 @@ void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ct
 
 void iwGraphicsMod::addRow(Window& parent, unsigned index, const DrawPoint& pos)
 {
-    menuRows::addRow(parent, ID_txtRow + index, ID_grpRow + index, menu::getItems()[index], pos, stagesX);
+    menuRows::addRow(parent, ID_txtRow + index, ID_grpRow + index, menu::getItems()[index], pos,
+                     getStagesX(getGroupOf(menu::getItems()[index])));
 }
 
 void iwGraphicsMod::msgOptionGroupChange(const unsigned ctrl_id, const unsigned selection)
@@ -341,7 +433,7 @@ void iwGraphicsMod::msgGroupOptionGroupChange(unsigned /*group_id*/, const unsig
         setItem(ctrl_id - ID_grpRow, selection);
 }
 
-void iwGraphicsMod::msgComboSelectItem(const unsigned ctrl_id, const unsigned selection)
+void iwGraphicsMod::msgGroupComboSelectItem(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned selection)
 {
     if(ctrl_id == ID_cbPackage)
         selectSet(selection);
@@ -391,12 +483,31 @@ void iwGraphicsMod::selectGround(const unsigned index)
 
 void iwGraphicsMod::showGroup(const unsigned group)
 {
-    shownGroup_ = group;
-    for(unsigned g = topGroup + 1; g <= getBalanceGroup(); g++)
+    shownGroup_ = lastGroup = group;
+    for(unsigned g = topGroup; g <= getBalanceGroup(); g++)
     {
         if(auto* grp = getCtrl<ctrlGroup>(ID_grpCategory + g))
             grp->setVisible(g == group);
     }
+    relayout();
+}
+
+void iwGraphicsMod::relayout()
+{
+    // The right edge stays where it is
+    const int rightEdge = getPos().x + static_cast<int>(getSize().x);
+    resize(getWindowSize(shownGroup_, openClass_));
+    if(getPos().x + static_cast<int>(getSize().x) != rightEdge)
+        setPos(DrawPoint(std::max(0, rightEdge - static_cast<int>(getSize().x)), getPos().y));
+    const int bottom = getSize().y - ctrlHeight - 12;
+    getCtrl<Window>(ID_btDefaults)->setPos(DrawPoint(left, bottom));
+    getCtrl<Window>(ID_btConsole)->setPos(DrawPoint(contentX, bottom));
+    getCtrl<Window>(ID_txtHint)->setPos(DrawPoint(contentX + groupButtonSize.x + 10, bottom + 4));
+    // Keep the window on the screen when it grows
+    const DrawPoint pos = getPos();
+    const int maxY = static_cast<int>(VIDEODRIVER.getRenderSize().y) - static_cast<int>(getSize().y);
+    if(pos.y > maxY)
+        setPos(DrawPoint(pos.x, std::max(0, maxY)));
 }
 
 void iwGraphicsMod::updateRows()
@@ -404,10 +515,8 @@ void iwGraphicsMod::updateRows()
     const auto& items = menu::getItems();
     for(unsigned i = 0; i < items.size(); i++)
     {
-        const unsigned g = getGroupOf(items[i]);
-        if(g != topGroup && g != shownGroup_)
-            continue;
-        menuRows::updateRow(*getRowText(*this, i), *getRowGroup(*this, i), items[i]);
+        if(getGroupOf(items[i]) == shownGroup_)
+            menuRows::updateRow(*getRowText(*this, i), *getRowGroup(*this, i), items[i]);
     }
     updatePackageRows();
     updateColourBalance();
@@ -416,19 +525,20 @@ void iwGraphicsMod::updateRows()
 void iwGraphicsMod::updatePackageRows()
 {
     const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
-    menuRows::showChoice(*getCtrl<ctrlComboBox>(ID_cbPackage), landscapeChoice::getCurrent(sets_, settings));
+    auto& basics = getPage(*this, topGroup);
+    menuRows::showChoice(*basics.getCtrl<ctrlComboBox>(ID_cbPackage), landscapeChoice::getCurrent(sets_, settings));
     // Something to choose from only with two sets or more
-    getCtrl<ctrlText>(ID_txtPackage)->setTextColor(sets_.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+    basics.getCtrl<ctrlText>(ID_txtPackage)->setTextColor(sets_.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
 
     const auto groundPackages = hdAssets::getGroundPackages();
-    auto* grounds = getCtrl<ctrlComboBox>(ID_cbGround);
+    auto* grounds = basics.getCtrl<ctrlComboBox>(ID_cbGround);
     menuRows::showChoice(*grounds, menuRows::getGroundIndex());
     const bool isGroundUsable = !landscapeChoice::isHeldBack(settings);
     grounds->setVisible(isGroundUsable);
-    auto* groundHeldBack = getCtrl<ctrlTextDeepening>(ID_txtGroundHeldBack);
+    auto* groundHeldBack = basics.getCtrl<ctrlTextDeepening>(ID_txtGroundHeldBack);
     groundHeldBack->setVisible(!isGroundUsable);
     groundHeldBack->setText(grounds->getSelectedText().value_or(""));
-    getCtrl<ctrlText>(ID_txtGround)
+    basics.getCtrl<ctrlText>(ID_txtGround)
       ->setTextColor(isGroundUsable && !groundPackages.empty() ? COLOR_YELLOW : COLOR_GREY);
     auto* hint = getCtrl<ctrlText>(ID_txtHint);
     const std::string& failedPack = landscapeChoice::getFailedPack();

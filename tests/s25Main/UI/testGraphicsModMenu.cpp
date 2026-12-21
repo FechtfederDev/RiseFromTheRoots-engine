@@ -6,11 +6,13 @@
 #include "controls/ctrlButton.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
+#include "controls/ctrlProgress.h"
 #include "controls/ctrlTextButton.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/TerrainLavaGround.h"
+#include "graphicsMod/colourbalance/ColourBalance.h"
 #include "ingameWindows/iwGraphicsMod.h"
 #include "uiHelper/uiHelpers.hpp"
 #include <boost/test/unit_test.hpp>
@@ -163,6 +165,46 @@ BOOST_AUTO_TEST_CASE(ItemActsAtOnce)
     SETTINGS.getGraphicsMod() = settingsBefore;
     for(const auto& it : before)
         switches::applyToGame(*switches::find(graphicsMod::reg::entry(it.first).key), it.second);
+}
+
+// The window shows one page and is as high as that page needs: the colour balance opens the sliders of one class at a
+// time, the window keeps its right edge when it gets narrower
+BOOST_AUTO_TEST_CASE(WindowFitsThePageShown)
+{
+    iwGraphicsMod wnd;
+    Window& base = wnd;
+    const unsigned balanceGroup = static_cast<unsigned>(menu::getGroups().size());
+    constexpr unsigned firstGroup = 0, idPage = 10, idClass = 2320, idSlider = 2000;
+    const unsigned numParams = graphicsMod::colourBalance::NUM_PARAMS;
+
+    base.msgOptionGroupChange(1, firstGroup);
+    const Extent first = wnd.getSize();
+    BOOST_TEST(wnd.getCtrl<ctrlGroup>(idPage + firstGroup)->isVisible());
+    base.msgOptionGroupChange(1, balanceGroup);
+    BOOST_TEST(!wnd.getCtrl<ctrlGroup>(idPage + firstGroup)->isVisible());
+    const auto* page = wnd.getCtrl<ctrlGroup>(idPage + balanceGroup);
+    BOOST_TEST(page->isVisible());
+    BOOST_TEST(wnd.getSize().y < first.y);
+
+    // Opening a class shows its sliders and no others (the window is never lower than the list of the groups)
+    base.msgGroupButtonClick(idPage + balanceGroup, idClass + 1);
+    const unsigned openHeight = wnd.getSize().y;
+    for(unsigned p = 0; p < numParams; p++)
+    {
+        BOOST_TEST(page->getCtrl<ctrlProgress>(idSlider + numParams + p)->isVisible());
+        BOOST_TEST(!page->getCtrl<ctrlProgress>(idSlider + p)->isVisible());
+    }
+    base.msgGroupButtonClick(idPage + balanceGroup, idClass + 1);
+    BOOST_TEST(wnd.getSize().y <= openHeight);
+    for(unsigned p = 0; p < numParams; p++)
+        BOOST_TEST(!page->getCtrl<ctrlProgress>(idSlider + numParams + p)->isVisible());
+    base.msgGroupButtonClick(idPage + balanceGroup, idClass);
+    BOOST_TEST(wnd.getSize().y == openHeight);
+
+    const int rightEdge = wnd.getPos().x + static_cast<int>(wnd.getSize().x);
+    base.msgOptionGroupChange(1, firstGroup);
+    BOOST_TEST(wnd.getSize().x == first.x);
+    BOOST_TEST(wnd.getPos().x + static_cast<int>(wnd.getSize().x) == rightEdge);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

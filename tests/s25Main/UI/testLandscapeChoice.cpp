@@ -625,7 +625,8 @@ BOOST_AUTO_TEST_CASE(MenuListsTheSetsAndSavesTheChoice)
     saved = GraphicsModSettings();
     {
         iwGraphicsMod window;
-        const auto lists = window.getCtrls<ctrlComboBox>();
+        // (the lists lie on the page of the first group)
+        const auto lists = window.getCtrl<ctrlGroup>(10)->getCtrls<ctrlComboBox>();
         BOOST_TEST_REQUIRE(lists.size() == 2u);
         const ctrlComboBox& sets = *lists[0];
         const ctrlComboBox& grounds = *lists[1];
@@ -648,24 +649,24 @@ BOOST_AUTO_TEST_CASE(MenuListsTheSetsAndSavesTheChoice)
             });
         };
         BOOST_TEST(!hasHint());
-        window.msgComboSelectItem(sets.getID(), 1);
+        window.msgGroupComboSelectItem(10, sets.getID(), 1);
         BOOST_TEST(hasHint());
         BOOST_TEST(saved.texturePacks[GREENLAND].empty());
         BOOST_TEST(sets.getSelection().value_or(99u) == 6u);
 
-        window.msgComboSelectItem(sets.getID(), 2);
+        window.msgGroupComboSelectItem(10, sets.getID(), 2);
         BOOST_TEST(!hasHint());
         BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
         BOOST_TEST(sets.getSelection().value_or(99u) == 2u);
         // The set has no use for ground textures: the list is greyed out
         BOOST_TEST(!grounds.isVisible());
 
-        window.msgComboSelectItem(sets.getID(), 0);
+        window.msgGroupComboSelectItem(10, sets.getID(), 0);
         BOOST_TEST(saved.texturePacks[WINTER] == "original");
         BOOST_TEST(sets.getSelection().value_or(99u) == 0u);
         BOOST_TEST(!grounds.isVisible());
 
-        window.msgComboSelectItem(sets.getID(), 7);
+        window.msgGroupComboSelectItem(10, sets.getID(), 7);
         BOOST_TEST(saved.hdPackageId == "b");
         BOOST_TEST(saved.texturePacks[GREENLAND].empty());
         BOOST_TEST(sets.getSelection().value_or(99u) == 7u);
@@ -678,7 +679,7 @@ BOOST_AUTO_TEST_CASE(MenuListHidesThePacksWithoutTheLandscapeOfTheGame)
 {
     startGameOn(WINTER);
     iwGraphicsMod window;
-    const ctrlComboBox& sets = *window.getCtrls<ctrlComboBox>()[0];
+    const ctrlComboBox& sets = *window.getCtrl<ctrlGroup>(10)->getCtrls<ctrlComboBox>()[0];
     const std::vector<std::string> labels{"Original",   "greenAndWinter", "noFiles",
                                           "winterOnly", "(HD) Set A",     "(HD) Set B (experimental)"};
     BOOST_TEST_REQUIRE(sets.getNumItems() == labels.size());
