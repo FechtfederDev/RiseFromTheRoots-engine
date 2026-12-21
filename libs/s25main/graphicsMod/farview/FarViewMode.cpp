@@ -63,12 +63,12 @@ View current()
 
 bool set(const View view)
 {
-    return switches::setByKey("far_view_mode", static_cast<int>(view)).empty();
+    return switches::setByKey(reg::entry(reg::Key::far_view_mode).key, static_cast<int>(view)).empty();
 }
 
 void setSitesShown(const bool shown)
 {
-    switches::setByKey("far_view_sites", shown ? 1 : 0);
+    switches::setByKey(reg::entry(reg::Key::far_view_sites).key, shown ? 1 : 0);
     if(!shown)
         set(View::Off);
 }

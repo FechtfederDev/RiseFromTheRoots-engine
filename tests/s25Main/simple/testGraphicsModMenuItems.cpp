@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 70 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 72 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -94,6 +94,8 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Map look style"},
                             {"Top level", "Map look smooth borders"},
                             {"Top level", "Map look smooth roads"},
+                            {"Top level", "Views of the far map"},
+                            {"Top level", "Far view"},
                             {"Top level", "Goods and roads as a plan"},
                             {"Top level", "Workshops as a plan"},
                             {"Top level", "Colour world"},
@@ -353,7 +355,17 @@ BOOST_AUTO_TEST_CASE(RocksInTheLavaOnTheirPageOfValues)
     checkPageOfValues("Rocks in the lava", K::lava_foot, {{K::lava_foot_ring, 80}});
 }
 
-// The values a row gets from the menu (rttr/register.json "menuestufen", external tools set only these)
+// The plan look of the views is accepted with values in units: sliders of the page of the views of the far map
+BOOST_AUTO_TEST_CASE(BlueprintOnItsPageOfValues)
+{
+    checkPageOfValues("Far view blueprint", K::far_view,
+                      {{K::far_view_blueprint_opacity_percent, 30},
+                       {K::far_view_blueprint_outline_percent, 47},
+                       {K::far_view_blueprint_outline_px, 1},
+                       {K::far_view_blueprint_glow_percent, 30},
+                       {K::far_view_blueprint_highlight_outline, 0}});
+}
+
 // The goods and roads view: its plan an item of the menu, its values on its page, the chosen good none by default (the
 // whole network of roads)
 BOOST_AUTO_TEST_CASE(GoodsAndRoadsOnTheirPageOfValues)
@@ -405,6 +417,7 @@ BOOST_AUTO_TEST_CASE(WorkshopsOnTheirPageOfValues)
                        {K::far_view_workshop_chain_outline_percent, 4}});
 }
 
+// The values a row gets from the menu (rttr/register.json "menuestufen", external tools set only these)
 BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)
 {
     BOOST_TEST((menu::getMenuValues(K::terrain) == (std::vector<int>{0, 1})));
