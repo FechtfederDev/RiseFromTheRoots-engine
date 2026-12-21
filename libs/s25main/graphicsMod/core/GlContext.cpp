@@ -5,6 +5,7 @@
 #include "GlContext.h"
 #include "Fallback.h"
 #include "GlState.h"
+#include "WindowIcon.h"
 #include <glad/glad.h>
 #include <vector>
 
@@ -55,6 +56,8 @@ void created(std::function<void*(const std::string&)> loader)
     holding = true;
     // The GL state of the new context is not known yet (and glad may have loaded new pointers)
     glState::install();
+    // (the driver has just set the built-in icon of the new window)
+    windowIcon::apply();
 }
 
 void destroying()
