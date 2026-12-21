@@ -5,6 +5,7 @@
 #include "RttrConfig.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiMenuTree.h"
+#include "graphicsMod/ui/UiMenuTreeMotion.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "rttr/test/LogAccessor.hpp"
@@ -12,21 +13,26 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
+#include <cmath>
 #include <string>
+#include <vector>
 
 namespace bfs = boost::filesystem;
 namespace reg = graphicsMod::reg;
 namespace tree = graphicsMod::uiMenuTree;
+namespace motion = graphicsMod::uiMenuTree::motion;
 using graphicsMod::uiPainter::RectF;
 
 namespace {
 /// Description of a tree on a canvas of 3840 x 2160: the column of buttons, the room of the chronicle and one picture
-constexpr const char* DESCRIPTION = "rttr-menu-tree 1\n"
+constexpr const char* DESCRIPTION = "rttr-menu-tree 2\n"
                                     "canvas 3840 2160\n"
                                     "buttons 690 1744 720 77 108\n"
                                     "icon 40 22\n"
                                     "subtitle 436 568 42\n"
                                     "chronicle 2050 640 3610 1740\n"
+                                    "wave 13\n"
+                                    "sap 16 650 190\n"
                                     "height 1080\n"
                                     "image tree tree-1080.png 0 0 900 1080\n";
 constexpr float TOLERANCE = 0.01f;
@@ -98,6 +104,26 @@ BOOST_AUTO_TEST_CASE(DescriptionWithAnUnreadableLineKeepsTheTitlePage)
     RTTR_REQUIRE_LOG_CONTAINS("unreadable line", false);
 }
 
+BOOST_AUTO_TEST_CASE(RootsSapAndMistAreRead)
+{
+    // A root of two points, a weave of it, a pulse in the branches and a particle of mist
+    writeDescription(std::string(DESCRIPTION)
+                     + "root root0 0.5 2 160 0 9 3 2 0 0 0 0 0 0 10 100 0 1 0 0 2 10\n"
+                       "weave 0 0 0 50 50\n"
+                       "branchsap 13 5 2 0 0 0 100\n"
+                       "mist 6 8 3 0.7 2.2 2 0 0 50 50\n");
+    BOOST_TEST(tree::isShown());
+    // A weave of a root that is not there, a root whose sap begins after its last point: both unusable
+    writeDescription(std::string(DESCRIPTION) + "weave 1 0 0 50 50\n");
+    tree::reload();
+    BOOST_TEST(!tree::isShown());
+    RTTR_REQUIRE_LOG_CONTAINS("no usable pictures", false);
+    writeDescription(std::string(DESCRIPTION) + "root root0 0.5 2 160 2 9 3 2 0 0 0 0 0 0 10 100 0 1 0 0 2 10\n");
+    tree::reload();
+    BOOST_TEST(!tree::isShown());
+    RTTR_REQUIRE_LOG_CONTAINS("unreadable line", false);
+}
+
 BOOST_AUTO_TEST_CASE(ButtonsKeepTheGapsOfRttRScaledToTheHeightOfTheScreen)
 {
     writeDescription(DESCRIPTION);
@@ -118,6 +144,113 @@ BOOST_AUTO_TEST_CASE(ChronicleKeepsTheRightMarginOfTheCanvasOnANarrowerScreen)
     const float scale = 800.f / 2160.f;
     checkRect(tree::getChronicleRoom(RectF(0.f, 0.f, 1280.f, 800.f)),
               RectF(2050.f * scale, 640.f * scale, 1280.f - 230.f * scale, 1740.f * scale));
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(UiMenuTreeMotionSuite)
+
+BOOST_AUTO_TEST_CASE(EaseRunsFromStartToEndAndKeepsTheLinearCurve)
+{
+    BOOST_TEST(motion::cubicBezier(0.3f, 0.f, 0.45f, 1.f, -1.f) == 0.f);
+    BOOST_TEST(motion::cubicBezier(0.3f, 0.f, 0.45f, 1.f, 2.f) == 1.f);
+    // Control points on the diagonal give the time itself, the ease of the growth starts slowly and ends gently
+    BOOST_TEST(motion::cubicBezier(0.25f, 0.25f, 0.75f, 0.75f, 0.3f) == 0.3f, boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(motion::cubicBezier(0.3f, 0.f, 0.45f, 1.f, 0.1f) < 0.1f);
+    BOOST_TEST(motion::cubicBezier(0.3f, 0.f, 0.45f, 1.f, 0.9f) > 0.9f);
+    float last = 0.f;
+    for(int i = 1; i <= 20; ++i)
+    {
+        const float y = motion::cubicBezier(0.3f, 0.f, 0.45f, 1.f, static_cast<float>(i) / 20.f);
+        BOOST_TEST(y >= last);
+        last = y;
+    }
+}
+
+BOOST_AUTO_TEST_CASE(RootPointWindsAroundItsPlaceAtPhaseZero)
+{
+    const motion::RootPoint pt{PointF(100.f, 50.f), PointF(2.f, 0.f), PointF(0.f, 3.f), 10.f};
+    const PointF atZero = motion::getPlace(pt, 1.f, 0.f);
+    BOOST_TEST(atZero.x == 100.f);
+    BOOST_TEST(atZero.y == 50.f);
+    // A quarter of the wave: back by P, aside by Q; half of it: back by twice P
+    const PointF quarter = motion::getPlace(pt, 0.f, 1.f);
+    BOOST_TEST(quarter.x == 98.f);
+    BOOST_TEST(quarter.y == 53.f);
+    const PointF half = motion::getPlace(pt, -1.f, 0.f);
+    BOOST_TEST(half.x == 96.f);
+    BOOST_TEST(half.y == 50.f);
+}
+
+BOOST_AUTO_TEST_CASE(RootGrowsFromItsStartOverItsDuration)
+{
+    BOOST_TEST(motion::getGrownLength(1.f, 2.f, 300.f, 0.5f) == 0.f);
+    BOOST_TEST(motion::getGrownLength(1.f, 2.f, 300.f, 2.f) > 0.f);
+    BOOST_TEST(motion::getGrownLength(1.f, 2.f, 300.f, 2.f) < 300.f);
+    BOOST_TEST(motion::getGrownLength(1.f, 2.f, 300.f, 3.f) == 300.f);
+    BOOST_TEST(motion::getGrownLength(1.f, 2.f, 300.f, 100.f) == 300.f);
+}
+
+BOOST_AUTO_TEST_CASE(PulseRunsAlongThePathOncePerPeriod)
+{
+    const motion::Pulse pulse{8.f, 16.f, 650.f, 190.f};
+    BOOST_TEST(!motion::getPulse(pulse, 1000.f, 7.f));
+    // Half a second after its begin the head is 325 pixels along, the tail one pulse length behind it
+    const auto span = motion::getPulse(pulse, 1000.f, 8.5f);
+    BOOST_TEST_REQUIRE(span.has_value());
+    BOOST_TEST(span->from == 135.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(span->to == 325.f, boost::test_tools::tolerance(1e-3f));
+    // Off the path after (1000 + 190) / 650 s until the next period, then the same again
+    BOOST_TEST(!motion::getPulse(pulse, 1000.f, 8.f + 1.9f));
+    const auto again = motion::getPulse(pulse, 1000.f, 8.5f + 16.f);
+    BOOST_TEST_REQUIRE(again.has_value());
+    BOOST_TEST(again->to == 325.f, boost::test_tools::tolerance(1e-2f));
+    // A path too long for the period is run in 97 % of it
+    const auto longPath = motion::getPulse(pulse, 20000.f, 8.f + 0.97f * 16.f - 0.01f);
+    BOOST_TEST_REQUIRE(longPath.has_value());
+    BOOST_TEST(longPath->to == 20000.f);
+}
+
+BOOST_AUTO_TEST_CASE(MistFadesInAndOutAlongItsRun)
+{
+    BOOST_TEST(!motion::getMist(6.f, 10.f, 0.8f, 5.f));
+    const auto start = motion::getMist(6.f, 10.f, 0.8f, 6.f);
+    BOOST_TEST_REQUIRE(start.has_value());
+    BOOST_TEST(start->alpha == 0.f);
+    BOOST_TEST(start->progress == 0.f);
+    // Full brightness after a fifth of the run, 80 % of it after four fifths, then the next run from the start
+    BOOST_TEST(motion::getMist(6.f, 10.f, 0.8f, 8.f)->alpha == 0.8f, boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(motion::getMist(6.f, 10.f, 0.8f, 14.f)->alpha == 0.64f, boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(motion::getMist(6.f, 10.f, 0.8f, 15.f)->progress > 0.9f);
+    BOOST_TEST(motion::getMist(6.f, 10.f, 0.8f, 16.5f)->progress < 0.1f);
+}
+
+BOOST_AUTO_TEST_CASE(SoftDiscKeepsTheLightOfTheBlurredDisc)
+{
+    const motion::SoftDisc small = motion::getSoftDisc(3.f, 2.2f);
+    BOOST_TEST(small.peak == 1.f - std::exp(-9.f / (2.f * 2.2f * 2.2f)), boost::test_tools::tolerance(1e-4f));
+    // Light of the Gaussian (2 pi s^2 peak) equals the area of the disc
+    BOOST_TEST(2.f * small.deviation * small.deviation * small.peak == 9.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(motion::getSoftDisc(0.f, 2.2f).peak == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(PolylineIsCutAtLengthsAlongIt)
+{
+    const std::vector<PointF> line = {PointF(0.f, 0.f), PointF(10.f, 0.f), PointF(10.f, 10.f)};
+    const std::vector<float> lengths = motion::getArcLengths(line);
+    BOOST_TEST(lengths.back() == 20.f);
+    const PointF mid = motion::getPointAt(line, lengths, 15.f);
+    BOOST_TEST(mid.x == 10.f);
+    BOOST_TEST(mid.y == 5.f);
+    const std::vector<PointF> part = motion::cutPolyline(line, lengths, motion::Span{5.f, 15.f});
+    BOOST_TEST_REQUIRE(part.size() == 3u);
+    BOOST_TEST(part.front().x == 5.f);
+    BOOST_TEST(part[1].x == 10.f);
+    BOOST_TEST(part.back().y == 5.f);
+    // Normals are the direction turned by a quarter, (-dy, dx)
+    const std::vector<PointF> normals = motion::getNormals(line);
+    BOOST_TEST(normals.front().x == 0.f);
+    BOOST_TEST(normals.front().y == 1.f);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

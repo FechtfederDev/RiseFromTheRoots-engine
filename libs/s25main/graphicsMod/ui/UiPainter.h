@@ -62,6 +62,15 @@ void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, u
 /// Any quadrilateral of the texture: the points of texCoords (0..1) drawn to the corners in the same order
 void texturedQuad(const std::array<PointF, 4>& corners, const std::array<PointF, 4>& texCoords, unsigned texture,
                   uiTokens::Rgba color);
+/// A corner of a textured strip: its place on the desktop, its texture coordinate and its colour
+struct StripVertex
+{
+    PointF pos;
+    PointF texCoord;
+    uiTokens::Rgba color;
+};
+/// Triangle strip with the texture, each corner in its colour (drawn in both windings)
+void texturedStrip(const std::vector<StripVertex>& vertices, unsigned texture);
 
 /// For each point of a polyline the offset from the line to its left edge (seen along the line): half the width long
 /// across a straight part, mitred at a bend, at most a few times half the width at sharp bends. A point at the place

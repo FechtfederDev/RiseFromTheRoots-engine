@@ -275,6 +275,26 @@ void texturedQuad(const std::array<PointF, 4>& corners, const std::array<PointF,
         glEnable(GL_CULL_FACE);
 }
 
+void texturedStrip(const std::vector<StripVertex>& vertices, unsigned texture)
+{
+    if(!texture || vertices.size() < 3)
+        return;
+    VIDEODRIVER.bindTexture(texture);
+    const bool isCulling = glIsEnabled(GL_CULL_FACE) == GL_TRUE;
+    if(isCulling)
+        glDisable(GL_CULL_FACE);
+    glBegin(GL_TRIANGLE_STRIP);
+    for(const StripVertex& v : vertices)
+    {
+        setColor(v.color);
+        glTexCoord2f(v.texCoord.x, v.texCoord.y);
+        glVertex2f(v.pos.x, v.pos.y);
+    }
+    glEnd();
+    if(isCulling)
+        glEnable(GL_CULL_FACE);
+}
+
 std::vector<PointF> getPolylineOffsets(const std::vector<DrawPoint>& points, float halfWidth)
 {
     std::vector<PointF> offsets(points.size(), PointF(0.f, 0.f));
