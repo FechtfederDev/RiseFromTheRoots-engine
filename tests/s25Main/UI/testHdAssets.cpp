@@ -615,6 +615,64 @@ BOOST_AUTO_TEST_CASE(GroundPatchOfAnEntry)
     BOOST_TEST(hdAssets::getNumGroundPatches() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(GroundPatchOfABuilding)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // A patch 3 pixels of the original beyond the 4x3 image on each side, factor 2
+    writePng(dir / "patch.png", PixelBufferBGRA(20, 18, ColorBGRA(0xFFC0A080)));
+    writePng(dir / "body.png", PixelBufferBGRA(8, 6, ColorBGRA(0xFF404040)));
+    const std::string building =
+      withField(withField(withField(entry("testarch", 1, "img.png", 2), "bodenfleck", "\"patch.png\""), "koerper",
+                          "\"body.png\""),
+                "bodenfleck_rand", "3");
+    writePackage(dir, building);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const auto archive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archive)[1]);
+    glSmartBitmap sprite;
+    sprite.add(&bmp);
+    hdAssets::preload({&sprite});
+
+    const hdAssets::WorldScope world;
+    // The sprite of the building reaches as far as its patch
+    const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+    BOOST_TEST_REQUIRE(tex);
+    BOOST_TEST(tex->margin == 3u);
+    BOOST_TEST(tex->patch.texture != 0u);
+    BOOST_TEST(tex->patch.core != 0u);
+    BOOST_TEST(tex->patch.cover != 0u);
+    BOOST_TEST(tex->patch.body != 0u);
+    // The bitmap drawn on its own (as in a window) has no room for it: whole, without a patch
+    const auto* direct = hdAssets::getDirectTexture(bmp);
+    BOOST_TEST_REQUIRE(direct);
+    BOOST_TEST(direct->texture != 0u);
+    BOOST_TEST(direct->patch.texture == 0u);
+    sprite.reset();
+    hdAssets::unload();
+
+    // A patch of the wrong size leaves the sprite whole
+    writePackage(dir, withField(withField(entry("testarch", 1, "img.png", 2), "bodenfleck", "\"patch.png\""),
+                                "bodenfleck_rand", "2"));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    glSmartBitmap wrongSize;
+    wrongSize.add(&bmp);
+    hdAssets::preload({&wrongSize});
+    const hdAssets::Texture* whole = hdAssets::getTexture(wrongSize);
+    BOOST_TEST_REQUIRE(whole);
+    BOOST_TEST(whole->margin == 0u);
+    BOOST_TEST(whole->patch.texture == 0u);
+    wrongSize.reset();
+    hdAssets::unload();
+
+    // At most 64 pixels of the original
+    writePackage(dir, withField(withField(entry("testarch", 1, "img.png", 2), "bodenfleck", "\"patch.png\""),
+                                "bodenfleck_rand", "65"));
+    BOOST_TEST(!hdAssets::load(dir.get().string()));
+}
+
 BOOST_AUTO_TEST_CASE(CoreAndCoverOfAGroundPatch)
 {
     // A solid disc of the patch in a frame of nothing, with single grains in the frame, factor 2

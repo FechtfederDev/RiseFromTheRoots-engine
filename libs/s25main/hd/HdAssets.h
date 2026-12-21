@@ -122,10 +122,11 @@ private:
 bool areVariantsShown();
 void setVariantsShown(bool shown);
 
-/// Ground patch of a sprite (fields "bodenfleck" and "koerper" next to "ebenen", images of the size of the image): the
-/// part of the sprite that lies flat on the ground (the sand of a charcoal pile) and the image
-/// without it. The patches of objects close to each other merge into one area (graphicsMod::groundPatches), drawn
-/// before all objects; the object draws its body then. Without "koerper" the sprite is all patch. A missing or broken
+/// Ground patch of a sprite (fields "bodenfleck" and "koerper" next to "ebenen", images of the size of the image; the
+/// patch of a building may reach further, field "bodenfleck_rand"): the part of the sprite that lies flat on the ground
+/// (the sand of a charcoal pile, of a building in the desert style) and the image without it. The patches of objects
+/// close to each other merge into one area (graphicsMod::groundPatches), drawn before all objects; the object draws its
+/// body then. Without "koerper" the sprite is all patch. A missing or broken
 /// image leaves the sprite without a patch, drawn whole as without the fields.
 struct GroundPatch
 {
@@ -176,6 +177,9 @@ struct Texture
     /// Field "aufsatz_versatz" of the entry of the body (not the shadow): what the game draws on top of the sprite (the
     /// catapult on the roof of the catapult house) is moved by this many pixels of the original to sit on the HD body
     std::optional<PointF> attachmentOffset;
+    /// Ground patch of the layer of an image with one (see GroundPatch, field "bodenfleck_rand"), in the layout of the
+    /// texture; the margin reaches around it. Sprites with a player color have none.
+    GroundPatch patch;
 };
 
 /// G-buffer (fields "hoehe" and "normale" next to "licht"): height of every texel

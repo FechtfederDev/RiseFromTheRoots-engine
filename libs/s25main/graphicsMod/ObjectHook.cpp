@@ -228,9 +228,25 @@ namespace {
     /// by beginObjects)
     bool patchesMerged = false;
 
-    /// Node objects that may draw sprites with a ground patch (hdAssets::DirectTexture::patch): those lying on the
-    /// ground (charcoal piles, their ashes, the decoration of the map). The ground pass asks only them, not every tree
-    /// and building.
+    /// Node objects of a building (noBuilding)
+    bool isBuilding(const GO_Type type)
+    {
+        switch(type)
+        {
+            case GO_Type::NobHq:
+            case GO_Type::NobMilitary:
+            case GO_Type::NobStorehouse:
+            case GO_Type::NobUsual:
+            case GO_Type::NobShipyard:
+            case GO_Type::NobHarborbuilding: return true;
+            default: return false;
+        }
+    }
+
+    /// Node objects that may draw sprites with a ground patch (hdAssets::DirectTexture::patch,
+    /// hdAssets::Texture::patch): those lying on the ground (charcoal piles, their ashes, the decoration of the map)
+    /// and the buildings (the sand under a building in the desert style). The ground pass asks only them, not every
+    /// tree or figure.
     bool mayHaveGroundPatch(const noBase& obj)
     {
         switch(obj.getGOT())
@@ -238,8 +254,18 @@ namespace {
             case GO_Type::Charburnerpile:
             case GO_Type::Staticobject:
             case GO_Type::Envobject: return true;
-            default: return false;
+            default: return isBuilding(obj.getGOT());
         }
+    }
+
+    /// Draws what of the node object may have a ground patch: of a building its image only (not its smoke, signs and
+    /// flags), of the others everything
+    void drawForGroundPatch(noBase& obj, const DrawPoint& pos)
+    {
+        if(isBuilding(obj.getGOT()))
+            static_cast<const noBuilding&>(obj).drawBaseBuilding(pos);
+        else
+            obj.draw(pos);
     }
 
     /// The decoration of the map and granite show the variant of their node among their own variants
@@ -288,7 +314,7 @@ namespace {
                     if(takesNodeVariant(*obj))
                         variant.emplace(pt);
                     patches.setShade(wallLight::groundShade(world.getNode(pt).shadow));
-                    obj->draw(world.getNodePos(pt) - view.getOffset() + curOffset);
+                    drawForGroundPatch(*obj, world.getNodePos(pt) - view.getOffset() + curOffset);
                 }
             }
         }

@@ -73,6 +73,9 @@ namespace {
     constexpr size_t NATION_ARCHIVE_NAME_LENGTH = 3;
     constexpr std::string_view NATION_ARCHIVE_SUFFIX = "_z";
     constexpr std::string_view WINTER_ARCHIVE_PREFIX = "w";
+    /// Largest margin of an HD image or ground patch beyond the original (fields "rand" and "bodenfleck_rand"), in
+    /// pixels of the original: a frame of soft shadow edges or of sand around a building, not a second sprite
+    constexpr unsigned MAX_BORDER = 64;
 
     /// One HD layer: replaces the original bitmap archive[index]
     struct LayerSpec
@@ -96,6 +99,9 @@ namespace {
         /// Optional ground patch and the image without it (fields "bodenfleck" and "koerper", GroundPatch): the size
         /// of the image
         std::string patch, patchBody;
+        /// The ground patch covers the original extended by this many pixels on each side (field "bodenfleck_rand",
+        /// default: border). A building draws a wider patch than its image: the texture of its sprite reaches as far.
+        unsigned patchBorder = 0;
         /// Field "aufsatz_versatz" (Texture::attachmentOffset)
         std::optional<PointF> attachmentOffset;
         /// Field "aufsatz_versatz_je_koerper" (DirectTexture::bodyOffsets)
@@ -235,8 +241,9 @@ namespace {
     /// GL textures of an HD texture besides the texture itself (0: none)
     std::vector<unsigned> getMaps(const Texture& texture)
     {
-        return {texture.lightTexture,  texture.heightTexture,     texture.normalTexture,
-                texture.groundTexture, texture.groundBodyTexture, texture.groundShadeTexture};
+        return {texture.lightTexture,      texture.heightTexture,      texture.normalTexture, texture.groundTexture,
+                texture.groundBodyTexture, texture.groundShadeTexture, texture.patch.texture, texture.patch.core,
+                texture.patch.cover,       texture.patch.body};
     }
     std::vector<unsigned> getMaps(const DirectTexture& texture)
     {
@@ -579,8 +586,8 @@ namespace {
         spec.width = size[0];
         spec.height = size[1];
         spec.border = node.get<unsigned>("rand", 0);
-        if(spec.border > 64)
-            throw std::runtime_error("'rand' must be at most 64");
+        if(spec.border > MAX_BORDER)
+            throw std::runtime_error("'rand' must be at most " + std::to_string(MAX_BORDER));
         spec.image = (dir / node.get<std::string>(imageKey)).string();
         return spec;
     }
@@ -639,8 +646,10 @@ namespace {
         std::optional<PixelBufferBGRA> groundColor;
     };
 
-    /// Load an HD image and check its size. Returns false (with warning) if it cannot be used.
-    bool loadChecked(const LayerSpec& spec, const std::string& path, unsigned factor, PixelBufferBGRA& out)
+    /// Load an HD image that covers the original extended by border pixels on each side and check its size. Returns
+    /// false (with warning) if it cannot be used.
+    bool loadChecked(const LayerSpec& spec, const std::string& path, unsigned factor, unsigned border,
+                     PixelBufferBGRA& out)
     {
         try
         {
@@ -650,13 +659,19 @@ namespace {
             spec.warn(e.what());
             return false;
         }
-        if(out.getWidth() != (spec.width + 2 * spec.border) * factor
-           || out.getHeight() != (spec.height + 2 * spec.border) * factor)
+        if(out.getWidth() != (spec.width + 2 * border) * factor
+           || out.getHeight() != (spec.height + 2 * border) * factor)
         {
-            spec.warn(path + " must have the size of the original (plus 2 * rand) times " + std::to_string(factor));
+            spec.warn(path + " must have the size of the original (plus 2 * its margin) times "
+                      + std::to_string(factor));
             return false;
         }
         return true;
+    }
+    /// Load an HD image of the size of the image of the layer (with its border)
+    bool loadChecked(const LayerSpec& spec, const std::string& path, unsigned factor, PixelBufferBGRA& out)
+    {
+        return loadChecked(spec, path, factor, spec.border, out);
     }
 
     /// Blur of one channel (separable Gaussian, edge pixels repeated)
@@ -940,6 +955,74 @@ namespace {
         return hasVariant(bmp, area, slot) ? slot : variant;
     }
 
+    /// Ground patch of a sprite in HD (the layer of an image with the field "bodenfleck"): the patch, the image of that
+    /// layer without it (empty: nothing), and the place of the bitmap of the layer in the sprite
+    struct SpritePatch
+    {
+        const glBitmapItem* item = nullptr;
+        PixelBufferBGRA patch, body;
+        /// Pixel (0, 0) of the bitmap of the layer in the sprite (in pixels of the original)
+        Position bitmapPos;
+        unsigned border = 0;
+    };
+
+    /// The ground patch of a sprite without player color: the first image layer with a patch whose images can be used
+    std::optional<SpritePatch> loadSpritePatch(const glSmartBitmap& bmp, Area area, unsigned variant, unsigned factor)
+    {
+        if(bmp.isPlayer())
+            return std::nullopt;
+        for(const glBitmapItem& item : bmp.getItems())
+        {
+            const LayerSpec* spec = findLayer(item.bmp, area, variant);
+            if(item.type == glBitmapItemType::ShadowBitmap || !spec || spec->patch.empty() || spec->factor != factor)
+                continue;
+            SpritePatch result;
+            if(!loadChecked(*spec, spec->patch, factor, spec->patchBorder, result.patch)
+               || (!spec->patchBody.empty() && !loadChecked(*spec, spec->patchBody, factor, result.body)))
+                return std::nullopt;
+            result.item = &item;
+            result.bitmapPos = bmp.getOrigin() - item.origin - item.pos;
+            result.border = spec->patchBorder;
+            return result;
+        }
+        return std::nullopt;
+    }
+
+    /// Margin a sprite of size needs so that the ground patch (around a bitmap of the size of the original) lies within
+    /// its texture
+    unsigned getPatchMargin(const SpritePatch& patch, const Extent& size)
+    {
+        const auto border = static_cast<int>(patch.border);
+        const Position& pos = patch.bitmapPos;
+        const Position end = pos + Position(patch.item->bmp->getWidth(), patch.item->bmp->getHeight());
+        return static_cast<unsigned>(
+          std::max({border - pos.x, border - pos.y, end.x + border - static_cast<int>(size.x),
+                    end.y + border - static_cast<int>(size.y), 0}));
+    }
+
+    /// Draws an image layer into the buffer of a sprite as glSmartBitmap::drawTo does: a shadow only where nothing is
+    /// drawn yet in covered, with the alpha of the original shadows
+    void putLayer(PixelBufferBGRA& buffer, const PixelBufferBGRA& image, const Position& offset, const bool isShadow,
+                  const PixelBufferBGRA& covered)
+    {
+        for(unsigned y = 0; y < image.getHeight(); y++)
+        {
+            for(unsigned x = 0; x < image.getWidth(); x++)
+            {
+                const ColorBGRA src = image.get(x, y);
+                if(!src.getAlpha())
+                    continue;
+                const unsigned bx = offset.x + x, by = offset.y + y;
+                if(isShadow)
+                {
+                    if(!covered.get(bx, by).getAlpha())
+                        buffer.set(bx, by, ColorBGRA(0, 0, 0, getShadowAlpha(src.getAlpha())));
+                } else
+                    buffer.set(bx, by, blendOver(src, buffer.get(bx, by)));
+            }
+        }
+    }
+
     std::optional<Texture> createTexture(const glSmartBitmap& bmp, Area area, unsigned variant)
     {
         unsigned factor = 0, margin = 0;
@@ -953,6 +1036,9 @@ namespace {
         }
         if(!factor)
             return std::nullopt;
+        std::optional<SpritePatch> patch = loadSpritePatch(bmp, area, variant, factor);
+        if(patch)
+            margin = std::max(margin, getPatchMargin(*patch, bmp.getSize()));
 
         // HD area of the original sprite, and of the whole texture region including the margin for soft edges
         const Extent size(bmp.getSize().x * factor, bmp.getSize().y * factor);
@@ -968,6 +1054,10 @@ namespace {
         GeometryMaps geometry(bufSize);
         HalfMap groundColor = makeGroundColorMap(bufSize);
         std::optional<PointF> attachmentOffset;
+        // The same composition with the body of the layer with the ground patch in place of its image
+        std::optional<PixelBufferBGRA> patchBody;
+        if(patch)
+            patchBody.emplace(bufSize.x, bufSize.y);
 
         // Same composition as glSmartBitmap::drawTo, in HD
         for(const glBitmapItem& item : bmp.getItems())
@@ -994,24 +1084,30 @@ namespace {
                 if(layers.groundColor)
                     groundColor.put(*layers.groundColor, offset + layers.lightPos);
             }
-            for(unsigned y = 0; y < layers.image.getHeight(); y++)
+            const bool isShadow = item.type == glBitmapItemType::ShadowBitmap;
+            // A shadow falls on the body only where it falls on the whole sprite, not where the ground patch was cut
+            // out
+            if(patchBody)
             {
-                for(unsigned x = 0; x < layers.image.getWidth(); x++)
+                if(&item != patch->item)
+                    putLayer(*patchBody, layers.image, offset, isShadow, buffer);
+                else if(patch->body.getWidth())
+                    putLayer(*patchBody,
+                             crop(patch->body, item.pos * static_cast<int>(factor),
+                                  Extent(layers.image.getWidth(), layers.image.getHeight())),
+                             offset, isShadow, buffer);
+            }
+            putLayer(buffer, layers.image, offset, isShadow, buffer);
+            // A later image covers the player color of the earlier ones
+            if(hasPlayer && !isShadow)
+            {
+                for(unsigned y = 0; y < layers.image.getHeight(); y++)
                 {
-                    const ColorBGRA src = layers.image.get(x, y);
-                    if(!src.getAlpha())
-                        continue;
-                    const unsigned bx = offset.x + x, by = offset.y + y;
-                    if(item.type == glBitmapItemType::ShadowBitmap)
+                    for(unsigned x = 0; x < layers.image.getWidth(); x++)
                     {
-                        if(!buffer.get(bx, by).getAlpha())
-                            buffer.set(bx, by, ColorBGRA(0, 0, 0, getShadowAlpha(src.getAlpha())));
-                        continue;
+                        if(layers.image.get(x, y).getAlpha())
+                            buffer.set(offset.x + x + playerX, offset.y + y, ColorBGRA());
                     }
-                    buffer.set(bx, by, blendOver(src, buffer.get(bx, by)));
-                    // A later image covers the player color of the earlier ones
-                    if(hasPlayer)
-                        buffer.set(bx + playerX, by, ColorBGRA());
                 }
             }
             if(item.type == glBitmapItemType::PlayerBitmap)
@@ -1041,6 +1137,25 @@ namespace {
         if(groundColor.used)
             uploadGroundColor(buffer, groundColor, result);
         result.attachmentOffset = attachmentOffset;
+        if(patch)
+        {
+            // The patch around the bitmap of its layer, in the layout of the texture
+            PixelBufferBGRA patchBuffer(bufSize.x, bufSize.y);
+            const Position patchPos =
+              (patch->bitmapPos - Position::all(static_cast<int>(patch->border))) * static_cast<int>(factor)
+              + Position::all(static_cast<int>(hdMargin));
+            for(unsigned y = 0; y < patch->patch.getHeight(); y++)
+            {
+                for(unsigned x = 0; x < patch->patch.getWidth(); x++)
+                    patchBuffer.set(patchPos.x + x, patchPos.y + y, patch->patch.get(x, y));
+            }
+            bleedColors(patchBuffer);
+            bleedColors(*patchBody);
+            result.patch.texture = uploadTexture(patchBuffer);
+            result.patch.core = uploadTexture(makeGroundPatchCore(patchBuffer, factor));
+            result.patch.cover = uploadTexture(makeGroundPatchCover(patchBuffer, factor));
+            result.patch.body = uploadTexture(*patchBody);
+        }
 
         // Layout as in glSmartBitmap::generateTexture:
         //  0--3  4--7
@@ -1099,6 +1214,10 @@ namespace {
     {
         GroundPatch result;
         if(spec.patch.empty())
+            return result;
+        // A patch wider than the image is drawn by the sprite of a building only (the building drawn as a single
+        // bitmap, as in a window, has none)
+        if(spec.patchBorder != spec.border)
             return result;
         const unsigned factor = spec.factor;
         PixelBufferBGRA hdPatch, hdBody;
@@ -1371,6 +1490,9 @@ namespace {
             readPath("bodenfarbe", spec.groundColorMap);
             readPath("bodenfleck", spec.patch);
             readPath("koerper", spec.patchBody);
+            spec.patchBorder = entry.get<unsigned>("bodenfleck_rand", spec.border);
+            if(spec.patchBorder > MAX_BORDER)
+                throw std::runtime_error("'bodenfleck_rand' must be at most " + std::to_string(MAX_BORDER));
             spec.flatShadow = entry.get<bool>("schatten_flach", false);
             if(const auto offset = entry.get_child_optional("aufsatz_versatz"))
                 spec.attachmentOffset = readAttachmentOffset(*offset, "aufsatz_versatz");
