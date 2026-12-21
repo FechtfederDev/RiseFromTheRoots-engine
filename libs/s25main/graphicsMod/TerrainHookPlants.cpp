@@ -2,10 +2,12 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/Register.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/ClumpOrder.h"
+#include "graphicsMod/terrain/DecoClusters.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <chrono>
@@ -35,12 +37,18 @@ struct SwampPlantsData
     /// Density factor the order was built for (the far zoom simplification thins the plants out)
     float builtFactor = -1.f;
     std::unique_ptr<clumpOrder::ClumpOrder> order;
+    /// The groups the order was built with: off, or the factor per node of the shape in clusterParams
+    bool builtClusters = false;
+    std::vector<float> clusterField;
+    decoClusters::Params clusterParams{};
     std::vector<unsigned> nodes;
     std::vector<unsigned> nodeStamp;
     std::vector<groundDecoration::SwampVertex> vertices;
     /// Per node: blocked by the game, known at all (as DecorationData)
     std::vector<bool> blocked;
     std::vector<bool> blockedKnown;
+    /// Per node: the object the game shows there (only asked while the plants keep off the decoration of the map)
+    std::vector<tallGrass::Obstacle> obstacles;
     unsigned stamp = 0;
 };
 
@@ -337,6 +345,7 @@ std::unique_ptr<SwampPlantsData> TerrainHook::Plants::buildPlants(const MapView&
     data->nodeStamp.assign(numNodes, 0u);
     data->blocked.assign(numNodes, false);
     data->blockedKnown.assign(numNodes, false);
+    data->obstacles.assign(numNodes, tallGrass::Obstacle::None);
     return data;
 }
 
@@ -345,9 +354,23 @@ void TerrainHook::Plants::drawSwampPlants(SwampPlantsData& sp, unsigned stage, f
     const frameProfile::Scope profile(frameProfile::Plants);
     const MapView& r = view_;
     const auto start = std::chrono::steady_clock::now();
+    // In a few small groups instead of evenly spread: the factor of the groups per node (made anew when their shape
+    // changes)
+    const bool clusters = decoClusters::isEnabled();
+    bool clustersChanged = clusters != sp.builtClusters;
+    if(clusters)
+    {
+        const decoClusters::Params params = decoClusters::getParams();
+        if(sp.clusterField.empty() || params != sp.clusterParams)
+        {
+            sp.clusterField = decoClusters::makeField(r.size.x, r.size.y, params);
+            sp.clusterParams = params;
+            clustersChanged = true;
+        }
+    }
     // The clumps of the visible triangles back to front (by the height of the root on the screen), kept while the same
     // triangles are visible and over the frames for those that stay visible (clumpOrder)
-    if(sp.visible != sp.builtFor || stage != sp.builtStage || factor != sp.builtFactor) //-V550
+    if(sp.visible != sp.builtFor || stage != sp.builtStage || factor != sp.builtFactor || clustersChanged) //-V550
     {
         sp.nodes.clear();
         for(const auto& it : sp.visible)
@@ -361,7 +384,7 @@ void TerrainHook::Plants::drawSwampPlants(SwampPlantsData& sp, unsigned stage, f
                 }
             }
         }
-        if(stage != sp.builtStage || factor != sp.builtFactor) //-V550
+        if(stage != sp.builtStage || factor != sp.builtFactor || clustersChanged) //-V550
             sp.order->clear();
         sp.order->update(sp.visible, [&](unsigned tri, const MapPos& offset, clumpOrder::Clumps& out) {
             for(unsigned c = sp.firstClump[tri]; c < sp.firstClump[tri + 1]; c++)
@@ -371,9 +394,16 @@ void TerrainHook::Plants::drawSwampPlants(SwampPlantsData& sp, unsigned stage, f
                 // only at the fourth; the swamp has neither and stages up to 2)
                 if(clump.rim && stage < groundDecoration::COAST_RIM)
                     continue;
-                if(clump.presence >= factor * (stage >= groundDecoration::COAST_SCALED ? clump.lake : 1.f))
-                    continue;
                 const float b2 = 1.f - clump.b0 - clump.b1;
+                float gain = 1.f;
+                if(clusters)
+                {
+                    const auto corners = terrainSurface::getCorners(r.size.x, r.size.y, tri);
+                    gain = clump.b0 * sp.clusterField[corners[0]] + clump.b1 * sp.clusterField[corners[1]]
+                           + b2 * sp.clusterField[corners[2]];
+                }
+                if(clump.presence >= factor * gain * (stage >= groundDecoration::COAST_SCALED ? clump.lake : 1.f))
+                    continue;
                 const float y = clump.b0 * r.corner(tri, 0).y + clump.b1 * r.corner(tri, 1).y + b2 * r.corner(tri, 2).y
                                 + static_cast<float>(offset.y);
                 out.emplace_back(y, c);
@@ -382,10 +412,16 @@ void TerrainHook::Plants::drawSwampPlants(SwampPlantsData& sp, unsigned stage, f
         sp.builtFor = sp.visible;
         sp.builtStage = stage;
         sp.builtFactor = factor;
+        sp.builtClusters = clusters;
     }
     const std::vector<std::pair<unsigned, MapPos>>& order = sp.order->getOrder();
-    // Left out where the game shows something on the ground (as the grass)
-    game_.refreshBlocked(sp.nodes, sp.blocked, sp.blockedKnown);
+    // Left out where the game shows something on the ground (as the grass), with the groups also next to the
+    // decoration placed on the map (its bushes, reeds and stones stay readable)
+    const bool keepOff = clusters && reg::value(reg::Key::deco_clusters_keep_off) != 0;
+    game_.refreshBlocked(sp.nodes, sp.blocked, sp.blockedKnown, nullptr, keepOff ? &sp.obstacles : nullptr);
+    const auto isFree = [&sp, keepOff](unsigned node) {
+        return !sp.blocked[node] && (!keepOff || sp.obstacles[node] != tallGrass::Obstacle::Small);
+    };
     // Four vertices per clump around its root on its triangle (positions, shading and the free share of the corners
     // weighted at the root: follows the heights and the shading of the map)
     sp.vertices.resize(order.size() * 4);
@@ -402,7 +438,7 @@ void TerrainHook::Plants::drawSwampPlants(SwampPlantsData& sp, unsigned stage, f
             x += b[i] * r.corner(tri, i).x;
             y += b[i] * r.corner(tri, i).y;
             shade += b[i] * r.shade(tri, i);
-            free += sp.blocked[corners[i]] ? 0.f : b[i];
+            free += isFree(corners[i]) ? b[i] : 0.f;
         }
         const std::array<float, 3> ext = groundDecoration::getSwampClumpExtent(clump.kind, clump.height);
         const float kind = static_cast<float>(static_cast<unsigned>(clump.kind));

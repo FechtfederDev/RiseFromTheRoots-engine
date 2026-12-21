@@ -435,15 +435,18 @@ BOOST_AUTO_TEST_CASE(SwampClumpsFollowTheDensityAndAreFixed)
     for(const auto& clump : sparse)
     {
         BOOST_TEST((clump.kind == gd::SwampPlant::Sedge));
-        stage1 += clump.presence < gd::getSwampDensityFactor(1) ? 1u : 0u;
+        const bool grows = clump.presence < gd::getSwampDensityFactor(1);
+        stage1 += grows ? 1u : 0u;
         stage2 += clump.presence < gd::getSwampDensityFactor(2) ? 1u : 0u;
-        b0 += clump.b0;
+        b0 += grows ? clump.b0 : 0.f;
     }
     BOOST_TEST_REQUIRE(stage1 > 0u);
     // (density 0.6 at corner 0 only: a mean of 0.2 over the triangle, 16 places)
     BOOST_TEST(stage1 / 200.f == 0.2f * 16.f, boost::test_tools::tolerance(0.15f));
     BOOST_TEST(stage2 > stage1);
-    BOOST_TEST(b0 / sparse.size() > 0.45f);
+    BOOST_TEST(b0 / static_cast<float>(stage1) > 0.45f);
+    // Kept for the dense groups: more clumps than grow at the densest stage
+    BOOST_TEST(sparse.size() > stage2);
     BOOST_TEST(gd::getSwampDensityFactor(0) == 0.f);
     // The quad holds the clump
     const auto ext = gd::getSwampClumpExtent(gd::SwampPlant::Sedge, 5.f);

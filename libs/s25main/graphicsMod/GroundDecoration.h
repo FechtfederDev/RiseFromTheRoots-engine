@@ -271,7 +271,8 @@ struct SwampClump
     bool rim = false;
 };
 /// Adds the clumps of a triangle (random from the triangle number, the same on every platform) from the profiles of
-/// its corners (getSwampNodeProfile) in the order of the corners as drawn. Only clumps that grow at the densest stage.
+/// its corners (getSwampNodeProfile) in the order of the corners as drawn. Only clumps that grow at the densest stage
+/// in the densest groups (decoClusters::MAX_GAIN).
 /// saltOffset: another set of places and values on the same triangle (the tufts on the rim of the land)
 void addSwampClumps(std::vector<SwampClump>& clumps, unsigned triangle,
                     const std::array<std::array<float, SWAMP_FLOATS>, 3>& corners, unsigned saltOffset = 0);

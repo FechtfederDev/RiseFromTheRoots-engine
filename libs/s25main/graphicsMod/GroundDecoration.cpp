@@ -13,6 +13,7 @@
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/StreamArrays.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/terrain/DecoClusters.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
 #include <algorithm>
@@ -856,7 +857,8 @@ void addSwampClumps(std::vector<SwampClump>& clumps, unsigned triangle,
         most = std::max(most, c[0] + c[1] + c[2]);
     if(most <= 0.f)
         return;
-    const float maxFactor = getSwampDensityFactor(MAX_SWAMP);
+    // (also the clumps that only grow in the dense groups of decoClusters)
+    const float maxFactor = getSwampDensityFactor(MAX_SWAMP) * decoClusters::MAX_GAIN;
     constexpr unsigned n = SWAMP_SLOTS_SIDE;
     // One place in each small triangle (upright ones: i + j < n, upside down ones: i + j < n - 1)
     struct Place
