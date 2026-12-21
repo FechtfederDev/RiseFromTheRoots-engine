@@ -60,7 +60,7 @@ GM_SWITCH(ui_menu_tree, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "
 GM_SWITCH(ui_menu_tree_at, Main, false, false, 0, 960, 0, 0, 0, Internal, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Main menu tree still"), "ui_menu_tree",
           gettext_noop("Main menu as a tree: still at this time after it was first shown (frames of 1/30 s, 0 runs)"))
-GM_SWITCH(ui_loading_screen, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-12-11",
+GM_SWITCH(ui_loading_screen, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Loading screen"), "ui_menu_tree",
           gettext_noop("Loading screen of a game in the style of the main menu as a tree: its picture in a frame and a "
                        "bar of the progress (0 the screen of RttR, 1 new)"))

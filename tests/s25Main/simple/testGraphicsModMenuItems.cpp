@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 67 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 68 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -72,6 +72,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Settlement chronicle size"},
                             {"Top level", "Settlement chronicle effects"},
                             {"Top level", "Main menu as a tree"},
+                            {"Top level", "Loading screen"},
                             {"Top level", "Map gallery"},
                             {"Top level", "Smooth wheel zoom"},
                             {"Top level", "Wheel zoom step"},

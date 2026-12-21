@@ -7,6 +7,7 @@
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
+#include <string>
 
 namespace reg = graphicsMod::reg;
 namespace screen = graphicsMod::uiLoadingScreen;
@@ -49,10 +50,13 @@ struct Defaults
 
 BOOST_FIXTURE_TEST_SUITE(UiLoadingScreen, Defaults)
 
-BOOST_AUTO_TEST_CASE(OnByDefault)
+BOOST_AUTO_TEST_CASE(AcceptedAndOnByDefault)
 {
     // Shown only with the tree of the new interface and the picture in HD (UiLoadingScreenFallbackSuite)
-    BOOST_TEST(reg::entry(reg::Key::ui_loading_screen).defaultValue == 1);
+    const reg::Entry& entry = reg::entry(reg::Key::ui_loading_screen);
+    BOOST_TEST(entry.defaultValue == 1);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
+    BOOST_TEST(std::string(entry.dependsOn) == "ui_menu_tree");
 }
 
 BOOST_AUTO_TEST_CASE(ThePercentStaysBelowAHundredUntilTheEnd)
