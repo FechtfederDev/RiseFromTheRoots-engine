@@ -75,3 +75,6 @@ GM_SWITCH(map_look_style, Main, false, true, 0, 2, 0x06, 2, 2, Stages, Prototype
 GM_SWITCH(map_look_border_smooth, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Map look smooth borders"), "map_look",
           gettext_noop("Band of the borders in the map look (0 with corners, 1 smooth corners)"))
+GM_SWITCH(map_look_roads_smooth, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Accepted, "2026-11-09",
+          gettext_noop("Top level"), "", gettext_noop("Map look smooth roads"), "map_look",
+          gettext_noop("Light of the roads in the map look (0 with corners, 1 bends as the soft roads, 2 round)"))
