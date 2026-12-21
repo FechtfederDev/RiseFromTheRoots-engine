@@ -6,8 +6,12 @@
 
 #include "DrawPoint.h"
 #include "Point.h"
+#include <cstdint>
 
 class GameWorldBase;
+namespace captureMask {
+enum class Layer : uint8_t;
+}
 class noBase;
 class TerrainRenderer;
 namespace graphicsMod::frame {
@@ -34,6 +38,9 @@ private:
     bool isHighlighted_ = false;
 };
 
+/// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
+/// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves
+bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer);
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos);
 

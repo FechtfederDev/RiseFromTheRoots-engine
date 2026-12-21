@@ -539,7 +539,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
       maskLayer_(captureMask::layerOf(obj)), wallLight_(frameContext(), world, pt, static_cast<float>(pos.y)),
       gbuffer_(world, pt, static_cast<float>(pos.y)), highlight_(frameContext(), obj),
       plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(smoke::getDrawCount()) :
-                                                           std::nullopt)
+                                                           std::nullopt),
+      isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj)))
 {
     // A tree shows the HD variant of its node in every state (swaying, growing, falling)
     if(numTreeVariants > 1 && obj.getGOT() == GO_Type::Tree)
@@ -643,7 +644,8 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
 }
 
 FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos)
-    : list_(objectList::Kind::Fow, nullptr, nullptr, &obj, pt, pos), maskLayer_(captureMask::layerOf(obj.getType()))
+    : list_(objectList::Kind::Fow, nullptr, nullptr, &obj, pt, pos), maskLayer_(captureMask::layerOf(obj.getType())),
+      isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj.getType())))
 {
     if(numTreeVariants > 1 && obj.getType() == FoW_Type::Tree)
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/farview/FarViewGame.h"
+#include "CaptureMask.h"
 #include "GamePlayer.h"
 #include "TerrainRenderer.h"
 #include "buildings/noBaseBuilding.h"
@@ -164,6 +165,12 @@ HighlightScope::~HighlightScope()
 {
     if(isHighlighted_)
         mapLook::setHighlight(false);
+}
+
+bool hidesObject(const frame::FrameContext& context, const captureMask::Layer layer)
+{
+    return (layer == captureMask::Layer::Tree || layer == captureMask::Layer::Nature) && showsPlanLook()
+           && mapLook::isGlowing(context);
 }
 
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,

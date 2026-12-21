@@ -80,6 +80,8 @@ public:
     ~NodeScope();
     NodeScope(const NodeScope&) = delete;
     NodeScope& operator=(const NodeScope&) = delete;
+    /// GameWorldView draws the object (the plan look of the far view leaves out the nature of the map)
+    bool isObjectDrawn() const { return isObjectDrawn_; }
 
 private:
     objectList::Scope list_;
@@ -105,6 +107,7 @@ private:
     std::optional<lavaFoot::NodeScope> lavaFoot_;
     /// A tree leaning in the gusts
     std::optional<forestWind::TreeScope> wind_;
+    bool isObjectDrawn_;
     UnwindCheck unwind_;
 };
 
@@ -133,6 +136,8 @@ public:
     FowScope(const FOWObject& obj, MapPoint pt, const DrawPoint& pos);
     FowScope(const FowScope&) = delete;
     FowScope& operator=(const FowScope&) = delete;
+    /// GameWorldView draws the object (as NodeScope::isObjectDrawn)
+    bool isObjectDrawn() const { return isObjectDrawn_; }
 
 private:
     objectList::Scope list_;
@@ -140,6 +145,7 @@ private:
     std::optional<castShadow::Caster> caster_;
     /// HD variant of a tree (the same as when it is visible)
     std::optional<hdAssets::VariantScope> variant_;
+    bool isObjectDrawn_;
 };
 
 /// GameWorldView::drawBoundaryStone: the boundary stones of a node (mask layer of the borders)

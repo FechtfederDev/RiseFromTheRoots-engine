@@ -230,7 +230,8 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
                 if(fowobj)
                 {
                     const graphicsMod::worldViewHook::FowScope objectScope(*fowobj, curPt, curPos);
-                    fowobj->draw(curPos);
+                    if(objectScope.isObjectDrawn())
+                        fowobj->draw(curPos);
                 }
             }
 
@@ -583,7 +584,8 @@ void GameWorldView::drawObject(const MapPoint& pt, const DrawPoint& curPos) cons
         return;
 
     const graphicsMod::worldViewHook::NodeScope objectScope(getWorld(), pt, curPos, *obj);
-    obj->draw(curPos);
+    if(objectScope.isObjectDrawn())
+        obj->draw(curPos);
 }
 
 void GameWorldView::drawBoundaryStone(const MapPoint& pt, const DrawPoint pos, Visibility vis)
