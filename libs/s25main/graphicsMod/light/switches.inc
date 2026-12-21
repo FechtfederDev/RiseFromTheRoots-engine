@@ -40,6 +40,12 @@ GM_SWITCH(cast_shadow_building_soft, Light, false, true, 0, 32, 0, 0, 0, Switch,
 GM_SWITCH(cast_shadow_receive, Light, false, true, 0, 64, 0, 0, 0, Switch, Prototype, "2026-11-15",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: objects in the shadow of others, soft upper edge in world pixels (0 off)"))
+GM_SWITCH(cast_shadow_receive_batch, Light, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-25",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow_receive",
+          gettext_noop("Cast shadows: objects in the shadow of others drawn sorted by texture, in front by depth"))
+GM_SWITCH(far_zoom_cast_shadow, Light, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-11-25",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "far_zoom_shadows",
+          gettext_noop("Cast shadows far out with the far zoom shadows 2 or 3, darkness in percent (0 none)"))
 GM_SWITCH(cast_shadow_deco_length, Light, false, true, 100, 400, 0, 100, 100, Switch, Prototype, "2026-11-21",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: length of the shadow of low decoration, in percent of that of other objects"))

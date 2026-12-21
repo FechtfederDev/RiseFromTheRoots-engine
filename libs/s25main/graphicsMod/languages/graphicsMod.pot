@@ -133,6 +133,22 @@ msgstr ""
 msgid "Cast shadows: objects in the shadow of others, soft upper edge in world pixels (0 off)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Far zoom shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Far zoom shadows with the views on and none chosen and the map look on: 0 all effects as near, 1 effects left out, 2 cast shadows without the mask pass, 3 cast shadows on the ground only"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: objects in the shadow of others drawn sorted by texture, in front by depth"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows far out with the far zoom shadows 2 or 3, darkness in percent (0 none)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: softness (0 preset)"
 msgstr ""
