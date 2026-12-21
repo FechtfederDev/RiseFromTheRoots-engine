@@ -5,12 +5,14 @@
 #pragma once
 
 #include "Point.h"
+#include <array>
 #include <string>
 
 /// Footer of the menus in the interface theme: below the version texts of RttR a line of the graphics mod with its
 /// name and build, its project page and its copyright, in the same three columns. Both lines sit on the bottom edge of
-/// the part of the desktop on the screen at every size, the line of RttR above the one of the mod. Without the theme
-/// the menus keep the footer of RttR unchanged.
+/// the part of the desktop on the screen at every size, the line of RttR above the one of the mod. With the main menu
+/// as a tree the mod comes first and both lines look alike. Without the theme the menus keep the footer of RttR
+/// unchanged.
 namespace graphicsMod::uiFooter {
 
 /// Name of the graphics mod
@@ -41,11 +43,12 @@ std::string getCopyrightYears(int firstYear, int lastYear);
 
 /// The footer has the line of the mod: the interface theme is active
 bool isShown();
-/// The footer is a single line of the mod (the main menu as a tree, uiMenuTree): the line of RttR is hidden
-bool isSingleLine();
-/// The single line: name and build of the mod at the left, the copyright of RttR at the right
-Line getSingleLine();
-/// Number of lines of the footer: the line of RttR, with the theme the line of the mod below it, or the single line
+/// The footer is in the style of the main menu as a tree (uiMenuTree): both lines are narrow and have the same colour
+bool isTreeFooter();
+/// The lines of the footer in the style of the tree, above the other: the mod, then RttR with its version, the page
+/// of RttR and its copyright; the parts are joined with an en dash
+std::array<Line, 2> getTreeLines();
+/// Number of lines of the footer: the line of RttR, with the theme the line of the mod below it
 unsigned getLineCount();
 /// Part of a desktop on the screen. A desktop is at least 800 x 600 (WindowManager), with a large GUI scale the screen
 /// may be smaller (a window on a 4K screen at 250 %, the Steam Deck), its right and bottom part are then not visible.
@@ -58,13 +61,18 @@ struct Placement
 };
 Placement getPlacement(int desktopHeight, int lineHeight);
 
-/// Place and colour of the single line on the visible part of a desktop, in units of the desktop: the left text starts
-/// at left, the right text ends at right, both end at bottom
-struct SingleLinePlacement
+/// Space below the lower line of the tree footer on a visible desktop of the given height, in units of the desktop
+int getTreeFooterBottomGap(int visibleHeight);
+
+/// Place and colour of the lines in the style of the tree on the visible part of a desktop, in units of the desktop:
+/// the left texts start at left, the right texts end at right, each line ends at its bottom, the second right below the
+/// first
+struct TreeFooterPlacement
 {
-    int left, right, bottom;
+    int left, right;
+    std::array<int, 2> bottom;
     unsigned color;
 };
-SingleLinePlacement getSingleLinePlacement(const Extent& visibleSize);
+TreeFooterPlacement getTreeFooterPlacement(const Extent& visibleSize, int lineHeight);
 
 } // namespace graphicsMod::uiFooter

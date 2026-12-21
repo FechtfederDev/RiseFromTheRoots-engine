@@ -214,8 +214,12 @@ namespace {
     /// Top of the status line at the bottom of the desktop
     float getStatusTop(const RectF& desktop)
     {
-        return desktop.bottom
-               - (static_cast<float>(uiFooter::getLineCount() * NormalFont->getHeight()) + STATUS_PADDING);
+        const float lineHeight = static_cast<float>(NormalFont->getHeight());
+        float height = static_cast<float>(uiFooter::getLineCount()) * lineHeight + STATUS_PADDING;
+        // The tree footer keeps its distance to the bottom edge below the lines
+        if(uiFooter::isTreeFooter())
+            height += static_cast<float>(uiFooter::getTreeFooterBottomGap(static_cast<int>(desktop.bottom)));
+        return desktop.bottom - height;
     }
 
     /// Bottom of the frame: above the meander over the status line, else the bottom of the desktop

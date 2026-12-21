@@ -22,11 +22,12 @@ constexpr std::array<int, 3> FOOTER_COLUMNS{0, 400, 800};
 constexpr int FOOTER_BOTTOM = 600;
 constexpr std::array<unsigned, 3> RTTR_FOOTER_IDS{dskMenuBase::ID_txtVersion, dskMenuBase::ID_txtURL,
                                                   dskMenuBase::ID_txtCopyright};
-/// The line of the graphics mod: ids after those of the menus, which some count from ID_FIRST_FREE on, and before the
-/// frame rate display, which is drawn last
-constexpr unsigned MOD_FOOTER_FIRST_ID = std::numeric_limits<unsigned>::max() - 3;
-constexpr std::array<unsigned, 3> MOD_FOOTER_IDS{MOD_FOOTER_FIRST_ID, MOD_FOOTER_FIRST_ID + 1, MOD_FOOTER_FIRST_ID + 2};
+/// The lines of the graphics mod: ids after those of the menus, which some count from ID_FIRST_FREE on, and before the
+/// frame rate display, which is drawn last. The first three texts are the line of the mod, the others the second line
+/// of the footer in the style of the main menu as a tree.
+constexpr unsigned MOD_FOOTER_FIRST_ID = std::numeric_limits<unsigned>::max() - 6;
 constexpr std::array<unsigned, 3> MOD_FOOTER_COLORS{COLOR_YELLOW, COLOR_GREEN, COLOR_YELLOW};
+constexpr std::array<FontStyle::AlignH, 3> FOOTER_ALIGNS{FontStyle::LEFT, FontStyle::CENTER, FontStyle::RIGHT};
 } // namespace
 
 dskMenuBase::dskMenuBase() : Desktop(LOADER.getImageN("menu", 0))
@@ -53,15 +54,15 @@ void dskMenuBase::addBottomTexts()
       % rttr::version::getYear();
 
     const graphicsMod::uiFooter::Line modLine = graphicsMod::uiFooter::getModLine();
-    addText(MOD_FOOTER_IDS[0], DrawPoint(FOOTER_COLUMNS[0], FOOTER_BOTTOM), modLine.left, MOD_FOOTER_COLORS[0],
-            FontStyle::LEFT | FontStyle::BOTTOM, NormalFont)
-      ->setVisible(false);
-    addText(MOD_FOOTER_IDS[1], DrawPoint(FOOTER_COLUMNS[1], FOOTER_BOTTOM), modLine.center, MOD_FOOTER_COLORS[1],
-            FontStyle::CENTER | FontStyle::BOTTOM, NormalFont)
-      ->setVisible(false);
-    addText(MOD_FOOTER_IDS[2], DrawPoint(FOOTER_COLUMNS[2], FOOTER_BOTTOM), modLine.right, MOD_FOOTER_COLORS[2],
-            FontStyle::RIGHT | FontStyle::BOTTOM, NormalFont)
-      ->setVisible(false);
+    const std::array<const std::string*, 3> modTexts{&modLine.left, &modLine.center, &modLine.right};
+    for(unsigned i = 0; i < 2 * FOOTER_COLUMNS.size(); ++i)
+    {
+        const unsigned column = i % FOOTER_COLUMNS.size();
+        addText(MOD_FOOTER_FIRST_ID + i, DrawPoint(FOOTER_COLUMNS[column], FOOTER_BOTTOM),
+                i < FOOTER_COLUMNS.size() ? *modTexts[i] : "", MOD_FOOTER_COLORS[column],
+                FOOTER_ALIGNS[column] | FontStyle::BOTTOM, NormalFont)
+          ->setVisible(false);
+    }
     PlaceBottomTexts();
 }
 
@@ -78,30 +79,36 @@ void dskMenuBase::PlaceBottomTexts()
       graphicsMod::uiFooter::getPlacement(static_cast<int>(size.y), static_cast<int>(NormalFont->getHeight()));
     const int rttrBottom =
       isShown ? placement.rttrBottom : ScaleWindowPropUp::scale(DrawPoint(0, FOOTER_BOTTOM), size).y;
-    // A single line of the mod takes the place of both lines
-    const bool isSingleLine = isShown && graphicsMod::uiFooter::isSingleLine();
-    const graphicsMod::uiFooter::Line modLine =
-      isSingleLine ? graphicsMod::uiFooter::getSingleLine() : graphicsMod::uiFooter::getModLine();
-    const std::array<const std::string*, 3> modTexts{&modLine.left, &modLine.center, &modLine.right};
-    const graphicsMod::uiFooter::SingleLinePlacement single = graphicsMod::uiFooter::getSingleLinePlacement(size);
+    // The footer in the style of the tree has two narrow lines of the same colour instead of the lines of RttR
+    const bool isTreeFooter = isShown && graphicsMod::uiFooter::isTreeFooter();
+    const std::array<graphicsMod::uiFooter::Line, 2> lines =
+      isTreeFooter ? graphicsMod::uiFooter::getTreeLines() :
+                     std::array<graphicsMod::uiFooter::Line, 2>{graphicsMod::uiFooter::getModLine(), {}};
+    const graphicsMod::uiFooter::TreeFooterPlacement tree =
+      graphicsMod::uiFooter::getTreeFooterPlacement(size, static_cast<int>(NormalFont->getHeight()));
     for(unsigned i = 0; i < FOOTER_COLUMNS.size(); ++i)
     {
         const int left = ScaleWindowPropUp::scale(DrawPoint(FOOTER_COLUMNS[i], 0), size).x;
         auto* rttrText = getCtrl<Window>(RTTR_FOOTER_IDS[i]);
         rttrText->setPos(DrawPoint(left, rttrBottom));
-        rttrText->setVisible(!isSingleLine);
-        auto* modText = getCtrl<ctrlText>(MOD_FOOTER_IDS[i]);
-        modText->setText(*modTexts[i]);
-        modText->setVisible(isShown && !modTexts[i]->empty());
-        if(!isSingleLine)
+        rttrText->setVisible(!isTreeFooter);
+        const std::array<int, 3> treeColumns{tree.left, left, tree.right};
+        for(unsigned line = 0; line < lines.size(); ++line)
         {
-            modText->setPos(DrawPoint(left, placement.modBottom));
-            modText->setTextColor(MOD_FOOTER_COLORS[i]);
-            continue;
+            const std::array<const std::string*, 3> texts{&lines[line].left, &lines[line].center, &lines[line].right};
+            auto* modText = getCtrl<ctrlText>(MOD_FOOTER_FIRST_ID + line * FOOTER_COLUMNS.size() + i);
+            modText->setText(*texts[i]);
+            modText->setVisible(isShown && !texts[i]->empty());
+            if(isTreeFooter)
+            {
+                modText->setPos(DrawPoint(treeColumns[i], tree.bottom[line]));
+                modText->setTextColor(tree.color);
+            } else
+            {
+                modText->setPos(DrawPoint(left, placement.modBottom));
+                modText->setTextColor(MOD_FOOTER_COLORS[i]);
+            }
         }
-        const std::array<int, 3> singleColumns{single.left, left, single.right};
-        modText->setPos(DrawPoint(singleColumns[i], single.bottom));
-        modText->setTextColor(single.color);
     }
 }
 

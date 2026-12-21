@@ -19,12 +19,23 @@
 namespace graphicsMod::uiFooter {
 
 namespace {
-    /// The single line in the design of the main menu as a tree, on its canvas of 2160 pixels height: the texts 60
-    /// pixels from the left and right edge, their bottom 20 pixels above the bottom edge, in bronze at 80 %
+    /// The lines in the design of the main menu as a tree, on its canvas of 2160 pixels height: the texts 60 pixels
+    /// from the left and right edge, the lower line 20 pixels above the bottom edge, in bronze at 80 %
     constexpr float DESIGN_HEIGHT = 2160.f;
-    constexpr float SINGLE_LINE_INSET = 60.f;
-    constexpr float SINGLE_LINE_BOTTOM_GAP = 20.f;
-    constexpr unsigned SINGLE_LINE_COLOR = 0xCCC4A06A;
+    constexpr float TREE_FOOTER_INSET = 60.f;
+    constexpr float TREE_FOOTER_BOTTOM_GAP = 20.f;
+    constexpr unsigned TREE_FOOTER_COLOR = 0xCCC4A06A;
+    /// The design joins the parts of a text with an en dash
+    constexpr const char* DASH = " \xE2\x80\x93 ";
+    constexpr const char* COPYRIGHT_SIGN = "\xC2\xA9 ";
+    constexpr int RTTR_FIRST_YEAR = 2005;
+
+    std::string getYears(const int firstYear, const int lastYear, const std::string& dash)
+    {
+        if(lastYear <= firstYear)
+            return std::to_string(firstYear);
+        return std::to_string(firstYear) + dash + std::to_string(lastYear);
+    }
 } // namespace
 
 std::string getWindowTitle()
@@ -48,9 +59,7 @@ Line getModLine()
 
 std::string getCopyrightYears(const int firstYear, const int lastYear)
 {
-    if(lastYear <= firstYear)
-        return std::to_string(firstYear);
-    return std::to_string(firstYear) + " - " + std::to_string(lastYear);
+    return getYears(firstYear, lastYear, " - ");
 }
 
 bool isShown()
@@ -58,33 +67,38 @@ bool isShown()
     return uiTheme::isActive();
 }
 
-bool isSingleLine()
+bool isTreeFooter()
 {
     return isShown() && uiMenuTree::isShown();
 }
 
-Line getSingleLine()
+std::array<Line, 2> getTreeLines()
 {
-    // The design of the main menu as a tree joins the parts with an en dash
-    constexpr const char* DASH = " \xE2\x80\x93 ";
-    return {std::string(MOD_NAME) + DASH + helpers::format(_("Build #%1%"), getBuildNumber()), "",
-            "\xC2\xA9 2005" + std::string(DASH) + rttr::version::getYear() + " Settlers Freaks"};
+    const int buildYear = std::stoi(rttr::version::getYear());
+    const Line modLine{std::string(MOD_NAME) + DASH + helpers::format(_("Build #%1%"), getBuildNumber()), PROJECT_URL,
+                       COPYRIGHT_SIGN + getYears(FIRST_YEAR, buildYear, DASH) + " " + AUTHOR};
+    const Line rttrLine{"Return to the Roots" + std::string(DASH) + rttr::version::getReadableVersion(),
+                        "http://www.siedler25.org",
+                        COPYRIGHT_SIGN + getYears(RTTR_FIRST_YEAR, buildYear, DASH) + " Settlers Freaks"};
+    return {modLine, rttrLine};
 }
 
-SingleLinePlacement getSingleLinePlacement(const Extent& visibleSize)
+int getTreeFooterBottomGap(const int visibleHeight)
+{
+    return static_cast<int>(std::lround(TREE_FOOTER_BOTTOM_GAP * static_cast<float>(visibleHeight) / DESIGN_HEIGHT));
+}
+
+TreeFooterPlacement getTreeFooterPlacement(const Extent& visibleSize, const int lineHeight)
 {
     const float scale = static_cast<float>(visibleSize.y) / DESIGN_HEIGHT;
-    const int inset = static_cast<int>(std::lround(SINGLE_LINE_INSET * scale));
-    const int bottomGap = static_cast<int>(std::lround(SINGLE_LINE_BOTTOM_GAP * scale));
-    return {inset, static_cast<int>(visibleSize.x) - inset, static_cast<int>(visibleSize.y) - bottomGap,
-            SINGLE_LINE_COLOR};
+    const int inset = static_cast<int>(std::lround(TREE_FOOTER_INSET * scale));
+    const int bottom = static_cast<int>(visibleSize.y) - getTreeFooterBottomGap(static_cast<int>(visibleSize.y));
+    return {inset, static_cast<int>(visibleSize.x) - inset, {bottom - lineHeight, bottom}, TREE_FOOTER_COLOR};
 }
 
 unsigned getLineCount()
 {
-    if(!isShown())
-        return 1u;
-    return isSingleLine() ? 1u : 2u;
+    return isShown() ? 2u : 1u;
 }
 
 Extent getVisibleSize(const Extent& desktopSize)

@@ -20,6 +20,7 @@
 #include "uiHelper/uiHelpers.hpp"
 #include "s25util/colors.h"
 #include <boost/test/unit_test.hpp>
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -86,28 +87,35 @@ BOOST_AUTO_TEST_CASE(ModLineNamesTheBuildThePageAndTheCopyrightUpToTheBuildYear)
     BOOST_TEST(line.right == "\xC2\xA9 " + years + " FechtfederDev");
 }
 
-BOOST_AUTO_TEST_CASE(SingleLineNamesTheModAndTheBuildLeftAndTheCopyrightOfRttRRight)
+BOOST_AUTO_TEST_CASE(TreeLinesNameTheModAboveRttRAndJoinThePartsWithAnEnDash)
 {
-    const footer::Line line = footer::getSingleLine();
+    const std::array<footer::Line, 2> lines = footer::getTreeLines();
     const std::string dash = " \xE2\x80\x93 ";
-    BOOST_TEST(line.left
+    const std::string year = rttr::version::getYear();
+    const bool isAfterFirstYear = std::stoi(year) > footer::FIRST_YEAR;
+    BOOST_TEST(lines[0].left
                == std::string(footer::MOD_NAME) + dash + "Build #" + std::to_string(footer::getBuildNumber()));
-    BOOST_TEST(line.center.empty());
-    BOOST_TEST(line.right == "\xC2\xA9 2005" + dash + rttr::version::getYear() + " Settlers Freaks");
+    BOOST_TEST(lines[0].center == footer::PROJECT_URL);
+    BOOST_TEST(lines[0].right == "\xC2\xA9 2026" + (isAfterFirstYear ? dash + year : std::string()) + " FechtfederDev");
+    BOOST_TEST(lines[1].left == "Return to the Roots" + dash + rttr::version::getReadableVersion());
+    BOOST_TEST(lines[1].center == "http://www.siedler25.org");
+    BOOST_TEST(lines[1].right == "\xC2\xA9 2005" + dash + year + " Settlers Freaks");
 }
 
-BOOST_AUTO_TEST_CASE(SingleLineKeepsTheInsetOfTheDesignOnEveryHeight)
+BOOST_AUTO_TEST_CASE(TreeFooterKeepsTheInsetOfTheDesignOnEveryHeightWithTheSecondLineBelowTheFirst)
 {
     // The design is 2160 pixels high: 60 pixels inset at the sides, 20 pixels above the bottom edge
-    const footer::SingleLinePlacement fullHd = footer::getSingleLinePlacement(Extent(1920, 1080));
+    const footer::TreeFooterPlacement fullHd = footer::getTreeFooterPlacement(Extent(1920, 1080), 21);
     BOOST_TEST(fullHd.left == 30);
     BOOST_TEST(fullHd.right == 1890);
-    BOOST_TEST(fullHd.bottom == 1070);
-    const footer::SingleLinePlacement deck = footer::getSingleLinePlacement(Extent(1280, 800));
+    BOOST_TEST(fullHd.bottom[1] == 1070);
+    BOOST_TEST(fullHd.bottom[0] == 1049);
+    const footer::TreeFooterPlacement deck = footer::getTreeFooterPlacement(Extent(1280, 800), 15);
     BOOST_TEST(deck.left == 22);
     BOOST_TEST(deck.right == 1258);
-    BOOST_TEST(deck.bottom == 793);
-    // A quiet bronze, not a colour the theme maps to its texts
+    BOOST_TEST(deck.bottom[1] == 793);
+    BOOST_TEST(deck.bottom[0] == 778);
+    // One quiet bronze for both lines, not a colour the theme maps to its texts
     BOOST_TEST(getAlpha(fullHd.color) < 0xFFu);
     BOOST_TEST(graphicsMod::uiTheme::mapTextColor(fullHd.color) == fullHd.color);
 }
