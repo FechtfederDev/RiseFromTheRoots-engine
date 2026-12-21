@@ -94,6 +94,30 @@ private:
     std::optional<MapPoint> prevNode_;
 };
 
+/// An entry may be an in-between image of a frame of an animation (field "zwischen", 0 without it, at most
+/// MAX_IN_BETWEEN): in-between image j of n of a frame shows the animation j / n of the way from that frame to the next
+/// one, in the area of that frame. An in-between image belongs to the variant of its entry, in-between image 0 is the
+/// frame itself. While an InBetweenScope with j exists, a sprite takes the layers of the entries of in-between image j
+/// of the variant it is drawn in; if none of its layers has one, it is drawn as without the scope. Which in-between
+/// image is drawn is up to the code that draws the animation, it is display only.
+constexpr unsigned MAX_IN_BETWEEN = 7;
+/// Number of in-between images of the sprite in the current area: 1 + the highest in-between image of an entry bound
+/// to one of its layers in any variant (1 if it has none)
+unsigned getNumInBetween(const glSmartBitmap& bmp);
+
+/// While an instance exists, the graphics drawn take the given in-between image of their frame
+class InBetweenScope
+{
+public:
+    explicit InBetweenScope(unsigned inBetween);
+    ~InBetweenScope();
+    InBetweenScope(const InBetweenScope&) = delete;
+    InBetweenScope& operator=(const InBetweenScope&) = delete;
+
+private:
+    unsigned prevInBetween_;
+};
+
 /// Display of the variants (default on): off, every graphic is drawn in variant 0 whatever the scopes say
 bool areVariantsShown();
 void setVariantsShown(bool shown);

@@ -779,6 +779,89 @@ BOOST_AUTO_TEST_CASE(VariantsOfAGraphic)
     sprite.reset();
 }
 
+BOOST_AUTO_TEST_CASE(InBetweenImagesOfAFrame)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // In-between image 1 is told apart by its ground mask, in-between image 1 of variant 1 by its light map
+    writePng(dir / "map.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    const std::string base = entry("testarch", 1, "img.png", 2);
+    const std::string inBetween1 = withField(withField(base, "bodenmaske", "\"map.png\""), "zwischen", "1");
+    const std::string variant1 = withField(base, "variante", "1");
+    const std::string variant1InBetween1 =
+      withField(withField(withLight(base, "map.png"), "variante", "1"), "zwischen", "1");
+    enum class Shown
+    {
+        Original,
+        Frame,
+        InBetween,
+        InBetweenOfVariant1
+    };
+    const auto shownBy = [](const auto* tex) {
+        if(!tex)
+            return Shown::Original;
+        if(tex->groundTexture)
+            return Shown::InBetween;
+        return tex->lightTexture ? Shown::InBetweenOfVariant1 : Shown::Frame;
+    };
+    const auto archive = makeArchive();
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archive)[1]);
+    glSmartBitmap sprite;
+    sprite.add(&bmp);
+    // As a sprite and as a bitmap drawn on its own
+    const auto shown = [&](unsigned variant, unsigned inBetween) {
+        const hdAssets::WorldScope world;
+        const hdAssets::VariantScope variantScope(variant);
+        const hdAssets::InBetweenScope inBetweenScope(inBetween);
+        const Shown bySprite = shownBy(hdAssets::getTexture(sprite));
+        BOOST_TEST((shownBy(hdAssets::getDirectTexture(bmp)) == bySprite), variant << "/" << inBetween);
+        return bySprite;
+    };
+
+    writePackage(dir, inBetween1 + ", " + base + ", " + variant1InBetween1 + ", " + variant1);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST(hdAssets::getNumResolved() == 4u);
+    {
+        // In-between images are no variants
+        const hdAssets::WorldScope world;
+        BOOST_TEST(hdAssets::getNumInBetween(sprite) == 2u);
+        BOOST_TEST(hdAssets::getNumVariants(sprite) == 2u);
+    }
+    BOOST_TEST((shown(0, 0) == Shown::Frame));
+    BOOST_TEST((shown(0, 1) == Shown::InBetween));
+    BOOST_TEST((shown(1, 0) == Shown::Frame));
+    BOOST_TEST((shown(1, 1) == Shown::InBetweenOfVariant1));
+    // An in-between image the frame does not have: the frame
+    BOOST_TEST((shown(0, 2) == Shown::Frame));
+    // The same texture on every call
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::InBetweenScope scope(1);
+        BOOST_TEST(hdAssets::getTexture(sprite) == hdAssets::getTexture(sprite));
+    }
+
+    // Without in-between images an in-between scope changes nothing: the same texture as without it
+    writePackage(dir, base);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    {
+        const hdAssets::WorldScope world;
+        BOOST_TEST(hdAssets::getNumInBetween(sprite) == 1u);
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        const hdAssets::InBetweenScope scope(1);
+        BOOST_TEST(hdAssets::getTexture(sprite) == tex);
+    }
+
+    for(const std::string invalid : {"-1", "8", "1.5"})
+    {
+        writePackage(dir, withField(base, "zwischen", invalid));
+        BOOST_TEST(!hdAssets::load(dir.get().string()), invalid);
+    }
+    sprite.reset();
+}
+
 BOOST_AUTO_TEST_CASE(VariantIsFixedByThePositionAndWellSpread)
 {
     constexpr unsigned NUM_VARIANTS = 3;
