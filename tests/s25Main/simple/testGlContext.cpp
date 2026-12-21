@@ -84,6 +84,33 @@ BOOST_AUTO_TEST_CASE(RebuildReleasesWhileCurrent)
     BOOST_TEST(calls[1].first);
 }
 
+BOOST_AUTO_TEST_CASE(RebuildOfTheShadersKeepsTheDataAndTheContext)
+{
+    // (static: the release functions stay registered for the rest of the process)
+    static unsigned shaderCalls = 0, dataCalls = 0;
+    glContext::addReleaser([](bool /*contextCurrent*/) { shaderCalls++; });
+    glContext::addReleaser([](bool /*contextCurrent*/) { dataCalls++; }, glContext::Objects::FromData);
+
+    glContext::created();
+    const unsigned id = glContext::getId();
+    graphicsMod::fallback::fail("rebuild_shaders_test", "error");
+    glContext::rebuildShaders();
+    // The shaders go and the features try again, the textures of images stay in the same context
+    BOOST_TEST(shaderCalls == 1u);
+    BOOST_TEST(dataCalls == 0u);
+    BOOST_TEST(!graphicsMod::fallback::isFailed("rebuild_shaders_test"));
+    BOOST_TEST(glContext::getId() == id);
+    // A full rebuild and the end of the context release both
+    glContext::rebuild();
+    BOOST_TEST(shaderCalls == 2u);
+    BOOST_TEST(dataCalls == 1u);
+    glContext::destroying();
+    BOOST_TEST(dataCalls == 2u);
+    // Without a context there is nothing to rebuild
+    glContext::rebuildShaders();
+    BOOST_TEST(shaderCalls == 3u);
+}
+
 BOOST_AUTO_TEST_CASE(FramebufferFunctionsLoadCoreOrExt)
 {
     static int dummy = 0;

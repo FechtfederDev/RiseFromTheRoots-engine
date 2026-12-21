@@ -954,3 +954,11 @@ msgstr ""
 #: libs/s25main/graphicsMod/ui/UiMenus.cpp
 msgid "Return to the Future – mod for Return to the Roots"
 msgstr ""
+
+#: libs/s25main/graphicsMod/GlslWatch.cpp
+msgid "GLSL files not taken: %1%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GlslWatch.cpp
+msgid "Shaders read again from the GLSL files"
+msgstr ""

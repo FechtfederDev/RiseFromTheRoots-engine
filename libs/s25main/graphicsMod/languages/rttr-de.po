@@ -954,3 +954,11 @@ msgstr "Return to the Roots – inoffizielle Erweiterung zu Die Siedler II"
 #: libs/s25main/graphicsMod/ui/UiMenus.cpp
 msgid "Return to the Future – mod for Return to the Roots"
 msgstr "Return to the Future – Mod für Return to the Roots"
+
+#: libs/s25main/graphicsMod/GlslWatch.cpp
+msgid "GLSL files not taken: %1%"
+msgstr "GLSL-Dateien nicht übernommen: %1%"
+
+#: libs/s25main/graphicsMod/GlslWatch.cpp
+msgid "Shaders read again from the GLSL files"
+msgstr "Shader aus den GLSL-Dateien neu gelesen"

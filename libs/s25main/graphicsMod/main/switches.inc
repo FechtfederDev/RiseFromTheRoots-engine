@@ -42,7 +42,7 @@ GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis
 GM_SWITCH(look_passes, Diagnosis, true, false, 0, 1, 0x03, 1, 1, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Look passes"), "look",
           gettext_noop("Look passes (light and color)"))
-GM_SWITCH(glsl_reload, Diagnosis, true, false, 0, 1, 0x03, 0, 1, Diagnosis, Diagnosis, "2026-10-25",
+GM_SWITCH(glsl_reload, Diagnosis, true, true, 0, 1, 0x03, 0, 1, Diagnosis, Diagnosis, "2026-10-25",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("GLSL from the source folder"), "",
           gettext_noop("GLSL from the source folder (reload)"))
 GM_SWITCH(far_zoom_lod, Main, false, true, 0, 2, 0x07, 0, 1, Stages, Prototype, "2026-10-26",

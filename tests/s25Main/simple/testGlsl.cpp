@@ -8,6 +8,7 @@
 #include "hd/HdAssets.h"
 #include "rttr/test/TmpFolder.hpp"
 #include "s25util/System.h"
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/test/unit_test.hpp>
@@ -156,6 +157,55 @@ BOOST_AUTO_TEST_CASE(ReadFromFiles)
     BOOST_TEST(!glsl::isFromFiles());
     BOOST_TEST(std::string(glsl::Source("light/Smoke.frag.glsl").text()) == embeddedSmoke);
     BOOST_TEST(std::string(joined.text()) == "// joined\n" + embeddedNoise);
+    BOOST_TEST(System::removeEnvVar("RTTR_GLSL_DIR"));
+}
+
+BOOST_AUTO_TEST_CASE(ChangedFilesAreTakenOnlyIfTheirShadersPass)
+{
+    // Development (glsl_reload while the game runs): a changed shader that fails the check keeps the text of before
+    const rttr::test::TmpFolder folder;
+    const std::string header = "// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)\n//\n"
+                               "// SPDX-License-Identifier: GPL-2.0-or-later\n\n";
+    const auto write = [&folder, &header](const std::string& text) {
+        boost::filesystem::create_directories(folder / "light");
+        boost::filesystem::ofstream(folder / "light/Smoke.frag.glsl", std::ios::binary) << header << text;
+    };
+    const glsl::Check check = [](const std::string& /*path*/, const std::string& text) {
+        if(boost::algorithm::ends_with(text, "broken\n"))
+            throw std::runtime_error("does not compile");
+    };
+    const auto smoke = [] { return std::string(glsl::Source("light/Smoke.frag.glsl").text()); };
+    write("first\n");
+    BOOST_TEST_REQUIRE(System::setEnvVar("RTTR_GLSL_DIR", folder.get().string()));
+    BOOST_TEST(!glsl::haveFilesChanged());
+    glsl::setFromFiles(true);
+    BOOST_TEST(smoke() == "first\n");
+    BOOST_TEST(!glsl::haveFilesChanged());
+
+    // A broken change: the text of before stays, and it is not tried again until the file changes again
+    write("broken\n");
+    BOOST_TEST(glsl::haveFilesChanged());
+    const unsigned generation = glsl::getGeneration();
+    BOOST_TEST(glsl::reloadChecked(check) == "does not compile");
+    BOOST_TEST(smoke() == "first\n");
+    BOOST_TEST(glsl::getGeneration() == generation);
+    BOOST_TEST(!glsl::haveFilesChanged());
+
+    // A good change is taken
+    write("second\n");
+    BOOST_TEST(glsl::haveFilesChanged());
+    BOOST_TEST(glsl::reloadChecked(check).empty());
+    BOOST_TEST(glsl::getGeneration() != generation);
+    BOOST_TEST(smoke() == "second\n");
+    BOOST_TEST(!glsl::haveFilesChanged());
+
+    // A file without the licence header is not taken either
+    boost::filesystem::ofstream(folder / "light/Smoke.frag.glsl", std::ios::binary) << "third\n";
+    BOOST_TEST(!glsl::reloadChecked(check).empty());
+    BOOST_TEST(smoke() == "second\n");
+
+    glsl::setFromFiles(false);
+    BOOST_TEST(!glsl::haveFilesChanged());
     BOOST_TEST(System::removeEnvVar("RTTR_GLSL_DIR"));
 }
 

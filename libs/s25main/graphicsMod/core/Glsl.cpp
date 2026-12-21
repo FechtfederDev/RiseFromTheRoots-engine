@@ -87,6 +87,8 @@ namespace {
         bool on = false;
         unsigned generation = 1;
         std::map<std::string, std::string> texts;
+        /// Hash of the text of each embedded file in the folder when the texts were read (0: none there)
+        std::vector<std::size_t> fingerprints;
     };
     /// Constructed before main, so it outlives the features, which may still build shaders while the objects of the
     /// game are destroyed during exit
@@ -112,6 +114,33 @@ namespace {
                                      + ": must start with the licence header of RttR and an empty line");
         }
         return text.substr(line1 + 1 + std::strlen(tail));
+    }
+    std::vector<std::size_t> readFingerprints()
+    {
+        std::vector<std::size_t> fingerprints(detail::NUM_EMBEDDED_FILES, 0u);
+        for(std::size_t i = 0; i < detail::NUM_EMBEDDED_FILES; i++)
+        {
+            std::ifstream in(getFolder() + "/" + detail::EMBEDDED_FILES[i].path, std::ios::binary);
+            if(in)
+            {
+                fingerprints[i] = std::hash<std::string>()(
+                  std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()));
+            }
+        }
+        return fingerprints;
+    }
+
+    /// check accepts the text
+    bool passes(const Check& check, const std::string& path, const std::string& text)
+    {
+        try
+        {
+            check(path, text);
+            return true;
+        } catch(const std::runtime_error&)
+        {
+            return false;
+        }
     }
 } // namespace
 
@@ -180,6 +209,7 @@ std::size_t reload()
     Files& f = files();
     f.texts.clear();
     f.generation++;
+    f.fingerprints = f.on ? readFingerprints() : std::vector<std::size_t>();
     std::size_t found = 0;
     for(std::size_t i = 0; i < detail::NUM_EMBEDDED_FILES && f.on; i++)
     {
@@ -192,6 +222,31 @@ std::size_t reload()
 unsigned getGeneration()
 {
     return files().generation;
+}
+
+bool haveFilesChanged()
+{
+    return files().on && readFingerprints() != files().fingerprints;
+}
+
+std::string reloadChecked(const Check& check)
+{
+    Files& f = files();
+    try
+    {
+        for(const auto& [path, text] : f.texts)
+        {
+            const std::string changed = detail::resolveIncludes(path, fileText);
+            if(changed != text && passes(check, path, text))
+                check(path, changed);
+        }
+    } catch(const std::runtime_error& e)
+    {
+        f.fingerprints = readFingerprints();
+        return e.what();
+    }
+    reload();
+    return "";
 }
 
 const char* Joined::text()

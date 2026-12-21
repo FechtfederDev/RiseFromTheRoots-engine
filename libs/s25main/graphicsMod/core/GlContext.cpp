@@ -22,17 +22,23 @@ namespace {
     {
         std::function<void*(const std::string&)> loader;
         std::vector<std::function<void(bool)>> releasers;
+        /// What the objects of each releaser are made from
+        std::vector<Objects> objects;
     };
     /// Constructed before main, so it outlives the modules created later, which may register while objects of the
     /// game are destroyed during exit
     Modules modules;
 
-    void releaseAll(bool contextCurrent)
+    void releaseAll(bool contextCurrent, bool keepData = false)
     {
-        // (a copy: a release function may register another module)
+        // (copies: a release function may register another module)
         const std::vector<std::function<void(bool)>> releasers = modules.releasers;
-        for(const auto& release : releasers)
-            release(contextCurrent);
+        const std::vector<Objects> objects = modules.objects;
+        for(size_t i = 0; i < releasers.size(); i++)
+        {
+            if(!keepData || objects[i] != Objects::FromData)
+                releasers[i](contextCurrent);
+        }
     }
 } // namespace
 
@@ -90,9 +96,18 @@ bool hasExtension(const std::string& name)
     return all.find(" " + name + " ") != std::string::npos;
 }
 
-void addReleaser(std::function<void(bool contextCurrent)> release)
+void rebuildShaders()
+{
+    if(!holding)
+        return;
+    fallback::reset();
+    releaseAll(true, true);
+}
+
+void addReleaser(std::function<void(bool contextCurrent)> release, const Objects objects)
 {
     modules.releasers.push_back(std::move(release));
+    modules.objects.push_back(objects);
 }
 
 } // namespace graphicsMod::glContext

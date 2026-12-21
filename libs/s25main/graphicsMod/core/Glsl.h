@@ -51,6 +51,16 @@ bool hasFolder();
 std::size_t reload();
 /// Changes with every reload and setFromFiles: texts joined from these files are stale then (Joined)
 unsigned getGeneration();
+/// While the texts come from the files: a file in getFolder() changed since they were read (its text: the time of the
+/// last change has only seconds)
+bool haveFilesChanged();
+/// Checks the text of a shader (its path below graphicsMod/): throws std::runtime_error if it is not usable
+using Check = std::function<void(const std::string& path, const std::string& text)>;
+/// Reads the files again like reload, unless a shader read since the last reload whose text changes fails check with
+/// its new text and passes it with the text of now (a shader that fails either way, e.g. one that is joined with
+/// others, is not judged). Then the texts of now stay until a file changes again, and the error is returned; empty
+/// if the files were read again.
+std::string reloadChecked(const Check& check);
 
 /// Text joined from GLSL files (e.g. a snippet inserted after the version line), built on first use and again after a
 /// reload of the files. Stands in for a static std::string of the text.

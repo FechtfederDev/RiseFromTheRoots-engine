@@ -343,7 +343,8 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"map_look_roads", 3, 3},
                                                                                  {"cloud_shadow", 1, 1},
                                                                                  {"cloud_shadow_still", 0, 0},
-                                                                                 {"ground_apron", 1, 1}};
+                                                                                 {"ground_apron", 1, 1},
+                                                                                 {"glsl_reload", 0, 0}};
 
     libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
     for(const auto& it : USER_SECTION_20261023)

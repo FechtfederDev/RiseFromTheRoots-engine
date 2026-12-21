@@ -70,7 +70,8 @@ namespace {
     State& state()
     {
         static State s;
-        static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
+        static const bool registered =
+          (graphicsMod::glContext::addReleaser(releaseGl, graphicsMod::glContext::Objects::FromData), true);
         (void)registered;
         return s;
     }

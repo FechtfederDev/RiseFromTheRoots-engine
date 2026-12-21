@@ -17,6 +17,7 @@
 #include "drivers/AudioDriverWrapper.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
+#include "graphicsMod/GlslWatch.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "network/GameClient.h"
 #include "network/GameServer.h"
@@ -148,6 +149,8 @@ bool GameManager::run()
         }
     } else if(!capture::skipDraw())
     {
+        // Development: changed GLSL files of the graphics mod are read again before the frame (switch glsl_reload)
+        graphicsMod::glslWatch::poll();
         graphicsMod::frameProfile::beginFrame();
         {
             const graphicsMod::frameProfile::Scope profileClear(graphicsMod::frameProfile::Clear);
