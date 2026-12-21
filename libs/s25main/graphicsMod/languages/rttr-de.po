@@ -855,6 +855,14 @@ msgid "Surf in winter (0 calm, 1 on the colors of the winter water, 2 colors of 
 msgstr "Brandung im Winter (0 ruhig, 1 auf den Farben des Winterwassers, 2 Farben der offenen See)"
 
 #: libs/s25main/graphicsMod/water/switches.inc
+msgid "Ice floes"
+msgstr "Eisschollen"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Ice floes (0 from the texture, 1 drifting floes in the color of the ice)"
+msgstr "Eisschollen (0 aus der Textur, 1 treibende Schollen in der Farbe des Eises)"
+
+#: libs/s25main/graphicsMod/water/switches.inc
 msgid "Surf at rocky shores"
 msgstr "Brandung an Felsküsten"
 
