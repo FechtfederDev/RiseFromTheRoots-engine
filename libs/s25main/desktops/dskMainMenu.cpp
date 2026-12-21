@@ -18,6 +18,7 @@
 #include "desktops/dskSinglePlayer.h"
 #include "desktops/dskTest.h"
 #include "graphicsMod/ModKeys.h"
+#include "graphicsMod/ui/UiFooter.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwTextfile.h"
 
@@ -51,7 +52,7 @@ dskMainMenu::dskMainMenu()
     if(hasReturnToFuture)
     {
         addTextButton(ID_btReturnToFuture, DrawPoint(BUTTON_COLUMN_LEFT, 280), Extent(220, 22), TextureColor::Green2,
-                      _("Return to the Future"), NormalFont);
+                      graphicsMod::uiFooter::MOD_NAME, NormalFont);
     }
     addTextButton(ID_btIntro, DrawPoint(BUTTON_COLUMN_LEFT, 280 + rowShift), Extent(220, 22), TextureColor::Green2,
                   _("Intro"), NormalFont)

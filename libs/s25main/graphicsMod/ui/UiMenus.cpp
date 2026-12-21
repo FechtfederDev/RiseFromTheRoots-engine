@@ -49,7 +49,12 @@ namespace {
     constexpr float STROKE_HEIGHT = 3.f;
     constexpr float STROKE_GAP = 8.f;
     constexpr float ORIGIN_GAP = 10.f;
-    constexpr float ORIGIN_LINE_HEIGHT = 17.f;
+    /// Subtitle below the name on the title page and the splash screen
+    constexpr const char* SUBTITLE = gettext_noop("An HD mod for Return to the Roots");
+    /// Splash screen: height and top of the name in parts of the desktop, the origin line above the frame at the bottom
+    constexpr float SPLASH_TITLE_HEIGHT = 0.1f;
+    constexpr float SPLASH_TITLE_TOP = 0.36f;
+    constexpr float SPLASH_ORIGIN_BOTTOM = 24.f;
 
     /// Room of the plan drawing in parts of the desktop: right of the buttons of the title pages, which end at 335
     /// of 800, and between the title and the status line
@@ -243,13 +248,43 @@ bool drawTitle(const RectF& logo)
                       uiPainter::getScale()),
       tok::withAlpha(tok::ACCENT, alpha));
     pos.y = static_cast<int>(strokeTop + STROKE_HEIGHT + ORIGIN_GAP);
-    for(const char* line : {gettext_noop("Return to the Roots \xE2\x80\x93 unofficial extension to The Settlers II"),
-                            gettext_noop("Return to the Future \xE2\x80\x93 mod for Return to the Roots")})
-    {
-        uiTheme::drawLabel(uiFont::Face::Text, ORIGIN_SIZE, pos, _(line), FontStyle::LEFT | FontStyle::TOP,
-                           toColor(tok::TEXT_QUIET));
-        pos.y += static_cast<int>(ORIGIN_LINE_HEIGHT);
-    }
+    uiTheme::drawLabel(uiFont::Face::Text, ORIGIN_SIZE, pos, _(SUBTITLE), FontStyle::LEFT | FontStyle::TOP,
+                       toColor(tok::TEXT_QUIET));
+    return true;
+}
+
+bool drawSplash(const RectF& desktop)
+{
+    if(!uiTheme::hasFonts())
+        return false;
+    const float scale = uiPainter::getScale();
+    uiPainter::fillRect(desktop, tok::GROUND);
+    uiPainter::grid(desktop, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
+    uiPainter::grid(desktop, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
+    drawDesktopFrame(desktop, false, scale);
+
+    const float centreX = (desktop.left + desktop.right) / 2.f;
+    const float titleSize = desktop.getHeight() * SPLASH_TITLE_HEIGHT;
+    const float titleTop = desktop.top + (desktop.getHeight() * SPLASH_TITLE_TOP);
+    const auto x = static_cast<int>(centreX);
+    uiTheme::drawLabel(uiFont::Face::Title, titleSize, DrawPoint(x, static_cast<int>(titleTop)), uiFooter::MOD_NAME,
+                       FontStyle::CENTER | FontStyle::TOP, toColor(tok::TEXT));
+    const float sizeFactor = titleSize / TITLE_SIZE;
+    const float strokeTop = titleTop + titleSize + (STROKE_GAP * sizeFactor);
+    const float strokeWidth = STROKE_WIDTH * sizeFactor;
+    const float strokeHeight = std::max(STROKE_HEIGHT, STROKE_HEIGHT * sizeFactor / 2.f);
+    uiPainter::fillRect(uiPainter::snap(RectF(centreX - (strokeWidth / 2.f), strokeTop, centreX + (strokeWidth / 2.f),
+                                              strokeTop + strokeHeight),
+                                        scale),
+                        tok::ACCENT);
+    const float subtitleSize = ORIGIN_SIZE * sizeFactor;
+    uiTheme::drawLabel(uiFont::Face::Text, subtitleSize,
+                       DrawPoint(x, static_cast<int>(strokeTop + strokeHeight + (ORIGIN_GAP * sizeFactor))),
+                       _(SUBTITLE), FontStyle::CENTER | FontStyle::TOP, toColor(tok::TEXT_QUIET));
+    uiTheme::drawLabel(uiFont::Face::Text, ORIGIN_SIZE,
+                       DrawPoint(x, static_cast<int>(desktop.bottom - SPLASH_ORIGIN_BOTTOM)),
+                       "Return to the Roots \xC2\xB7 www.siedler25.org", FontStyle::CENTER | FontStyle::BOTTOM,
+                       toColor(tok::TEXT_QUIET));
     return true;
 }
 

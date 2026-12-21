@@ -5,11 +5,13 @@
 #include "Loader.h"
 #include "PointOutput.h"
 #include "RTTR_Version.h"
+#include "Settings.h"
 #include "WindowManager.h"
 #include "controls/ctrlText.h"
 #include "desktops/dskMainMenu.h"
 #include "drivers/ScreenResizeEvent.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiFooter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -76,11 +78,22 @@ BOOST_AUTO_TEST_CASE(CopyrightYearsSpanFromTheFirstToTheLastYear)
 BOOST_AUTO_TEST_CASE(ModLineNamesTheBuildThePageAndTheCopyrightUpToTheBuildYear)
 {
     const footer::Line line = footer::getModLine();
-    BOOST_TEST(line.left == "Return to the Future - Build #" + std::to_string(footer::getBuildNumber()));
+    BOOST_TEST(line.left == "Rise from the Roots - Build #" + std::to_string(footer::getBuildNumber()));
     BOOST_TEST(line.center == footer::PROJECT_URL);
     const int buildYear = std::stoi(rttr::version::getYear());
     const std::string years = buildYear > footer::FIRST_YEAR ? "2026 - " + rttr::version::getYear() : "2026";
     BOOST_TEST(line.right == "\xC2\xA9 " + years + " FechtfederDev");
+}
+
+BOOST_AUTO_TEST_CASE(WindowHasTheNameOfTheModOnlyIfTheSettingsChooseTheTheme)
+{
+    GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+    const int saved = settings.get(reg::Key::ui_theme);
+    settings.set(reg::Key::ui_theme, 0);
+    BOOST_TEST(footer::getWindowTitle() == rttr::version::getTitle());
+    settings.set(reg::Key::ui_theme, 1);
+    BOOST_TEST(footer::getWindowTitle() == "Rise from the Roots");
+    settings.set(reg::Key::ui_theme, saved);
 }
 
 BOOST_AUTO_TEST_CASE(WithoutTheThemeTheFooterOfRttRStays)

@@ -18,6 +18,7 @@ public:
     void setActive(bool activate) override;
 
 private:
+    void drawImpl() override;
     void msgTimer(unsigned ctrl_id) override;
     bool msgLeftDown(const MouseCoords& mc) override;
     void loadFiles();

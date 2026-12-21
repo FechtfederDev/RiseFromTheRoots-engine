@@ -14,13 +14,17 @@
 namespace graphicsMod::uiFooter {
 
 /// Name of the graphics mod
-constexpr const char* MOD_NAME = "Return to the Future";
+constexpr const char* MOD_NAME = "Rise from the Roots";
 /// Author, the holder of the copyright
 constexpr const char* AUTHOR = "FechtfederDev";
 /// Year of the first version, the start of the years of the copyright
 constexpr int FIRST_YEAR = 2026;
 /// Project page; a placeholder until the project is published
 constexpr const char* PROJECT_URL = "https://github.com/TBD/return-to-the-future";
+
+/// Title of the window: the name of the mod if the saved settings choose the theme of the interface (the window is
+/// made before the switches are applied), otherwise that of RttR
+std::string getWindowTitle();
 
 /// Number of the build of the mod, set when building (CMake option RTTR_GRAPHICS_MOD_BUILD)
 unsigned getBuildNumber();

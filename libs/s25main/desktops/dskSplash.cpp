@@ -12,6 +12,8 @@
 #include "WindowManager.h"
 #include "controls/ctrlTimer.h"
 #include "dskMainMenu.h"
+#include "graphicsMod/ui/UiMenus.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwMusicPlayer.h"
 #include "mygettext/mygettext.h"
@@ -42,6 +44,14 @@ void dskSplash::setActive(bool activate)
         addTimer(0, 1ms);
 }
 
+void dskSplash::drawImpl()
+{
+    if(graphicsMod::uiMenus::drawSplash(graphicsMod::uiPainter::toRectF(getDrawRect())))
+        Window::drawImpl();
+    else
+        Desktop::drawImpl();
+}
+
 void dskSplash::msgTimer(const unsigned ctrl_id)
 {
     getCtrl<ctrlTimer>(ctrl_id)->stop();
@@ -70,7 +80,8 @@ void dskSplash::loadFiles()
     {
         isLoaded = true;
         addTimer(2, 5s);
-        setFpsDisplay(true);
+        // The title of the interface theme in place of the picture shows no frame rate
+        setFpsDisplay(!graphicsMod::uiTheme::hasFonts());
         if(loader.getPlaylist())
             MUSICPLAYER.setPlaylist(std::move(*loader.getPlaylist()));
         if(SETTINGS.sound.musicEnabled)

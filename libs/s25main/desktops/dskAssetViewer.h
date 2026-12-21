@@ -20,7 +20,7 @@ struct PackageInfo;
 /// Page "Asset viewer" of the workshop of the graphics mod. It offers the sets of HD graphics, each made by one model:
 /// the HD packages and the sets only for viewing that the list of sets names. For the chosen set it lists the graphics
 /// of the catalog by category and people, marks which of them the set has and which the game shows crafted (converted,
-/// converted - RttF, missing - RttF, missing) and shows the original beside the version the game shows with what is
+/// converted - RfR, missing - RfR, missing) and shows the original beside the version the game shows with what is
 /// known of how it was made (model, prompt, seed, method); where the game shows a crafted version instead of that of
 /// the set, the buttons of the images show both, a missing version is marked as not converted. At the top right it
 /// counts the images of each category the set has and those that are crafted. A building of a people is one entry of

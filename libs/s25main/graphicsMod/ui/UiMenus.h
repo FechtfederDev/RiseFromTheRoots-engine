@@ -16,8 +16,12 @@ namespace graphicsMod::uiMenus {
 void drawDesktopFrame(const uiPainter::RectF& desktop, bool hasStatusLine, float scale);
 
 /// Title of the title page in place of the logo of RttR: the name in inscription capitals, a terracotta stroke and the
-/// origin of the game (RttR and this mod). False without the fonts of the theme.
+/// subtitle (an HD mod for RttR). False without the fonts of the theme.
 bool drawTitle(const uiPainter::RectF& logo);
+
+/// Splash screen in place of the picture of RttR while the game loads: the name of the mod and its subtitle in the
+/// middle of the desktop, the origin of the game below. False without the fonts of the theme.
+bool drawSplash(const uiPainter::RectF& desktop);
 
 /// A line of the plan drawing in coordinates of the drawing (0..PLAN_WIDTH x 0..PLAN_HEIGHT)
 struct PlanLine

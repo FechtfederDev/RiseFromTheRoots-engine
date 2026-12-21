@@ -4,10 +4,10 @@
 
 #include "VideoDriverWrapper.h"
 #include "FrameCounter.h"
-#include "RTTR_Version.h"
 #include "WindowManager.h"
 #include "driver/VideoInterface.h"
 #include "graphicsMod/core/GlContext.h"
+#include "graphicsMod/ui/UiFooter.h"
 #include "helpers/containerUtils.h"
 #include "helpers/roundToNextPow2.h"
 #include "mygettext/mygettext.h"
@@ -94,7 +94,7 @@ bool VideoDriverWrapper::createScreen(const VideoMode size, const DisplayMode di
         return false;
     }
 
-    if(!videodriver->createScreen(rttr::version::getTitle(), size, displayMode))
+    if(!videodriver->createScreen(graphicsMod::uiFooter::getWindowTitle(), size, displayMode))
     {
         s25util::fatal_error("Could not create window!");
         return false;

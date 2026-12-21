@@ -144,6 +144,9 @@ bool drawWindowFrame(const WindowFrame& frame);
 bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontStyle format, unsigned color,
               unsigned short maxWidth, const std::string& end);
 
+/// The theme is on and its TrueType fonts are loaded (texts of the theme itself can be drawn)
+bool hasFonts();
+
 /// A text of the theme itself (title page of the menus) in the face at a size in units, aligned in a line of that
 /// height like drawText. False if the theme is off or has no fonts.
 bool drawLabel(uiFont::Face face, float size, DrawPoint pos, const std::string& text, FontStyle format, unsigned color);

@@ -20,6 +20,7 @@
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/MenuRows.h"
 #include "graphicsMod/assetViewer/SetPreview.h"
+#include "graphicsMod/ui/UiFooter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
@@ -465,7 +466,7 @@ void dskModSettings::updateLandscapeRows(Window& group)
         list.setVisible(isOn);
         auto& locked = *group.getCtrl<ctrlTextDeepening>(ID_dpLandscapeOff0 + landscape);
         locked.setVisible(!isOn);
-        locked.setText(isNewLookOn() ? _("Return to the Future") : _("Original"));
+        locked.setText(isNewLookOn() ? graphicsMod::uiFooter::MOD_NAME : _("Original"));
         group.getCtrl<ctrlText>(ID_txtLandscape0 + landscape)->setTextColor(isOn ? COLOR_YELLOW : COLOR_GREY);
     }
 }

@@ -4,14 +4,24 @@
 
 #include "UiFooter.h"
 #include "RTTR_Version.h"
+#include "Settings.h"
 #include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/Register.h"
 #include "graphicsModBuild.h"
 #include "helpers/format.hpp"
 #include <mygettext/mygettext.h>
 #include <string>
 
 namespace graphicsMod::uiFooter {
+
+std::string getWindowTitle()
+{
+    if(SETTINGS.getGraphicsMod().get(reg::Key::ui_theme) != 0)
+        return MOD_NAME;
+    return rttr::version::getTitle();
+}
 
 unsigned getBuildNumber()
 {

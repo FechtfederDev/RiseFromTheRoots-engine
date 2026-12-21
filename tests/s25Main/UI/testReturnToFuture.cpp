@@ -250,7 +250,7 @@ BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
     std::vector<int> originalTops;
     {
         dskMainMenu original;
-        BOOST_TEST(!findButton(original, "Return to the Future"));
+        BOOST_TEST(!findButton(original, "Rise from the Roots"));
         for(const std::string& text : buttons)
         {
             BOOST_TEST_REQUIRE(findButton(original, text));
@@ -263,7 +263,7 @@ BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
     // The pages are drawn in the original look, the test has no files of the theme
     reg::set(reg::keyOf(*theme), 0);
     auto& menu = showDesktop(std::move(themedMenu));
-    const ctrlTextButton* workshopButton = findButton(menu, "Return to the Future");
+    const ctrlTextButton* workshopButton = findButton(menu, "Rise from the Roots");
     BOOST_TEST_REQUIRE(workshopButton);
     // Right below the options, the buttons after it one row further down in the same order
     BOOST_TEST(workshopButton->getPos().x == findButton(menu, "Options")->getPos().x);
@@ -273,7 +273,7 @@ BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
     for(unsigned i = 1; i < buttons.size(); ++i)
         BOOST_TEST(findButton(menu, buttons[i])->getPos().y == originalTops[i] + rowHeight);
 
-    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(&clickButton("Return to the Future")));
+    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(&clickButton("Rise from the Roots")));
     BOOST_TEST(dynamic_cast<dskMainMenu*>(&clickButton("Back")));
     reg::set(reg::keyOf(*theme), theme->defaultValue);
     logAcc.clearLog();
@@ -410,11 +410,11 @@ BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
     clickRow(0);
     BOOST_TEST((getColumn(table, 0) == Texts{"-", "", "", "+", ""}));
     BOOST_TEST((getColumn(table, 1) == Texts{mill, "   Under construction", "   Door", well, flag}));
-    BOOST_TEST((getColumn(table, 2) == Texts{"converted", "missing - RttF", "missing", "converted", "missing"}));
+    BOOST_TEST((getColumn(table, 2) == Texts{"converted", "missing - RfR", "missing", "converted", "missing"}));
     clickRow(1);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/rohbau, AFR_Z.LST 255");
-    BOOST_TEST(info.getLine(1) == "Status: missing - RttF");
+    BOOST_TEST(info.getLine(1) == "Status: missing - RfR");
     BOOST_TEST(table.getNumRows() == 5u);
 
     // Choosing the building leaves it open, a click on it again closes it
@@ -702,16 +702,16 @@ BOOST_AUTO_TEST_CASE(AnimationDrawnByAShaderPlaysTheOriginalWithTheText)
     MockupVideoDriver& video = *uiHelper::getVideoDriver();
     auto& desktop = showDesktop(std::make_unique<dskAssetViewer>());
     const ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
-    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"RttF (shader)"}));
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"RfR (shader)"}));
     const ctrlMultiline& info = getInfo(desktop);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
-    BOOST_TEST(info.getLine(1) == "Status: RttF (shader)");
-    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "Shown by a shader of RttF"));
+    BOOST_TEST(info.getLine(1) == "Status: RfR (shader)");
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "Shown by a shader of RfR"));
     BOOST_TEST(findText(desktop, "Animation: image 1 of 2"));
     video.tickCount_ += ANIMATION_UNIT.count() / 8 + 1;
     WINDOWMANAGER.draw();
     BOOST_TEST(findText(desktop, "Animation: image 2 of 2"));
-    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "Shown by a shader of RttF"));
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "Shown by a shader of RfR"));
     graphicsMod::smoke::setLevel(smokeLevel);
     WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>());
     WINDOWMANAGER.draw();
@@ -732,7 +732,7 @@ BOOST_AUTO_TEST_CASE(ConvertedShowsTheVersionOfTheSet)
     const ctrlText* title = findText(desktop, "Open Source HD");
     BOOST_TEST_REQUIRE(title);
     BOOST_TEST(title->getTextColor() == COLOR_YELLOW);
-    BOOST_TEST(!findText(desktop, "RttF"));
+    BOOST_TEST(!findText(desktop, "RfR"));
     BOOST_TEST(!hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
     logAcc.clearLog();
 }
@@ -745,24 +745,24 @@ BOOST_AUTO_TEST_CASE(ConvertedButCraftedShowsTheCraftedVersionAndTheOtherWithThe
     ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
     const ctrlMultiline& info = getInfo(desktop);
     table.setSelection(1u);
-    BOOST_TEST(table.getItemText(1u, 2) == "converted - RttF");
+    BOOST_TEST(table.getItemText(1u, 2) == "converted - RfR");
     // The version the game shows, in the color of the crafted graphics
     BOOST_TEST_REQUIRE(info.getNumLines() >= 4u);
-    BOOST_TEST(info.getLine(1) == "Status: converted - RttF");
+    BOOST_TEST(info.getLine(1) == "Status: converted - RfR");
     BOOST_TEST(info.getLine(3) == "Model: Crafted 300");
-    const ctrlText* title = findText(desktop, "RttF");
+    const ctrlText* title = findText(desktop, "RfR");
     BOOST_TEST_REQUIRE(title);
     BOOST_TEST(title->getTextColor() != COLOR_YELLOW);
     // The next one is that of the set, then the crafted one again (the only image), back the same
     click(desktop, ">");
     BOOST_TEST(info.getLine(3) == "Model: Model 300");
-    BOOST_TEST(!findText(desktop, "RttF"));
+    BOOST_TEST(!findText(desktop, "RfR"));
     BOOST_TEST(findText(desktop, "Open Source HD"));
     click(desktop, ">");
     BOOST_TEST(info.getLine(3) == "Model: Crafted 300");
     click(desktop, "<");
     BOOST_TEST(info.getLine(3) == "Model: Model 300");
-    BOOST_TEST(info.getLine(1) == "Status: converted - RttF");
+    BOOST_TEST(info.getLine(1) == "Status: converted - RfR");
     logAcc.clearLog();
 }
 
@@ -775,9 +775,9 @@ BOOST_AUTO_TEST_CASE(MissingButCraftedShowsTheCraftedVersionNotCrossedOut)
     click(desktop, ">");
     BOOST_TEST_REQUIRE(info.getNumLines() >= 3u);
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill, AFR_Z.LST 255");
-    BOOST_TEST(info.getLine(1) == "Status: missing - RttF");
+    BOOST_TEST(info.getLine(1) == "Status: missing - RfR");
     BOOST_TEST(info.getLine(2) == "Model: Model 255");
-    const ctrlText* title = findText(desktop, "RttF");
+    const ctrlText* title = findText(desktop, "RfR");
     BOOST_TEST_REQUIRE(title);
     BOOST_TEST(title->getTextColor() != COLOR_YELLOW);
     BOOST_TEST(!hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
@@ -796,11 +796,11 @@ BOOST_AUTO_TEST_CASE(MissingCrossesOutTheVersion)
     BOOST_TEST(info.getLine(1) == "Status: missing");
     BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
     BOOST_TEST(findText(desktop, "Open Source HD"));
-    BOOST_TEST(!findText(desktop, "RttF"));
+    BOOST_TEST(!findText(desktop, "RfR"));
     logAcc.clearLog();
 }
 
-BOOST_AUTO_TEST_CASE(SmokeDrawnByAShaderShowsRttFWithoutCrossingOut)
+BOOST_AUTO_TEST_CASE(SmokeDrawnByAShaderShowsRfRWithoutCrossingOut)
 {
     boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
         "kategorien": [{"id": "effekt", "titel": "Effects"}],
@@ -811,17 +811,17 @@ BOOST_AUTO_TEST_CASE(SmokeDrawnByAShaderShowsRttFWithoutCrossingOut)
     graphicsMod::smoke::setLevel(graphicsMod::smoke::MAX_LEVEL);
     dskAssetViewer desktop;
     const ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
-    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"RttF (shader)"}));
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"RfR (shader)"}));
     const ctrlMultiline& info = getInfo(desktop);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
-    BOOST_TEST(info.getLine(1) == "Status: RttF (shader)");
-    const ctrlText* title = findText(desktop, "RttF");
+    BOOST_TEST(info.getLine(1) == "Status: RfR (shader)");
+    const ctrlText* title = findText(desktop, "RfR");
     BOOST_TEST_REQUIRE(title);
     BOOST_TEST(title->getTextColor() != COLOR_YELLOW);
     const auto fields = getTexts<ctrlTextDeepening>(desktop);
-    BOOST_TEST(hasText(fields, "Shown by a shader of RttF"));
+    BOOST_TEST(hasText(fields, "Shown by a shader of RfR"));
     BOOST_TEST(!hasText(fields, "not converted"));
-    BOOST_TEST(findText(desktop, "Effects 0/1 (+1 RttF)"));
+    BOOST_TEST(findText(desktop, "Effects 0/1 (+1 RfR)"));
     graphicsMod::smoke::setLevel(smokeLevel);
     logAcc.clearLog();
 }
@@ -831,7 +831,7 @@ BOOST_AUTO_TEST_CASE(CoverageCountsTheImagesOfEachCategoryForTheChosenSet)
     BOOST_TEST_REQUIRE(isLoaded);
     dskAssetViewer desktop;
     // The set has the first image of the mill and the well, the crafted graphics the second image of the mill
-    const ctrlText* buildings = findText(desktop, "Buildings 2/3 (+1 RttF)");
+    const ctrlText* buildings = findText(desktop, "Buildings 2/3 (+1 RfR)");
     BOOST_TEST_REQUIRE(buildings);
     BOOST_TEST(buildings->getTextColor() == COLOR_ORANGE);
     const ctrlText* wares = findText(desktop, "Wares 0/1");
@@ -841,7 +841,7 @@ BOOST_AUTO_TEST_CASE(CoverageCountsTheImagesOfEachCategoryForTheChosenSet)
     // Counted again for another set, the chosen category marked
     const auto [sets, crafted] = findPackage(desktop, "Crafted");
     static_cast<Window&>(desktop).msgComboSelectItem(sets->getID(), crafted);
-    BOOST_TEST(findText(desktop, "Buildings 1/3 (+1 RttF)"));
+    BOOST_TEST(findText(desktop, "Buildings 1/3 (+1 RfR)"));
     chooseItem(desktop, "Wares");
     BOOST_TEST(wares->getTextColor() == COLOR_ORANGE);
     logAcc.clearLog();

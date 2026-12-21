@@ -726,7 +726,7 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         BOOST_TEST((*onOff)->getSelection() == 0u);
         for(unsigned i = 1; i < lists.size(); i++)
             BOOST_TEST(!lists[i]->isVisible());
-        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Return to the Future")),
+        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Rise from the Roots")),
                    boost::test_tools::per_element());
         base.msgGroupOptionGroupChange(tab->getID(), (*onOff)->getID(), 1);
         BOOST_TEST(saved.isTexturePackOn);
@@ -818,7 +818,7 @@ BOOST_AUTO_TEST_CASE(SettingsPageNewLookAndTexturePacksExcludeEachOther)
         BOOST_TEST(!saved.isTexturePackOn);
         BOOST_TEST(getNewLook() == 1);
         BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
-        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Return to the Future")),
+        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Rise from the Roots")),
                    boost::test_tools::per_element());
         // The new look off while the packs are on: both off, the original everywhere
         click(*tab, packsOn, 1);

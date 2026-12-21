@@ -1044,12 +1044,8 @@ msgid "Type key=value, also for switches without an item here. Saved in [graphic
 msgstr "Schlüssel=Wert eintippen, auch für Schalter ohne Menüpunkt. Gespeichert in [graphics_mod]"
 
 #: libs/s25main/graphicsMod/ui/UiMenus.cpp
-msgid "Return to the Roots – unofficial extension to The Settlers II"
-msgstr "Return to the Roots – inoffizielle Erweiterung zu Die Siedler II"
-
-#: libs/s25main/graphicsMod/ui/UiMenus.cpp
-msgid "Return to the Future – mod for Return to the Roots"
-msgstr "Return to the Future – Mod für Return to the Roots"
+msgid "An HD mod for Return to the Roots"
+msgstr "Eine HD-Mod für Return to the Roots"
 
 #: libs/s25main/graphicsMod/GlslWatch.cpp
 msgid "GLSL files not taken: %1%"
@@ -1058,11 +1054,6 @@ msgstr "GLSL-Dateien nicht übernommen: %1%"
 #: libs/s25main/graphicsMod/GlslWatch.cpp
 msgid "Shaders read again from the GLSL files"
 msgstr "Shader aus den GLSL-Dateien neu gelesen"
-
-#: libs/s25main/desktops/dskMainMenu.cpp
-#: libs/s25main/desktops/dskModSettings.cpp
-msgid "Return to the Future"
-msgstr "Return to the Future"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
 #: libs/s25main/desktops/dskReturnToFuture.cpp
@@ -1131,32 +1122,32 @@ msgid "converted"
 msgstr "umgewandelt"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "converted - RttF"
-msgstr "umgewandelt – RttF"
+msgid "converted - RfR"
+msgstr "umgewandelt – RfR"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "missing - RttF"
-msgstr "fehlt – RttF"
+msgid "missing - RfR"
+msgstr "fehlt – RfR"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "RttF (shader)"
-msgstr "RttF (Shader)"
+msgid "RfR (shader)"
+msgstr "RfR (Shader)"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "Shown by a shader of RttF"
-msgstr "Ein Shader von RttF zeichnet es"
+msgid "Shown by a shader of RfR"
+msgstr "Ein Shader von RfR zeichnet es"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "The set has its own version, the game shows that of RttF: < and > show both."
-msgstr "Das Set hat eine eigene Fassung, das Spiel zeigt die von RttF: < und > zeigen beide."
+msgid "The set has its own version, the game shows that of RfR: < and > show both."
+msgstr "Das Set hat eine eigene Fassung, das Spiel zeigt die von RfR: < und > zeigen beide."
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "%1% %2%/%3%"
 msgstr "%1% %2%/%3%"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "%1% %2%/%3% (+%4% RttF)"
-msgstr "%1% %2%/%3% (+%4% RttF)"
+msgid "%1% %2%/%3% (+%4% RfR)"
+msgstr "%1% %2%/%3% (+%4% RfR)"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "partly"

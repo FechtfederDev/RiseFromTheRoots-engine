@@ -456,6 +456,11 @@ bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontSt
                         getTextSize(lineHeight, isTitle), pos, text, format, color, maxWidth, end);
 }
 
+bool hasFonts()
+{
+    return isActive() && ensureFonts();
+}
+
 bool drawLabel(uiFont::Face face, float size, DrawPoint pos, const std::string& text, FontStyle format, unsigned color)
 {
     if(!isActive() || text.empty() || !ensureFonts())

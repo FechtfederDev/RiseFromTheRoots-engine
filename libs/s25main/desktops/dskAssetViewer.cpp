@@ -136,9 +136,9 @@ const char* getStatusName(av::Status status)
     switch(status)
     {
         case av::Status::Converted: return gettext_noop("converted");
-        case av::Status::ConvertedCrafted: return gettext_noop("converted - RttF");
-        case av::Status::Crafted: return gettext_noop("missing - RttF");
-        case av::Status::Shader: return gettext_noop("RttF (shader)");
+        case av::Status::ConvertedCrafted: return gettext_noop("converted - RfR");
+        case av::Status::Crafted: return gettext_noop("missing - RfR");
+        case av::Status::Shader: return gettext_noop("RfR (shader)");
         case av::Status::Partly: return gettext_noop("partly");
         case av::Status::Missing: return gettext_noop("missing");
     }
@@ -153,8 +153,8 @@ bool isCraftedShown(av::Status status)
 
 /// Color of the mark of a version the chosen set does not have
 constexpr unsigned MISSING_COLOR = 0xFFE05040;
-/// Title and color of a crafted version, the graphics of Return to the Future
-constexpr const char* CRAFTED_TITLE = "RttF";
+/// Title and color of a crafted version, the graphics made for the mod
+constexpr const char* CRAFTED_TITLE = "RfR";
 constexpr unsigned CRAFTED_COLOR = 0xFF60D0A0;
 
 /// What is known of the set in one line, empty if nothing
@@ -830,7 +830,7 @@ void dskAssetViewer::showCoverage()
             text->setText(helpers::format(_("%1% %2%/%3%"), title, coverage_[i].numConverted, coverage_[i].numImages));
         else
         {
-            text->setText(helpers::format(_("%1% %2%/%3% (+%4% RttF)"), title, coverage_[i].numConverted,
+            text->setText(helpers::format(_("%1% %2%/%3% (+%4% RfR)"), title, coverage_[i].numConverted,
                                           coverage_[i].numImages, coverage_[i].numCrafted));
         }
         text->setTextColor(chosen == i ? COLOR_ORANGE : COLOR_WHITE);
@@ -923,12 +923,11 @@ void dskAssetViewer::showImage()
     }
     if(shown.packageImage && !isPlaying_)
     {
-        info->addString(_("The set has its own version, the game shows that of RttF: < and > show both."),
-                        COLOR_YELLOW);
+        info->addString(_("The set has its own version, the game shows that of RfR: < and > show both."), COLOR_YELLOW);
     }
     if(isShader)
     {
-        versionField->setText(_("Shown by a shader of RttF"));
+        versionField->setText(_("Shown by a shader of RfR"));
         versionField->setTextColor(CRAFTED_COLOR);
         return;
     }

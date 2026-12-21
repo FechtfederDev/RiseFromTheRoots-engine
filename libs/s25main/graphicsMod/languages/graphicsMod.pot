@@ -1044,11 +1044,7 @@ msgid "Type key=value, also for switches without an item here. Saved in [graphic
 msgstr ""
 
 #: libs/s25main/graphicsMod/ui/UiMenus.cpp
-msgid "Return to the Roots – unofficial extension to The Settlers II"
-msgstr ""
-
-#: libs/s25main/graphicsMod/ui/UiMenus.cpp
-msgid "Return to the Future – mod for Return to the Roots"
+msgid "An HD mod for Return to the Roots"
 msgstr ""
 
 #: libs/s25main/graphicsMod/GlslWatch.cpp
@@ -1057,11 +1053,6 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/GlslWatch.cpp
 msgid "Shaders read again from the GLSL files"
-msgstr ""
-
-#: libs/s25main/desktops/dskMainMenu.cpp
-#: libs/s25main/desktops/dskModSettings.cpp
-msgid "Return to the Future"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
@@ -1131,23 +1122,23 @@ msgid "converted"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "converted - RttF"
+msgid "converted - RfR"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "missing - RttF"
+msgid "missing - RfR"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "RttF (shader)"
+msgid "RfR (shader)"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "Shown by a shader of RttF"
+msgid "Shown by a shader of RfR"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "The set has its own version, the game shows that of RttF: < and > show both."
+msgid "The set has its own version, the game shows that of RfR: < and > show both."
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
@@ -1155,7 +1146,7 @@ msgid "%1% %2%/%3%"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "%1% %2%/%3% (+%4% RttF)"
+msgid "%1% %2%/%3% (+%4% RfR)"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
