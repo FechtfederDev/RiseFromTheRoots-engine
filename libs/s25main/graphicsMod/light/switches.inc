@@ -13,6 +13,12 @@ GM_SWITCH(cast_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "202
 GM_SWITCH(object_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "",
           gettext_noop("Objects shade each other (0 off, G-buffer)"))
+GM_SWITCH(cloud_shadow, Light, false, true, 0, 2, 0x07, 1, 1, Stages, Accepted, "2026-11-08",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Cloud shadows"), "",
+          gettext_noop("Shadows of clouds drifting over the world (0 off, 1 subtle, 2 stronger)"))
+GM_SWITCH(cloud_shadow_still, Light, false, false, 0, 1, 0, 0, 0, Internal, Accepted, "2026-11-08",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Cloud shadows: fine values"),
+          "cloud_shadow", gettext_noop("Cloud shadows: clouds stand still (measurements)"))
 GM_SWITCH(cast_shadow_strength, Light, false, true, 0, 4, 0x1c, 3, 3, Stages, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: darkness (0 preset)"))
