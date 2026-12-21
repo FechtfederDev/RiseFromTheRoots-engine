@@ -186,6 +186,10 @@ GM_SWITCH(far_view_goods, Main, false, true, 0, 15, 0, 5, 5, Switch, Prototype, 
           gettext_noop("Top level"), "", gettext_noop("Chosen good"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the good whose chain is shown, in the order of the chooser under the "
                        "name of the view (key W, Shift+W back)"))
+GM_SWITCH(far_view_goods_category, Main, false, true, 0, 6, 0, 0, 0, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Chosen category"), "far_view_goods_plan",
+          gettext_noop("Goods and roads view: the category whose goods are all shown at once, chosen in the window of "
+                       "the goods (0 none, 1 building materials, 2 food, 3 metal, 4 tools, 5 weapons, 6 other)"))
 GM_SWITCH(far_view_goods_links, Main, false, true, 0, 3, 0, 1, 1, Switch, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Links of the chain"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: how many links of suppliers before the producers are shown (0 only "
