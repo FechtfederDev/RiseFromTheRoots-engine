@@ -438,6 +438,26 @@ msgid ""
 msgstr "Bäume mit HD-Bildern wiegen sich flüssig: die Zwischenbilder des Pakets, sonst die Bilder überblendet (0 Bilder des Originals)"
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Merged ground patches"
+msgstr "Verschmolzene Bodenflecken"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"The sand of charcoal piles close to each other merges into one area with one "
+"rim (0 each pile with its own rim)"
+msgstr "Der Sand nahe beieinander stehender Kohlenmeiler verschmilzt zu einer Fläche mit einem Rand (0 jeder Meiler mit eigenem Rand)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Ground patches in the sand"
+msgstr "Bodenflecken im Sand"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Merged ground patches in the sand of the ground textures, fading softly into "
+"the ground (0 in the pixels of the sprites)"
+msgstr "Verschmolzene Bodenflecken im Sand der Bodentexturen, weich in den Boden übergehend (0 in den Pixeln der Sprites)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Faster flags"
 msgstr "Schnellere Fahnen"
 

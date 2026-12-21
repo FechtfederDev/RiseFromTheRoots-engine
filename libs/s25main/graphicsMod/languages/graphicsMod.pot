@@ -438,6 +438,26 @@ msgid ""
 msgstr ""
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Merged ground patches"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"The sand of charcoal piles close to each other merges into one area with one "
+"rim (0 each pile with its own rim)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Ground patches in the sand"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Merged ground patches in the sand of the ground textures, fading softly into "
+"the ground (0 in the pixels of the sprites)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Faster flags"
 msgstr ""
 

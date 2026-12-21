@@ -26,6 +26,14 @@ GM_SWITCH(tree_smooth, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "20
           gettext_noop("Trees"), gettext_noop("Smooth trees"), "hd",
           gettext_noop("Trees with HD images sway smoothly: the in-between images of the package, else the frames "
                        "blended (0 frames of the original)"))
+GM_SWITCH(ground_patch_merge, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-12-13",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Merged ground patches"), "hd",
+          gettext_noop("The sand of charcoal piles close to each other merges into one area with one rim (0 each "
+                       "pile with its own rim)"))
+GM_SWITCH(ground_patch_terrain, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-12-13",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Ground patches in the sand"), "ground_patch_merge",
+          gettext_noop("Merged ground patches in the sand of the ground textures, fading softly into the ground "
+                       "(0 in the pixels of the sprites)"))
 GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Figures"), gettext_noop("Soft player color"), "",
           gettext_noop("Soft player color"))
