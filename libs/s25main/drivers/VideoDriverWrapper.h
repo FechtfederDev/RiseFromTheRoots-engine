@@ -122,12 +122,12 @@ public:
 
     static constexpr VideoMode MinWindowSize{800, 600};
 
+    // loads a function from the extensions (public for the capture mode, see CaptureControl)
+    void* loadExtension(const std::string& extension);
+
 private:
     bool initialize();
     bool setHwVSync(bool enabled);
-
-    // lädt eine Funktion aus den Extensions
-    void* loadExtension(const std::string& extension);
 
     // Alle (im Programm benutzen) Extensions laden
     bool loadAllExtensions();
