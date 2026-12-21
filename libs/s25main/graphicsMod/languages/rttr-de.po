@@ -546,6 +546,22 @@ msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
 msgstr "Weicher Mausrad-Zoom: Anlauf des Gleitens (0 sofort, 1 sanft)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom in steps"
+msgstr "Mausrad-Zoom in Stufen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom in steps: a tick goes to the next zoom level (0 off, the original 3 percent per tick, 1 on)"
+msgstr "Mausrad-Zoom in Stufen: eine Raste geht zur nächsten Zoomstufe (0 aus, wie das Original 3 Prozent je Raste, 1 an)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom in steps: ticks of the same direction within this many milliseconds count as one"
+msgstr "Mausrad-Zoom in Stufen: Rasten derselben Richtung innerhalb dieser Millisekunden zählen als eine"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Ticks as one within"
+msgstr "Rasten als eine innerhalb"
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Zoom keys"
 msgstr "Zoomtasten"
 

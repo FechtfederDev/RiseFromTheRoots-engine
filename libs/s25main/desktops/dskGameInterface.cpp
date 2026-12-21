@@ -31,6 +31,7 @@
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
+#include "graphicsMod/zoom/WheelSteps.h"
 #include "helpers/format.hpp"
 #include "helpers/strUtils.h"
 #include "helpers/toString.h"
@@ -1035,6 +1036,12 @@ void dskGameInterface::wheelZoom(const float step, const unsigned eventTime)
          gwv.getCurrentTargetZoomFactor(), step > 0, ZOOM_FACTORS.front(), ZOOM_FACTORS.back(), eventTime))
     {
         gwv.setZoomFactor(*smoothTarget);
+        return;
+    }
+    if(const auto stepTarget =
+         graphicsMod::wheelSteps::getWheelTarget(gwv.getCurrentTargetZoomFactor(), step > 0, ZOOM_FACTORS, eventTime))
+    {
+        gwv.setZoomFactor(*stepTarget);
         return;
     }
     auto targetZoomFactor = gwv.getCurrentTargetZoomFactor() * (1 + step);

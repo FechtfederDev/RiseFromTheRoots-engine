@@ -546,6 +546,22 @@ msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom in steps"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom in steps: a tick goes to the next zoom level (0 off, the original 3 percent per tick, 1 on)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom in steps: ticks of the same direction within this many milliseconds count as one"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Ticks as one within"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Zoom keys"
 msgstr ""
 
