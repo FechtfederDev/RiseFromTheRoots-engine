@@ -130,12 +130,41 @@ namespace {
 
     std::string getTooltip(const Stop& stop)
     {
-        return stop.isUp ? _("Links of the chain shown before the producers") :
-                           _("Links of the chain shown after the producers");
+        switch(stop.chain)
+        {
+            case Chain::Goods:
+                return stop.isUp ? _("Links of the chain shown before the producers") :
+                                   _("Links of the chain shown after the producers");
+            case Chain::Workshops: break;
+        }
+        return stop.isUp ? _("Links of the chain shown back to the suppliers") :
+                           _("Links of the chain shown on to the consumers");
+    }
+
+    reg::Key getKey(const Chain chain, const bool isUp)
+    {
+        switch(chain)
+        {
+            case Chain::Goods: return isUp ? reg::Key::far_view_goods_up : reg::Key::far_view_goods_down;
+            case Chain::Workshops: break;
+        }
+        return isUp ? reg::Key::far_view_workshop_chain_supply_links : reg::Key::far_view_workshop_chain_consumer_links;
     }
 } // namespace
 
-Layout getLayout(const Rect& area)
+unsigned getMaxLinks(const Chain chain)
+{
+    // (both registers of a chain have the same range)
+    return static_cast<unsigned>(reg::entry(getKey(chain, true)).maxValue);
+}
+
+goods::Depth getDepth(const Chain chain)
+{
+    return goods::Depth{static_cast<unsigned>(reg::value(getKey(chain, true))),
+                        static_cast<unsigned>(reg::value(getKey(chain, false)))};
+}
+
+Layout getLayout(const Rect& area, const Chain chain)
 {
     Layout layout;
     const int width = static_cast<int>(area.getSize().x);
@@ -144,19 +173,19 @@ Layout getLayout(const Rect& area)
     layout.building = Rect(Position(middle - BUILDING_WIDTH / 2, area.top), Extent(BUILDING_WIDTH, height));
     // (each side holds its stops evenly, the one of no links next to the building)
     const int sideWidth = (width - BUILDING_WIDTH) / 2 - BUILDING_GAP;
-    const int numStops = static_cast<int>(goods::MAX_DEPTH) + 1;
+    const int numStops = static_cast<int>(getMaxLinks(chain)) + 1;
     const int stopWidth = sideWidth / numStops;
     for(int i = 0; i < numStops; ++i)
     {
         const auto links = static_cast<unsigned>(numStops - 1 - i);
         layout.stops.push_back(
-          Stop{Rect(Position(area.left + i * stopWidth, area.top), Extent(stopWidth, height)), true, links});
+          Stop{Rect(Position(area.left + i * stopWidth, area.top), Extent(stopWidth, height)), true, links, chain});
     }
     const int rightStart = layout.building.right + BUILDING_GAP;
     for(int i = 0; i < numStops; ++i)
     {
         layout.stops.push_back(Stop{Rect(Position(rightStart + i * stopWidth, area.top), Extent(stopWidth, height)),
-                                    false, static_cast<unsigned>(i)});
+                                    false, static_cast<unsigned>(i), chain});
     }
     return layout;
 }
@@ -283,7 +312,7 @@ void draw(const Layout& layout, const Nation nation, const BuildingType base)
     uiPainter::line(outerLeft, lineY, building.left, lineY, LINE_WIDTH, tok::ORNAMENT);
     uiPainter::line(building.right, lineY, outerRight, lineY, LINE_WIDTH, tok::ORNAMENT);
     drawBuilding(layout.building, nation, base, lineY);
-    const goods::Depth depth = goods::getParams().depth;
+    const goods::Depth depth = getDepth(layout.stops.front().chain);
     const std::optional<Stop> hovered = getStopAt(layout, VIDEODRIVER.getMousePos());
     for(const Stop& stop : layout.stops)
     {
@@ -300,8 +329,7 @@ void drawTooltip(const Layout& layout)
 
 void choose(const Stop& stop)
 {
-    const reg::Key key = stop.isUp ? reg::Key::far_view_goods_up : reg::Key::far_view_goods_down;
-    switches::setByKey(reg::entry(key).key, static_cast<int>(stop.links));
+    switches::setByKey(reg::entry(getKey(stop.chain, stop.isUp)).key, static_cast<int>(stop.links));
 }
 
 } // namespace graphicsMod::farView::chainDepth

@@ -16,11 +16,24 @@
 #include <optional>
 #include <vector>
 
-/// The control of the depth of the chain in the window of the goods (FarViewGoodsPanel): a line with stops, the shape
-/// of a building in the middle for the producers, at its left the stops of the links before them (-2, -1, 0), at its
-/// right those after them (0, 1, 2). A triangle over a stop marks the depth chosen on each side, a click on a stop
-/// chooses it (registers far_view_goods_up and far_view_goods_down). Display only.
+/// The control of the depth of a chain in the windows of the views: a line with stops, the shape of a building in the
+/// middle, at its left the stops of the links before it (-2, -1, 0), at its right those after it (0, 1, 2). A triangle
+/// over a stop marks the depth chosen on each side, a click on a stop chooses it. Display only.
 namespace graphicsMod::farView::chainDepth {
+
+/// The chain the control sets
+enum class Chain : uint8_t
+{
+    /// The chain of the goods and roads view around the producers (registers far_view_goods_up and _down)
+    Goods,
+    /// The chain of the chosen type of workshop in the workshops view (registers
+    /// far_view_workshop_chain_supply_links and _consumer_links)
+    Workshops
+};
+/// Most links on either side of the chain
+unsigned getMaxLinks(Chain chain);
+/// The links shown on either side of the chain
+goods::Depth getDepth(Chain chain);
 
 /// Height of the control: the triangle over the stops, the stops and the shape of the building round them
 constexpr int HEIGHT = 44;
@@ -31,6 +44,7 @@ struct Stop
     Rect rect;
     bool isUp;
     unsigned links;
+    Chain chain;
 };
 /// Where the parts of the control stand on the screen, in pixels of the interface
 struct Layout
@@ -40,8 +54,8 @@ struct Layout
     /// The room of the shape of the building between them
     Rect building;
 };
-/// The control in the row area of the window
-Layout getLayout(const Rect& area);
+/// The control of the chain in the row area of the window
+Layout getLayout(const Rect& area, Chain chain);
 /// The number a stop shows: the links before the producers count negative
 int getNumber(const Stop& stop);
 /// The stop at pos, if any

@@ -3262,3 +3262,23 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
 msgid "Cancel the non-aggression pact: it ends when the other cancels it too"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
+msgid "Links of the chain shown back to the suppliers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
+msgid "Links of the chain shown on to the consumers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "A click on a workshop shows its chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "A click beside the workshops forgets it"
+msgstr ""

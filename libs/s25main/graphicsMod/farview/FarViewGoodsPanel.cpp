@@ -296,7 +296,7 @@ Layout getLayout(const Extent& screenSize)
                       &layout.distributionButton, &layout.transportButton, &layout.chainHeading})
         rect->move(offset);
     depthArea.move(offset);
-    layout.depth = chainDepth::getLayout(depthArea);
+    layout.depth = chainDepth::getLayout(depthArea, chainDepth::Chain::Goods);
     return layout;
 }
 

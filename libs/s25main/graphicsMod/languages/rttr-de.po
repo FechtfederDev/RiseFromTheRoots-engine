@@ -3262,3 +3262,23 @@ msgstr "Bündnis kündigen: es endet, wenn der andere auch kündigt"
 #: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
 msgid "Cancel the non-aggression pact: it ends when the other cancels it too"
 msgstr "Nichtangriffspakt kündigen: er endet, wenn der andere auch kündigt"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Chain"
+msgstr "Kette"
+
+#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
+msgid "Links of the chain shown back to the suppliers"
+msgstr "Gezeigte Glieder der Kette zurück zu den Zulieferern"
+
+#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
+msgid "Links of the chain shown on to the consumers"
+msgstr "Gezeigte Glieder der Kette weiter zu den Abnehmern"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "A click on a workshop shows its chain"
+msgstr "Klick auf einen Betrieb zeigt seine Kette"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "A click beside the workshops forgets it"
+msgstr "Klick daneben blendet sie aus"

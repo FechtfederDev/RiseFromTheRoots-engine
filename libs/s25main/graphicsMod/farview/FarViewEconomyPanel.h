@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include "Rect.h"
+#include "graphicsMod/farview/FarViewChainDepth.h"
 #include "gameTypes/BuildingType.h"
 #include <optional>
 #include <vector>
@@ -15,8 +16,9 @@ class GamePlayer;
 /// The window of the workshops at the left of the workshops view as a plan (FarViewPanels): the types of the window of
 /// the productivities of the game, each with the number of the own buildings and their average productivity as that
 /// window shows it. A click on a type adds it to the highlighted ones or takes it out again (farView::chooseWorkshop),
-/// a click on the heading highlights all again, the heading names the type under the mouse. Display only: it reads the
-/// buildings of the own player and nothing else.
+/// a click on the heading highlights all again, the heading names the type under the mouse. Under the types the chain
+/// of the type chosen on the map (FarViewWorkshopChain): how to choose it and the depth of its links back to the
+/// suppliers and on to the consumers. Display only: it reads the buildings of the own player and nothing else.
 namespace graphicsMod::farView::economyPanel {
 
 /// The field of a type with its picture, its number and its productivity
@@ -33,6 +35,10 @@ struct Layout
     /// The button of the statistics at the right of the heading (FarViewStatistics)
     Rect statisticsButton;
     std::vector<Cell> cells;
+    /// Under the types the chain: its heading, how to choose it (none where the screen is too low) and its depth
+    Rect chainHeading;
+    std::optional<Rect> chainHint;
+    chainDepth::Layout depth;
 };
 /// The window with the types for a screen of this size, floating a little off its right edge and centred in its height
 Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types);
@@ -44,6 +50,7 @@ struct Hit
     std::optional<BuildingType> type = std::nullopt;
     bool isHeading = false;
     bool isStatistics = false;
+    std::optional<chainDepth::Stop> depth = std::nullopt;
 };
 Hit getHit(const Layout& layout, const Position& pos);
 

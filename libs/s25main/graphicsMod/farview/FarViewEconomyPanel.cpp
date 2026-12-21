@@ -13,6 +13,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
+#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -52,6 +53,11 @@ namespace {
     constexpr unsigned MAX_PER_CENT = 100;
     /// Opacity of the empty part of the bar of the productivity
     constexpr float BAR_EMPTY_ALPHA = 0.7f;
+    /// Free space between the types and the chain and between the parts of the chain
+    constexpr int SECTION_GAP = 6;
+    /// The line that tells how to choose the chain
+    constexpr int HINT_HEIGHT = 16;
+    constexpr float HINT_TEXT_SIZE = 12.f;
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
@@ -95,7 +101,12 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
     const int rows = (static_cast<int>(types.size()) + COLUMNS - 1) / COLUMNS;
-    const int height = 2 * PAD + HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y);
+    const int typesHeight = HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y);
+    const int chainHeight = SECTION_GAP + HEADING_HEIGHT + chainDepth::HEIGHT;
+    // (the hint only where the window fits the screen with it, a screen of 600 pixels has no room for it)
+    const bool hasHint = 2 * PAD + typesHeight + chainHeight + HINT_HEIGHT + SECTION_GAP
+                         <= static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN;
+    const int height = 2 * PAD + typesHeight + chainHeight + (hasHint ? HINT_HEIGHT + SECTION_GAP : 0);
     layout.frame = panels::getFrame(screenSize, Extent(width, height));
     const int left = layout.frame.left;
     const int top = layout.frame.top;
@@ -113,6 +124,17 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
                                          CELL_SIZE),
                                     types[i]});
     }
+    const int innerWidth = width - 2 * PAD;
+    int y = cellsTop + rows * static_cast<int>(CELL_SIZE.y) + SECTION_GAP;
+    layout.chainHeading = Rect(Position(left + PAD, y), Extent(innerWidth, HEADING_HEIGHT));
+    y += HEADING_HEIGHT;
+    if(hasHint)
+    {
+        layout.chainHint = Rect(Position(left + PAD, y), Extent(innerWidth, HINT_HEIGHT));
+        y += HINT_HEIGHT + SECTION_GAP;
+    }
+    layout.depth = chainDepth::getLayout(Rect(Position(left + PAD, y), Extent(innerWidth, chainDepth::HEIGHT)),
+                                         chainDepth::Chain::Workshops);
     return layout;
 }
 
@@ -124,6 +146,8 @@ Hit getHit(const Layout& layout, const Position& pos)
         return Hit{true, std::nullopt, true};
     if(isPointInRect(pos, layout.statisticsButton))
         return Hit{true, std::nullopt, false, true};
+    if(const std::optional<chainDepth::Stop> stop = chainDepth::getStopAt(layout.depth, pos))
+        return Hit{true, std::nullopt, false, false, stop};
     for(const Cell& cell : layout.cells)
     {
         if(isPointInRect(pos, cell.rect))
@@ -171,6 +195,23 @@ void draw(const GamePlayer& player)
     statistics::drawButton(layout.statisticsButton);
     for(const Cell& cell : layout.cells)
         drawCell(cell, getFigures(player, cell.type), player);
+    const std::optional<BuildingType> chosen = workshopChain::getChosen();
+    goodsPanel::drawHeadingLine(layout.chainHeading,
+                                chosen ? std::string(_("Chain")) + ": " + _(BUILDING_NAMES[*chosen]) : _("Chain"),
+                                chosen.has_value());
+    if(layout.chainHint)
+    {
+        goodsPanel::drawText(uiFont::Face::Text, HINT_TEXT_SIZE,
+                             DrawPoint(layout.chainHint->left, goodsPanel::getCentreY(*layout.chainHint)),
+                             chosen ? _("A click beside the workshops forgets it") :
+                                      _("A click on a workshop shows its chain"),
+                             FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+    }
+    // (without a chosen type the headquarters, where all chains meet)
+    const BuildingType base =
+      chosen && chainDepth::hasPicture(player.nation, *chosen) ? *chosen : BuildingType::Headquarters;
+    chainDepth::draw(layout.depth, player.nation, base);
+    chainDepth::drawTooltip(layout.depth);
 }
 
 bool onClick(const Position& pos, const GamePlayer& player)
@@ -184,6 +225,8 @@ bool onClick(const Position& pos, const GamePlayer& player)
         clearChosenWorkshops();
     else if(hit.isStatistics)
         statistics::setOpen(!statistics::isOpen());
+    else if(hit.depth)
+        chainDepth::choose(*hit.depth);
     return hit.isInside;
 }
 
