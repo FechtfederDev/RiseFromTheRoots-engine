@@ -35,6 +35,11 @@ GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Acc
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle effects"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: borders grow out of new military buildings, finished buildings light up, "
                        "threads sway between the flags (0 off, 1 on)"))
+GM_SWITCH(ui_splash_tributes, Main, false, true, 0, 3, 0, 1, 1, Switch, Prototype, "2026-11-27",
+          gettext_noop("Top level"), "", gettext_noop("Tributes on the splash screen"), "ui_theme",
+          gettext_noop("Splash screen of the new interface: the logo of Return to the Roots and a paw print in memory "
+                       "of Attila, 0 neither, 1 the logo above the line at the foot and the paw in the corner at the "
+                       "right, 2 the logo below the subtitle, 3 the logo in the corner at the left"))
 GM_SWITCH(ui_menu_tree, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Main menu as a tree"), "ui_theme",
           gettext_noop("Main menu as a tree: a bronze engraving of a tree beside the buttons, its roots along the "

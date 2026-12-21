@@ -3184,3 +3184,19 @@ msgstr "In diesem Spiel sind keine Verträge möglich"
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "A click on a good shows its chain"
 msgstr "Klick auf eine Ware zeigt ihre Kette"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Tributes on the splash screen"
+msgstr "Würdigungen auf dem Startbild"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Splash screen of the new interface: the logo of Return to the Roots and a paw print in memory of Attila, 0 neither, 1 the logo above the line at the foot and the paw in the corner at the right, 2 the logo below the subtitle, 3 the logo in the corner at the left"
+msgstr "Startbild der neuen Oberfläche: das Logo von Return to the Roots und ein Pfotenabdruck in Erinnerung an Attila, 0 keins, 1 das Logo über der Zeile am Fuß und die Pfote in der Ecke rechts, 2 das Logo unter dem Untertitel, 3 das Logo in der Ecke links"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Splash screen"
+msgstr "Startbild"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Tributes (0 none, 1 foot, 2 below the title, 3 corners)"
+msgstr "Würdigungen (0 keine, 1 Fuß, 2 unter dem Titel, 3 Ecken)"
