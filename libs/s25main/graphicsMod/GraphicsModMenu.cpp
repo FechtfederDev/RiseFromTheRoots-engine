@@ -94,6 +94,7 @@ namespace graphicsMod { namespace menu {
         constexpr std::array GAME_OPTIONS{
           GameOption{Key::far_zoom_lod, gettext_noop("Far zoom display")},
           GameOption{Key::smooth_zoom, gettext_noop("Exponential wheel acceleration")},
+          GameOption{Key::far_view, gettext_noop("Views of the far map")},
         };
         /// Rows of the finer settings of the zoom (getZoomSettings), in the order shown
         constexpr std::array ZOOM_KEYS{Key::smooth_zoom_step, Key::smooth_zoom_speedup, Key::smooth_zoom_glide,

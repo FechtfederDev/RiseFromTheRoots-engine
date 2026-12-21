@@ -44,4 +44,15 @@ BOOST_AUTO_TEST_CASE(OnlyTheTransportViewShowsTheRoadLight)
     reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
 }
 
+BOOST_AUTO_TEST_CASE(WithoutTheViewsTheFarMapIsAsBefore)
+{
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    reg::set(reg::Key::far_view, 0);
+    BOOST_TEST(!farView::isEnabled());
+    BOOST_TEST((farView::current() == farView::View::Transport));
+    BOOST_TEST(farView::showsRoadLight());
+    reg::set(reg::Key::far_view, reg::entry(reg::Key::far_view).defaultValue);
+    reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
