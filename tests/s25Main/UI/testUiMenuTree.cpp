@@ -3,8 +3,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "RttrConfig.h"
+#include "controls/ctrlTextButton.h"
+#include "desktops/dskMultiPlayer.h"
+#include "desktops/dskSinglePlayer.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiMenuTree.h"
+#include "graphicsMod/ui/UiMenuTreeControls.h"
 #include "graphicsMod/ui/UiMenuTreeMotion.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "uiHelper/uiHelpers.hpp"
@@ -163,6 +167,42 @@ BOOST_AUTO_TEST_CASE(ButtonsKeepTheGapsOfRttRScaledToTheHeightOfTheScreen)
     checkRect(tree::getButtonRect(fullHd, 240), RectF(345.f, 468.f, 872.f, 506.5f));
     // A visible part away from the origin of the desktop moves the column with it
     checkRect(tree::getButtonRect(RectF(100.f, 50.f, 2020.f, 1130.f), 180), RectF(445.f, 410.f, 972.f, 448.5f));
+}
+
+BOOST_AUTO_TEST_CASE(SubMenusPutTheirColumnBesideTheTreeAndBackInTheLayoutOfRttRWithoutIt)
+{
+    writeDescription(DESCRIPTION);
+    tree::reload();
+    // The first and the last button of the column of each sub menu, and its logo
+    const auto check = [this](dskMenuBase& desktop, unsigned firstId, int firstTop, unsigned lastId, int lastTop) {
+        const auto* first = desktop.getCtrl<ctrlTextButton>(firstId);
+        const auto* last = desktop.getCtrl<ctrlTextButton>(lastId);
+        const auto* logo = desktop.getCtrl<Window>(11);
+        BOOST_TEST_REQUIRE((first && last && logo));
+        const Rect firstOriginal = first->getBoundaryRect(), lastOriginal = last->getBoundaryRect();
+
+        desktop.msgPaintBefore();
+        const RectF visible = tree::getVisible(desktop.getSize());
+        for(const auto& [button, top] : {std::pair(first, firstTop), std::pair(last, lastTop)})
+        {
+            const RectF expected = tree::getColumnButtonRect(visible, top);
+            BOOST_TEST(button->getPos().x == static_cast<int>(expected.left));
+            BOOST_TEST(button->getPos().y == static_cast<int>(expected.top));
+            BOOST_TEST(button->getSize().x == static_cast<unsigned>(expected.getWidth()));
+        }
+        BOOST_TEST(!logo->isVisible());
+
+        set("ui_menu_tree", 0);
+        desktop.msgPaintBefore();
+        BOOST_TEST((first->getBoundaryRect() == firstOriginal));
+        BOOST_TEST((last->getBoundaryRect() == lastOriginal));
+        BOOST_TEST(logo->isVisible());
+        set("ui_menu_tree", 1);
+    };
+    dskSinglePlayer singlePlayer;
+    check(singlePlayer, 3, 180, 8, 390);
+    dskMultiPlayer multiPlayer;
+    check(multiPlayer, 3, 180, 6, 290);
 }
 
 BOOST_AUTO_TEST_CASE(ChronicleKeepsTheRightMarginOfTheCanvasOnANarrowerScreen)

@@ -68,6 +68,9 @@ namespace {
     /// Steam Deck); the camera then follows the newest sites, weighted over this part of the course before and after
     /// the frame shown, the HQ with this weight, and the drawing fades out over this part of the room at its edges
     constexpr float MIN_NODE_PIXELS = 20.f;
+    /// A node is at least this part of the height of the room wide, so the drawing fills a large room: a wide realm
+    /// is followed by the camera rather than drawn small
+    constexpr float MIN_NODE_ROOM_HEIGHT = 1.f / 20.f;
     constexpr float FOCUS_SPREAD = 0.08f;
     constexpr float FOCUS_HQ_WEIGHT = 0.05f;
     constexpr float EDGE_FADE = 0.1f;
@@ -409,7 +412,9 @@ namespace {
                   bool* isZoomed = nullptr)
     {
         Fit fit = isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
-        const float minSize = MIN_NODE_PIXELS / (static_cast<float>(TR_W) * std::max(scale, 0.01f));
+        const float minSize =
+          std::max(MIN_NODE_PIXELS / std::max(scale, 0.01f), MIN_NODE_ROOM_HEIGHT * room.getHeight())
+          / static_cast<float>(TR_W);
         if(isZoomed)
             *isZoomed = fit.size < minSize;
         if(fit.size >= minSize)

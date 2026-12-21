@@ -22,6 +22,8 @@ public:
 
     /// Moves the button to its place in the column beside the tree on the visible part of the desktop
     void placeBesideTree(const uiPainter::RectF& visible);
+    /// Moves the button back to the place it was made at
+    void placeAsOriginal();
 
 protected:
     void drawContent() const override;
@@ -29,19 +31,29 @@ protected:
 private:
     Symbol symbol_;
     int originalTop_;
+    DrawPoint originalPos_;
+    Extent originalSize_;
 };
 
-/// The tree, its roots and the chronicle beside the column, drawn over the whole desktop
+/// The tree, its roots and the chronicle beside the column, drawn over the whole desktop. A sub menu names itself in
+/// a heading above the column.
 class TreePicture : public Window
 {
 public:
-    TreePicture(Window* parent, unsigned id);
+    TreePicture(Window* parent, unsigned id, std::string heading);
 
 protected:
     void drawImpl() override;
+
+private:
+    std::string heading_;
 };
 
 /// The visible part of the desktop of the size in units
 uiPainter::RectF getVisible(const Extent& desktopSize);
+
+/// Rectangle of a button of the column in units of the desktop (see getButtonRect), its edges on lines of the grid of
+/// the background
+uiPainter::RectF getColumnButtonRect(const uiPainter::RectF& visible, int originalTop);
 
 } // namespace graphicsMod::uiMenuTree

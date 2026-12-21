@@ -9,6 +9,7 @@
 #include "controls/ctrlText.h"
 #include "graphicsMod/chronicle/ChronicleMenu.h"
 #include "graphicsMod/ui/UiFooter.h"
+#include "graphicsMod/ui/UiMenuTreeControls.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 #include "s25util/colors.h"
@@ -114,6 +115,8 @@ void dskMenuBase::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
     PlaceBottomTexts();
+    if(PlaceBesideTree())
+        return;
     // The graphics mod moves the column to the left edge while it draws the settlement chronicle beside it
     const int columnLeft = graphicsMod::chronicleMenu::getButtonColumnLeft(BUTTON_COLUMN_LEFT);
     if(columnLeft == columnLeft_)
@@ -125,4 +128,45 @@ void dskMenuBase::msgPaintBefore()
         auto* button = getCtrl<Window>(id);
         button->setPos(DrawPoint(left, button->getPos().y));
     }
+}
+
+ctrlTextButton* dskMenuBase::AddColumnButton(unsigned id, int y, TextureColor tc, const std::string& text,
+                                             graphicsMod::uiMenuTree::Symbol symbol)
+{
+    return addCtrl(std::make_unique<graphicsMod::uiMenuTree::SymbolButton>(
+      this, id, scaleIf(DrawPoint(BUTTON_COLUMN_LEFT, y)), scaleIf(Extent(220, 22)), tc, text, NormalFont, symbol, y));
+}
+
+void dskMenuBase::AddMenuTree(unsigned id, unsigned logoId, const std::string& heading)
+{
+    addCtrl(std::make_unique<graphicsMod::uiMenuTree::TreePicture>(this, id, heading));
+    hasTree_ = true;
+    logoId_ = logoId;
+}
+
+bool dskMenuBase::PlaceBesideTree()
+{
+    if(!hasTree_)
+        return false;
+    const bool isTreeShown = graphicsMod::uiMenuTree::isShown();
+    if(!isTreeShown && !isTreeShown_)
+        return false;
+    const auto visible = graphicsMod::uiMenuTree::getVisible(getSize());
+    for(unsigned id = columnFirstId_; id <= columnLastId_; ++id)
+    {
+        auto* button = getCtrl<graphicsMod::uiMenuTree::SymbolButton>(id);
+        if(!button)
+            continue;
+        if(isTreeShown)
+            button->placeBesideTree(visible);
+        else
+            button->placeAsOriginal();
+    }
+    // Back in the layout of RttR the column is moved for the chronicle once more
+    if(!isTreeShown)
+        columnLeft_ = BUTTON_COLUMN_LEFT;
+    isTreeShown_ = isTreeShown;
+    if(auto* logo = getCtrl<Window>(logoId_))
+        logo->setVisible(!isTreeShown);
+    return isTreeShown;
 }

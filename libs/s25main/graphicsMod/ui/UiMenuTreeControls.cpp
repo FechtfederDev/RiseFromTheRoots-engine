@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "UiMenuTreeControls.h"
+#include "UiFont.h"
 #include "UiFooter.h"
 #include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/chronicle/ChronicleMenu.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
 
@@ -26,6 +28,17 @@ namespace {
     constexpr float SYMBOL_COLUMN = 1.5f;
     /// Fine outline of the buttons in the bronze of the engraving, which binds them to the picture of the tree
     constexpr tok::Rgba OUTLINE_COLOR(0xc4, 0xa0, 0x6a, 0xcc);
+    /// Heading of a sub menu above the column as in the design: inscription capitals in bronze, the middle of the
+    /// capitals at this part of a row above the top of the first button, then a hairline to the right edge of the
+    /// column after a gap of this part of the size
+    constexpr int FIRST_BUTTON_TOP = 180;
+    /// The buttons of the menus of RttR are a row of this many units apart
+    constexpr int ORIGINAL_ROW = 30;
+    constexpr float HEADING_ROWS_ABOVE = 0.56f;
+    constexpr float HEADING_SIZE_ROWS = 0.43f;
+    constexpr float HEADING_LINE_GAP = 0.6f;
+    constexpr tok::Rgba HEADING_COLOR(0xc4, 0xa0, 0x6a, 0xff);
+    constexpr tok::Rgba HEADING_LINE_COLOR(0xc4, 0xa0, 0x6a, 0x66);
 
     /// The value on the line of the fine grid of the background next to it (up: the next line not before it)
     float toGrid(const float value, const bool up)
@@ -41,19 +54,32 @@ uiPainter::RectF getVisible(const Extent& desktopSize)
     return uiPainter::RectF(0.f, 0.f, static_cast<float>(size.x), static_cast<float>(size.y));
 }
 
+uiPainter::RectF getColumnButtonRect(const uiPainter::RectF& visible, const int originalTop)
+{
+    // The edges of the column stand on lines of the grid of the background (the left one not nearer to the tree)
+    const uiPainter::RectF rect = getButtonRect(visible, originalTop);
+    const float left = toGrid(rect.left, true);
+    const float right = std::max(toGrid(rect.right, false), left + tok::GRID_FINE_STEP);
+    return uiPainter::RectF(left, rect.top, right, rect.bottom);
+}
+
 SymbolButton::SymbolButton(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size, TextureColor tc,
                            const std::string& text, const glFont* font, Symbol symbol, int originalTop)
-    : ctrlTextButton(parent, id, pos, size, tc, text, font, ""), symbol_(symbol), originalTop_(originalTop)
+    : ctrlTextButton(parent, id, pos, size, tc, text, font, ""), symbol_(symbol), originalTop_(originalTop),
+      originalPos_(pos), originalSize_(size)
 {}
 
 void SymbolButton::placeBesideTree(const uiPainter::RectF& visible)
 {
-    // The edges of the column stand on lines of the grid of the background (the left one not nearer to the tree)
-    const uiPainter::RectF rect = getButtonRect(visible, originalTop_);
-    const float left = toGrid(rect.left, true);
-    const float right = std::max(toGrid(rect.right, false), left + tok::GRID_FINE_STEP);
-    setPos(DrawPoint(static_cast<int>(left), static_cast<int>(rect.top)));
-    resize(Extent(static_cast<unsigned>(right - left), static_cast<unsigned>(rect.getHeight())));
+    const uiPainter::RectF rect = getColumnButtonRect(visible, originalTop_);
+    setPos(DrawPoint(static_cast<int>(rect.left), static_cast<int>(rect.top)));
+    resize(Extent(static_cast<unsigned>(rect.getWidth()), static_cast<unsigned>(rect.getHeight())));
+}
+
+void SymbolButton::placeAsOriginal()
+{
+    setPos(originalPos_);
+    resize(originalSize_);
 }
 
 void SymbolButton::drawContent() const
@@ -83,7 +109,9 @@ void SymbolButton::drawContent() const
                FontStyle::LEFT | FontStyle::VCENTER, GetCurrentTextColor());
 }
 
-TreePicture::TreePicture(Window* parent, unsigned id) : Window(parent, id, DrawPoint(0, 0)) {}
+TreePicture::TreePicture(Window* parent, unsigned id, std::string heading)
+    : Window(parent, id, DrawPoint(0, 0)), heading_(std::move(heading))
+{}
 
 void TreePicture::drawImpl()
 {
@@ -91,6 +119,28 @@ void TreePicture::drawImpl()
     const float alpha = uiTheme::getEntranceAlpha();
     if(!uiMenuTree::draw(visible, alpha))
         return;
+    if(!heading_.empty())
+    {
+        const uiPainter::RectF first = getColumnButtonRect(visible, FIRST_BUTTON_TOP);
+        const float row = getColumnButtonRect(visible, FIRST_BUTTON_TOP + ORIGINAL_ROW).top - first.top;
+        const float size = HEADING_SIZE_ROWS * row;
+        const float middle = first.top - (HEADING_ROWS_ABOVE * row);
+        const DrawPoint pos(static_cast<int>(first.left), static_cast<int>(middle - (size / 2.f)));
+        const tok::Rgba color = tok::withAlpha(HEADING_COLOR, alpha);
+        uiTheme::drawLabel(uiFont::Face::Title, size, pos, heading_, FontStyle::LEFT | FontStyle::TOP,
+                           makeColor(color.a, color.r, color.g, color.b));
+        if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Title, size, heading_))
+        {
+            const float scale = uiPainter::getScale();
+            const float left = first.left + *width + (HEADING_LINE_GAP * size);
+            if(left < first.right)
+            {
+                uiPainter::fillRect(
+                  uiPainter::snap(uiPainter::RectF(left, middle, first.right, middle + tok::LINE_WIDTH), scale),
+                  tok::withAlpha(HEADING_LINE_COLOR, alpha));
+            }
+        }
+    }
     chronicleMenu::draw(getChronicleRoom(visible), alpha);
 }
 

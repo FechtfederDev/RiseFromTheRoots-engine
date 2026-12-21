@@ -8,7 +8,7 @@
 #include "Loader.h"
 #include "Settings.h"
 #include "WindowManager.h"
-#include "controls/ctrlButton.h"
+#include "controls/ctrlTextButton.h"
 #include "controls/ctrlTimer.h"
 #include "desktops/dskCredits.h"
 #include "desktops/dskIntro.h"
@@ -18,7 +18,7 @@
 #include "desktops/dskSinglePlayer.h"
 #include "desktops/dskTest.h"
 #include "graphicsMod/ModKeys.h"
-#include "graphicsMod/ui/UiMenuTreeControls.h"
+#include "graphicsMod/ui/UiMenuTree.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwTextfile.h"
 
@@ -42,30 +42,24 @@ dskMainMenu::dskMainMenu()
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
     using graphicsMod::uiMenuTree::Symbol;
-    // The graphics mod shows a symbol left of each text when it draws the main menu as a tree
-    const auto addButton = [this](unsigned id, int y, TextureColor tc, const std::string& text, Symbol symbol) {
-        return addCtrl(std::make_unique<graphicsMod::uiMenuTree::SymbolButton>(
-          this, id, scaleIf(DrawPoint(BUTTON_COLUMN_LEFT, y)), scaleIf(Extent(220, 22)), tc, text, NormalFont, symbol,
-          y));
-    };
-    addButton(ID_btSingleplayer, 180, TextureColor::Green2, _("Singleplayer"), Symbol::Sprout);
-    addButton(ID_btMultiplayer, 210, TextureColor::Green2, _("Multiplayer"), Symbol::People);
-    addButton(ID_btOptions, 250, TextureColor::Green2, _("Options"), Symbol::Gear);
+    AddColumnButton(ID_btSingleplayer, 180, TextureColor::Green2, _("Singleplayer"), Symbol::Sprout);
+    AddColumnButton(ID_btMultiplayer, 210, TextureColor::Green2, _("Multiplayer"), Symbol::People);
+    AddColumnButton(ID_btOptions, 250, TextureColor::Green2, _("Options"), Symbol::Gear);
     // The graphics mod offers its workshop below the options (its name stands in the title), the buttons after it move
     // down by one row
     const bool hasReturnToFuture = dskReturnToFuture::isOffered();
     const int rowShift = hasReturnToFuture ? 30 : 0;
     if(hasReturnToFuture)
-        addButton(ID_btReturnToFuture, 280, TextureColor::Green2, _("Mod options"), Symbol::Tree);
-    addButton(ID_btIntro, 280 + rowShift, TextureColor::Green2, _("Intro"), Symbol::Play)->setEnabled(false);
-    addButton(ID_btReadme, 310 + rowShift, TextureColor::Green2, _("Readme"), Symbol::Book);
-    addButton(ID_btCredits, 340 + rowShift, TextureColor::Green2, _("Credits"), Symbol::Star);
-    addButton(ID_btQuit, 390 + rowShift, TextureColor::Red1, _("Quit program"), Symbol::Door);
+        AddColumnButton(ID_btReturnToFuture, 280, TextureColor::Green2, _("Mod options"), Symbol::Tree);
+    AddColumnButton(ID_btIntro, 280 + rowShift, TextureColor::Green2, _("Intro"), Symbol::Play)->setEnabled(false);
+    AddColumnButton(ID_btReadme, 310 + rowShift, TextureColor::Green2, _("Readme"), Symbol::Book);
+    AddColumnButton(ID_btCredits, 340 + rowShift, TextureColor::Green2, _("Credits"), Symbol::Star);
+    AddColumnButton(ID_btQuit, 390 + rowShift, TextureColor::Red1, _("Quit program"), Symbol::Door);
 
     SetButtonColumn(ID_btSingleplayer, hasReturnToFuture ? ID_btReturnToFuture : ID_btQuit);
 
     addImage(ID_logo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
-    addCtrl(std::make_unique<graphicsMod::uiMenuTree::TreePicture>(this, ID_tree));
+    AddMenuTree(ID_tree, ID_logo, "");
 
     using namespace std::chrono_literals;
     if(SETTINGS.global.submitDebugData == SubmitDebugData::AskAtStart)
@@ -98,26 +92,6 @@ bool dskMainMenu::msgKeyDown(const KeyEvent& ke)
     if(dskReturnToFuture::isOffered() != wasOffered)
         WINDOWMANAGER.switchTo(std::make_unique<dskMainMenu>());
     return isUsed;
-}
-
-void dskMainMenu::msgPaintBefore()
-{
-    dskMenuBase::msgPaintBefore();
-    // As a tree the graphics mod draws its own title in place of the logo and puts the buttons beside the trunk
-    const bool isTreeShown = graphicsMod::uiMenuTree::isShown();
-    if(isTreeShown)
-    {
-        const auto visible = graphicsMod::uiMenuTree::getVisible(getSize());
-        for(const unsigned id : {ID_btSingleplayer, ID_btMultiplayer, ID_btOptions, ID_btReturnToFuture, ID_btIntro,
-                                 ID_btReadme, ID_btCredits, ID_btQuit})
-        {
-            if(auto* button = getCtrl<graphicsMod::uiMenuTree::SymbolButton>(id))
-                button->placeBesideTree(visible);
-        }
-    } else if(isTreeShown_)
-        WINDOWMANAGER.switchTo(std::make_unique<dskMainMenu>());
-    isTreeShown_ = isTreeShown;
-    getCtrl<Window>(ID_logo)->setVisible(!isTreeShown);
 }
 
 void dskMainMenu::msgMsgBoxResult(const unsigned msgbox_id, const MsgboxResult mbr)

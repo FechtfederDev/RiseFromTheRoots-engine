@@ -10,6 +10,7 @@
 #include "desktops/dskDirectIP.h"
 #include "desktops/dskLAN.h"
 #include "desktops/dskMainMenu.h"
+#include "graphicsMod/ui/UiMenuTree.h"
 #include "ingameWindows/iwLobbyConnect.h"
 
 /** @class dskMultiPlayer
@@ -21,21 +22,20 @@ dskMultiPlayer::dskMultiPlayer()
 {
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
+    using graphicsMod::uiMenuTree::Symbol;
     // "Internet - Lobby"
-    addTextButton(3, DrawPoint(BUTTON_COLUMN_LEFT, 180), Extent(220, 22), TextureColor::Green2, _("Internet Lobby"),
-                  NormalFont);
+    AddColumnButton(3, 180, TextureColor::Green2, _("Internet Lobby"), Symbol::Globe);
     // "Netzwerk / LAN"
-    addTextButton(4, DrawPoint(BUTTON_COLUMN_LEFT, 210), Extent(220, 22), TextureColor::Green2, _("Network/LAN"),
-                  NormalFont);
+    AddColumnButton(4, 210, TextureColor::Green2, _("Network/LAN"), Symbol::Nodes);
     // "Direkte IP"
-    addTextButton(5, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Green2, _("Direct IP"),
-                  NormalFont);
+    AddColumnButton(5, 250, TextureColor::Green2, _("Direct IP"), Symbol::Link);
     // "Zurück"
-    addTextButton(6, DrawPoint(BUTTON_COLUMN_LEFT, 290), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+    AddColumnButton(6, 290, TextureColor::Red1, _("Back"), Symbol::Back);
 
     SetButtonColumn(3, 6);
 
     addImage(11, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
+    AddMenuTree(12, 11, _("Multiplayer"));
 }
 
 void dskMultiPlayer::msgButtonClick(const unsigned ctrl_id)

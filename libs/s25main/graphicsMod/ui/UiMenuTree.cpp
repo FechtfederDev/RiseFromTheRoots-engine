@@ -21,6 +21,7 @@
 #include "s25util/colors.h"
 #include <glad/glad.h>
 #include <boost/nowide/fstream.hpp>
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -47,8 +48,6 @@ namespace {
     constexpr const char* SUBTITLE = gettext_noop("An HD mod for Return to the Roots");
     /// Colour of the subtitle in the design: warm white at 92 %
     constexpr tok::Rgba SUBTITLE_COLOR(0xec, 0xe8, 0xe1, 0xeb);
-    /// Number of symbols side by side in their picture
-    constexpr unsigned SYMBOL_COUNT = 8;
     /// The switch of the still counts frames of a video at this rate
     constexpr float STILL_FRAMES_PER_SECOND = 30.f;
     /// A growing root fades out over this length at its end (pixels of the canvas), as the round end of its mask
@@ -698,12 +697,14 @@ void drawSymbol(const Symbol symbol, const RectF& visible, const float x, const 
     const Picture* p = pictures ? findPicture(*pictures, "icons") : nullptr;
     if(!p)
         return;
-    const float cell = p->width / SYMBOL_COUNT;
-    const float half = cell * visible.getHeight() / static_cast<float>(state().loadedHeight) / 2.f;
+    // The symbols stand side by side in square cells
+    const float count = std::round(p->width / std::max(p->height, 1.f));
     const auto index = static_cast<float>(static_cast<unsigned>(symbol));
+    if(index >= count)
+        return;
+    const float half = p->height * visible.getHeight() / static_cast<float>(state().loadedHeight) / 2.f;
     uiPainter::texturedRect(RectF(x - half, y - half, x + half, y + half),
-                            RectF(index / SYMBOL_COUNT, 0.f, (index + 1.f) / SYMBOL_COUNT, 1.f),
-                            getTexture(*p).texture.get(), color);
+                            RectF(index / count, 0.f, (index + 1.f) / count, 1.f), getTexture(*p).texture.get(), color);
 }
 
 void reload()

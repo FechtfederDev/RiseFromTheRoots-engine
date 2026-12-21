@@ -150,6 +150,9 @@ bool hasFonts();
 /// A text of the theme itself (title page of the menus) in the face at a size in units, aligned in a line of that
 /// height like drawText. False if the theme is off or has no fonts.
 bool drawLabel(uiFont::Face face, float size, DrawPoint pos, const std::string& text, FontStyle format, unsigned color);
+/// Width of a text of the theme as drawLabel draws it, in units. Nothing if the theme is off, has no fonts or the face
+/// lacks a glyph of the text.
+std::optional<float> getLabelWidth(uiFont::Face face, float size, const std::string& text);
 
 /// Measures of a text as drawText draws it, in units of the interface, for the layout with glFont (cursor of an
 /// edit, line breaks, shortened texts). Nothing if the bitmap font draws it: theme off, no TrueType font, a glyph

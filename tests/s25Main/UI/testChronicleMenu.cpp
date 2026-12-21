@@ -192,13 +192,19 @@ BOOST_AUTO_TEST_CASE(SmallRoomShowsALegiblePartThatFollowsTheSites)
         b.goneGf = graphicsMod::chronicle::NEVER;
         c.buildings.push_back(b);
     }
-    // A large room shows it all as before
-    const RectF large(0.f, 0.f, 4000.f, 2000.f);
-    const RectF all = menu::getShownWorld(c, 5000.f, large, false, 1.f);
-    BOOST_TEST(all.getWidth() == large.getWidth() / menu::getZoom(c, 5000.f, large, false),
+    // A wide and low room shows it all as before
+    const RectF wide(0.f, 0.f, 4000.f, 800.f);
+    const RectF all = menu::getShownWorld(c, 5000.f, wide, false, 1.f);
+    BOOST_TEST(all.getWidth() == wide.getWidth() / menu::getZoom(c, 5000.f, wide, false),
                boost::test_tools::tolerance(1e-3f));
-    // A room of the Deck: 20 screen pixels per node at least, at GUI scale 1 and 2
-    const RectF small(760.f, 240.f, 1195.f, 645.f);
+    // A large room draws a node at least a twentieth of its height wide and shows a part of the wide chronicle
+    const RectF large(0.f, 0.f, 4000.f, 2000.f);
+    const RectF largePart = menu::getShownWorld(c, 5000.f, large, false, 1.f);
+    BOOST_TEST(large.getWidth() / (largePart.getWidth() / TR_W) == large.getHeight() / 20.f,
+               boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(largePart.getWidth() < all.getWidth());
+    // A small room: 20 screen pixels per node at least, at GUI scale 1 and 2
+    const RectF small(760.f, 240.f, 1195.f, 420.f);
     for(const float scale : {1.f, 2.f})
     {
         const RectF part = menu::getShownWorld(c, 5000.f, small, false, scale);

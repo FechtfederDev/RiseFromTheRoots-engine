@@ -14,6 +14,7 @@
 #include "dskMainMenu.h"
 #include "dskSelectMap.h"
 #include "files.h"
+#include "graphicsMod/ui/UiMenuTree.h"
 #include "ingameWindows/iwConnecting.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwPlayReplay.h"
@@ -37,24 +38,21 @@ dskSinglePlayer::dskSinglePlayer()
 {
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
-    addTextButton(3, DrawPoint(BUTTON_COLUMN_LEFT, 180), Extent(220, 22), TextureColor::Green2, _("Resume last game"),
-                  NormalFont);
-    addTextButton(7, DrawPoint(BUTTON_COLUMN_LEFT, 210), Extent(220, 22), TextureColor::Green2, _("Load game"),
-                  NormalFont);
+    using graphicsMod::uiMenuTree::Symbol;
+    AddColumnButton(3, 180, TextureColor::Green2, _("Resume last game"), Symbol::OpenBook);
+    AddColumnButton(7, 210, TextureColor::Green2, _("Load game"), Symbol::Scroll);
 
-    addTextButton(5, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Green2,
-                  std::string(_("Campaigns")), NormalFont);
-    addTextButton(6, DrawPoint(BUTTON_COLUMN_LEFT, 280), Extent(220, 22), TextureColor::Green2, _("Unlimited Play"),
-                  NormalFont);
+    AddColumnButton(5, 250, TextureColor::Green2, std::string(_("Campaigns")), Symbol::Map);
+    AddColumnButton(6, 280, TextureColor::Green2, _("Unlimited Play"), Symbol::Infinity);
 
-    addTextButton(4, DrawPoint(BUTTON_COLUMN_LEFT, 320), Extent(220, 22), TextureColor::Green2, _("Play Replay"),
-                  NormalFont);
+    AddColumnButton(4, 320, TextureColor::Green2, _("Play Replay"), Symbol::Rewind);
 
-    addTextButton(8, DrawPoint(BUTTON_COLUMN_LEFT, 390), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+    AddColumnButton(8, 390, TextureColor::Red1, _("Back"), Symbol::Back);
 
     SetButtonColumn(3, 8);
 
     addImage(11, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
+    AddMenuTree(12, 11, _("Singleplayer"));
 }
 
 void dskSinglePlayer::msgButtonClick(const unsigned ctrl_id)

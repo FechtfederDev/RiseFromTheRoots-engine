@@ -31,7 +31,7 @@ uiPainter::RectF getChronicleRoom(const uiPainter::RectF& visible);
 /// it is not shown
 bool draw(const uiPainter::RectF& visible, float alpha);
 
-/// Symbols of the buttons of the main menu, in the order of the picture of the symbols
+/// Symbols of the buttons of the main menu and its sub menus, in the order of the picture of the symbols
 enum class Symbol
 {
     Sprout,
@@ -41,12 +41,30 @@ enum class Symbol
     Play,
     Book,
     Star,
-    Door
+    Door,
+    /// Open book with a bookmark: resume the last game
+    OpenBook,
+    /// Scroll: load a game
+    Scroll,
+    /// Folded map with a route and a flag: campaigns
+    Map,
+    /// Lemniscate: unlimited play
+    Infinity,
+    /// Clock with an arrow turning back: play a replay
+    Rewind,
+    /// Arrow turning back
+    Back,
+    /// Globe: internet lobby
+    Globe,
+    /// Three linked nodes: local network
+    Nodes,
+    /// Two points with an arrow between them: direct IP
+    Link
 };
 /// Width of the symbol and the gap before the text, in units of the desktop
 float getSymbolWidth(const uiPainter::RectF& visible);
 float getSymbolGap(const uiPainter::RectF& visible);
-/// Draws the symbol centred at (x, y) in the colour
+/// Draws the symbol centred at (x, y) in the colour, nothing if the picture of the symbols lacks it
 void drawSymbol(Symbol symbol, const uiPainter::RectF& visible, float x, float y, uiTokens::Rgba color);
 
 /// Forgets the description and the pictures: the next use reads them again from the folder (after it changed)

@@ -469,6 +469,15 @@ bool drawLabel(uiFont::Face face, float size, DrawPoint pos, const std::string& 
                         color, 0xFFFF, "");
 }
 
+std::optional<float> getLabelWidth(uiFont::Face face, float size, const std::string& text)
+{
+    if(!isActive() || !ensureFonts())
+        return std::nullopt;
+    const float scale = uiPainter::getScale();
+    const auto width = uiFont::getWidth(face, getPixels(size, scale), prepareText(face, text), getSpacing(face));
+    return width ? std::optional<float>(*width / scale) : std::nullopt;
+}
+
 namespace {
     /// The TrueType face that draws the texts of a bitmap font, with its size
     struct FontMeasure
