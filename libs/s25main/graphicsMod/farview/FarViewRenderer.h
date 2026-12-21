@@ -62,7 +62,8 @@ enum class SpotKind : unsigned
     Lines, ///< lines of the strength round the building like contour lines, on the ground only (radius in nodes)
     Aura,  ///< an aura of the reach with a bright edge, on the ground only (radius in nodes)
     Mark,  ///< a small mark that shines over the building too (radius in world pixels)
-    Band   ///< an even band of a reach with a fixed edge, on the ground only (radius in nodes as the game counts them)
+    Band,  ///< an even band of a reach with a fixed edge, on the ground only (radius in nodes as the game counts them)
+    WaterBand ///< a band as Band whose fill lies on the water only, its edge everywhere
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius

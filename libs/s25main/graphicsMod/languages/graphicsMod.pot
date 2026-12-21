@@ -2698,3 +2698,15 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Period of the pulse (s)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Work areas"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: opacity of the work areas of the chosen types in percent, with the resources in them lit that the workers use (0 neither)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Work areas (percent)"
+msgstr ""

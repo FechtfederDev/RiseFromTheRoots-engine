@@ -58,6 +58,8 @@ Figures getFigures(const GamePlayer& player, BuildingType type);
 
 /// True while the window is shown: with the workshops view as a plan
 bool isShown();
+/// The type under the mouse in the window with the types of player, none if it is not shown or the mouse is elsewhere
+std::optional<BuildingType> getHovered(const GamePlayer& player);
 /// Draws the window with the buildings of player, if it is shown
 void draw(const GamePlayer& player);
 /// Chooses what a click hits; true if it is inside the window (the click is used up)

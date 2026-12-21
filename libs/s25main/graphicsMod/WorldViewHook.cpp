@@ -64,7 +64,7 @@ bool DrawScope::beginObjects()
     const bool drawObjects = objectHook::beginObjects(view_);
     farView::goods::beginFrame();
     farView::militaryPlan::beginFrame();
-    farView::workshops::beginFrame();
+    farView::workshops::beginFrame(frame::current(), view_);
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
         farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),

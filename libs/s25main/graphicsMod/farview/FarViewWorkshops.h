@@ -4,13 +4,65 @@
 
 #pragma once
 
+#include "gameTypes/BuildingType.h"
+#include "gameTypes/MapCoordinates.h"
 #include <map>
+#include <optional>
+#include <vector>
 
+class GameWorldBase;
+class GlobalGameSettings;
+class GameWorldView;
+class noBase;
 class nobUsual;
+namespace graphicsMod::frame {
+struct FrameContext;
+}
 
-/// The workshops view as a plan as a workshop: the highlighted workshops pulse by their productivity. Display only: it
-/// reads the productivity of the own workshops the view highlights and nothing else.
+/// The workshops view as a plan as a workshop: the highlighted workshops pulse by their productivity, the work areas of
+/// the chosen types (or of the type under the mouse in the window of the workshops) lie on the map with the resources
+/// in them lit that their workers use. Display only: it reads the own workshops and what stands on the own land the
+/// viewer sees, nothing of other players.
 namespace graphicsMod::farView::workshops {
+
+/// What the workers of a workshop use in its work area
+enum class Resource
+{
+    Trees,      ///< grown trees giving wood (woodcutter)
+    YoungTrees, ///< trees still growing (forester)
+    Granite,    ///< (quarry)
+    Water,      ///< the water the fisher fishes (the fish in it nobody sees)
+    Game,       ///< animals that can be hunted (hunter)
+    Carcasses,  ///< hunted animals lying dead (skinner)
+    Grain,      ///< grain fields (farm)
+    Grapes,     ///< vines (vineyard)
+    Charcoal    ///< charcoal piles (charburner)
+};
+/// What the workers of a type use, none for the types without a work area (those working in their building, a mine)
+std::optional<Resource> getResource(BuildingType type);
+/// The work area of a type with a resource in nodes as the game counts them: the radius of the farmhand (with the
+/// addons of the game) or the reach of a hunter and a skinner for animals. Needs the game (the addons).
+unsigned getWorkRadius(const GlobalGameSettings& ggs, BuildingType type);
+
+/// A work area of an own workshop: its node, its radius in nodes and what its workers use in it
+struct WorkArea
+{
+    MapPoint pt;
+    unsigned radius;
+    Resource resource;
+};
+/// The object is a resource of that kind as the workers use it (a grown tree for wood, a tree still growing for the
+/// forester, an animal alive or dead)
+bool isResourceOf(Resource resource, const noBase& object);
+/// The object drawn at node pt is lit for the viewer (a player number): a resource in one of the areas that use its
+/// kind, standing on the own land of the viewer. An animal counts where it stands (pt may be MapPoint::Invalid() for
+/// it).
+bool isLitIn(const GameWorldBase& world, unsigned viewerId, const std::vector<WorkArea>& areas, MapPoint pt,
+             const noBase& object);
+
+/// The value of the setting in its unit: "far_view_workshop_area_percent" as a share, the opacity of the fill of the
+/// work areas (0: no areas, no resources lit)
+float getAreaShare();
 
 /// The values of the settings in their units
 struct PulseParams
@@ -50,8 +102,16 @@ private:
     std::map<unsigned, Phase> phases_;
 };
 
-/// A new frame of the objects starts
-void beginFrame();
+/// A new frame of the objects starts in view: the work areas of the own workshops of the chosen types and of the type
+/// under the mouse are collected, those reaching into the view laid on the overlay as bands (the band of a fisher fills
+/// the water only). Nothing in the mask pass or without the workshops view as a plan.
+void beginFrame(const frame::FrameContext& context, const GameWorldView& view);
+
+/// The work areas collected for this frame
+const std::vector<WorkArea>& getAreas();
+
+/// The object drawn at node pt is lit in the work areas of this frame (isLitIn)
+bool isLit(const frame::FrameContext& context, MapPoint pt, const noBase& object);
 
 /// The level of the pulse of a highlighted workshop as it is drawn now: its productivity and the time of the views
 /// (overlay::getSeconds), 0 without the pulse (setting 0)

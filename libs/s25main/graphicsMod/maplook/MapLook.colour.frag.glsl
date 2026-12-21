@@ -78,7 +78,7 @@ void main()
         vec4 ink;
         vec3 add;
         vec3 mark;
-        fvOverlay(planOrigin + gl_FragCoord.xy * planScale, ink, add, mark);
+        fvOverlay(planOrigin + gl_FragCoord.xy * planScale, planWater(rgb), ink, add, mark);
         result = result * (1.0 - ink.a * ground) + (ink.rgb + add) * ground + mark;
     }
     gl_FragColor = vec4(clamp(result, 0.0, 1.0), 1.0);

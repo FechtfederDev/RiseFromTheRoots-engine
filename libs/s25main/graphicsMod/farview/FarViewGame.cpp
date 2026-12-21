@@ -251,17 +251,22 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
     return blueprint::isHighlighted(viewerId, building.getPlayer(), blueprint::getGroup(), building.getBuildingType());
 }
 
-HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object)
+HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object, const MapPoint pt)
 {
     // (called for every object drawn: the cheap tests first)
     if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
-    isHighlighted_ = isHighlightedBuilding(context.world.viewer->getPlayerId(), object);
-    if(!isHighlighted_)
+    if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object))
+    {
+        isHighlighted_ = true;
+        // (the workshops view highlights workshops only, each pulsing by its productivity)
+        mapLook::setHighlight(
+          true, showsEconomyPlan() ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
         return;
-    // (the workshops view highlights workshops only, each pulsing by its productivity)
-    mapLook::setHighlight(true,
-                          showsEconomyPlan() ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
+    }
+    isHighlighted_ = showsEconomyPlan() && workshops::isLit(context, pt, object);
+    if(isHighlighted_)
+        mapLook::setHighlight(true);
 }
 
 HighlightScope::~HighlightScope()

@@ -146,6 +146,13 @@ bool isShown()
     return isEnabled() && sitesShown() && showsEconomyPlan();
 }
 
+std::optional<BuildingType> getHovered(const GamePlayer& player)
+{
+    if(!isShown())
+        return std::nullopt;
+    return getHit(getLayout(VIDEODRIVER.getRenderSize(), getTypes(player)), VIDEODRIVER.getMousePos()).type;
+}
+
 void draw(const GamePlayer& player)
 {
     if(!isShown())

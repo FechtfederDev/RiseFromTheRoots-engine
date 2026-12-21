@@ -7,6 +7,7 @@
 #include "DrawPoint.h"
 #include "Point.h"
 #include "graphicsMod/SpriteHook.h"
+#include "gameTypes/MapCoordinates.h"
 #include <cstdint>
 #include <optional>
 
@@ -26,15 +27,18 @@ namespace graphicsMod::farView {
 /// view shows a view that draws for it, the spots of that view go into the overlay of the far view (FarViewOverlay).
 /// Reads the game state only, of the buildings of the viewer and nothing of other players (so nothing the fog of war
 /// hides).
-/// While it lives, what is drawn of an object is highlighted for the colour pass of the map look if the blueprint view
-/// shows it so: an own building of the goods chosen in the view
+/// While it lives, what is drawn of an object at node pt (MapPoint::Invalid() for a figure that knows its own) is
+/// highlighted for the colour pass of the map look if the plan look shows it so: a building of the viewer the view
+/// highlights (isHighlightedBuilding), in the workshops view also a resource lit in a work area (workshops::isLit)
 class HighlightScope
 {
 public:
-    HighlightScope(const frame::FrameContext& context, const noBase& object);
+    HighlightScope(const frame::FrameContext& context, const noBase& object, MapPoint pt);
     ~HighlightScope();
     HighlightScope(const HighlightScope&) = delete;
     HighlightScope& operator=(const HighlightScope&) = delete;
+    /// The object is highlighted: it is drawn even where the plan look leaves out the nature (hidesObject)
+    bool isHighlighted() const { return isHighlighted_; }
 
 private:
     bool isHighlighted_ = false;

@@ -87,9 +87,9 @@ vec4 fvOver(vec4 below, vec3 colour, float alpha)
     return vec4(colour * alpha + below.rgb * (1.0 - alpha), alpha + below.a * (1.0 - alpha));
 }
 
-// The overlay at the pixel w of the map: ink (premultiplied colour, opacity) laid over the ground, add the light added
-// onto it, mark the light of the marks added onto everything
-void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
+// The overlay at the pixel w of the map with the share of water there: ink (premultiplied colour, opacity) laid over the
+// ground, add the light added onto it, mark the light of the marks added onto everything
+void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
 {
     ink = vec4(0.0);
     add = vec3(0.0);
@@ -102,7 +102,7 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
     vec2 nearGrad = vec2(0.0);
     // Bands: the signed distance of the union of all to their edge in pixels of the map (positive inside), the colour and
     // opacity of the one reaching farthest
-    float bandSd = -1e9, bandFill = 0.0;
+    float bandSd = -1e9, bandFill = 0.0, bandOnWater = 0.0;
     vec3 bandColour = vec3(0.0);
     for(int i = 0; i < FV_MAX; i++)
     {
@@ -127,7 +127,7 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
         }
         if(abs(d.x) > 80.0 * a.z || abs(d.y) > 40.0 * a.z)
             continue;
-        if(kind == 4)
+        if(kind == 4 || kind == 5)
         {
             float px;
             float sd = (a.z - fvNodes(d, px)) * px;
@@ -136,6 +136,7 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
                 bandSd = sd;
                 bandFill = a.w;
                 bandColour = b.rgb;
+                bandOnWater = kind == 5 ? 1.0 : 0.0;
             }
             continue;
         }
@@ -162,7 +163,7 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
     {
         float inside = smoothstep(-screenPx, screenPx, bandSd);
         float rimA = inside * (1.0 - smoothstep(FV_BAND_EDGE_PX * screenPx, (FV_BAND_EDGE_PX + 1.0) * screenPx, bandSd));
-        ink = fvOver(ink, bandColour, bandFill * inside);
+        ink = fvOver(ink, bandColour, bandFill * inside * mix(1.0, water, bandOnWater));
         ink = fvOver(ink, bandColour, FV_BAND_EDGE_ALPHA * rimA);
     }
     // (the derivatives are taken for every pixel, outside of the branches)

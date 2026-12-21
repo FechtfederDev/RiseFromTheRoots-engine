@@ -127,6 +127,8 @@ private:
     gbuffer::FigureScope gbuffer_;
     farView::CarrierScope carrier_;
     farView::SoldierScope soldier_;
+    /// An animal lit in a work area of the workshops view
+    farView::HighlightScope highlight_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     /// The sails of the mill of a working miller turn smoothly
     std::optional<millSails::SailsScope> sails_;

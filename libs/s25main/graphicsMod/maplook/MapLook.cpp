@@ -1056,7 +1056,9 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
 {
     State& s = state();
     const captureMask::Layer layer = captureMask::getLayer();
-    const bool onlyCover = !keepsColour(layer);
+    // (a highlighted object keeps its colour whatever it is: a tree or a field lit in a work area of the workshops
+    // view)
+    const bool onlyCover = !keepsColour(layer) && !s.isHighlighting;
     if(!s.isCollectingSprites || numVertices <= 0 || (onlyCover && !(s.coverObjects && coversGround(layer)))
        || frame::current().isMaskPass())
         return;
