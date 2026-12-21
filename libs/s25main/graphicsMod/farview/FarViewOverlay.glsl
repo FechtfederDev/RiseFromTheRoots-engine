@@ -22,6 +22,11 @@ uniform vec4 fvB[FV_MAX];
 uniform vec4 fvP;
 uniform float fvTime;
 
+// Pixels of the map per node of the radius of a reach (lines, aura, band) beyond which a spot is skipped, across and
+// down (the field of an aura is below 3 % there; FarViewOverlay::getExtent gives the code the same)
+const float FV_EXTENT_X = 80.0;
+const float FV_EXTENT_Y = 40.0;
+
 // Value of the aura field at its rim, and the ln of it (the field falls as T ^ (r ^ 4) with r the distance in reaches)
 const float FV_RIM = 0.4;
 const float FV_LN_RIM = 0.9163;
@@ -374,7 +379,7 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
             }
             continue;
         }
-        if(abs(d.x) > 80.0 * a.z || abs(d.y) > 40.0 * a.z)
+        if(abs(d.x) > FV_EXTENT_X * a.z || abs(d.y) > FV_EXTENT_Y * a.z)
             continue;
         if(kind == 4 || kind == 5 || kind == 7)
         {

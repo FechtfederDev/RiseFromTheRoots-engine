@@ -11,6 +11,7 @@
 #include "gameTypes/MapTypes.h"
 #include "gameData/MapConsts.h"
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -96,11 +97,77 @@ BOOST_AUTO_TEST_CASE(SizeIsTheReachOfTheTypeNeverTheSoldiers)
 BOOST_AUTO_TEST_CASE(OverlayHoldsAtMostItsSpots)
 {
     overlay::begin();
-    for(unsigned i = 0; i < overlay::MAX_SPOTS + 5; i++)
+    for(unsigned i = 0; i < overlay::MAX_FRAME_SPOTS + 5; i++)
         overlay::add(farView::Spot{0.f, 0.f, 1.f, 1.f, 0u});
-    BOOST_TEST(overlay::getSpots().size() == overlay::MAX_SPOTS);
+    BOOST_TEST(overlay::getSpots().size() == overlay::MAX_FRAME_SPOTS);
     overlay::begin();
     BOOST_TEST(overlay::getSpots().empty());
+}
+
+BOOST_AUTO_TEST_CASE(AFewSpotsLieInOneTileOfTheWholeScreen)
+{
+    const std::vector<farView::Spot> spots = {farView::Spot{100.f, 100.f, 50.f, 1.f, 0u},
+                                              farView::Spot{900.f, 500.f, 50.f, 1.f, 0u}};
+    const overlay::Screen screen{{0.f, 0.f}, {1.f, 1.f}, 1280, 800, DrawPoint(0, 0)};
+    const std::vector<overlay::Tile> tiles = overlay::getTiles(spots, screen);
+    BOOST_TEST_REQUIRE(tiles.size() == 1u);
+    BOOST_TEST(tiles[0].x0 == 0u);
+    BOOST_TEST(tiles[0].y0 == 0u);
+    BOOST_TEST(tiles[0].x1 == 1280u);
+    BOOST_TEST(tiles[0].y1 == 800u);
+    BOOST_TEST_REQUIRE(tiles[0].spots.size() == 2u);
+    BOOST_TEST(tiles[0].spots[0] == &spots[0]);
+    BOOST_TEST(tiles[0].spots[1] == &spots[1]);
+}
+
+BOOST_AUTO_TEST_CASE(MoreSpotsThanTheShaderHoldsAreAllDrawnInTiles)
+{
+    // Spots of buildings all over a screen at a far zoom (two pixels of the map per pixel, the map upside down as the
+    // matrices of the world view give it), moved by an offset: far more than the shader holds at once
+    std::vector<farView::Spot> spots;
+    for(unsigned i = 0; i < 3u * overlay::MAX_SPOTS; i++)
+        spots.push_back(farView::Spot{static_cast<float>((i * 211u) % 3840u), static_cast<float>((i * 137u) % 2160u),
+                                      112.f, 1.f, 0u});
+    spots.push_back(farView::Spot{1900.f, 1000.f, 4.f, 0.5f, 0u, farView::SpotKind::Band});
+    const overlay::Screen screen{{-40.f, 2160.f - 20.f}, {2.f, -2.f}, 1920, 1080, DrawPoint(-40, -20)};
+    const std::vector<overlay::Tile> tiles = overlay::getTiles(spots, screen);
+    BOOST_TEST(tiles.size() > 1u);
+    std::vector<bool> drawn(spots.size(), false);
+    unsigned area = 0;
+    for(const overlay::Tile& tile : tiles)
+    {
+        BOOST_TEST(tile.spots.size() <= overlay::MAX_SPOTS);
+        // Even edges: a block of 2 x 2 pixels never lies in two tiles
+        BOOST_TEST(tile.x0 % 2u == 0u);
+        BOOST_TEST(tile.y0 % 2u == 0u);
+        area += (tile.x1 - tile.x0) * (tile.y1 - tile.y0);
+        for(const farView::Spot* spot : tile.spots)
+            drawn[static_cast<size_t>(spot - spots.data())] = true;
+        // Every spot reaching into the middle of the tile is there, in the order of the spots
+        const float x = -40.f + 2.f * static_cast<float>(tile.x0 + tile.x1) / 2.f;
+        const float y = 2140.f - 2.f * static_cast<float>(tile.y0 + tile.y1) / 2.f;
+        const farView::Spot* last = nullptr;
+        for(const farView::Spot& spot : spots)
+        {
+            const auto extent = overlay::getExtent(spot);
+            if(std::abs(spot.x - 40.f - x) < extent[0] && std::abs(spot.y - 20.f - y) < extent[1])
+            {
+                const auto it = std::find(tile.spots.begin(), tile.spots.end(), &spot);
+                BOOST_TEST_REQUIRE((it != tile.spots.end()));
+                BOOST_TEST((last == nullptr || *it > last));
+                last = *it;
+            }
+        }
+    }
+    // The tiles cover the screen once
+    BOOST_TEST(area == 1920u * 1080u);
+    // None of the spots on the screen is dropped
+    for(size_t i = 0; i < spots.size(); i++)
+    {
+        const float sx = (spots[i].x - 40.f + 40.f) / 2.f, sy = (2140.f - (spots[i].y - 20.f)) / 2.f;
+        if(sx >= 0.f && sx < 1920.f && sy >= 0.f && sy < 1080.f)
+            BOOST_TEST(drawn[i]);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(NodeDistanceCountsTheStepsOfTheGame)

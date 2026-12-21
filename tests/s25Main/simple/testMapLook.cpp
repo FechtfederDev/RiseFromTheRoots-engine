@@ -8,6 +8,7 @@
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -551,6 +552,16 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
     for(const char* place : {"planOrigin", "planScale"})
         BOOST_TEST(fs.uniforms.at(place).type == "vec2", place);
     BOOST_TEST(fs.functions.count("sepiaPlan") == 1u);
+    // A tile of the screen uploads at most the spots the overlay holds, the shader skips a reach as far as the code
+    // knows it (the tiles take the spots by that)
+    for(const char* spots : {"fvA", "fvB"})
+        BOOST_TEST(fs.uniforms.at(spots).count == farView::overlay::MAX_SPOTS, spots);
+    const auto extent = farView::overlay::getExtent(farView::Spot{0.f, 0.f, 1.f, 1.f, 0u, farView::SpotKind::Aura});
+    BOOST_TEST(fs.constants.at("FV_EXTENT_X") == extent[0]);
+    BOOST_TEST(fs.constants.at("FV_EXTENT_Y") == extent[1]);
+    // The sparks of the circle of the map table rise within its extent
+    const farView::Spot rune{0.f, 0.f, 100.f, 1.f, 0u, farView::SpotKind::RuneCircle};
+    BOOST_TEST(farView::overlay::getExtent(rune)[1] - (rune.radius * 0.6f) >= fs.constants.at("FV_RUNE_RISE"));
 }
 
 BOOST_AUTO_TEST_CASE(SepiaPlanOnlyWithItsStyle)

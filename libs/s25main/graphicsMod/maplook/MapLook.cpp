@@ -787,16 +787,26 @@ namespace {
         glUniform1f(g.planStrong, plan.isStrong ? 1.f : 0.f);
         glUniform2fv(g.planOrigin, 1, plan.origin.data());
         glUniform2fv(g.planScale, 1, plan.scale.data());
-        farView::overlay::upload(g.program.get(), s.mapOffset);
         farView::mapTable::upload(g.program.get());
         if(plan.style == Style::Blueprint)
             farView::blueprint::upload(g.program.get());
-        glBegin(GL_QUADS);
-        glVertex2f(-1.f, -1.f);
-        glVertex2f(1.f, -1.f);
-        glVertex2f(1.f, 1.f);
-        glVertex2f(-1.f, 1.f);
-        glEnd();
+        // The screen in tiles, each with the spots of the overlay reaching into it (the shader holds only so many)
+        const farView::overlay::Screen screen{plan.origin, plan.scale, width, height, s.mapOffset};
+        for(const farView::overlay::Tile& tile : farView::overlay::getTiles(farView::overlay::getSpots(), screen))
+        {
+            farView::overlay::upload(g.program.get(), screen, tile);
+            const auto toNdc = [](unsigned pixel, unsigned size) {
+                return (2.f * static_cast<float>(pixel) / static_cast<float>(size)) - 1.f;
+            };
+            const float left = toNdc(tile.x0, width), right = toNdc(tile.x1, width);
+            const float bottom = toNdc(tile.y0, height), top = toNdc(tile.y1, height);
+            glBegin(GL_QUADS);
+            glVertex2f(left, bottom);
+            glVertex2f(right, bottom);
+            glVertex2f(right, top);
+            glVertex2f(left, top);
+            glEnd();
+        }
         glUseProgram(0);
         farView::mapTable::unbind();
         glActiveTexture(GL_TEXTURE2);
