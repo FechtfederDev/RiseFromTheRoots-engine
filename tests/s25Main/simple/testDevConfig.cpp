@@ -52,6 +52,7 @@ BOOST_FIXTURE_TEST_CASE(WithoutVariablesEverythingHasItsDefault, Environment)
     BOOST_TEST(config.streamArrays);
     BOOST_TEST((config.nodeCache == devConfig::Mode::On));
     BOOST_TEST((config.clumpCache == devConfig::Mode::On));
+    BOOST_TEST((config.roadCache == devConfig::Mode::On));
     BOOST_TEST(config.mudNoise);
 }
 
@@ -134,24 +135,28 @@ BOOST_FIXTURE_TEST_CASE(DiagnosisSwitchesTakeOffAndCheck, Environment)
     set("STREAM_ARRAYS", "0");
     set("NODE_CACHE", "check");
     set("CLUMP_CACHE", "0");
+    set("ROAD_CACHE", "check");
     set("MUD_NOISE", "0");
     devConfig::Config config = read();
     BOOST_TEST((config.glState == devConfig::Mode::Off));
     BOOST_TEST(!config.streamArrays);
     BOOST_TEST((config.nodeCache == devConfig::Mode::Check));
     BOOST_TEST((config.clumpCache == devConfig::Mode::Off));
+    BOOST_TEST((config.roadCache == devConfig::Mode::Check));
     BOOST_TEST(!config.mudNoise);
 
     set("GLSTATE", "check");
     set("STREAM_ARRAYS", "1");
     set("NODE_CACHE", "0");
     set("CLUMP_CACHE", "check");
+    set("ROAD_CACHE", "0");
     set("MUD_NOISE", "");
     config = read();
     BOOST_TEST((config.glState == devConfig::Mode::Check));
     BOOST_TEST(config.streamArrays);
     BOOST_TEST((config.nodeCache == devConfig::Mode::Off));
     BOOST_TEST((config.clumpCache == devConfig::Mode::Check));
+    BOOST_TEST((config.roadCache == devConfig::Mode::Off));
     BOOST_TEST(config.mudNoise);
 }
 

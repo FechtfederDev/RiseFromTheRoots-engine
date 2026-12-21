@@ -55,6 +55,8 @@
 ///   CLUMP_CACHE=0|check    0: the tall grass fits its clumps at the objects (terrain/ClumpScales) and bends them in
 ///                          the wind clump by clump in every frame; check: also fits the kept ones again and reports
 ///                          each difference on stderr
+///   ROAD_CACHE=0|check     0: the soft roads build their quads and send them to the driver in every frame
+///                          (graphicsMod/SoftRoads); check: also builds them again and reports a difference on stderr
 ///   MUD_NOISE=0            The streaks of the mud hash their noise for every tap instead of the baked texture
 /// and without the prefix:
 ///   RTTR_GLSL_DIR=<folder> Source folder of the .glsl files that glsl_reload reads (default: the one of the build)
@@ -109,6 +111,7 @@ struct Config
     bool streamArrays = true;
     Mode nodeCache = Mode::On;
     Mode clumpCache = Mode::On;
+    Mode roadCache = Mode::On;
     bool mudNoise = true;
 };
 
