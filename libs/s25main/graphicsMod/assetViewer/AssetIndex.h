@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -101,16 +102,20 @@ std::optional<PackageImages> readPackageImages(const boost::filesystem::path& pa
 
 enum class Status
 {
-    /// Scaled up from the original by the package
+    /// The set has it, the game shows it
     Converted,
-    /// Made for the game, shown with every package
+    /// The set has it, but the game shows the crafted graphic
+    ConvertedCrafted,
+    /// The set does not have it, the game shows the crafted graphic
     Crafted,
-    /// Some images of the group are there, others not
+    /// The images of the group do not share their status
     Partly,
+    /// The game shows the original
     Missing
 };
 
-/// The graphics the game shows with a package: a crafted graphic before the one of the package
+/// The graphics the game shows with a package: those of the crafted package come first. A building (with its shadow,
+/// construction site and door) with a crafted graphic takes none of its graphics from the package, as in the game.
 class PackageView
 {
 public:
@@ -120,19 +125,26 @@ public:
 
     struct Shown
     {
-        /// Converted, Crafted or Missing
+        /// Not Partly
         Status status;
-        /// nullptr if missing
+        /// The graphic the game shows, nullptr if missing
         const PackageImage* image;
+        /// The graphic of the package if the game shows a crafted one instead, else nullptr
+        const PackageImage* packageImage;
     };
     Shown getImage(const ImageId& id) const;
     /// Status of all images of the group: the one they share, else Partly (Missing if it has none)
     Status getStatus(const Group& group) const;
 
 private:
+    /// Unit of the image (hdAssets::getFirstOfUnit) as the archive of the game and the first index
+    static ImageId getUnit(const ImageId& id);
+
     const PackageImages& package_;
     bool isCrafted_;
     const PackageImages* crafted_;
+    /// Units with a crafted graphic
+    std::set<ImageId> craftedUnits_;
 };
 
 /// The groups of the category in the order of the catalog, only those of the people if one is given

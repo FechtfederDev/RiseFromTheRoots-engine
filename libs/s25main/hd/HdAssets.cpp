@@ -1152,12 +1152,7 @@ namespace {
     /// Graphics that come from the same package when several are loaded: a building with its shadow, construction site
     /// and door, else a single graphic with all its variants and landscapes
     using Unit = std::pair<std::string, unsigned>;
-    Unit getUnit(const std::string& archive, const unsigned index)
-    {
-        if(index >= BUILDING_GRAPHICS_START && index < BUILDING_GRAPHICS_END && isNationArchive(archive))
-            return {archive, index - ((index - BUILDING_GRAPHICS_START) % GRAPHICS_PER_BUILDING)};
-        return {archive, index};
-    }
+    Unit getUnit(const std::string& archive, const unsigned index) { return {archive, getFirstOfUnit(archive, index)}; }
 
     struct PackageHead
     {
@@ -1357,6 +1352,13 @@ bool load(const std::vector<std::string>& dirs)
               % lightRange % head.lightRange;
     }
     return true;
+}
+
+unsigned getFirstOfUnit(const std::string& archive, const unsigned index)
+{
+    if(index >= BUILDING_GRAPHICS_START && index < BUILDING_GRAPHICS_END && isNationArchive(archive))
+        return index - ((index - BUILDING_GRAPHICS_START) % GRAPHICS_PER_BUILDING);
+    return index;
 }
 
 void unload()

@@ -1130,7 +1130,15 @@ msgid "converted"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "crafted"
+msgid "converted - RttF"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "missing - RttF"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "The set has its own version, the game shows that of RttF: < and > show both."
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp

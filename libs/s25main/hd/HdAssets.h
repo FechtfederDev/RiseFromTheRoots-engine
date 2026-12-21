@@ -202,6 +202,9 @@ bool load(const std::string& dir);
 /// of the archive of a nation with its shadow, construction site and door, else a single graphic with all its variants
 /// and landscapes. The light maps take the range of the first package with light maps. Returns false on errors.
 bool load(const std::vector<std::string>& dirs);
+/// First index of the unit of the graphic (see load) in the archive, named like its resource (lower case, without
+/// the extension)
+unsigned getFirstOfUnit(const std::string& archive, unsigned index);
 /// Drop the packages and all HD textures
 void unload();
 /// True if a package is loaded

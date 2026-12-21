@@ -44,11 +44,12 @@ constexpr const char* CATALOG = R"({"version": 1,
     "kategorien": [{"id": "gebaeude", "titel": "Buildings"}, {"id": "ware", "titel": "Wares"}],
     "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
     "gruppen": [
-      {"id": "gebaeude/Romans/sommer/Mill", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250], [0, 251]]},
+      {"id": "gebaeude/Romans/sommer/Mill", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250], [0, 255]]},
       {"id": "gebaeude/Africans/sommer/Well", "kategorie": "gebaeude", "volk": "Africans", "bilder": [[0, 300]]},
       {"id": "ware/gruen/Beer", "kategorie": "ware", "volk": "", "bilder": [[0, 7]]}]})";
 
 /// A texture pack with the first image of the mill and the well, the crafted package with the second image of the mill
+/// (of another building in the archive: a building with a crafted image takes none of the package)
 struct ViewerFixture : uiHelper::Fixture
 {
     rttr::test::TmpFolder dir;
@@ -59,7 +60,7 @@ struct ViewerFixture : uiHelper::Fixture
     {
         boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << CATALOG;
         addPackage("pack", R"("id": "oshd", "titel": "Open Source HD")", {250, 300});
-        addPackage("crafted", R"("id": "eigenbau", "titel": "Crafted", "ebene": "eigenbau")", {251});
+        addPackage("crafted", R"("id": "eigenbau", "titel": "Crafted", "ebene": "eigenbau")", {255});
         isLoaded = hdAssets::loadPackages(dir.get().string(), "oshd");
         logAcc.clearLog();
     }
@@ -74,6 +75,9 @@ struct ViewerFixture : uiHelper::Fixture
         writeImages(packageDir, indices);
     }
 
+    /// Give the crafted package these images, their model named "Crafted <index>"
+    void setCraftedImages(const std::vector<unsigned>& indices) { writeImages(dir / "crafted", indices, "Crafted"); }
+
     /// A set only for viewing: its list of graphics without a description of a package
     void addViewingSet(const std::string& folder, const std::vector<unsigned>& indices)
     {
@@ -81,14 +85,15 @@ struct ViewerFixture : uiHelper::Fixture
         writeImages(dir / folder, indices);
     }
 
-    void writeImages(const bfs::path& packageDir, const std::vector<unsigned>& indices)
+    void writeImages(const bfs::path& packageDir, const std::vector<unsigned>& indices,
+                     const std::string& model = "Model")
     {
         std::string entries;
         for(const unsigned index : indices)
         {
             entries += (entries.empty() ? "" : ", ") + std::string(R"({"datei": "<RTTR_GAME>/DATA/MBOB/AFR_Z.LST", )")
-                       + R"("index": )" + std::to_string(index) + R"(, "bild": "missing.png", "modell": "Model )"
-                       + std::to_string(index) + R"(", "seed": 7})";
+                       + R"("index": )" + std::to_string(index) + R"(, "bild": "missing.png", "modell": ")" + model
+                       + " " + std::to_string(index) + R"(", "seed": 7})";
         }
         boost::nowide::ofstream((packageDir / av::PACKAGE_FILE).string())
           << R"({"version": 1, "id": "x", "eintraege": [)" << entries << "]}";
@@ -129,6 +134,33 @@ bool hasText(const std::vector<std::string>& texts, const std::string& text)
     return std::find(texts.begin(), texts.end(), text) != texts.end();
 }
 
+/// The text control with this text, nullptr if there is none
+const ctrlText* findText(Window& desktop, const std::string& text)
+{
+    for(const ctrlText* ctrl : desktop.getCtrls<ctrlText>())
+    {
+        if(ctrl->getText() == text)
+            return ctrl;
+    }
+    return nullptr;
+}
+
+/// The information of the asset viewer below the pictures
+const ctrlMultiline& getInfo(Window& desktop)
+{
+    const auto multilines = desktop.getCtrls<ctrlMultiline>();
+    BOOST_TEST_REQUIRE(multilines.size() == 1u);
+    return *multilines.back();
+}
+
+/// Click the button with this text on the desktop
+void click(Window& desktop, const std::string& text)
+{
+    const ctrlTextButton* button = findButton(desktop, text);
+    BOOST_TEST_REQUIRE(button);
+    desktop.msgButtonClick(button->getID());
+}
+
 /// Show the desktop as the current one and return it
 template<class T>
 T& showDesktop(std::unique_ptr<T> desktop)
@@ -166,6 +198,14 @@ std::pair<ctrlComboBox*, unsigned> findPackage(Window& desktop, const std::strin
     }
     BOOST_FAIL("no choice of the package " + title);
     throw;
+}
+
+/// Choose the item with this text in its combo box as the user does
+void chooseItem(Window& desktop, const std::string& text)
+{
+    const auto [comboBox, item] = findPackage(desktop, text);
+    comboBox->setSelection(item);
+    desktop.msgComboSelectItem(comboBox->getID(), item);
 }
 } // namespace
 
@@ -271,9 +311,7 @@ BOOST_AUTO_TEST_CASE(ListMarksWhatTheChosenPackageHas)
     BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"partly", "converted"}));
 
     // The first image of the selected mill with what is known of it
-    const auto infos = desktop.getCtrls<ctrlMultiline>();
-    BOOST_TEST_REQUIRE(infos.size() == 1u);
-    const ctrlMultiline& info = *infos.front();
+    const ctrlMultiline& info = getInfo(desktop);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 4u);
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill, AFR_Z.LST 250");
     BOOST_TEST(info.getLine(1) == "Status: converted");
@@ -313,7 +351,7 @@ BOOST_AUTO_TEST_CASE(EachSetShowsOnlyItsOwnGraphics)
     BOOST_TEST(hasText(getTexts<ctrlText>(desktop), details + " | only for viewing"));
     ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
     BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"missing", "converted"}));
-    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    const ctrlMultiline& info = getInfo(desktop);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
     BOOST_TEST(info.getLine(1) == "Status: missing");
     BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
@@ -332,7 +370,7 @@ BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
         "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
         "gruppen": [
           {"id": "gebaeude/Romans/sommer/Mill/fertig", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250]]},
-          {"id": "gebaeude/Romans/sommer/Mill/rohbau", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 251]]},
+          {"id": "gebaeude/Romans/sommer/Mill/rohbau", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 255]]},
           {"id": "gebaeude/Romans/sommer/Mill/tuer", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 252]]},
           {"id": "gebaeude/Africans/sommer/Well/fertig", "kategorie": "gebaeude", "volk": "Africans",
            "bilder": [[0, 300]]},
@@ -342,7 +380,7 @@ BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
     BOOST_TEST_REQUIRE(isLoaded);
     dskAssetViewer desktop;
     ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
-    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    const ctrlMultiline& info = getInfo(desktop);
     const auto clickRow = [&desktop, &table](const unsigned row) {
         table.setSelection(row);
         static_cast<Window&>(desktop).msgTableLeftButton(table.getID(), table.getSelection());
@@ -361,11 +399,11 @@ BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
     clickRow(0);
     BOOST_TEST((getColumn(table, 0) == Texts{"-", "", "", "+", ""}));
     BOOST_TEST((getColumn(table, 1) == Texts{mill, "   Under construction", "   Door", well, flag}));
-    BOOST_TEST((getColumn(table, 2) == Texts{"converted", "crafted", "missing", "converted", "missing"}));
+    BOOST_TEST((getColumn(table, 2) == Texts{"converted", "missing - RttF", "missing", "converted", "missing"}));
     clickRow(1);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
-    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/rohbau, AFR_Z.LST 251");
-    BOOST_TEST(info.getLine(1) == "Status: crafted");
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/rohbau, AFR_Z.LST 255");
+    BOOST_TEST(info.getLine(1) == "Status: missing - RttF");
     BOOST_TEST(table.getNumRows() == 5u);
 
     // Choosing the building leaves it open, a click on it again closes it
@@ -437,7 +475,7 @@ BOOST_AUTO_TEST_CASE(BuildingShowsItsWinterAndTheStatesWhoseWinterLooksDifferent
         == (Texts{"Romans - Tannery", "   Winter", "   Under construction", "   Door", "   Door (winter)", donkeys}),
       boost::test_tools::per_element());
     // The summer is the entry itself, the winter its first part
-    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    const ctrlMultiline& info = getInfo(desktop);
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Tannery/fertig, AFR_Z.LST 250");
     table.setSelection(1u);
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/winter/Tannery/fertig, AFR_Z.LST 260");
@@ -507,7 +545,7 @@ BOOST_AUTO_TEST_CASE(LeftAndRightCloseAndOpenABuildingLikeAFolder)
     dskAssetViewer desktop;
     Window& window = desktop;
     ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
-    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    const ctrlMultiline& info = getInfo(desktop);
     using Texts = std::vector<std::string>;
     const std::string mill = "Romans - Mill";
     const std::string flag = "gruen/Truppenfahne";
@@ -546,13 +584,95 @@ BOOST_AUTO_TEST_CASE(LeftAndRightCloseAndOpenABuildingLikeAFolder)
     logAcc.clearLog();
 }
 
+BOOST_AUTO_TEST_CASE(ConvertedShowsTheVersionOfTheSet)
+{
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    const ctrlMultiline& info = getInfo(desktop);
+    table.setSelection(1u);
+    BOOST_TEST(table.getItemText(1u, 2) == "converted");
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 3u);
+    BOOST_TEST(info.getLine(1) == "Status: converted");
+    BOOST_TEST(info.getLine(2) == "Model: Model 300");
+    const ctrlText* title = findText(desktop, "Open Source HD");
+    BOOST_TEST_REQUIRE(title);
+    BOOST_TEST(title->getTextColor() == COLOR_YELLOW);
+    BOOST_TEST(!findText(desktop, "RttF"));
+    BOOST_TEST(!hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(ConvertedButCraftedShowsTheCraftedVersionAndTheOtherWithTheButtons)
+{
+    setCraftedImages({255, 300});
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    const ctrlMultiline& info = getInfo(desktop);
+    table.setSelection(1u);
+    BOOST_TEST(table.getItemText(1u, 2) == "converted - RttF");
+    // The version the game shows, in the color of the crafted graphics
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 4u);
+    BOOST_TEST(info.getLine(1) == "Status: converted - RttF");
+    BOOST_TEST(info.getLine(3) == "Model: Crafted 300");
+    const ctrlText* title = findText(desktop, "RttF");
+    BOOST_TEST_REQUIRE(title);
+    BOOST_TEST(title->getTextColor() != COLOR_YELLOW);
+    // The next one is that of the set, then the crafted one again (the only image), back the same
+    click(desktop, ">");
+    BOOST_TEST(info.getLine(3) == "Model: Model 300");
+    BOOST_TEST(!findText(desktop, "RttF"));
+    BOOST_TEST(findText(desktop, "Open Source HD"));
+    click(desktop, ">");
+    BOOST_TEST(info.getLine(3) == "Model: Crafted 300");
+    click(desktop, "<");
+    BOOST_TEST(info.getLine(3) == "Model: Model 300");
+    BOOST_TEST(info.getLine(1) == "Status: converted - RttF");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(MissingButCraftedShowsTheCraftedVersionNotCrossedOut)
+{
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    const ctrlMultiline& info = getInfo(desktop);
+    // The second image of the mill
+    click(desktop, ">");
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 3u);
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill, AFR_Z.LST 255");
+    BOOST_TEST(info.getLine(1) == "Status: missing - RttF");
+    BOOST_TEST(info.getLine(2) == "Model: Model 255");
+    const ctrlText* title = findText(desktop, "RttF");
+    BOOST_TEST_REQUIRE(title);
+    BOOST_TEST(title->getTextColor() != COLOR_YELLOW);
+    BOOST_TEST(!hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(MissingCrossesOutTheVersion)
+{
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    chooseItem(desktop, "Wares");
+    const ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"missing"}));
+    const ctrlMultiline& info = getInfo(desktop);
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
+    BOOST_TEST(info.getLine(1) == "Status: missing");
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
+    BOOST_TEST(findText(desktop, "Open Source HD"));
+    BOOST_TEST(!findText(desktop, "RttF"));
+    logAcc.clearLog();
+}
+
 BOOST_AUTO_TEST_CASE(WithoutCatalogTheListIsEmpty)
 {
     bfs::remove(dir / av::CATALOG_FILE);
     BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "oshd"));
     dskAssetViewer desktop;
     BOOST_TEST(desktop.getCtrls<ctrlTable>().front()->getNumRows() == 0u);
-    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    const ctrlMultiline& info = getInfo(desktop);
     BOOST_TEST_REQUIRE(info.getNumLines() >= 1u);
     BOOST_TEST(info.getLine(0) == "No list of the graphics: install the HD packages again.");
     logAcc.clearLog();

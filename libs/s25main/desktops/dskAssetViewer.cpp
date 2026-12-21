@@ -117,15 +117,25 @@ const char* getStatusName(av::Status status)
     switch(status)
     {
         case av::Status::Converted: return gettext_noop("converted");
-        case av::Status::Crafted: return gettext_noop("crafted");
+        case av::Status::ConvertedCrafted: return gettext_noop("converted - RttF");
+        case av::Status::Crafted: return gettext_noop("missing - RttF");
         case av::Status::Partly: return gettext_noop("partly");
         case av::Status::Missing: return gettext_noop("missing");
     }
     return "";
 }
 
+/// The game shows a crafted graphic for the image
+bool isCraftedShown(av::Status status)
+{
+    return status == av::Status::ConvertedCrafted || status == av::Status::Crafted;
+}
+
 /// Color of the mark of a version the chosen set does not have
 constexpr unsigned MISSING_COLOR = 0xFFE05040;
+/// Title and color of a crafted version, the graphics of Return to the Future
+constexpr const char* CRAFTED_TITLE = "RttF";
+constexpr unsigned CRAFTED_COLOR = 0xFF60D0A0;
 
 /// What is known of the set in one line, empty if nothing
 std::string describe(const av::SetInfo& set)
@@ -249,8 +259,8 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
     addTable(ID_tblGroups, DrawPoint(LIST_LEFT, TABLE_TOP), Extent(LIST_WIDTH, CONTENT_BOTTOM - TABLE_TOP),
              TextureColor::Grey, NormalFont,
              ctrlTable::Columns{{"", 14, SRT::String},
-                                {_("Graphic"), 176, SRT::String},
-                                {_("Status"), 80, SRT::String},
+                                {_("Graphic"), 164, SRT::String},
+                                {_("Status"), 92, SRT::String},
                                 {"", 0, SRT::Default},
                                 {"", 0, SRT::Default}});
 
@@ -292,8 +302,8 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
         if(!catalog_->categories.empty())
             cbCategory->setSelection(0);
     }
-    fillPeople();
     showSet();
+    fillPeople();
 }
 
 dskAssetViewer::~dskAssetViewer() = default;
@@ -385,13 +395,35 @@ void dskAssetViewer::msgButtonClick(const unsigned ctrl_id)
         case ID_btPrevious:
         case ID_btNext:
             if(group_ && !group_->images.empty())
-            {
-                const auto numImages = static_cast<unsigned>(group_->images.size());
-                imageIdx_ = (imageIdx_ + (ctrl_id == ID_btNext ? 1u : numImages - 1u)) % numImages;
-                showImage();
-            }
+                browse(ctrl_id == ID_btNext);
             break;
     }
+}
+
+void dskAssetViewer::browse(const bool isForward)
+{
+    // Each image, after the crafted version the game shows the version of the set if it has its own
+    const auto numImages = static_cast<unsigned>(group_->images.size());
+    const auto hasPackageImage = [this](const unsigned idx) {
+        return view_ && view_->getImage(group_->images[idx]).packageImage;
+    };
+    if(isForward)
+    {
+        if(!isPackageImageShown_ && hasPackageImage(imageIdx_))
+            isPackageImageShown_ = true;
+        else
+        {
+            imageIdx_ = (imageIdx_ + 1u) % numImages;
+            isPackageImageShown_ = false;
+        }
+    } else if(isPackageImageShown_)
+        isPackageImageShown_ = false;
+    else
+    {
+        imageIdx_ = (imageIdx_ + numImages - 1u) % numImages;
+        isPackageImageShown_ = hasPackageImage(imageIdx_);
+    }
+    showImage();
 }
 
 void dskAssetViewer::msgComboSelectItem(const unsigned ctrl_id, const unsigned selection)
@@ -431,6 +463,7 @@ bool dskAssetViewer::msgKeyDown(const KeyEvent& ke)
     {
         group_ = entry.group;
         imageIdx_ = 0;
+        isPackageImageShown_ = false;
     }
     if(openEntryIdx_ == key.entryIdx)
         openEntry(std::nullopt);
@@ -465,6 +498,7 @@ void dskAssetViewer::msgTableSelectItem(const unsigned ctrl_id, const std::optio
     isSelectedAgain_ = group && group == group_;
     group_ = group;
     imageIdx_ = 0;
+    isPackageImageShown_ = false;
     showImage();
 }
 
@@ -525,9 +559,8 @@ std::vector<std::string> dskAssetViewer::makeRow(const RowKey& key) const
     std::string mark;
     if(!key.partIdx && !entry.parts.empty())
         mark = openEntryIdx_ == key.entryIdx ? OPEN_MARK : CLOSED_MARK;
-    const std::optional<av::PackageView> view = getView();
     return {mark, key.partIdx ? getPartName(entry.parts[*key.partIdx]) : getEntryName(entry),
-            view ? _(getStatusName(view->getStatus(group))) : "", std::to_string(key.entryIdx),
+            view_ ? _(getStatusName(view_->getStatus(group))) : "", std::to_string(key.entryIdx),
             key.partIdx ? std::to_string(*key.partIdx) : ""};
 }
 
@@ -639,21 +672,21 @@ void dskAssetViewer::fillGroups()
     }
 }
 
-std::optional<av::PackageView> dskAssetViewer::getView() const
-{
-    if(!setIdx_ || !sets_[*setIdx_].images)
-        return std::nullopt;
-    const Set& set = sets_[*setIdx_];
-    if(!set.package)
-        return av::PackageView(*set.images, false, nullptr);
-    const av::PackageImages* crafted =
-      craftedIdx_ && sets_[*craftedIdx_].images ? &*sets_[*craftedIdx_].images : nullptr;
-    return av::PackageView(*set.images, set.package->isCrafted, crafted);
-}
-
 void dskAssetViewer::showSet()
 {
     const Set* set = setIdx_ ? &sets_[*setIdx_] : nullptr;
+    view_.reset();
+    if(set && set->images)
+    {
+        if(!set->package)
+            view_.emplace(*set->images, false, nullptr);
+        else
+        {
+            const av::PackageImages* crafted =
+              craftedIdx_ && sets_[*craftedIdx_].images ? &*sets_[*craftedIdx_].images : nullptr;
+            view_.emplace(*set->images, set->package->isCrafted, crafted);
+        }
+    }
     std::string text = set ? describe(set->info) : "";
     if(set && !set->package)
         text =
@@ -679,7 +712,9 @@ void dskAssetViewer::fillPeople()
 void dskAssetViewer::showImage()
 {
     const Set* set = setIdx_ ? &sets_[*setIdx_] : nullptr;
-    getCtrl<ctrlText>(ID_txtVersion)->setText(set ? set->info.title : "");
+    auto* versionTitle = getCtrl<ctrlText>(ID_txtVersion);
+    versionTitle->setText(set ? set->info.title : "");
+    versionTitle->setTextColor(COLOR_YELLOW);
     auto* versionField = getCtrl<ctrlTextDeepening>(ID_dpVersion);
     versionField->setText("");
     auto* info = getCtrl<ctrlMultiline>(ID_mlInfo);
@@ -710,19 +745,31 @@ void dskAssetViewer::showImage()
     info->addString(helpers::format(_("Graphic: %1%, %2% %3%"), group_->id,
                                     boost::filesystem::path(id.first).filename().string(), id.second),
                     COLOR_YELLOW);
-    const std::optional<av::PackageView> view = getView();
-    if(!view)
+    if(!view_)
         return;
-    const av::PackageView::Shown shown = view->getImage(id);
-    info->addString(helpers::format(_("Status: %1%"), _(getStatusName(shown.status))), COLOR_YELLOW);
+    const av::PackageView::Shown shown = view_->getImage(id);
+    isPackageImageShown_ = isPackageImageShown_ && shown.packageImage;
+    const bool isCrafted = isCraftedShown(shown.status) && !isPackageImageShown_;
+    info->addString(helpers::format(_("Status: %1%"), _(getStatusName(shown.status))),
+                    isCrafted ? CRAFTED_COLOR : COLOR_YELLOW);
     if(!shown.image)
     {
         isVersionMissing_ = true;
         versionField->setText(_("not converted"));
         return;
     }
-    hdPicture_ = av::loadHdPicture(*shown.image);
-    const av::PackageImage& image = *shown.image;
+    if(isCrafted)
+    {
+        versionTitle->setText(CRAFTED_TITLE);
+        versionTitle->setTextColor(CRAFTED_COLOR);
+    }
+    if(shown.packageImage)
+    {
+        info->addString(_("The set has its own version, the game shows that of RttF: < and > show both."),
+                        COLOR_YELLOW);
+    }
+    const av::PackageImage& image = isPackageImageShown_ ? *shown.packageImage : *shown.image;
+    hdPicture_ = av::loadHdPicture(image);
     const std::pair<const char*, const std::string*> texts[] = {{gettext_noop("Model: %1%"), &image.model},
                                                                 {gettext_noop("Method: %1%"), &image.method},
                                                                 {gettext_noop("Source: %1%"), &image.source}};

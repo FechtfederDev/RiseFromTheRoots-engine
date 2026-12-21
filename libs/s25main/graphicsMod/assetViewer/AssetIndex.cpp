@@ -4,8 +4,10 @@
 
 #include "graphicsMod/assetViewer/AssetIndex.h"
 #include "RTTR_Assert.h"
+#include "hd/HdAssets.h"
 #include "helpers/containerUtils.h"
 #include "s25util/Log.h"
+#include "s25util/strAlgos.h"
 #include <boost/algorithm/string/classification.hpp>
 #include <boost/algorithm/string/split.hpp>
 #include <boost/filesystem/operations.hpp>
@@ -190,20 +192,36 @@ std::optional<PackageImages> readPackageImages(const bfs::path& packageDir)
 
 PackageView::PackageView(const PackageImages& package, bool isCrafted, const PackageImages* crafted)
     : package_(package), isCrafted_(isCrafted), crafted_(isCrafted ? nullptr : crafted)
-{}
-
-PackageView::Shown PackageView::getImage(const ImageId& id) const
 {
     if(crafted_)
     {
-        const auto it = crafted_->find(id);
-        if(it != crafted_->end())
-            return Shown{Status::Crafted, &it->second};
+        for(const auto& idAndImage : *crafted_)
+            craftedUnits_.insert(getUnit(idAndImage.first));
     }
-    const auto it = package_.find(id);
-    if(it == package_.end())
-        return Shown{Status::Missing, nullptr};
-    return Shown{isCrafted_ ? Status::Crafted : Status::Converted, &it->second};
+}
+
+ImageId PackageView::getUnit(const ImageId& id)
+{
+    const std::string archive = s25util::toLower(bfs::path(id.first).stem().string());
+    return ImageId(id.first, hdAssets::getFirstOfUnit(archive, id.second));
+}
+
+PackageView::Shown PackageView::getImage(const ImageId& id) const
+{
+    const auto itPackage = package_.find(id);
+    const PackageImage* image = itPackage == package_.end() ? nullptr : &itPackage->second;
+    if(isCrafted_)
+        return image ? Shown{Status::ConvertedCrafted, image, nullptr} : Shown{Status::Missing, nullptr, nullptr};
+    if(crafted_)
+    {
+        const auto itCrafted = crafted_->find(id);
+        if(itCrafted != crafted_->end())
+            return Shown{image ? Status::ConvertedCrafted : Status::Crafted, &itCrafted->second, image};
+        // The crafted package gives the other graphics of the building: the game shows the original
+        if(craftedUnits_.contains(getUnit(id)))
+            return Shown{Status::Missing, nullptr, nullptr};
+    }
+    return image ? Shown{Status::Converted, image, nullptr} : Shown{Status::Missing, nullptr, nullptr};
 }
 
 Status PackageView::getStatus(const Group& group) const

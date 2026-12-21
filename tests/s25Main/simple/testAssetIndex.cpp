@@ -179,32 +179,61 @@ BOOST_AUTO_TEST_CASE(CraftedGraphicsComeBeforeThoseOfThePackage)
     const av::PackageImages crafted = makeImages({both, onlyCrafted});
 
     const av::PackageView view(package, false, &crafted);
-    BOOST_TEST((view.getImage(onlyPackage).status == av::Status::Converted));
-    BOOST_TEST(view.getImage(onlyPackage).image == &package.at(onlyPackage));
-    BOOST_TEST((view.getImage(both).status == av::Status::Crafted));
-    BOOST_TEST(view.getImage(both).image == &crafted.at(both));
-    BOOST_TEST((view.getImage(onlyCrafted).status == av::Status::Crafted));
+    const av::PackageView::Shown converted = view.getImage(onlyPackage);
+    BOOST_TEST((converted.status == av::Status::Converted));
+    BOOST_TEST(converted.image == &package.at(onlyPackage));
+    BOOST_TEST(!converted.packageImage);
+    // The game shows the crafted graphic, the one of the package is there too
+    const av::PackageView::Shown convertedCrafted = view.getImage(both);
+    BOOST_TEST((convertedCrafted.status == av::Status::ConvertedCrafted));
+    BOOST_TEST(convertedCrafted.image == &crafted.at(both));
+    BOOST_TEST(convertedCrafted.packageImage == &package.at(both));
+    const av::PackageView::Shown missingCrafted = view.getImage(onlyCrafted);
+    BOOST_TEST((missingCrafted.status == av::Status::Crafted));
+    BOOST_TEST(missingCrafted.image == &crafted.at(onlyCrafted));
+    BOOST_TEST(!missingCrafted.packageImage);
     BOOST_TEST((view.getImage(none).status == av::Status::Missing));
     BOOST_TEST(!view.getImage(none).image);
 
-    // The crafted package on its own
+    // The crafted package on its own has what it has crafted
     const av::PackageView craftedView(crafted, true, &crafted);
-    BOOST_TEST((craftedView.getImage(both).status == av::Status::Crafted));
+    BOOST_TEST((craftedView.getImage(both).status == av::Status::ConvertedCrafted));
+    BOOST_TEST(craftedView.getImage(both).image == &crafted.at(both));
     BOOST_TEST((craftedView.getImage(onlyPackage).status == av::Status::Missing));
+}
+
+BOOST_AUTO_TEST_CASE(BuildingWithACraftedGraphicTakesNoneFromThePackage)
+{
+    // Building, shadow, construction site, its shadow and door of the first building of a people, then the next one
+    constexpr unsigned firstBuilding = 250u, door = 254u, nextBuilding = 255u;
+    const av::ImageId building(ARCHIVE_A, firstBuilding), craftedDoor(ARCHIVE_A, door), next(ARCHIVE_A, nextBuilding),
+      otherArchive(ARCHIVE_B, firstBuilding);
+    const av::PackageImages package = makeImages({building, next, otherArchive});
+    const av::PackageImages crafted = makeImages({craftedDoor, av::ImageId(ARCHIVE_B, door)});
+
+    const av::PackageView view(package, false, &crafted);
+    BOOST_TEST((view.getImage(craftedDoor).status == av::Status::Crafted));
+    BOOST_TEST((view.getImage(building).status == av::Status::Missing));
+    BOOST_TEST(!view.getImage(building).image);
+    BOOST_TEST((view.getImage(next).status == av::Status::Converted));
+    // Only the archives of the peoples have buildings
+    BOOST_TEST((view.getImage(otherArchive).status == av::Status::Converted));
 }
 
 BOOST_AUTO_TEST_CASE(GroupHasTheStatusItsImagesShare)
 {
-    const av::ImageId a(ARCHIVE_A, 1u), b(ARCHIVE_A, 2u), c(ARCHIVE_A, 3u);
-    const av::PackageImages package = makeImages({a, b});
-    const av::PackageImages crafted = makeImages({c});
+    const av::ImageId a(ARCHIVE_A, 1u), b(ARCHIVE_A, 2u), c(ARCHIVE_A, 3u), d(ARCHIVE_A, 4u);
+    const av::PackageImages package = makeImages({a, b, d});
+    const av::PackageImages crafted = makeImages({c, d});
     const av::PackageView view(package, false, &crafted);
     const auto statusOf = [&view](std::vector<av::ImageId> images) {
         return view.getStatus(av::Group{"g", "gebaeude", "", std::move(images)});
     };
     BOOST_TEST((statusOf({a, b}) == av::Status::Converted));
     BOOST_TEST((statusOf({c}) == av::Status::Crafted));
+    BOOST_TEST((statusOf({d}) == av::Status::ConvertedCrafted));
     BOOST_TEST((statusOf({a, c}) == av::Status::Partly));
+    BOOST_TEST((statusOf({c, d}) == av::Status::Partly));
     BOOST_TEST((statusOf({a, av::ImageId(ARCHIVE_B, 9u)}) == av::Status::Partly));
     BOOST_TEST((statusOf({av::ImageId(ARCHIVE_B, 9u)}) == av::Status::Missing));
     BOOST_TEST((statusOf({}) == av::Status::Missing));

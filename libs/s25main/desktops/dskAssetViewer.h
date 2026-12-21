@@ -17,14 +17,15 @@ struct PackageInfo;
 
 /// Page "Asset viewer" of the workshop of the graphics mod. It offers the sets of HD graphics, each made by one model:
 /// the HD packages and the sets only for viewing that the list of sets names. For the chosen set it lists the graphics
-/// of the catalog by category and people, marks which of them the set has (converted, crafted, missing) and shows the
-/// original beside the version of the set with what is known of how it was made (model, prompt, seed, method); a
-/// missing version is marked as not converted. A building of a people is one entry of the list for both seasons, named
-/// as in the game; a click on it opens its winter and its other states (construction, door) below it, the winter of a
-/// state only where it looks different, and closes those of another building; a click on it again closes them. Only
-/// shows files, nothing is made or changed. A search keeps the entries whose name or that of a part has its text.
-/// The keys left and right close and open the chosen building, left on a part goes to its building. Offered while the
-/// theme of the interface is.
+/// of the catalog by category and people, marks which of them the set has and which the game shows crafted (converted,
+/// converted - RttF, missing - RttF, missing) and shows the original beside the version the game shows with what is
+/// known of how it was made (model, prompt, seed, method); where the game shows a crafted version instead of that of
+/// the set, the buttons of the images show both, a missing version is marked as not converted. A building of a people
+/// is one entry of the list for both seasons, named as in the game; a click on it opens its winter and its other states
+/// (construction, door) below it, the winter of a state only where it looks different, and closes those of another
+/// building; a click on it again closes them. Only shows files, nothing is made or changed. A search keeps the entries
+/// whose name or that of a part has its text. The keys left and right close and open the chosen building, left on a
+/// part goes to its building. Offered while the theme of the interface is.
 class dskAssetViewer : public Desktop
 {
 public:
@@ -59,9 +60,10 @@ private:
     Rect getPictureRect(unsigned frameId) const;
     /// The sets in the order of the list of sets, then the packages it does not name
     void addSets();
-    /// The view of the chosen set, nullopt without one or without its list
-    std::optional<graphicsMod::assetViewer::PackageView> getView() const;
+    /// Show what is known of the chosen set
     void showSet();
+    /// The next or previous image of the group, or version of it
+    void browse(bool isForward);
     void fillPeople();
     void fillGroups();
 
@@ -86,6 +88,8 @@ private:
     /// Index in sets_ of the crafted package, shown with every other package
     std::optional<unsigned> craftedIdx_;
     std::optional<unsigned> setIdx_;
+    /// The view of the chosen set, nullopt without one or without its list
+    std::optional<graphicsMod::assetViewer::PackageView> view_;
     /// People of the entries of the combo box after "All"
     std::vector<std::string> people_;
     std::vector<graphicsMod::assetViewer::ListEntry> entries_;
@@ -97,6 +101,8 @@ private:
     bool isSelectedAgain_ = false;
     const graphicsMod::assetViewer::Group* group_ = nullptr;
     unsigned imageIdx_ = 0;
+    /// The version of the set is shown instead of the crafted one the game shows
+    bool isPackageImageShown_ = false;
     graphicsMod::assetViewer::Pictures pictures_;
     glArchivItem_BitmapBase* original_ = nullptr;
     graphicsMod::assetViewer::HdPicture hdPicture_;
