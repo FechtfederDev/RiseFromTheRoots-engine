@@ -67,6 +67,13 @@ std::vector<std::string> getTabNames(Window& page)
     return names;
 }
 
+/// The page itself has a text (its title)
+bool hasText(Window& page, const std::string& text)
+{
+    const auto texts = page.getCtrls<ctrlText>();
+    return std::any_of(texts.begin(), texts.end(), [&text](const ctrlText* t) { return t->getText() == text; });
+}
+
 /// The tab shown: its group
 ctrlGroup& getShownTab(Window& page)
 {
@@ -134,8 +141,9 @@ BOOST_AUTO_TEST_CASE(MenuOpensTheSettingsAndBackReturns)
         WINDOWMANAGER.draw();
         auto* page = dynamic_cast<dskModSettings*>(WINDOWMANAGER.getCurrentDesktop());
         BOOST_TEST_REQUIRE(page);
-        // The page has the name of its entry
-        BOOST_TEST(getTabNames(*page).front() == entryName);
+        // The page has the name of its entry as its title and no buttons for its single tab
+        BOOST_TEST(hasText(*page, entryName));
+        BOOST_TEST(getTabNames(*page).empty());
 
         for(const ctrlTextButton* button : page->getCtrls<ctrlTextButton>())
         {
@@ -156,14 +164,16 @@ BOOST_AUTO_TEST_CASE(PagesAreForThePlayersTheSingleSwitchesOnlyInTheDeveloperMen
         SETTINGS.getGraphicsMod().devMenu = devMenu;
         {
             dskModSettings page(dskModSettings::Page::Graphics);
-            BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Graphics"}, boost::test_tools::per_element());
+            BOOST_TEST(hasText(page, "Graphics"));
+            BOOST_TEST(getTabNames(page).empty());
             // The look is one switch for the players
             BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New look"}, boost::test_tools::per_element());
             BOOST_TEST(!hasButton(page, "Set switches..."));
             BOOST_TEST(!hasButton(page, "Defaults"));
         }
         dskModSettings page(dskModSettings::Page::GameOptions);
-        BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Game options"}, boost::test_tools::per_element());
+        BOOST_TEST(hasText(page, "Game options"));
+        BOOST_TEST(getTabNames(page).empty());
         // The interface and two switches of the zoom, each on or off
         BOOST_TEST(
           getRowNames(page)

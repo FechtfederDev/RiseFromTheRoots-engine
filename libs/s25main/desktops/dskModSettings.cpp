@@ -127,7 +127,8 @@ dskModSettings::dskModSettings(const Page page) : Desktop(LOADER.getImageN("setu
     addText(ID_txtHint, DrawPoint(ROWS_LEFT, HINT_TOP), getHint(), COLOR_GREY, FontStyle{}, NormalFont);
     addTextButton(ID_btBack, DrawPoint(300, 560), Extent(200, 22), TextureColor::Red1, _("Back"), NormalFont);
 
-    getCtrl<ctrlOptionGroup>(ID_grpTabs)->setSelection(0);
+    if(auto* buttons = getCtrl<ctrlOptionGroup>(ID_grpTabs))
+        buttons->setSelection(0);
     showTab(0);
 }
 
@@ -159,11 +160,13 @@ void dskModSettings::addTabs()
         addGraphicsTabs();
     else
         addGameOptionTabs();
-    ctrlOptionGroup* buttons = addOptionGroup(ID_grpTabs, GroupSelectType::Check);
+    // A single tab needs no buttons to choose it: the title of the page names it
+    ctrlOptionGroup* buttons = tabs_.size() > 1 ? addOptionGroup(ID_grpTabs, GroupSelectType::Check) : nullptr;
     DrawPoint buttonPos(TABS_LEFT, CONTENT_TOP);
     for(unsigned i = 0; i < tabs_.size(); i++)
     {
-        buttons->addTextButton(i, buttonPos, TAB_BUTTON_SIZE, TextureColor::Green2, tabs_[i].name, NormalFont);
+        if(buttons)
+            buttons->addTextButton(i, buttonPos, TAB_BUTTON_SIZE, TextureColor::Green2, tabs_[i].name, NormalFont);
         buttonPos.y += ROW_HEIGHT;
 
         ctrlGroup* group = addGroup(ID_grpTab0 + i);
