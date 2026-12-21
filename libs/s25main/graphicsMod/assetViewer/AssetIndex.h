@@ -108,28 +108,35 @@ enum class Status
     ConvertedCrafted,
     /// The set does not have it, the game shows the crafted graphic
     Crafted,
+    /// The game draws it with a shader of the mod, whether the set has it or not
+    Shader,
     /// The images of the group do not share their status
     Partly,
     /// The game shows the original
     Missing
 };
 
-/// The graphics the game shows with a package: those of the crafted package come first. A building (with its shadow,
-/// construction site and door) with a crafted graphic takes none of its graphics from the package, as in the game.
+/// Whether the game draws the image with a shader instead of a graphic
+using IsDrawnByShader = std::function<bool(const ImageId&)>;
+
+/// The graphics the game shows with a package: images drawn by a shader come first, then those of the crafted package.
+/// A building (with its shadow, construction site and door) with a crafted graphic takes none of its graphics from the
+/// package, as in the game.
 class PackageView
 {
 public:
     /// isCrafted: the package is the one of the crafted graphics; crafted: that package, shown with this one (nullptr
-    /// if there is none or this is it)
-    PackageView(const PackageImages& package, bool isCrafted, const PackageImages* crafted);
+    /// if there is none or this is it); isDrawnByShader: the images the game draws with a shader (none if empty)
+    PackageView(const PackageImages& package, bool isCrafted, const PackageImages* crafted,
+                IsDrawnByShader isDrawnByShader = {});
 
     struct Shown
     {
         /// Not Partly
         Status status;
-        /// The graphic the game shows, nullptr if missing
+        /// The graphic the game shows, nullptr if missing or drawn by a shader
         const PackageImage* image;
-        /// The graphic of the package if the game shows a crafted one instead, else nullptr
+        /// The graphic of the package if the game shows a crafted one or a shader instead, else nullptr
         const PackageImage* packageImage;
     };
     Shown getImage(const ImageId& id) const;
@@ -143,6 +150,7 @@ private:
     const PackageImages& package_;
     bool isCrafted_;
     const PackageImages* crafted_;
+    IsDrawnByShader isDrawnByShader_;
     /// Units with a crafted graphic
     std::set<ImageId> craftedUnits_;
 };
@@ -153,7 +161,7 @@ struct Coverage
     unsigned numImages = 0;
     /// Images the set has (also those the game shows crafted instead)
     unsigned numConverted = 0;
-    /// Images the crafted graphics have
+    /// Images the game shows from the crafted graphics or draws with a shader
     unsigned numCrafted = 0;
 };
 /// The coverage of each category of the catalog by the view, in the order of the categories

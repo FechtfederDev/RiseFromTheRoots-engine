@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/Fire.h"
+#include "graphicsMod/Smoke.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
+#include "graphicsMod/assetViewer/ShaderEffects.h"
 #include "rttr/test/LogAccessor.hpp"
 #include "rttr/test/TmpFolder.hpp"
 #include <boost/filesystem/path.hpp>
@@ -260,6 +263,86 @@ BOOST_AUTO_TEST_CASE(CoverageCountsEachImageOfACategoryOnce)
     BOOST_TEST(coverage[1].numConverted == 1u);
     BOOST_TEST(coverage[1].numCrafted == 0u);
     BOOST_TEST(coverage[2].numImages == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ShaderComesBeforeEveryGraphicAndCountsAsCrafted)
+{
+    const av::ImageId shaderInSet(ARCHIVE_A, 1u), shaderCrafted(ARCHIVE_A, 2u), shaderOnly(ARCHIVE_A, 3u),
+      graphic(ARCHIVE_A, 4u);
+    const av::PackageImages package = makeImages({shaderInSet, graphic});
+    const av::PackageImages crafted = makeImages({shaderCrafted});
+    const auto isDrawnByShader = [&](const av::ImageId& id) {
+        return id == shaderInSet || id == shaderCrafted || id == shaderOnly;
+    };
+    const av::PackageView view(package, false, &crafted, isDrawnByShader);
+    // The game draws them with the shader, the graphic of the set stays to be shown beside it
+    const av::PackageView::Shown inSet = view.getImage(shaderInSet);
+    BOOST_TEST((inSet.status == av::Status::Shader));
+    BOOST_TEST(!inSet.image);
+    BOOST_TEST(inSet.packageImage == &package.at(shaderInSet));
+    BOOST_TEST((view.getImage(shaderCrafted).status == av::Status::Shader));
+    BOOST_TEST(!view.getImage(shaderCrafted).packageImage);
+    BOOST_TEST((view.getImage(shaderOnly).status == av::Status::Shader));
+    BOOST_TEST((view.getImage(graphic).status == av::Status::Converted));
+    BOOST_TEST(
+      (av::PackageView(crafted, true, &crafted, isDrawnByShader).getImage(shaderCrafted).status == av::Status::Shader));
+    // Without a test every image is a graphic
+    BOOST_TEST((av::PackageView(package, false, &crafted).getImage(shaderOnly).status == av::Status::Missing));
+
+    av::Catalog catalog;
+    catalog.categories = {{"effekt", "Effects"}};
+    catalog.groups = {{"effekt/1", "effekt", "", {shaderInSet, shaderCrafted, shaderOnly, graphic}}};
+    const std::vector<av::Coverage> coverage = av::getCoverage(catalog, view);
+    BOOST_TEST_REQUIRE(coverage.size() == 1u);
+    BOOST_TEST(coverage[0].numImages == 4u);
+    // The set has the graphic and one drawn by the shader, the shader draws three
+    BOOST_TEST(coverage[0].numConverted == 2u);
+    BOOST_TEST(coverage[0].numCrafted == 3u);
+}
+
+namespace {
+/// Keeps the levels of the smoke and the fire and sets them back after the test
+struct EffectLevels
+{
+    const unsigned smokeLevel = graphicsMod::smoke::getLevel(), fireLevel = graphicsMod::fire::getLevel();
+    ~EffectLevels()
+    {
+        graphicsMod::smoke::setLevel(smokeLevel);
+        graphicsMod::fire::setLevel(fireLevel);
+    }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_CASE(SmokeAndFireOfTheLandscapesAreDrawnByShadersWhileTheirSwitchIsOn, EffectLevels)
+{
+    namespace smoke = graphicsMod::smoke;
+    namespace fire = graphicsMod::fire;
+    const std::string greenland = "<RTTR_GAME>/DATA/MAP_0_Z.LST", winter = "<RTTR_GAME>/DATA/MAP_2_Z.LST";
+    const av::ImageId firstSmoke(greenland, smoke::SMOKE_SPRITE + smoke::SMOKE_FRAMES),
+      lastSmoke(winter, smoke::SMOKE_SPRITE + (smoke::NUM_SMOKE_TYPES + 1) * smoke::SMOKE_FRAMES - 1),
+      smokeOfNoBuilding(greenland, smoke::SMOKE_SPRITE), afterSmoke(greenland, lastSmoke.second + 1),
+      firstFire(greenland, fire::FIRE_SPRITE),
+      lastFireSmoke(winter, fire::FIRE_SMOKE_SPRITE + 2 * fire::MASK_FRAMES - 1),
+      afterFire(greenland, fire::FIRE_SPRITE + 2 * fire::MASK_FRAMES),
+      otherArchive(ARCHIVE_A, smoke::SMOKE_SPRITE + smoke::SMOKE_FRAMES);
+
+    smoke::setLevel(2);
+    fire::setLevel(2);
+    BOOST_TEST(av::isDrawnByShader(firstSmoke));
+    BOOST_TEST(av::isDrawnByShader(lastSmoke));
+    BOOST_TEST(!av::isDrawnByShader(smokeOfNoBuilding));
+    BOOST_TEST(!av::isDrawnByShader(afterSmoke));
+    BOOST_TEST(av::isDrawnByShader(firstFire));
+    BOOST_TEST(av::isDrawnByShader(lastFireSmoke));
+    BOOST_TEST(!av::isDrawnByShader(afterFire));
+    BOOST_TEST(!av::isDrawnByShader(otherArchive));
+
+    // Switched off, or the fire as the sprites of the original
+    smoke::setLevel(0);
+    fire::setLevel(fire::MAX_LEVEL);
+    BOOST_TEST(!av::isDrawnByShader(firstSmoke));
+    BOOST_TEST(!av::isDrawnByShader(firstFire));
+    BOOST_TEST(!av::isDrawnByShader(lastFireSmoke));
 }
 
 BOOST_AUTO_TEST_CASE(GroupsAreFilteredByCategoryAndPeople)

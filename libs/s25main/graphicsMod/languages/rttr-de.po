@@ -1138,6 +1138,14 @@ msgid "missing - RttF"
 msgstr "fehlt – RttF"
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "RttF (shader)"
+msgstr "RttF (Shader)"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Shown by a shader of RttF"
+msgstr "Ein Shader von RttF zeichnet es"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "The set has its own version, the game shows that of RttF: < and > show both."
 msgstr "Das Set hat eine eigene Fassung, das Spiel zeigt die von RttF: < und > zeigen beide."
 

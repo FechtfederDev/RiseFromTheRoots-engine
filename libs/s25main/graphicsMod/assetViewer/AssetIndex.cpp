@@ -191,8 +191,10 @@ std::optional<PackageImages> readPackageImages(const bfs::path& packageDir)
     }
 }
 
-PackageView::PackageView(const PackageImages& package, bool isCrafted, const PackageImages* crafted)
-    : package_(package), isCrafted_(isCrafted), crafted_(isCrafted ? nullptr : crafted)
+PackageView::PackageView(const PackageImages& package, bool isCrafted, const PackageImages* crafted,
+                         IsDrawnByShader isDrawnByShader)
+    : package_(package), isCrafted_(isCrafted), crafted_(isCrafted ? nullptr : crafted),
+      isDrawnByShader_(std::move(isDrawnByShader))
 {
     if(crafted_)
     {
@@ -211,6 +213,8 @@ PackageView::Shown PackageView::getImage(const ImageId& id) const
 {
     const auto itPackage = package_.find(id);
     const PackageImage* image = itPackage == package_.end() ? nullptr : &itPackage->second;
+    if(isDrawnByShader_ && isDrawnByShader_(id))
+        return Shown{Status::Shader, nullptr, image};
     if(isCrafted_)
         return image ? Shown{Status::ConvertedCrafted, image, nullptr} : Shown{Status::Missing, nullptr, nullptr};
     if(crafted_)
@@ -250,11 +254,13 @@ std::vector<Coverage> getCoverage(const Catalog& catalog, const PackageView& vie
         Coverage coverage;
         for(const ImageId& id : imagesOfCategory[category.id])
         {
-            const Status status = view.getImage(id).status;
+            const PackageView::Shown shown = view.getImage(id);
             coverage.numImages++;
-            if(status == Status::Converted || status == Status::ConvertedCrafted)
+            if(shown.status == Status::Converted || shown.status == Status::ConvertedCrafted
+               || (shown.status == Status::Shader && shown.packageImage))
                 coverage.numConverted++;
-            if(status == Status::ConvertedCrafted || status == Status::Crafted)
+            if(shown.status == Status::ConvertedCrafted || shown.status == Status::Crafted
+               || shown.status == Status::Shader)
                 coverage.numCrafted++;
         }
         result.push_back(coverage);

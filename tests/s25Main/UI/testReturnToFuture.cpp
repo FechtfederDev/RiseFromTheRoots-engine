@@ -15,6 +15,7 @@
 #include "desktops/dskReturnToFuture.h"
 #include "driver/KeyEvent.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/Smoke.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
 #include "graphicsMod/assetViewer/SetPreview.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -671,6 +672,32 @@ BOOST_AUTO_TEST_CASE(MissingCrossesOutTheVersion)
     BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
     BOOST_TEST(findText(desktop, "Open Source HD"));
     BOOST_TEST(!findText(desktop, "RttF"));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(SmokeDrawnByAShaderShowsRttFWithoutCrossingOut)
+{
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "effekt", "titel": "Effects"}],
+        "archive": ["<RTTR_GAME>/DATA/MAP_0_Z.LST"],
+        "gruppen": [{"id": "effekt/gruen/Rauch/1", "kategorie": "effekt", "volk": "", "bilder": [[0, 700]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    const unsigned smokeLevel = graphicsMod::smoke::getLevel();
+    graphicsMod::smoke::setLevel(graphicsMod::smoke::MAX_LEVEL);
+    dskAssetViewer desktop;
+    const ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"RttF (shader)"}));
+    const ctrlMultiline& info = getInfo(desktop);
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
+    BOOST_TEST(info.getLine(1) == "Status: RttF (shader)");
+    const ctrlText* title = findText(desktop, "RttF");
+    BOOST_TEST_REQUIRE(title);
+    BOOST_TEST(title->getTextColor() != COLOR_YELLOW);
+    const auto fields = getTexts<ctrlTextDeepening>(desktop);
+    BOOST_TEST(hasText(fields, "Shown by a shader of RttF"));
+    BOOST_TEST(!hasText(fields, "not converted"));
+    BOOST_TEST(findText(desktop, "Effects 0/1 (+1 RttF)"));
+    graphicsMod::smoke::setLevel(smokeLevel);
     logAcc.clearLog();
 }
 

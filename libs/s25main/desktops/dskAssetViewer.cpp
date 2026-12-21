@@ -14,6 +14,7 @@
 #include "controls/ctrlTextDeepening.h"
 #include "driver/KeyEvent.h"
 #include "dskReturnToFuture.h"
+#include "graphicsMod/assetViewer/ShaderEffects.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
 #include "helpers/EnumRange.h"
@@ -131,16 +132,17 @@ const char* getStatusName(av::Status status)
         case av::Status::Converted: return gettext_noop("converted");
         case av::Status::ConvertedCrafted: return gettext_noop("converted - RttF");
         case av::Status::Crafted: return gettext_noop("missing - RttF");
+        case av::Status::Shader: return gettext_noop("RttF (shader)");
         case av::Status::Partly: return gettext_noop("partly");
         case av::Status::Missing: return gettext_noop("missing");
     }
     return "";
 }
 
-/// The game shows a crafted graphic for the image
+/// The game shows a crafted graphic or a shader of the mod for the image
 bool isCraftedShown(av::Status status)
 {
-    return status == av::Status::ConvertedCrafted || status == av::Status::Crafted;
+    return status == av::Status::ConvertedCrafted || status == av::Status::Crafted || status == av::Status::Shader;
 }
 
 /// Color of the mark of a version the chosen set does not have
@@ -718,7 +720,7 @@ void dskAssetViewer::showSet()
         {
             const av::PackageImages* crafted =
               craftedIdx_ && sets_[*craftedIdx_].images ? &*sets_[*craftedIdx_].images : nullptr;
-            view_.emplace(*set->images, set->package->isCrafted, crafted);
+            view_.emplace(*set->images, set->package->isCrafted, crafted, av::isDrawnByShader);
         }
     }
     std::string text = set ? describe(set->info) : "";
@@ -777,6 +779,7 @@ void dskAssetViewer::showImage()
     versionTitle->setTextColor(COLOR_YELLOW);
     auto* versionField = getCtrl<ctrlTextDeepening>(ID_dpVersion);
     versionField->setText("");
+    versionField->setTextColor(MISSING_COLOR);
     auto* info = getCtrl<ctrlMultiline>(ID_mlInfo);
     info->clear();
     original_ = nullptr;
@@ -810,9 +813,10 @@ void dskAssetViewer::showImage()
     const av::PackageView::Shown shown = view_->getImage(id);
     isPackageImageShown_ = isPackageImageShown_ && shown.packageImage;
     const bool isCrafted = isCraftedShown(shown.status) && !isPackageImageShown_;
+    const bool isShader = shown.status == av::Status::Shader && !isPackageImageShown_;
     info->addString(helpers::format(_("Status: %1%"), _(getStatusName(shown.status))),
                     isCrafted ? CRAFTED_COLOR : COLOR_YELLOW);
-    if(!shown.image)
+    if(!shown.image && !isShader)
     {
         isVersionMissing_ = true;
         versionField->setText(_("not converted"));
@@ -827,6 +831,12 @@ void dskAssetViewer::showImage()
     {
         info->addString(_("The set has its own version, the game shows that of RttF: < and > show both."),
                         COLOR_YELLOW);
+    }
+    if(isShader)
+    {
+        versionField->setText(_("Shown by a shader of RttF"));
+        versionField->setTextColor(CRAFTED_COLOR);
+        return;
     }
     const av::PackageImage& image = isPackageImageShown_ ? *shown.packageImage : *shown.image;
     hdPicture_ = av::loadHdPicture(image);
