@@ -37,7 +37,7 @@ GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Acc
                        "threads sway between the flags (0 off, 1 on)"))
 GM_SWITCH(ui_menu_chronicle_light_ms, Main, false, true, 0, 3000, 0, 1500, 1500, Switch, Prototype, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Light of a finished building"), "ui_menu_chronicle_fx",
-          gettext_noop("Main menu chronicle: milliseconds the light on a finished building lasts, its rays, rings "
+          gettext_noop("Main menu chronicle: milliseconds the light on a finished building lasts, its rings "
                        "and embers and the gilding of its outline (0 no light)"))
 GM_SWITCH(ui_menu_chronicle_light_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Prototype, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Strength of the light"), "ui_menu_chronicle_fx",

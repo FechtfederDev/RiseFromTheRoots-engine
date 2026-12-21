@@ -47,16 +47,8 @@ namespace {
     constexpr float THREAD_WIDTH = 0.8f;
     constexpr float THREAD_MIN_WIDTH = 0.35f;
 
-    /// The consecration of a finished building, all sizes in pixels of the world: the glory of fine rays around it
-    /// (number, inner radius, length of the long and the short ones), the rings running out of it and the embers
-    /// rising in the beam
-    constexpr float GLORY_HEIGHT = 30.f;
-    constexpr unsigned GLORY_RAYS = 32;
-    constexpr float GLORY_INNER = 38.f;
-    constexpr float GLORY_LONG = 70.f;
-    constexpr float GLORY_SHORT = 34.f;
-    constexpr float GLORY_TURN = 0.25f;
-    constexpr float RAY_WIDTH = 1.4f;
+    /// The consecration of a finished building, all sizes in pixels of the world: the rings running out of it and the
+    /// embers rising in the beam
     constexpr unsigned RINGS = 2;
     constexpr float RING_DELAY = 0.18f;
     constexpr float RING_RADIUS = 120.f;
@@ -66,12 +58,6 @@ namespace {
     constexpr float EMBER_RISE = 130.f;
     constexpr float EMBER_DRIFT = 16.f;
     constexpr float EMBER_RADIUS = 7.f;
-    /// The rays shoot out within this part of the light and fade from this part on, the long and the short ones in
-    /// turn; they are flattened like the map, a little less than the rings, and shine at this share of the light
-    constexpr float GLORY_GROW_END = 0.25f;
-    constexpr float GLORY_FADE_START = 0.35f;
-    constexpr float GLORY_FLATTEN = 0.8f;
-    constexpr float RAY_ALPHA = 0.8f;
     /// Height of a ring to its width (the flattening of the map) and its opacity at its start
     constexpr float RING_FLATTEN = 0.55f;
     constexpr float RING_ALPHA = 0.9f;
@@ -136,26 +122,11 @@ namespace {
         return StrandPhase{s * s, life};
     }
 
-    /// The consecration of a building finished a part t (0..1) of the light ago around its middle and its foot on the
-    /// desktop: a glory of fine rays that grows out and turns a little, two thin rings running out and embers rising
-    void drawConsecration(const chronicle::Building& b, float t, PointF middle, PointF foot, float size, float alpha,
-                          float scale)
+    /// The consecration of a building finished a part t (0..1) of the light ago around its foot on the desktop: two
+    /// thin rings running out and embers rising
+    void drawConsecration(const chronicle::Building& b, float t, PointF foot, float size, float alpha, float scale)
     {
         const float seed = math::hashCell(static_cast<float>(b.pos.x), static_cast<float>(b.pos.y));
-        const float grow = math::smoothstep(0.f, GLORY_GROW_END, t);
-        const float fade = 1.f - math::smoothstep(GLORY_FADE_START, 1.f, t);
-        const float turn = (GLORY_TURN * t) + (seed * (2.f * math::PI));
-        for(unsigned i = 0; i < GLORY_RAYS; ++i)
-        {
-            const float angle = turn + ((2.f * math::PI) * static_cast<float>(i) / static_cast<float>(GLORY_RAYS));
-            const float length = ((i % 2u) == 0u ? GLORY_LONG : GLORY_SHORT) * grow;
-            const PointF dir(std::cos(angle), std::sin(angle) * GLORY_FLATTEN);
-            const PointF from = middle + (dir * (GLORY_INNER * size));
-            const PointF to = middle + (dir * ((GLORY_INNER + length) * size));
-            const float width = RAY_WIDTH * size;
-            uiPainter::taperedLine({from, (from + to) * 0.5f, to}, {width, width, 0.f},
-                                   tok::withAlpha(LIGHT, alpha * fade * RAY_ALPHA), scale);
-        }
         // Rings like ripples, flattened like the map
         for(unsigned r = 0; r < RINGS; ++r)
         {
@@ -275,8 +246,7 @@ void drawLights(const Chronicle& c, float gf, float lightFrames, const Transform
                                      PointF(foot.x + bottom, foot.y), PointF(foot.x - bottom, foot.y)},
                                     {clear, clear, lit, lit});
         uiPainter::glow(foot, GLOW_RADIUS * size, tok::withAlpha(LIGHT, strength));
-        drawConsecration(b, t, toDesktop(chronicle::getWorldPos(b.pos) - PointF(0.f, GLORY_HEIGHT)), foot, size, alpha,
-                         scale);
+        drawConsecration(b, t, foot, size, alpha, scale);
     }
 }
 

@@ -3215,8 +3215,8 @@ msgid "Light of a finished building"
 msgstr "Licht eines fertigen Gebäudes"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Main menu chronicle: milliseconds the light on a finished building lasts, its rays, rings and embers and the gilding of its outline (0 no light)"
-msgstr "Hauptmenü-Chronik: Millisekunden, die das Licht auf einem fertigen Gebäude dauert, seine Strahlen, Ringe und Funken und die Vergoldung seines Umrisses (0 kein Licht)"
+msgid "Main menu chronicle: milliseconds the light on a finished building lasts, its rings and embers and the gilding of its outline (0 no light)"
+msgstr "Hauptmenü-Chronik: Millisekunden, die das Licht auf einem fertigen Gebäude dauert, seine Ringe und Funken und die Vergoldung seines Umrisses (0 kein Licht)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Strength of the light"

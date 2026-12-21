@@ -31,7 +31,7 @@ std::vector<BorderDot> getGrowingBorder(const chronicle::Chronicle& chronicle, f
 /// Maps a point in pixels of the world to the desktop
 using Transform = std::function<PointF(PointF)>;
 
-/// Beams of light on the buildings finished within lightFrames before the game frame, with a glory of fine rays, rings
+/// Beams of light on the buildings finished within lightFrames before the game frame, with rings
 /// running out and embers rising; size is the scale of the world, scale the one of the screen
 void drawLights(const chronicle::Chronicle& chronicle, float gf, float lightFrames, const Transform& toDesktop,
                 float size, float alpha, float scale);
