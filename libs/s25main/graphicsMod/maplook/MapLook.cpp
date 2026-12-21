@@ -15,8 +15,6 @@
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
-#include "graphicsMod/farview/FarViewBlueprint.h"
-#include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -792,9 +790,7 @@ namespace {
         glUniform1f(g.planStrong, plan.isStrong ? 1.f : 0.f);
         glUniform2fv(g.planOrigin, 1, plan.origin.data());
         glUniform2fv(g.planScale, 1, plan.scale.data());
-        farView::mapTable::upload(g.program.get());
-        if(plan.style == Style::Blueprint)
-            farView::blueprint::upload(g.program.get());
+        getPlanHooks().upload(g.program.get(), plan.style);
         // The screen in tiles, each with the spots of the overlay reaching into it (the shader holds only so many)
         const farView::overlay::Screen screen{plan.origin, plan.scale, width, height, s.mapOffset};
         for(const farView::overlay::Tile& tile : farView::overlay::getTiles(farView::overlay::getSpots(), screen))
@@ -813,7 +809,7 @@ namespace {
             glEnd();
         }
         glUseProgram(0);
-        farView::mapTable::unbind();
+        getPlanHooks().unbind();
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, 0);
         glActiveTexture(GL_TEXTURE1);

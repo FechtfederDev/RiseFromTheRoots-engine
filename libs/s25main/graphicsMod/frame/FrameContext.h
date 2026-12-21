@@ -157,6 +157,17 @@ FarViewRange getFarViewGlowRange(const FarViewRange& range);
 /// the zoom in between (each step of the wheel changes it by as much)
 float getFarViewShare(float zoom, const FarViewRange& range);
 
+/// What the frame asks of the views of the far view (graphicsMod::farView). Defined by the adapter (FarViewHooks.cpp),
+/// which knows the views, so the frame knows none.
+struct FarViewHooks
+{
+    /// The views are switched on (farView::isEnabled)
+    bool (*isEnabled)();
+    /// A view is chosen and shown (farView::showsView)
+    bool (*showsView)();
+};
+const FarViewHooks& getFarViewHooks();
+
 /// What the shadows keep far out with the views on and none chosen (setting far_zoom_shadows, in its order)
 enum class FarZoomShadows
 {

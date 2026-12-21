@@ -192,4 +192,15 @@ void drawObjectLayers();
 /// image collected stays for the world look after it).
 void apply(const frame::FrameContext& context);
 
+/// What the colour pass of apply asks of the views of the far view (graphicsMod::farView) beyond their overlay. Defined
+/// by the adapter (FarViewHooks.cpp), which knows the views, so the map look knows none of them.
+struct PlanHooks
+{
+    /// Sets the uniforms of the views in the colour program (bound) for the style drawn, every frame
+    void (*upload)(unsigned program, Style style);
+    /// Unbinds what upload bound, after the colour pass drew
+    void (*unbind)();
+};
+const PlanHooks& getPlanHooks();
+
 } // namespace graphicsMod::mapLook

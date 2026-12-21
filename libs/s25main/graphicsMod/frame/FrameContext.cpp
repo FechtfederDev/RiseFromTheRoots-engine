@@ -8,7 +8,6 @@
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
-#include "graphicsMod/farview/FarViewMode.h"
 #include "gameData/GuiConsts.h"
 #include <algorithm>
 #include <cmath>
@@ -205,7 +204,7 @@ namespace {
     /// effects are left out, over the zooms of the far zoom simplification
     bool leavesOutEffectsOnly()
     {
-        return farView::isEnabled() && !farView::showsView() && mapLookStage() > 0
+        return getFarViewHooks().isEnabled() && !getFarViewHooks().showsView() && mapLookStage() > 0
                && getFarZoomShadows() != FarZoomShadows::All;
     }
 
@@ -224,9 +223,9 @@ unsigned FrameContext::farViewStage() const
 {
     // A view takes the whole map at every zoom, at the strongest stage; the views on, none chosen is the map as it is,
     // the zoom starts no view, only its effects are left out far out (leavesOutEffectsOnly)
-    if(farView::isEnabled())
+    if(getFarViewHooks().isEnabled())
     {
-        if(farView::showsView())
+        if(getFarViewHooks().showsView())
             return FAR_VIEW_BLUEPRINT_STAGE;
         return leavesOutEffectsOnly() ? FAR_ZOOM_EFFECTS_STAGE : 0;
     }
@@ -252,15 +251,15 @@ float FrameContext::farViewShare() const
 {
     if(leavesOutEffectsOnly())
         return 1.f - getFarZoomKeep(world.zoom);
-    if(farView::isEnabled())
-        return farView::showsView() ? 1.f : 0.f;
+    if(getFarViewHooks().isEnabled())
+        return getFarViewHooks().showsView() ? 1.f : 0.f;
     return farViewStage() == 0 ? 0.f : getFarViewShare(world.zoom, farViewRange());
 }
 
 float FrameContext::farViewGlowShare() const
 {
-    if(farView::isEnabled())
-        return farView::showsView() ? 1.f : 0.f;
+    if(getFarViewHooks().isEnabled())
+        return getFarViewHooks().showsView() ? 1.f : 0.f;
     if(farViewStage() == 0)
         return 0.f;
     return getFarViewShare(world.zoom, getFarViewGlowRange(farViewRange()));

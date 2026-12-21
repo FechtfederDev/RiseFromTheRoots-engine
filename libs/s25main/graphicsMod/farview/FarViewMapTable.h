@@ -113,8 +113,9 @@ float getGridLinePx(const Params& params, float guiScale);
 /// world view counts them (beyond the edge of the map as it repeats); empty for none, the grid then lies flat
 void setGround(int firstX, int firstY, unsigned columns, std::vector<uint8_t> altitudes);
 
-/// Sets the uniforms of the map table in the colour program (bound) of the map look, every frame
-void upload(unsigned program);
+/// Sets the uniforms of the map table in the colour program (bound) of the map look, every frame: the circles glow as
+/// much as runeGlow, the glow of the military view as a plan (militaryPlan::Params::glow)
+void upload(unsigned program, float runeGlow);
 /// Unbinds the texture of the ground after the colour pass drew
 void unbind();
 

@@ -9,7 +9,6 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/MathHelpers.h"
-#include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
@@ -234,10 +233,10 @@ namespace {
     }
 } // namespace
 
-void upload(const unsigned program)
+void upload(const unsigned program, const float runeGlow)
 {
     const Params p = getParams();
-    const float rune = hasRuneCircle(p) ? p.rune * militaryPlan::getParams().glow : 0.f;
+    const float rune = hasRuneCircle(p) ? p.rune * runeGlow : 0.f;
     glUniform1f(glGetUniformLocation(program, "fvRune"), rune);
     glUniform1f(glGetUniformLocation(program, "fvRuneNation"), p.hasNationOrnament ? 1.f : 0.f);
     glUniform2f(glGetUniformLocation(program, "fvRuneRise"), std::min(p.risePx, MAX_RISE_PX),
