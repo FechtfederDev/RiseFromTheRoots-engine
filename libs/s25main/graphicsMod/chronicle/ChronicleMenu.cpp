@@ -10,6 +10,7 @@
 #include "files.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/chronicle/ChronicleEffects.h"
+#include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/chronicle/ChronicleOutline.h"
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/ui/UiMenus.h"
@@ -92,16 +93,25 @@ namespace {
     /// Outline of a building around its node in pixels of the world, empty if the graphics are missing
     using Outlines = helpers::EnumArray<std::vector<PointF>, BuildingType>;
 
-    /// The opaque pixels of the buildings of the nation in the local S2 files (only the original nations)
-    Outlines loadOutlines(Nation nation)
+    using Pictures = helpers::EnumArray<chronicleGhosts::Picture, BuildingType>;
+    /// The outlines of the buildings of a nation and their pictures as faint shapes
+    struct Graphics
     {
         Outlines outlines;
+        Pictures pictures;
+    };
+
+    /// The opaque pixels of the buildings of the nation in the local S2 files (only the original nations)
+    Graphics loadGraphics(Nation nation)
+    {
+        Graphics graphics;
+        Outlines& outlines = graphics.outlines;
         if(rttr::enumCast(nation) >= NUM_NATIVE_NATIONS)
-            return outlines;
+            return graphics;
         const auto fileName = s25util::toUpper(std::string(NationNames[nation], 0, 3) + "_Z.LST");
         libsiedler2::Archiv archive;
         if(!LOADER.load(archive, RTTRCONFIG.expandPath(s25::folders::mbob) / fileName, LOADER.getPaletteN("pal5")))
-            return outlines;
+            return graphics;
         for(const auto type : helpers::enumRange<BuildingType>())
         {
             // The charburner has its own archive: drawn as a house
@@ -123,8 +133,9 @@ namespace {
             for(PointF& pt : outline)
                 pt -= origin;
             outlines[type] = std::move(outline);
+            graphics.pictures[type] = chronicleGhosts::makePicture(*bmp);
         }
-        return outlines;
+        return graphics;
     }
 
     /// A house as a sign for a building without graphics: wider for larger buildings
@@ -307,7 +318,7 @@ namespace {
     {
         bool isLoaded = false;
         std::vector<Chronicle> chronicles;
-        std::vector<Outlines> outlines;
+        std::vector<Graphics> graphics;
         unsigned current = 0;
         std::optional<std::chrono::steady_clock::time_point> start;
         unsigned cycle = 0;
@@ -326,7 +337,7 @@ namespace {
             boost::nowide::ifstream in(path);
             if(std::optional<Chronicle> c = chronicle::parse(in))
             {
-                s.outlines.push_back(loadOutlines(c->nation));
+                s.graphics.push_back(loadGraphics(c->nation));
                 s.chronicles.push_back(std::move(*c));
             }
         }
@@ -531,7 +542,13 @@ bool draw(const RectF& room, float alpha)
             chronicleEffects::drawThreads(c, gf, seconds, fit, fit.size,
                                           tok::withAlpha(tok::ORNAMENT, THREAD_ALPHA * shown), scale);
         }
-        uiPainter::lines(makeSegments(c, s.outlines[s.current], gf, room, shown, scale, isGrowing));
+        const Graphics& graphics = s.graphics[s.current];
+        if(chronicleGhosts::isOn())
+        {
+            chronicleGhosts::draw(
+              c, gf, [&graphics](BuildingType type) noexcept { return &graphics.pictures[type]; }, fit, shown);
+        }
+        uiPainter::lines(makeSegments(c, graphics.outlines, gf, room, shown, scale, isGrowing));
         if(hasEffects())
             chronicleEffects::drawLights(c, gf, LIGHT * std::max(1.f, static_cast<float>(c.endGf)), fit, fit.size,
                                          shown);

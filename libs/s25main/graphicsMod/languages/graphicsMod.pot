@@ -581,6 +581,14 @@ msgstr ""
 msgid "Main menu chronicle: borders grow out of new military buildings, finished buildings light up, threads sway between the flags (0 off, 1 on)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Settlement chronicle shapes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: the buildings as faint shapes of their pictures (0 off, 1 on)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"
