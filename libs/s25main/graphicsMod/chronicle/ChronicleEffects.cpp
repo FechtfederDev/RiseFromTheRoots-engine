@@ -66,6 +66,32 @@ namespace {
     constexpr float EMBER_RISE = 130.f;
     constexpr float EMBER_DRIFT = 16.f;
     constexpr float EMBER_RADIUS = 7.f;
+    /// The rays shoot out within this part of the light and fade from this part on, the long and the short ones in
+    /// turn; they are flattened like the map, a little less than the rings, and shine at this share of the light
+    constexpr float GLORY_GROW_END = 0.25f;
+    constexpr float GLORY_FADE_START = 0.35f;
+    constexpr float GLORY_FLATTEN = 0.8f;
+    constexpr float RAY_ALPHA = 0.8f;
+    /// Height of a ring to its width (the flattening of the map) and its opacity at its start
+    constexpr float RING_FLATTEN = 0.55f;
+    constexpr float RING_ALPHA = 0.9f;
+    /// An ember starts within this part of the light and lives the rest of it; it sways this many radians per life
+    /// and is spread this far sideways (pixels of the world), its bright core has this radius on the screen (pixels)
+    constexpr float EMBER_START_SPREAD = 0.5f;
+    constexpr float EMBER_LIFE = 1.f - EMBER_START_SPREAD;
+    constexpr float EMBER_SWAY = 5.f;
+    constexpr float EMBER_SPREAD = 20.f;
+    constexpr float EMBER_CORE_RADIUS = 1.5f;
+    /// Opacity of the beam at its foot to the strength of the light
+    constexpr float BEAM_ALPHA = 0.75f;
+    /// Factors of the hashes that give each strand and each ember its own seed (any values that do not repeat)
+    constexpr float STRAND_PHASE_SALT = 7.13f;
+    constexpr float STRAND_SEED_SALT_X = 131.f;
+    constexpr float STRAND_SEED_SALT_Y = 5.3f;
+    constexpr float STRAND_LIFE_SALT_X = 53.f;
+    constexpr float STRAND_LIFE_SALT_Y = 1.7f;
+    constexpr float EMBER_SEED_SALT_X = 97.f;
+    constexpr float EMBER_SEED_SALT_Y = 3.7f;
 
     unsigned getKey(MapPoint pt) { return (static_cast<unsigned>(pt.y) << 16u) | pt.x; }
 
@@ -90,17 +116,24 @@ namespace {
                && (flag.goneGf == chronicle::NEVER || gf < static_cast<float>(flag.goneGf));
     }
 
-    /// Opacity of a strand of a thread at a time: it fades in and out once per life, a life of its own length
-    float getStrandAlpha(float seed, float seconds, float& life)
+    /// A strand of a thread at a time: its opacity and the number of its life
+    struct StrandPhase
+    {
+        float alpha;
+        float life;
+    };
+
+    /// The strand of a seed at a time: it fades in and out once per life, a life of its own length
+    StrandPhase getStrandPhase(float seed, float seconds)
     {
         const float period = STRAND_LIFE_MIN + (STRAND_LIFE_SPREAD * seed);
-        const float age = (seconds / period) + math::fract(seed * 7.13f);
-        life = std::floor(age);
+        const float age = (seconds / period) + math::fract(seed * STRAND_PHASE_SALT);
+        const float life = std::floor(age);
         const float shown = math::fract(age) / STRAND_SHOWN;
         if(shown >= 1.f)
-            return 0.f;
+            return StrandPhase{0.f, life};
         const float s = std::sin(math::PI * shown);
-        return s * s;
+        return StrandPhase{s * s, life};
     }
 
     /// The consecration of a building finished a part t (0..1) of the light ago around its middle and its foot on the
@@ -109,20 +142,19 @@ namespace {
                           float scale)
     {
         const float seed = math::hashCell(static_cast<float>(b.pos.x), static_cast<float>(b.pos.y));
-        // The rays shoot out within the first quarter and fade until the end, the long and the short ones in turn
-        const float grow = math::smoothstep(0.f, 0.25f, t);
-        const float fade = 1.f - math::smoothstep(0.35f, 1.f, t);
+        const float grow = math::smoothstep(0.f, GLORY_GROW_END, t);
+        const float fade = 1.f - math::smoothstep(GLORY_FADE_START, 1.f, t);
         const float turn = (GLORY_TURN * t) + (seed * (2.f * math::PI));
         for(unsigned i = 0; i < GLORY_RAYS; ++i)
         {
             const float angle = turn + ((2.f * math::PI) * static_cast<float>(i) / static_cast<float>(GLORY_RAYS));
             const float length = ((i % 2u) == 0u ? GLORY_LONG : GLORY_SHORT) * grow;
-            const PointF dir(std::cos(angle), std::sin(angle) * 0.8f);
+            const PointF dir(std::cos(angle), std::sin(angle) * GLORY_FLATTEN);
             const PointF from = middle + (dir * (GLORY_INNER * size));
             const PointF to = middle + (dir * ((GLORY_INNER + length) * size));
             const float width = RAY_WIDTH * size;
             uiPainter::taperedLine({from, (from + to) * 0.5f, to}, {width, width, 0.f},
-                                   tok::withAlpha(LIGHT, alpha * fade * 0.8f), scale);
+                                   tok::withAlpha(LIGHT, alpha * fade * RAY_ALPHA), scale);
         }
         // Rings like ripples, flattened like the map
         for(unsigned r = 0; r < RINGS; ++r)
@@ -131,13 +163,13 @@ namespace {
             if(rt <= 0.f || rt >= 1.f)
                 continue;
             const float radius = RING_RADIUS * size * (1.f - ((1.f - rt) * (1.f - rt)));
-            const float ringAlpha = alpha * (1.f - rt) * (1.f - rt) * 0.9f;
+            const float ringAlpha = alpha * (1.f - rt) * (1.f - rt) * RING_ALPHA;
             std::vector<PointF> points;
             std::vector<float> widths;
             for(unsigned i = 0; i <= RING_POINTS; ++i)
             {
                 const float angle = (2.f * math::PI) * static_cast<float>(i) / static_cast<float>(RING_POINTS);
-                points.push_back(foot + PointF(std::cos(angle) * radius, std::sin(angle) * radius * 0.55f));
+                points.push_back(foot + PointF(std::cos(angle) * radius, std::sin(angle) * radius * RING_FLATTEN));
                 widths.push_back(RING_WIDTH * size);
             }
             uiPainter::taperedLine(points, widths, tok::withAlpha(LIGHT, ringAlpha), scale);
@@ -145,15 +177,17 @@ namespace {
         // Embers rise in the beam, sway and die out
         for(unsigned i = 0; i < EMBERS; ++i)
         {
-            const float own = math::hashCell(seed * 97.f + static_cast<float>(i), static_cast<float>(i) * 3.7f);
-            const float et = (t - (0.5f * own)) / 0.5f;
+            const float own = math::hashCell((seed * EMBER_SEED_SALT_X) + static_cast<float>(i),
+                                             static_cast<float>(i) * EMBER_SEED_SALT_Y);
+            const float et = (t - (EMBER_START_SPREAD * own)) / EMBER_LIFE;
             if(et <= 0.f || et >= 1.f)
                 continue;
-            const float drift = EMBER_DRIFT * std::sin((et * 5.f) + (own * (2.f * math::PI))) * (own - 0.5f) * 2.f;
-            const PointF at = foot + (PointF(drift + ((own - 0.5f) * 20.f), -EMBER_RISE * et) * size);
+            const float side = (own - 0.5f) * 2.f;
+            const float drift = EMBER_DRIFT * std::sin((et * EMBER_SWAY) + (own * (2.f * math::PI))) * side;
+            const PointF at = foot + (PointF(drift + (side * (EMBER_SPREAD / 2.f)), -EMBER_RISE * et) * size);
             const float glowAlpha = alpha * std::sin(math::PI * et);
             uiPainter::glow(at, EMBER_RADIUS * size, tok::withAlpha(LIGHT, glowAlpha));
-            uiPainter::glow(at, 1.5f / scale, tok::withAlpha(LIGHT, glowAlpha));
+            uiPainter::glow(at, EMBER_CORE_RADIUS / scale, tok::withAlpha(LIGHT, glowAlpha));
         }
     }
 } // namespace
@@ -236,7 +270,7 @@ void drawLights(const Chronicle& c, float gf, float lightFrames, const Transform
         const PointF foot = toDesktop(chronicle::getWorldPos(b.pos) - PointF(0.f, BEAM_FOOT_ABOVE_NODE));
         const float topY = foot.y - (BEAM_HEIGHT * size);
         const float top = BEAM_TOP_WIDTH * size / 2.f, bottom = BEAM_FOOT_WIDTH * size / 2.f;
-        const tok::Rgba clear = tok::withAlpha(LIGHT, 0.f), lit = tok::withAlpha(LIGHT, strength * 0.75f);
+        const tok::Rgba clear = tok::withAlpha(LIGHT, 0.f), lit = tok::withAlpha(LIGHT, strength * BEAM_ALPHA);
         uiPainter::fillGradientQuad({PointF(foot.x - top, topY), PointF(foot.x + top, topY),
                                      PointF(foot.x + bottom, foot.y), PointF(foot.x - bottom, foot.y)},
                                     {clear, clear, lit, lit});
@@ -283,11 +317,15 @@ std::vector<Strand> getStrandsBetween(const MapPoint a, const MapPoint b, const 
     const float pairSeed = math::hashCell(static_cast<float>(a.x + b.x), static_cast<float>(a.y + b.y));
     for(unsigned k = 0; k < STRANDS_PER_PAIR; ++k)
     {
-        const float seed = math::hashCell((pairSeed * 131.f) + static_cast<float>(k), static_cast<float>(k) * 5.3f);
-        float life = 0.f;
-        const float strandAlpha = getStrandAlpha(seed, seconds, life);
-        if(strandAlpha > 0.f)
-            strands.push_back(Strand{a, b, math::hashCell(seed * 53.f + life, life * 1.7f), strandAlpha});
+        const float seed = math::hashCell((pairSeed * STRAND_SEED_SALT_X) + static_cast<float>(k),
+                                          static_cast<float>(k) * STRAND_SEED_SALT_Y);
+        const StrandPhase phase = getStrandPhase(seed, seconds);
+        if(phase.alpha > 0.f)
+        {
+            strands.push_back(
+              Strand{a, b, math::hashCell((seed * STRAND_LIFE_SALT_X) + phase.life, phase.life * STRAND_LIFE_SALT_Y),
+                     phase.alpha});
+        }
     }
     return strands;
 }

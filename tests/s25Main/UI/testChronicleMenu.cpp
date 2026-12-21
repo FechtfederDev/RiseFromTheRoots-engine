@@ -70,6 +70,19 @@ BOOST_AUTO_TEST_CASE(ButtonsStayWithoutTheChronicle)
     BOOST_TEST(getButtonPositions(desktop) == original, boost::test_tools::per_element());
 }
 
+BOOST_AUTO_TEST_CASE(OnByDefaultWithTheNewInterfaceOnly)
+{
+    BOOST_TEST(reg::entry(reg::Key::ui_menu_chronicle).defaultValue == 1);
+    BOOST_TEST(reg::entry(reg::Key::ui_menu_chronicle_fx).defaultValue == 1);
+    BOOST_TEST(reg::entry(reg::Key::ui_menu_chronicle_full).defaultValue == 1);
+    // The chronicle at its default is shown with the new interface, without it the title page stays the original
+    reg::set(reg::Key::ui_menu_chronicle, reg::entry(reg::Key::ui_menu_chronicle).defaultValue);
+    reg::set(reg::Key::ui_theme, 0);
+    BOOST_TEST(!menu::isShown());
+    reg::set(reg::Key::ui_theme, 1);
+    BOOST_TEST(menu::isShown());
+}
+
 BOOST_AUTO_TEST_CASE(ButtonsMoveToTheLeftEdgeBesideTheChronicle)
 {
     dskMainMenu desktop;

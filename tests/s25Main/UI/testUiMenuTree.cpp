@@ -47,8 +47,8 @@ constexpr const char* DESCRIPTION = "rttr-menu-tree 2\n"
                                     "image tree tree-1080.png 0 0 900 1080\n";
 constexpr float TOLERANCE = 0.01f;
 
-/// The theme shown and chosen, the switch of the tree on and the folder of the pictures in a temporary folder; all
-/// back on their defaults after the test
+/// The theme shown and chosen, the switch of the tree on, the chronicle off (it moves the buttons of RttR beside it)
+/// and the folder of the pictures in a temporary folder; all back on their defaults after the test
 struct MenuTreeFixture : uiHelper::Fixture
 {
     rttr::test::TmpFolder dir;
@@ -60,6 +60,7 @@ struct MenuTreeFixture : uiHelper::Fixture
         graphicsMod::uiTheme::setShown(true);
         set("ui_theme", 1);
         set("ui_menu_tree", 1);
+        set("ui_menu_chronicle", 0);
         RTTRCONFIG.overridePathMapping("RTTR", dir);
         bfs::create_directories(dir / "menutree");
         tree::reload();
@@ -68,6 +69,7 @@ struct MenuTreeFixture : uiHelper::Fixture
     {
         RTTRCONFIG.overridePathMapping("RTTR", oldRttr);
         tree::reload();
+        set("ui_menu_chronicle", -1);
         set("ui_menu_tree", -1);
         set("ui_theme", -1);
     }

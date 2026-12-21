@@ -51,8 +51,8 @@ namespace {
     constexpr float ROOM_RIGHT = 0.975f;
     constexpr float ROOM_TOP = 0.05f;
     constexpr float ROOM_BOTTOM = 0.92f;
-    /// In the layouts 1 and 2 the HQ, where the chronicle starts, stays at this part of the width of the room. The
-    /// drawing may run past the right edge by this factor of the room that is left
+    /// In the layouts with the HQ in place the HQ, where the chronicle starts, stays at this part of the width of the
+    /// room. The drawing may run past the right edge by this factor of the room that is left
     constexpr float HQ_ROOM_X = 0.55f;
     constexpr float RIGHT_CLIP = 1.5f;
     /// The growing zoom looks ahead this part of the course of the chronicle and starts at most this many times
@@ -101,6 +101,41 @@ namespace {
     /// First picture of the buildings in the nation archives, five per building type (as Loader::getBuildingTex)
     constexpr unsigned BUILDING_PICTURES = 250;
     constexpr unsigned PICTURES_PER_BUILDING = 5;
+    /// The sign of a building without graphics: a house this wide for a hut, a mine, a castle or harbour and any other
+    /// building (pixels of the world, about the size of their pictures), its walls and its roof as parts of the width
+    constexpr float HOUSE_WIDTH_HUT = 24.f;
+    constexpr float HOUSE_WIDTH_MINE = 28.f;
+    constexpr float HOUSE_WIDTH_CASTLE = 44.f;
+    constexpr float HOUSE_WIDTH_OTHER = 30.f;
+    constexpr float HOUSE_WALL = 0.6f;
+    constexpr float HOUSE_ROOF = 0.45f;
+    /// The camera weighs the sites by a bell over the time, sites beyond this many spreads away count for nothing
+    constexpr float FOCUS_CUTOFF_SPREADS = 3.f;
+    /// Smallest scale of the desktop taken for the legible size of a node (guards against a scale of 0)
+    constexpr float MIN_DESKTOP_SCALE = 0.01f;
+    /// Ratio of a side of the room with nothing of the drawing on that side of the HQ: no limit
+    constexpr float UNLIMITED_RATIO = 1e9f;
+    /// Smallest margin of the fade at the edge of the room (desktop pixels), so a room of no size does not divide by 0
+    constexpr float MIN_EDGE_MARGIN = 1e-3f;
+    /// Fresh gilding: a soft outline this many lines wide at this opacity under one this many lines wide
+    constexpr float GILDING_GLOW_LINES = 3.f;
+    constexpr float GILDING_GLOW_ALPHA = 0.25f;
+    constexpr float GILDING_LINES = 1.5f;
+    /// The spark of the burin: its glow at this opacity, its bright core this many screen pixels in radius
+    constexpr float SPARK_GLOW_ALPHA = 0.8f;
+    constexpr float SPARK_CORE_RADIUS = 2.f;
+
+    /// Layouts of the chronicle beside the buttons (setting "ui_menu_chronicle_full")
+    enum class Layout
+    {
+        /// The whole chronicle fits into the room
+        WholeFits,
+        /// The HQ stays at a fixed place
+        HqInPlace,
+        /// The HQ stays in place and the camera zooms out with the growing border
+        Growing
+    };
+    static_assert(static_cast<int>(Layout::Growing) == reg::entry(reg::Key::ui_menu_chronicle_full).maxValue);
 
     float clamp01(float v) { return std::clamp(v, 0.f, 1.f); }
 
@@ -150,16 +185,16 @@ namespace {
     /// A house as a sign for a building without graphics: wider for larger buildings
     std::vector<PointF> getHouse(BuildingType type)
     {
-        float width = 30.f;
+        float width = HOUSE_WIDTH_OTHER;
         switch(BUILDING_SIZE[type])
         {
-            case BuildingQuality::Hut: width = 24.f; break;
-            case BuildingQuality::Mine: width = 28.f; break;
+            case BuildingQuality::Hut: width = HOUSE_WIDTH_HUT; break;
+            case BuildingQuality::Mine: width = HOUSE_WIDTH_MINE; break;
             case BuildingQuality::Castle:
-            case BuildingQuality::Harbor: width = 44.f; break;
+            case BuildingQuality::Harbor: width = HOUSE_WIDTH_CASTLE; break;
             default: break;
         }
-        const float half = width / 2.f, wall = width * 0.6f, roof = width * 0.45f;
+        const float half = width / 2.f, wall = width * HOUSE_WALL, roof = width * HOUSE_ROOF;
         return {PointF(-half, 0.f), PointF(-half, -wall), PointF(0.f, -wall - roof), PointF(half, -wall),
                 PointF(half, 0.f)};
     }
@@ -210,15 +245,10 @@ namespace {
         return fit;
     }
 
-    /// 0 the whole chronicle fits into the room, 1 the HQ at a fixed place, 2 that with the camera following the growth
-    int getLayout()
-    {
-        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_full");
-        return entry ? reg::value(reg::keyOf(*entry)) : 0;
-    }
+    Layout getLayout() { return static_cast<Layout>(reg::value(reg::Key::ui_menu_chronicle_full)); }
 
-    /// The layouts 1 and 2 put the HQ at a fixed place: horizontally at HQ_ROOM_X of the room, vertically where the
-    /// whole chronicle centred in the room has it
+    /// The layouts with the HQ in place put the HQ at a fixed place: horizontally at HQ_ROOM_X of the room, vertically
+    /// where the whole chronicle centred in the room has it
     PointF getAnchor(const Chronicle& c, const RectF& room)
     {
         const Fit centred = makeFit(getExtent(c, static_cast<float>(c.endGf)), room);
@@ -230,7 +260,7 @@ namespace {
     {
         const PointF hq = chronicle::getWorldPos(c.hq);
         const PointF anchor = getAnchor(c, room);
-        const auto ratio = [](float avail, float need) { return need > 0.f ? avail / need : 1e9f; };
+        const auto ratio = [](float avail, float need) { return need > 0.f ? avail / need : UNLIMITED_RATIO; };
         Fit fit;
         fit.world = world;
         fit.size =
@@ -244,7 +274,7 @@ namespace {
 
     Fit makeLayoutFit(const Chronicle& c, const RectF& world, const RectF& room)
     {
-        return getLayout() != 0 ? makeAnchoredFit(c, world, room) : makeFit(world, room);
+        return getLayout() != Layout::WholeFits ? makeAnchoredFit(c, world, room) : makeFit(world, room);
     }
 
     /// The whole chronicle fits
@@ -271,11 +301,11 @@ namespace {
         const float n = static_cast<float>(ZOOM_SAMPLES);
         const RectF world(sum.left / n, sum.top / n, sum.right / n, sum.bottom / n);
         Fit fit = makeLayoutFit(c, world, room);
-        // Not further in than a limit, around the same centre (the HQ in the layouts 1 and 2)
+        // Not further in than a limit, around the same centre (the HQ in the layouts with the HQ in place)
         const float maxSize = last.size * ZOOM_START_MAX;
         if(fit.size > maxSize)
         {
-            if(getLayout() != 0)
+            if(getLayout() != Layout::WholeFits)
             {
                 const PointF hq = chronicle::getWorldPos(c.hq);
                 const PointF anchor = getAnchor(c, room);
@@ -293,11 +323,7 @@ namespace {
     }
 
     /// Index of the chronicle shown in still and reproducible frames
-    unsigned getScene()
-    {
-        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_nr");
-        return entry ? static_cast<unsigned>(reg::value(reg::keyOf(*entry))) : 0u;
-    }
+    unsigned getScene() { return static_cast<unsigned>(reg::value(reg::Key::ui_menu_chronicle_nr)); }
 
     /// Part of a polyline from its start, as long as the part of its length
     /// Adds the part (0..1) of the polyline, returns where it ends
@@ -361,25 +387,13 @@ namespace {
         }
     }
 
-    bool isEnabled()
-    {
-        static const reg::Entry* const entry = reg::find("ui_menu_chronicle");
-        return entry && reg::value(reg::keyOf(*entry)) != 0;
-    }
+    bool isEnabled() { return reg::value(reg::Key::ui_menu_chronicle) != 0; }
 
     /// Fixed point of the cycle in per cent for still frames, 0 if it runs
-    int getStill()
-    {
-        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_at");
-        return entry ? reg::value(reg::keyOf(*entry)) : 0;
-    }
+    int getStill() { return reg::value(reg::Key::ui_menu_chronicle_at); }
 
     /// The effects of the chronicle are on: borders growing out, lights and threads
-    bool hasEffects()
-    {
-        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_fx");
-        return entry && reg::value(reg::keyOf(*entry)) != 0;
-    }
+    bool hasEffects() { return reg::value(reg::Key::ui_menu_chronicle_fx) != 0; }
 
     /// Point of the world the camera looks at when the drawing is larger than the room: the sites placed around the
     /// frame, the nearer in time the more, and a little the HQ; it moves smoothly with the frame
@@ -391,7 +405,7 @@ namespace {
         for(const chronicle::Building& b : c.buildings)
         {
             const float dt = (static_cast<float>(b.siteGf) - gf) / spread;
-            if(std::abs(dt) > 3.f)
+            if(std::abs(dt) > FOCUS_CUTOFF_SPREADS)
                 continue;
             const float w = std::exp(-0.5f * dt * dt);
             sum += chronicle::getWorldPos(b.pos) * w;
@@ -400,18 +414,22 @@ namespace {
         return sum / weights;
     }
 
-    /// The fit of the layout, or at least the legible scale around the focus if that is larger; isZoomed tells which
-    Fit chooseFit(const Chronicle& c, float gf, const RectF& room, bool isGrowing, float scale,
-                  bool* isZoomed = nullptr)
+    /// The fit chosen for a frame, zoomed in to the legible scale around the focus or not
+    struct ChosenFit
+    {
+        Fit fit;
+        bool isZoomed = false;
+    };
+
+    /// The fit of the layout, or at least the legible scale around the focus if that is larger
+    ChosenFit chooseFit(const Chronicle& c, float gf, const RectF& room, bool isGrowing, float scale)
     {
         Fit fit = isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
         const float minSize =
-          std::max(MIN_NODE_PIXELS / std::max(scale, 0.01f), MIN_NODE_ROOM_HEIGHT * room.getHeight())
+          std::max(MIN_NODE_PIXELS / std::max(scale, MIN_DESKTOP_SCALE), MIN_NODE_ROOM_HEIGHT * room.getHeight())
           / static_cast<float>(TR_W);
-        if(isZoomed)
-            *isZoomed = fit.size < minSize;
         if(fit.size >= minSize)
-            return fit;
+            return ChosenFit{fit, false};
         // The view stays on the whole drawing: the focus no closer to its edge than half the room
         const RectF world = getExtent(c, static_cast<float>(c.endGf));
         const float halfW = room.getWidth() / 2.f / minSize, halfH = room.getHeight() / 2.f / minSize;
@@ -425,7 +443,7 @@ namespace {
         fit.size = minSize;
         fit.left = ((room.left + room.right) / 2.f) - ((centre.x - world.left) * minSize);
         fit.top = ((room.top + room.bottom) / 2.f) - ((centre.y - world.top) * minSize);
-        return fit;
+        return ChosenFit{fit, true};
     }
 
     /// Opacity of a point of the drawing by its distance to the edge of the room: fading out over its margin
@@ -433,7 +451,7 @@ namespace {
     {
         const float margin = EDGE_FADE * std::min(room.getWidth(), room.getHeight());
         const float d = std::min({pt.x - room.left, room.right - pt.x, pt.y - room.top, room.bottom - pt.y});
-        return clamp01(d / std::max(margin, 1e-3f));
+        return clamp01(d / std::max(margin, MIN_EDGE_MARGIN));
     }
 
     std::vector<Segment> makeSegments(const Chronicle& c, const Outlines& outlines, float gf, const RectF& room,
@@ -443,8 +461,8 @@ namespace {
         std::vector<Segment> out;
         if(alpha <= 0.f)
             return out;
-        bool isZoomed = false;
-        const Fit fit = chooseFit(c, gf, room, isGrowing, scale, &isZoomed);
+        const ChosenFit chosen = chooseFit(c, gf, room, isGrowing, scale);
+        const Fit& fit = chosen.fit;
         const float pixel = std::max(1.f, std::round(tok::LINE_WIDTH * scale)) / scale;
         const float course = std::max(1.f, static_cast<float>(c.endGf));
         // Part of the course since a game frame (0 before it)
@@ -518,8 +536,9 @@ namespace {
             const float gilding = isDone ? 1.f - clamp01(done / (LIGHT * GILDING)) : 0.f;
             if(gilding > 0.f)
             {
-                addPolyline(out, pts, 1.f, isClosed, pixel * 3.f, tok::withAlpha(GOLD, 0.25f * gilding * alpha));
-                addPolyline(out, pts, 1.f, isClosed, pixel * 1.5f, tok::withAlpha(GOLD, gilding * alpha));
+                addPolyline(out, pts, 1.f, isClosed, pixel * GILDING_GLOW_LINES,
+                            tok::withAlpha(GOLD, GILDING_GLOW_ALPHA * gilding * alpha));
+                addPolyline(out, pts, 1.f, isClosed, pixel * GILDING_LINES, tok::withAlpha(GOLD, gilding * alpha));
             }
         }
 
@@ -531,7 +550,7 @@ namespace {
             out.push_back(Segment{p, p, pixel * 2.f, carrier});
         }
         // Zoomed in, the drawing fades out towards the edges of the room and stops at them
-        if(isZoomed)
+        if(chosen.isZoomed)
         {
             std::vector<Segment> shown;
             shown.reserve(out.size());
@@ -597,7 +616,7 @@ float getZoom(const chronicle::Chronicle& chronicle, float gf, const RectF& room
 
 RectF getShownWorld(const Chronicle& chronicle, float gf, const RectF& room, bool isGrowing, float scale)
 {
-    const Fit fit = chooseFit(chronicle, gf, room, isGrowing, scale);
+    const Fit fit = chooseFit(chronicle, gf, room, isGrowing, scale).fit;
     const auto toWorld = [&fit](float x, float y) {
         return PointF(fit.world.left + ((x - fit.left) / fit.size), fit.world.top + ((y - fit.top) / fit.size));
     };
@@ -641,14 +660,14 @@ bool draw(const RectF& room, float alpha)
     {
         const Chronicle& c = s.chronicles[s.current];
         const float gf = phase.chronicleProgress * static_cast<float>(c.endGf);
-        const bool isGrowing = getLayout() == 2;
+        const bool isGrowing = getLayout() == Layout::Growing;
         const float shown = phase.chronicleAlpha * alpha;
         const float scale = uiPainter::getScale();
-        bool isZoomed = false;
-        const Fit fit = chooseFit(c, gf, room, isGrowing, scale, &isZoomed);
+        const ChosenFit chosen = chooseFit(c, gf, room, isGrowing, scale);
+        const Fit& fit = chosen.fit;
         // Zoomed in, nothing is drawn beyond the room
         std::optional<uiPainter::ScissorScope> clip;
-        if(isZoomed)
+        if(chosen.isZoomed)
             clip.emplace(room);
         // Threads behind the drawing, the lights of finished buildings over it
         if(hasEffects())
@@ -661,8 +680,8 @@ bool draw(const RectF& room, float alpha)
           makeSegments(c, s.outlines[s.current], gf, room, shown, scale, isGrowing, hasEffects() ? &sparks : nullptr));
         for(const Spark& spark : sparks)
         {
-            uiPainter::glow(spark.pos, BURIN_RADIUS * fit.size, tok::withAlpha(GOLD, 0.8f * spark.alpha));
-            uiPainter::glow(spark.pos, 2.f / scale, tok::withAlpha(GOLD, spark.alpha));
+            uiPainter::glow(spark.pos, BURIN_RADIUS * fit.size, tok::withAlpha(GOLD, SPARK_GLOW_ALPHA * spark.alpha));
+            uiPainter::glow(spark.pos, SPARK_CORE_RADIUS / scale, tok::withAlpha(GOLD, spark.alpha));
         }
         if(hasEffects())
             chronicleEffects::drawLights(c, gf, LIGHT * std::max(1.f, static_cast<float>(c.endGf)), fit, fit.size,

@@ -18,20 +18,20 @@ GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-
 GM_SWITCH(ui_theme, Main, true, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-07",
           gettext_noop("Top level"), "", gettext_noop("New interface"), "",
           gettext_noop("New interface (0 off, 1 Roman plan)"))
-GM_SWITCH(ui_menu_chronicle, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-08",
+GM_SWITCH(ui_menu_chronicle, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle"), "ui_theme",
           gettext_noop("Main menu: recorded settlements grow one after the other (0 off, 1 on)"))
-GM_SWITCH(ui_menu_chronicle_at, Main, false, false, 0, 100, 0, 0, 0, Internal, Prototype, "2026-11-08",
+GM_SWITCH(ui_menu_chronicle_at, Main, false, false, 0, 100, 0, 0, 0, Internal, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle still"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"))
-GM_SWITCH(ui_menu_chronicle_full, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Prototype, "2026-11-09",
+GM_SWITCH(ui_menu_chronicle_full, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle size"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle beside the buttons: 0 the whole settlement fits, 1 the HQ stays in "
                        "place, 2 the camera zooms out with the growing border"))
-GM_SWITCH(ui_menu_chronicle_nr, Main, false, false, 0, 99, 0, 0, 0, Internal, Prototype, "2026-11-09",
+GM_SWITCH(ui_menu_chronicle_nr, Main, false, false, 0, 99, 0, 0, 0, Internal, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle number"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: number of the chronicle in still and reproducible frames"))
-GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-15",
+GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle effects"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: borders grow out of new military buildings, finished buildings light up, "
                        "threads sway between the flags (0 off, 1 on)"))
