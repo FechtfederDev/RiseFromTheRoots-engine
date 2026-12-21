@@ -2996,6 +2996,22 @@ msgid "Size of the causes (px)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: milliseconds the mouse rests on an own workshop before a pulse of light runs out to the rim of its reach, as the pulse of the catapults (game addon \"Show building radius\")"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Rest before the reach (ms)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Pulse of the reach (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: brightness in percent of the pulse of light running out to the rim of the reach of an own workshop the mouse rests on (0 none)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Chain of the chosen type"
 msgstr ""
 

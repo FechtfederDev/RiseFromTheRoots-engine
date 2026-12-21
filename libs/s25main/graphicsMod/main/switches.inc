@@ -379,6 +379,15 @@ GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 22, 22, Swit
           gettext_noop("Top level"), "", gettext_noop("Size of the symbols of the causes"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: width of a symbol of a cause of a low productivity in pixels of the "
                        "interface"))
+GM_SWITCH(far_view_workshop_reach_rest_ms, Main, false, true, 0, 2000, 0, 500, 500, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Rest before the reach (ms)"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: milliseconds the mouse rests on an own workshop before a pulse of "
+                       "light runs out to the rim of its reach, as the pulse of the catapults (game addon \"Show "
+                       "building radius\")"))
+GM_SWITCH(far_view_workshop_reach_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-12-11",
+          gettext_noop("Top level"), "", gettext_noop("Pulse of the reach (percent)"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: brightness in percent of the pulse of light running out to the rim "
+                       "of the reach of an own workshop the mouse rests on (0 none)"))
 GM_SWITCH(far_view_workshop_chain_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Chain of the chosen type"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: the roads to the nearest suppliers and consumers of all own "
