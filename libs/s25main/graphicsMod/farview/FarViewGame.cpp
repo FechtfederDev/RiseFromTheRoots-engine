@@ -13,6 +13,7 @@
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "figures/noFigure.h"
+#include "figures/nofActiveSoldier.h"
 #include "figures/nofCarrier.h"
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
@@ -27,6 +28,7 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "helpers/EnumRange.h"
+#include "helpers/containerUtils.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
@@ -36,6 +38,7 @@
 #include "gameTypes/JobTypes.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -327,6 +330,36 @@ bool FlagWaresScope::Light::replace(const glArchivItem_Bitmap& bmp, const Positi
     return false;
 }
 
+namespace {
+    /// Where a figure standing on the node drawn at pos is drawn: walking (or stopped between two nodes) it is as far
+    /// on its way as its Draw puts it, with the time of the frame in the GF (noFigure::interpolateWalkDrawPos),
+    /// standing it is at the node
+    DrawPoint getDrawnPos(const noFigure& figure, const DrawPoint& pos, const bool isStanding)
+    {
+        if(isStanding || !(figure.isMoving() || figure.isStoppedBetweenNodes()))
+            return pos;
+        return figure.interpolateWalkDrawPos(pos);
+    }
+
+    /// A carrier waiting for a ware or for room at the flag stands (nofCarrier::Draw)
+    bool isCarrierStanding(const nofCarrier& carrier)
+    {
+        return carrier.getCarrierState() == CarrierState::WaitForWare
+               || carrier.getCarrierState() == CarrierState::WaitForWareSpace;
+    }
+
+    /// A soldier waiting for a fight, around a building or at his flag stands (nofActiveSoldier::Draw); a passive
+    /// soldier is drawn walking
+    bool isSoldierStanding(const noFigure& soldier)
+    {
+        using State = nofActiveSoldier::SoldierState;
+        constexpr std::array waitingStates{State::WaitingForFight, State::AttackingWaitingAroundBuilding,
+                                           State::AttackingWaitingForDefender, State::DefendingWaiting};
+        return soldier.getGOT() != GO_Type::NofPassivesoldier
+               && helpers::contains(waitingStates, static_cast<const nofActiveSoldier&>(soldier).getState());
+    }
+} // namespace
+
 CarrierScope::CarrierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos)
 {
     // (called for every figure drawn: the cheap tests first)
@@ -340,7 +373,8 @@ CarrierScope::CarrierScope(const frame::FrameContext& context, const noBase& fig
     if(!isLit_)
         return;
     mapLook::setHighlight(true);
-    overlay::add(goods::getWareSpot(static_cast<float>(pos.x), static_cast<float>(pos.y), true));
+    const DrawPoint drawn = getDrawnPos(carrier, pos, isCarrierStanding(carrier));
+    overlay::add(goods::getWareSpot(static_cast<float>(drawn.x), static_cast<float>(drawn.y), true));
 }
 
 CarrierScope::~CarrierScope()
@@ -367,12 +401,14 @@ SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& fig
         case GO_Type::NofPassivesoldier: break;
         default: return;
     }
+    const auto& soldier = static_cast<const noFigure&>(figure);
     // Only the own soldiers: where those of others walk is no business of the viewer
-    isLit_ = isOwnLand(context.world.viewer->getPlayerId(), static_cast<const noFigure&>(figure).getPlayer() + 1u);
+    isLit_ = isOwnLand(context.world.viewer->getPlayerId(), soldier.getPlayer() + 1u);
     if(!isLit_)
         return;
     mapLook::setHighlight(true);
-    overlay::add(militaryPlan::getSoldierSpot(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+    const DrawPoint drawn = getDrawnPos(soldier, pos, isSoldierStanding(soldier));
+    overlay::add(militaryPlan::getSoldierSpot(static_cast<float>(drawn.x), static_cast<float>(drawn.y)));
 }
 
 SoldierScope::~SoldierScope()

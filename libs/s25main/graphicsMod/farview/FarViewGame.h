@@ -67,7 +67,8 @@ private:
 };
 
 /// GameWorldView draws a figure at pos: in the goods and roads view as a plan a carrier (a donkey, a boat) carrying a
-/// ware that is lit (goods::isLit) keeps its colour and glows. While it lives, what is drawn is highlighted.
+/// ware that is lit (goods::isLit) keeps its colour and glows where it is drawn (walking, as far on its way as its Draw
+/// puts it). While it lives, what is drawn is highlighted.
 class CarrierScope
 {
 public:
@@ -81,7 +82,8 @@ private:
 };
 
 /// GameWorldView draws a figure at pos: in the military view as a plan an own soldier walking (to a building, to an
-/// attack, to defend) keeps his colour and glows. While it lives, what is drawn is highlighted.
+/// attack, to defend) keeps his colour and glows where he is drawn (walking, as far on his way as his Draw puts him).
+/// While it lives, what is drawn is highlighted.
 class SoldierScope
 {
 public:
