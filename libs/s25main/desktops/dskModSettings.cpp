@@ -22,6 +22,8 @@
 #include "graphicsMod/MenuRows.h"
 #include "graphicsMod/assetViewer/SetPreview.h"
 #include "graphicsMod/ui/UiFooter.h"
+#include "graphicsMod/ui/UiMenuTree.h"
+#include "graphicsMod/ui/UiSettingsPage.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
@@ -40,16 +42,21 @@ namespace choice = graphicsMod::landscapeChoice;
 namespace menu = graphicsMod::menu;
 namespace menuRows = graphicsMod::menuRows;
 namespace reg = graphicsMod::reg;
+namespace settingsPage = graphicsMod::uiSettingsPage;
 
 namespace {
 enum
 {
+    /// The decoration of the compact layout below all controls
+    ID_rootDecoration,
     ID_txtTitle,
     ID_grpTabs,
     ID_txtHint,
     ID_btBack,
     ID_msgInterfaceOff,
-    ID_grpTab0 = 100 // + index of the tab
+    ID_grpTab0 = 100, // + index of the tab
+                      /// The compact layout, above all controls
+    ID_compactPage = 1000
 };
 /// Controls inside the group of a tab
 enum
@@ -98,6 +105,23 @@ constexpr int PREVIEW_INSET = 4;
 constexpr unsigned MISSING_COLOR = 0xFFE05040;
 /// Choices of a landscape before its packs: the original files
 constexpr unsigned NUM_LANDSCAPE_SETS = 1;
+/// In the compact layout: the preview of the graphics set and the terrain of a landscape below their rows, in rows
+constexpr float COMPACT_PREVIEW_ROWS = 2.6f;
+constexpr float COMPACT_TERRAIN_ROWS = 1.4f;
+
+/// A row of the stages of an item in the compact layout: a switch for off and on, else the buttons of the stages
+settingsPage::Row getStageRow(Window& tab, unsigned textId, unsigned groupId, const menu::Item& item)
+{
+    auto* name = tab.getCtrl<ctrlText>(textId);
+    auto& stages = *tab.getCtrl<ctrlOptionGroup>(groupId);
+    const std::vector<unsigned> values = menu::getStages(item);
+    if(values == std::vector<unsigned>{settingsPage::Switch::OFF_ID, settingsPage::Switch::ON_ID})
+        return settingsPage::Row{settingsPage::RowKind::Switch, name, {&stages}};
+    settingsPage::Row row{settingsPage::RowKind::Segments, name, {}};
+    for(const unsigned value : values)
+        row.controls.push_back(stages.getCtrl<Window>(value));
+    return row;
+}
 std::string getHint()
 {
     const std::string& failedPack = choice::getFailedPack();
@@ -139,6 +163,71 @@ dskModSettings::dskModSettings(const Page page) : Desktop(LOADER.getImageN("setu
     if(auto* buttons = getCtrl<ctrlOptionGroup>(ID_grpTabs))
         buttons->setSelection(0);
     showTab(0);
+    addCompactPage();
+}
+
+void dskModSettings::addCompactPage()
+{
+    using Kind = settingsPage::RowKind;
+    using Symbol = graphicsMod::uiMenuTree::Symbol;
+    auto* tabButtons = getCtrl<ctrlOptionGroup>(ID_grpTabs);
+    std::vector<settingsPage::Tab> tabs;
+    for(unsigned i = 0; i < tabs_.size(); ++i)
+    {
+        auto& group = *getCtrl<ctrlGroup>(ID_grpTab0 + i);
+        settingsPage::Tab tab{tabButtons ? tabButtons->getCtrl<Window>(i) : nullptr,
+                              tabs_[i].hasPackages ? Symbol::Eye : Symbol::Sliders,
+                              &group,
+                              {}};
+        std::vector<settingsPage::Row> rows;
+        for(unsigned row = 0; row < tabs_[i].items.size(); ++row)
+            rows.push_back(getStageRow(group, ID_txtRow + row, ID_grpRow + row, *tabs_[i].items[row]));
+        if(tabs_[i].hasPackages)
+        {
+            const auto control = [&group](unsigned textId, unsigned id) {
+                return settingsPage::Row{Kind::Control, group.getCtrl<ctrlText>(textId), {group.getCtrl<Window>(id)}};
+            };
+            rows.push_back(control(ID_txtColourWorld, ID_cbColourWorld));
+            settingsPage::Row preview{Kind::Text, group.getCtrl<ctrlText>(ID_txtPreview), {}};
+            for(unsigned slot = 0; slot < PREVIEW_SLOTS; ++slot)
+                preview.below.push_back(group.getCtrl<Window>(ID_dpPreview0 + slot));
+            preview.belowRows = COMPACT_PREVIEW_ROWS;
+
+            auto& packs = *group.getCtrl<ctrlGroup>(ID_grpPacks);
+            settingsPage::Row packsOn{
+              Kind::Switch, packs.getCtrl<ctrlText>(ID_txtPacksOn), {packs.getCtrl<Window>(ID_grpPacksOn)}};
+            packsOn.note = packs.getCtrl<ctrlText>(ID_txtPacksOnNote);
+            std::vector<settingsPage::Row> landscapes{packsOn};
+            for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; ++landscape)
+            {
+                settingsPage::Row row{Kind::Control,
+                                      packs.getCtrl<ctrlText>(ID_txtLandscape0 + landscape),
+                                      {packs.getCtrl<Window>(ID_cbLandscape0 + landscape),
+                                       packs.getCtrl<Window>(ID_dpLandscapeOff0 + landscape)}};
+                row.below = {packs.getCtrl<Window>(ID_dpTerrain0 + landscape)};
+                row.belowRows = COMPACT_TERRAIN_ROWS;
+                landscapes.push_back(std::move(row));
+            }
+            tab.columns[0] = {
+              settingsPage::Section{_("Look"), std::move(rows)},
+              settingsPage::Section{_("Graphics set"), {control(ID_txtSet, ID_cbSet), std::move(preview)}}};
+            tab.columns[1] = {settingsPage::Section{_("Texture packs"), std::move(landscapes)}};
+        } else
+        {
+            // The theme of the interface in its own column, the extensions of the play beside it
+            std::vector<settingsPage::Row> themeRows, playRows;
+            for(unsigned row = 0; row < rows.size(); ++row)
+                (tabs_[i].items[row]->stageKey == reg::Key::ui_theme ? themeRows : playRows).push_back(rows[row]);
+            tab.columns[0] = {settingsPage::Section{_("Interface"), std::move(themeRows)}};
+            tab.columns[1] = {settingsPage::Section{_("Play"), std::move(playRows)}};
+        }
+        tabs.push_back(std::move(tab));
+    }
+    auto* page = addCtrl(std::make_unique<settingsPage::Page>(
+      this, ID_compactPage, *getCtrl<ctrlText>(ID_txtTitle), std::move(tabs),
+      std::vector<settingsPage::BottomButton>{{getCtrl<Window>(ID_btBack), Symbol::Back}}, std::vector<Window*>{}));
+    page->setHint(*getCtrl<ctrlText>(ID_txtHint));
+    page->addDecoration(ID_rootDecoration, *background);
 }
 
 dskModSettings::~dskModSettings() = default;
@@ -405,6 +494,14 @@ void dskModSettings::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
     updateRows();
+    getCtrl<settingsPage::Page>(ID_compactPage)->place();
+}
+
+void dskModSettings::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    // The desktop scales the places of RttR, the compact layout is made anew for the new size
+    getCtrl<settingsPage::Page>(ID_compactPage)->restore();
+    Desktop::msgScreenResize(sr);
 }
 
 void dskModSettings::showTab(const unsigned index)

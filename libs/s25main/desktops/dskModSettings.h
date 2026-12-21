@@ -29,7 +29,8 @@ struct PackageInfo;
 /// packs exclude each other. The game options: the theme of the interface (turning it off tells first that the all key
 /// in the main menu turns it back on) and the extensions of the play (graphicsMod::menu::getGameOptions), each on or
 /// off. A change acts at once (a graphics set is loaded when the page is left) and is saved. Offered while the theme of
-/// the interface is.
+/// the interface is. With the new menus of the theme the same controls stand in the compact layout of the settings
+/// (graphicsMod::uiSettingsPage).
 class dskModSettings : public Desktop
 {
 public:
@@ -61,10 +62,13 @@ private:
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgGroupComboSelectItem(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgPaintBefore() override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
     void drawImpl() override;
     void msgMsgBoxResult(unsigned msgbox_id, MsgboxResult mbr) override;
 
     void addTabs();
+    /// Describes the controls of the tabs for the compact layout
+    void addCompactPage();
     /// The tab of the graphics page
     void addGraphicsTabs();
     /// The tab of the game options

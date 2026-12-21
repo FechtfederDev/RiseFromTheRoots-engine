@@ -65,8 +65,8 @@ public:
     float getRowScale() const { return rowScale_; }
 
     uiPainter::RectF getTab(unsigned index, unsigned count) const;
-    /// Button below the rows, 0 left and 1 right, below the bottom of the content
-    uiPainter::RectF getBottomButton(unsigned index, float contentBottom) const;
+    /// Button below the rows, side by side in the middle from the left, below the bottom of the content
+    uiPainter::RectF getBottomButton(unsigned index, unsigned count, float contentBottom) const;
     /// Middle of the title and the top of its stroke
     float getTitleMiddleX() const;
     float getTitleTop() const;
@@ -90,6 +90,8 @@ public:
     uiPainter::RectF getPicture(unsigned column, float rowTop) const;
     /// Middle of the symbol in a button
     float getSymbolCentre(const uiPainter::RectF& button) const;
+    /// Places of count controls side by side over the width of the column, from top to bottom
+    uiPainter::RectF getBelow(unsigned column, float top, float bottom, unsigned index, unsigned count) const;
 
 private:
     uiPainter::RectF visible_;
@@ -101,8 +103,11 @@ private:
 /// The control of a row and how it is shown
 enum class RowKind
 {
-    /// A choice, an input or a button right-aligned in the column
+    /// A choice, an input or a button right-aligned in the column; several controls of the row share the place (one of
+    /// them is shown at a time)
     Control,
+    /// Only the text of the row, for the controls below it
+    Text,
     /// A group of the buttons on (ON_ID) and off (OFF_ID) shown as a switch
     Switch,
     /// The buttons of a group side by side in the place of a control, in the order given
@@ -125,6 +130,11 @@ struct Row
     std::optional<uiMenuTree::Symbol> symbol = {};
     /// Picture beside the controls of this row and of the one above it
     Window* picture = nullptr;
+    /// A smaller text below the text of the row
+    ctrlText* note = nullptr;
+    /// Controls side by side over the width of the column below the row (pictures of a preview), in this many rows
+    std::vector<Window*> below = {};
+    float belowRows = 0.f;
 };
 
 struct Section
@@ -135,6 +145,7 @@ struct Section
 
 struct Tab
 {
+    /// nullptr for the single tab of a page, the title names it
     Window* button;
     uiMenuTree::Symbol symbol;
     /// Group with the controls of the tab, visible while it is chosen
@@ -154,7 +165,7 @@ class Page : public Window
 {
 public:
     /// onlyCompact: controls that are shown only in the compact layout
-    Page(Window* parent, unsigned id, ctrlText& title, std::vector<Tab> tabs, std::array<BottomButton, 2> bottom,
+    Page(Window* parent, unsigned id, ctrlText& title, std::vector<Tab> tabs, std::vector<BottomButton> bottom,
          std::vector<Window*> onlyCompact);
 
     /// Puts the controls into the compact layout while it is shown, else back where they were made. Before each
@@ -165,6 +176,8 @@ public:
 
     /// Switch shown for the group of a row, nullptr if there is none
     Switch* getSwitch(const ctrlOptionGroup& group) const;
+    /// A line of text at the left edge of the content beside the buttons below
+    void setHint(ctrlText& hint) { hint_ = &hint; }
 
     /// Adds the roots at the bottom of the desktop with this background below the page (uiMenuTree::
     /// drawRootDecoration), as a control with the id: the lowest id of the desktop draws them below its controls
@@ -188,13 +201,15 @@ private:
     void save(Window& window);
     void apply(const Geometry& geometry);
     void placeRow(const Geometry& geometry, unsigned column, float top, const Row& row);
+    void placeBelow(const Geometry& geometry, unsigned column, float top, const Row& row);
     void drawSymbols(const Geometry& geometry) const;
     void setPlace(Window& window, const uiPainter::RectF& rect);
     void setLabelPlace(ctrlText& label, float left, float middle);
 
     ctrlText& title_;
     std::vector<Tab> tabs_;
-    std::array<BottomButton, 2> bottom_;
+    std::vector<BottomButton> bottom_;
+    ctrlText* hint_ = nullptr;
     std::vector<Window*> onlyCompact_;
     std::vector<Switch*> switches_;
     std::vector<Saved> saved_;

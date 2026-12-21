@@ -75,6 +75,10 @@ namespace {
     constexpr float BOTTOM_MIN_GAP = 76.f;
     /// Middle of the symbol of a button from its left edge
     constexpr float SYMBOL_LEFT = 52.f;
+    /// Controls below a row: the gap between them and to the next row
+    constexpr float BELOW_GAP = 24.f;
+    /// The text of a row with a note below it moves up by this part of the row, the note stands as far below
+    constexpr float NOTE_SHIFT = 0.2f;
     /// A control is at least this many lines of its text high (RttR: 22 units for a line of about 14)
     constexpr float CONTROL_LINES = 1.5f;
     /// Space between the text of a row and its control; a control is never narrower than this part of its width
@@ -109,6 +113,18 @@ namespace {
         while(!text.empty() && (text.back() == ':' || text.back() == ' '))
             text.pop_back();
         return text;
+    }
+
+    /// Height of the row with the controls below it
+    float getRowSpan(const Geometry& geometry, const Row& row)
+    {
+        return geometry.getRowHeight() * (1.f + row.belowRows);
+    }
+
+    unsigned countTabButtons(const std::vector<Tab>& tabs)
+    {
+        return static_cast<unsigned>(
+          std::count_if(tabs.begin(), tabs.end(), [](const Tab& tab) { return tab.button != nullptr; }));
     }
 
     Rect toRect(const RectF& rect)
@@ -201,9 +217,10 @@ RectF Geometry::getTab(const unsigned index, const unsigned count) const
     return RectF(toX(left), top, toX(left + TAB_WIDTH), top + BUTTON_HEIGHT * rowScale_);
 }
 
-RectF Geometry::getBottomButton(const unsigned index, const float contentBottom) const
+RectF Geometry::getBottomButton(const unsigned index, const unsigned count, const float contentBottom) const
 {
-    const float left = index == 0u ? CANVAS_MIDDLE - BOTTOM_GAP / 2.f - BOTTOM_WIDTH : CANVAS_MIDDLE + BOTTOM_GAP / 2.f;
+    const float width = static_cast<float>(count) * BOTTOM_WIDTH + static_cast<float>(count - 1u) * BOTTOM_GAP;
+    const float left = CANVAS_MIDDLE - width / 2.f + static_cast<float>(index) * (BOTTOM_WIDTH + BOTTOM_GAP);
     const float top = std::max(toY(BOTTOM_TOP), contentBottom + BOTTOM_MIN_GAP * rowScale_);
     return RectF(toX(left), top, toX(left + BOTTOM_WIDTH), top + BUTTON_HEIGHT * rowScale_);
 }
@@ -303,9 +320,19 @@ float Geometry::getSymbolCentre(const RectF& button) const
     return button.left + SYMBOL_LEFT * scale_;
 }
 
-Page::Page(Window* parent, const unsigned id, ctrlText& title, std::vector<Tab> tabs,
-           std::array<BottomButton, 2> bottom, std::vector<Window*> onlyCompact)
-    : Window(parent, id, DrawPoint(0, 0)), title_(title), tabs_(std::move(tabs)), bottom_(bottom),
+RectF Geometry::getBelow(const unsigned column, const float top, const float bottom, const unsigned index,
+                         const unsigned count) const
+{
+    const float gap = BELOW_GAP * scale_;
+    const float left = getColumnLeft(column);
+    const float width = (COLUMN_WIDTH * scale_ - static_cast<float>(count - 1u) * gap) / static_cast<float>(count);
+    const float controlLeft = left + static_cast<float>(index) * (width + gap);
+    return RectF(controlLeft, top, controlLeft + width, bottom - gap);
+}
+
+Page::Page(Window* parent, const unsigned id, ctrlText& title, std::vector<Tab> tabs, std::vector<BottomButton> bottom,
+           std::vector<Window*> onlyCompact)
+    : Window(parent, id, DrawPoint(0, 0)), title_(title), tabs_(std::move(tabs)), bottom_(std::move(bottom)),
       onlyCompact_(std::move(onlyCompact))
 {
     for(const Tab& tab : tabs_)
@@ -444,8 +471,13 @@ void Page::apply(const Geometry& geometry)
 {
     save(title_);
     title_.setVisible(false);
-    for(unsigned i = 0; i < tabs_.size(); ++i)
-        setPlace(*tabs_[i].button, geometry.getTab(i, static_cast<unsigned>(tabs_.size())));
+    const unsigned numTabButtons = countTabButtons(tabs_);
+    unsigned tabIndex = 0;
+    for(const Tab& tab : tabs_)
+    {
+        if(tab.button)
+            setPlace(*tab.button, geometry.getTab(tabIndex++, numTabButtons));
+    }
     for(Window* window : onlyCompact_)
         window->setVisible(true);
     float contentBottom = geometry.getContentTop();
@@ -462,15 +494,21 @@ void Page::apply(const Geometry& geometry)
                 for(const Row& row : section.rows)
                 {
                     placeRow(geometry, column, top, row);
-                    top += geometry.getRowHeight();
+                    top += getRowSpan(geometry, row);
                 }
             }
             contentBottom = std::max(contentBottom, top);
         }
     }
     // The buttons below stay at their place on every tab, below the longest column
-    for(unsigned i = 0; i < bottom_.size(); ++i)
-        setPlace(*bottom_[i].button, geometry.getBottomButton(i, contentBottom));
+    const auto numBottom = static_cast<unsigned>(bottom_.size());
+    for(unsigned i = 0; i < numBottom; ++i)
+        setPlace(*bottom_[i].button, geometry.getBottomButton(i, numBottom, contentBottom));
+    if(hint_ && numBottom > 0u)
+    {
+        const RectF first = geometry.getBottomButton(0, numBottom, contentBottom);
+        setLabelPlace(*hint_, geometry.getColumnLeft(0), (first.top + first.bottom) / 2.f);
+    }
 }
 
 void Page::placeRow(const Geometry& geometry, const unsigned column, const float top, const Row& row)
@@ -478,9 +516,13 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
     const float left = geometry.getColumnLeft(column);
     const float middle = top + geometry.getRowHeight() / 2.f;
     float controlWidth = geometry.getControlWidth();
+    // A note below the text of the row moves it up
+    const float noteShift = row.note ? NOTE_SHIFT * geometry.getRowHeight() : 0.f;
+    if(row.note)
+        setLabelPlace(*row.note, left, middle + noteShift);
     if(row.label)
     {
-        setLabelPlace(*row.label, left, middle);
+        setLabelPlace(*row.label, left, middle - noteShift);
         // A long text pushes the control to the right, down to a part of its width
         if(const glFont* font = row.label->getFont())
         {
@@ -492,7 +534,11 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
     const RectF control = geometry.getControl(column, top, controlWidth);
     switch(row.kind)
     {
-        case RowKind::Control: setPlace(*row.controls.front(), control); break;
+        case RowKind::Control:
+            for(Window* alternative : row.controls)
+                setPlace(*alternative, control);
+            break;
+        case RowKind::Text: break;
         case RowKind::Action:
         {
             auto* button = static_cast<ctrlTextButton*>(row.controls.front());
@@ -540,6 +586,15 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
     }
     if(row.picture)
         setPlace(*row.picture, geometry.getPicture(column, top));
+    placeBelow(geometry, column, top + geometry.getRowHeight(), row);
+}
+
+void Page::placeBelow(const Geometry& geometry, const unsigned column, const float top, const Row& row)
+{
+    const auto count = static_cast<unsigned>(row.below.size());
+    const float bottom = top + geometry.getRowHeight() * row.belowRows;
+    for(unsigned i = 0; i < count; ++i)
+        setPlace(*row.below[i], geometry.getBelow(column, top, bottom, i, count));
 }
 
 void Page::drawImpl()
@@ -593,7 +648,8 @@ void Page::drawImpl()
                 top += geometry.getHeadingHeight();
                 for(const Row& row : section.rows)
                 {
-                    top += geometry.getRowHeight();
+                    const float middle = top + geometry.getRowHeight() / 2.f;
+                    top += getRowSpan(geometry, row);
                     if(row.kind == RowKind::Action)
                     {
                         const auto* button = static_cast<const ctrlTextButton*>(row.controls.front());
@@ -601,10 +657,8 @@ void Page::drawImpl()
                                                      [button](const auto& saved) { return saved.first == button; });
                         if(it != savedActionTexts_.end())
                         {
-                            NormalFont->draw(
-                              DrawPoint(static_cast<int>(left), static_cast<int>(top - geometry.getRowHeight() / 2.f))
-                                + origin,
-                              it->second, FontStyle::LEFT | FontStyle::VCENTER, COLOR_YELLOW);
+                            NormalFont->draw(DrawPoint(static_cast<int>(left), static_cast<int>(middle)) + origin,
+                                             it->second, FontStyle::LEFT | FontStyle::VCENTER, COLOR_YELLOW);
                         }
                     }
                     for(const Window* control : row.controls)
@@ -613,11 +667,11 @@ void Page::drawImpl()
                         const Switch* sw = group ? getSwitch(*group) : nullptr;
                         if(!sw || !sw->isVisible() || !control->getParent()->isVisible())
                             continue;
-                        NormalFont->draw(DrawPoint(static_cast<int>(geometry.getStateWordRight(column)),
-                                                   static_cast<int>(top - geometry.getRowHeight() / 2.f))
-                                           + origin,
-                                         sw->isOn() ? _("On") : _("Off"), FontStyle::RIGHT | FontStyle::VCENTER,
-                                         sw->isOn() ? tok::toArgb(tok::TEXT) : tok::toArgb(tok::TEXT_QUIET));
+                        NormalFont->draw(
+                          DrawPoint(static_cast<int>(geometry.getStateWordRight(column)), static_cast<int>(middle))
+                            + origin,
+                          sw->isOn() ? _("On") : _("Off"), FontStyle::RIGHT | FontStyle::VCENTER,
+                          sw->isOn() ? tok::toArgb(tok::TEXT) : tok::toArgb(tok::TEXT_QUIET));
                     }
                     uiPainter::fillRect(uiPainter::snap(offset(RectF(left, top - tok::LINE_WIDTH, right, top)), scale),
                                         tok::withAlpha(BRONZE, ROW_LINE_ALPHA * alpha));
@@ -662,7 +716,10 @@ void Page::drawSymbols(const Geometry& geometry) const
         }
     };
     for(const Tab& tab : tabs_)
-        drawButton(*tab.button, tab.symbol);
+    {
+        if(tab.button)
+            drawButton(*tab.button, tab.symbol);
+    }
     for(const BottomButton& button : bottom_)
         drawButton(*button.button, button.symbol);
     for(const Tab& tab : tabs_)

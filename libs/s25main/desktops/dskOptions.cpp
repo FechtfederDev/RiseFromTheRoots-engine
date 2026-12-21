@@ -608,8 +608,8 @@ void dskOptions::addModPage()
                        {_("Technology"), {control(sound, ID_txtAudioDriver, ID_cbAudioDriver)}}}}}});
     addCtrl(std::make_unique<page::Page>(
       this, ID_modPage, *getCtrl<ctrlText>(ID_txtOptions), std::move(tabs),
-      std::array<page::BottomButton, 2>{page::BottomButton{getCtrl<Window>(ID_btAddons), Symbol::Puzzle},
-                                        page::BottomButton{getCtrl<Window>(ID_btBack), Symbol::Back}},
+      std::vector<page::BottomButton>{page::BottomButton{getCtrl<Window>(ID_btAddons), Symbol::Puzzle},
+                                      page::BottomButton{getCtrl<Window>(ID_btBack), Symbol::Back}},
       std::vector<Window*>{graphics.getCtrl<Window>(ID_btModOptions)}));
     getCtrl<page::Page>(ID_modPage)->addDecoration(ID_rootDecoration, *background);
 }

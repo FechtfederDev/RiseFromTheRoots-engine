@@ -1651,3 +1651,15 @@ msgstr "Öffnen"
 #: libs/s25main/desktops/dskOptions.cpp
 msgid "Open window"
 msgstr "Öffnen"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Look"
+msgstr "Optik"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Interface"
+msgstr "Oberfläche"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Play"
+msgstr "Spiel"

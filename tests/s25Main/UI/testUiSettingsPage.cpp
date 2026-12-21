@@ -7,6 +7,8 @@
 #include "Settings.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
+#include "controls/ctrlTextButton.h"
+#include "desktops/dskModSettings.h"
 #include "desktops/dskOptions.h"
 #include "driver/MouseCoords.h"
 #include "files.h"
@@ -219,14 +221,68 @@ BOOST_AUTO_TEST_CASE(RowsGrowWhenTheirTextDoesNotFitAndTheButtonsStayBelowThem)
     // The content of 2400 canvas pixels in the middle of the visible width
     BOOST_TEST(deck.getColumnLeft(0) == 640.f - 1200.f * scale, boost::test_tools::tolerance(1e-3f));
     BOOST_TEST(deck.getColumnRight(1) == 640.f + 1200.f * scale, boost::test_tools::tolerance(1e-3f));
-    BOOST_TEST(deck.getBottomButton(0, deck.getContentTop()).top == 1560.f * scale,
+    BOOST_TEST(deck.getBottomButton(0, 2, deck.getContentTop()).top == 1560.f * scale,
                boost::test_tools::tolerance(1e-3f));
+    // Two buttons left and right of the middle, a single one in the middle
+    BOOST_TEST(deck.getBottomButton(0, 2, 0.f).right < 640.f);
+    BOOST_TEST(deck.getBottomButton(1, 2, 0.f).left > 640.f);
+    const RectF single = deck.getBottomButton(0, 1, 0.f);
+    BOOST_TEST((single.left + single.right) / 2.f == 640.f, boost::test_tools::tolerance(1e-3f));
     // Larger text (GUI scale 150 %, 533 units high): the rows grow, a long column pushes the buttons down
     const page::Geometry large(RectF(0.f, 0.f, 853.f, 533.f), 14.f);
     BOOST_TEST(large.getRowScale() > large.getScale());
     BOOST_TEST(large.getControl(0, 0.f, 10.f).getHeight() >= 1.5f * 14.f - 1e-3f);
-    const float longColumnBottom = large.getBottomButton(1, 0.f).top + 10.f;
-    BOOST_TEST(large.getBottomButton(1, longColumnBottom).top > longColumnBottom);
+    const float longColumnBottom = large.getBottomButton(1, 2, 0.f).top + 10.f;
+    BOOST_TEST(large.getBottomButton(1, 2, longColumnBottom).top > longColumnBottom);
+}
+
+BOOST_AUTO_TEST_CASE(PagesOfTheModOptionsShowTheirRowsCompactAndWithoutTheNewMenusTheLayoutOfRttR)
+{
+    for(const auto kind : {dskModSettings::Page::Graphics, dskModSettings::Page::GameOptions})
+    {
+        dskModSettings modSettings(kind);
+        // The messages of the desktop are those of a window
+        Window& modPage = modSettings;
+        const auto before = getPlaces(modPage);
+        set("ui_menu_tree", 1);
+        modPage.msgPaintBefore();
+        const page::Page& compact = *modPage.getCtrls<page::Page>().front();
+        BOOST_TEST(compact.isPlaced());
+        // Each group of on and off is a switch, also the one of the texture packs in its own group
+        const std::vector<ctrlOptionGroup*> groups = getOnOffGroups(modPage);
+        BOOST_TEST_REQUIRE(!groups.empty());
+        for(const ctrlOptionGroup* group : groups)
+        {
+            const page::Switch* sw = compact.getSwitch(*group);
+            BOOST_TEST_REQUIRE(sw);
+            BOOST_TEST(sw->isVisible());
+            BOOST_TEST(!group->isVisible());
+        }
+        // The button back below every visible control of the page (the hint stands beside it)
+        const ctrlTextButton* back = nullptr;
+        for(const ctrlTextButton* button : modPage.getCtrls<ctrlTextButton>())
+        {
+            if(button->getText() == "Back")
+                back = button;
+        }
+        BOOST_TEST_REQUIRE(back);
+        for(const auto& [ctrl, place] : getPlaces(modPage))
+        {
+            if(ctrl != back && place.isVisible && place.size.y > 0u && !dynamic_cast<const ctrlText*>(ctrl)
+               && ctrl->getParent()->isVisible())
+                BOOST_TEST(place.pos.y + static_cast<int>(place.size.y) <= back->getDrawPos().y);
+        }
+
+        set("ui_menu_tree", 0);
+        modPage.msgPaintBefore();
+        const auto after = getPlaces(modPage);
+        for(const auto& [ctrl, place] : before)
+        {
+            const auto it = after.find(ctrl);
+            BOOST_TEST_REQUIRE((it != after.end()));
+            BOOST_TEST((it->second == place));
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()
