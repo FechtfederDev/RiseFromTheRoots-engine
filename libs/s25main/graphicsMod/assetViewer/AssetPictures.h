@@ -70,7 +70,7 @@ void drawTiled(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bou
 /// Draw the diamond between the middles of the edges of a part of the image (a texture of water or lava in an atlas)
 /// into the bounds (scaled, centred, aspect kept), the corners of the bounds left as they are
 void drawDiamond(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds);
-/// Draw the HD graphic into the bounds (centred, aspect kept), its player color in the given one
+/// Draw the HD graphic into the bounds (scaled with filtering, centred, aspect kept), its player color in the given one
 void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor);
 /// Cross out the bounds in the color, the middle left free for a text
 void drawMissingMark(const Rect& bounds, unsigned color);

@@ -24,10 +24,13 @@
 
 namespace graphicsMod::assetViewer {
 namespace {
+    /// A bitmap of an HD graphic, filtered linearly as it is scaled
     std::unique_ptr<glArchivItem_Bitmap> toBitmap(const libsiedler2::PixelBufferBGRA& buffer)
     {
         auto bitmap = std::make_unique<glArchivItem_Bitmap_Raw>();
         bitmap->create(buffer);
+        // The bitmaps of RttR take the nearest pixel while they interpolate (glArchivItem_BitmapBase::generateTexture)
+        bitmap->setInterpolateTexture(false);
         return bitmap;
     }
 
@@ -108,8 +111,9 @@ glArchivItem_BitmapBase* Pictures::getImage(const ImageId& id, const bool isReso
     if(!archive)
         return nullptr;
     auto* bitmap = dynamic_cast<glArchivItem_BitmapBase*>(archive->get(id.second));
+    // The pixels of the old graphics stay visible as they are scaled up: the nearest pixel (as in toBitmap)
     if(bitmap)
-        bitmap->setInterpolateTexture(false);
+        bitmap->setInterpolateTexture(true);
     return bitmap;
 }
 
