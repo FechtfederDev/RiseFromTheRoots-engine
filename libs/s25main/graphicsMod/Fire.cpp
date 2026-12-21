@@ -11,7 +11,6 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/core/Fallback.h"
-#include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
@@ -55,14 +54,6 @@ namespace {
     // Premultiplied like the flame shader.
     const graphicsMod::glsl::Source RUIN_SHADER("light/Fire.ruin.frag.glsl");
 
-    struct Programs
-    {
-        gl::Program flame;
-        GLint heap = -1, flameParams = -1, move = -1, seed = -1, clip = -1, glow = -1;
-        gl::Program ruin;
-        GLint rMask = -1, rRubble = -1, rFrames = -1, rRubbleMap = -1, rLook = -1, rMove = -1, rGlow = -1, rShape = -1;
-    };
-
     /// Uniforms of the flames of a fire in the batch of the effects
     struct Licks
     {
@@ -74,35 +65,6 @@ namespace {
         GLuint rubble;
     };
 
-    struct State
-    {
-        Programs prog;
-        /// Mask texture of the burning sprites (style Ruin), invalid until built; maskFailed: the sprites are missing
-        gl::Texture mask;
-        bool maskFailed = false;
-        Stats stats;
-        /// Fires collected in the batch of the effects (graphicsMod::effectBatch)
-        std::vector<Licks> licks;
-        std::vector<Ruin> ruins;
-    };
-
-    void releaseGl(bool /*contextCurrent*/);
-    State& state()
-    {
-        static State s;
-        static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
-        (void)registered;
-        return s;
-    }
-    /// The GL context goes away: delete the programs (if it is still current) and create them again on the next use
-    void releaseGl(bool /*contextCurrent*/)
-    {
-        State& s = state();
-        s.prog = Programs{};
-        s.mask.reset();
-        s.maskFailed = false;
-    }
-
     gl::Program link(const char* fragment, const char* name)
     {
         return graphicsMod::glProgram::build(VERTEX_SHADER, fragment, "fire shader (vertex)",
@@ -110,42 +72,120 @@ namespace {
                                              std::string("fire shader (link ") + name + ")");
     }
 
-    /// Programs for the current GL context, created on first use. nullptr if the driver lacks something.
-    const Programs* getPrograms()
+    struct FlameProgram
     {
-        State& s = state();
-        if(s.prog.flame.isValid() || reg::isFailed(reg::Key::fire_render))
-            return s.prog.flame.isValid() ? &s.prog : nullptr;
-        try
-        {
-            graphicsMod::fallback::require(glCreateShader && glUseProgram && glBlendFuncSeparate && glActiveTexture,
-                                           "OpenGL shaders (2.0) are not available");
-            Programs p;
-            p.flame = link(FLAME_SHADER, "flame");
-            p.heap = glGetUniformLocation(p.flame.get(), "uHeap");
-            p.flameParams = glGetUniformLocation(p.flame.get(), "uFlame");
-            p.move = glGetUniformLocation(p.flame.get(), "uMove");
-            p.seed = glGetUniformLocation(p.flame.get(), "uSeed");
-            p.clip = glGetUniformLocation(p.flame.get(), "uClip");
-            p.glow = glGetUniformLocation(p.flame.get(), "uGlow");
-            p.ruin = link(RUIN_SHADER, "ruin");
-            p.rMask = glGetUniformLocation(p.ruin.get(), "uMask");
-            p.rRubble = glGetUniformLocation(p.ruin.get(), "uRubble");
-            p.rFrames = glGetUniformLocation(p.ruin.get(), "uFrames");
-            p.rRubbleMap = glGetUniformLocation(p.ruin.get(), "uRubbleMap");
-            p.rLook = glGetUniformLocation(p.ruin.get(), "uLook");
-            p.rMove = glGetUniformLocation(p.ruin.get(), "uMove");
-            p.rGlow = glGetUniformLocation(p.ruin.get(), "uGlow");
-            p.rShape = glGetUniformLocation(p.ruin.get(), "uShape");
-            s.prog = std::move(p);
-            return &s.prog;
-        } catch(const std::exception& e)
-        {
-            reg::fail(reg::Key::fire_render, e.what());
-            LOG.write("Fire shader is not available, drawing the sprites of the original: %1%\n") % e.what();
-            return nullptr;
-        }
+        gl::Program program;
+        GLint heap = -1, flameParams = -1, move = -1, seed = -1, clip = -1, glow = -1;
+    };
+    FlameProgram linkFlame()
+    {
+        FlameProgram p;
+        p.program = link(FLAME_SHADER, "flame");
+        p.heap = glGetUniformLocation(p.program.get(), "uHeap");
+        p.flameParams = glGetUniformLocation(p.program.get(), "uFlame");
+        p.move = glGetUniformLocation(p.program.get(), "uMove");
+        p.seed = glGetUniformLocation(p.program.get(), "uSeed");
+        p.clip = glGetUniformLocation(p.program.get(), "uClip");
+        p.glow = glGetUniformLocation(p.program.get(), "uGlow");
+        return p;
     }
+
+    struct RuinProgram
+    {
+        gl::Program program;
+        GLint mask = -1, rubble = -1, frames = -1, rubbleMap = -1, look = -1, move = -1, glow = -1, shape = -1;
+    };
+    RuinProgram linkRuin()
+    {
+        RuinProgram p;
+        p.program = link(RUIN_SHADER, "ruin");
+        p.mask = glGetUniformLocation(p.program.get(), "uMask");
+        p.rubble = glGetUniformLocation(p.program.get(), "uRubble");
+        p.frames = glGetUniformLocation(p.program.get(), "uFrames");
+        p.rubbleMap = glGetUniformLocation(p.program.get(), "uRubbleMap");
+        p.look = glGetUniformLocation(p.program.get(), "uLook");
+        p.move = glGetUniformLocation(p.program.get(), "uMove");
+        p.glow = glGetUniformLocation(p.program.get(), "uGlow");
+        p.shape = glGetUniformLocation(p.program.get(), "uShape");
+        return p;
+    }
+
+    /// Runs of the flames (style Licks) in the batch of the effects: program and blending (premultiplied light over
+    /// what is drawn, the alpha of the target stays) once, per fire its uniforms
+    struct LicksKind final : effectBatch::Kind
+    {
+        FlameProgram prog;
+        std::vector<Licks> items;
+
+        void begin() override
+        {
+            glUseProgram(prog.program.get());
+            glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        }
+
+        void draw(unsigned item, GLint first) override
+        {
+            const Licks& l = items[item];
+            glUniform4f(prog.heap, l.heap[0], l.heap[1], l.heap[2], l.heap[3]);
+            glUniform4f(prog.flameParams, l.flame[0], l.flame[1], l.flame[2], l.flame[3]);
+            glUniform4f(prog.move, l.move[0], l.move[1], l.move[2], l.move[3]);
+            glUniform4f(prog.seed, l.seed[0], l.seed[1], l.seed[2], l.seed[3]);
+            glUniform4f(prog.clip, l.clip[0], l.clip[1], l.clip[2], l.clip[3]);
+            glUniform4f(prog.glow, l.glow[0], l.glow[1], l.glow[2], l.glow[3]);
+            glDrawArrays(GL_QUADS, first, 4);
+        }
+
+        void end() override {}
+
+        void clear() override { items.clear(); }
+    };
+
+    /// Runs of the flames in the ruin (styles Ruin and Sprites): program, blending as the licks and the mask once, per
+    /// fire its uniforms and the rubble texture
+    struct RuinKind final : effectBatch::Kind
+    {
+        RuinProgram prog;
+        /// Mask texture of the burning sprites, invalid until built; maskFailed: the sprites are missing
+        gl::Texture mask;
+        bool maskFailed = false;
+        std::vector<Ruin> items;
+
+        void begin() override
+        {
+            glUseProgram(prog.program.get());
+            glUniform1i(prog.mask, 0);
+            glUniform1i(prog.rubble, 1);
+            glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, mask.get());
+        }
+
+        void draw(unsigned item, GLint first) override
+        {
+            const Ruin& r = items[item];
+            glUniform4f(prog.frames, r.frames[0], r.frames[1], r.frames[2], r.frames[3]);
+            glUniform4f(prog.rubbleMap, r.rubbleMap[0], r.rubbleMap[1], r.rubbleMap[2], r.rubbleMap[3]);
+            glUniform4f(prog.look, r.look[0], r.look[1], r.look[2], r.look[3]);
+            glUniform4f(prog.move, r.move[0], r.move[1], r.move[2], r.move[3]);
+            glUniform4f(prog.glow, r.glow[0], r.glow[1], r.glow[2], r.glow[3]);
+            glUniform4f(prog.shape, r.shape[0], r.shape[1], r.shape[2], r.shape[3]);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, r.rubble);
+            glActiveTexture(GL_TEXTURE0);
+            glDrawArrays(GL_QUADS, first, 4);
+        }
+
+        void end() override
+        {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            VIDEODRIVER.bindTexture(0);
+        }
+
+        void clear() override { items.clear(); }
+    };
 
     /// Heap of the small and the big fire (centre x, centre h, half width, half height): the burning heap and the
     /// rubble of the original are 69 x 33 and 94 x 38 pixels, the ground ellipse spans about x -33..33, y -12..12
@@ -212,26 +252,11 @@ bool isShown(const frame::FrameContext& context)
            && !captureMask::isActive();
 }
 
-bool isAvailable()
-{
-    return getPrograms() != nullptr;
-}
-
-bool isActive(const frame::FrameContext& context)
-{
-    return isShown(context) && isAvailable();
-}
-
 Style getStyle(unsigned level)
 {
     if(level <= 1)
         return Style::Licks;
     return level >= 4 ? Style::Sprites : Style::Ruin;
-}
-
-bool drawsSprites(const frame::FrameContext& context)
-{
-    return getStyle(static_cast<unsigned>(reg::value(reg::Key::fire_render))) == Style::Sprites && isActive(context);
 }
 
 RuinLook getRuinLook(unsigned level)
@@ -402,13 +427,39 @@ unsigned countNeighbours(const World& world, const MapPoint pt)
     return n;
 }
 
-namespace {
+/// The kinds of the fire in the batch of the effects with their programs and the mask texture
+struct Renderer::Gl
+{
+    LicksKind licks;
+    RuinKind ruins;
+
+    /// The programs for the current GL context, created on first use. false if the driver lacks something.
+    bool ensurePrograms()
+    {
+        if(licks.prog.program.isValid() || reg::isFailed(reg::Key::fire_render))
+            return licks.prog.program.isValid();
+        try
+        {
+            graphicsMod::fallback::require(glCreateShader && glUseProgram && glBlendFuncSeparate && glActiveTexture,
+                                           "OpenGL shaders (2.0) are not available");
+            FlameProgram flame = linkFlame();
+            RuinProgram ruin = linkRuin();
+            licks.prog = std::move(flame);
+            ruins.prog = std::move(ruin);
+            return true;
+        } catch(const std::exception& e)
+        {
+            reg::fail(reg::Key::fire_render, e.what());
+            LOG.write("Fire shader is not available, drawing the sprites of the original: %1%\n") % e.what();
+            return false;
+        }
+    }
+
     /// Mask texture of the burning sprites of the original (style Ruin), built on first use; 0 if they are missing
     GLuint getMask()
     {
-        State& s = state();
-        if(s.mask.isValid() || s.maskFailed)
-            return s.mask.get();
+        if(ruins.mask.isValid() || ruins.maskFailed)
+            return ruins.mask.get();
         std::vector<uint8_t> texels(static_cast<size_t>(MASK_WIDTH) * MASK_HEIGHT * 4u, 0);
         std::vector<std::pair<uint8_t, std::array<uint8_t, 3>>> flamePixels;
         for(unsigned big = 0; big < 2; big++)
@@ -418,7 +469,7 @@ namespace {
                 const glArchivItem_Bitmap* bmp = LOADER.getMapImage(FIRE_SPRITE + MASK_FRAMES * big + k);
                 if(!bmp)
                 {
-                    s.maskFailed = true;
+                    ruins.maskFailed = true;
                     LOG.write("Fire: burning sprite %1% is missing, drawing the licks instead of the ruin\n")
                       % (FIRE_SPRITE + MASK_FRAMES * big + k);
                     return 0;
@@ -458,8 +509,8 @@ namespace {
                 out[3] = 255;
             }
         }
-        s.mask.create();
-        glBindTexture(GL_TEXTURE_2D, s.mask.get());
+        ruins.mask.create();
+        glBindTexture(GL_TEXTURE_2D, ruins.mask.get());
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -467,10 +518,13 @@ namespace {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, MASK_WIDTH, MASK_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
         glBindTexture(GL_TEXTURE_2D, 0);
         VIDEODRIVER.bindTexture(0);
-        return s.mask.get();
+        return ruins.mask.get();
     }
+};
 
-    void drawPlume(const Position& origin, const Params& p, const Phase& ph, float flameHeight, unsigned seed)
+namespace {
+    void drawPlume(smoke::Renderer& smoke, const Position& origin, const Params& p, const Phase& ph, float flameHeight,
+                   unsigned seed)
     {
         smoke::Params sp;
         sp.height = p.smokeHeight * (0.7f + 0.3f * ph.smoke);
@@ -484,79 +538,12 @@ namespace {
         sp.speed = sp.pitch / static_cast<float>(smoke::PERIOD_S);
         const Position source(origin.x + static_cast<int>(std::lround(p.heapX + 2.f)),
                               origin.y - static_cast<int>(std::lround(p.heapH + 0.35f * flameHeight)));
-        smoke::drawPlume(source, sp, seed, SMOKE_DARK);
+        smoke.drawPlume(source, sp, seed, SMOKE_DARK);
     }
-
-    // Runs of the flames in the batch of the effects: program, blending (premultiplied light over what is drawn, the
-    // alpha of the target stays) and the mask once, per fire its uniforms (and the rubble texture)
-    void beginLicks()
-    {
-        glUseProgram(state().prog.flame.get());
-        glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-    }
-
-    void drawLicksItem(unsigned item, GLint first)
-    {
-        const State& s = state();
-        const Programs& prog = s.prog;
-        const Licks& l = s.licks[item];
-        glUniform4f(prog.heap, l.heap[0], l.heap[1], l.heap[2], l.heap[3]);
-        glUniform4f(prog.flameParams, l.flame[0], l.flame[1], l.flame[2], l.flame[3]);
-        glUniform4f(prog.move, l.move[0], l.move[1], l.move[2], l.move[3]);
-        glUniform4f(prog.seed, l.seed[0], l.seed[1], l.seed[2], l.seed[3]);
-        glUniform4f(prog.clip, l.clip[0], l.clip[1], l.clip[2], l.clip[3]);
-        glUniform4f(prog.glow, l.glow[0], l.glow[1], l.glow[2], l.glow[3]);
-        glDrawArrays(GL_QUADS, first, 4);
-    }
-
-    void endLicks() {}
-
-    void clearLicks() { state().licks.clear(); }
-
-    void beginRuins()
-    {
-        const State& s = state();
-        glUseProgram(s.prog.ruin.get());
-        glUniform1i(s.prog.rMask, 0);
-        glUniform1i(s.prog.rRubble, 1);
-        glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, s.mask.get());
-    }
-
-    void drawRuinItem(unsigned item, GLint first)
-    {
-        const State& s = state();
-        const Programs& prog = s.prog;
-        const Ruin& r = s.ruins[item];
-        glUniform4f(prog.rFrames, r.frames[0], r.frames[1], r.frames[2], r.frames[3]);
-        glUniform4f(prog.rRubbleMap, r.rubbleMap[0], r.rubbleMap[1], r.rubbleMap[2], r.rubbleMap[3]);
-        glUniform4f(prog.rLook, r.look[0], r.look[1], r.look[2], r.look[3]);
-        glUniform4f(prog.rMove, r.move[0], r.move[1], r.move[2], r.move[3]);
-        glUniform4f(prog.rGlow, r.glow[0], r.glow[1], r.glow[2], r.glow[3]);
-        glUniform4f(prog.rShape, r.shape[0], r.shape[1], r.shape[2], r.shape[3]);
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, r.rubble);
-        glActiveTexture(GL_TEXTURE0);
-        glDrawArrays(GL_QUADS, first, 4);
-    }
-
-    void endRuins()
-    {
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        VIDEODRIVER.bindTexture(0);
-    }
-
-    void clearRuins() { state().ruins.clear(); }
-
-    constexpr effectBatch::Kind LICKS_KIND = {beginLicks, drawLicksItem, endLicks, clearLicks};
-    constexpr effectBatch::Kind RUIN_KIND = {beginRuins, drawRuinItem, endRuins, clearRuins};
 
     /// Style Licks: light on the ground, embers, flames and sparks in one quad
-    void drawLicks(const Position& origin, const Params& p, const Phase& ph, const Motion& m, float flameHeight)
+    void drawLicks(LicksKind& kind, const Position& origin, const Params& p, const Phase& ph, const Motion& m,
+                   float flameHeight)
     {
         const float flameAlpha = p.flameAlpha * math::smoothstep(0.f, 0.15f, ph.flames);
         const float glow = p.glow * (0.65f * ph.flames + 0.35f * ph.embers) * m.light;
@@ -566,14 +553,14 @@ namespace {
         const float top = p.heapH + std::max(p.heapRh, 1.6f * flameHeight) + 3.f;
         const float r = GLOW_RADIUS * p.heapRx;
         const float halfW = glow > 0.f ? std::max(clipX, r) : clipX;
-        std::vector<Licks>& licks = state().licks;
+        std::vector<Licks>& licks = kind.items;
         licks.push_back(Licks{{p.heapX, p.heapH, p.heapRx, p.heapRh},
                               {flameHeight, flameAlpha, ph.flames > 0.f ? p.sparks : 0.f, p.embers * ph.embers},
                               {m.rise, m.flicker, m.sparkRise, m.pulse},
                               {m.seedX, m.seedY, m.twinkle, 0.f},
                               {clipX, bottom, top, 0.f},
                               {p.heapX, p.heapH, r, glow}});
-        effectBatch::add(LICKS_KIND, static_cast<unsigned>(licks.size() - 1u),
+        effectBatch::add(kind, static_cast<unsigned>(licks.size() - 1u),
                          effectBatch::makeQuad(origin.x, origin.y, p.heapX - halfW, p.heapX + halfW,
                                                glow > 0.f ? std::min(bottom, p.heapH - 0.5f * r) : bottom,
                                                glow > 0.f ? std::max(top, p.heapH + 0.5f * r) : top));
@@ -581,8 +568,8 @@ namespace {
 
     /// Styles Ruin and Sprites: the flames of the original frame in the rubble (Ruin), light on the heap, embers and
     /// light on the ground in one quad over the cell of the mask
-    void drawRuin(const Position& origin, bool big, const Params& p, const Phase& ph, const Motion& m, float frame,
-                  const frame::SpriteTextureOf textureOf)
+    void drawRuin(RuinKind& kind, const Position& origin, bool big, const Params& p, const Phase& ph, const Motion& m,
+                  float frame, const frame::SpriteTextureOf textureOf)
     {
         const RuinLook look = getRuinLook(static_cast<unsigned>(reg::value(reg::Key::fire_render)));
         const float glow = look.glow * (0.65f * ph.flames + 0.35f * ph.embers) * m.light;
@@ -603,7 +590,7 @@ namespace {
         const FrameBlend fb = getFrameBlend(frame);
         const float cell = static_cast<float>(MASK_CELL);
         const float r = GLOW_RADIUS * p.heapRx;
-        std::vector<Ruin>& ruins = state().ruins;
+        std::vector<Ruin>& ruins = kind.items;
         ruins.push_back(Ruin{{fb.a * cell, fb.b * cell, big ? cell : 0.f, fb.t},
                              {static_cast<float>(rubble->getNx() + rubbleTex.margin),
                               static_cast<float>(rubble->getNy() + rubbleTex.margin), 1.f / rubbleTex.texSize.x,
@@ -618,22 +605,46 @@ namespace {
         const float bottom = static_cast<float>(MASK_ORIGIN_Y) - cell, top = static_cast<float>(MASK_ORIGIN_Y);
         const auto item = static_cast<unsigned>(ruins.size() - 1u);
         if(glow > 0.f)
-            effectBatch::add(RUIN_KIND, item,
+            effectBatch::add(kind, item,
                              effectBatch::makeQuad(origin.x, origin.y, std::min(left, p.heapX - r),
                                                    std::max(right, p.heapX + r), std::min(bottom, p.heapH - 0.5f * r),
                                                    top));
         else
-            effectBatch::add(RUIN_KIND, item, effectBatch::makeQuad(origin.x, origin.y, left, right, bottom, top));
+            effectBatch::add(kind, item, effectBatch::makeQuad(origin.x, origin.y, left, right, bottom, top));
     }
 } // namespace
 
-bool draw(const frame::FrameContext& context, const Position& origin, bool big, unsigned progress, unsigned duration,
-          float frame, unsigned seed, unsigned neighbours)
+Renderer::Renderer() : gl_(std::make_unique<Gl>()) {}
+
+Renderer::~Renderer() = default;
+
+void Renderer::release() noexcept
 {
-    if(!isShown(context))
-        return false;
-    const Programs* prog = getPrograms();
-    if(!prog)
+    gl_->licks.prog = FlameProgram{};
+    gl_->ruins.prog = RuinProgram{};
+    gl_->ruins.mask.reset();
+    gl_->ruins.maskFailed = false;
+}
+
+bool Renderer::isAvailable()
+{
+    return gl_->ensurePrograms();
+}
+
+bool Renderer::isActive(const frame::FrameContext& context)
+{
+    return isShown(context) && isAvailable();
+}
+
+bool Renderer::drawsSprites(const frame::FrameContext& context)
+{
+    return getStyle(static_cast<unsigned>(reg::value(reg::Key::fire_render))) == Style::Sprites && isActive(context);
+}
+
+bool Renderer::draw(const frame::FrameContext& context, smoke::Renderer& smoke, const Position& origin, bool big,
+                    unsigned progress, unsigned duration, float frame, unsigned seed, unsigned neighbours)
+{
+    if(!isActive(context))
         return false;
     const Phase ph = getPhase(progress, duration);
     if(ph.flames <= 0.f && ph.embers <= 0.f && ph.smoke <= 0.f)
@@ -643,7 +654,7 @@ bool draw(const frame::FrameContext& context, const Position& origin, bool big, 
     const Motion m = getMotion(gameTime::getSeconds(), seed);
     const Style style = getStyle(static_cast<unsigned>(reg::value(reg::Key::fire_render)));
     // (the ruin needs the mask of the original sprites; without them it falls back to the licks)
-    const GLuint mask = style == Style::Licks ? 0 : getMask();
+    const GLuint mask = style == Style::Licks ? 0 : gl_->getMask();
     // Flames shrink to a quarter of their height and fade out on the last bit
     const float flameHeight = ph.flames > 0.f ? p.flameHeight * (0.25f + 0.75f * ph.flames) : 0.f;
 
@@ -655,21 +666,20 @@ bool draw(const frame::FrameContext& context, const Position& origin, bool big, 
     // 1. Plume over the flames (drawn before them, the flames are in front of its root)
     const bool plume = ph.smoke > 0.f && hasPlume(seed, neighbours);
     if(plume)
-        drawPlume(origin, p, ph, flameHeight, seed);
+        drawPlume(smoke, origin, p, ph, flameHeight, seed);
 
     // 2. Flames, embers and light
     if(mask)
-        drawRuin(origin, big, p, ph, m, frame, context.spriteTexture);
+        drawRuin(gl_->ruins, origin, big, p, ph, m, frame, context.spriteTexture);
     else if(style != Style::Sprites)
-        drawLicks(origin, p, ph, m, flameHeight);
+        drawLicks(gl_->licks, origin, p, ph, m, flameHeight);
 
     if(ownBatch)
         effectBatch::end();
-    State& s = state();
-    s.stats.fires++;
+    stats_.fires++;
     if(plume)
-        s.stats.plumes++;
-    s.stats.cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        stats_.plumes++;
+    stats_.cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     return true;
 }
 
@@ -688,11 +698,10 @@ const char* getRuinShader()
     return RUIN_SHADER;
 }
 
-Stats getStats()
+Stats Renderer::takeStats()
 {
-    State& s = state();
-    const Stats result = s.stats;
-    s.stats = Stats{};
+    const Stats result = stats_;
+    stats_ = Stats{};
     return result;
 }
 

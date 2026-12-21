@@ -8,7 +8,6 @@
 #include "Register.h"
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/core/Fallback.h"
-#include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
@@ -45,50 +44,54 @@ namespace {
         std::array<float, 4> shape, move, look, seed;
         float dark;
     };
+} // namespace
 
-    struct State
-    {
-        Program prog;
-        Stats stats;
-        unsigned drawCount = 0;
-        std::vector<Plume> plumes;
-    };
+/// A run of plumes in the batch of the effects: the program and the blending once, per plume its uniforms
+struct Renderer::Plumes final : effectBatch::Kind
+{
+    Program prog;
+    std::vector<Plume> items;
 
-    void releaseGl(bool /*contextCurrent*/);
-    State& state()
+    void begin() override
     {
-        static State s;
-        static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
-        (void)registered;
-        return s;
-    }
-    /// The GL context goes away: delete the program (if it is still current) and create it again on the next use
-    void releaseGl(bool /*contextCurrent*/)
-    {
-        State& s = state();
-        s.prog = Program{};
+        glUseProgram(prog.program.get());
+        // Coverage in the alpha over what is drawn, the alpha of the target stays (like the soft roads)
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
     }
 
-    /// Program for the current GL context, created on first use. nullptr if the driver lacks something.
+    void draw(unsigned item, GLint first) override
+    {
+        const Plume& p = items[item];
+        glUniform4f(prog.shape, p.shape[0], p.shape[1], p.shape[2], p.shape[3]);
+        glUniform4f(prog.move, p.move[0], p.move[1], p.move[2], p.move[3]);
+        glUniform4f(prog.look, p.look[0], p.look[1], p.look[2], p.look[3]);
+        glUniform4f(prog.seed, p.seed[0], p.seed[1], p.seed[2], p.seed[3]);
+        glUniform1f(prog.dark, p.dark);
+        glDrawArrays(GL_QUADS, first, 4);
+    }
+
+    void end() override {}
+
+    void clear() override { items.clear(); }
+
+    /// The program for the current GL context, created on first use. nullptr if the driver lacks something.
     const Program* getProgram()
     {
-        State& s = state();
-        if(s.prog.program.isValid() || reg::isFailed(reg::Key::smoke_render))
-            return s.prog.program.isValid() ? &s.prog : nullptr;
+        if(prog.program.isValid() || reg::isFailed(reg::Key::smoke_render))
+            return prog.program.isValid() ? &prog : nullptr;
         try
         {
             graphicsMod::fallback::require(glCreateShader && glUseProgram && glBlendFuncSeparate,
                                            "OpenGL shaders (2.0) are not available");
-            Program& p = s.prog;
-            p.program = graphicsMod::glProgram::build(VERTEX_SHADER, FRAGMENT_SHADER, "smoke shader (vertex)",
-                                                      "smoke shader (fragment)", "smoke shader (link)");
-            const GLuint program = p.program.get();
-            p.shape = glGetUniformLocation(program, "uShape");
-            p.move = glGetUniformLocation(program, "uMove");
-            p.look = glGetUniformLocation(program, "uLook");
-            p.seed = glGetUniformLocation(program, "uSeed");
-            p.dark = glGetUniformLocation(program, "uDark");
-            return &s.prog;
+            prog.program = graphicsMod::glProgram::build(VERTEX_SHADER, FRAGMENT_SHADER, "smoke shader (vertex)",
+                                                         "smoke shader (fragment)", "smoke shader (link)");
+            const GLuint program = prog.program.get();
+            prog.shape = glGetUniformLocation(program, "uShape");
+            prog.move = glGetUniformLocation(program, "uMove");
+            prog.look = glGetUniformLocation(program, "uLook");
+            prog.seed = glGetUniformLocation(program, "uSeed");
+            prog.dark = glGetUniformLocation(program, "uDark");
+            return &prog;
         } catch(const std::exception& e)
         {
             reg::fail(reg::Key::smoke_render, e.what());
@@ -96,7 +99,9 @@ namespace {
             return nullptr;
         }
     }
+};
 
+namespace {
     /// Size of the plumes by smoke type (1 to 4): height and radius at the source in sprite pixels, about the size of
     /// the sprites of the original (12 x 21 to 18 x 45)
     constexpr std::array<std::array<float, 2>, 4> TYPE_SIZE = {
@@ -109,34 +114,6 @@ namespace {
     constexpr float LEAN = 0.28f;
     /// Share of the radius at the top to the one at the source
     constexpr float WIDEN = 2.3f;
-
-    // A run of plumes in the batch of the effects: the program and the blending once, per plume its uniforms
-    void beginPlumes()
-    {
-        const Program& prog = state().prog;
-        glUseProgram(prog.program.get());
-        // Coverage in the alpha over what is drawn, the alpha of the target stays (like the soft roads)
-        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-    }
-
-    void drawPlumeItem(unsigned item, GLint first)
-    {
-        const State& s = state();
-        const Program& prog = s.prog;
-        const Plume& p = s.plumes[item];
-        glUniform4f(prog.shape, p.shape[0], p.shape[1], p.shape[2], p.shape[3]);
-        glUniform4f(prog.move, p.move[0], p.move[1], p.move[2], p.move[3]);
-        glUniform4f(prog.look, p.look[0], p.look[1], p.look[2], p.look[3]);
-        glUniform4f(prog.seed, p.seed[0], p.seed[1], p.seed[2], p.seed[3]);
-        glUniform1f(prog.dark, p.dark);
-        glDrawArrays(GL_QUADS, first, 4);
-    }
-
-    void endPlumes() {}
-
-    void clearPlumes() { state().plumes.clear(); }
-
-    constexpr effectBatch::Kind PLUME_KIND = {beginPlumes, drawPlumeItem, endPlumes, clearPlumes};
 } // namespace
 
 static_assert(static_cast<int>(MAX_LEVEL) == reg::entry(reg::Key::smoke_render).maxValue);
@@ -154,11 +131,6 @@ bool isShown(const frame::FrameContext& context)
 {
     return static_cast<unsigned>(reg::value(reg::Key::smoke_render)) > 0 && context.isLookActive()
            && !captureMask::isActive();
-}
-
-bool isAvailable()
-{
-    return getProgram() != nullptr;
 }
 
 Params getParams(unsigned level, unsigned type)
@@ -207,23 +179,36 @@ Motion getMotion(double seconds, unsigned seed, const Params& params)
     return m;
 }
 
-bool draw(const frame::FrameContext& context, const Position& origin, unsigned type, unsigned seed)
+Renderer::Renderer() : plumes_(std::make_unique<Plumes>()) {}
+
+Renderer::~Renderer() = default;
+
+void Renderer::release() noexcept
+{
+    plumes_->prog = Program{};
+}
+
+bool Renderer::isAvailable()
+{
+    return plumes_->getProgram() != nullptr;
+}
+
+bool Renderer::draw(const frame::FrameContext& context, const Position& origin, unsigned type, unsigned seed)
 {
     if(!isShown(context))
         return false;
     const auto start = std::chrono::steady_clock::now();
     if(!drawPlume(origin, getParams(static_cast<unsigned>(reg::value(reg::Key::smoke_render)), type), seed, 0.f))
         return false;
-    State& s = state();
-    s.stats.plumes++;
-    s.drawCount++;
-    s.stats.cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    stats_.plumes++;
+    drawCount_++;
+    stats_.cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     return true;
 }
 
-bool drawPlume(const Position& origin, const Params& p, unsigned seed, float dark)
+bool Renderer::drawPlume(const Position& origin, const Params& p, unsigned seed, float dark)
 {
-    if(!getProgram())
+    if(!isAvailable())
         return false;
     const Motion m = getMotion(gameTime::getSeconds(), seed, p);
     // Box around the plume: the axis leans, sways and the warp moves the edge by up to 0.6 radii
@@ -232,13 +217,13 @@ bool drawPlume(const Position& origin, const Params& p, unsigned seed, float dar
     const float bottom = -3.f;
     const float top = p.height;
     // The uniforms of the plume, drawn with the batch of the effects (graphicsMod::effectBatch, at once outside of it)
-    std::vector<Plume>& plumes = state().plumes;
-    plumes.push_back(Plume{{p.height, p.radius0, p.radius1, p.lean},
-                           {m.scroll, m.warpScroll, m.pulse, m.swayPhase},
-                           {p.alpha, p.soot, p.pitch, p.sway},
-                           {m.seedX, m.seedY, left, right},
-                           dark});
-    effectBatch::add(PLUME_KIND, static_cast<unsigned>(plumes.size() - 1u),
+    std::vector<Plume>& items = plumes_->items;
+    items.push_back(Plume{{p.height, p.radius0, p.radius1, p.lean},
+                          {m.scroll, m.warpScroll, m.pulse, m.swayPhase},
+                          {p.alpha, p.soot, p.pitch, p.sway},
+                          {m.seedX, m.seedY, left, right},
+                          dark});
+    effectBatch::add(*plumes_, static_cast<unsigned>(items.size() - 1u),
                      effectBatch::makeQuad(origin.x, origin.y, left, right, bottom, top));
     return true;
 }
@@ -253,16 +238,10 @@ const char* getFragmentShader()
     return FRAGMENT_SHADER;
 }
 
-unsigned getDrawCount()
+Stats Renderer::takeStats()
 {
-    return state().drawCount;
-}
-
-Stats getStats()
-{
-    State& s = state();
-    const Stats result = s.stats;
-    s.stats = Stats{};
+    const Stats result = stats_;
+    stats_ = Stats{};
     return result;
 }
 

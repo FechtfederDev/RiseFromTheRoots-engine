@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include <array>
+#include <memory>
 
 namespace graphicsMod::frame {
 struct FrameContext;
@@ -37,9 +38,6 @@ unsigned getLevel();
 
 /// True if the plume is drawn now: switched on, the world look applies, not in the mask pass
 bool isShown(const frame::FrameContext& context);
-/// True if the shader can be used (GLSL 1.20 in the driver, built without error); builds it on first use and so needs
-/// the GL context
-bool isAvailable();
 
 /// Shape of a plume in pixels of the original sprite (the unit of the game world, 1 pixel per sprite pixel at zoom 1)
 struct Params
@@ -85,17 +83,6 @@ constexpr unsigned NUM_SMOKE_TYPES = 4;
 /// number of the game.
 unsigned getSeed(unsigned x, unsigned y, unsigned number = 0);
 
-/// Draws the plume of a source: origin is the point where the smoke sprite of the original has its origin (drawPt plus
-/// the smoke offset), type its smoke type 1..NUM_SMOKE_TYPES, seed see getSeed. Returns false if nothing was drawn,
-/// then the original sprite is drawn.
-bool draw(const frame::FrameContext& context, const Position& origin, unsigned type, unsigned seed);
-
-/// Draws a plume of the given shape at origin, whatever the level of smoke_render (the rendered fire,
-/// graphicsMod::fire, puts its own plume over the flames). dark 0 is the smoke of the working buildings, 1 the darkest
-/// soot. Not counted in getStats. Returns false if the shader is not available. In the objects of the image the plume
-/// is drawn with the batch of the effects (graphicsMod::effectBatch), else at once.
-bool drawPlume(const Position& origin, const Params& params, unsigned seed, float dark);
-
 /// The fragment shader (GLSL 1.20) and the vertex shader, for benchmarks
 const char* getVertexShader();
 const char* getFragmentShader();
@@ -106,9 +93,45 @@ struct Stats
     unsigned plumes = 0;
     double cpuMs = 0.;
 };
-Stats getStats();
-/// Number of plumes draw() has drawn so far (not reset): an object whose drawing changes it drew a plume instead of its
-/// smoke sprite (the object list of the mask pass draws it again there)
-unsigned getDrawCount();
+
+/// Draws the plumes: owns the program for the current GL context and the plumes collected in the batch of the effects
+/// (graphicsMod::effectBatch, of which it is a kind). Its owner releases it with the GL context.
+class Renderer
+{
+public:
+    Renderer();
+    ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    /// True if the shader can be used (GLSL 1.20 in the driver, built without error); builds it on first use and so
+    /// needs the GL context
+    bool isAvailable();
+    /// Draws the plume of a source: origin is the point where the smoke sprite of the original has its origin (drawPt
+    /// plus the smoke offset), type its smoke type 1..NUM_SMOKE_TYPES, seed see getSeed. Returns false if nothing was
+    /// drawn, then the original sprite is drawn.
+    bool draw(const frame::FrameContext& context, const Position& origin, unsigned type, unsigned seed);
+    /// Draws a plume of the given shape at origin, whatever the level of smoke_render (the rendered fire,
+    /// graphicsMod::fire, puts its own plume over the flames). dark 0 is the smoke of the working buildings, 1 the
+    /// darkest soot. Not counted in takeStats. Returns false if the shader is not available. In the objects of the
+    /// image the plume is drawn with the batch of the effects, else at once.
+    bool drawPlume(const Position& origin, const Params& params, unsigned seed, float dark);
+    /// Number of plumes and CPU time drawn since the last call (for the status)
+    Stats takeStats();
+    /// Number of plumes draw() has drawn so far (not reset): an object whose drawing changes it drew a plume instead of
+    /// its smoke sprite (the object list of the mask pass draws it again there)
+    unsigned getDrawCount() const { return drawCount_; }
+    /// Deletes the program (only forgets it if its context is gone). The next draw creates it again.
+    void release() noexcept;
+
+    /// The program and the collected plumes (defined in the source)
+    struct Plumes;
+
+private:
+    /// (lives as long as the renderer: the batch of the effects refers to it)
+    std::unique_ptr<Plumes> plumes_;
+    Stats stats_;
+    unsigned drawCount_ = 0;
+};
 
 } // namespace graphicsMod::smoke

@@ -27,6 +27,13 @@ class GameWorldView;
 class GameWorldViewer;
 class noBase;
 
+namespace graphicsMod::fire {
+struct Stats;
+} // namespace graphicsMod::fire
+namespace graphicsMod::smoke {
+struct Stats;
+} // namespace graphicsMod::smoke
+
 /// Object hook of the graphics mod (adapter): the one place where GameWorldView hands the objects of the world it draws
 /// to the mod. GameWorldView opens a scope around every object it draws (node objects, figures, objects in the fog of
 /// war, boundary stones, the catapult stone) and marks the begin and the end of the objects. The scopes set what the
@@ -42,7 +49,8 @@ class noBase;
 ///   OwnShadowScope:
 ///   their sprites cast where they draw a shadow bitmap of the original on their own,
 /// - the sprites of the original that an effect of the mod replaces (spriteHook::ReplaceScope): the smoke of working
-///   buildings and charcoal piles (smoke::draw), the fire sprites of a noFire (the charred heap, then fire::draw),
+///   buildings and charcoal piles (smoke::Renderer::draw), the fire sprites of a noFire (the charred heap, then
+///   fire::Renderer::draw); the hook owns both renderers and releases them with the GL context,
 /// - the HD variant of a tree and of the decoration of the map (environment and static objects, granite), chosen by
 ///   their node (hdAssets::VariantScope and hdAssets::NodeVariantScope, switch hd_variants),
 /// - the smooth sway of a tree with HD images (treePace::TreeScope, switch tree_smooth),
@@ -72,6 +80,11 @@ void endObjects();
 /// terrain heights and the objects of the strips left of and above the view, with the matrices of GameWorldView::Draw
 /// (the margin pass moves the projection only)
 void drawGBufferMargin(const GameWorldView& view);
+
+/// Plumes of the rendered smoke and their CPU time since the last call (for the status)
+smoke::Stats takeSmokeStats();
+/// Fires and plumes of the rendered fire and their CPU time since the last call (for the status)
+fire::Stats takeFireStats();
 
 /// GameWorldView::drawObject: the object at node pt, drawn at pos. Left by an exception, the effects of the mod that
 /// follow the object (the flames of a fire) are not drawn.

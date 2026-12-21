@@ -21,7 +21,7 @@ namespace {
 
     struct Item
     {
-        const Kind* kind;
+        Kind* kind;
         unsigned index;
         Box box;
     };
@@ -37,7 +37,7 @@ namespace {
         // (reused by flush)
         std::vector<unsigned> kinds;
         std::vector<Box> boxes;
-        std::vector<const Kind*> kindOf;
+        std::vector<Kind*> kindOf;
     };
 
     State& state()
@@ -181,7 +181,7 @@ bool isCollecting()
     return state().collecting;
 }
 
-void add(const Kind& kind, unsigned item, const Quad& quad)
+void add(Kind& kind, unsigned item, const Quad& quad)
 {
     State& s = state();
     const Box box = boxOf(quad.vertices.data(), 4);
@@ -228,7 +228,7 @@ void flush()
     const auto drawRuns = [&](void (*blend)()) {
         for(unsigned r = 0; r < numRuns; r++)
         {
-            const Kind* kind = nullptr;
+            Kind* kind = nullptr;
             for(unsigned i = 0; i < s.items.size(); i++)
             {
                 if(runOf[i] != r)
@@ -262,7 +262,7 @@ void flush()
     s.stats.effects += static_cast<unsigned>(s.items.size());
     s.stats.runs += numRuns;
     s.stats.batches++;
-    for(const Kind* kind : s.kindOf)
+    for(Kind* kind : s.kindOf)
         kind->clear();
     if(s.collecting)
     {

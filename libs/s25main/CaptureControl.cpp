@@ -24,6 +24,7 @@
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/LavaSurface.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/ObjectHook.h"
 #include "graphicsMod/ObjectList.h"
 #include "graphicsMod/ObjectShadow.h"
 #include "graphicsMod/RiverFlow.h"
@@ -901,7 +902,7 @@ namespace {
     /// Rendered smoke and fire: plumes and CPU time drawn since the last call, effects, runs and batches of their batch
     json::value smokeInfo()
     {
-        const graphicsMod::smoke::Stats stats = graphicsMod::smoke::getStats();
+        const graphicsMod::smoke::Stats stats = graphicsMod::objectHook::takeSmokeStats();
         const graphicsMod::effectBatch::Stats batch = graphicsMod::effectBatch::getStats();
         return json::object{
           {"level", graphicsMod::smoke::getLevel()},
@@ -914,7 +915,7 @@ namespace {
     json::value fireInfo()
     {
         namespace fi = graphicsMod::fire;
-        const fi::Stats stats = fi::getStats();
+        const fi::Stats stats = graphicsMod::objectHook::takeFireStats();
         json::object info{{"level", fi::getLevel()}, {"shown", fi::isShown(graphicsMod::frame::current())}};
         info["fires"] = stats.fires;
         info["plumes"] = stats.plumes;

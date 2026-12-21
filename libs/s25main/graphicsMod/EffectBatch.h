@@ -35,15 +35,25 @@ struct Quad
 /// left bottom, right bottom, right top)
 Quad makeQuad(int originX, int originY, float left, float right, float bottom, float top);
 
-/// How a kind of effect is drawn (one program): begin sets the program and the state of a run, draw sets the uniforms
-/// of the effect item (index of the kind) and draws its quad from first, end leaves the state as after a single
-/// effect, clear forgets the items after the batch was drawn
-struct Kind
+/// How a kind of effect is drawn (one program). The effect that adds items of a kind owns it and its items; it
+/// outlives the batch it adds to.
+class Kind
 {
-    void (*begin)();
-    void (*draw)(unsigned item, GLint first);
-    void (*end)();
-    void (*clear)();
+public:
+    /// Sets the program and the state of a run
+    virtual void begin() = 0;
+    /// Sets the uniforms of the item (index of the kind) and draws its quad from first
+    virtual void draw(unsigned item, GLint first) = 0;
+    /// Leaves the state as after a single effect
+    virtual void end() = 0;
+    /// Forgets the items after the batch was drawn
+    virtual void clear() = 0;
+
+protected:
+    Kind() = default;
+    ~Kind() = default;
+    Kind(const Kind&) = default;
+    Kind& operator=(const Kind&) = default;
 };
 
 /// A second target the effects are drawn into after the frame: bind makes it the target, blend sets the blending after
@@ -64,7 +74,7 @@ void end();
 /// True between begin() and end()
 bool isCollecting();
 /// Adds an effect (item of kind) with its quad. Outside of begin()/end() it is drawn at once.
-void add(const Kind& kind, unsigned item, const Quad& quad);
+void add(Kind& kind, unsigned item, const Quad& quad);
 /// Draws the collected effects now (blending, alpha test and array buffer as after a single effect, program 0)
 void flush();
 /// A sprite is about to be drawn from these vertex arrays (graphicsMod::spriteHook::draw) with this texture: if its

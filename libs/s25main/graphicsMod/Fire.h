@@ -8,6 +8,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -17,6 +18,10 @@ struct FrameContext;
 
 class World;
 
+namespace graphicsMod::smoke {
+class Renderer;
+} // namespace graphicsMod::smoke
+
 /// Rendered fire of burning buildings (graphics mod: scaling up the fire pixels is not the way, real fire shaders would
 /// be). A building that burns down leaves a noFire: for the first two thirds of its time the sprites of the original
 /// show a burning heap (FIRE_SPRITE + 8 * big + animation) with dark smoke over it (shadow bitmaps FIRE_SMOKE_SPRITE +
@@ -24,7 +29,7 @@ class World;
 /// start as the charred heap, and a fragment shader puts flames on it: licks rising from a few hot spots, torn by
 /// turbulence, yellow near the embers and dark orange and red further up, a few sparks and flickering embers on the
 /// heap, under them a faint warm light on the ground (levels 2 and 3), over them a dark plume of the rendered smoke
-/// (graphicsMod::smoke::drawPlume).
+/// (graphicsMod::smoke::Renderer::drawPlume).
 ///
 /// The phases follow the timer of the original (the progress of the noFire to its end, GAMECLIENT.Interpolate): the
 /// fire burns at full height, gets smaller in the second half of the burning time and goes out where the original
@@ -71,14 +76,6 @@ Style getStyle(unsigned level);
 
 /// True if the fire is rendered now: switched on, the world look applies, not in the mask pass
 bool isShown(const frame::FrameContext& context);
-/// True if the shaders can be used (GLSL 1.20 in the driver, built without error); builds them on first use and so
-/// needs the GL context
-bool isAvailable();
-/// isShown() and isAvailable(): the object hook of the adapter draws the charred heap instead of the fire sprites (or
-/// the burning sprite without its dark smoke if drawsSprites()) and then calls draw
-bool isActive(const frame::FrameContext& context);
-/// Style Sprites: the burning sprite of the original is drawn as before but not its dark smoke sprite
-bool drawsSprites(const frame::FrameContext& context);
 
 /// Sprites of the original (map_0_z): the burning heap (MASK_FRAMES frames of the small fire, then of the big one), its
 /// dark smoke in the same order, the rubble of the small and of the big fire
@@ -181,13 +178,6 @@ bool hasPlume(unsigned seed, unsigned neighbours);
 /// Number of other fires within CROWD_RADIUS of pt (only read from the world)
 unsigned countNeighbours(const World& world, MapPoint pt);
 
-/// Draws light, plume and flames of a fire whose charred heap was just drawn at origin (the draw point of the noFire).
-/// progress, duration: as for getPhase. frame: animation of the original sprites with fraction (progress with
-/// fraction, the original shows frame frame % 8). neighbours: as for hasPlume. Returns false if nothing was drawn (not
-/// active or the fire is out).
-bool draw(const frame::FrameContext& context, const Position& origin, bool big, unsigned progress, unsigned duration,
-          float frame, unsigned seed, unsigned neighbours = 0);
-
 /// Frames of the original between which the style Ruin blends (0..7) and the blend (0..1) for an animation position
 struct FrameBlend
 {
@@ -208,6 +198,45 @@ struct Stats
     unsigned plumes = 0; ///< fires that drew a plume (the others share the smoke of their neighbours)
     double cpuMs = 0.;
 };
-Stats getStats();
+
+/// Draws the fires: owns the programs and the mask texture for the current GL context and the fires collected in the
+/// batch of the effects (graphicsMod::effectBatch, two kinds: licks and ruins). Its owner releases it with the GL
+/// context.
+class Renderer
+{
+public:
+    Renderer();
+    ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    /// True if the shaders can be used (GLSL 1.20 in the driver, built without error); builds them on first use and so
+    /// needs the GL context
+    bool isAvailable();
+    /// isShown() and isAvailable(): the object hook of the adapter draws the charred heap instead of the fire sprites
+    /// (or the burning sprite without its dark smoke if drawsSprites()) and then calls draw
+    bool isActive(const frame::FrameContext& context);
+    /// Style Sprites: the burning sprite of the original is drawn as before but not its dark smoke sprite
+    bool drawsSprites(const frame::FrameContext& context);
+    /// Draws light, plume (with smoke) and flames of a fire whose charred heap was just drawn at origin (the draw point
+    /// of the noFire). progress, duration: as for getPhase. frame: animation of the original sprites with fraction
+    /// (progress with fraction, the original shows frame frame % 8). neighbours: as for hasPlume. Returns false if
+    /// nothing was drawn (not active or the fire is out).
+    bool draw(const frame::FrameContext& context, smoke::Renderer& smoke, const Position& origin, bool big,
+              unsigned progress, unsigned duration, float frame, unsigned seed, unsigned neighbours = 0);
+    /// Number of fires and plumes and CPU time drawn since the last call (for the status)
+    Stats takeStats();
+    /// Deletes the programs and the mask texture (only forgets them if their context is gone). The next draw creates
+    /// them again, missing sprites of the mask are looked up again.
+    void release() noexcept;
+
+    /// The programs, the mask texture and the collected fires (defined in the source)
+    struct Gl;
+
+private:
+    /// (lives as long as the renderer: the batch of the effects refers to its kinds)
+    std::unique_ptr<Gl> gl_;
+    Stats stats_;
+};
 
 } // namespace graphicsMod::fire

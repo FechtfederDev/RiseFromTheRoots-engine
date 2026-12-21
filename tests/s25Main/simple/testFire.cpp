@@ -4,6 +4,7 @@
 
 #include "GlslInterface.h"
 #include "graphicsMod/Fire.h"
+#include "graphicsMod/Smoke.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
@@ -22,12 +23,33 @@ BOOST_AUTO_TEST_CASE(LevelIsClampedAndNotShownWithoutLook)
     fi::setLevel(9);
     BOOST_TEST(fi::getLevel() == fi::MAX_LEVEL);
     BOOST_TEST(!fi::isShown(graphicsMod::frame::current())); // no world look in the tests
-    BOOST_TEST(!fi::isActive(graphicsMod::frame::current()));
     fi::setLevel(0);
     BOOST_TEST(fi::getLevel() == 0u);
     BOOST_TEST(!fi::isShown(graphicsMod::frame::current()));
     fi::setLevel(before);
     BOOST_TEST(fi::DEFAULT_LEVEL == 0u); // Off by default
+}
+
+BOOST_AUTO_TEST_CASE(RendererDrawsNothingWithoutLookAndAfterRelease)
+{
+    const unsigned before = fi::getLevel();
+    graphicsMod::smoke::Renderer smoke;
+    fi::Renderer renderer;
+    const graphicsMod::frame::FrameContext& context = graphicsMod::frame::current(); // no world look in the tests
+    for(const unsigned level : {fi::MAX_LEVEL, 1u})
+    {
+        fi::setLevel(level);
+        BOOST_TEST(!renderer.isActive(context));
+        BOOST_TEST(!renderer.drawsSprites(context));
+        BOOST_TEST(!renderer.draw(context, smoke, Position(40, 60), level > 1u, 0, 1000, 0.f, fi::getSeed(3, 4)));
+        // (without a GL context there is nothing to delete)
+        renderer.release();
+    }
+    const fi::Stats stats = renderer.takeStats();
+    BOOST_TEST(stats.fires == 0u);
+    BOOST_TEST(stats.plumes == 0u);
+    BOOST_TEST(smoke.takeStats().plumes == 0u);
+    fi::setLevel(before);
 }
 
 BOOST_AUTO_TEST_CASE(PhasesFollowTheTimerOfTheOriginal)
@@ -71,8 +93,7 @@ BOOST_AUTO_TEST_CASE(StylesAndSizesOfTheLevels)
     BOOST_TEST((fi::getStyle(2) == fi::Style::Ruin));
     BOOST_TEST((fi::getStyle(3) == fi::Style::Ruin));
     BOOST_TEST((fi::getStyle(4) == fi::Style::Sprites));
-    BOOST_TEST(fi::MAX_LEVEL == 4u);                              // the menu has room for 5 stages
-    BOOST_TEST(!fi::drawsSprites(graphicsMod::frame::current())); // not active in the tests
+    BOOST_TEST(fi::MAX_LEVEL == 4u); // the menu has room for 5 stages
     for(const bool big : {false, true})
     {
         const fi::Params p = fi::getParams(1, big);

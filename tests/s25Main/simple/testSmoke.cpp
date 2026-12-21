@@ -27,6 +27,25 @@ BOOST_AUTO_TEST_CASE(LevelIsClampedAndNotShownWithoutLook)
     BOOST_TEST(sm::DEFAULT_LEVEL == 0u); // Off by default
 }
 
+BOOST_AUTO_TEST_CASE(RendererDrawsNothingWithoutLookAndAfterRelease)
+{
+    const unsigned before = sm::getLevel();
+    sm::setLevel(sm::MAX_LEVEL);
+    sm::Renderer renderer;
+    const graphicsMod::frame::FrameContext& context = graphicsMod::frame::current(); // no world look in the tests
+    for(unsigned type = 1; type <= sm::NUM_SMOKE_TYPES; type++)
+    {
+        BOOST_TEST(!renderer.draw(context, Position(40, 60), type, sm::getSeed(3, 4, type)));
+        // (without a GL context there is nothing to delete)
+        renderer.release();
+    }
+    BOOST_TEST(renderer.getDrawCount() == 0u);
+    const sm::Stats stats = renderer.takeStats();
+    BOOST_TEST(stats.plumes == 0u);
+    BOOST_TEST(stats.cpuMs == 0.);
+    sm::setLevel(before);
+}
+
 BOOST_AUTO_TEST_CASE(LevelsGrowAndTypesAreOrdered)
 {
     for(unsigned type = 1; type <= 4; type++)

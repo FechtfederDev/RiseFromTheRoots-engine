@@ -22,6 +22,7 @@
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/core/FrameProfile.h"
+#include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "hd/HdAssets.h"
@@ -52,7 +53,7 @@ namespace graphicsMod::objectHook {
 namespace {
     const frame::FrameContext& frameContext() { return frame::current(); }
 
-    /// Steps of the animation of a fire per step of the original, for the fraction of its frame (fire::draw)
+    /// Steps of the animation of a fire per step of the original, for the fraction of its frame (fire::Renderer::draw)
     constexpr unsigned FIRE_FRAME_STEPS = 16;
     /// Fractions of a step of the work animation of the miller for the turn of the sails (millSails)
     constexpr unsigned MILL_STEP_FRACTIONS = 64;
@@ -63,7 +64,8 @@ namespace {
 
     /// The effects of the mod that replace sprites of the original in the object drawn now (one node object at a
     /// time): the smoke sprites of working buildings and charcoal piles become rendered plumes, the fire sprites of a
-    /// noFire the charred heap the rendered fire burns on (or the burning sprite without its dark smoke)
+    /// noFire the charred heap the rendered fire burns on (or the burning sprite without its dark smoke). Owns the
+    /// renderers of smoke and fire, released with the GL context.
     class ObjectEffects final : public spriteHook::Replacement
     {
     public:
@@ -78,7 +80,7 @@ namespace {
             pt_ = pt;
             numPlumes_ = 0;
         }
-        /// The fire burns (fire::isActive)
+        /// The fire burns (fire::Renderer::isActive)
         void beginFire(const GameWorldBase& world, const noFire& fire, const DrawPoint& pos)
         {
             RTTR_Assert(!fire_); // fires do not nest
@@ -103,8 +105,8 @@ namespace {
             const float frame =
               static_cast<float>(GAMECLIENT.interpolate(duration * FIRE_FRAME_STEPS, fire_->getDeadEvent()))
               / static_cast<float>(FIRE_FRAME_STEPS);
-            fire::draw(frameContext(), pos_, fire_->IsBig(), progress, duration, frame, fire::getSeed(pt_.x, pt_.y),
-                       fire::countNeighbours(*world_, pt_));
+            fireRenderer_.draw(frameContext(), smokeRenderer_, pos_, fire_->IsBig(), progress, duration, frame,
+                               fire::getSeed(pt_.x, pt_.y), fire::countNeighbours(*world_, pt_));
             fire_ = nullptr;
         }
 
@@ -117,18 +119,31 @@ namespace {
                 if(it == smoke_.end())
                     return false;
                 const auto type = static_cast<unsigned>(it - smoke_.begin()) / smoke::SMOKE_FRAMES + 1u;
-                return smoke::draw(frameContext(), origin, type, smoke::getSeed(pt_.x, pt_.y, numPlumes_++));
+                return smokeRenderer_.draw(frameContext(), origin, type, smoke::getSeed(pt_.x, pt_.y, numPlumes_++));
             }
             // The dark smoke of the fire is left out (the rendered fire has its plume)
             if(std::find(fireSmoke_.begin(), fireSmoke_.end(), texture) != fireSmoke_.end())
                 return true;
             const auto it = std::find(flames_.begin(), flames_.end(), texture);
-            if(it == flames_.end() || fire::drawsSprites(frameContext()))
+            if(it == flames_.end() || fireRenderer_.drawsSprites(frameContext()))
                 return false;
             // The charred heap instead of the burning one
             const bool big = static_cast<unsigned>(it - flames_.begin()) >= fire::MASK_FRAMES;
             LOADER.getMapTexture(fire::RUBBLE_SPRITE + (big ? 1u : 0u))->drawFull(origin);
             return true;
+        }
+
+        /// The fire is drawn by the rendered fire instead of its sprites
+        bool isFireActive() { return fireRenderer_.isActive(frameContext()); }
+        /// Number of plumes drawn so far instead of smoke sprites (smoke::Renderer::getDrawCount)
+        unsigned getPlumeCount() const { return smokeRenderer_.getDrawCount(); }
+        smoke::Stats takeSmokeStats() { return smokeRenderer_.takeStats(); }
+        fire::Stats takeFireStats() { return fireRenderer_.takeStats(); }
+        /// The GL context goes away: the renderers delete their GL objects (if it is still current)
+        void releaseGl() noexcept
+        {
+            smokeRenderer_.release();
+            fireRenderer_.release();
         }
 
     private:
@@ -156,11 +171,16 @@ namespace {
         /// The fire drawn now, nullptr: smoke
         const noFire* fire_ = nullptr;
         DrawPoint pos_;
+        smoke::Renderer smokeRenderer_;
+        fire::Renderer fireRenderer_;
     };
 
     ObjectEffects& objectEffects()
     {
         static ObjectEffects effects;
+        static const bool registered =
+          (glContext::addReleaser([](bool /*contextCurrent*/) noexcept { effects.releaseGl(); }), true);
+        (void)registered;
         return effects;
     }
 
@@ -255,7 +275,7 @@ namespace {
     }
 
     /// A fire drawn by the rendered fire instead of its sprites
-    bool isRenderedFire(const noBase& obj) { return obj.getGOT() == GO_Type::Fire && fire::isActive(frameContext()); }
+    bool isRenderedFire(const noBase& obj) { return obj.getGOT() == GO_Type::Fire && objectEffects().isFireActive(); }
 
     /// Node objects drawing other sprites in the image than in the mask (the features are off there): the rendered
     /// fire. Smoke instead of a sprite shows in the count of plumes (NodeScope).
@@ -601,6 +621,16 @@ void drawGBufferMargin(const GameWorldView& view)
     noTree::RestoreDrawCounter(trees);
 }
 
+smoke::Stats takeSmokeStats()
+{
+    return objectEffects().takeSmokeStats();
+}
+
+fire::Stats takeFireStats()
+{
+    return objectEffects().takeFireStats();
+}
+
 NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& pos, noBase& obj)
     : list_(objectList::Kind::Node, &world, &obj, nullptr, pt, pos, 0.f,
             objectList::isRecording() && drawsOtherInMask(obj)),
@@ -608,7 +638,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
       gbuffer_(world, pt, static_cast<float>(pos.y)),
       highlight_(frameContext(), obj, pt, farViewHooks::getViewsState().chain, farViewHooks::getViewsState().workshops),
       flagWares_(frameContext(), obj),
-      plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(smoke::getDrawCount()) :
+      plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(objectEffects().getPlumeCount()) :
                                                            std::nullopt),
       isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj), obj.getGOT())
                      || highlight_.isHighlighted())
@@ -708,7 +738,7 @@ NodeScope::~NodeScope()
         objectEffects().endObject(!unwind_.isUnwinding());
     }
     // Smoke from a shader instead of its sprite: the mask pass draws the object again (with the sprite)
-    if(plumes_ && smoke::getDrawCount() != *plumes_)
+    if(plumes_ && objectEffects().getPlumeCount() != *plumes_)
         objectList::addOtherDraw();
 }
 
