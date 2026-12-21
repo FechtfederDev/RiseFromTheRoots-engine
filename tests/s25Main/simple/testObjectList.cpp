@@ -162,6 +162,47 @@ BOOST_AUTO_TEST_CASE(RedrawsObjectsDrawingOtherThings)
     BOOST_TEST(e[2].data == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(ScopesAroundARedrawHoldIt)
+{
+    using ol::Kind;
+    const Sprite a(1.f, 5);
+    ol::request();
+    ol::beginImage(makeKey());
+    {
+        // All its sprites listed
+        const ol::Scope node(Kind::Node, nullptr, nullptr, nullptr, MapPoint(1, 1), DrawPoint(7, 8));
+        a.add();
+    }
+    {
+        // A figure in it drawing differently in the mask pass
+        const ol::Scope node(Kind::Node, nullptr, nullptr, nullptr, MapPoint(2, 1), DrawPoint(7, 8));
+        a.add();
+        const ol::Scope figure(Kind::Figure, nullptr, nullptr, nullptr, MapPoint(2, 1), DrawPoint(7, 8), 0.f, true);
+    }
+    {
+        // Text two scopes deep
+        const ol::Scope node(Kind::Node, nullptr, nullptr, nullptr, MapPoint(3, 1), DrawPoint(7, 8));
+        const ol::Scope figure(Kind::Figure, nullptr, nullptr, nullptr, MapPoint(3, 1), DrawPoint(7, 8));
+        a.add();
+        const ol::Scope inner(Kind::Figure, nullptr, nullptr, nullptr, MapPoint(3, 1), DrawPoint(7, 8));
+        ol::addOtherDraw();
+    }
+    ol::endImage();
+    BOOST_TEST_REQUIRE(ol::isUsable(makeKey()));
+    const auto& e = ol::entries();
+    BOOST_TEST_REQUIRE(e.size() == 13u);
+    BOOST_TEST((e[0].kind == Kind::Node));
+    BOOST_TEST(!e[0].holdsRedraw);
+    BOOST_TEST((e[3].kind == Kind::Node));
+    BOOST_TEST(e[3].holdsRedraw);
+    BOOST_TEST((e[5].kind == Kind::Redraw));
+    BOOST_TEST((e[7].kind == Kind::Node));
+    BOOST_TEST(e[7].holdsRedraw);
+    BOOST_TEST((e[8].kind == Kind::Figure));
+    BOOST_TEST(e[8].holdsRedraw);
+    BOOST_TEST((e[10].kind == Kind::Redraw));
+}
+
 BOOST_AUTO_TEST_CASE(OtherDrawsOutsideObjectsStopTheList)
 {
     const Sprite a(1.f, 5);

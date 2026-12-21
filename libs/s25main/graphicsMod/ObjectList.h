@@ -75,6 +75,8 @@ struct Entry
     MapPoint pt;
     DrawPoint pos;
     float altitude = 0.f;
+    /// Scope: an object drawn again lies in it (at any depth)
+    bool holdsRedraw = false;
     // Sprite: as the sprite hook draws it in the mask pass
     unsigned texture = 0;
     bool hd = false;

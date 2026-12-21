@@ -89,6 +89,17 @@ namespace {
             }
         }
     }
+
+    /// The innermost open scope is drawn again: the listed scopes around it hold a redraw
+    void markRedrawInOpen(State& s)
+    {
+        RTTR_Assert(!s.open.empty());
+        for(auto it = s.open.begin(); it + 1 != s.open.end(); ++it)
+        {
+            if(it->index != NOT_LISTED)
+                s.entries[it->index].holdsRedraw = true;
+        }
+    }
 } // namespace
 
 void request()
@@ -227,6 +238,7 @@ void addOtherDraw()
     s.entries.back().kind = Kind::Redraw;
     o.redraw = true;
     s.redraws++;
+    markRedrawInOpen(s);
 }
 
 Scope::Scope(Kind kind, const GameWorldBase* world, noBase* object, const FOWObject* fow, MapPoint pt,
@@ -251,6 +263,7 @@ Scope::Scope(Kind kind, const GameWorldBase* world, noBase* object, const FOWObj
         // (drawn again: in the list whatever it draws)
         listOpen(s);
         s.redraws++;
+        markRedrawInOpen(s);
     }
 }
 

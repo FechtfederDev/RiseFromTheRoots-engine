@@ -276,6 +276,42 @@ namespace {
         return captureMask::layerOf(figure);
     }
 
+    /// The scope of a node object in the mask pass whose sprites all come from the object list: only what the listed
+    /// sprites read (spriteHook::drawListed), the mask layer and the node of the wall light and of the G-buffer
+    class ListedNodeScope
+    {
+    public:
+        ListedNodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& pos, const noBase& obj)
+            : maskLayer_(captureMask::layerOf(obj)), wallLight_(frameContext(), world, pt, static_cast<float>(pos.y)),
+              gbuffer_(world, pt, static_cast<float>(pos.y))
+        {}
+
+    private:
+        captureMask::ScopedLayer maskLayer_;
+        wallLight::NodeScope wallLight_;
+        gbuffer::NodeScope gbuffer_;
+    };
+
+    /// The scope of a figure in the mask pass whose sprites all come from the object list (as ListedNodeScope)
+    class ListedFigureScope
+    {
+    public:
+        ListedFigureScope(const GameWorldBase& world, const noBase& figure, const DrawPoint& pos, const MapPoint pt)
+            : maskLayer_(figureLayer(figure)), gbuffer_(frameContext(), world, figure, pos, pt)
+        {}
+
+    private:
+        captureMask::ScopedLayer maskLayer_;
+        gbuffer::FigureScope gbuffer_;
+    };
+
+    /// The scope of the list entry needs nothing of the object hook but what its listed sprites read: nothing in it is
+    /// drawn again, and the far view does not observe the objects (it does in the mask pass too)
+    bool drawsOnlyListed(const objectList::Entry& scope)
+    {
+        return !scope.holdsRedraw && !mapLook::isGlowing(frameContext());
+    }
+
     /// The object list is drawn in a batch of the mask pass (captureMask::beginBatch)
     bool listBatched = false;
 
@@ -318,15 +354,29 @@ namespace {
                 case Kind::Node:
                 {
                     RTTR_Assert(e.world && e.object);
-                    const NodeScope scope(*e.world, e.pt, e.pos, *e.object);
-                    i = drawList(list, i);
+                    if(drawsOnlyListed(e))
+                    {
+                        const ListedNodeScope scope(*e.world, e.pt, e.pos, *e.object);
+                        i = drawList(list, i);
+                    } else
+                    {
+                        const NodeScope scope(*e.world, e.pt, e.pos, *e.object);
+                        i = drawList(list, i);
+                    }
                     break;
                 }
                 case Kind::Figure:
                 {
                     RTTR_Assert(e.world && e.object);
-                    const FigureScope scope(*e.world, *e.object, e.pos, e.pt);
-                    i = drawList(list, i);
+                    if(drawsOnlyListed(e))
+                    {
+                        const ListedFigureScope scope(*e.world, *e.object, e.pos, e.pt);
+                        i = drawList(list, i);
+                    } else
+                    {
+                        const FigureScope scope(*e.world, *e.object, e.pos, e.pt);
+                        i = drawList(list, i);
+                    }
                     break;
                 }
                 case Kind::Fow:
