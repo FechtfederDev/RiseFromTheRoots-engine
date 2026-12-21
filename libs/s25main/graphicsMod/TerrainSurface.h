@@ -228,7 +228,7 @@ float getMaskSoftness(bool sharp);
 /// unit 1 the corner values (value, below, family, total), on units 2 to 5 the quadratic parts of value, below, family
 /// and total (per edge opposite corner i: its value minus the mean of its end corners, the same at all corners), with
 /// the barycentric coordinates in the 4th component of units 2 and 3, the beach (appendOverlay) in that of unit 4 and
-/// 0 in that of unit 5 (unused, the layout is kept)
+/// the border of the rock in that of unit 5
 struct OverlayVertex
 {
     float x, y;
@@ -242,7 +242,7 @@ struct OverlayVertex
     std::array<float, 3> bumpFamily;
     float beach;
     std::array<float, 3> bumpTotal;
-    float rock; ///< unused, 0 (4th component of unit 5)
+    float rock; ///< border of the rock (appendOverlay, 4th component of unit 5)
     float calm; ///< calm attribute of the fine detail (terrainDetail::CalmScope; own pointer, unit CALM_UNIT)
     /// Field of the mountain look (terrainMountain::NodeField; own pointer, unit ATTRIBUTE_UNIT)
     std::array<float, 4> mount;
@@ -250,13 +250,16 @@ struct OverlayVertex
 /// Append the 3 vertices of an overlay triangle: positions, texture coordinates and colors per corner. beach per corner
 /// (0..1, on unit 4 as 4th component): the transition is a beach (sand next to the land close to water), its
 /// border gets wider with single tufts of the land on the
-/// sand and flecks of sand in the land, its middle stays where it is
+/// sand and flecks of sand in the land, its middle stays where it is. rock per corner (0..1, on unit 5 as 4th
+/// component): the border of the rock to the land around it (mountainLook seam), a little wider with patches of the
+/// land on the rock and flecks of rock on the land
 void appendOverlay(std::vector<OverlayVertex>& out, const Transitions::Overlay& overlay,
                    const std::array<std::array<float, 2>, 3>& pos, const std::array<std::array<float, 2>, 3>& tex,
                    const std::array<std::array<float, 3>, 3>& color,
                    const std::array<float, 3>& beach = std::array<float, 3>{{0.f, 0.f, 0.f}},
                    const std::array<float, 3>& calm = std::array<float, 3>{{0.f, 0.f, 0.f}},
-                   const std::array<std::array<float, 4>, 3>& mount = {});
+                   const std::array<std::array<float, 4>, 3>& mount = {},
+                   const std::array<float, 3>& rock = std::array<float, 3>{{0.f, 0.f, 0.f}});
 
 /// GLSL sources (GLSL 1.20), exposed for tests and benchmarks
 const char* getVertexShader();

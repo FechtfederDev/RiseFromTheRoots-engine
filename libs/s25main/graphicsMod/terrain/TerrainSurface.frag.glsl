@@ -31,7 +31,7 @@ varying vec4 vLayer;
 varying vec4 vBump0;
 varying vec4 vBump1;
 varying vec4 vBump2;
-varying float vBeach;
+varying vec2 vBorder;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 // Ice: how far it goes towards a pale, cold blue; glints: cell size in world pixels, share of cells with one, strength
@@ -43,6 +43,12 @@ const float GLINT_STRENGTH = 0.4;
 // flecks of sand in the land (shift of the transition value), cells of the tufts (terrain noise layers)
 const float BEACH_WIDEN = 2.0;
 const float BEACH_TUFTS = 0.26;
+// Border of the rock: this much wider, patches of the land on the rock, flecks of rock on the land, share of the
+// overlay where the patches start to fade and where they are gone
+const float ROCK_WIDEN = 1.0;
+const float ROCK_PATCHES = 0.9;
+const float ROCK_FLECKS = 0.15;
+const vec2 ROCK_OPEN = vec2(0.6, 0.95);
 
 void main()
 {
@@ -72,6 +78,13 @@ void main()
     // Cobble ground at the lava (terrainLavaGround): tone, local contrast, relief and scorch towards the lava
     if(uLavaGround > 0.5)
         tex.rgb = terrainLavaGround(uTexture, tex.rgb, vTex, vGround, max(fwidth(vGround.x), 1e-3));
+    // Rock of the mountains by height and slope (mountainLook)
+    if(uMountainLookOn > 0.5)
+    {
+        tex.rgb = mountainLookMaterial(tex.rgb, vGround);
+        if(uMountainLight != vec2(1.0, 0.0))
+            tex.rgb *= mountainLookLight(vColor.g * uShadeScale, uMountainLight.x, uMountainLight.y);
+    }
     vec3 color = min(tex.rgb * vColor * uShadeScale * shade, 1.0);
     float alpha = tex.a;
     if(uOverlay > 0.5)
@@ -100,7 +113,7 @@ void main()
         // Ground only walked on (desert): a narrower border, beaches keep theirs
         if(uNarrow < 1.0)
         {
-            float k = mix(uNarrow, 1.0, clamp(vBeach, 0.0, 1.0));
+            float k = mix(uNarrow, 1.0, clamp(vBorder.x, 0.0, 1.0));
             x = share + 0.65 * vColorKeep.a * middle + k * uMaskAmp * n;
             soft *= k;
         }
@@ -112,11 +125,21 @@ void main()
         }
         // Beach: a wider, softer border, broken up by single tufts of grass on the sand and flecks of sand in the
         // grass (both ways alike, so the middle of the border stays where it was: buildable ground stays readable)
-        if(vBeach > 0.0)
+        if(vBorder.x > 0.0)
         {
-            soft *= 1.0 + BEACH_WIDEN * vBeach;
+            soft *= 1.0 + BEACH_WIDEN * vBorder.x;
             float t = 0.6 * lnoise(vGround + vec2(31.0, 7.0), 9) + 0.4 * lnoise(vGround + vec2(3.0, 19.0), 8);
-            x += vBeach * BEACH_TUFTS * (smoothstep(0.2, 0.5, t) - smoothstep(0.2, 0.5, -t));
+            x += vBorder.x * BEACH_TUFTS * (smoothstep(0.2, 0.5, t) - smoothstep(0.2, 0.5, -t));
+        }
+        // Rock (mountainLook seam): wider, broken up by patches of the land on the rock and a few flecks of rock on
+        // the land. The patches fade where the overlay covers (almost) all: a patch could only show the ground below
+        // up to the edges of its triangle there
+        if(vBorder.y > 0.0)
+        {
+            soft *= 1.0 + ROCK_WIDEN * vBorder.y;
+            float t = 0.55 * lnoise(vGround + vec2(17.0, 41.0), 9) + 0.45 * lnoise(vGround + vec2(29.0, 11.0), 8);
+            float open = 1.0 - smoothstep(ROCK_OPEN.x, ROCK_OPEN.y, share);
+            x += vBorder.y * (ROCK_FLECKS * smoothstep(0.1, 0.4, t) - ROCK_PATCHES * open * smoothstep(0.1, 0.4, -t));
         }
         float c = smoothstep(0.5 - soft, 0.5 + soft, x);
         float den = fam * (1.0 - c) + s * c;

@@ -5,6 +5,7 @@
 #include "graphicsMod/terrain/SnowLayer.h"
 #include "graphicsMod/TerrainSnow.h"
 #include "graphicsMod/TerrainSurface.h"
+#include "graphicsMod/terrain/MountainLook.h"
 #include <algorithm>
 
 // The snow layer of the terrain hook: the field of the heights for the snow look (graphicsMod/TerrainMountain,
@@ -12,11 +13,17 @@
 
 namespace graphicsMod {
 
+unsigned SnowLayer::getKey() const
+{
+    return (ground_.getGeneration() * 2u) + (mountainLook::hasMaterial() ? 1u : 0u);
+}
+
 void SnowLayer::build()
 {
-    // With each build of the ground: the field only if the map has snow terrain built with the snow look
+    // With each build of the ground: the field only if the map has snow terrain built with the snow look or rock shown
+    // with its material
     data_ = Data();
-    if(ground_.hasSnow())
+    if(ground_.hasSnow() || (mountainLook::hasMaterial() && ground_.hasRock()))
         buildMountain(nullptr);
 }
 
@@ -24,7 +31,8 @@ void SnowLayer::beginFrame(const frame::FrameContext& /*context*/)
 {
     // Snow look: the field again where the game changed the height of nodes (the field around them)
     snow_ = ground_.isShown() && ground_.hasSnow() && terrainSnow::isOn() && !data_.mountainField.empty();
-    if(snow_)
+    rock_ = ground_.isShown() && mountainLook::hasMaterial() && !data_.mountainField.empty();
+    if(snow_ || rock_)
     {
         std::vector<unsigned> changed;
         for(unsigned i = 0; i < data_.mountNodeY.size(); i++)
@@ -84,6 +92,12 @@ void SnowLayer::buildMountain(std::vector<unsigned>* changed)
             s.rockShare[r.vertexIdx(pt)] = static_cast<float>(rock) / 6.f;
         }
         s.edgeZone = terrainMountain::getEdgeZone(size.x, size.y, s.rockShare);
+        if(mountainLook::hasMaterial())
+        {
+            const std::vector<bool> rock = mountainLook::getRockTriangles(r);
+            s.rockZone = terrainMountain::getEdgeZone(size.x, size.y, mountainLook::getMaterialShare(r, rock));
+            s.rockStrength = mountainLook::getMaterialStrength(r, rock);
+        }
     }
     fillMountainAttributes();
 }
@@ -97,6 +111,7 @@ void SnowLayer::fillMountainAttributes()
     // Per vertex of the triangles of the map (not the edges)
     version_++;
     s.mount.assign(r.numTriangles * 12u, 0.f);
+    s.rockMount.assign(s.rockZone.empty() ? 0u : r.numTriangles * 12u, 0.f);
     if(s.mountainField.empty())
         return;
     for(unsigned tri = 0; tri < 2 * n; tri++)
@@ -104,7 +119,18 @@ void SnowLayer::fillMountainAttributes()
         const auto corners = terrainSurface::getCorners(size.x, size.y, tri);
         for(unsigned k = 0; k < 3; k++)
         {
-            terrainMountain::NodeField f = s.mountainField.get(corners[k]);
+            const terrainMountain::NodeField field = s.mountainField.get(corners[k]);
+            if(corners[k] < s.rockZone.size())
+            {
+                terrainMountain::NodeField f = field;
+                terrainMountain::applyEdgeZone(f, s.rockZone[corners[k]]);
+                float* v = &s.rockMount[((tri * 3) + k) * 4];
+                v[0] = f.height;
+                v[1] = f.exposure;
+                v[2] = s.rockStrength[corners[k]];
+                v[3] = f.steep;
+            }
+            terrainMountain::NodeField f = field;
             if(corners[k] < s.edgeZone.size())
                 terrainMountain::applyEdgeZone(f, s.edgeZone[corners[k]]);
             float* v = &s.mount[(tri * 3 + k) * 4];

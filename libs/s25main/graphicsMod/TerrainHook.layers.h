@@ -175,6 +175,7 @@ public:
     bool isShown() const override { return surface_ != nullptr; }
     /// The data was built with the snow look and the map has snow terrain; the looks per terrain
     bool hasSnow() const override;
+    bool hasRock() const override;
     const std::vector<terrainMountain::Look>& getMountainLooks() const override;
     /// The terrain is the cobble ground at the lava (terrainLavaGround)
     bool isLavaGround(unsigned terrain) const override;
@@ -225,6 +226,8 @@ private:
     TerrainSurfaceData* surface_ = nullptr;
     bool softTransitions_ = false;
     bool coast_ = false;
+    /// This frame: the border of the rock wider with tufts (mountainLook seam, with the soft transitions)
+    bool rockSeam_ = false;
     /// The swamp is drawn as water (with the coast, waterSurface::getSwamp)
     bool swamp_ = false;
     bool swampShown_ = false;

@@ -39,6 +39,13 @@ uniform vec2 uCalm;
 #endif
 uniform sampler2D uGrassRandom;
 uniform sampler2D uStoneRandom;
+// Stones rolled down from the rock (mountainLook): sizes where they start to be such stones and where they are full
+// (the scree of the flat mountain is 1.5 at most), how much lighter they are, how much their outline breaks and
+// their facets
+const vec2 ROCK_STONE_SIZE = vec2(1.6, 2.2);
+const float ROCK_STONE_LIGHT = 1.2;
+const float ROCK_STONE_EDGES = 0.16;
+const float ROCK_STONE_FACETS = 5.0;
 uniform sampler2D uCrackRandom;
 varying vec2 vWorld;
 varying vec3 vShadeFree;
@@ -226,7 +233,9 @@ void main()
                    || abs(d.y) > 3.5)
                     continue;
                 vec4 g = cellRandom(uStoneRandom, c, uStoneCells, 1.0);
-                float rx = (0.6 + 1.5 * h.z * h.z) * (0.7 + 0.5 * vLook.w);
+                // (stones rolled down from the rock: mostly small, a few large ones, angular and faceted)
+                float rock = smoothstep(ROCK_STONE_SIZE.x, ROCK_STONE_SIZE.y, vLook.w);
+                float rx = mix(0.6 + 1.5 * h.z * h.z, 0.45 + 1.75 * h.z * h.z * h.z, rock) * (0.7 + 0.5 * vLook.w);
                 float ry = rx * (0.55 + 0.15 * g.x);
                 d.x += d.y * (g.y - 0.5) * 0.9;
                 // (the shadow of the top of the stone, about 0.8 rx high)
@@ -234,12 +243,25 @@ void main()
                 over(vec3(0.0), 0.32 * (1.0 - smoothstep(0.55, 1.0, length(ds))) * CALM_ALPHA);
                 vec2 e = d / vec2(rx, ry);
                 float r = length(e);
+                if(rock > 0.0 && r > 1e-3)
+                {
+                    float a = atan(e.y, e.x);
+                    r *= 1.0
+                         + rock * ROCK_STONE_EDGES
+                             * (0.6 * cos(3.0 * a + 6.283 * g.x) + 0.4 * cos(5.0 * a + 6.283 * g.y));
+                    float step = 6.283 / ROCK_STONE_FACETS;
+                    float af = (floor((a - 6.283 * g.z) / step) + 0.5) * step + 6.283 * g.z;
+                    e = mix(e, length(e) * vec2(cos(af), sin(af)), 0.7 * rock);
+                }
                 float cov = clamp((1.0 - r) * ry / fp + 0.5, 0.0, 1.0);
                 if(cov <= 0.0)
                     continue;
                 vec3 n = normalize(vec3(e * 0.9, sqrt(max(1.0 - r * r, 0.0)) + 0.25));
                 float light = max(dot(n, normalize(SUN_LIGHT)), 0.0);
                 vec3 tone = uStone * (0.8 + 0.4 * g.z) * vec3(1.0 + 0.1 * (g.w - 0.5), 1.0, 1.0 - 0.1 * (g.w - 0.5));
+                // (stones rolled down from the rock, larger than the pebbles and the scree: lighter, as the rock, and
+                // more varied in their tone)
+                tone *= mix(1.0, ROCK_STONE_LIGHT * (0.85 + 0.3 * h.y), rock);
                 over(tone * (0.55 + 0.6 * light) * shade, cov * CALM_ALPHA);
             }
         }

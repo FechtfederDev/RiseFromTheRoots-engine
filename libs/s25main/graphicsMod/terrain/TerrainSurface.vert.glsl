@@ -17,8 +17,8 @@ varying vec4 vLayer;
 varying vec4 vBump0;
 varying vec4 vBump1;
 varying vec4 vBump2;
-// Beach (terrainSurface::appendOverlay): wider border with tufts
-varying float vBeach;
+// Border of an overlay (terrainSurface::appendOverlay): beach (wider border with tufts) and rock (patches and flecks)
+varying vec2 vBorder;
 // Calm zone of the fine detail around objects on the ground (terrainDetail::CalmScope, unit 6 = CALM_UNIT; 0 where no
 // array is bound)
 varying float vCalm;
@@ -40,7 +40,7 @@ void main()
     vBump0 = vec4(gl_MultiTexCoord2.xyz, gl_MultiTexCoord3.x);
     vBump1 = vec4(gl_MultiTexCoord3.yz, gl_MultiTexCoord4.xy);
     vBump2 = vec4(gl_MultiTexCoord4.z, gl_MultiTexCoord5.xyz);
-    vBeach = gl_MultiTexCoord4.w;
+    vBorder = vec2(gl_MultiTexCoord4.w, gl_MultiTexCoord5.w);
     vCalm = gl_MultiTexCoord6.x;
     vMount = gl_MultiTexCoord7;
 }

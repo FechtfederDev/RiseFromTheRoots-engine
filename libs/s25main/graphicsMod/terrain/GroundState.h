@@ -26,6 +26,8 @@ public:
     virtual bool isShown() const = 0;
     /// The data was built with the snow look and the map has snow terrain; the looks per terrain
     virtual bool hasSnow() const = 0;
+    /// The data was built and the map has rock (terrainMountain::Look::rock)
+    virtual bool hasRock() const = 0;
     virtual const std::vector<terrainMountain::Look>& getMountainLooks() const = 0;
     /// The terrain is the cobble ground at the lava (terrainLavaGround)
     virtual bool isLavaGround(unsigned terrain) const = 0;

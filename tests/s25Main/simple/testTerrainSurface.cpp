@@ -361,10 +361,10 @@ BOOST_AUTO_TEST_CASE(MaterialsAndSwitch)
                           - offsetof(graphicsMod::terrainSurface::OverlayVertex, bumpFamily)
                         == 3 * sizeof(float),
                       "the beach is the 4th component of unit 4");
-        // (the vertex shader reads unit 4 and hands the beach to the fragment shader)
+        // (the vertex shader reads unit 4 and hands the beach, with the rock of unit 5, to the fragment shader)
         const glslTest::Interface vs = glslTest::parse(graphicsMod::terrainSurface::getVertexShader());
         BOOST_TEST(vs.uses("gl_MultiTexCoord4"));
-        BOOST_TEST((vs.varyings.at("vBeach") == glslTest::Variable{"float"}));
+        BOOST_TEST((vs.varyings.at("vBorder") == glslTest::Variable{"vec2"}));
     }
     const bool prev = graphicsMod::terrainSurface::isEnabled();
     graphicsMod::terrainSurface::setEnabled(false);

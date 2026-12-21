@@ -19,6 +19,7 @@
 #include "graphicsMod/core/StreamArrays.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/HdGround.h"
+#include "graphicsMod/terrain/MountainLook.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
 #include <algorithm>
@@ -564,7 +565,8 @@ static_assert(sizeof(OverlayVertex) == 33 * sizeof(float), "OverlayVertex is rea
 void appendOverlay(std::vector<OverlayVertex>& out, const Transitions::Overlay& overlay,
                    const std::array<std::array<float, 2>, 3>& pos, const std::array<std::array<float, 2>, 3>& tex,
                    const std::array<std::array<float, 3>, 3>& color, const std::array<float, 3>& beach,
-                   const std::array<float, 3>& calm, const std::array<std::array<float, 4>, 3>& mount)
+                   const std::array<float, 3>& calm, const std::array<std::array<float, 4>, 3>& mount,
+                   const std::array<float, 3>& rock)
 {
     // Quadratic parts per edge (opposite corner i): value in the middle minus the mean of the end corners
     const auto bumps = [](const std::array<float, 3>& corner, const std::array<float, 3>& edge) {
@@ -598,7 +600,7 @@ void appendOverlay(std::vector<OverlayVertex>& out, const Transitions::Overlay& 
         v.bary0 = i == 0 ? 1.f : 0.f;
         v.bary1 = i == 1 ? 1.f : 0.f;
         v.beach = beach[i];
-        v.rock = 0.f;
+        v.rock = rock[i];
         v.calm = calm[i];
         v.mount = mount[i];
         out.push_back(v);
@@ -617,7 +619,7 @@ const char* getFragmentShader()
     static graphicsMod::glsl::Joined source([] {
         return std::string("#version 120\n") + NOISE_GLSL.text() + terrainDetail::getGlsl() + terrainMountain::getGlsl()
                + terrainSnow::getGlsl() + terrainLavaGround::getGlsl() + terrainMountainMeadow::getGlsl()
-               + hdGround::getGlsl() + FRAGMENT_SHADER.text();
+               + hdGround::getGlsl() + mountainLook::getGlsl() + FRAGMENT_SHADER.text();
     });
     return source.text();
 }
@@ -702,6 +704,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
     terrainLavaGround::apply(prog->program.get(), lavaGround, edges ? std::array<float, 2>{{0.f, 0.f}} : textureExtent);
     terrainMountainMeadow::apply(prog->program.get(), edges ? nullptr : meadow, period);
     hdGround::apply(prog->program.get(), isHd ? hd : nullptr, period);
+    mountainLook::apply(prog->program.get(), mountain.rock && !edges);
     active_ = true;
 }
 

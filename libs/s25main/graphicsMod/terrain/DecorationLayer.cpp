@@ -12,6 +12,7 @@
 #include "graphicsMod/terrain/ClumpOrder.h"
 #include "graphicsMod/terrain/GroundState.h"
 #include "graphicsMod/terrain/MapGame.h"
+#include "graphicsMod/terrain/MountainLook.h"
 #include "graphicsMod/terrain/TerrainKinds.h"
 #include <glad/glad.h>
 #include <algorithm>
@@ -121,8 +122,9 @@ DecorationLayer::~DecorationLayer() = default;
 
 unsigned DecorationLayer::getKey() const
 {
-    // (built again when deco_bare switched the profile of the second desert of the greenland)
-    return groundDecoration::getBare() > 0 ? 1u : 0u;
+    // (built again when deco_bare switched the profile of the second desert of the greenland or the seam of the rock
+    // its stones at the foot)
+    return (groundDecoration::getBare() > 0 ? 1u : 0u) | (mountainLook::hasSeam() ? 2u : 0u);
 }
 
 void DecorationLayer::build()
@@ -251,6 +253,11 @@ void DecorationLayer::buildDecoration(const MapView& desc)
     const auto profileOf = [&](unsigned tri) { return profiles[terrain[tri / 2][tri % 2].value]; };
     data->nodes.resize(static_cast<size_t>(size.x) * size.y);
     std::vector<bool> nodeDecorated(data->nodes.size());
+    // Stones rolled down from the rock onto the land at its foot (mountainLook seam): density and size of the stones
+    // of the profile (groundDecoration::PROFILE_FLOATS: grass, stones, cracks, dust | height, dry, flowers, size)
+    constexpr unsigned PROFILE_GRASS = 0, PROFILE_STONES = 1, PROFILE_STONE_SIZE = 7;
+    const std::vector<bool> rock = mountainLook::hasSeam() ? mountainLook::getRockTriangles(r) : std::vector<bool>();
+    const std::vector<float> foot = rock.empty() ? std::vector<float>() : mountainLook::getFootCloseness(r, rock);
     bool any = false;
     GRAPHICS_MOD_FOREACH_NODE(size)
     {
@@ -265,6 +272,14 @@ void DecorationLayer::buildDecoration(const MapView& desc)
             p[k] = profileOf(around[k]);
         data->nodes[idx] = groundDecoration::getNodeProfile(p);
         groundDecoration::addPatches(data->nodes[idx], pt.x, pt.y);
+        if(!foot.empty() && foot[idx] > 0.f)
+        {
+            auto& profile = data->nodes[idx];
+            profile[PROFILE_GRASS] *= mountainLook::getFootGrass(foot[idx]);
+            profile[PROFILE_STONES] = std::max(profile[PROFILE_STONES], mountainLook::getFootStones(foot[idx]));
+            profile[PROFILE_STONE_SIZE] =
+              std::max(profile[PROFILE_STONE_SIZE], mountainLook::getFootStoneSize(foot[idx]));
+        }
         // Nodes at water, lava, the swamp or ice get none: the decoration ends before the shore (its wet band and the
         // edge textures of the water lie there) and the rim of the lava
         for(const unsigned t : around)
@@ -281,6 +296,30 @@ void DecorationLayer::buildDecoration(const MapView& desc)
         const auto& n = data->nodes[idx];
         nodeDecorated[idx] = n[0] > 0.f || n[1] > 0.f || n[2] > 0.f || n[3] > 0.f;
         any = any || nodeDecorated[idx];
+    }
+    // Tufts of the land a little way up the rock (mountainLook seam): the profile of the foot next to it, with fewer
+    // tufts
+    if(!rock.empty())
+    {
+        const std::vector<bool> side = mountainLook::getRockSide(r, rock);
+        const auto before = data->nodes;
+        GRAPHICS_MOD_FOREACH_NODE(size)
+        {
+            const unsigned idx = r.vertexIdx(pt);
+            if(!side[idx])
+                continue;
+            for(const MapDir dir : MAP_DIRS)
+            {
+                const unsigned nb = r.vertexIdx(r.neighbour(pt, dir));
+                if(foot[nb] < 1.f
+                   || before[nb][PROFILE_GRASS] * mountainLook::ROCK_SIDE_GRASS <= data->nodes[idx][PROFILE_GRASS])
+                    continue;
+                data->nodes[idx] = before[nb];
+                data->nodes[idx][PROFILE_GRASS] *= mountainLook::ROCK_SIDE_GRASS;
+                nodeDecorated[idx] = true;
+                any = true;
+            }
+        }
     }
     if(!any)
         return;

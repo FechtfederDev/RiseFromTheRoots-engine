@@ -16,15 +16,20 @@ class SnowLayer final : public MapLayer
 {
 public:
     SnowLayer(const TerrainMap& map, const GroundState& ground) : MapLayer(map), ground_(ground) {}
-    /// The build of the ground
-    unsigned getKey() const override { return ground_.getGeneration(); }
+    /// The build of the ground and whether the material of the rock is shown (it needs the field too)
+    unsigned getKey() const override;
     void build() override;
     void beginFrame(const frame::FrameContext& context) override;
 
     /// This frame: snow look shown (the field of the heights is bound for it)
     bool isShown() const { return snow_; }
+    /// This frame: the material of the rock is shown (mountainLook; the field is bound for the rock as well)
+    bool isRockShown() const { return rock_; }
     /// Per vertex of the arrays of the renderer (3 per triangle, the edges stay 0) the field as 4 floats
     const std::vector<float>& getAttributes() const { return data_.mount; }
+    /// The same for the rock and its overlays (mountainLook material): the edge zone towards the land only and the
+    /// strength of the material instead of the shade (mountainLook::getMaterialStrength); empty without the material
+    const std::vector<float>& getRockAttributes() const { return data_.rockMount; }
     /// Counts the fills of getAttributes (with each build and change of heights)
     unsigned getVersion() const { return version_; }
 
@@ -36,7 +41,8 @@ private:
 
     /// The field per node, per vertex the field as 4 floats, the screen y of each node it was built for (the game
     /// changes heights, e.g. levelling for a building); per node the share of rock among the 6 triangles around it and
-    /// the edge zone of the rock (terrainMountain::getEdgeZone)
+    /// the edge zone of the rock (terrainMountain::getEdgeZone); for the material of the rock its vertices, edge zone
+    /// and strength per node
     struct Data
     {
         terrainMountain::Field mountainField;
@@ -44,10 +50,14 @@ private:
         std::vector<float> mountNodeY;
         std::vector<float> rockShare;
         std::vector<float> edgeZone;
+        std::vector<float> rockMount;
+        std::vector<float> rockZone;
+        std::vector<float> rockStrength;
     };
     const GroundState& ground_;
     Data data_;
     bool snow_ = false;
+    bool rock_ = false;
     unsigned version_ = 0;
 };
 

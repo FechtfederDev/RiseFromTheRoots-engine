@@ -12,6 +12,7 @@
 #include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/terrain/MountainLook.h"
 #include "graphicsMod/terrain/NodeCache.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
@@ -74,6 +75,9 @@ struct TerrainSurfaceData
     std::array<std::vector<float>, 2> sandShare;
     /// Coast: per node 1 where beach and land meet close to water (the border gets wider with tufts, appendOverlay)
     std::vector<float> beachBorder;
+    /// Per node 1 where rock and other land meet and next to it (mountainLook::getBorder): the border of the rock with
+    /// patches and flecks
+    std::vector<float> rockBorder;
     std::vector<waterSurface::ShoreEdgeVertex> shoreVertices;
     /// Calm zone of the fine detail (terrainDetail::getCalmZone): per vertex of the arrays of the renderer (3 per
     /// triangle, the edges stay 0) the calm attribute and per node its state (calmNodes) in the frame calmStamp
@@ -96,7 +100,7 @@ struct TerrainSurfaceData
     /// for all nodes (set of transitions, calm zone, snow look and its version)
     std::unique_ptr<nodeCache::NodeCache> overlayCache, shoreCache;
     std::vector<float> builtCalm;
-    std::array<unsigned, 4> cacheKey = {};
+    std::array<unsigned, 5> cacheKey = {};
 };
 
 TerrainHook::Ground::Ground(Map& map, const Water* water) : Layer(map), water_(water) {}
@@ -138,6 +142,7 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
              && water_->getWaterShore() && waterSurface::isShown(context);
     // (and the swamp as water: only with the coast, which makes its edges soft)
     swamp_ = coast_ && water_->getSwampShore() && waterSurface::getSwamp() > 0;
+    rockSeam_ = softTransitions_ && mountainLook::hasSeam() && !surface_->rockBorder.empty();
     map_.swamp = swamp_;
     // (the mask pass shows no water surface: the G-buffer marks the swamp as the frame drawn in colour showed it)
     if(!captureMask::isActive())
@@ -229,9 +234,10 @@ void TerrainHook::Ground::prepareCaches()
     const unsigned width = r.size.x;
     // The inputs that are the same for all nodes changed: all vertices again (room in the buffer objects for those of
     // the whole map in this set of transitions, at most 64 MB each)
-    const bool snow = snow_ && snow_->isShown();
-    const std::array<unsigned, 4> key = {
-      {blendSet_ + 1u, calmZone_ ? 1u : 0u, snow ? 1u : 0u, snow ? snow_->getVersion() : 0u}};
+    const bool field = snow_ && (snow_->isShown() || snow_->isRockShown());
+    const std::array<unsigned, 5> key = {{blendSet_ + 1u, calmZone_ ? 1u : 0u,
+                                          snow_ ? (snow_->isShown() ? 1u : 0u) | (snow_->isRockShown() ? 2u : 0u) : 0u,
+                                          field ? snow_->getVersion() : 0u, rockSeam_ ? 1u : 0u}};
     if(key != s.cacheKey)
     {
         s.cacheKey = key;
@@ -325,6 +331,13 @@ bool TerrainHook::Ground::hasSnow() const
     return surfaceData_ && surfaceData_->hasSnow;
 }
 
+bool TerrainHook::Ground::hasRock() const
+{
+    return surfaceData_ && helpers::containsIf(surfaceData_->mountainLooks, [](const terrainMountain::Look& look) {
+               return look.rock;
+           });
+}
+
 const std::vector<terrainMountain::Look>& TerrainHook::Ground::getMountainLooks() const
 {
     return surfaceData_->mountainLooks;
@@ -360,6 +373,8 @@ void TerrainHook::Ground::openScope(std::optional<terrainSurface::DrawScope>& te
             calm.emplace(surface->calm.data());
         if(snow_ && snow_->isShown() && *surface->materials[t.value] == terrainSurface::Material::Snow)
             mount.emplace(snow_->getAttributes().data());
+        else if(look.rock)
+            mount.emplace(snow_->getRockAttributes().data());
     }
 }
 
@@ -742,6 +757,9 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
             return layerOrder[a] < layerOrder[b];
         return family[a] != family[b] ? family[a] < family[b] : a < b;
     });
+    // Border of the rock to the land around it (mountainLook seam: wider, with tufts)
+    if(helpers::containsIf(data->mountainLooks, [](const terrainMountain::Look& look) { return look.rock; }))
+        data->rockBorder = mountainLook::getBorder(r, mountainLook::getRockTriangles(r));
     data->transitions[0].build(size.x, size.y, ids, soft, std::vector<bool>(),
                                (snowLook || desertEdge) ? layerOrder : std::vector<uint8_t>(), std::vector<uint8_t>(),
                                family);
@@ -975,7 +993,10 @@ terrainMountain::Look TerrainHook::Ground::getMountainLook(MapIdx<MapTerrain> t)
         snow.meanColor = snow_ && snow_->isShown() ? look.meanColor : std::array<float, 3>{{-1.f, -1.f, -1.f}};
         return snow;
     }
-    return terrainMountain::Look();
+    // Rock with its material: the field of the heights is bound for it
+    terrainMountain::Look rock;
+    rock.rock = look.rock && snow_ && snow_->isRockShown();
+    return rock;
 }
 
 void TerrainHook::Ground::addOverlays(unsigned triangle, const MapPos& posOffset,
@@ -1038,24 +1059,31 @@ void TerrainHook::Ground::addOverlays(unsigned triangle, const MapPos& posOffset
             tex[i] = {{coords[i].x, coords[i].y}};
             color[i] = r.color(triangle, i);
         }
-        std::array<float, 3> beachBorder = {{0.f, 0.f, 0.f}};
-        if(coast_)
+        std::array<float, 3> beachBorder = {{0.f, 0.f, 0.f}}, rockBorder = {{0.f, 0.f, 0.f}};
+        if(coast_ || rockSeam_)
         {
             const auto corners = terrainSurface::getCorners(r.size.x, r.size.y, triangle);
             for(unsigned i = 0; i < 3; i++)
-                beachBorder[i] = surface->beachBorder[corners[i]];
+            {
+                beachBorder[i] = coast_ ? surface->beachBorder[corners[i]] : 0.f;
+                rockBorder[i] = rockSeam_ ? surface->rockBorder[corners[i]] : 0.f;
+            }
         }
         std::array<float, 3> calm = {{0.f, 0.f, 0.f}};
         if(calmZone_)
             calm = {{surface->calm[triangle * 3], surface->calm[triangle * 3 + 1], surface->calm[triangle * 3 + 2]}};
         std::array<std::array<float, 4>, 3> mount = {};
-        if(snow_ && snow_->isShown())
+        if(snow_ && (snow_->isShown() || snow_->isRockShown()))
         {
+            // (rock with its material: the field of the rock, see SnowLayer::getRockAttributes)
+            const std::vector<float>& field = snow_->isRockShown() && surface->mountainLooks[overlay->terrain].rock ?
+                                                snow_->getRockAttributes() :
+                                                snow_->getAttributes();
             for(unsigned i = 0; i < 3; i++)
-                std::copy_n(&snow_->getAttributes()[(triangle * 3 + i) * 4], 4, mount[i].begin());
+                std::copy_n(&field[(triangle * 3 + i) * 4], 4, mount[i].begin());
         }
         terrainSurface::appendOverlay((*overlays)[overlay->terrain], *overlay, pos, tex, color, beachBorder, calm,
-                                      mount);
+                                      mount, rockBorder);
     }
 }
 } // namespace graphicsMod
