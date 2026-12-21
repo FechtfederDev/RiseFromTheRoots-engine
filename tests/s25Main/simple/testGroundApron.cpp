@@ -19,8 +19,13 @@ namespace reg = graphicsMod::reg;
 namespace {
 struct SwitchFixture
 {
-    SwitchFixture() { reg::set(reg::Key::ground_apron, reg::entry(reg::Key::ground_apron).defaultValue); }
-    ~SwitchFixture() { reg::set(reg::Key::ground_apron, reg::entry(reg::Key::ground_apron).defaultValue); }
+    SwitchFixture() { reset(); }
+    ~SwitchFixture() { reset(); }
+    static void reset()
+    {
+        for(const reg::Key key : {reg::Key::ground_apron, reg::Key::ground_apron_walls_only})
+            reg::set(key, reg::entry(key).defaultValue);
+    }
 };
 
 glslTest::Interface parseFragmentShader()
@@ -60,6 +65,16 @@ BOOST_AUTO_TEST_CASE(NatureGetsANarrowerSeamOnlyWithTheApron)
     }
 }
 
+BOOST_AUTO_TEST_CASE(OnlyAtTheWallsIsOffByDefault)
+{
+    // Off: the ground drawn with the sprite is the foot as before; it acts only with the apron
+    BOOST_TEST(reg::entry(reg::Key::ground_apron_walls_only).defaultValue == 0);
+    BOOST_TEST(std::string(reg::entry(reg::Key::ground_apron_walls_only).dependsOn) == "ground_apron");
+    BOOST_TEST(!ga::isWallsOnly());
+    reg::set(reg::Key::ground_apron_walls_only, 1);
+    BOOST_TEST(ga::isWallsOnly());
+}
+
 BOOST_AUTO_TEST_CASE(CalmColorComesFromCoarserLevelsZoomedIn)
 {
     // Zoomed far out a screen pixel holds the mean already: the full image
@@ -79,7 +94,7 @@ BOOST_AUTO_TEST_CASE(ShaderReadsWhatTheCodeSets)
       {"gbuffer", {"sampler2D", 0}},    {"mask", {"sampler2D", 0}},    {"image", {"sampler2D", 0}},
       {"gbufferInvSize", {"vec2", 0}},  {"imageInvSize", {"vec2", 0}}, {"margin", {"float", 0}},
       {"screenPerWorld", {"float", 0}}, {"width", {"float", 0}},       {"natureWidth", {"float", 0}},
-      {"calmLod", {"float", 0}},        {"keep", {"float", 0}}};
+      {"calmLod", {"float", 0}},        {"keep", {"float", 0}},        {"wallsOnly", {"float", 0}}};
     BOOST_TEST((fs.uniforms == expected));
 }
 

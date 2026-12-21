@@ -18,6 +18,8 @@ uniform float natureWidth;
 uniform float calmLod;
 // Share of the strength kept far out
 uniform float keep;
+// 1: the ground drawn with the sprite of a building (ground mask, object id 0) is no foot, the apron starts at walls
+uniform float wallsOnly;
 const float HEIGHT = 65535.0 / 64.0;
 // Ground distances: a screen row is two world pixels deep (the isometric ground)
 const float DEPTH = 2.0;
@@ -70,7 +72,7 @@ float footDistance(vec2 frag, vec2 base, vec2 at, float h)
         return 1e4;
     vec4 c = gbufferAt(base + at);
     float id = idOf(c);
-    if(id > FIGURE_ID)
+    if(id > FIGURE_ID || (wallsOnly > 0.5 && id == 0.0))
         return 1e4;
     // The ground drawn with the sprite (its yard) is the foot itself, a pixel of its body stands its height lower
     float above = id == 0.0 ? 0.0 : max(c.r * HEIGHT - h, 0.0);

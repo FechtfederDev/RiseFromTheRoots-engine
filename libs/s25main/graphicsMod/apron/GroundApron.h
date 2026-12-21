@@ -38,6 +38,11 @@ float getNatureWidth(unsigned level);
 /// Mipmap level of the copy of the world the calm color is taken from at a zoom (screen pixels per world pixel)
 float getCalmLod(float screenPerWorld);
 
+/// Setting "ground_apron_walls_only": the ground drawn with the sprite of a building (its ground mask, hdAssets) is no
+/// foot, the apron starts only at its walls and stays off the edge of that ground (default off: that ground is the
+/// foot, the apron runs around it)
+bool isWallsOnly();
+
 /// True if the next frame wants the pass: switched on and the G-buffer can be drawn
 bool isWanted();
 

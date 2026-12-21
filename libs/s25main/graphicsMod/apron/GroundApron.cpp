@@ -30,7 +30,7 @@ namespace {
         gl::Texture image;
         int imageWidth = 0, imageHeight = 0;
         GLint gbufferInvSize = -1, imageInvSize = -1, margin = -1, screenPerWorld = -1, width = -1, natureWidth = -1,
-              calmLod = -1, keep = -1;
+              calmLod = -1, keep = -1, wallsOnly = -1;
     };
 
     void releaseGl(bool /*contextCurrent*/);
@@ -79,6 +79,7 @@ namespace {
         g.natureWidth = glGetUniformLocation(program, "natureWidth");
         g.calmLod = glGetUniformLocation(program, "calmLod");
         g.keep = glGetUniformLocation(program, "keep");
+        g.wallsOnly = glGetUniformLocation(program, "wallsOnly");
         glUseProgram(0);
         return true;
     }
@@ -110,6 +111,11 @@ namespace {
         return reg::value(reg::Key::ground_apron_nature) > 0 ? getNatureWidth(getLevel()) : 0.f;
     }
 } // namespace
+
+bool isWallsOnly()
+{
+    return reg::value(reg::Key::ground_apron_walls_only) > 0;
+}
 
 static_assert(static_cast<int>(MAX_LEVEL) == reg::entry(reg::Key::ground_apron).maxValue);
 
@@ -161,6 +167,7 @@ void apply(unsigned maskTexture, unsigned width, unsigned height, const float ke
     glUniform1f(g.natureWidth, getNatureWidthNow());
     glUniform1f(g.calmLod, getCalmLod(target.screenPerWorld));
     glUniform1f(g.keep, keep);
+    glUniform1f(g.wallsOnly, isWallsOnly() ? 1.f : 0.f);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, maskTexture);
     glActiveTexture(GL_TEXTURE0);
