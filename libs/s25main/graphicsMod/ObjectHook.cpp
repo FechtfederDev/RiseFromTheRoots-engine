@@ -550,6 +550,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
       isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj), obj.getGOT())
                      || highlight_.isHighlighted())
 {
+    if(flagWares_.isActive())
+        flagWaresLight_.emplace();
     // A tree shows the HD variant of its node in every state (swaying, growing, falling)
     if(numTreeVariants > 1 && obj.getGOT() == GO_Type::Tree)
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
@@ -639,11 +641,29 @@ NodeScope::~NodeScope()
         objectList::addOtherDraw();
 }
 
+NodeScope::FlagWaresLight::FlagWaresLight() : scope_(*this) {}
+
+bool NodeScope::FlagWaresLight::replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned /*color*/)
+{
+    farView::FlagWaresScope::lightWare(bmp, origin);
+    return false;
+}
+
+FigureScope::FightSprites::FightSprites(farView::FightLight& fight) : fight_(fight), scope_(*this) {}
+
+void FigureScope::FightSprites::onSprite(const unsigned playerColor, const spriteHook::Arrays* arrays,
+                                         const GLsizei numVertices)
+{
+    fight_.onSprite(playerColor, arrays, numVertices);
+}
+
 FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawPoint& pos, const MapPoint pt)
     : list_(objectList::Kind::Figure, &world, &figure, nullptr, pt, pos), maskLayer_(figureLayer(figure)),
       gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos),
       soldier_(frameContext(), figure, pos, pt), highlight_(frameContext(), figure, pt)
 {
+    if(farView::FightLight* fight = soldier_.getFight())
+        fightSprites_.emplace(*fight);
     if(castShadow::isActive())
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
     if(figure.getGOT() == GO_Type::NofCatapultman)

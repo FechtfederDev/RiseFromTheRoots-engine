@@ -84,12 +84,25 @@ public:
     bool isObjectDrawn() const { return isObjectDrawn_; }
 
 private:
+    /// While it lives, the far view lights the wares of a flag as the flag draws them (farView::FlagWaresScope), it
+    /// replaces none of them
+    class FlagWaresLight final : public spriteHook::Replacement
+    {
+    public:
+        FlagWaresLight();
+        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) override;
+
+    private:
+        spriteHook::ReplaceScope scope_;
+    };
+
     objectList::Scope list_;
     captureMask::ScopedLayer maskLayer_;
     wallLight::NodeScope wallLight_;
     gbuffer::NodeScope gbuffer_;
     farView::HighlightScope highlight_;
     farView::FlagWaresScope flagWares_;
+    std::optional<FlagWaresLight> flagWaresLight_;
     std::optional<castShadow::Caster> caster_;
     std::optional<castShadow::Receiver> receiver_;
     std::optional<castShadow::BodyScope> body_;
@@ -124,11 +137,24 @@ public:
     FigureScope& operator=(const FigureScope&) = delete;
 
 private:
+    /// While it lives, the fight the military view lights is told of each sprite it draws (farView::FightLight)
+    class FightSprites final : public spriteHook::Observer
+    {
+    public:
+        explicit FightSprites(farView::FightLight& fight);
+        void onSprite(unsigned playerColor, const spriteHook::Arrays* arrays, GLsizei numVertices) override;
+
+    private:
+        farView::FightLight& fight_;
+        spriteHook::ObserveScope scope_;
+    };
+
     objectList::Scope list_;
     captureMask::ScopedLayer maskLayer_;
     gbuffer::FigureScope gbuffer_;
     farView::CarrierScope carrier_;
     farView::SoldierScope soldier_;
+    std::optional<FightSprites> fightSprites_;
     /// An animal lit in a work area of the workshops view
     farView::HighlightScope highlight_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;

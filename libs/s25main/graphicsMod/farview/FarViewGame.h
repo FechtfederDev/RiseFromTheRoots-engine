@@ -6,15 +6,17 @@
 
 #include "DrawPoint.h"
 #include "Point.h"
-#include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "graphicsMod/frame/SpriteDraw.h"
 #include "gameTypes/MapCoordinates.h"
+#include <glad/glad.h>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 class GameWorldBase;
+class glArchivItem_Bitmap;
 enum class GO_Type : uint16_t;
 namespace captureMask {
 enum class Layer : uint8_t;
@@ -60,15 +62,15 @@ public:
     FlagWaresScope(const FlagWaresScope&) = delete;
     FlagWaresScope& operator=(const FlagWaresScope&) = delete;
 
+    /// The flag has wares the view lights: while the scope lives, the object hook of the adapter tells lightWare of
+    /// each bitmap the flag draws
+    bool isActive() const { return isActive_; }
+    /// Highlights the bitmap of a ware drawn with its origin at origin if it is one of the chosen goods, as the flag
+    /// draws them one by one
+    static void lightWare(const glArchivItem_Bitmap& bmp, const Position& origin);
+
 private:
-    /// Highlights the bitmaps of the wares of the chosen goods as the flag draws them, one by one
-    class Light final : public spriteHook::Replacement
-    {
-    public:
-        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) override;
-    };
-    std::optional<Light> light_;
-    std::optional<spriteHook::ReplaceScope> scope_;
+    bool isActive_ = false;
 };
 
 /// GameWorldView draws a figure at pos: in the goods and roads view as a plan a carrier (a donkey, a boat) carrying a
@@ -111,7 +113,7 @@ std::optional<SoldierLight> getSoldierLight(const GameWorldBase& world, const So
 /// The two soldiers of a fight are drawn by the fight at its node (GO_Type::Fighting), not as figures. Told of the
 /// sprites of the fight one by one, it highlights those of each fighter (by the colour of his player, a sprite without
 /// one as the sprite before it: his armour) as he is lit and keeps where he is drawn for his spot.
-class FightLight final : public spriteHook::Observer
+class FightLight final
 {
 public:
     /// A fighter drawn in the colour of his player, lit as light (with his foot at the node; std::nullopt: not lit)
@@ -122,7 +124,9 @@ public:
     };
     /// The fight drawn at pos (its node)
     FightLight(const DrawPoint& pos, std::vector<Fighter> fighters);
-    void onSprite(unsigned playerColor, const spriteHook::Arrays* arrays, GLsizei numVertices) override;
+    /// A sprite in playerColor (0: none) is drawn from numVertices vertices of arrays (nullptr: not known), told by the
+    /// object hook of the adapter
+    void onSprite(unsigned playerColor, const frame::SpriteArrays* arrays, GLsizei numVertices);
     /// How much the sprite told last is highlighted, 0 not
     float getHighlight() const;
     /// The spots of the lit fighters drawn so far, each at his side of the node: of two the one drawn first stands left
@@ -152,11 +156,13 @@ public:
     ~SoldierScope();
     SoldierScope(const SoldierScope&) = delete;
     SoldierScope& operator=(const SoldierScope&) = delete;
+    /// The fight drawn, its fighters lit: the object hook of the adapter tells it of each sprite while the scope lives.
+    /// nullptr for none.
+    FightLight* getFight() { return fight_ ? &*fight_ : nullptr; }
 
 private:
     bool isLit_ = false;
     std::optional<FightLight> fight_;
-    std::optional<spriteHook::ObserveScope> observe_;
 };
 
 /// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an

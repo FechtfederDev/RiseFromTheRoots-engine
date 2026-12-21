@@ -436,25 +436,22 @@ FlagWaresScope::FlagWaresScope(const frame::FrameContext& context, const noBase&
     const auto& flag = static_cast<const noFlag&>(object);
     if(flag.getNumWares() == 0 || !isOwnLand(context.world.viewer->getPlayerId(), flag.getPlayer() + 1u))
         return;
-    light_.emplace();
-    scope_.emplace(*light_);
+    isActive_ = true;
 }
 
 FlagWaresScope::~FlagWaresScope()
 {
-    if(!light_)
+    if(!isActive_)
         return;
-    scope_.reset();
     mapLook::setHighlight(false);
 }
 
-bool FlagWaresScope::Light::replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned /*color*/)
+void FlagWaresScope::lightWare(const glArchivItem_Bitmap& bmp, const Position& origin)
 {
     const bool isLit = std::ranges::find(getChosenStacks(), &bmp) != getChosenStacks().end();
     mapLook::setHighlight(isLit);
     if(isLit)
         overlay::add(goods::getWareSpot(static_cast<float>(origin.x), static_cast<float>(origin.y), false));
-    return false;
 }
 
 namespace {
@@ -537,7 +534,7 @@ namespace {
 FightLight::FightLight(const DrawPoint& pos, std::vector<Fighter> fighters) : pos_(pos), fighters_(std::move(fighters))
 {}
 
-void FightLight::onSprite(const unsigned playerColor, const spriteHook::Arrays* arrays, const GLsizei numVertices)
+void FightLight::onSprite(const unsigned playerColor, const frame::SpriteArrays* arrays, const GLsizei numVertices)
 {
     // (a sprite without a player colour, the armour of a fighter, belongs to the fighter drawn before it)
     if(playerColor == 0)
@@ -621,7 +618,6 @@ SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& fig
             if(std::ranges::none_of(fighters, [](const FightLight::Fighter& f) { return f.light.has_value(); }))
                 return;
             fight_.emplace(pos, std::move(fighters));
-            observe_.emplace(*fight_);
             return;
         }
         default: return;
@@ -643,7 +639,6 @@ SoldierScope::~SoldierScope()
 {
     if(fight_)
     {
-        observe_.reset();
         for(const Spot& spot : fight_->getSpots())
             overlay::add(spot);
         mapLook::setHighlight(false);
