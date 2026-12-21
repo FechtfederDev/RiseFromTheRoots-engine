@@ -268,6 +268,19 @@ GM_SWITCH(far_view_workshop_pulse_period_s, Main, false, true, 1, 20, 0, 2, 2, S
           gettext_noop("Top level"), "", gettext_noop("Period of the pulse"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: seconds of a pulse of a workshop at full productivity, one at half "
                        "productivity pulses half as fast"))
+GM_SWITCH(far_view_workshop_look, Main, false, true, 0, 3, 0, 3, 3, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Look of the productivity"), "far_view_mode",
+          gettext_noop("Workshops view: 0 spots from red to green, 1 spots in the colours of copper from oxidised red "
+                       "to verdigris, 2 a glow of copper brighter the better a building works and red below a third, "
+                       "3 a plate engraved in bronze under the building with a gauge of the productivity round it"))
+GM_SWITCH(far_view_workshop_plinth_ornament, Main, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Ornament of the plate"), "far_view_mode",
+          gettext_noop("Workshops view with the plate: 0 a ring of gears engraved on the plate, 1 a ring of ears of "
+                       "corn"))
+GM_SWITCH(far_view_workshop_plinth_px, Main, false, true, 48, 160, 0, 84, 84, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Width of the plate"), "far_view_mode",
+          gettext_noop("Workshops view with the plate: half the width of the plate under a workshop in pixels of the "
+                       "map (a node is 56 across)"))
 GM_SWITCH(far_view_workshop_area_percent, Main, false, true, 0, 100, 0, 12, 12, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Work areas"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: opacity of the work areas of the chosen types in percent, with the "
