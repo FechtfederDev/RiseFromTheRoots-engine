@@ -15,6 +15,7 @@
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "graphicsMod/zoom/ZoomLens.h"
+#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
@@ -22,6 +23,7 @@
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace graphicsMod::farView::switcher {
 
@@ -122,6 +124,12 @@ namespace {
         } else
             NormalFont->draw(centre, caption, style, tok::toArgb(tok::TEXT));
     }
+
+    std::vector<Rect>& drawnFrames()
+    {
+        static std::vector<Rect> frames;
+        return frames;
+    }
 } // namespace
 
 Layout getLayout(const unsigned screenWidth)
@@ -157,6 +165,7 @@ bool isShown()
 
 void draw(const GamePlayer& player)
 {
+    drawnFrames().clear();
     if(!isShown())
         return;
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize().x);
@@ -173,6 +182,16 @@ void draw(const GamePlayer& player)
         if(window.drawOver)
             window.drawOver();
     }
+}
+
+void addWindowFrame(const Rect& frame)
+{
+    drawnFrames().push_back(frame);
+}
+
+bool isOverWindow(const Position& pos)
+{
+    return helpers::containsIf(drawnFrames(), [&pos](const Rect& frame) { return isPointInRect(pos, frame); });
 }
 
 bool onClick(const Position& pos, GameWorldViewer& viewer)

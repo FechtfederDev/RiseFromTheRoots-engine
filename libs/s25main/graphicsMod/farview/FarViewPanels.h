@@ -54,7 +54,8 @@ void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::st
 /// The picture centred in the box, enlarged by a whole factor as far as it fits (the texture draws itself shifted by
 /// its origin)
 void drawPicture(ITexture& texture, const Rect& box);
-/// The frame of a floating window with its shadow
+/// The frame of a floating window with its shadow; it covers the map until the windows are drawn anew
+/// (switcher::isOverWindow)
 void drawFrame(const Rect& frame);
 /// A heading in capitals at the left of rect, centred in its height
 void drawHeading(const Rect& rect, const std::string& name, uiTokens::Rgba color);

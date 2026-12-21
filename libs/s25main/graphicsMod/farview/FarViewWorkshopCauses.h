@@ -7,6 +7,7 @@
 #include "Point.h"
 #include "gameTypes/GoodTypes.h"
 #include <optional>
+#include <string>
 #include <vector>
 
 class GameWorldBase;
@@ -82,7 +83,12 @@ Facts getFacts(const GameWorldBase& world, const nobUsual& building);
 /// 0 never)
 unsigned getBelowPercent();
 
-/// The frame starts: no symbols yet
+/// What a symbol over a workshop of the type tells in words, for its tooltip: the good missing, the worker missing, or
+/// what the worker finds none of on the land round it
+std::string getText(const Symbol& symbol, BuildingType type);
+/// The symbol of a row whose disc, width across, holds pos: its index among the middles of the row
+std::optional<size_t> getSymbolAt(const std::vector<PointF>& places, float width, const PointF& pos);
+/// The frame starts: no symbols yet, none under the mouse
 void beginFrame();
 /// A highlighted workshop drawn now, the top of its body at top in pixels of the world: its causes are shown only if
 /// the viewer owns it
@@ -91,8 +97,11 @@ void add(const GameWorldBase& world, unsigned viewerId, const nobUsual& building
 unsigned getNumShown();
 /// The symbols added this frame in a row over their workshops, after the map look, in the coordinates of the world
 /// view (their size is that of the register in pixels of the interface whatever the zoom; near they grow with the
-/// world)
-void draw(const frame::FrameContext& context);
+/// world). mouse is the mouse in those coordinates: the symbol under it gives the tooltip of the frame.
+void draw(const frame::FrameContext& context, const PointF& mouse);
+/// The text of the symbol under the mouse beside it, as the tooltips of the windows of the views, unless the mouse is
+/// on one of those windows or of the windows of the game
+void drawTooltip();
 
 /// The middles of count symbols each width wide and step apart in a row centred over top, in pixels of the world
 std::vector<PointF> getPlaces(const PointF& top, unsigned count, float width, float step);

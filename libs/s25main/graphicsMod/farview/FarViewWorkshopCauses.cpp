@@ -6,16 +6,22 @@
 #include "EventManager.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "WindowManager.h"
 #include "buildings/nobUsual.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "figures/nofBuildingWorker.h"
 #include "figures/nofFarmhand.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewPanels.h"
+#include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/format.hpp"
+#include "mygettext/mygettext.h"
 #include "ogl/ITexture.h"
 #include "world/GameWorldBase.h"
 #include "gameTypes/MineResourceBehavior.h"
@@ -23,6 +29,7 @@
 #include "gameData/BuildingConsts.h"
 #include "gameData/BuildingProperties.h"
 #include "gameData/GameConsts.h"
+#include "gameData/GoodConsts.h"
 #include "gameData/JobConsts.h"
 #include "libsiedler2/ArchivItem_BitmapBase.h"
 #include "libsiedler2/ColorBGRA.h"
@@ -65,12 +72,49 @@ namespace {
     {
         PointF top;
         std::vector<Symbol> symbols;
+        BuildingType type;
         std::optional<Job> job;
     };
     std::vector<Row>& frameRows()
     {
         static std::vector<Row> rows;
         return rows;
+    }
+    /// The text of the symbol under the mouse in this frame, empty if there is none
+    std::string& hoveredText()
+    {
+        static std::string text;
+        return text;
+    }
+
+    /// What a worker finds no room for on the land round his workshop
+    const char* getNoLandText(const BuildingType type)
+    {
+        switch(type)
+        {
+            case BuildingType::Forester: return gettext_noop("No free land to plant trees in reach");
+            case BuildingType::Farm: return gettext_noop("No free land to sow grain in reach");
+            case BuildingType::Charburner: return gettext_noop("No free land for a charcoal pile in reach");
+            case BuildingType::Vineyard: return gettext_noop("No free land to plant vines in reach");
+            default: return gettext_noop("No free land in reach");
+        }
+    }
+
+    /// What a worker finds none of on the land round his workshop or under it
+    const char* getNoResourcesText(const BuildingType type)
+    {
+        switch(type)
+        {
+            case BuildingType::Woodcutter: return gettext_noop("No trees in reach");
+            case BuildingType::Quarry: return gettext_noop("No granite in reach");
+            case BuildingType::Fishery: return gettext_noop("No fish in reach");
+            case BuildingType::CoalMine: return gettext_noop("No coal left in the mountain");
+            case BuildingType::IronMine: return gettext_noop("No iron ore left in the mountain");
+            case BuildingType::GoldMine: return gettext_noop("No gold left in the mountain");
+            case BuildingType::GraniteMine: return gettext_noop("No granite left in the mountain");
+            case BuildingType::Well: return gettext_noop("No water in the ground");
+            default: return gettext_noop("Nothing to work in reach");
+        }
     }
 
     /// The land round a farmhand gives him something to do: a point of his work radius good for his work, as the
@@ -263,6 +307,39 @@ std::optional<GoodType> getResourceGood(const BuildingType type)
     }
 }
 
+std::string getText(const Symbol& symbol, const BuildingType type)
+{
+    switch(symbol.cause)
+    {
+        case Cause::MissingGood:
+            RTTR_Assert(symbol.good);
+            return helpers::format(_("Missing: %1%"), _(WARE_NAMES[*symbol.good]));
+        case Cause::NoWorker:
+        {
+            const helpers::OptionalEnum<Job> job = BLD_WORK_DESC[type].job;
+            if(!job)
+                return _("No worker");
+            return helpers::format(_("No worker (%1%)"), _(JOB_NAMES[*job]));
+        }
+        case Cause::NoLand: return _(getNoLandText(type));
+        case Cause::NoResources: return _(getNoResourcesText(type));
+    }
+    RTTR_Assert(false);
+    return {};
+}
+
+std::optional<size_t> getSymbolAt(const std::vector<PointF>& places, const float width, const PointF& pos)
+{
+    const float half = width / 2.f;
+    for(size_t i = 0; i < places.size(); i++)
+    {
+        const PointF d = pos - places[i];
+        if(d.x * d.x + d.y * d.y <= half * half)
+            return i;
+    }
+    return std::nullopt;
+}
+
 std::vector<Symbol> getSymbols(const Facts& facts, const unsigned belowPercent)
 {
     if(facts.productivity >= belowPercent || facts.isProductionStopped)
@@ -312,6 +389,7 @@ unsigned getBelowPercent()
 void beginFrame()
 {
     frameRows().clear();
+    hoveredText().clear();
 }
 
 void add(const GameWorldBase& world, const unsigned viewerId, const nobUsual& building, const PointF& top)
@@ -333,7 +411,8 @@ void add(const GameWorldBase& world, const unsigned viewerId, const nobUsual& bu
     if(it->second.symbols.empty())
         return;
     const helpers::OptionalEnum<Job> job = BLD_WORK_DESC[building.getBuildingType()].job;
-    frameRows().push_back(Row{top, it->second.symbols, job ? std::optional<Job>(*job) : std::nullopt});
+    frameRows().push_back(
+      Row{top, it->second.symbols, building.getBuildingType(), job ? std::optional<Job>(*job) : std::nullopt});
 }
 
 unsigned getNumShown()
@@ -360,7 +439,7 @@ PicturePlace placePicture(const PictureBox& box, const PointF& centre, const flo
     return PicturePlace{scale, centre - box.middle * scale};
 }
 
-void draw(const frame::FrameContext& context)
+void draw(const frame::FrameContext& context, const PointF& mouse)
 {
     if(!showsEconomyPlan() || frameRows().empty() || !mapLook::isGlowing(context))
         return;
@@ -373,7 +452,18 @@ void draw(const frame::FrameContext& context)
         const std::vector<PointF> places = getPlaces(top, static_cast<unsigned>(row.symbols.size()), width, step);
         for(unsigned i = 0; i < places.size(); i++)
             drawSymbol(row.symbols[i], row.job, places[i], width);
+        if(const std::optional<size_t> hovered = getSymbolAt(places, width, mouse))
+            hoveredText() = getText(row.symbols[*hovered], row.type);
     }
+}
+
+void drawTooltip()
+{
+    const Position mouse = VIDEODRIVER.getMousePos();
+    // (the windows of the views and those of the game cover the map)
+    if(hoveredText().empty() || switcher::isOverWindow(mouse) || WINDOWMANAGER.findWindowAtPos(mouse))
+        return;
+    panels::drawTooltip(hoveredText());
 }
 
 } // namespace graphicsMod::farView::workshopCauses

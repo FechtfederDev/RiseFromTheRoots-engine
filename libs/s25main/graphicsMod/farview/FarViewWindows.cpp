@@ -10,6 +10,7 @@
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
+#include "graphicsMod/farview/FarViewWorkshopCauses.h"
 #include "world/GameWorldViewer.h"
 #include <array>
 #include <optional>
@@ -24,7 +25,7 @@ namespace {
                                     bool (*onLeftDown)(const Position&, GameWorldViewer&),
                                     bool (*onMouseMove)(const Position&, const GamePlayer&),
                                     bool (*onLeftUp)(const MouseCoords&, const GamePlayer&),
-                                    std::optional<Rect> (*getLeftFrame)(const Extent&))
+                                    std::optional<Rect> (*getLeftFrame)(const Extent&), void (*drawOver)() = nullptr)
     {
         Window window;
         window.draw = draw;
@@ -32,6 +33,7 @@ namespace {
         window.onMouseMove = onMouseMove;
         window.onLeftUp = onLeftUp;
         window.getLeftFrame = getLeftFrame;
+        window.drawOver = drawOver;
         return window;
     }
 
@@ -98,7 +100,8 @@ constexpr std::array<Window, NUM_WINDOWS> WINDOWS = {
     economyPanel::draw,
     [](const Position& pos, GameWorldViewer& viewer) { return economyPanel::onLeftDown(pos, viewer.getPlayer()); },
     [](const Position& pos, const GamePlayer&) { return economyPanel::onMouseMove(pos); },
-    [](const MouseCoords&, const GamePlayer&) { return economyPanel::onLeftUp(); }, getEconomyFrame),
+    [](const MouseCoords&, const GamePlayer&) { return economyPanel::onLeftUp(); }, getEconomyFrame,
+    workshopCauses::drawTooltip),
   makeSideWindow(
     SideWindow::Distribution, distribution::draw,
     [](const Position& pos, GameWorldViewer& viewer) { return distribution::onLeftDown(pos, viewer.getPlayer()); },

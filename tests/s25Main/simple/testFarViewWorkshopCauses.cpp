@@ -4,8 +4,10 @@
 
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
+#include "helpers/containerUtils.h"
 #include "gameTypes/BuildingType.h"
 #include <boost/test/unit_test.hpp>
+#include <string>
 #include <vector>
 
 namespace causes = graphicsMod::farView::workshopCauses;
@@ -120,6 +122,46 @@ BOOST_AUTO_TEST_CASE(TheSymbolsStandInARowCentredOverTheBuilding)
     BOOST_TEST(places[2].x == 122.f);
     BOOST_TEST(places[1].y == 50.f);
     BOOST_TEST(causes::getPlaces(PointF(0.f, 0.f), 0, 20.f, 22.f).empty());
+}
+
+BOOST_AUTO_TEST_CASE(TheSymbolUnderTheMouseIsTheOneWhoseDiscHoldsIt)
+{
+    const std::vector<PointF> places = causes::getPlaces(PointF(100.f, 50.f), 3, 20.f, 22.f);
+    BOOST_TEST((causes::getSymbolAt(places, 20.f, PointF(100.f, 50.f)) == 1u));
+    BOOST_TEST((causes::getSymbolAt(places, 20.f, PointF(78.f + 9.f, 50.f)) == 0u));
+    BOOST_TEST((causes::getSymbolAt(places, 20.f, PointF(122.f, 50.f + 9.f)) == 2u));
+    // Between two discs, above the row and beside it nothing
+    BOOST_TEST(!causes::getSymbolAt(places, 20.f, PointF(89.f, 50.f)).has_value());
+    BOOST_TEST(!causes::getSymbolAt(places, 20.f, PointF(100.f, 39.f)).has_value());
+    BOOST_TEST(!causes::getSymbolAt(places, 20.f, PointF(133.f, 50.f)).has_value());
+    // (the corner of the square round a disc is outside of it)
+    BOOST_TEST(!causes::getSymbolAt(places, 20.f, PointF(100.f + 8.f, 50.f + 8.f)).has_value());
+    BOOST_TEST(!causes::getSymbolAt({}, 20.f, PointF(100.f, 50.f)).has_value());
+}
+
+BOOST_AUTO_TEST_CASE(EachSymbolTellsItsCauseInWords)
+{
+    const std::string missing =
+      causes::getText(causes::Symbol{causes::Cause::MissingGood, GoodType::Wood}, BuildingType::Sawmill);
+    BOOST_TEST(missing == "Missing: Wood");
+    BOOST_TEST(causes::getText(causes::Symbol{causes::Cause::NoWorker, std::nullopt}, BuildingType::Fishery)
+               == "No worker (Fisher)");
+    // Each type with a need names what its worker finds none of or no room for, each in its own words
+    std::vector<std::string> texts;
+    for(const BuildingType type :
+        {BuildingType::Forester, BuildingType::Farm, BuildingType::Charburner, BuildingType::Vineyard,
+         BuildingType::Woodcutter, BuildingType::Quarry, BuildingType::Fishery, BuildingType::CoalMine,
+         BuildingType::IronMine, BuildingType::GoldMine, BuildingType::GraniteMine, BuildingType::Well})
+    {
+        const causes::Cause cause =
+          causes::getNeed(type) == causes::Need::Land ? causes::Cause::NoLand : causes::Cause::NoResources;
+        const std::string text = causes::getText(causes::Symbol{cause, causes::getResourceGood(type)}, type);
+        BOOST_TEST(!text.empty());
+        BOOST_TEST(!helpers::contains(texts, text));
+        texts.push_back(text);
+    }
+    BOOST_TEST(causes::getText(causes::Symbol{causes::Cause::NoResources, GoodType::Fish}, BuildingType::Fishery)
+               == "No fish in reach");
 }
 
 BOOST_AUTO_TEST_CASE(APictureIsCentredOnItsVisiblePartAndFillsTheSizeWithIt)

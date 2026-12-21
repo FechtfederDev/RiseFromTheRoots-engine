@@ -3615,3 +3615,71 @@ msgstr "Abstand der Gruppen (Knoten)"
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Free next to map decoration (0 off, 1 on)"
 msgstr "Frei neben Kartendeko (0 aus, 1 an)"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "Missing: %1%"
+msgstr "Fehlt: %1%"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No worker"
+msgstr "Kein Arbeiter"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No worker (%1%)"
+msgstr "Kein Arbeiter (%1%)"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land to plant trees in reach"
+msgstr "Kein freies Land zum Pflanzen von Bäumen in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land to sow grain in reach"
+msgstr "Kein freies Land zum Säen von Getreide in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land for a charcoal pile in reach"
+msgstr "Kein freies Land für einen Kohlenmeiler in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land to plant vines in reach"
+msgstr "Kein freies Land zum Pflanzen von Reben in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land in reach"
+msgstr "Kein freies Land in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No trees in reach"
+msgstr "Keine Bäume in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No granite in reach"
+msgstr "Kein Granit in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No fish in reach"
+msgstr "Kein Fisch in Reichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No coal left in the mountain"
+msgstr "Keine Kohle mehr im Berg"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No iron ore left in the mountain"
+msgstr "Kein Eisenerz mehr im Berg"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No gold left in the mountain"
+msgstr "Kein Gold mehr im Berg"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No granite left in the mountain"
+msgstr "Kein Granit mehr im Berg"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No water in the ground"
+msgstr "Kein Wasser im Boden"
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "Nothing to work in reach"
+msgstr "Nichts zu bearbeiten in Reichweite"

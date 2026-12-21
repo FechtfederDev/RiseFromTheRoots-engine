@@ -6,6 +6,7 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/FrameStats.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/OverlayFont.h"
@@ -104,7 +105,7 @@ void DrawScope::endObjects()
     farView::militaryPlan::drawTroops(frame::current());
     // The lights of the chain and the causes of a low productivity over the workshops of the workshops view
     farView::workshopChain::draw(frame::current());
-    farView::workshopCauses::draw(frame::current());
+    farView::workshopCauses::draw(frame::current(), PointF(view_.viewPosToMap(VIDEODRIVER.getMousePos())));
     profile_.emplace(frameProfile::Gui);
 }
 

@@ -53,6 +53,10 @@ bool isShown();
 
 /// dskGameInterface::msgPaintAfter: draws the switcher if it is shown, for the player of the view
 void draw(const GamePlayer& player);
+/// A window of the views drew its frame (panels::drawFrame): it covers the map there until the windows are drawn anew
+void addWindowFrame(const Rect& frame);
+/// pos is on a window of the views drawn this frame, so not on the map
+bool isOverWindow(const Position& pos);
 /// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up); viewer is
 /// the view of the own player, whose settings a window of a view may change
 bool onClick(const Position& pos, GameWorldViewer& viewer);

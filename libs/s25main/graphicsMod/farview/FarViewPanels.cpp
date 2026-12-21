@@ -77,6 +77,7 @@ void drawPicture(ITexture& texture, const Rect& box)
 
 void drawFrame(const Rect& frame)
 {
+    switcher::addWindowFrame(frame);
     namespace tok = uiTokens;
     const uiPainter::RectF r = uiPainter::toRectF(frame);
     uiPainter::dropShadow(r, FRAME_RADIUS, tok::SHADOW_OFFSET, tok::SHADOW_BLUR, tok::SHADOW);

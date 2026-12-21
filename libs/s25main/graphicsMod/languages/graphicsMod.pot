@@ -3610,3 +3610,71 @@ msgstr ""
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Free next to map decoration (0 off, 1 on)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "Missing: %1%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No worker"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No worker (%1%)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land to plant trees in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land to sow grain in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land for a charcoal pile in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land to plant vines in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No free land in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No trees in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No granite in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No fish in reach"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No coal left in the mountain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No iron ore left in the mountain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No gold left in the mountain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No granite left in the mountain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "No water in the ground"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewWorkshopCauses.cpp
+msgid "Nothing to work in reach"
+msgstr ""
