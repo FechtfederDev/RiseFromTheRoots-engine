@@ -39,6 +39,10 @@ namespace {
     constexpr float ORNAMENT_LOD_FULL_PX = 12.f;
     constexpr float RUNE_INNER_SHARE = 0.64f;
     constexpr float RUNE_RING_SHARE = 0.8f;
+    /// A circle starts to rise at the power of a fortress full of privates and rises all of its height from that of
+    /// strong troops on (FV_RUNE_STRONG_FROM and FV_RUNE_STRONG_FULL of the shader)
+    constexpr float STRONG_FROM = 0.5f;
+    constexpr float STRONG_FULL = 0.8f;
     /// Texture unit of the altitudes of the ground in the colour pass of the map look (it binds 0 to 2)
     constexpr int GROUND_UNIT = 3;
 
@@ -75,7 +79,9 @@ Params getParams()
                   reg::value(reg::Key::far_view_military_borders) > 0,
                   static_cast<float>(reg::value(reg::Key::far_view_military_enemy_percent)) / 100.f,
                   reg::value(reg::Key::far_view_military_enemy_mark) > 0,
-                  reg::value(reg::Key::far_view_military_rune_nation) > 0};
+                  reg::value(reg::Key::far_view_military_rune_nation) > 0,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_rune_rise_px)),
+                  static_cast<unsigned>(reg::value(reg::Key::far_view_military_rune_motes))};
 }
 
 SpotKind getCircleKind(const bool hasNationOrnament, const Nation nation)
@@ -98,6 +104,21 @@ float getOrnamentShare(const float radiusPx, const float zoom)
     RTTR_Assert(zoom > 0.f);
     return math::smoothstep(ORNAMENT_LOD_FROM_PX, ORNAMENT_LOD_FULL_PX,
                             (RUNE_RING_SHARE - RUNE_INNER_SHARE) * radiusPx * zoom);
+}
+
+float getRiseShare(const float power)
+{
+    return math::smoothstep(STRONG_FROM, STRONG_FULL, power);
+}
+
+float getRisePx(const Params& params, const float power)
+{
+    return std::min(params.risePx, MAX_RISE_PX) * getRiseShare(power);
+}
+
+float getMotes(const Params& params, const float power)
+{
+    return static_cast<float>(std::min(params.motes, MAX_MOTES)) * getRiseShare(power);
 }
 
 bool hasRuneCircle(const Params& params)
@@ -213,6 +234,8 @@ void upload(const unsigned program)
     const float rune = hasRuneCircle(p) ? p.rune * militaryPlan::getParams().glow : 0.f;
     glUniform1f(glGetUniformLocation(program, "fvRune"), rune);
     glUniform1f(glGetUniformLocation(program, "fvRuneNation"), p.hasNationOrnament ? 1.f : 0.f);
+    glUniform2f(glGetUniformLocation(program, "fvRuneRise"), std::min(p.risePx, MAX_RISE_PX),
+                static_cast<float>(std::min(p.motes, MAX_MOTES)));
     glUniform1f(glGetUniformLocation(program, "bpBorderGain"), getBorderGain(p));
     const float guiScale = static_cast<float>(VIDEODRIVER.getGuiScale().percent()) / 100.f;
     glUniform4f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes),

@@ -2879,6 +2879,14 @@ msgstr ""
 msgid "Ornament of the nations (0 off, 1 on)"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Rise of the strong (px)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Motes of the strong"
+msgstr ""
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Reach of the catapults as a rim"
 msgstr ""

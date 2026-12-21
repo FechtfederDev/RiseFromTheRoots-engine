@@ -153,6 +153,21 @@ const float FV_ORNAMENT_FILL = 0.12;
 const float FV_ORNAMENT_CELLS = 28.0;
 const float FV_ORNAMENT_ROSETTES = 16.0;
 
+// A strong circle (FarViewMapTable): world pixels its ornament rises at most and its motes; it rises from the power
+// FV_RUNE_STRONG_FROM on and all of the height from FV_RUNE_STRONG_FULL (FarViewMapTable STRONG_FROM, STRONG_FULL)
+uniform vec2 fvRuneRise;
+const float FV_RUNE_STRONG_FROM = 0.5;
+const float FV_RUNE_STRONG_FULL = 0.8;
+// The ornament risen floats a little with the pulse, down by this share of its height and up again in a loop; it
+// shines with this share of the light of the circle, and the engraving left on the ground keeps this share
+const float FV_RUNE_FLOAT = 0.2;
+const float FV_RUNE_RISEN_LIGHT = 1.1;
+const float FV_RUNE_RISEN_GROUND = 0.5;
+// Motes of light rising from the ornament risen (FarViewMapTable MAX_MOTES at most), seconds of the life of one; they
+// rise as far as the sparks above the ring, so within the reach of the spot
+const int FV_RUNE_MOTES = 16;
+const float FV_RUNE_MOTE_S = 4.0;
+
 // The grid of the map table (FarViewMapTable): opacity of its lines (0 none), nodes across a cell, width of a line in
 // pixels of the screen, pixels of the screen per pixel of the interface
 uniform vec4 fvGrid;
@@ -425,6 +440,16 @@ void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float s
     float innerA = 1.0 - smoothstep(0.3, 1.1, abs(r - innerR) * perPx);
     float linesA = min(fvRune, 1.0) * mix(0.55, 0.95, power) * (1.0 + 0.5 * flash);
     vec2 ornamentA = fvCircleOrnament(d, radius, phase, ornament, screenPx);
+    // A strong circle: its ornament rises into the air and shines over everything, a fainter engraving stays below
+    float risen = fvRuneRise.x > 0.0 || fvRuneRise.y > 0.0 ? smoothstep(FV_RUNE_STRONG_FROM, FV_RUNE_STRONG_FULL, power)
+                                                          : 0.0;
+    float lift = fvRuneRise.x * risen * (1.0 - FV_RUNE_FLOAT * (0.5 - 0.5 * cos(FV_TAU * phase)));
+    if(risen > 0.0 && fvRuneRise.x > 0.0)
+    {
+        vec2 up = fvCircleOrnament(d + vec2(0.0, lift), radius, phase, ornament, screenPx);
+        mark = max(mark, colour * bright * FV_RUNE_RISEN_LIGHT * risen * max(up.x, up.y * FV_ORNAMENT_FILL));
+        ornamentA *= mix(1.0, FV_RUNE_RISEN_GROUND, risen);
+    }
     if(ornamentA.y > 0.0)
         ink = fvOver(ink, colour, clamp(ornamentA.y * FV_ORNAMENT_FILL * linesA, 0.0, 1.0));
     float lines = max(max(ringA, innerA * 0.75), ornamentA.x);
@@ -449,6 +474,23 @@ void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float s
         float px = length(d - spark) / (screenPx * line);
         float sparkA = (1.0 - smoothstep(0.5, 1.6, px)) * sin(3.14159265 * t) * clamp(sparks - float(k), 0.0, 1.0);
         mark = max(mark, colour * bright * sparkA);
+    }
+    // Motes of light rising from the ornament risen of a strong circle, slower and finer than the sparks
+    float motes = fvRuneRise.y * risen;
+    for(int k = 0; k < FV_RUNE_MOTES; k++)
+    {
+        if(float(k) >= motes)
+            break;
+        float own = fvHash(vec2(seed * 53.0 + 7.0, float(k) * 17.0));
+        float life = fvTime / FV_RUNE_MOTE_S + own;
+        float t = fract(life);
+        float at = fvHash(vec2(floor(life) + 0.5, own * 23.0 + seed)) * FV_TAU;
+        float across = mix(FV_RUNE_INNER, FV_RUNE_RING, fvHash(vec2(own * 41.0, floor(life))));
+        vec2 start = vec2(cos(at), sin(at) / FV_RUNE_FLAT) * radius * across - vec2(0.0, lift);
+        vec2 mote = start + vec2(sin(t * 3.0 + own * 9.0) * 2.0, -t * (FV_RUNE_RISE - fvRuneRise.x));
+        float px = length(d - mote) / (screenPx * line);
+        float moteA = (1.0 - smoothstep(0.3, 1.2, px)) * sin(3.14159265 * t) * clamp(motes - float(k), 0.0, 1.0);
+        mark = max(mark, mix(colour, vec3(1.0), 0.35) * bright * moteA);
     }
 }
 

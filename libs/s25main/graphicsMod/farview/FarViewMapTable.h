@@ -39,6 +39,8 @@ struct Params
     float enemies = 0.f;       ///< "far_view_military_enemy_percent" as a share: the highlight of an enemy, 1 as an own
     bool hasEnemyMark = false; ///< "far_view_military_enemy_mark": a mark of the opacity of enemies, no highlight
     bool hasNationOrnament = false; ///< "far_view_military_rune_nation": the ornament of the nation in the circle
+    float risePx = 0.f; ///< "far_view_military_rune_rise_px": world pixels the ornament of a strong circle rises
+    unsigned motes = 0; ///< "far_view_military_rune_motes": motes of light rising from a strong circle
 };
 /// The values of the settings; isShown only while the military view as a plan is shown
 Params getParams();
@@ -63,6 +65,19 @@ SpotKind getCircleKind(bool hasNationOrnament, Nation nation);
 /// world pixel): it fades out when the band between the rings gets too narrow to read, then only the plain rings are
 /// left
 float getOrnamentShare(float radiusPx, float zoom);
+
+/// How strong a circle of a power (0 to 1, getMilitaryStrength) is: 0 up to that of a fortress full of privates,
+/// 1 from that of strong troops on; only a strong circle rises and sends up motes
+float getRiseShare(float power);
+/// World pixels the ornament of a circle of a power rises into the air (at most the setting, the shader bobs it
+/// between that and a little lower with the pulse)
+float getRisePx(const Params& params, float power);
+/// The motes of light a circle of a power sends up (the weaker ones fade in)
+float getMotes(const Params& params, float power);
+/// Most world pixels the ornament rises: the motes rise from it and stay within the circle's reach upwards
+constexpr float MAX_RISE_PX = 30.f;
+/// Most motes of a circle (the shader loops over as many)
+constexpr unsigned MAX_MOTES = 16;
 
 /// The phase (cycles, 0 to 1) of the pulse of the circle of the military building with this id at the time of the
 /// views: the clock of the pulses of the workshops (workshops::PulseClock), its period getLoopSeconds of the power, so

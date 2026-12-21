@@ -347,6 +347,53 @@ BOOST_AUTO_TEST_CASE(FarAwayTheOrnamentLeavesOnlyThePlainRings)
                boost::test_tools::tolerance(1e-4f));
 }
 
+BOOST_AUTO_TEST_CASE(OnlyAStrongCircleRisesAndSendsUpMotes)
+{
+    mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    params.risePx = 10.f;
+    params.motes = 8;
+    const auto powerOf = [](const std::array<unsigned, farView::NUM_RANKS>& troops) {
+        return farView::getMilitaryStrength(troops);
+    };
+    // A single private, a tower of privates and a fortress full of them stay on the ground
+    for(const float power : {powerOf({1, 0, 0, 0, 0}), powerOf({6, 0, 0, 0, 0}), powerOf({9, 0, 0, 0, 0})})
+    {
+        BOOST_TEST(mapTable::getRiseShare(power) == 0.f);
+        BOOST_TEST(mapTable::getRisePx(params, power) == 0.f);
+        BOOST_TEST(mapTable::getMotes(params, power) == 0.f);
+    }
+    // Strong troops rise all of the height with all of the motes, those between a part of it
+    const float strong = powerOf({0, 0, 0, 0, 9});
+    BOOST_TEST(mapTable::getRisePx(params, strong) == 10.f);
+    BOOST_TEST(mapTable::getMotes(params, strong) == 8.f);
+    const float middle = powerOf({0, 9, 0, 0, 0});
+    BOOST_TEST(mapTable::getRisePx(params, middle) > 0.f);
+    BOOST_TEST(mapTable::getRisePx(params, middle) < 10.f);
+    // Off with the settings at 0, never beyond the most
+    BOOST_TEST(mapTable::getRisePx(mapTable::Params{true, 1.f, 5.f, 2.5f}, strong) == 0.f);
+    BOOST_TEST(mapTable::getMotes(mapTable::Params{true, 1.f, 5.f, 2.5f}, strong) == 0.f);
+    params.risePx = 1000.f;
+    params.motes = 1000;
+    BOOST_TEST(mapTable::getRisePx(params, strong) == mapTable::MAX_RISE_PX);
+    BOOST_TEST(mapTable::getMotes(params, strong) == static_cast<float>(mapTable::MAX_MOTES));
+    // The shader rises from the same powers on, loops over as many motes and they stay within the reach of the spot
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.uniforms.at("fvRuneRise").type == "vec2");
+    BOOST_TEST(mapTable::getRiseShare(static_cast<float>(fs.constants.at("FV_RUNE_STRONG_FROM"))) == 0.f);
+    BOOST_TEST(mapTable::getRiseShare(static_cast<float>(fs.constants.at("FV_RUNE_STRONG_FULL"))) == 1.f);
+    BOOST_TEST(fs.constants.at("FV_RUNE_MOTES") == static_cast<double>(mapTable::MAX_MOTES));
+    const auto rise = static_cast<float>(fs.constants.at("FV_RUNE_RISE"));
+    BOOST_TEST(mapTable::MAX_RISE_PX < rise);
+    for(const float radius : {1.2f * farView::NODE_WIDTH, 3.f * farView::NODE_WIDTH})
+    {
+        const farView::Spot circle{0.f, 0.f, radius, 1.f, 0u, farView::SpotKind::CircleMeander};
+        const float top =
+          static_cast<float>(fs.constants.at("FV_RUNE_RING") / fs.constants.at("FV_RUNE_FLAT")) * radius + rise;
+        BOOST_TEST(overlay::getExtent(circle)[1] >= top);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(TheStrongerCircleLoopsFaster)
 {
     const mapTable::Params params{true, 1.f, 5.f, 2.5f};

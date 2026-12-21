@@ -2879,6 +2879,14 @@ msgstr "Gegner als Marke (0 Hervorhebung, 1 Marke)"
 msgid "Ornament of the nations (0 off, 1 on)"
 msgstr "Ornament der Völker (0 aus, 1 an)"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Rise of the strong (px)"
+msgstr "Aufstieg der Starken (px)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Motes of the strong"
+msgstr "Lichtfunken der Starken"
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Reach of the catapults as a rim"
 msgstr "Reichweite der Katapulte als Rand"
