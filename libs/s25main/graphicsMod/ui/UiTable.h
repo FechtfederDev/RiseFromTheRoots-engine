@@ -6,6 +6,7 @@
 
 #include "DrawPoint.h"
 #include "Rect.h"
+#include "UiPainter.h"
 #include "ogl/FontStyle.h"
 #include <functional>
 #include <optional>
@@ -60,5 +61,12 @@ struct View
 
 /// Draws the table as a ledger, false while it is not shown: the table draws itself then
 bool draw(const View& view);
+
+/// The handle of the scroll position in a strip at the right of rows (units of the screen): it covers the visible
+/// rows over the whole width of the strip
+uiPainter::RectF getScrollHandle(const uiPainter::RectF& strip, unsigned numRows, unsigned numVisibleRows,
+                                 unsigned firstRow);
+/// Draws the scroll position as a thin bar in the middle of the strip, nothing while all rows are visible
+void drawScrollBar(const uiPainter::RectF& strip, unsigned numRows, unsigned numVisibleRows, unsigned firstRow);
 
 } // namespace graphicsMod::uiTable

@@ -229,21 +229,35 @@ bool draw(const View& view)
              tok::withAlpha(BRONZE_LIGHT, RULE_ALPHA * alpha));
 
     // A thin bar for the scroll position in the place of the scroll bar, which still takes the clicks
-    if(view.numRows > view.numVisibleRows && view.numRows > 0u)
-    {
-        const float x = (right + static_cast<float>(view.area.right)) / 2.f;
-        const float height = tableBottom - contentTop;
-        uiPainter::fillRoundRect(
-          RectF(x - SCROLL_TRACK_WIDTH / 2.f, contentTop, x + SCROLL_TRACK_WIDTH / 2.f, tableBottom),
-          SCROLL_TRACK_WIDTH / 2.f, tok::withAlpha(BRONZE_LIGHT, SCROLL_TRACK_ALPHA * alpha));
-        const float part = static_cast<float>(view.numVisibleRows) / static_cast<float>(view.numRows);
-        const float start = static_cast<float>(view.firstRow) / static_cast<float>(view.numRows);
-        const float thumbTop = contentTop + start * height;
-        uiPainter::fillRoundRect(RectF(x - SCROLL_THUMB_WIDTH / 2.f, thumbTop, x + SCROLL_THUMB_WIDTH / 2.f,
-                                       std::min(tableBottom, thumbTop + part * height)),
-                                 SCROLL_THUMB_WIDTH / 2.f, tok::withAlpha(BRONZE_LIGHT, SCROLL_THUMB_ALPHA * alpha));
-    }
+    drawScrollBar(RectF(right, contentTop, static_cast<float>(view.area.right), tableBottom), view.numRows,
+                  view.numVisibleRows, view.firstRow);
     return true;
+}
+
+RectF getScrollHandle(const RectF& strip, const unsigned numRows, const unsigned numVisibleRows,
+                      const unsigned firstRow)
+{
+    if(numRows == 0u)
+        return RectF(strip.left, strip.top, strip.right, strip.bottom);
+    const float height = strip.getHeight();
+    const float part = static_cast<float>(numVisibleRows) / static_cast<float>(numRows);
+    const float start = static_cast<float>(firstRow) / static_cast<float>(numRows);
+    const float top = strip.top + start * height;
+    return RectF(strip.left, top, strip.right, std::min(strip.bottom, top + part * height));
+}
+
+void drawScrollBar(const RectF& strip, const unsigned numRows, const unsigned numVisibleRows, const unsigned firstRow)
+{
+    if(numRows <= numVisibleRows)
+        return;
+    const float alpha = uiTheme::getEntranceAlpha();
+    const float x = (strip.left + strip.right) / 2.f;
+    uiPainter::fillRoundRect(RectF(x - SCROLL_TRACK_WIDTH / 2.f, strip.top, x + SCROLL_TRACK_WIDTH / 2.f, strip.bottom),
+                             SCROLL_TRACK_WIDTH / 2.f, tok::withAlpha(BRONZE_LIGHT, SCROLL_TRACK_ALPHA * alpha));
+    const RectF handle = getScrollHandle(strip, numRows, numVisibleRows, firstRow);
+    uiPainter::fillRoundRect(
+      RectF(x - SCROLL_THUMB_WIDTH / 2.f, handle.top, x + SCROLL_THUMB_WIDTH / 2.f, handle.bottom),
+      SCROLL_THUMB_WIDTH / 2.f, tok::withAlpha(BRONZE_LIGHT, SCROLL_THUMB_ALPHA * alpha));
 }
 
 } // namespace graphicsMod::uiTable

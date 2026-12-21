@@ -102,7 +102,23 @@ enum class Symbol
     Vikings,
     Japanese,
     Africans,
-    Babylonians
+    Babylonians,
+    /// Quill: own maps
+    Quill,
+    /// Three waves: maps for seafaring
+    Waves,
+    /// Three dots: other maps
+    Dots,
+    /// Die: random map
+    Dice,
+    /// Arrow to the right: continue
+    Forward,
+    /// Plus in a circle: more to add
+    Plus,
+    /// Lines with a dot: show as a table
+    List,
+    /// Four tiles: show as pictures
+    Grid
 };
 /// Width of the symbol and the gap before the text, in units of the desktop
 float getSymbolWidth(const uiPainter::RectF& visible);
