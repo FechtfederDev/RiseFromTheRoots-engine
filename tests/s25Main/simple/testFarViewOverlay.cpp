@@ -5,6 +5,7 @@
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include <boost/test/unit_test.hpp>
+#include <cmath>
 
 namespace farView = graphicsMod::farView;
 namespace overlay = graphicsMod::farView::overlay;
@@ -64,7 +65,8 @@ BOOST_AUTO_TEST_CASE(ReachDistanceInNodes)
     BOOST_TEST(overlay::getReachDistance(0.f, 0.f) == 0.f);
     // Along a row a node is 56 pixels, up the rows 28
     BOOST_TEST(overlay::getReachDistance(56.f * 5.f, 0.f) == 5.f, boost::test_tools::tolerance(0.001));
-    BOOST_TEST(overlay::getReachDistance(0.f, 28.f * 5.f) == 5.f, boost::test_tools::tolerance(0.02));
+    // (the rounded corners of the hexagon: a little more than 5 straight up)
+    BOOST_TEST(std::abs(overlay::getReachDistance(0.f, 28.f * 5.f) - 5.f) < 0.1f);
     BOOST_TEST(overlay::getReachDistance(-56.f, 0.f) == overlay::getReachDistance(56.f, 0.f));
 }
 
