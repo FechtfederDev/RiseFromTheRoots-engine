@@ -13,6 +13,8 @@
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "gameData/GuiConsts.h"
+#include "gameData/NationConsts.h"
+#include "gameData/WorldDescription.h"
 #include "gameTypes/RoadBuildState.h"
 #include "helpers/format.hpp"
 #include "s25util/Log.h"
@@ -456,6 +458,25 @@ namespace {
                 }
                 res["zoom_level"] = level;
                 res["fow"] = !server->allVisible;
+                const GameWorldBase& world = view->getWorld();
+                res["landscape"] = world.getDescription().get(world.getLandscapeType()).name;
+                json::array players;
+                for(unsigned i = 0; i < world.getNumPlayers(); i++)
+                {
+                    const GamePlayer& player = world.getPlayer(i);
+                    if(!player.isUsed())
+                        continue;
+                    const MapPoint hq = player.getHQPos();
+                    players.push_back(json::object{
+                      {"id", i},
+                      {"name", player.name},
+                      {"nation", NationNames[player.nation]},
+                      {"color", helpers::format("#%06x", player.color & 0xFFFFFF)},
+                      {"ai", player.ps == PlayerState::AI},
+                      {"defeated", player.isDefeated()},
+                      {"hq", hq.isValid() ? json::value(toArray(hq.x, hq.y)) : json::value(nullptr)}});
+                }
+                res["players"] = std::move(players);
             }
         } else if(cmd == "pause")
         {
