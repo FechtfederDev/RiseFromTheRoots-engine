@@ -2020,6 +2020,10 @@ msgstr "Farbton"
 msgid "Colour balance"
 msgstr "Farbbilanz"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Prototypes"
+msgstr "Prototypen"
+
 #: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
 msgid "deg"
 msgstr "Grad"

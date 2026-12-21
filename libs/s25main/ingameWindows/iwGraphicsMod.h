@@ -46,7 +46,7 @@ private:
     void addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos);
     void updateColourBalance();
     /// The pages of the prototypes with values in units: their switch and a slider per value
-    void addSliderPages(ctrlOptionGroup* groups, DrawPoint buttonPos);
+    void addSliderPages(ctrlOptionGroup* groups, const DrawPoint& buttonPos);
     void updateSliderPages();
     /// Sets a value of a page of sliders in the settings and in the running game
     void setSliderValue(graphicsMod::reg::Key key, int value);

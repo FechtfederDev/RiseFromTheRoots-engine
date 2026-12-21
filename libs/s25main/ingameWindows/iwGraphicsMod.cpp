@@ -66,6 +66,7 @@ enum
     ID_btBalanceClass = 2320,      // + class: opens and closes the sliders of the class
     ID_txtBalanceLandscape = 2330, // the landscape whose values the colour balance shows
     ID_btSliderToggle = 2400,      // + page: switch of a page of sliders
+    ID_cbSliderPage = 2490,        // on every page of sliders: the choice of the page shown
     ID_pgSlider = 2500,            // + 10 * page + value: slider of a value
     ID_txtSliderName = 2600,       // + 10 * page + value
     ID_txtSliderValue = 2700,      // + 10 * page + value
@@ -98,11 +99,14 @@ constexpr unsigned numExtraTopRows = 2;
 constexpr unsigned noClass = colourBalance::NUM_CLASSES;
 /// Height of the opened list of a package choice
 constexpr unsigned short packageListHeight = 150;
+/// Height of the opened list of the pages of sliders
+constexpr unsigned short sliderPageListHeight = 200;
 /// In front of the name of an HD package in the list of graphics sets, the same in every language
 constexpr const char* hdSetPrefix = "(HD) ";
 
 /// Prototypes with values in units (not judged yet, so no items of the menu): a page per prototype after the colour
-/// balance with its switch and a slider per value
+/// balance with its switch and a slider per value. One button of the groups shows them, a list on each page chooses
+/// the prototype, so the list of the groups does not grow with them
 struct SliderPage
 {
     const char* title;
@@ -205,6 +209,8 @@ const std::array<SliderPage, 11> sliderPages = {{
 /// The page and the class of the colour balance shown last, kept for the next time the window opens
 unsigned lastGroup = topGroup;
 unsigned lastClass = 0;
+/// The page of sliders shown last, shown again by the button of the prototypes
+unsigned lastSliderPage = 0;
 
 unsigned getGroupOf(const menu::Item& item)
 {
@@ -237,14 +243,21 @@ bool isSliderGroup(const unsigned group)
     return group > getBalanceGroup() && group <= getBalanceGroup() + sliderPages.size();
 }
 
-/// Groups with a page: the top group, the other groups with items, the colour balance and the pages of sliders
-unsigned countPages()
+/// Buttons in the list of the groups: the top group, the other groups with items, the colour balance and one for all
+/// pages of sliders
+unsigned countGroupButtons()
 {
     const auto rows = countRows();
-    auto pages = static_cast<unsigned>(2 + sliderPages.size());
+    unsigned buttons = 3;
     for(unsigned g = topGroup + 1; g < rows.size(); g++)
-        pages += rows[g] > 0 ? 1 : 0;
-    return pages;
+        buttons += rows[g] > 0 ? 1 : 0;
+    return buttons;
+}
+
+/// The button of the groups that shows a group: the one of the prototypes for every page of sliders
+unsigned getGroupButton(const unsigned group)
+{
+    return isSliderGroup(group) ? getSliderGroup(0) : group;
 }
 
 /// Rows of the page of a group: its items, with the colour balance the landscape, one per class, the sliders of the
@@ -272,6 +285,9 @@ int getLabelWidth(const unsigned group)
     {
         for(const char* name : sliderPages[group - getSliderGroup(0)].names)
             width = std::max(width, NormalFont->getWidth(_(name)) + 24);
+        // The list of the pages above the names: the widest title and the button of the list
+        for(const SliderPage& page : sliderPages)
+            width = std::max(width, NormalFont->getWidth(_(page.title)) + ctrlHeight + 20);
     }
     // The names of the values of the colour balance are indented below their class
     if(group == getBalanceGroup())
@@ -293,7 +309,7 @@ int getStagesX(const unsigned group)
 /// The window is as high as the group shown needs and as wide as its widest row
 Extent getWindowSize(const unsigned group, const unsigned openClass)
 {
-    const unsigned rows = std::max(getPageRows(group, openClass), countPages());
+    const unsigned rows = std::max(getPageRows(group, openClass), countGroupButtons());
     const unsigned bottom = top + rows * rowHeight + 8;
     // Room for the widest row of stage buttons (at least 5 numbered stages) or for the slider of the colour balance
     unsigned stagesWidth = minStageButtons * (menuRows::LEVEL_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
@@ -464,7 +480,7 @@ iwGraphicsMod::iwGraphicsMod()
 
     if(getCtrl<ctrlGroup>(ID_grpCategory + shownGroup_) == nullptr)
         shownGroup_ = topGroup;
-    groups->setSelection(ID_btGroup0 + shownGroup_);
+    groups->setSelection(ID_btGroup0 + getGroupButton(shownGroup_));
     showGroup(shownGroup_);
     updateRows();
 }
@@ -512,21 +528,23 @@ void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& b
     layoutBalance();
 }
 
-void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, DrawPoint buttonPos)
+void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, const DrawPoint& buttonPos)
 {
+    groups->addTextButton(ID_btGroup0 + getSliderGroup(0), buttonPos, groupButtonSize, TextureColor::Green2,
+                          _("Prototypes"), NormalFont);
     for(unsigned p = 0; p < sliderPages.size(); p++)
     {
         const SliderPage& sp = sliderPages[p];
         const unsigned group = getSliderGroup(p);
         const int stagesX = getStagesX(group);
-        groups->addTextButton(ID_btGroup0 + group, buttonPos, groupButtonSize, TextureColor::Green2, _(sp.title),
-                              NormalFont);
-        buttonPos.y += rowHeight;
         ctrlGroup* page = addGroup(ID_grpCategory + group);
         page->setVisible(false);
         DrawPoint pos(contentX, top);
-        page->addText(ID_txtSliderName + 10 * p + 9, pos + DrawPoint(0, 4), _(sp.title), COLOR_YELLOW, FontStyle{},
-                      NormalFont);
+        ctrlComboBox* choice = page->addComboBox(ID_cbSliderPage, pos, Extent(getLabelWidth(group) - 8, ctrlHeight),
+                                                 TextureColor::Grey, NormalFont, sliderPageListHeight);
+        for(const SliderPage& other : sliderPages)
+            choice->addItem(_(other.title));
+        choice->setSelection(p);
         page->addTextButton(ID_btSliderToggle + p, DrawPoint(stagesX, pos.y),
                             Extent(menuRows::ON_OFF_BUTTON_WIDTH, ctrlHeight), TextureColor::Grey, "", NormalFont,
                             graphicsMod::reg::entry(sp.toggle).key);
@@ -706,8 +724,10 @@ void iwGraphicsMod::addRow(Window& parent, unsigned index, const DrawPoint& pos)
 void iwGraphicsMod::msgOptionGroupChange(const unsigned ctrl_id, const unsigned selection)
 {
     if(ctrl_id == ID_grpGroups)
-        showGroup(selection - ID_btGroup0);
-    else if(ctrl_id >= ID_grpRow && ctrl_id < ID_grpRow + menu::getItems().size())
+    {
+        const unsigned group = selection - ID_btGroup0;
+        showGroup(isSliderGroup(group) ? getSliderGroup(lastSliderPage) : group);
+    } else if(ctrl_id >= ID_grpRow && ctrl_id < ID_grpRow + menu::getItems().size())
         setItem(ctrl_id - ID_grpRow, selection);
 }
 
@@ -723,6 +743,8 @@ void iwGraphicsMod::msgGroupComboSelectItem(unsigned /*group_id*/, const unsigne
         selectSet(selection);
     else if(ctrl_id == ID_cbGround)
         selectGround(selection);
+    else if(ctrl_id == ID_cbSliderPage && selection < sliderPages.size())
+        showGroup(getSliderGroup(selection));
 }
 
 void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
@@ -789,6 +811,8 @@ void iwGraphicsMod::selectGround(const unsigned index)
 void iwGraphicsMod::showGroup(const unsigned group)
 {
     shownGroup_ = lastGroup = group;
+    if(isSliderGroup(group))
+        lastSliderPage = group - getSliderGroup(0);
     for(unsigned g = topGroup; g <= getSliderGroup(static_cast<unsigned>(sliderPages.size()) - 1); g++)
     {
         if(auto* grp = getCtrl<ctrlGroup>(ID_grpCategory + g))

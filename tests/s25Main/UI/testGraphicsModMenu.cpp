@@ -5,6 +5,7 @@
 #include "RttrConfig.h"
 #include "Settings.h"
 #include "controls/ctrlButton.h"
+#include "controls/ctrlComboBox.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlProgress.h"
@@ -210,6 +211,53 @@ BOOST_AUTO_TEST_CASE(WindowFitsThePageShown)
     base.msgOptionGroupChange(1, firstGroup);
     BOOST_TEST(wnd.getSize().x == first.x);
     BOOST_TEST(wnd.getPos().x + static_cast<int>(wnd.getSize().x) == rightEdge);
+}
+
+// The pages of sliders of the prototypes share one button of the groups, so the list of the groups and the window do
+// not grow with every prototype: a list on each page chooses the page, the button shows the page chosen last
+BOOST_AUTO_TEST_CASE(PrototypesShareOneButton)
+{
+    iwGraphicsMod wnd;
+    Window& base = wnd;
+    constexpr unsigned idGroups = 1, idPage = 10, idChoice = 2490;
+    const auto& groups = menu::getGroups();
+    const auto& items = menu::getItems();
+    const unsigned firstPrototype = static_cast<unsigned>(groups.size()) + 1;
+    unsigned groupsWithItems = 1; // the top group
+    for(unsigned g = 1; g < groups.size(); g++)
+    {
+        if(std::any_of(items.begin(), items.end(),
+                       [g](const menu::Item& item) { return menu::getGroupIndex(item.group) == g; }))
+            groupsWithItems++;
+    }
+    // The groups with items, the colour balance and the prototypes
+    BOOST_TEST(wnd.getCtrl<ctrlOptionGroup>(idGroups)->getCtrls<ctrlButton>().size() == groupsWithItems + 2u);
+
+    base.msgOptionGroupChange(idGroups, 0);
+    const unsigned firstHeight = wnd.getSize().y;
+    base.msgOptionGroupChange(idGroups, firstPrototype);
+    const auto* choice = wnd.getCtrl<ctrlGroup>(idPage + firstPrototype)->getCtrl<ctrlComboBox>(idChoice);
+    BOOST_TEST_REQUIRE(choice);
+    const unsigned numPrototypes = choice->getNumItems();
+    BOOST_TEST_REQUIRE(numPrototypes > 2u);
+    BOOST_TEST(wnd.getCtrl<ctrlGroup>(idPage + firstPrototype)->isVisible());
+
+    // The list chooses the page and shows it as chosen there
+    constexpr unsigned chosen = 2;
+    base.msgGroupComboSelectItem(idPage + firstPrototype, idChoice, chosen);
+    for(unsigned p = 0; p < numPrototypes; p++)
+        BOOST_TEST(wnd.getCtrl<ctrlGroup>(idPage + firstPrototype + p)->isVisible() == (p == chosen));
+    const auto* chosenPage = wnd.getCtrl<ctrlGroup>(idPage + firstPrototype + chosen);
+    BOOST_TEST(chosenPage->getCtrl<ctrlComboBox>(idChoice)->getSelection().value_or(numPrototypes) == chosen);
+    // A page with few sliders is lower than the top group: the list of the groups no longer sets its height
+    BOOST_TEST(wnd.getSize().y < firstHeight);
+
+    // Back to the top group and to the prototypes: the page chosen last
+    base.msgOptionGroupChange(idGroups, 0);
+    BOOST_TEST(!chosenPage->isVisible());
+    base.msgOptionGroupChange(idGroups, firstPrototype);
+    BOOST_TEST(chosenPage->isVisible());
+    BOOST_TEST(!wnd.getCtrl<ctrlGroup>(idPage + firstPrototype)->isVisible());
 }
 
 // The slots of the colour balance: a stored slot comes back with all its values and its sliders, the comparison shows
