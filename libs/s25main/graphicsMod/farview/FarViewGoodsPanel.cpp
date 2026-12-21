@@ -131,10 +131,20 @@ namespace {
     /// tells how many more there are where they do not all fit
     void drawChain(const Layout& layout, const GamePlayer& player)
     {
-        const std::vector<goods::ChainPlace>& types = getChainTypes();
-        if(layout.chainCells.empty() || goods::getGoods().empty())
+        if(layout.chainCells.empty())
             return;
         panels::drawHeadingLine(layout.chainHeading, _("Buildings of the chain"), false);
+        if(goods::getGoods().empty())
+        {
+            // (without a chosen good the view shows the whole network of roads and no chain: its place tells how to
+            // get one rather than stay empty above the distribution)
+            const Rect& first = layout.chainCells.front().rect;
+            panels::drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(first.left, panels::getCentreY(first)),
+                             _("A click on a good shows its chain"), FontStyle::LEFT | FontStyle::VCENTER,
+                             tok::TEXT_QUIET);
+            return;
+        }
+        const std::vector<goods::ChainPlace>& types = getChainTypes();
         const size_t numCells = layout.chainCells.size();
         for(size_t i = 0; i < std::min(numCells, types.size()); ++i)
         {
@@ -166,19 +176,10 @@ Layout getLayout(const Extent& screenSize)
     const int innerWidth = width - 2 * PAD;
     // (laid out from the origin, then moved to its place)
     int y = PAD;
-    const statistics::HeadingRow settingsRow =
-      statistics::getHeadingRow(Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT)));
-    layout.settingsHeading = settingsRow.heading;
-    layout.statisticsButton = settingsRow.button;
+    layout.settingsHeading = Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT));
     y += HEADING_HEIGHT + SECTION_GAP;
     Rect depthArea(Position(PAD, y), Extent(innerWidth, chainDepth::HEIGHT));
     y += chainDepth::HEIGHT + SECTION_GAP;
-    layout.distributionHeading = Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT));
-    y += HEADING_HEIGHT + SECTION_GAP;
-    layout.distributionButton = Rect(Position(PAD, y), Extent(DISTRIBUTION_BUTTON_WIDTH, BUTTON_HEIGHT));
-    layout.transportButton = Rect(Position(PAD + DISTRIBUTION_BUTTON_WIDTH + BUTTON_GAP, y),
-                                  Extent(innerWidth - DISTRIBUTION_BUTTON_WIDTH - BUTTON_GAP, BUTTON_HEIGHT));
-    y += BUTTON_HEIGHT + SECTION_GAP;
     for(unsigned i = 0; i < goods::NUM_CATEGORIES; ++i)
     {
         const auto category = static_cast<goods::Category>(i);
@@ -216,10 +217,16 @@ Layout getLayout(const Extent& screenSize)
         y += HEADING_HEIGHT + std::max(numRows, 1) * static_cast<int>(CELL_SIZE.y);
         i += numShared - 1;
     }
-    // (as many rows of the buildings of the chain as the screen has room for below the rest, none on a low screen)
+    // (the heading of the distribution where the window fits the screen with it, then as many rows of the buildings
+    // of the chain as the margins of the screen leave room for besides the rest, none on a low screen)
+    const int buttonsHeight =
+      SECTION_GAP + BUTTON_HEIGHT + SECTION_GAP + static_cast<int>(panels::STATISTICS_BUTTON_SIZE.y);
+    const int distributionHeadingHeight = SECTION_GAP + HEADING_HEIGHT;
+    const auto screenHeight = static_cast<int>(screenSize.y);
+    const bool hasDistributionHeading = y + distributionHeadingHeight + buttonsHeight + PAD <= screenHeight;
+    const int bottomHeight = (hasDistributionHeading ? distributionHeadingHeight : 0) + buttonsHeight + PAD;
     const int roomRows =
-      (static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + PAD))
-      / CHAIN_ROW_HEIGHT;
+      (screenHeight - 2 * panels::SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + bottomHeight)) / CHAIN_ROW_HEIGHT;
     const int rows = std::clamp(roomRows, 0, CHAIN_MOST_ROWS);
     if(rows > 0)
     {
@@ -234,6 +241,18 @@ Layout getLayout(const Extent& screenSize)
               ChainCell{Rect(Position(PAD + column * cellWidth, y), Extent(cellWidth, CHAIN_ROW_HEIGHT))});
         y += CHAIN_ROW_HEIGHT;
     }
+    if(hasDistributionHeading)
+    {
+        layout.distributionHeading = Rect(Position(PAD, y + SECTION_GAP), Extent(innerWidth, HEADING_HEIGHT));
+        y += distributionHeadingHeight;
+    }
+    y += SECTION_GAP;
+    layout.distributionButton = Rect(Position(PAD, y), Extent(DISTRIBUTION_BUTTON_WIDTH, BUTTON_HEIGHT));
+    layout.transportButton = Rect(Position(PAD + DISTRIBUTION_BUTTON_WIDTH + BUTTON_GAP, y),
+                                  Extent(innerWidth - DISTRIBUTION_BUTTON_WIDTH - BUTTON_GAP, BUTTON_HEIGHT));
+    y += BUTTON_HEIGHT + SECTION_GAP;
+    layout.statisticsButton = panels::getStatisticsButton(PAD, innerWidth, y);
+    y += static_cast<int>(panels::STATISTICS_BUTTON_SIZE.y);
     const int height = y + PAD;
     layout.frame = panels::getFrame(screenSize, Extent(width, height));
     const Position offset = layout.frame.getOrigin();
@@ -243,9 +262,11 @@ Layout getLayout(const Extent& screenSize)
         cell.rect.move(offset);
     for(ChainCell& cell : layout.chainCells)
         cell.rect.move(offset);
-    for(Rect* rect : {&layout.settingsHeading, &layout.statisticsButton, &layout.distributionHeading,
-                      &layout.distributionButton, &layout.transportButton, &layout.chainHeading})
+    for(Rect* rect : {&layout.settingsHeading, &layout.statisticsButton, &layout.distributionButton,
+                      &layout.transportButton, &layout.chainHeading})
         rect->move(offset);
+    if(layout.distributionHeading)
+        layout.distributionHeading->move(offset);
     depthArea.move(offset);
     layout.depth = chainDepth::getLayout(depthArea, chainDepth::Chain::Goods);
     return layout;
@@ -303,19 +324,20 @@ void draw(const GamePlayer& player)
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
     panels::drawFrame(layout.frame);
     panels::drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
-    statistics::drawButton(layout.statisticsButton);
     chainDepth::draw(layout.depth, player.nation,
                      chainDepth::getBaseBuilding(goods::getGoods(), [&player](const BuildingType type) {
                          return chainDepth::hasPicture(player.nation, type);
                      }));
-    panels::drawHeadingLine(layout.distributionHeading, _("Goods distribution"), false);
-    drawWindowButton(layout.distributionButton, _("Distribution"), panels::isOpen(SideWindow::Distribution));
-    drawWindowButton(layout.transportButton, _("Transport order"), panels::isOpen(SideWindow::Transport));
     for(const Heading& heading : layout.headings)
         drawHeading(heading);
     for(const Cell& cell : layout.cells)
         drawCell(cell, player);
     drawChain(layout, player);
+    if(layout.distributionHeading)
+        panels::drawHeadingLine(*layout.distributionHeading, _("Goods distribution"), false);
+    drawWindowButton(layout.distributionButton, _("Distribution"), panels::isOpen(SideWindow::Distribution));
+    drawWindowButton(layout.transportButton, _("Transport order"), panels::isOpen(SideWindow::Transport));
+    panels::drawStatisticsButton(layout.statisticsButton, statistics::isOpen());
     chainDepth::drawTooltip(layout.depth);
 }
 

@@ -3169,3 +3169,7 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
 msgid "No treaties are possible in this game"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "A click on a good shows its chain"
+msgstr ""

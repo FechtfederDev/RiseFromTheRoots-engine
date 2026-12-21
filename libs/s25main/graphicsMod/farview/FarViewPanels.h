@@ -92,6 +92,14 @@ void drawFittedPicture(ITexture& texture, const Rect& box);
 /// A button with a picture of the menu of the game in a frame like the buttons of the windows, lighter under the
 /// mouse and marked while the window it opens is open
 void drawPictureButton(const Rect& button, bool isOpen, unsigned pictureIndex);
+/// The button at the bottom of a window of a view that opens and closes the window of the statistics beside it
+/// (FarViewStatistics): as wide as the button of the standard values and a little higher for its picture of bars
+constexpr Extent STATISTICS_BUTTON_SIZE(120, 26);
+/// The button of the statistics centred in the row of width beginning at left, its top at top
+Rect getStatisticsButton(int left, int width, int top);
+/// Draws the button of the statistics with its picture of bars and its name, lighter under the mouse and marked while
+/// the window of the statistics is open
+void drawStatisticsButton(const Rect& button, bool isOpen);
 /// The settings of the economy can change for the own player outside a replay, as in the windows of the game
 bool canChangeSettings(const GamePlayer& player);
 

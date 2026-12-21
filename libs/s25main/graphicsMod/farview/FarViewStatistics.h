@@ -215,8 +215,9 @@ bool onMouseMove(const Position& pos);
 /// the window was dragged.
 bool onLeftUp(const Position& pos, bool isDoubleClick, const GamePlayer& player);
 
-/// The small button that opens and closes the window: at the right end of the first heading of the window at the left
-/// of each view, as high as that heading
+/// The small button that opens and closes the window: at the right end of the first heading of the window of the
+/// military view, as high as that heading (the windows of the goods and of the workshops have
+/// panels::drawStatisticsButton at their bottom instead)
 struct HeadingRow
 {
     /// The heading, left of the button

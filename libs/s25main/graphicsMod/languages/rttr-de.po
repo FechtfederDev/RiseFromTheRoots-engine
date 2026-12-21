@@ -3170,3 +3170,7 @@ msgstr "kämpft zuerst am Tor und rückt zur aktiven Verteidigung aus"
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
 msgid "No treaties are possible in this game"
 msgstr "In diesem Spiel sind keine Verträge möglich"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "A click on a good shows its chain"
+msgstr "Klick auf eine Ware zeigt ihre Kette"

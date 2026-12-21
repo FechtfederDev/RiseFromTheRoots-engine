@@ -32,11 +32,13 @@ namespace graphicsMod::farView::economyPanel {
 
 namespace {
     namespace tok = uiTokens;
-    /// Two types side by side as in the window of the productivities: its 30 types in 15 rows fit a screen of 600
-    /// pixels
+    /// Two types side by side as in the window of the productivities
     constexpr int COLUMNS = 2;
     /// A field: the picture of the type beside its number over the bar of its productivity
     constexpr Extent CELL_SIZE(124, 32);
+    /// The height of a field where the window would not keep the margins of the screen: its 30 types in 15 rows fit
+    /// a screen of 600 pixels with the chain and the button of the statistics
+    constexpr int LOW_CELL_HEIGHT = 30;
     constexpr int PICTURE_SIZE = 28;
     /// Where the number, the per cent and the bar begin right of the picture
     constexpr int FIGURES_LEFT = PICTURE_SIZE + 8;
@@ -68,13 +70,13 @@ namespace {
             uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
             uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
         }
-        const int pictureTop = cell.rect.top + (static_cast<int>(CELL_SIZE.y) - PICTURE_SIZE) / 2;
+        const int pictureTop = cell.rect.top + (static_cast<int>(cell.rect.getSize().y) - PICTURE_SIZE) / 2;
         const Rect pictureBox(Position(cell.rect.left + 2, pictureTop), Extent(PICTURE_SIZE, PICTURE_SIZE));
         if(ITexture* texture = uiTheme::getBuildingPicture(player.nation, cell.type))
             panels::drawPicture(*texture, pictureBox);
 
         const int left = cell.rect.left + FIGURES_LEFT;
-        const int right = cell.rect.left + static_cast<int>(CELL_SIZE.x) - FIGURES_RIGHT_PAD;
+        const int right = cell.rect.right - FIGURES_RIGHT_PAD;
         const int textY = cell.rect.top + TEXT_LINE_Y;
         const bool hasAny = figures.count > 0;
         panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(left, textY), std::to_string(figures.count),
@@ -98,41 +100,44 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
+    const int innerWidth = width - 2 * PAD;
     const int rows = (static_cast<int>(types.size()) + COLUMNS - 1) / COLUMNS;
-    const int typesHeight = HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y);
-    const int chainHeight = SECTION_GAP + HEADING_HEIGHT + chainDepth::HEIGHT;
-    // (the hint only where the window fits the screen with it, a screen of 600 pixels has no room for it)
-    const bool hasHint = 2 * PAD + typesHeight + chainHeight + HINT_HEIGHT + SECTION_GAP
-                         <= static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN;
-    const int height = 2 * PAD + typesHeight + chainHeight + (hasHint ? HINT_HEIGHT + SECTION_GAP : 0);
+    const int chainHeight = HEADING_HEIGHT + chainDepth::HEIGHT + SECTION_GAP;
+    const int bottomHeight = SECTION_GAP + static_cast<int>(panels::STATISTICS_BUTTON_SIZE.y);
+    const int room = static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN;
+    // (full fields and the hint only where the window keeps the margins of the screen with them, a screen of 600
+    // pixels has room for neither)
+    const int fullHeight = 2 * PAD + chainHeight + HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y) + bottomHeight;
+    const bool isLow = fullHeight > room;
+    const int cellHeight = isLow ? LOW_CELL_HEIGHT : static_cast<int>(CELL_SIZE.y);
+    const bool hasHint = fullHeight + HINT_HEIGHT + SECTION_GAP <= room;
+    const int height =
+      fullHeight - rows * (static_cast<int>(CELL_SIZE.y) - cellHeight) + (hasHint ? HINT_HEIGHT + SECTION_GAP : 0);
     layout.frame = panels::getFrame(screenSize, Extent(width, height));
-    const int left = layout.frame.left;
-    const int top = layout.frame.top;
-    const statistics::HeadingRow headingRow =
-      statistics::getHeadingRow(Rect(Position(left + PAD, top + PAD), Extent(width - 2 * PAD, HEADING_HEIGHT)));
-    layout.heading = headingRow.heading;
-    layout.statisticsButton = headingRow.button;
-    const int cellsTop = top + PAD + HEADING_HEIGHT;
+    const int left = layout.frame.left + PAD;
+    int y = layout.frame.top + PAD;
+    layout.chainHeading = Rect(Position(left, y), Extent(innerWidth, HEADING_HEIGHT));
+    y += HEADING_HEIGHT;
+    if(hasHint)
+    {
+        layout.chainHint = Rect(Position(left, y), Extent(innerWidth, HINT_HEIGHT));
+        y += HINT_HEIGHT + SECTION_GAP;
+    }
+    layout.depth = chainDepth::getLayout(Rect(Position(left, y), Extent(innerWidth, chainDepth::HEIGHT)),
+                                         chainDepth::Chain::Workshops);
+    y += chainDepth::HEIGHT + SECTION_GAP;
+    layout.heading = Rect(Position(left, y), Extent(innerWidth, HEADING_HEIGHT));
+    y += HEADING_HEIGHT;
     for(unsigned i = 0; i < types.size(); ++i)
     {
         const int column = static_cast<int>(i) % COLUMNS;
         const int row = static_cast<int>(i) / COLUMNS;
-        layout.cells.push_back(Cell{Rect(Position(left + PAD + column * static_cast<int>(CELL_SIZE.x),
-                                                  cellsTop + row * static_cast<int>(CELL_SIZE.y)),
-                                         CELL_SIZE),
+        layout.cells.push_back(Cell{Rect(Position(left + column * static_cast<int>(CELL_SIZE.x), y + row * cellHeight),
+                                         Extent(CELL_SIZE.x, cellHeight)),
                                     types[i]});
     }
-    const int innerWidth = width - 2 * PAD;
-    int y = cellsTop + rows * static_cast<int>(CELL_SIZE.y) + SECTION_GAP;
-    layout.chainHeading = Rect(Position(left + PAD, y), Extent(innerWidth, HEADING_HEIGHT));
-    y += HEADING_HEIGHT;
-    if(hasHint)
-    {
-        layout.chainHint = Rect(Position(left + PAD, y), Extent(innerWidth, HINT_HEIGHT));
-        y += HINT_HEIGHT + SECTION_GAP;
-    }
-    layout.depth = chainDepth::getLayout(Rect(Position(left + PAD, y), Extent(innerWidth, chainDepth::HEIGHT)),
-                                         chainDepth::Chain::Workshops);
+    y += rows * cellHeight + SECTION_GAP;
+    layout.statisticsButton = panels::getStatisticsButton(left, innerWidth, y);
     return layout;
 }
 
@@ -190,7 +195,6 @@ void draw(const GamePlayer& player)
     const Hit hovered = getHit(layout, VIDEODRIVER.getMousePos());
     panels::drawHeadingLine(layout.heading, hovered.type ? _(BUILDING_NAMES[*hovered.type]) : _("Workshops"),
                             !hasChosenWorkshops());
-    statistics::drawButton(layout.statisticsButton);
     for(const Cell& cell : layout.cells)
         drawCell(cell, getFigures(player, cell.type), player);
     const std::optional<BuildingType> chosen = workshopChain::getChosen();
@@ -208,6 +212,7 @@ void draw(const GamePlayer& player)
     const BuildingType base =
       chosen && chainDepth::hasPicture(player.nation, *chosen) ? *chosen : BuildingType::Headquarters;
     chainDepth::draw(layout.depth, player.nation, base);
+    panels::drawStatisticsButton(layout.statisticsButton, statistics::isOpen());
     chainDepth::drawTooltip(layout.depth);
 }
 

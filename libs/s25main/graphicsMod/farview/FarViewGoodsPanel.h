@@ -43,20 +43,21 @@ struct Layout
     Rect frame;
     /// At the top the settings of the map: their heading over the control of the depth of the chain
     Rect settingsHeading;
-    /// The button of the statistics at the right of that heading (FarViewStatistics)
-    Rect statisticsButton;
     chainDepth::Layout depth;
-    /// Under them the distribution of the goods: its heading over the buttons that open and close the window of the
-    /// distribution (FarViewDistribution) and that of the transport order (FarViewSidePanel) beside this window
-    Rect distributionHeading;
-    Rect distributionButton;
-    Rect transportButton;
     std::vector<Heading> headings;
     std::vector<Cell> cells;
     /// The buildings of the chain of the goods shown under them: the heading and the fields, two in each row (none
     /// where the screen is too low)
     Rect chainHeading;
     std::vector<ChainCell> chainCells;
+    /// At the bottom the distribution of the goods: its heading (none where the screen is too low) over the buttons
+    /// that open and close the window of the distribution (FarViewDistribution) and that of the transport order
+    /// (FarViewSidePanel) beside this window
+    std::optional<Rect> distributionHeading;
+    Rect distributionButton;
+    Rect transportButton;
+    /// Under all the button that opens and closes the window of the statistics (FarViewStatistics)
+    Rect statisticsButton;
 };
 /// The window for a screen of this size, floating a little off its left edge and centred in its height
 Layout getLayout(const Extent& screenSize);

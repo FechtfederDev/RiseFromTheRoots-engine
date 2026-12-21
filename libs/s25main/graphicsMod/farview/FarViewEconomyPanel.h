@@ -31,16 +31,17 @@ struct Cell
 struct Layout
 {
     Rect frame;
-    Rect heading;
-    /// The button of the statistics at the right of the heading (FarViewStatistics)
-    Rect statisticsButton;
-    std::vector<Cell> cells;
-    /// Under the types the chain: its heading, how to choose it (none where the screen is too low) and its depth
+    /// At the top the chain: its heading, how to choose it (none where the screen is too low) and its depth
     Rect chainHeading;
     std::optional<Rect> chainHint;
     chainDepth::Layout depth;
+    /// Under it the types: their heading over their fields
+    Rect heading;
+    std::vector<Cell> cells;
+    /// Under all the button that opens and closes the window of the statistics (FarViewStatistics)
+    Rect statisticsButton;
 };
-/// The window with the types for a screen of this size, floating a little off its right edge and centred in its height
+/// The window with the types for a screen of this size, floating a little off its left edge and centred in its height
 Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types);
 
 /// What a click hits: a type, the heading, the window elsewhere or nothing of it

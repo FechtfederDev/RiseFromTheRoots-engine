@@ -38,6 +38,14 @@ namespace {
     constexpr int PICTURE_INSET = 3;
     constexpr float HEADING_TEXT_SIZE = 14.f;
     constexpr float FRAME_RADIUS = 4.f;
+    /// The picture of the button of the statistics of the game: bars rising unevenly from a common bottom like a
+    /// chart, their heights from the left
+    constexpr std::array<int, 4> STATISTICS_BAR_HEIGHTS = {5, 10, 7, 12};
+    constexpr int STATISTICS_BAR_WIDTH = 3;
+    /// From the left of one bar to the left of the next
+    constexpr int STATISTICS_BAR_STEP = 4;
+    /// Free space between the bars and the name of the button
+    constexpr int STATISTICS_NAME_GAP = 8;
 
     /// The lowest point of the switch of the views at the top, where the frame reaches under it
     std::optional<int> getSwitchBottom(const Extent& screenSize, const Rect& frame)
@@ -277,6 +285,39 @@ void drawPictureButton(const Rect& button, const bool isOpen, const unsigned pic
         drawFittedPicture(*picture, Rect(button.getOrigin() + Position(PICTURE_INSET, PICTURE_INSET),
                                          button.getSize() - Extent(2 * PICTURE_INSET, 2 * PICTURE_INSET)));
     }
+}
+
+Rect getStatisticsButton(const int left, const int width, const int top)
+{
+    const int buttonWidth = static_cast<int>(STATISTICS_BUTTON_SIZE.x);
+    return Rect(Position(left + (width - buttonWidth) / 2, top), STATISTICS_BUTTON_SIZE);
+}
+
+void drawStatisticsButton(const Rect& button, const bool isOpen)
+{
+    namespace tok = uiTokens;
+    const uiPainter::RectF r = uiPainter::toRectF(button);
+    const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+    uiPainter::fillRoundRect(r, tok::RADIUS,
+                             isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+    uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
+    // (the bars and the name side by side, centred together in the button)
+    const std::string name = _("Statistics");
+    const int barsWidth =
+      static_cast<int>(STATISTICS_BAR_HEIGHTS.size() - 1) * STATISTICS_BAR_STEP + STATISTICS_BAR_WIDTH;
+    const int left = getCentre(button).x - (barsWidth + STATISTICS_NAME_GAP + getTextWidth(name, BUTTON_TEXT_SIZE)) / 2;
+    const int barsBottom =
+      getCentreY(button) + *std::max_element(STATISTICS_BAR_HEIGHTS.begin(), STATISTICS_BAR_HEIGHTS.end()) / 2;
+    for(size_t i = 0; i < STATISTICS_BAR_HEIGHTS.size(); ++i)
+    {
+        const auto barLeft = static_cast<float>(left + static_cast<int>(i) * STATISTICS_BAR_STEP);
+        uiPainter::fillRect(uiPainter::RectF(barLeft, static_cast<float>(barsBottom - STATISTICS_BAR_HEIGHTS[i]),
+                                             barLeft + STATISTICS_BAR_WIDTH, static_cast<float>(barsBottom)),
+                            tok::ORNAMENT);
+    }
+    const DrawPoint namePos(left + barsWidth + STATISTICS_NAME_GAP, getCentreY(button));
+    drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, namePos, name, FontStyle::LEFT | FontStyle::VCENTER,
+             isOpen ? tok::TEXT_SELECTED : tok::TEXT);
 }
 
 bool canChangeSettings(const GamePlayer& player)

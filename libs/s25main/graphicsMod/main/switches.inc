@@ -309,11 +309,11 @@ GM_SWITCH(far_view_workshop_chain_pulse_percent, Main, false, true, 0, 100, 0, 1
 GM_SWITCH(far_view_workshop_chain_period_s, Main, false, true, 1, 10, 0, 3, 3, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Period of the pulse"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"))
-GM_SWITCH(far_view_workshop_chain_supply_links, Main, false, true, 0, 3, 0, 1, 1, Switch, Prototype, "2026-11-25",
+GM_SWITCH(far_view_workshop_chain_supply_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-25",
           gettext_noop("Top level"), "", gettext_noop("Suppliers of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: links the chain reaches back from the workshops of the chosen type, "
                        "the first their suppliers, the second those supplying them (0 none)"))
-GM_SWITCH(far_view_workshop_chain_consumer_links, Main, false, true, 0, 3, 0, 1, 1, Switch, Prototype, "2026-11-25",
+GM_SWITCH(far_view_workshop_chain_consumer_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-25",
           gettext_noop("Top level"), "", gettext_noop("Consumers of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: links the chain reaches on from the workshops of the chosen type, "
                        "the first those taking their goods, the second those taking what these make (0 none)"))

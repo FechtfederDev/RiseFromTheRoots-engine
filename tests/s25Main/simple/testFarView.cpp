@@ -783,21 +783,29 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindo
     for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1024, 600)})
     {
         const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
-        // The buttons of the distribution and of the transport order side by side under their heading, between the
-        // settings of the map and the goods
+        // The buttons of the distribution and of the transport order side by side under their heading, below the
+        // goods and the buildings of their chain; the heading only where the screen is high enough
         const Rect& button = panel.transportButton;
         const Rect& distributionButton = panel.distributionButton;
         BOOST_TEST(distributionButton.left >= panel.frame.left);
         BOOST_TEST(distributionButton.right < button.left);
         BOOST_TEST(distributionButton.top == button.top);
         BOOST_TEST(button.right <= panel.frame.right);
-        BOOST_TEST(panel.distributionHeading.top >= panel.depth.building.bottom);
-        BOOST_TEST(button.top >= panel.distributionHeading.bottom);
-        BOOST_TEST(button.bottom <= panel.headings.front().rect.top);
+        int above = panel.cells.back().rect.bottom;
+        if(!panel.chainCells.empty())
+            above = panel.chainCells.back().rect.bottom;
+        BOOST_TEST(panel.distributionHeading.has_value() == (screen.y >= 800));
+        if(panel.distributionHeading)
+        {
+            BOOST_TEST(panel.distributionHeading->top >= above);
+            above = panel.distributionHeading->bottom;
+        }
+        BOOST_TEST(button.top >= above);
         const goodsPanel::Hit hit = goodsPanel::getHit(panel, button.getOrigin() + Position(button.getSize() / 2u));
         BOOST_TEST(hit.isInside);
         BOOST_TEST(hit.isTransportButton);
         BOOST_TEST(!hit.isDistributionButton);
+        BOOST_TEST(!hit.isStatisticsButton);
         BOOST_TEST(!hit.good);
         BOOST_TEST(!hit.category);
         BOOST_TEST(!hit.depth);
@@ -805,6 +813,16 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindo
           goodsPanel::getHit(panel, distributionButton.getOrigin() + Position(distributionButton.getSize() / 2u));
         BOOST_TEST(distributionHit.isDistributionButton);
         BOOST_TEST(!distributionHit.isTransportButton);
+        // Under all, centred, the button of the statistics
+        const Rect& statistics = panel.statisticsButton;
+        BOOST_TEST(statistics.top >= button.bottom);
+        BOOST_TEST(statistics.bottom <= panel.frame.bottom);
+        BOOST_TEST(statistics.left - panel.frame.left == panel.frame.right - statistics.right);
+        const goodsPanel::Hit statisticsHit =
+          goodsPanel::getHit(panel, statistics.getOrigin() + Position(statistics.getSize() / 2u));
+        BOOST_TEST(statisticsHit.isInside);
+        BOOST_TEST(statisticsHit.isStatisticsButton);
+        BOOST_TEST(!statisticsHit.isTransportButton);
         // The cross sits in the top left corner of the window beside it as in the windows of the game, clear of its
         // tabs
         const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(15));
@@ -1307,6 +1325,47 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheLeftOfTheScreen)
             BOOST_TEST(!outside.isInside);
             BOOST_TEST(!outside.type);
         }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheChainStandsAtTheTopOfTheWindowOfTheWorkshopsAndTheButtonOfTheStatisticsAtTheBottom)
+{
+    // The chain reaches at most two links back to the suppliers and on to the consumers
+    BOOST_TEST(reg::entry(reg::Key::far_view_workshop_chain_supply_links).maxValue == 2);
+    BOOST_TEST(reg::entry(reg::Key::far_view_workshop_chain_consumer_links).maxValue == 2);
+    const std::vector<int> numbers = {-2, -1, 0, 0, 1, 2};
+    const auto& listed = iwBuildingProductivities::allIcons;
+    const std::vector<BuildingType> types(listed.begin(), listed.end());
+    for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1024, 600)})
+    {
+        const economyPanel::Layout layout = economyPanel::getLayout(screen, types);
+        // From the top: the heading of the chain, its depth, the heading of the types and their fields
+        BOOST_TEST(layout.chainHeading.top > layout.frame.top);
+        BOOST_TEST(layout.chainHint.has_value() == (screen.y >= 800));
+        BOOST_TEST(layout.chainHeading.bottom <= layout.depth.building.top);
+        BOOST_TEST(layout.depth.building.bottom <= layout.heading.top);
+        BOOST_TEST(layout.heading.bottom <= layout.cells.front().rect.top);
+        BOOST_TEST_REQUIRE(layout.depth.stops.size() == numbers.size());
+        for(size_t i = 0; i < layout.depth.stops.size(); i++)
+        {
+            const chainDepth::Stop& stop = layout.depth.stops[i];
+            BOOST_TEST(chainDepth::getNumber(stop) == numbers[i]);
+            const economyPanel::Hit hit =
+              economyPanel::getHit(layout, stop.rect.getOrigin() + Position(stop.rect.getSize() / 2u));
+            BOOST_TEST_REQUIRE(hit.depth.has_value());
+            BOOST_TEST(hit.depth->links == stop.links);
+        }
+        // Under all, centred, the button of the statistics
+        const Rect& statistics = layout.statisticsButton;
+        BOOST_TEST(statistics.top >= layout.cells.back().rect.bottom);
+        BOOST_TEST(statistics.bottom <= layout.frame.bottom);
+        BOOST_TEST(statistics.left - layout.frame.left == layout.frame.right - statistics.right);
+        const economyPanel::Hit hit =
+          economyPanel::getHit(layout, statistics.getOrigin() + Position(statistics.getSize() / 2u));
+        BOOST_TEST(hit.isInside);
+        BOOST_TEST(hit.isStatistics);
+        BOOST_TEST(!hit.isHeading);
+        BOOST_TEST(!hit.type);
     }
 }
 

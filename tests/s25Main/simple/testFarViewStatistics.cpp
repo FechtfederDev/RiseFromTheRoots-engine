@@ -399,7 +399,7 @@ BOOST_AUTO_TEST_CASE(TheWindowsOfTheStatisticsTheDistributionAndTheTransportClos
     resetViews();
 }
 
-BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsBesideTheFirstHeadingOrUnderTheMilitarySettings)
+BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsWideAtTheBottomOrUnderTheMilitarySettings)
 {
     const Rect row(Position(40, 50), Extent(228, 22));
     const statistics::HeadingRow split = statistics::getHeadingRow(row);
@@ -418,16 +418,18 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsBesideTheFirstHeadingOrUnderT
         BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y)
         {
             const farView::goodsPanel::Layout goods = farView::goodsPanel::getLayout(screen);
+            // The goods and the workshops: wide at the bottom of the window, under all else
             const Rect& goodsButton = goods.statisticsButton;
             BOOST_TEST(isInside(goodsButton, goods.frame));
-            BOOST_TEST(goodsButton.top == goods.settingsHeading.top);
-            BOOST_TEST(goodsButton.left > goods.settingsHeading.right);
+            BOOST_TEST(goodsButton.top >= goods.transportButton.bottom);
+            BOOST_TEST((goodsButton.getSize() == farView::panels::STATISTICS_BUTTON_SIZE));
             const farView::goodsPanel::Hit goodsHit =
               farView::goodsPanel::getHit(goods, goodsButton.getOrigin() + Position(goodsButton.getSize() / 2u));
             BOOST_TEST(goodsHit.isStatisticsButton);
             BOOST_TEST(!goodsHit.depth);
             BOOST_TEST(!goodsHit.isTransportButton);
 
+            // The military: under its settings
             const farView::militaryPanel::Layout military = farView::militaryPanel::getLayout(screen, allSettings);
             const Rect& militaryButton = military.statisticsButton;
             BOOST_TEST(isInside(militaryButton, military.frame));
@@ -440,8 +442,8 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsBesideTheFirstHeadingOrUnderT
             const farView::economyPanel::Layout economy = farView::economyPanel::getLayout(screen, workshops);
             const Rect& economyButton = economy.statisticsButton;
             BOOST_TEST(isInside(economyButton, economy.frame));
-            BOOST_TEST(economyButton.top == economy.heading.top);
-            BOOST_TEST(economyButton.left > economy.heading.right);
+            BOOST_TEST(economyButton.top >= economy.cells.back().rect.bottom);
+            BOOST_TEST((economyButton.getSize() == farView::panels::STATISTICS_BUTTON_SIZE));
             const farView::economyPanel::Hit economyHit = farView::economyPanel::getHit(
               economy, economyButton.getOrigin() + Position(economyButton.getSize() / 2u));
             BOOST_TEST(economyHit.isStatistics);
