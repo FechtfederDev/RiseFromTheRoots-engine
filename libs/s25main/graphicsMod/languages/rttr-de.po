@@ -1086,6 +1086,18 @@ msgid "Wall light: foot on a shaded slope in its shade up to this height (world 
 msgstr "Wandlicht: Fuß am Schatthang in dessen Schatten bis zu dieser Höhe (Weltpixel, 0 aus)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light strength"
+msgstr "Wandlicht-Stärke"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: strength in percent (100 as the level of wall_light, 0 none; the graphics set sets its own default)"
+msgstr "Wandlicht: Stärke in Prozent (100 wie die Stufe von wall_light, 0 keines; das Grafikset setzt seinen eigenen Standard)"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Strength of the light on the walls in percent (the graphics set sets its own)"
+msgstr "Stärke des Lichts auf den Wänden in Prozent (das Grafikset setzt seinen eigenen Wert)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Wall light: stones and decoration on a shaded slope (0 off)"
 msgstr "Wandlicht: Steine und Deko am Schatthang (0 aus)"
 
