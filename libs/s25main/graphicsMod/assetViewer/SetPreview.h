@@ -12,6 +12,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 class glArchivItem_BitmapBase;
@@ -22,7 +23,8 @@ struct PackageInfo;
 
 /// Preview of the graphics on the page of the graphics of the workshop: a few buildings of the catalog in the version
 /// of the chosen graphics set, the original crossed out where it has none, and the textures of the terrain each
-/// landscape shows (of its texture pack, else of the original files). Display only.
+/// landscape shows (of its texture pack, of the original files or the HD ground textures of the new look). Display
+/// only.
 namespace graphicsMod::assetViewer {
 
 class SetPreview
@@ -44,17 +46,16 @@ public:
     /// Show the graphics of the package (with the crafted graphics before it, as in the game), the originals for
     /// nullptr
     void showSet(const hdAssets::PackageInfo* package, const hdAssets::PackageInfo* crafted);
-    /// Show the terrain of each landscape: the texture pack of this name, else (empty or the original files) the
-    /// original textures
+    /// Show the terrain of each landscape: the texture pack of this name, the original textures for the original files
+    /// (texturePacks::ORIGINAL_NAME) and a pack that is gone; an empty name is the new look: the HD ground textures of
+    /// the package in the folder groundDir where it has one for the terrain (block "boden" of graphicsMod::hdGround),
+    /// else the original texture, groundDir empty for none. Reads the files only when the names or the folder differ
+    /// from those shown.
     void showLandscapes(const WorldDescription& world,
-                        const std::array<std::string, texturePacks::NUM_LANDSCAPES>& packNames);
+                        const std::array<std::string, texturePacks::NUM_LANDSCAPES>& packNames,
+                        const std::string& groundDir);
     /// Id of the package shown (empty for the originals), nothing before showSet
     const std::optional<std::string>& getShownSet() const { return shownSet_; }
-    /// Names of the packs shown, nothing before showLandscapes
-    const std::optional<std::array<std::string, texturePacks::NUM_LANDSCAPES>>& getShownLandscapes() const
-    {
-        return shownLandscapes_;
-    }
 
     /// Whether the set (with the crafted graphics) has no version of the graphic of the slot: then its original is
     /// crossed out
@@ -63,6 +64,8 @@ public:
     void drawGraphic(unsigned slot, const Rect& bounds, unsigned missingColor);
     /// Number of textures of the terrain of the landscape
     unsigned getNumTextures(unsigned landscape) const;
+    /// Number of them that are HD ground textures
+    unsigned getNumHdTextures(unsigned landscape) const;
     /// Draw the textures of the landscape side by side into the bounds, each a square of the height of the bounds, a
     /// diamond on a neutral ground
     void drawTerrain(unsigned landscape, const Rect& bounds);
@@ -74,14 +77,20 @@ private:
         HdPicture version;
         bool isMissing = true;
     };
+    /// A texture of the terrain: of the atlas, else its HD ground texture
+    struct Terrain
+    {
+        PackImage atlas;
+        HdPicture hd;
+    };
 
     Pictures pictures_;
     std::optional<Catalog> catalog_;
     std::optional<PackageImages> images_, craftedImages_;
     std::array<Slot, GROUPS.size()> slots_;
-    std::array<std::vector<PackImage>, texturePacks::NUM_LANDSCAPES> terrain_;
+    std::array<std::vector<Terrain>, texturePacks::NUM_LANDSCAPES> terrain_;
     std::optional<std::string> shownSet_;
-    std::optional<std::array<std::string, texturePacks::NUM_LANDSCAPES>> shownLandscapes_;
+    std::optional<std::pair<std::array<std::string, texturePacks::NUM_LANDSCAPES>, std::string>> shownLandscapes_;
 };
 
 } // namespace graphicsMod::assetViewer

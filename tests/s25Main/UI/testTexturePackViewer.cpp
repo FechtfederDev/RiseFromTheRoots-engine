@@ -11,9 +11,12 @@
 #include "desktops/dskTexturePackViewer.h"
 #include "graphicsMod/assetViewer/AssetPictures.h"
 #include "graphicsMod/assetViewer/PackContents.h"
+#include "graphicsMod/assetViewer/SetPreview.h"
+#include "hd/HdPng.h"
 #include "lua/GameDataLoader.h"
 #include "ogl/glArchivItem_Bitmap_Raw.h"
 #include "texturePacks/TexturePacks.h"
+#include "uiHelper/pngFiles.hpp"
 #include "uiHelper/uiHelpers.hpp"
 #include "gameData/TerrainDesc.h"
 #include "gameData/WorldDescription.h"
@@ -196,7 +199,10 @@ BOOST_AUTO_TEST_CASE(WaterAndLavaAreDiamondsTheOtherTexturesOfTheTerrainRectangl
     const auto listed = av::listTerrain(findPack("green_by_someone"), world, 0);
     BOOST_TEST_REQUIRE(listed.size() == terrain.entries.size());
     for(unsigned i = 0; i < listed.size(); ++i)
-        BOOST_TEST(listed[i].isDiamond == terrain.entries[i].images.front().isDiamond);
+    {
+        BOOST_TEST(listed[i].name == terrain.entries[i].name);
+        BOOST_TEST(listed[i].images.front().isDiamond == terrain.entries[i].images.front().isDiamond);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(PackSaysWhatItIsOrIsUnknown)
@@ -297,6 +303,35 @@ BOOST_AUTO_TEST_CASE(OverviewShowsTheTexturesOfTheLandscapeWithTheFolderOfThePac
     BOOST_TEST(!frames[2]->isVisible());
     BOOST_TEST(!frames[3]->isVisible());
     BOOST_TEST(!folder->isVisible());
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(PreviewShowsTheHdGroundForTheNewLookAndElseThePackOrTheOriginal)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    WorldDescription world;
+    BOOST_TEST_REQUIRE(GameDataLoader(world).load());
+    // A ground package with a texture for a meadow and one for another meadow that cannot be read
+    const bfs::path ground = dir / "ground";
+    bfs::create_directories(ground);
+    uiHelper::writePng(ground / "meadow.png", libsiedler2::PixelBufferBGRA(8, 8, libsiedler2::ColorBGRA(0xFF40A040)));
+    boost::nowide::ofstream((ground / "hd.json").string()) << R"({"version": 1, "id": "ground", "eintraege": [],
+        "boden": [{"terrain": "gl_meadow1", "datei": "meadow.png"},
+                  {"terrain": "gl_meadow2", "datei": "missing.png"}]})";
+    av::SetPreview preview("");
+
+    // The new look in greenland, the original files in the wasteland, a pack in winter
+    preview.showLandscapes(world, {{"", texturePacks::ORIGINAL_NAME, "green_by_someone"}}, ground.string());
+    BOOST_TEST(preview.getNumTextures(0) == av::listTerrain(texturePacks::Pack{}, world, 0).size());
+    BOOST_TEST(preview.getNumHdTextures(0) == 1u);
+    BOOST_TEST(preview.getNumHdTextures(1) == 0u);
+    BOOST_TEST(preview.getNumHdTextures(2) == 0u);
+    // The ground of greenland in the pack or the original files, the new look without a ground package
+    preview.showLandscapes(world, {{"green_by_someone", "", ""}}, ground.string());
+    BOOST_TEST(preview.getNumHdTextures(0) == 0u);
+    preview.showLandscapes(world, {{"", "", ""}}, "");
+    BOOST_TEST(preview.getNumHdTextures(0) == 0u);
     logAcc.clearLog();
 }
 

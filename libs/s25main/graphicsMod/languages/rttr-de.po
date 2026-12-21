@@ -1060,6 +1060,7 @@ msgid "Shaders read again from the GLSL files"
 msgstr "Shader aus den GLSL-Dateien neu gelesen"
 
 #: libs/s25main/desktops/dskMainMenu.cpp
+#: libs/s25main/desktops/dskModSettings.cpp
 msgid "Return to the Future"
 msgstr "Return to the Future"
 

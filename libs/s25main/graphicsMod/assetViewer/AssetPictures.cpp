@@ -4,6 +4,7 @@
 
 #include "graphicsMod/assetViewer/AssetPictures.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "Window.h"
 #include "graphicsMod/ui/UiPainter.h"
@@ -19,8 +20,10 @@
 #include "s25util/Log.h"
 #include "s25util/colors.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <exception>
+#include <stdexcept>
 
 namespace graphicsMod::assetViewer {
 namespace {
@@ -32,6 +35,42 @@ namespace {
         // The bitmaps of RttR take the nearest pixel while they interpolate (glArchivItem_BitmapBase::generateTexture)
         bitmap->setInterpolateTexture(false);
         return bitmap;
+    }
+
+    /// The square of the edge from the top left corner of the image, shrunk to size x size by the mean of the pixels
+    libsiedler2::PixelBufferBGRA shrink(const libsiedler2::PixelBufferBGRA& image, const unsigned edge,
+                                        const unsigned size)
+    {
+        RTTR_Assert(size > 0u && size <= edge && edge <= image.getWidth() && edge <= image.getHeight());
+        libsiedler2::PixelBufferBGRA shrunk(static_cast<uint16_t>(size), static_cast<uint16_t>(size));
+        const auto from = [edge, size](const unsigned i) { return i * edge / size; };
+        for(unsigned y = 0; y < size; ++y)
+        {
+            for(unsigned x = 0; x < size; ++x)
+            {
+                std::array<unsigned, 4> sum{};
+                unsigned count = 0;
+                for(unsigned sy = from(y); sy < from(y + 1u); ++sy)
+                {
+                    for(unsigned sx = from(x); sx < from(x + 1u); ++sx)
+                    {
+                        const libsiedler2::ColorBGRA color =
+                          image.get(static_cast<uint16_t>(sx), static_cast<uint16_t>(sy));
+                        sum[0] += color.getBlue();
+                        sum[1] += color.getGreen();
+                        sum[2] += color.getRed();
+                        sum[3] += color.getAlpha();
+                        ++count;
+                    }
+                }
+                const auto mean = [&sum, count](const unsigned channel) {
+                    return static_cast<uint8_t>((sum[channel] + count / 2u) / count);
+                };
+                shrunk.set(static_cast<uint16_t>(x), static_cast<uint16_t>(y),
+                           libsiedler2::ColorBGRA(mean(0), mean(1), mean(2), mean(3)));
+            }
+        }
+        return shrunk;
     }
 
     /// Share of the half diagonal from the middle of a crossed out field that stays free for its text
@@ -131,6 +170,28 @@ HdPicture loadHdPicture(const PackageImage& image)
     } catch(const std::exception& e)
     {
         LOG.write("Asset viewer: %1% not shown: %2%\n") % image.picture.string() % e.what();
+        return HdPicture{};
+    }
+    return result;
+}
+
+HdPicture loadGroundPicture(const std::string& file, const float pxPerNode)
+{
+    HdPicture result;
+    if(!hdAssets::isPngSupported())
+        return result;
+    try
+    {
+        const libsiedler2::PixelBufferBGRA texture = hdAssets::loadPng(file);
+        const unsigned largest = std::min<unsigned>(texture.getWidth(), texture.getHeight());
+        const auto wanted = static_cast<unsigned>(std::lround(std::max(pxPerNode, 1.f) * GROUND_PICTURE_NODES));
+        const unsigned edge = std::min(largest, wanted);
+        if(edge == 0u)
+            throw std::runtime_error("empty image");
+        result.image = toBitmap(shrink(texture, edge, std::min(edge, GROUND_PICTURE_SIZE)));
+    } catch(const std::exception& e)
+    {
+        LOG.write("Asset viewer: %1% not shown: %2%\n") % file % e.what();
         return HdPicture{};
     }
     return result;

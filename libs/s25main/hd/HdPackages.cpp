@@ -212,7 +212,12 @@ bool loadPackages(const std::string& dir, const std::string& wantedId, const std
     const PackageInfo* texturePack = chosen ? &packages[*chosen] : nullptr;
     if(!wantedId.empty() && (!texturePack || texturePack->id != wantedId))
         LOG.write("HD assets: no package %1%, using %2%\n") % wantedId % (texturePack ? texturePack->id : "none");
-    if(!wantedGroundId.empty() && !selectGroundPackage(wantedGroundId))
+    if(wantedGroundId.empty())
+    {
+        if(helpers::containsIf(
+             packages, [](const PackageInfo& info) { return info.id == DEFAULT_GROUND_PACKAGE_ID && hasGround(info); }))
+            selectGroundPackage(DEFAULT_GROUND_PACKAGE_ID);
+    } else if(wantedGroundId != ORIGINAL_GROUND_ID && !selectGroundPackage(wantedGroundId))
         LOG.write("HD assets: the ground stays original\n");
     return load(getDirsToLoad(texturePack));
 }

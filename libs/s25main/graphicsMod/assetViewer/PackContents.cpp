@@ -198,16 +198,16 @@ std::vector<PackSection> listContents(const texturePacks::Pack& pack, const Worl
     return sections;
 }
 
-std::vector<PackImage> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world,
+std::vector<PackEntry> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world,
                                    const unsigned landscape)
 {
-    std::vector<PackImage> textures;
+    std::vector<PackEntry> textures;
     for(const TerrainDesc& terrain : world.terrain)
     {
-        const auto entry =
+        auto entry =
           makeTexture(pack, terrain.name, terrain.texturePath, terrain.posInTexture, hasDiamondTexture(terrain));
         if(entry && entry->first == landscape)
-            textures.push_back(entry->second.images.front());
+            textures.push_back(std::move(entry->second));
     }
     return textures;
 }

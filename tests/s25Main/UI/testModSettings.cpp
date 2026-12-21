@@ -17,6 +17,7 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/SwitchConsole.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "uiHelper/uiHelpers.hpp"
@@ -64,21 +65,6 @@ std::vector<std::string> getTabNames(Window& page)
             names.push_back(button->getText());
     }
     return names;
-}
-
-/// Click the tab with this name
-void showTab(Window& page, const std::string& name)
-{
-    ctrlOptionGroup* tabs = page.getCtrls<ctrlOptionGroup>().front();
-    for(const ctrlTextButton* button : tabs->getCtrls<ctrlTextButton>())
-    {
-        if(button->getText() == name)
-        {
-            tabs->setSelection(button->getID(), true);
-            return;
-        }
-    }
-    BOOST_FAIL("no tab " + name);
 }
 
 /// The tab shown: its group
@@ -162,18 +148,20 @@ BOOST_AUTO_TEST_CASE(MenuOpensTheSettingsAndBackReturns)
     logAcc.clearLog();
 }
 
-BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndGameOptionsTheSingleSwitchesOnlyForDevelopment)
+BOOST_AUTO_TEST_CASE(PagesAreForThePlayersTheSingleSwitchesOnlyInTheDeveloperMenu)
 {
-    SETTINGS.getGraphicsMod().devMenu = false;
+    // The developer menu (F6 in a game) has the single switches and the console, the pages are the same with it
+    for(const bool devMenu : {false, true})
     {
-        dskModSettings page(dskModSettings::Page::Graphics);
-        BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Graphics"}, boost::test_tools::per_element());
-        // The look is one switch for the players
-        BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New look"}, boost::test_tools::per_element());
-        BOOST_TEST(!hasButton(page, "Set switches..."));
-        BOOST_TEST(!hasButton(page, "Defaults"));
-    }
-    {
+        SETTINGS.getGraphicsMod().devMenu = devMenu;
+        {
+            dskModSettings page(dskModSettings::Page::Graphics);
+            BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Graphics"}, boost::test_tools::per_element());
+            // The look is one switch for the players
+            BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New look"}, boost::test_tools::per_element());
+            BOOST_TEST(!hasButton(page, "Set switches..."));
+            BOOST_TEST(!hasButton(page, "Defaults"));
+        }
         dskModSettings page(dskModSettings::Page::GameOptions);
         BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Game options"}, boost::test_tools::per_element());
         // The interface and two switches of the zoom, each on or off
@@ -185,43 +173,24 @@ BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndGameOptionsTheSingleSwitchesOnlyForDev
             BOOST_TEST(getRow(page, row).getCtrls<ctrlTextButton>().size() == 2u);
         BOOST_TEST(!hasButton(page, "Set switches..."));
     }
-
-    SETTINGS.getGraphicsMod().devMenu = true;
+    // The finer settings of the zoom: the zoom keys are rows of the developer menu, the steps of the wheel zoom are set
+    // in its console
+    for(const graphicsMod::menu::Item& item : graphicsMod::menu::getZoomSettings())
     {
-        dskModSettings page(dskModSettings::Page::GameOptions);
-        BOOST_TEST(getTabNames(page) == (std::vector<std::string>{"Game options", "Zoom settings"}),
-                   boost::test_tools::per_element());
-        showTab(page, "Zoom settings");
-        BOOST_TEST(getRowNames(page).size() == graphicsMod::menu::getZoomSettings().size());
-        const auto rows = getRowNames(page);
-        BOOST_TEST((std::find(rows.begin(), rows.end(), "Zoom keys") != rows.end()));
-        BOOST_TEST((std::find(rows.begin(), rows.end(), "Wheel zoom step") != rows.end()));
-        BOOST_TEST(hasButton(page, "Set switches..."));
+        const reg::Entry& entry = reg::entry(item.stageKey);
+        if(graphicsMod::menu::findItem(item.stageKey))
+            continue;
+        BOOST_TEST(std::string(entry.key).rfind("smooth_zoom_", 0) == 0u, entry.key);
+        const int before = SETTINGS.getGraphicsMod().get(item.stageKey);
+        const int value = before == entry.maxValue ? entry.minValue : entry.maxValue;
+        const auto set = [&entry](const int v) {
+            return graphicsMod::switchConsole::run(std::string(entry.key) + "=" + std::to_string(v),
+                                                   SETTINGS.getGraphicsMod());
+        };
+        BOOST_TEST(set(value).settingsChanged, entry.key);
+        BOOST_TEST(SETTINGS.getGraphicsMod().get(item.stageKey) == value, entry.key);
+        set(before);
     }
-    dskModSettings page(dskModSettings::Page::Graphics);
-    const auto tabs = getTabNames(page);
-    BOOST_TEST_REQUIRE(tabs.size() > 2u);
-    BOOST_TEST(tabs[0] == "Graphics");
-    BOOST_TEST(tabs[1] == "Map & colour");
-    BOOST_TEST((std::find(tabs.begin(), tabs.end(), "Terrain") != tabs.end()));
-    BOOST_TEST(hasButton(page, "Set switches..."));
-    // Every item of the developer menu has a row, the new look, the interface and the zoom only on their own pages
-    unsigned numRows = 0;
-    for(const std::string& tab : tabs)
-    {
-        showTab(page, tab);
-        numRows += getRowNames(page).size();
-        if(tab == "Map & colour")
-        {
-            const auto rows = getRowNames(page);
-            BOOST_TEST((std::find(rows.begin(), rows.end(), "Zoom keys") == rows.end()));
-            BOOST_TEST((std::find(rows.begin(), rows.end(), "New interface") == rows.end()));
-            BOOST_TEST((std::find(rows.begin(), rows.end(), "Map look far out") != rows.end()));
-            BOOST_TEST((std::find(rows.begin(), rows.end(), "Fade of the all key") != rows.end()));
-        }
-    }
-    const unsigned numItemsElsewhere = 3; // The interface, the zoom keys, their speed
-    BOOST_TEST(numRows == graphicsMod::menu::getItems().size() - numItemsElsewhere);
 }
 
 BOOST_AUTO_TEST_CASE(GameOptionsActAtOnceAndAreSaved)
@@ -251,12 +220,6 @@ BOOST_AUTO_TEST_CASE(GameOptionsActAtOnceAndAreSaved)
     switches::applyToGame(*switches::find("far_zoom_lod"), 0);
     static_cast<Window&>(page).msgPaintBefore();
     BOOST_TEST(getRow(page, "Far zoom display").getSelection() == 0u);
-
-    SETTINGS.getGraphicsMod().devMenu = true;
-    dskModSettings devPage(dskModSettings::Page::GameOptions);
-    showTab(devPage, "Zoom settings");
-    getRow(devPage, "Wheel zoom step").setSelection(4, true);
-    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::smooth_zoom_step) == 4);
 }
 
 BOOST_AUTO_TEST_CASE(NewLookIsOneSwitchAndActsAtOnce)

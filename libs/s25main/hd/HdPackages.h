@@ -23,6 +23,10 @@ namespace hdAssets {
 constexpr const char* DEFAULT_PACKAGE_ID = "oshd";
 /// Id of the package of crafted graphics loaded if there are several
 constexpr const char* DEFAULT_CRAFTED_PACKAGE_ID = "eigenbau";
+/// Id of the package the ground textures are from without a choice: the ground of the new look
+constexpr const char* DEFAULT_GROUND_PACKAGE_ID = "boden6";
+/// Choice of the ground for the original ground
+constexpr const char* ORIGINAL_GROUND_ID = "original";
 
 struct PackageInfo
 {
@@ -57,8 +61,9 @@ std::optional<unsigned> choosePackage(const std::vector<PackageInfo>& packages, 
 std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& packages);
 
 /// Find the packages of the folder, load the chosen one (choosePackage) with the crafted one (chooseCraftedPackage)
-/// and choose the ground package with the id wantedGroundId (empty or unknown: none). Returns false if the folder has
-/// no package or the chosen ones cannot be loaded.
+/// and choose the ground package with the id wantedGroundId: empty for DEFAULT_GROUND_PACKAGE_ID if the folder has it,
+/// none for ORIGINAL_GROUND_ID, an unknown id or without the default one. Returns false if the folder has no package
+/// or the chosen ones cannot be loaded.
 bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId = "");
 /// Packages found by the last loadPackages
 const std::vector<PackageInfo>& getPackages();

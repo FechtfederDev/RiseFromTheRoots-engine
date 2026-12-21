@@ -4,15 +4,43 @@
 
 #include "graphicsMod/assetViewer/SetPreview.h"
 #include "RTTR_Assert.h"
+#include "graphicsMod/terrain/HdGround.h"
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "gameData/WorldDescription.h"
+#include "s25util/Log.h"
 #include "s25util/colors.h"
 #include <boost/filesystem/path.hpp>
+#include <boost/property_tree/json_parser.hpp>
+#include <boost/property_tree/ptree.hpp>
 #include <algorithm>
+#include <exception>
+
+namespace bfs = boost::filesystem;
 
 namespace graphicsMod::assetViewer {
+
+namespace {
+    /// The HD ground textures of the package in the folder, none for an empty folder or (with a log line) a
+    /// description that cannot be read
+    std::vector<hdGround::Spec> readGround(const std::string& dir)
+    {
+        if(dir.empty())
+            return {};
+        const std::string description = (bfs::path(dir) / "hd.json").string();
+        try
+        {
+            boost::property_tree::ptree tree;
+            boost::property_tree::read_json(description, tree);
+            return hdGround::parseSpecs(tree);
+        } catch(const std::exception& e)
+        {
+            LOG.write("Asset viewer: ground textures of %1% not shown: %2%\n") % description % e.what();
+            return {};
+        }
+    }
+} // namespace
 
 SetPreview::SetPreview(const std::string& hdFolder)
 {
@@ -52,15 +80,29 @@ void SetPreview::showSet(const hdAssets::PackageInfo* package, const hdAssets::P
 }
 
 void SetPreview::showLandscapes(const WorldDescription& world,
-                                const std::array<std::string, texturePacks::NUM_LANDSCAPES>& packNames)
+                                const std::array<std::string, texturePacks::NUM_LANDSCAPES>& packNames,
+                                const std::string& groundDir)
 {
-    shownLandscapes_ = packNames;
+    if(shownLandscapes_ && shownLandscapes_->first == packNames && shownLandscapes_->second == groundDir)
+        return;
+    shownLandscapes_.emplace(packNames, groundDir);
     std::vector<texturePacks::Pack> packs = texturePacks::findPacks(texturePacks::getDefaultRoots());
+    const std::vector<hdGround::Spec> ground = readGround(groundDir);
     for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; ++landscape)
     {
-        const auto pack = helpers::findIf(
-          packs, [&](const texturePacks::Pack& p) { return !p.isHd && p.name == packNames[landscape]; });
-        terrain_[landscape] = listTerrain(pack == packs.end() ? texturePacks::Pack{} : *pack, world, landscape);
+        const std::string& name = packNames[landscape];
+        const auto pack =
+          helpers::findIf(packs, [&name](const texturePacks::Pack& p) { return !p.isHd && p.name == name; });
+        terrain_[landscape].clear();
+        for(PackEntry& entry : listTerrain(pack == packs.end() ? texturePacks::Pack{} : *pack, world, landscape))
+        {
+            Terrain terrain{std::move(entry.images.front()), HdPicture{}};
+            const auto spec =
+              helpers::findIf(ground, [&entry](const hdGround::Spec& s) { return s.terrain == entry.name; });
+            if(name.empty() && spec != ground.end())
+                terrain.hd = loadGroundPicture((bfs::path(groundDir) / spec->file).string(), spec->pxPerNode);
+            terrain_[landscape].push_back(std::move(terrain));
+        }
     }
 }
 
@@ -95,16 +137,27 @@ unsigned SetPreview::getNumTextures(const unsigned landscape) const
     return static_cast<unsigned>(terrain_[landscape].size());
 }
 
+unsigned SetPreview::getNumHdTextures(const unsigned landscape) const
+{
+    RTTR_Assert(landscape < terrain_.size());
+    return static_cast<unsigned>(std::count_if(terrain_[landscape].begin(), terrain_[landscape].end(),
+                                               [](const Terrain& terrain) { return terrain.hd.image != nullptr; }));
+}
+
 void SetPreview::drawTerrain(const unsigned landscape, const Rect& bounds)
 {
     RTTR_Assert(landscape < terrain_.size());
     const unsigned size = bounds.getSize().y;
     Position pos = bounds.getOrigin();
-    for(const PackImage& image : terrain_[landscape])
+    for(const Terrain& terrain : terrain_[landscape])
     {
         if(pos.x + static_cast<int>(size) > bounds.right)
             break;
-        drawTexture(pictures_, image, Rect(pos, Extent::all(size)), 1);
+        const Rect square(pos, Extent::all(size));
+        if(terrain.hd.image)
+            drawHdPicture(terrain.hd, square, PLAYER_COLORS[0]);
+        else
+            drawTexture(pictures_, terrain.atlas, square, 1);
         pos.x += static_cast<int>(size);
     }
 }

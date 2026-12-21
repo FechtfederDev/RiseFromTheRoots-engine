@@ -10,6 +10,7 @@
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
+#include "controls/ctrlTextDeepening.h"
 #include "desktops/dskModSettings.h"
 #include "driver/KeyEvent.h"
 #include "graphicsMod/GraphicsModSettings.h"
@@ -172,6 +173,30 @@ struct LandscapeFixture : uiHelper::Fixture
                + settings.texturePacks[WINTER];
     }
 };
+
+/// The shown tab of a page (tab true) or the group of the landscapes in a tab: the group that is no option group
+const ctrlGroup* findGroup(const Window& parent, const bool tab)
+{
+    const ctrlGroup* found = nullptr;
+    for(const ctrlGroup* group : parent.getCtrls<ctrlGroup>())
+    {
+        if(!dynamic_cast<const ctrlOptionGroup*>(group) && (!tab || group->isVisible()))
+            found = group;
+    }
+    return found;
+}
+
+/// Texts of the locked choices of the landscapes that are shown
+std::vector<std::string> getLockedTexts(const ctrlGroup& landscapes)
+{
+    std::vector<std::string> texts;
+    for(const ctrlTextDeepening* field : landscapes.getCtrls<ctrlTextDeepening>())
+    {
+        if(field->isVisible() && !field->getText().empty())
+            texts.push_back(field->getText());
+    }
+    return texts;
+}
 } // namespace
 
 BOOST_FIXTURE_TEST_SUITE(LandscapeChoice, LandscapeFixture)
@@ -667,20 +692,10 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
     {
         dskModSettings page(dskModSettings::Page::Graphics);
         Window& base = page;
-        const ctrlGroup* tab = nullptr;
-        for(const ctrlGroup* group : base.getCtrls<ctrlGroup>())
-        {
-            if(!dynamic_cast<const ctrlOptionGroup*>(group) && group->isVisible())
-                tab = group;
-        }
+        const ctrlGroup* tab = findGroup(base, true);
         BOOST_TEST_REQUIRE(tab);
         // The graphics set in the tab, the landscapes in their own group
-        const ctrlGroup* landscapes = nullptr;
-        for(const ctrlGroup* group : tab->getCtrls<ctrlGroup>())
-        {
-            if(!dynamic_cast<const ctrlOptionGroup*>(group))
-                landscapes = group;
-        }
+        const ctrlGroup* landscapes = findGroup(*tab, false);
         BOOST_TEST_REQUIRE(landscapes);
         auto lists = tab->getCtrls<ctrlComboBox>();
         for(const ctrlComboBox* list : landscapes->getCtrls<ctrlComboBox>())
@@ -703,7 +718,7 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         BOOST_TEST(getLabels(*lists[3]) == (std::vector<std::string>{"Original", "greenAndWinter", "winterOnly"}),
                    boost::test_tools::per_element());
 
-        // Off: the choices of the landscapes are locked and show what is back when the switch is on
+        // Off: the choices of the landscapes are locked as the new look
         const auto switches = landscapes->getCtrls<ctrlOptionGroup>();
         BOOST_TEST_REQUIRE(switches.size() == 1u);
         const auto onOff = switches.begin();
@@ -711,6 +726,8 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         BOOST_TEST((*onOff)->getSelection() == 0u);
         for(unsigned i = 1; i < lists.size(); i++)
             BOOST_TEST(!lists[i]->isVisible());
+        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Return to the Future")),
+                   boost::test_tools::per_element());
         base.msgGroupOptionGroupChange(tab->getID(), (*onOff)->getID(), 1);
         BOOST_TEST(saved.isTexturePackOn);
         for(unsigned i = 1; i < lists.size(); i++)
@@ -741,6 +758,9 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         BOOST_TEST(!lists[1]->isVisible());
         base.msgGroupComboSelectItem(tab->getID(), lists[0]->getID(), 1);
         BOOST_TEST(saved.hdPackageId == "b");
+        // The set is loaded when the page is left, the list shows it at once
+        BOOST_TEST(hdAssets::getActivePackage()->id == "a");
+        BOOST_TEST(lists[0]->getSelection().value_or(99u) == 1u);
         BOOST_TEST(saved.texturePacks[WASTELAND] == "original");
         BOOST_TEST(saved.texturePacks[WINTER] == "greenAndWinter");
         base.msgGroupOptionGroupChange(tab->getID(), (*onOff)->getID(), 1);
@@ -749,8 +769,73 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         BOOST_TEST(lists[1]->getSelection().value_or(99u) == 2u);
         BOOST_TEST(lists[2]->getSelection().value_or(99u) == 0u);
         BOOST_TEST(lists[3]->getSelection().value_or(99u) == 1u);
+        for(const ctrlTextButton* button : base.getCtrls<ctrlTextButton>())
+        {
+            if(button->getText() == "Back")
+                base.msgButtonClick(button->getID());
+        }
+        BOOST_TEST(hdAssets::getActivePackage()->id == "b");
     }
     saved = before;
+}
+
+BOOST_AUTO_TEST_CASE(SettingsPageNewLookAndTexturePacksExcludeEachOther)
+{
+    GraphicsModSettings& saved = SETTINGS.getGraphicsMod();
+    const GraphicsModSettings before = saved;
+    const bool wasThemeShown = uiTheme::isShown();
+    saved = GraphicsModSettings();
+    saved.set(graphicsMod::reg::Key::new_look, 1);
+    saved.texturePacks[GREENLAND] = "good";
+    // The ground follows the new look: no choice of it on the page, not even for development
+    saved.devMenu = true;
+    {
+        dskModSettings page(dskModSettings::Page::Graphics);
+        Window& base = page;
+        const ctrlGroup* tab = findGroup(base, true);
+        BOOST_TEST_REQUIRE(tab);
+        const ctrlGroup* landscapes = findGroup(*tab, false);
+        BOOST_TEST_REQUIRE(landscapes);
+        const auto rows = tab->getCtrls<ctrlOptionGroup>();
+        BOOST_TEST_REQUIRE(rows.size() == 1u);
+        const ctrlOptionGroup& newLook = *rows.front();
+        const ctrlOptionGroup& packsOn = *landscapes->getCtrls<ctrlOptionGroup>().front();
+        BOOST_TEST(landscapes->getCtrls<ctrlComboBox>().size() == 3u);
+        const auto click = [&](const ctrlGroup& group, const ctrlOptionGroup& buttons, unsigned selection) {
+            base.msgGroupOptionGroupChange(group.getID(), buttons.getID(), selection);
+            base.msgPaintBefore();
+        };
+        const auto getNewLook = [&saved]() { return saved.get(graphicsMod::reg::Key::new_look); };
+
+        // The packs on: the new look shows off, the main switch stays on (theme, the pack at the start of a game)
+        click(*tab, packsOn, 1);
+        BOOST_TEST(saved.isTexturePackOn);
+        BOOST_TEST(getNewLook() == 1);
+        BOOST_TEST(newLook.getSelection() == 0u);
+        BOOST_TEST(getLockedTexts(*landscapes).empty());
+        // The new look on: the packs go off, the landscapes are locked as the new look and keep their choices
+        click(*tab, newLook, 1);
+        BOOST_TEST(!saved.isTexturePackOn);
+        BOOST_TEST(getNewLook() == 1);
+        BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
+        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Return to the Future")),
+                   boost::test_tools::per_element());
+        // The new look off while the packs are on: both off, the original everywhere
+        click(*tab, packsOn, 1);
+        click(*tab, newLook, 0);
+        BOOST_TEST(!saved.isTexturePackOn);
+        BOOST_TEST(getNewLook() == 0);
+        BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
+        BOOST_TEST(getLockedTexts(*landscapes) == (std::vector<std::string>(3, "Original")),
+                   boost::test_tools::per_element());
+        // The packs on again turn the main switch on
+        click(*tab, packsOn, 1);
+        BOOST_TEST(saved.isTexturePackOn);
+        BOOST_TEST(getNewLook() == 1);
+        BOOST_TEST(newLook.getSelection() == 0u);
+    }
+    saved = before;
+    uiTheme::setShown(wasThemeShown);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

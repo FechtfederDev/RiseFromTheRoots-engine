@@ -16,16 +16,20 @@ struct Item;
 namespace graphicsMod::assetViewer {
 class SetPreview;
 }
+namespace hdAssets {
+struct PackageInfo;
+}
 
-/// Pages "Graphics" and "Game options" of the workshop of the graphics mod: the settings of the mod outside of a game,
-/// in the same settings ([graphics_mod]) the developer menu (iwGraphicsMod) changes. Tabs on the left, the rows of the
-/// chosen tab on the right. For every player, the graphics: the new look as one switch, the graphics set with a
-/// preview of a few buildings in it, the switch of the texture packs and the choice of each landscape (the original
-/// files or a texture pack, locked while the switch is off) with its terrain below it; the game options: the theme of
-/// the interface (turning it off tells first that the all key in the main menu turns it back on) and the extensions of
-/// the play (graphicsMod::menu::getGameOptions), each on or off. With the developer menu (setting dev_menu) also the
-/// single switches of the look by the groups of the menu (graphics) and the finer settings of the zoom (game options).
-/// A change acts at once and is saved. Offered while the theme of the interface is.
+/// Pages "Graphics" and "Game options" of the workshop of the graphics mod: the settings of the mod outside of a game
+/// for the players, in the same settings ([graphics_mod]) the developer menu (iwGraphicsMod) changes, which alone has
+/// the single switches. Tabs on the left, the rows of the chosen tab on the right. The graphics: the new look as one
+/// switch, the graphics set with a preview of a few buildings in it, the switch of the texture packs and the choice of
+/// each landscape (the original files or a texture pack; while the switch is off locked as the new look with its HD
+/// ground, as the original files with the new look off too) with its terrain below it; the new look and the texture
+/// packs exclude each other. The game options: the theme of the interface (turning it off tells first that the all key
+/// in the main menu turns it back on) and the extensions of the play (graphicsMod::menu::getGameOptions), each on or
+/// off. A change acts at once (a graphics set is loaded when the page is left) and is saved. Offered while the theme of
+/// the interface is.
 class dskModSettings : public Desktop
 {
 public:
@@ -59,21 +63,25 @@ private:
     void msgMsgBoxResult(unsigned msgbox_id, MsgboxResult mbr) override;
 
     void addTabs();
-    /// The tabs of the graphics page: the graphics for the players, with the developer menu the groups of the look
+    /// The tab of the graphics page
     void addGraphicsTabs();
-    /// The tabs of the game options: the options for the players, with the developer menu the finer zoom settings
+    /// The tab of the game options
     void addGameOptionTabs();
     /// Adds the choice of the graphics set with its preview and the group of the landscapes below the rows of the tab
     void addPackageRows(Window& tab, int top);
     void showTab(unsigned index);
+    /// Choose the graphics set (saved), loaded when the page is left (loadChosenSet)
     void selectSet(unsigned index);
+    /// The set chosen on the page, else the one loaded
+    const hdAssets::PackageInfo* getShownSet() const;
+    /// Load the set chosen on the page, if it cannot be read the one before stays (also in the settings)
+    void loadChosenSet();
     void selectLandscape(unsigned landscape, unsigned index);
     /// Every row and choice of the shown tab from the running game (the keys and the developer menu change it too)
     void updateRows();
     void updatePackageRows(Window& tab);
     void updateLandscapeRows(Window& group);
-    /// Adds the switch of the texture packs, the choice of each landscape with its terrain below it and, for
-    /// development, the choice of the ground textures
+    /// Adds the switch of the texture packs and the choice of each landscape with its terrain below it
     void addLandscapeRows(Window& group, int top);
     /// Adds the frames of the preview of the graphics set, returns the top below them
     int addPreview(Window& tab, int top);
@@ -89,4 +97,6 @@ private:
     std::unique_ptr<graphicsMod::assetViewer::SetPreview> preview_;
     /// Description of the world for the textures of the terrain, nullptr if it cannot be loaded
     std::unique_ptr<WorldDescription> world_;
+    /// Graphics set chosen on the page and not loaded yet
+    const hdAssets::PackageInfo* chosenSet_ = nullptr;
 };

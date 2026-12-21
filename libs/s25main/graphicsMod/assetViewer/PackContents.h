@@ -75,9 +75,9 @@ struct PackInfo
 /// read the archives of the pack and of the game.
 std::vector<PackSection> listContents(const texturePacks::Pack& pack, const WorldDescription& world,
                                       Pictures& pictures);
-/// The textures of the terrain of the landscape in the order of the description of the world: the part of the
+/// The terrains of the landscape in the order of the description of the world, each with its texture: the part of the
 /// original atlas, in the atlas of the pack if it has one for the landscape
-std::vector<PackImage> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world, unsigned landscape);
+std::vector<PackEntry> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world, unsigned landscape);
 /// Draw a texture of an atlas into the bounds, of the pack if it has it: a rectangle as tiles x tiles squares
 /// (drawTiled), a diamond once on a neutral ground filling the bounds
 void drawTexture(Pictures& pictures, const PackImage& texture, const Rect& bounds, unsigned tiles);

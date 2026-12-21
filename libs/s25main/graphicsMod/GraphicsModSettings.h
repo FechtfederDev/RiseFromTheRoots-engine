@@ -30,7 +30,8 @@ struct GraphicsModSettings
     std::string hdPackage;
     /// Id of the HD package chosen in the menu (hdAssets::selectPackage), empty: the default package
     std::string hdPackageId;
-    /// Id of the HD package the ground textures are from (hdAssets::selectGroundPackage), empty: the original ground
+    /// Id of the HD package the ground textures are from (hdAssets::loadPackages): empty for the ground of the new look
+    /// (hdAssets::DEFAULT_GROUND_PACKAGE_ID), hdAssets::ORIGINAL_GROUND_ID for the original ground
     std::string hdGroundPackageId;
     /// Graphics set chosen for each landscape (greenland, wasteland, winter; graphicsMod::landscapeChoice): the name of
     /// a texture pack, "original" or empty for the HD package hdPackageId

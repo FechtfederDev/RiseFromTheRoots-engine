@@ -137,7 +137,8 @@ bool selectGround(const unsigned index, GraphicsModSettings& settings)
     const std::string id = index > 0 && index <= groundPackages.size() ? groundPackages[index - 1]->id : std::string();
     if(!hdAssets::selectGroundPackage(id))
         return false;
-    settings.hdGroundPackageId = id;
+    // (an empty choice is the ground of the new look)
+    settings.hdGroundPackageId = id.empty() ? hdAssets::ORIGINAL_GROUND_ID : id;
     return true;
 }
 

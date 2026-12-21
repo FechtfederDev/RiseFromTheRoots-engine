@@ -58,6 +58,14 @@ private:
 
 /// The HD graphic from its files, nothing (and a log line) if they cannot be read
 HdPicture loadHdPicture(const PackageImage& image);
+/// Edge of the picture of an HD ground texture (loadGroundPicture) in pixels at most
+constexpr unsigned GROUND_PICTURE_SIZE = 64;
+/// Node distances of the ground such a picture shows
+constexpr float GROUND_PICTURE_NODES = 2.f;
+/// The part of an HD ground texture (graphicsMod::hdGround) over GROUND_PICTURE_NODES node distances from its top left
+/// corner, at pxPerNode texture pixels per node distance, shrunk to at most GROUND_PICTURE_SIZE pixels by the mean
+/// of its pixels; nothing (and a log line) if the file cannot be read
+HdPicture loadGroundPicture(const std::string& file, float pxPerNode);
 
 /// Draw the original into the bounds (scaled up without filtering, centred, aspect kept), its player color in the
 /// given one
