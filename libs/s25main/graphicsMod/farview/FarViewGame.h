@@ -127,6 +127,10 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
 /// never a light, a circle, a band or the troops of a building of another player.
 float getEnemyHighlight(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
                         Visibility visibility, const noBaseBuilding& building);
+/// The mark of an enemy instead of the highlight (mapTable::marksEnemy) for such a building of another player at foot
+/// (world pixels), round the middle of its ground in the colour of its owner; the same for every such building
+std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
+                                 Visibility visibility, const noBaseBuilding& building, const PointF& foot);
 
 /// The grid of the map table follows the ground: the altitudes of the nodes the world view draws ([firstPt, lastPt],
 /// a node more round them) for the frame (mapTable::setGround), none while the grid is not shown

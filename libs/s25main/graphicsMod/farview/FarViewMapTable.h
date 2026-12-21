@@ -15,25 +15,28 @@ enum class Visibility : uint8_t;
 /// ticks, a light running round it, a wave of light from the middle and sparks rising), the stronger the faster and
 /// the brighter. A grid of hexagons lies on the ground, a cell round a node as the triangles of the terrain meet at it.
 /// The own border is strong, those of others where the viewer sees them are dashes. The military buildings and
-/// catapults of enemies the viewer sees now are highlighted all alike, without a circle.
+/// catapults of enemies the viewer sees now are highlighted all alike, without a circle, or bear one plain mark in the
+/// colour of their owner.
 ///
 /// Display only: the power is that of the own buildings the military view as a plan reads already; of an enemy the
-/// highlight tells only what the map shows anyway, a building where the viewer sees it, nothing of its troops.
+/// highlight or the mark tells only what the map shows anyway, a building where the viewer sees it, nothing of its
+/// troops.
 namespace graphicsMod::farView::mapTable {
 
 /// The values of the settings in their units
 struct Params
 {
-    bool isShown;            ///< "far_view_military_table" in the military view as a plan
-    float rune;              ///< "far_view_military_rune_percent" as a share, 0 the plain light of the plan
-    float slowestSeconds;    ///< "far_view_military_rune_slow_ms" in seconds: the loop of a single private
-    float fastestSeconds;    ///< "far_view_military_rune_fast_ms" in seconds: the loop at the full power
-    float grid = 0.f;        ///< "far_view_military_grid_percent" as a share: opacity of the lines of the grid
-    unsigned gridNodes = 1;  ///< "far_view_military_grid_nodes": nodes across a cell of the grid
-    float gridWidth = 1.f;   ///< "far_view_military_grid_width_percent" as a share: width of a line in pixels of the
-                             ///< interface
-    bool hasBorders = false; ///< "far_view_military_borders": the own border strong, those of others dashed
-    float enemies = 0.f;     ///< "far_view_military_enemy_percent" as a share: the highlight of an enemy, 1 as an own
+    bool isShown;              ///< "far_view_military_table" in the military view as a plan
+    float rune;                ///< "far_view_military_rune_percent" as a share, 0 the plain light of the plan
+    float slowestSeconds;      ///< "far_view_military_rune_slow_ms" in seconds: the loop of a single private
+    float fastestSeconds;      ///< "far_view_military_rune_fast_ms" in seconds: the loop at the full power
+    float grid = 0.f;          ///< "far_view_military_grid_percent" as a share: opacity of the lines of the grid
+    unsigned gridNodes = 1;    ///< "far_view_military_grid_nodes": nodes across a cell of the grid
+    float gridWidth = 1.f;     ///< "far_view_military_grid_width_percent" as a share: width of a line in pixels of the
+                               ///< interface
+    bool hasBorders = false;   ///< "far_view_military_borders": the own border strong, those of others dashed
+    float enemies = 0.f;       ///< "far_view_military_enemy_percent" as a share: the highlight of an enemy, 1 as an own
+    bool hasEnemyMark = false; ///< "far_view_military_enemy_mark": a mark of the opacity of enemies, no highlight
 };
 /// The values of the settings; isShown only while the military view as a plan is shown
 Params getParams();
@@ -62,8 +65,13 @@ float packRadiusAndPhase(float radiusPx, float phase);
 
 /// A military building or catapult of a player the viewer is not allied with (isEnemy) is highlighted (by
 /// Params::enemies): while the map table and the highlight of enemies are shown and only where the viewer sees the
-/// building now, never in the fog of war (there the map shows what it saw last)
+/// building now, never in the fog of war (there the map shows what it saw last). Not with the mark of enemies.
 bool highlightsEnemy(const Params& params, bool isEnemy, Visibility visibility);
+/// Such a building bears the mark of an enemy instead: the same as highlightsEnemy with the mark of enemies chosen
+bool marksEnemy(const Params& params, bool isEnemy, Visibility visibility);
+/// The mark of an enemy round (x, y) in world pixels, the middle of the ground of the building, in the colour of its
+/// owner (0xAARRGGBB): the same for every building, whatever its type or its troops
+Spot getEnemyMark(const Params& params, float x, float y, unsigned color);
 
 /// The grid follows the ground: the grid is shown (the map table and a share above 0)
 bool needsGround(const Params& params);

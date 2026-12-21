@@ -16,6 +16,7 @@
 #include "gameData/MilitaryConsts.h"
 #include <boost/test/unit_test.hpp>
 #include <memory>
+#include <optional>
 
 namespace farView = graphicsMod::farView;
 namespace mapTable = graphicsMod::farView::mapTable;
@@ -63,6 +64,22 @@ void addSoldiers(GameWorld& world, nobMilitary& building, const unsigned count, 
 float highlightOf(const GameWorld& world, const noBaseBuilding& building, const Visibility visibility)
 {
     return farView::getEnemyHighlight(world, getShownParams(), VIEWER, visibility, building);
+}
+
+/// The map table shown with the marks of enemies instead of the highlight
+mapTable::Params getMarkParams()
+{
+    mapTable::Params params = getShownParams();
+    params.hasEnemyMark = true;
+    return params;
+}
+
+/// Where the objects draw the foot of a building in the tests
+const PointF FOOT(100.f, 200.f);
+
+std::optional<farView::Spot> markOf(const GameWorld& world, const noBaseBuilding& building, const Visibility visibility)
+{
+    return farView::getEnemyMark(world, getMarkParams(), VIEWER, visibility, building, FOOT);
 }
 } // namespace
 
@@ -118,6 +135,48 @@ BOOST_FIXTURE_TEST_CASE(NoHighlightOfEnemiesWithoutTheMapTableOrItsSetting, Enem
     // A workshop of an enemy is no military building
     const noBaseBuilding& woodcutter = build(world, BuildingType::Woodcutter, ENEMY, Position(4, 4));
     BOOST_TEST(highlightOf(world, woodcutter, Visibility::Visible) == 0.f);
+}
+
+BOOST_FIXTURE_TEST_CASE(WithTheMarkAnEnemyIsMarkedOnlyWhereSeenNowAndNotHighlighted, EnemyFixture)
+{
+    const noBaseBuilding& tower = build(world, BuildingType::Watchtower, ENEMY);
+    BOOST_TEST(!markOf(world, tower, Visibility::FogOfWar));
+    BOOST_TEST(!markOf(world, tower, Visibility::Invisible));
+    const std::optional<farView::Spot> mark = markOf(world, tower, Visibility::Visible);
+    BOOST_TEST_REQUIRE(mark.has_value());
+    BOOST_TEST((mark->kind == farView::SpotKind::EnemyMark));
+    BOOST_TEST(mark->color == world.getPlayer(ENEMY).color);
+    // The mark instead of the highlight
+    BOOST_TEST(farView::getEnemyHighlight(world, getMarkParams(), VIEWER, Visibility::Visible, tower) == 0.f);
+    // Without the switch no mark
+    BOOST_TEST(!farView::getEnemyMark(world, getShownParams(), VIEWER, Visibility::Visible, tower, FOOT));
+}
+
+BOOST_FIXTURE_TEST_CASE(TheMarkOfAnEnemyIsTheSameWhateverItsTroopsAndLiesAsTheOwnCircle, EnemyFixture)
+{
+    auto& tower = static_cast<nobMilitary&>(build(world, BuildingType::Watchtower, ENEMY));
+    const std::optional<farView::Spot> withoutTroops = markOf(world, tower, Visibility::Visible);
+    addSoldiers(world, tower, 1, 0);
+    const std::optional<farView::Spot> withAPrivate = markOf(world, tower, Visibility::Visible);
+    BOOST_TEST_REQUIRE(withoutTroops.has_value());
+    BOOST_TEST_REQUIRE(withAPrivate.has_value());
+    BOOST_TEST(withoutTroops->radius == withAPrivate->radius);
+    BOOST_TEST(withoutTroops->strength == withAPrivate->strength);
+    // In the middle of the ground of the building, as the circle under an own one of its size
+    const PointF middle = FOOT + militaryPlan::getGroundMiddle(tower.getSize());
+    BOOST_TEST(withAPrivate->x == middle.x);
+    BOOST_TEST(withAPrivate->y == middle.y);
+    const noBaseBuilding& fortress = build(world, BuildingType::Fortress, ENEMY, Position(-4, 4));
+    const std::optional<farView::Spot> onFortress = markOf(world, fortress, Visibility::Visible);
+    BOOST_TEST_REQUIRE(onFortress.has_value());
+    BOOST_TEST(onFortress->y == (FOOT + militaryPlan::getGroundMiddle(BuildingQuality::Castle)).y);
+    BOOST_TEST(onFortress->radius == withAPrivate->radius);
+    // The own fortress and a catapult of an enemy: no mark, the mark without a band
+    BOOST_TEST(!markOf(world, build(world, BuildingType::Fortress, VIEWER), Visibility::Visible));
+    const std::optional<farView::Spot> onCatapult =
+      markOf(world, build(world, BuildingType::Catapult, ENEMY, Position(4, 4)), Visibility::Visible);
+    BOOST_TEST_REQUIRE(onCatapult.has_value());
+    BOOST_TEST((onCatapult->kind == farView::SpotKind::EnemyMark));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

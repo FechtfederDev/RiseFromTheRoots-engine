@@ -203,9 +203,17 @@ namespace {
             return;
         const auto& building = static_cast<const noBaseBuilding&>(object);
         const unsigned viewerId = context.world.viewer->getPlayerId();
-        // Never the light, band or troops of the buildings of others (an enemy seen is highlighted, HighlightScope)
+        // Of the buildings of others at most the mark of an enemy, never their light, band or troops (an enemy seen
+        // without the mark is highlighted, HighlightScope)
         if(!isOwnLand(viewerId, building.getPlayer() + 1u))
+        {
+            const std::optional<Spot> mark = getEnemyMark(
+              world, mapTable::getParams(), viewerId, context.world.viewer->getVisibility(building.getPos()), building,
+              PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+            if(mark)
+                overlay::add(*mark);
             return;
+        }
         if(!militaryPlan::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
                                         building.getBuildingType(), getSoldiers(building), militaryPlan::getChoice()))
             return;
@@ -233,14 +241,32 @@ namespace {
     }
 } // namespace
 
+namespace {
+    /// A military building or catapult of a player the viewer is not allied with
+    bool isEnemyBuilding(const GameWorldBase& world, const unsigned viewerId, const noBaseBuilding& building)
+    {
+        const unsigned char owner = building.getPlayer();
+        const bool isMilitary =
+          building.getGOT() == GO_Type::NobMilitary || building.getBuildingType() == BuildingType::Catapult;
+        return isMilitary && !isOwnLand(viewerId, owner + 1u) && !world.getPlayer(viewerId).isAlly(owner);
+    }
+} // namespace
+
 float getEnemyHighlight(const GameWorldBase& world, const mapTable::Params& params, const unsigned viewerId,
                         const Visibility visibility, const noBaseBuilding& building)
 {
-    const unsigned char owner = building.getPlayer();
-    const bool isMilitary =
-      building.getGOT() == GO_Type::NobMilitary || building.getBuildingType() == BuildingType::Catapult;
-    const bool isEnemy = isMilitary && !isOwnLand(viewerId, owner + 1u) && !world.getPlayer(viewerId).isAlly(owner);
-    return mapTable::highlightsEnemy(params, isEnemy, visibility) ? std::min(params.enemies, 1.f) : 0.f;
+    return mapTable::highlightsEnemy(params, isEnemyBuilding(world, viewerId, building), visibility) ?
+             std::min(params.enemies, 1.f) :
+             0.f;
+}
+
+std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Params& params, const unsigned viewerId,
+                                 const Visibility visibility, const noBaseBuilding& building, const PointF& foot)
+{
+    if(!mapTable::marksEnemy(params, isEnemyBuilding(world, viewerId, building), visibility))
+        return std::nullopt;
+    const PointF middle = foot + militaryPlan::getGroundMiddle(building.getSize());
+    return mapTable::getEnemyMark(params, middle.x, middle.y, world.getPlayer(building.getPlayer()).color);
 }
 
 void observeGround(const GameWorldBase& world, const TerrainRenderer& terrainRenderer, const Position& firstPt,

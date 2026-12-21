@@ -488,6 +488,13 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
             fvRuneCircle(d, a, b.rgb, fvHash(a.xy), abs(planScale.x), ink, add, mark);
             continue;
         }
+        if(kind == 8)
+        {
+            if(abs(d.x) > a.z + 4.0 * abs(planScale.x) || abs(d.y) > a.z * 0.5 + 4.0 * abs(planScale.x))
+                continue;
+            fvEnemyMark(d, a, b.rgb, abs(planScale.x), ink);
+            continue;
+        }
         if(kind == 0 || kind == 3)
         {
             float rr = dot(d, d) / (a.z * a.z);

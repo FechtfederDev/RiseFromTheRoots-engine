@@ -28,6 +28,9 @@ namespace {
     /// The phase as the fraction of the radius stays below a whole pixel
     constexpr float PHASE_SHARE = 0.999f;
 
+    /// The mark of an enemy is as wide as the circle under the weakest own building, a node and a fifth (in world
+    /// pixels)
+    constexpr float ENEMY_MARK_RADIUS = 1.2f * NODE_WIDTH;
     /// Texture unit of the altitudes of the ground in the colour pass of the map look (it binds 0 to 2)
     constexpr int GROUND_UNIT = 3;
 
@@ -62,7 +65,8 @@ Params getParams()
                   static_cast<unsigned>(reg::value(reg::Key::far_view_military_grid_nodes)),
                   static_cast<float>(reg::value(reg::Key::far_view_military_grid_width_percent)) / 100.f,
                   reg::value(reg::Key::far_view_military_borders) > 0,
-                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_percent)) / 100.f};
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_percent)) / 100.f,
+                  reg::value(reg::Key::far_view_military_enemy_mark) > 0};
 }
 
 bool hasRuneCircle(const Params& params)
@@ -104,9 +108,26 @@ float packRadiusAndPhase(const float radiusPx, const float phase)
     return std::floor(radiusPx) + (std::clamp(phase, 0.f, 1.f) * PHASE_SHARE);
 }
 
+namespace {
+    bool showsEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
+    {
+        return isEnemy && params.isShown && params.enemies > 0.f && visibility == Visibility::Visible;
+    }
+} // namespace
+
 bool highlightsEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
 {
-    return isEnemy && params.isShown && params.enemies > 0.f && visibility == Visibility::Visible;
+    return !params.hasEnemyMark && showsEnemy(params, isEnemy, visibility);
+}
+
+bool marksEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
+{
+    return params.hasEnemyMark && showsEnemy(params, isEnemy, visibility);
+}
+
+Spot getEnemyMark(const Params& params, const float x, const float y, const unsigned color)
+{
+    return Spot{x, y, ENEMY_MARK_RADIUS, std::min(params.enemies, 1.f), color, SpotKind::EnemyMark};
 }
 
 bool needsGround(const Params& params)
