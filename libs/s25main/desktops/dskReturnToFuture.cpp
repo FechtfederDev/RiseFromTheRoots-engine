@@ -9,6 +9,7 @@
 #include "dskAssetViewer.h"
 #include "dskMainMenu.h"
 #include "dskModSettings.h"
+#include "dskTexturePackViewer.h"
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -24,11 +25,13 @@ struct Entry
 };
 
 /// The pages of the workshop in the order of the column
-constexpr std::array<Entry, 2> ENTRIES{{
+constexpr std::array<Entry, 3> ENTRIES{{
   {gettext_noop("Graphics and extras"), &dskModSettings::isOffered,
    []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(); }},
   {gettext_noop("Asset viewer"), &dskAssetViewer::isOffered,
    []() -> std::unique_ptr<Desktop> { return std::make_unique<dskAssetViewer>(); }},
+  {gettext_noop("Texture packs"), &dskTexturePackViewer::isOffered,
+   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskTexturePackViewer>(); }},
 }};
 
 enum

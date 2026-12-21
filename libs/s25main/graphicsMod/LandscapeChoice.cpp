@@ -11,6 +11,8 @@
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
 #include "texturePacks/TexturePacks.h"
+#include <array>
+#include <mygettext/mygettext.h>
 #include <optional>
 #include <utility>
 
@@ -19,6 +21,9 @@ namespace graphicsMod::landscapeChoice {
 static_assert(GraphicsModSettings::NUM_TEXTURE_PACK_KEYS == texturePacks::NUM_LANDSCAPES);
 
 namespace {
+    /// Names of the landscapes texture packs have files for, in the order of texturePacks
+    constexpr std::array<const char*, texturePacks::NUM_LANDSCAPES> LANDSCAPE_NAMES{
+      {gettext_noop("Greenland"), gettext_noop("Wasteland"), gettext_noop("Winter world")}};
     std::vector<texturePacks::Pack> packs;
     bool arePacksFound = false;
     std::string failedPack;
@@ -158,6 +163,12 @@ bool selectPack(const std::string& name, GraphicsModSettings& settings)
     failedPack.clear();
     packKey = true;
     return true;
+}
+
+std::string getLandscapeName(const unsigned landscape)
+{
+    RTTR_Assert(landscape < texturePacks::NUM_LANDSCAPES);
+    return _(LANDSCAPE_NAMES[landscape]);
 }
 
 std::vector<std::string> getPacks(const unsigned landscape)

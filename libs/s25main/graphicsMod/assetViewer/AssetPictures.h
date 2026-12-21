@@ -39,8 +39,17 @@ public:
     /// The original image, nullptr if its archive cannot be loaded or has no picture at the index. An archive stays
     /// loaded while this object exists.
     glArchivItem_BitmapBase* getOriginal(const ImageId& id);
+    /// An image of a file that is no resource of the game (a texture pack): read as it is, its name may be any. As
+    /// getOriginal otherwise.
+    glArchivItem_BitmapBase* getFromFile(const ImageId& id);
+    /// Number of entries of such a file, 0 if it cannot be read
+    unsigned getNumImagesInFile(const std::string& file);
 
 private:
+    /// The archive loaded once, nullptr if it cannot be loaded; a resource of the game through the loader
+    libsiedler2::Archiv* getArchive(const std::string& archive, bool isResource);
+    glArchivItem_BitmapBase* getImage(const ImageId& id, bool isResource);
+
     std::map<std::string, std::unique_ptr<libsiedler2::Archiv>> archives_;
 };
 
@@ -50,6 +59,8 @@ HdPicture loadHdPicture(const PackageImage& image);
 /// Draw the original into the bounds (scaled up without filtering, centred, aspect kept), its player color in the
 /// given one
 void drawOriginal(glArchivItem_BitmapBase& original, const Rect& bounds, unsigned playerColor);
+/// Draw a part of the image (a texture of an atlas) into the bounds (scaled up without filtering, centred, aspect kept)
+void drawPart(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds);
 /// Draw the HD graphic into the bounds (centred, aspect kept), its player color in the given one
 void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor);
 /// Cross out the bounds in the color, the middle left free for a text

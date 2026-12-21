@@ -28,7 +28,6 @@
 #include "texturePacks/TexturePacks.h"
 #include "s25util/colors.h"
 #include <algorithm>
-#include <array>
 #include <memory>
 #include <mygettext/mygettext.h>
 
@@ -80,10 +79,6 @@ constexpr int TOOLS_TOP = 504;
 constexpr int HINT_TOP = 534;
 /// Choices of a landscape before its packs
 constexpr unsigned NUM_LANDSCAPE_SETS = 2;
-/// Names of the landscapes texture packs have files for, in the order of texturePacks
-constexpr std::array<const char*, texturePacks::NUM_LANDSCAPES> LANDSCAPE_NAMES{
-  {gettext_noop("Greenland"), gettext_noop("Wasteland"), gettext_noop("Winter world")}};
-
 std::string getHint()
 {
     const std::string& failedPack = choice::getFailedPack();
@@ -219,7 +214,7 @@ void dskModSettings::addPackageRows(Window& tab, int top)
     for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; landscape++)
     {
         ctrlComboBox* packs =
-          addChoice(ID_txtLandscape0 + landscape, ID_cbLandscape0 + landscape, _(LANDSCAPE_NAMES[landscape]));
+          addChoice(ID_txtLandscape0 + landscape, ID_cbLandscape0 + landscape, choice::getLandscapeName(landscape));
         packs->addItem(_("Graphics set above"));
         packs->addItem(_("Original"));
         landscapePacks_.push_back(choice::getPacks(landscape));

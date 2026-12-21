@@ -47,6 +47,8 @@ bool select(const Entry& entry, GraphicsModSettings& settings);
 /// Make the texture pack the choice for its landscapes (not saved), like select. It need not have the landscape of the
 /// game, then that one stays as it is.
 bool selectPack(const std::string& name, GraphicsModSettings& settings);
+/// Name of the landscape (0 greenland, 1 wasteland, 2 winter) in the language of the game
+std::string getLandscapeName(unsigned landscape);
 /// Names of the texture packs with files for the landscape (0 greenland, 1 wasteland, 2 winter), sorted by name
 std::vector<std::string> getPacks(unsigned landscape);
 /// Make the choice for one landscape (not saved): the name of a pack with files for it, ORIGINAL_NAME of texturePacks

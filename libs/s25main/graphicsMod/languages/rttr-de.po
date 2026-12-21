@@ -1285,3 +1285,87 @@ msgstr "Oberfläche"
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "Press %1% in the main menu to turn the new interface back on."
 msgstr "%1% im Hauptmenü schaltet die neue Oberfläche wieder ein."
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "Texture pack:"
+msgstr "Texturenpack:"
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "Content:"
+msgstr "Inhalt:"
+
+#. A texture pack says nothing of its origin, author or license
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "unknown"
+msgstr "unbekannt"
+
+#. Part of a texture pack after the name of the landscape
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "terrain"
+msgstr "Gelände"
+
+#. Part of a texture pack after the name of the landscape
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "edges and roads"
+msgstr "Kanten und Wege"
+
+#. Part of a texture pack after the name of the landscape
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "trees"
+msgstr "Bäume"
+
+#. Part of a texture pack after the name of the landscape
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "granite"
+msgstr "Granit"
+
+#. Part of a texture pack after the name of the landscape
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "other objects"
+msgstr "andere Objekte"
+
+#. Status of a graphic in the list of a texture pack
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "in pack"
+msgstr "im Pack"
+
+#. Status of a graphic in the list of a texture pack
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "not in pack"
+msgstr "nicht im Pack"
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "Graphic: %1%, %2%"
+msgstr "Grafik: %1%, %2%"
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "Origin: %1% | Author: %2% | License: %3%"
+msgstr "Herkunft: %1% | Autor: %2% | Lizenz: %3%"
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "In the pack: %1%"
+msgstr "Im Pack: %1%"
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "The pack does not have it: the game shows the original."
+msgstr "Das Pack hat sie nicht: Das Spiel zeigt das Original."
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "The pack has it, but it cannot be read."
+msgstr "Das Pack hat sie, sie lässt sich aber nicht lesen."
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "No texture packs: each one is a folder in textures/ of the game or of the user data."
+msgstr "Keine Texturenpacks: Jedes ist ein Ordner in textures/ des Spiels oder der Benutzerdaten."
+
+#: libs/s25main/graphicsMod/assetViewer/PackContents.cpp
+msgid "Tree %1%"
+msgstr "Baum %1%"
+
+#: libs/s25main/graphicsMod/assetViewer/PackContents.cpp
+msgid "Granite %1%"
+msgstr "Granit %1%"
+
+#: libs/s25main/graphicsMod/assetViewer/PackContents.cpp
+msgid "Object %1%"
+msgstr "Objekt %1%"

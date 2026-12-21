@@ -1,0 +1,219 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Loader.h"
+#include "RttrConfig.h"
+#include "controls/ctrlComboBox.h"
+#include "controls/ctrlTable.h"
+#include "controls/ctrlTextDeepening.h"
+#include "desktops/dskTexturePackViewer.h"
+#include "graphicsMod/assetViewer/AssetPictures.h"
+#include "graphicsMod/assetViewer/PackContents.h"
+#include "lua/GameDataLoader.h"
+#include "ogl/glArchivItem_Bitmap_Raw.h"
+#include "texturePacks/TexturePacks.h"
+#include "uiHelper/uiHelpers.hpp"
+#include "gameData/TerrainDesc.h"
+#include "gameData/WorldDescription.h"
+#include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Palette.h"
+#include "libsiedler2/PixelBufferBGRA.h"
+#include "libsiedler2/PixelBufferPaletted.h"
+#include "libsiedler2/libsiedler2.h"
+#include "rttr/test/LogAccessor.hpp"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/filesystem/operations.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <boost/test/unit_test.hpp>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace av = graphicsMod::assetViewer;
+namespace bfs = boost::filesystem;
+
+namespace {
+/// Size of an atlas of the terrain
+constexpr unsigned ATLAS_SIZE = 256;
+/// Images of the map the pack with objects has: the first frame of the first tree, its first shadow, another object
+constexpr unsigned TREE_IMAGE = 200;
+constexpr unsigned TREE_SHADOW = 350;
+constexpr unsigned OTHER_OBJECT = 700;
+/// Images of a tree: its frames, then its shadows
+constexpr unsigned TREE_FRAMES = 15;
+
+struct PackViewerFixture : uiHelper::Fixture
+{
+    rttr::test::TmpFolder dir;
+    rttr::test::LogAccessor logAcc;
+    const bfs::path oldUser = RTTRCONFIG.expandPath("<RTTR_USERDATA>");
+    const bfs::path oldGame = RTTRCONFIG.expandPath("<RTTR_GAME>");
+
+    PackViewerFixture()
+    {
+        LOADER.loadDummyMapFiles();
+        RTTRCONFIG.overridePathMapping("USERDATA", dir / "user");
+        RTTRCONFIG.overridePathMapping("GAME", dir / "game");
+        writeAtlas(getPackDir("green_by_someone") / "TEX5(Green).LBM");
+        writeAtlas(getPackDir("described") / "TEX7.LBM");
+        boost::nowide::ofstream(getPackDir("described") / "Readme.txt")
+          << "A pack\nAuthor: Alice\nLicense: CC-BY 4.0\nSource: example.org\n";
+        libsiedler2::Archiv objects;
+        objects.alloc(OTHER_OBJECT + 1);
+        for(const unsigned index : {TREE_IMAGE, TREE_SHADOW, OTHER_OBJECT})
+            objects.set(index, makeBitmap());
+        BOOST_TEST_REQUIRE(
+          libsiedler2::write(getPackDir("objects") / "MAP_0_Z.LST", objects, LOADER.getPaletteN("pal5")) == 0);
+    }
+    ~PackViewerFixture()
+    {
+        RTTRCONFIG.overridePathMapping("USERDATA", oldUser);
+        RTTRCONFIG.overridePathMapping("GAME", oldGame);
+    }
+
+    bfs::path getPackDir(const std::string& name) const
+    {
+        const bfs::path packDir = dir / "user" / "textures" / name;
+        bfs::create_directories(packDir);
+        return packDir;
+    }
+    static std::unique_ptr<glArchivItem_Bitmap_Raw> makeBitmap()
+    {
+        auto bmp = std::make_unique<glArchivItem_Bitmap_Raw>();
+        libsiedler2::PixelBufferBGRA buffer(2, 2);
+        BOOST_TEST_REQUIRE(bmp->create(buffer) == 0);
+        return bmp;
+    }
+    static void writeAtlas(const bfs::path& file)
+    {
+        auto palette = std::make_unique<libsiedler2::ArchivItem_Palette>();
+        libsiedler2::PixelBufferPaletted buffer(ATLAS_SIZE, ATLAS_SIZE, 1);
+        auto image = std::make_unique<glArchivItem_Bitmap_Raw>();
+        BOOST_TEST_REQUIRE(image->create(buffer, palette.get()) == 0);
+        image->setPalette(std::move(palette));
+        libsiedler2::Archiv archive;
+        archive.push(std::move(image));
+        BOOST_TEST_REQUIRE(libsiedler2::write(file, archive) == 0);
+    }
+    const texturePacks::Pack& findPack(const std::string& name)
+    {
+        packs = texturePacks::findPacks(texturePacks::getDefaultRoots());
+        const auto it = std::find_if(packs.begin(), packs.end(),
+                                     [&name](const texturePacks::Pack& pack) { return pack.name == name; });
+        BOOST_TEST_REQUIRE((it != packs.end()));
+        return *it;
+    }
+    std::vector<texturePacks::Pack> packs;
+};
+
+const av::PackSection& findSection(const std::vector<av::PackSection>& sections, av::PackSectionKind kind)
+{
+    const auto it = std::find_if(sections.begin(), sections.end(),
+                                 [kind](const av::PackSection& section) { return section.kind == kind; });
+    BOOST_TEST_REQUIRE((it != sections.end()));
+    return *it;
+}
+
+std::vector<std::string> getItems(const ctrlComboBox& choice)
+{
+    std::vector<std::string> items;
+    for(unsigned i = 0; i < choice.getNumItems(); i++)
+        items.push_back(choice.getText(i));
+    return items;
+}
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(ReturnToFutureSuite, PackViewerFixture)
+
+BOOST_AUTO_TEST_CASE(PackListsItsTexturesAndObjectsByLandscape)
+{
+    WorldDescription world;
+    BOOST_TEST_REQUIRE(GameDataLoader(world).load());
+    av::Pictures pictures;
+
+    // An atlas: every texture of the terrain cut from it, the edges and roads
+    const auto green = av::listContents(findPack("green_by_someone"), world, pictures);
+    BOOST_TEST_REQUIRE(!green.empty());
+    BOOST_TEST(std::all_of(green.begin(), green.end(), [](const av::PackSection& s) { return s.landscape == 0u; }));
+    const av::PackSection& terrain = findSection(green, av::PackSectionKind::Terrain);
+    const auto numGreenTerrains = std::count_if(world.terrain.begin(), world.terrain.end(), [](const TerrainDesc& t) {
+        const auto file = texturePacks::parseFileName(bfs::path(t.texturePath).filename().string());
+        return file && file->kind == texturePacks::FileKind::Atlas && file->landscape == 0u;
+    });
+    BOOST_TEST(terrain.entries.size() == static_cast<size_t>(numGreenTerrains));
+    for(const av::PackEntry& entry : terrain.entries)
+    {
+        BOOST_TEST_REQUIRE(entry.images.size() == 1u);
+        BOOST_TEST(entry.isInPack());
+        BOOST_TEST(entry.images[0].part.has_value());
+    }
+    findSection(green, av::PackSectionKind::EdgesAndRoads);
+
+    // An archive of objects: each tree with its frames and shadows, the others the pack has one by one
+    const auto objects = av::listContents(findPack("objects"), world, pictures);
+    const av::PackSection& trees = findSection(objects, av::PackSectionKind::Trees);
+    BOOST_TEST_REQUIRE(trees.entries.size() > 1u);
+    BOOST_TEST(trees.entries[0].name == "Tree 1");
+    BOOST_TEST_REQUIRE(trees.entries[0].images.size() == 2 * TREE_FRAMES);
+    BOOST_TEST(trees.entries[0].images[0].inPack.has_value());
+    BOOST_TEST(!trees.entries[0].images[1].inPack.has_value());
+    BOOST_TEST(trees.entries[0].images[TREE_FRAMES].inPack.has_value());
+    BOOST_TEST(!trees.entries[1].isInPack());
+    const av::PackSection& granite = findSection(objects, av::PackSectionKind::Granite);
+    BOOST_TEST(std::none_of(granite.entries.begin(), granite.entries.end(),
+                            [](const av::PackEntry& entry) { return entry.isInPack(); }));
+    const av::PackSection& others = findSection(objects, av::PackSectionKind::OtherObjects);
+    BOOST_TEST_REQUIRE(others.entries.size() == 1u);
+    BOOST_TEST(others.entries[0].name == "Object 700");
+    BOOST_TEST(others.entries[0].images[0].original.second == OTHER_OBJECT);
+}
+
+BOOST_AUTO_TEST_CASE(PackSaysWhatItIsOrIsUnknown)
+{
+    const av::PackInfo described = av::readInfo(findPack("described"));
+    BOOST_TEST(described.author == "Alice");
+    BOOST_TEST(described.license == "CC-BY 4.0");
+    BOOST_TEST(described.origin == "example.org");
+    const av::PackInfo named = av::readInfo(findPack("green_by_someone"));
+    BOOST_TEST(named.origin == "someone");
+    BOOST_TEST(named.author.empty());
+    BOOST_TEST(named.license.empty());
+}
+
+BOOST_AUTO_TEST_CASE(PageListsThePacksAndMarksWhatAPackDoesNotHave)
+{
+    dskTexturePackViewer page;
+    Window& base = page;
+    const auto choices = base.getCtrls<ctrlComboBox>();
+    BOOST_TEST_REQUIRE(choices.size() == 2u);
+    ctrlComboBox& packChoice = *choices[0];
+    const ctrlComboBox& sectionChoice = *choices[1];
+    BOOST_TEST(getItems(packChoice) == (std::vector<std::string>{"described", "green_by_someone", "objects"}),
+               boost::test_tools::per_element());
+    // The first pack shows its landscape
+    BOOST_TEST(sectionChoice.getText(0) == "Winter world: terrain");
+
+    base.msgComboSelectItem(packChoice.getID(), 2);
+    const auto sections = getItems(sectionChoice);
+    const auto treesIt = std::find(sections.begin(), sections.end(), "Greenland: trees");
+    BOOST_TEST_REQUIRE((treesIt != sections.end()));
+    base.msgComboSelectItem(sectionChoice.getID(), static_cast<unsigned>(treesIt - sections.begin()));
+    auto& table = *base.getCtrls<ctrlTable>().front();
+    BOOST_TEST_REQUIRE(table.getNumRows() > 1u);
+    BOOST_TEST(table.getItemText(0, 0) == "Tree 1");
+    BOOST_TEST(table.getItemText(0, 1) == "in pack");
+    BOOST_TEST(table.getItemText(1, 1) == "not in pack");
+
+    const auto findVersionField = [&base]() -> const ctrlTextDeepening& {
+        return *base.getCtrls<ctrlTextDeepening>().back();
+    };
+    table.setSelection(0);
+    BOOST_TEST(findVersionField().getText().empty());
+    table.setSelection(1);
+    BOOST_TEST(findVersionField().getText() == "not in pack");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_SUITE_END()

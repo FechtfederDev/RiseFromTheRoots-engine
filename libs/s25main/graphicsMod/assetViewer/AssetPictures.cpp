@@ -15,6 +15,7 @@
 #include "ogl/glArchivItem_Bitmap_Raw.h"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/PixelBufferBGRA.h"
+#include "libsiedler2/libsiedler2.h"
 #include "s25util/Log.h"
 #include "s25util/colors.h"
 #include <algorithm>
@@ -50,19 +51,44 @@ namespace {
 Pictures::Pictures() = default;
 Pictures::~Pictures() = default;
 
-glArchivItem_BitmapBase* Pictures::getOriginal(const ImageId& id)
+libsiedler2::Archiv* Pictures::getArchive(const std::string& archive, const bool isResource)
 {
-    auto it = archives_.find(id.first);
+    auto it = archives_.find(archive);
     if(it == archives_.end())
     {
-        auto archive = std::make_unique<libsiedler2::Archiv>();
-        if(!LOADER.load(*archive, RTTRCONFIG.expandPath(id.first), LOADER.getPaletteN("pal5")))
-            archive.reset();
-        it = archives_.emplace(id.first, std::move(archive)).first;
+        auto loaded = std::make_unique<libsiedler2::Archiv>();
+        const libsiedler2::ArchivItem_Palette* palette = LOADER.getPaletteN("pal5");
+        const bool isLoaded = isResource ? LOADER.load(*loaded, RTTRCONFIG.expandPath(archive), palette) :
+                                           libsiedler2::load(archive, *loaded, palette) == 0;
+        if(!isLoaded)
+            loaded.reset();
+        it = archives_.emplace(archive, std::move(loaded)).first;
     }
-    if(!it->second)
+    return it->second.get();
+}
+
+unsigned Pictures::getNumImagesInFile(const std::string& file)
+{
+    const libsiedler2::Archiv* loaded = getArchive(file, false);
+    return loaded ? static_cast<unsigned>(loaded->size()) : 0u;
+}
+
+glArchivItem_BitmapBase* Pictures::getOriginal(const ImageId& id)
+{
+    return getImage(id, true);
+}
+
+glArchivItem_BitmapBase* Pictures::getFromFile(const ImageId& id)
+{
+    return getImage(id, false);
+}
+
+glArchivItem_BitmapBase* Pictures::getImage(const ImageId& id, const bool isResource)
+{
+    libsiedler2::Archiv* archive = getArchive(id.first, isResource);
+    if(!archive)
         return nullptr;
-    auto* bitmap = dynamic_cast<glArchivItem_BitmapBase*>(it->second->get(id.second));
+    auto* bitmap = dynamic_cast<glArchivItem_BitmapBase*>(archive->get(id.second));
     if(bitmap)
         bitmap->setInterpolateTexture(false);
     return bitmap;
@@ -95,6 +121,14 @@ void drawOriginal(glArchivItem_BitmapBase& original, const Rect& bounds, unsigne
         player->drawFull(rect, COLOR_WHITE, playerColor);
     else if(auto* bitmap = dynamic_cast<glArchivItem_Bitmap*>(&original))
         bitmap->drawFull(rect);
+}
+
+void drawPart(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds)
+{
+    auto* bitmap = dynamic_cast<glArchivItem_Bitmap*>(&image);
+    if(!bitmap)
+        return;
+    bitmap->draw(fitInto(part.getSize(), bounds), part);
 }
 
 void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor)
