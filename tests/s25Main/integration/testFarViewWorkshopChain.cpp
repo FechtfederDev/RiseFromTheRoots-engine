@@ -8,7 +8,9 @@
 #include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
+#include "nodeObjs/noFlag.h"
 #include <boost/test/unit_test.hpp>
+#include <optional>
 #include <vector>
 
 namespace chain = graphicsMod::farView::workshopChain;
@@ -20,7 +22,9 @@ using ChainFixture = WorldFixture<CreateEmptyWorld, 2, 40, 40>;
 constexpr unsigned VIEWER = 0;
 constexpr size_t MAX_CONSUMERS = 6;
 
-nobUsual& buildConnected(ChainFixture& fixture, const BuildingType type, const int dx)
+/// A workshop dx nodes east of the headquarters with a road along the row of the flags to the flag of the building
+/// toDx nodes east of it (the headquarters at 0), all in the land of the headquarters (radius 9)
+nobUsual& buildConnected(ChainFixture& fixture, const BuildingType type, const int dx, const int toDx = 0)
 {
     GameWorld& world = fixture.world;
     const MapPoint hq = world.getPlayer(VIEWER).getHQPos();
@@ -28,8 +32,21 @@ nobUsual& buildConnected(ChainFixture& fixture, const BuildingType type, const i
     auto* building = dynamic_cast<nobUsual*>(BuildingFactory::createBuilding(world, type, pt, VIEWER, Nation::Romans));
     BOOST_TEST_REQUIRE(building);
     world.BuildRoad(VIEWER, false, world.getNeighbour(pt, Direction::SouthEast),
-                    std::vector<Direction>(std::abs(dx), dx > 0 ? Direction::West : Direction::East));
+                    std::vector<Direction>(std::abs(dx - toDx), dx > toDx ? Direction::West : Direction::East));
+    BOOST_TEST_REQUIRE(building->getFlag()->getRoute(dx > toDx ? Direction::West : Direction::East));
     return *building;
+}
+
+/// The link of the good to (supply) or from the workshop at pt, if any
+std::optional<chain::Link> findLink(const std::vector<chain::Link>& links, const bool isSupply, const GoodType good,
+                                    const MapPoint pt)
+{
+    for(const chain::Link& link : links)
+    {
+        if(link.isSupply == isSupply && link.good == good && (isSupply ? link.nodes.back() : link.nodes.front()) == pt)
+            return link;
+    }
+    return std::nullopt;
 }
 
 /// Each node of the link follows the one before it on the map
@@ -92,6 +109,84 @@ BOOST_FIXTURE_TEST_CASE(AWorkshopWithoutRoadsHasNoLinks, ChainFixture)
       BuildingFactory::createBuilding(world, BuildingType::Sawmill, pt, VIEWER, Nation::Romans));
     BOOST_TEST_REQUIRE(sawmill);
     BOOST_TEST(chain::getLinks(world, world.getPlayer(VIEWER), *sawmill, MAX_CONSUMERS).empty());
+}
+
+BOOST_FIXTURE_TEST_CASE(AMillGetsItsGrainFromTheFarmAndDeliversItsFlourToTheBakery, ChainFixture)
+{
+    addStartResources();
+    const nobUsual& farm = buildConnected(*this, BuildingType::Farm, -5);
+    const nobUsual& mill = buildConnected(*this, BuildingType::Mill, 4);
+    const nobUsual& bakery = buildConnected(*this, BuildingType::Bakery, 8, 4);
+    const std::vector<chain::Link> links = chain::getLinks(world, world.getPlayer(VIEWER), mill, MAX_CONSUMERS);
+    const std::optional<chain::Link> grain = findLink(links, true, GoodType::Grain, mill.getPos());
+    BOOST_TEST_REQUIRE(grain.has_value());
+    BOOST_TEST((grain->nodes.front() == farm.getPos()));
+    BOOST_TEST(isContinuous(world, *grain));
+    const std::optional<chain::Link> flour = findLink(links, false, GoodType::Flour, mill.getPos());
+    BOOST_TEST_REQUIRE(flour.has_value());
+    BOOST_TEST((flour->nodes.back() == bakery.getPos()));
+    BOOST_TEST(isContinuous(world, *flour));
+}
+
+BOOST_FIXTURE_TEST_CASE(TheChainOfATypeHoldsTheLinksOfAllItsWorkshops, ChainFixture)
+{
+    addStartResources();
+    const nobUsual& west = buildConnected(*this, BuildingType::Sawmill, -5);
+    const nobUsual& east = buildConnected(*this, BuildingType::Sawmill, 5);
+    const std::vector<chain::Link> links =
+      chain::getChainLinks(world, world.getPlayer(VIEWER), BuildingType::Sawmill, 1, 1, MAX_CONSUMERS, 100);
+    for(const nobUsual* sawmill : {&west, &east})
+    {
+        BOOST_TEST(findLink(links, true, GoodType::Wood, sawmill->getPos()).has_value());
+        BOOST_TEST(findLink(links, false, GoodType::Boards, sawmill->getPos()).has_value());
+    }
+    for(const chain::Link& link : links)
+        BOOST_TEST(link.stage == 1u);
+}
+
+BOOST_FIXTURE_TEST_CASE(TheChainReachesAsManyLinksBackAndOnAsSet, ChainFixture)
+{
+    addStartResources();
+    const nobUsual& farm = buildConnected(*this, BuildingType::Farm, -5);
+    const nobUsual& mill = buildConnected(*this, BuildingType::Mill, 4);
+    const nobUsual& bakery = buildConnected(*this, BuildingType::Bakery, 8, 4);
+    const GamePlayer& player = world.getPlayer(VIEWER);
+    // Back from the bakery: the mill, then the farm supplying the mill
+    std::vector<chain::Link> links =
+      chain::getChainLinks(world, player, BuildingType::Bakery, 2, 0, MAX_CONSUMERS, 100);
+    const std::optional<chain::Link> flour = findLink(links, true, GoodType::Flour, bakery.getPos());
+    BOOST_TEST_REQUIRE(flour.has_value());
+    BOOST_TEST(flour->stage == 1u);
+    const std::optional<chain::Link> grain = findLink(links, true, GoodType::Grain, mill.getPos());
+    BOOST_TEST_REQUIRE(grain.has_value());
+    BOOST_TEST(grain->stage == 2u);
+    BOOST_TEST((grain->nodes.front() == farm.getPos()));
+    for(const chain::Link& link : links)
+        BOOST_TEST(link.isSupply);
+    // One link back only: no farm
+    links = chain::getChainLinks(world, player, BuildingType::Bakery, 1, 0, MAX_CONSUMERS, 100);
+    BOOST_TEST(findLink(links, true, GoodType::Flour, bakery.getPos()).has_value());
+    BOOST_TEST(!findLink(links, true, GoodType::Grain, mill.getPos()).has_value());
+    // On from the farm: the mill, then the bakery taking its flour
+    links = chain::getChainLinks(world, player, BuildingType::Farm, 0, 2, MAX_CONSUMERS, 100);
+    BOOST_TEST(findLink(links, false, GoodType::Grain, farm.getPos()).has_value());
+    const std::optional<chain::Link> toBakery = findLink(links, false, GoodType::Flour, mill.getPos());
+    BOOST_TEST_REQUIRE(toBakery.has_value());
+    BOOST_TEST(toBakery->stage == 2u);
+    // None either way: no links
+    BOOST_TEST(chain::getChainLinks(world, player, BuildingType::Mill, 0, 0, MAX_CONSUMERS, 100).empty());
+}
+
+BOOST_FIXTURE_TEST_CASE(TheChainHoldsAtMostTheLinksGivenEachWay, ChainFixture)
+{
+    addStartResources();
+    buildConnected(*this, BuildingType::Sawmill, -5);
+    buildConnected(*this, BuildingType::Sawmill, 5);
+    const std::vector<chain::Link> links =
+      chain::getChainLinks(world, world.getPlayer(VIEWER), BuildingType::Sawmill, 1, 1, MAX_CONSUMERS, 1);
+    BOOST_TEST_REQUIRE(links.size() == 2u);
+    BOOST_TEST(links[0].isSupply);
+    BOOST_TEST(!links[1].isSupply);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

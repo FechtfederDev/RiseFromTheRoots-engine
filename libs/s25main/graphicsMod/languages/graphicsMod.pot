@@ -2928,11 +2928,11 @@ msgid "Size of the causes (px)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Chain of the chosen workshop"
+msgid "Chain of the chosen type"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of the workshop chosen by a click (0 no chain)"
+msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of all own workshops of the type chosen by a click (0 no chain)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

@@ -2928,12 +2928,12 @@ msgid "Size of the causes (px)"
 msgstr "Größe der Ursachen (px)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Chain of the chosen workshop"
-msgstr "Kette des gewählten Betriebs"
+msgid "Chain of the chosen type"
+msgstr "Kette des gewählten Typs"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of the workshop chosen by a click (0 no chain)"
-msgstr "Betriebe als Plan: Deckkraft in Prozent der Wege zu den nächsten Zulieferern und Abnehmern des per Klick gewählten Betriebs (0 keine Kette)"
+msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of all own workshops of the type chosen by a click (0 no chain)"
+msgstr "Betriebe als Plan: Deckkraft in Prozent der Wege zu den nächsten Zulieferern und Abnehmern aller eigenen Betriebe des per Klick gewählten Typs (0 keine Kette)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Pulse of the chain"
