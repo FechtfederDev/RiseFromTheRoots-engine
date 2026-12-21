@@ -174,9 +174,19 @@ bool onLeftUp(const Position& pos, const GamePlayer& player)
     return isShown() && goodsPanel::onLeftUp(pos, player);
 }
 
-bool onKeyDown(const KeyEvent& ke)
+bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)
 {
-    if(!isShown() || ke.kt != KeyType::Char || ke.ctrl || ke.alt)
+    if(!isShown() || ke.ctrl || ke.alt)
+        return false;
+    if(ke.kt == KeyType::Tab && isScreenActive)
+    {
+        if(ke.shift)
+            previous();
+        else
+            next();
+        return true;
+    }
+    if(ke.kt != KeyType::Char)
         return false;
     if(showsGoodsPlan() && (ke.c == GOODS_KEY || ke.c == U'W'))
     {
@@ -191,6 +201,13 @@ bool onKeyDown(const KeyEvent& ke)
     else
         next();
     return true;
+}
+
+void startGame(const bool sitesShown)
+{
+    set(View::Off);
+    setSitesShown(sitesShown);
+    goods::resetPicked();
 }
 
 } // namespace graphicsMod::farView::switcher

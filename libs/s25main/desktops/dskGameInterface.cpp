@@ -148,8 +148,8 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
 
     setScale(false);
 
-    // The views of the far view follow the building sites: this game starts as the aid stands
-    graphicsMod::farView::setSitesShown(gwv.isShowBQ());
+    // The views of the far view follow the building sites: this game starts without a view, as the aid stands
+    graphicsMod::farView::switcher::startGame(gwv.isShowBQ());
 
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
 
@@ -872,7 +872,7 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
     }
 
     // Key of the views of the far view
-    if(graphicsMod::farView::switcher::onKeyDown(ke))
+    if(graphicsMod::farView::switcher::onKeyDown(ke, isActive()))
     {
         cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
         return true;

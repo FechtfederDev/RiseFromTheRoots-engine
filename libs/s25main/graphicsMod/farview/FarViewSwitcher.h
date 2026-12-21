@@ -55,8 +55,13 @@ bool onClick(const Position& pos, const GamePlayer& player);
 bool onMouseMove(const Position& pos, const GamePlayer& player);
 /// dskGameInterface::msgLeftUp: true if a part of the switcher uses the release of the button
 bool onLeftUp(const Position& pos, const GamePlayer& player);
-/// dskGameInterface::msgKeyDown: switches on the key (true if so). Does nothing while the switcher is not shown, so
-/// the key goes on to the game as without the mod.
-bool onKeyDown(const KeyEvent& ke);
+/// dskGameInterface::msgKeyDown: switches on the key or on Tab (true if so). Does nothing while the switcher is not
+/// shown, so the key goes on to the game as without the mod. Tab only while the game screen itself has the keys
+/// (isScreenActive: no window, where Tab may move between fields or a chat takes it) and without Alt and Ctrl, which
+/// the window manager of the system may use with Tab.
+bool onKeyDown(const KeyEvent& ke, bool isScreenActive);
+/// dskGameInterface: a game starts without a view and without the goods picked in the window of the last game; the
+/// building sites shown or not as the aid of the game stands
+void startGame(bool sitesShown);
 
 } // namespace graphicsMod::farView::switcher
