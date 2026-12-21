@@ -481,21 +481,21 @@ void TerrainHook::Ground::updateHdPaints()
         }
         // (the colour world may move the grass closer to the original than the package does)
         const float colorMatch = std::max(tile->colorMatch, worldLook::getGroundColorMatch(view_.get(t).name));
-        paint.isTintOnGrassOnly = colorMatch > 0.f && !worldLook::getGrassOnSand(view_.get(t).name).empty();
-        if(colorMatch > 0.f && !paint.isTintOnGrassOnly)
+        paint.grassMix = colorMatch > 0.f ? worldLook::getGrassMix(view_.get(t).name) : hdGround::GrassMix::None;
+        if(colorMatch > 0.f && paint.grassMix == hdGround::GrassMix::None)
             paint.tint = hdGround::getTint(*tile, originalMeans_[t.value], colorMatch);
     }
-    // (a ground of sand and grass takes the tint of the terrain of its grass, so that grass matches it and the sand
-    // keeps the color of the sand next to it; the whole ground moved to the mean of its original would tint the sand)
+    // (a ground of grass with sand or flowers takes the tint of the terrain of its grass, so that grass matches it and
+    // the sand keeps the color of the sand next to it, the flowers their colors; the whole ground moved to the mean of
+    // its original would tint them)
     for(const auto t : view_.terrainIndices())
     {
         hdGround::Paint& paint = hdPaints_[t.value];
-        if(!paint.isTintOnGrassOnly)
+        if(paint.grassMix == hdGround::GrassMix::None)
             continue;
-        const std::string grass = worldLook::getGrassOnSand(view_.get(t).name);
         for(const auto other : view_.terrainIndices())
         {
-            if(view_.get(other).name == grass)
+            if(view_.get(other).name == worldLook::MIXED_GRASS_TERRAIN)
                 paint.tint = hdPaints_[other.value].tint;
         }
     }

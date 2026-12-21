@@ -298,11 +298,15 @@ BOOST_AUTO_TEST_CASE(ToneIsTheShownGroundAgainstTheOriginal)
     for(unsigned i = 0; i < matched.size(); i++)
         BOOST_TEST(matched[i] == cm::IDENTITY[i], boost::test_tools::tolerance(1e-4f));
     // A tint on the grass only leaves the sand that makes most of the ground: the tone of the ground without the tint
-    paint.isTintOnGrassOnly = true;
+    const std::array<float, 9> tinted = hdg::getTone(paint, original);
+    paint.grassMix = hdg::GrassMix::OnSand;
     hdg::Paint untinted;
     untinted.tile = &tile;
     BOOST_TEST(hdg::getTone(paint, original) == hdg::getTone(untinted, original));
-    paint.isTintOnGrassOnly = false;
+    // The few flowers among the grass leave the mean to the grass: the tone with the tint
+    paint.grassMix = hdg::GrassMix::WithFlowers;
+    BOOST_TEST(hdg::getTone(paint, original) == tinted);
+    paint.grassMix = hdg::GrassMix::None;
     // Limited for a gray original and a far off ground
     paint.tint = {{1.f, 1.f, 1.f}};
     BOOST_TEST(hdg::getTone(paint, cm::Color{{0.5f, 0.5f, 0.5f}})

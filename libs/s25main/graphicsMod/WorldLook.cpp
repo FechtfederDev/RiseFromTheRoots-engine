@@ -432,10 +432,12 @@ float getGroundColorMatch(const std::string& terrain)
     return state().wantedMood == MOOD_GRASS_CLOSER && isGreenlandGrass(terrain) ? getGrassColorMatch() : 0.f;
 }
 
-std::string getGrassOnSand(const std::string& terrain)
+hdGround::GrassMix getGrassMix(const std::string& terrain)
 {
-    constexpr std::array<const char*, 2> sandWithGrass = {"gl_steppe", "gl_savannah"};
-    return helpers::contains(sandWithGrass, terrain) ? "gl_meadow1" : std::string();
+    constexpr std::array<const char*, 2> grassOnSand = {"gl_steppe", "gl_savannah"};
+    if(helpers::contains(grassOnSand, terrain))
+        return hdGround::GrassMix::OnSand;
+    return terrain == "gl_meadowFlowers" ? hdGround::GrassMix::WithFlowers : hdGround::GrassMix::None;
 }
 
 unsigned getNumMoods()

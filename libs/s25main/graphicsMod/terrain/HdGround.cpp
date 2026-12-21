@@ -557,7 +557,7 @@ std::array<float, 9> getTone(const Paint& paint, const std::optional<std::array<
         return colorMatrix::IDENTITY;
     std::array<float, 3> shown{};
     for(unsigned c = 0; c < 3; c++)
-        shown[c] = paint.tile->meanColor[c] * (paint.isTintOnGrassOnly ? 1.f : paint.tint[c]);
+        shown[c] = paint.tile->meanColor[c] * (paint.grassMix == GrassMix::OnSand ? 1.f : paint.tint[c]);
     const auto chroma = [](const std::array<float, 3>& color) {
         const float luma = colorMatrix::getLuma(color);
         float sum = 0.f;
@@ -767,7 +767,7 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
     glUniform4f(u.cells, static_cast<float>(lattice.cellsX), static_cast<float>(lattice.cellsY), 0.f, 0.f);
     glUniform3fv(u.mean, 1, tile.meanColor.data());
     glUniform3fv(u.tint, 1, paint->tint.data());
-    glUniform1f(u.tintOnGrass, paint->isTintOnGrassOnly ? 1.f : 0.f);
+    glUniform1f(u.tintOnGrass, paint->grassMix == GrassMix::None ? 0.f : 1.f);
     return true;
 }
 

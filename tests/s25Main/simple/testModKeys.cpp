@@ -333,11 +333,16 @@ BOOST_FIXTURE_TEST_CASE(LookMoodGrassCloser, LookFixture)
         BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.5f);
     for(const char* terrain : others)
         BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
-    // The steppe and the savannah show the grass of the meadow on sand: only that grass moves, as far as the meadow's
-    BOOST_TEST(wl::getGrassOnSand("gl_steppe") == "gl_meadow1");
-    BOOST_TEST(wl::getGrassOnSand("gl_savannah") == "gl_meadow1");
-    for(const char* terrain : {"gl_meadow1", "gl_meadow2", "gl_mountainMeadow", "gl_desert1", "wl_lSteppe"})
-        BOOST_TEST(wl::getGrassOnSand(terrain).empty());
+    // The steppe and the savannah show the grass of the meadow on sand, the flower meadow with flowers: only that grass
+    // moves, as far as the meadow's
+    using graphicsMod::hdGround::GrassMix;
+    BOOST_TEST((wl::getGrassMix("gl_steppe") == GrassMix::OnSand));
+    BOOST_TEST((wl::getGrassMix("gl_savannah") == GrassMix::OnSand));
+    BOOST_TEST((wl::getGrassMix("gl_meadowFlowers") == GrassMix::WithFlowers));
+    BOOST_TEST(std::string(wl::MIXED_GRASS_TERRAIN) == "gl_meadow1");
+    for(const char* terrain :
+        {"gl_meadow1", "gl_meadow2", "gl_mountainMeadow", "gl_desert1", "wl_lSteppe", "wl_flowerPasture"})
+        BOOST_TEST((wl::getGrassMix(terrain) == GrassMix::None));
     if(loaded)
     {
         for(const char* sub : {"mood1", "mood2", "mood3"})

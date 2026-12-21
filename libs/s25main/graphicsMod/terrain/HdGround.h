@@ -163,13 +163,24 @@ const Tile* findLava(const std::string& terrain);
 std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean,
                              float colorMatch);
 
+/// What a ground shows with grass that is the grass of another terrain (worldLook::getGrassMix). Such a ground takes
+/// the tint of that terrain and the tint moves only its grass (where green is above red and blue)
+enum class GrassMix : uint8_t
+{
+    /// A ground of its own: the tint moves the whole texture
+    None,
+    /// Grass on sand, the sand makes most of the ground and keeps the color of the sand next to it
+    OnSand,
+    /// Grass with flowers, the flowers keep their colors
+    WithFlowers
+};
+
 /// What the terrain surface draws with: the texture and its tint
 struct Paint
 {
     const Tile* tile = nullptr;
     std::array<float, 3> tint = {{1.f, 1.f, 1.f}};
-    /// The tint moves only the grass of the texture (where green is above red and blue), not the sand between it
-    bool isTintOnGrassOnly = false;
+    GrassMix grassMix = GrassMix::None;
 };
 
 /// Range of the brightness and the saturation of getTone
@@ -177,7 +188,7 @@ constexpr float MIN_TONE = 0.5f;
 constexpr float MAX_TONE = 2.f;
 /// Color matrix (colorMatrix::makeToneMatrix) for what grows on the ground in the colors of the original: the luma and
 /// the chroma of the mean color of the original texture changed as in the mean color the ground is drawn in (the tile
-/// with its tint, without a tint on the grass only, as the sand makes most of such a ground); the identity without a
+/// with its tint, without it for grass on sand, as the sand makes most of such a ground); the identity without a
 /// tile or an original mean color. Luma and chroma only, as a factor per channel would blow up the channels the
 /// original hardly has (the blue of the meadows)
 std::array<float, 9> getTone(const Paint& paint, const std::optional<std::array<float, 3>>& originalMean);

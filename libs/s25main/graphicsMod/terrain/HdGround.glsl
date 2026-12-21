@@ -113,8 +113,8 @@ vec3 hdMaterials(vec2 ground)
     return w.x * m0.rgb + w.y * m1.rgb + w.z * m2.rgb + w.w * m3.rgb;
 }
 
-// Share of the grass in a color of a ground of sand and grass: 0 where green is not above red and blue (sand, gray), 1
-// from HD_GRASS_GREEN above them
+// Share of the grass in a color of a ground of grass with sand or flowers: 0 where green is not above red and blue
+// (sand, flowers, gray), 1 from HD_GRASS_GREEN above them
 float hdGrassShare(vec3 color)
 {
     return clamp((color.g - max(color.r, color.b)) / HD_GRASS_GREEN, 0.0, 1.0);
