@@ -2501,3 +2501,15 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Transport order"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Blueprint outline of the highlighted"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Blueprint view: the highlighted buildings have a golden outline and the outline of the toned objects (0 off, 1 on)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Outline of the highlighted (0 off, 1 on)"
+msgstr ""

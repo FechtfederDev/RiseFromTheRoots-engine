@@ -2502,3 +2502,15 @@ msgstr "Kategorie (Warenfenster)"
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Transport order"
 msgstr "Transportreihenfolge"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Blueprint outline of the highlighted"
+msgstr "Bauplan-Kontur der Hervorgehobenen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Blueprint view: the highlighted buildings have a golden outline and the outline of the toned objects (0 off, 1 on)"
+msgstr "Bauplan-Ansicht: die hervorgehobenen Gebäude haben eine goldene Kontur und die Kontur der getönten Objekte (0 aus, 1 an)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Outline of the highlighted (0 off, 1 on)"
+msgstr "Kontur der Hervorgehobenen (0 aus, 1 an)"
