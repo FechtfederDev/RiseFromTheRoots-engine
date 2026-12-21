@@ -511,8 +511,7 @@ void dskGameInterface::msgPaintAfter()
     // Draw zoom level indicator icon
     float lensWidth = 0.f;
     if(gwv.getCurrentTargetZoomFactor() != 1.f //-V550
-       && graphicsMod::zoomLens::draw(static_cast<float>(iconPos.x) + 4.f, gwv.getCurrentTargetZoomFactor(),
-                                      lensWidth))
+       && graphicsMod::zoomLens::draw(static_cast<float>(iconPos.x) + 4.f, gwv.getCurrentTargetZoomFactor(), lensWidth))
         iconPos -= DrawPoint(static_cast<int>(std::lround(lensWidth)), 0);
     else if(gwv.getCurrentTargetZoomFactor() != 1.f) //-V550
     {
