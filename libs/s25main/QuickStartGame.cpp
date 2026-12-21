@@ -51,8 +51,7 @@ std::vector<AI::Info> parseAIOptions(const std::vector<std::string>& aiOptions)
     return aiInfos;
 }
 
-bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::vector<std::string>& ais,
-                    bool autoStart)
+bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::vector<std::string>& ais, bool autoStart)
 {
     if(!exists(mapOrReplayPath))
     {
