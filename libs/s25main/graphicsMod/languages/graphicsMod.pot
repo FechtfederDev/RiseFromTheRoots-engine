@@ -696,6 +696,22 @@ msgstr ""
 msgid "Overlay font"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Bank width"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Shading"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Former levels"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Level spacing"
+msgstr ""
+
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Mud bank"
 msgstr ""

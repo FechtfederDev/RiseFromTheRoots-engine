@@ -696,6 +696,22 @@ msgstr "Verwilderung"
 msgid "Overlay font"
 msgstr "Overlay-Schrift"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Bank width"
+msgstr "Breite der Böschung"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Shading"
+msgstr "Verschattung"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Former levels"
+msgstr "Frühere Pegel"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Level spacing"
+msgstr "Abstand der Pegel"
+
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Mud bank"
 msgstr "Schlammufer"

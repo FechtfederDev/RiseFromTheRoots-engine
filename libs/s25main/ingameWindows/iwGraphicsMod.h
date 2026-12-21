@@ -8,6 +8,10 @@
 #include "graphicsMod/LandscapeChoice.h"
 #include <vector>
 
+namespace graphicsMod::reg {
+enum class Key : unsigned;
+} // namespace graphicsMod::reg
+
 /// Developer menu of the graphics mod (setting dev_menu, opened by the HD key): the items of graphicsMod::menu (one
 /// per building block or group of them) with their stages. One page per group is shown, the window is as high as that
 /// page needs; the first page holds the top group (new look, colour world), and the HD packages for the graphics and
@@ -36,6 +40,11 @@ private:
     /// button for the measured start
     void addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos);
     void updateColourBalance();
+    /// The pages of the prototypes with values in units: their switch and a slider per value
+    void addSliderPages(ctrlOptionGroup* groups, DrawPoint buttonPos);
+    void updateSliderPages();
+    /// Sets a value of a page of sliders in the settings and in the running game
+    void setSliderValue(graphicsMod::reg::Key key, int value);
     /// Places the rows of the colour balance: per class a header, the sliders only for the class opened
     void layoutBalance();
     /// Sizes the window for the group shown and moves the buttons at its bottom

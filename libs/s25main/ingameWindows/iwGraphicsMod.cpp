@@ -18,16 +18,20 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/MenuRows.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
+#include "helpers/toString.h"
 #include "ingameWindows/iwGraphicsModConsole.h"
 #include "ogl/glFont.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <mygettext/mygettext.h>
+#include <string>
 #include <vector>
 
 namespace landscapeChoice = graphicsMod::landscapeChoice;
@@ -57,7 +61,11 @@ enum
     ID_txtBalanceValue = 2200,
     ID_btBalanceSuggest = 2300, // + class
     ID_btBalanceReset = 2310,   // + class
-    ID_btBalanceClass = 2320    // + class: opens and closes the sliders of the class
+    ID_btBalanceClass = 2320,   // + class: opens and closes the sliders of the class
+    ID_btSliderToggle = 2400,   // + page: switch of a page of sliders
+    ID_pgSlider = 2500,         // + 10 * page + value: slider of a value
+    ID_txtSliderName = 2600,    // + 10 * page + value
+    ID_txtSliderValue = 2700    // + 10 * page + value
 };
 
 constexpr unsigned rowHeight = 25;
@@ -87,6 +95,24 @@ constexpr unsigned short packageListHeight = 150;
 /// In front of the name of an HD package in the list of graphics sets, the same in every language
 constexpr const char* hdSetPrefix = "(HD) ";
 
+/// Prototypes with values in units (not judged yet, so no items of the menu): a page per prototype after the colour
+/// balance with its switch and a slider per value
+struct SliderPage
+{
+    const char* title;
+    graphicsMod::reg::Key toggle;
+    std::array<graphicsMod::reg::Key, 4> values;
+    std::array<const char*, 4> names;
+};
+const std::array<SliderPage, 1> sliderPages = {{
+  {gettext_noop("Mud bank"),
+   graphicsMod::reg::Key::water_mud_bank,
+   {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
+     graphicsMod::reg::Key::water_mud_bank_rings, graphicsMod::reg::Key::water_mud_bank_ring_spacing_px}},
+   {{gettext_noop("Bank width"), gettext_noop("Shading"), gettext_noop("Former levels"),
+     gettext_noop("Level spacing")}}},
+}};
+
 /// The page and the class of the colour balance shown last, kept for the next time the window opens
 unsigned lastGroup = topGroup;
 unsigned lastClass = 0;
@@ -111,11 +137,22 @@ unsigned getBalanceGroup()
     return static_cast<unsigned>(menu::getGroups().size());
 }
 
-/// Groups with a page: the top group, the other groups with items and the colour balance
+/// Group of a page of sliders: the ones after the colour balance
+unsigned getSliderGroup(const unsigned page)
+{
+    return getBalanceGroup() + 1 + page;
+}
+
+bool isSliderGroup(const unsigned group)
+{
+    return group > getBalanceGroup() && group <= getBalanceGroup() + sliderPages.size();
+}
+
+/// Groups with a page: the top group, the other groups with items, the colour balance and the pages of sliders
 unsigned countPages()
 {
     const auto rows = countRows();
-    unsigned pages = 2;
+    auto pages = static_cast<unsigned>(2 + sliderPages.size());
     for(unsigned g = topGroup + 1; g < rows.size(); g++)
         pages += rows[g] > 0 ? 1 : 0;
     return pages;
@@ -126,6 +163,8 @@ unsigned getPageRows(const unsigned group, const unsigned openClass)
 {
     if(group == getBalanceGroup())
         return colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0);
+    if(isSliderGroup(group))
+        return static_cast<unsigned>(1 + sliderPages[group - getSliderGroup(0)].values.size());
     return countRows()[group] + (group == topGroup ? numExtraTopRows : 0);
 }
 
@@ -137,6 +176,11 @@ int getLabelWidth(const unsigned group)
     {
         if(getGroupOf(item) == group)
             width = std::max(width, NormalFont->getWidth(menu::getLabel(item)) + 12);
+    }
+    if(isSliderGroup(group))
+    {
+        for(const char* name : sliderPages[group - getSliderGroup(0)].names)
+            width = std::max(width, NormalFont->getWidth(_(name)) + 24);
     }
     return static_cast<int>(width);
 }
@@ -153,7 +197,7 @@ Extent getWindowSize(const unsigned group, const unsigned openClass)
     const unsigned bottom = top + rows * rowHeight + 8;
     // Room for the widest row of stage buttons (at least 5 numbered stages) or for the slider of the colour balance
     unsigned stagesWidth = minStageButtons * (menuRows::LEVEL_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
-    if(group == getBalanceGroup())
+    if(group == getBalanceGroup() || isSliderGroup(group))
         stagesWidth = std::max(stagesWidth, balanceSliderSize.x + 10 + balanceValueWidth);
     for(const menu::Item& item : menu::getItems())
     {
@@ -192,6 +236,26 @@ unsigned getBalanceMax(colourBalance::Param param)
     return static_cast<unsigned>(
       graphicsMod::reg::entry(colourBalance::getKey(colourBalance::Class::Building, param)).maxValue
       - getBalanceMin(param));
+}
+
+int getSliderMin(const graphicsMod::reg::Key key)
+{
+    return graphicsMod::reg::entry(key).minValue;
+}
+
+/// The value of a slider in the unit of its row of the register (its key ends in it, the units read the same in every
+/// language)
+std::string getSliderText(const graphicsMod::reg::Key key, const int value)
+{
+    const std::string name = graphicsMod::reg::entry(key).key;
+    const auto endsWith = [&name](const std::string& unit) {
+        return name.size() > unit.size() && name.compare(name.size() - unit.size(), unit.size(), unit) == 0;
+    };
+    if(endsWith("_px"))
+        return helpers::toString(value) + " px";
+    if(endsWith("_percent"))
+        return helpers::toString(value) + " %";
+    return helpers::toString(value);
 }
 
 ctrlGroup& getPage(Window& wnd, unsigned group)
@@ -277,6 +341,8 @@ iwGraphicsMod::iwGraphicsMod()
     }
 
     addColourBalance(groups, groupPos, DrawPoint(contentX, top));
+    groupPos.y += rowHeight;
+    addSliderPages(groups, groupPos);
 
     const int bottom = getSize().y - ctrlHeight - 12;
     addTextButton(ID_btDefaults, DrawPoint(left, bottom), groupButtonSize, TextureColor::Red1, _("Defaults"),
@@ -325,6 +391,70 @@ void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& b
         }
     }
     layoutBalance();
+}
+
+void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, DrawPoint buttonPos)
+{
+    for(unsigned p = 0; p < sliderPages.size(); p++)
+    {
+        const SliderPage& sp = sliderPages[p];
+        const unsigned group = getSliderGroup(p);
+        const int stagesX = getStagesX(group);
+        groups->addTextButton(ID_btGroup0 + group, buttonPos, groupButtonSize, TextureColor::Green2, _(sp.title),
+                              NormalFont);
+        buttonPos.y += rowHeight;
+        ctrlGroup* page = addGroup(ID_grpCategory + group);
+        page->setVisible(false);
+        DrawPoint pos(contentX, top);
+        page->addText(ID_txtSliderName + 10 * p + 9, pos + DrawPoint(0, 4), _(sp.title), COLOR_YELLOW, FontStyle{},
+                      NormalFont);
+        page->addTextButton(ID_btSliderToggle + p, DrawPoint(stagesX, pos.y),
+                            Extent(menuRows::ON_OFF_BUTTON_WIDTH, ctrlHeight), TextureColor::Grey, "", NormalFont,
+                            graphicsMod::reg::entry(sp.toggle).key);
+        for(unsigned v = 0; v < sp.values.size(); v++)
+        {
+            pos.y += rowHeight;
+            const graphicsMod::reg::Entry& e = graphicsMod::reg::entry(sp.values[v]);
+            page->addText(ID_txtSliderName + 10 * p + v, pos + DrawPoint(12, 4), _(sp.names[v]), COLOR_YELLOW,
+                          FontStyle{}, NormalFont);
+            page->addProgress(ID_pgSlider + 10 * p + v, DrawPoint(stagesX, pos.y), balanceSliderSize,
+                              TextureColor::Grey, 139, 138, static_cast<unsigned short>(e.maxValue - e.minValue),
+                              e.key);
+            page->addText(ID_txtSliderValue + 10 * p + v, DrawPoint(stagesX + balanceSliderSize.x + 10, pos.y + 4), "",
+                          COLOR_WHITE, FontStyle{}, NormalFont);
+        }
+    }
+}
+
+void iwGraphicsMod::updateSliderPages()
+{
+    for(unsigned p = 0; p < sliderPages.size(); p++)
+    {
+        const SliderPage& sp = sliderPages[p];
+        auto& page = getPage(*this, getSliderGroup(p));
+        const bool isOn = graphicsMod::reg::value(sp.toggle) != 0;
+        auto* toggle = page.getCtrl<ctrlTextButton>(ID_btSliderToggle + p);
+        toggle->setText(isOn ? _("On") : _("Off"));
+        toggle->setTexture(isOn ? TextureColor::Green1 : TextureColor::Grey);
+        for(unsigned v = 0; v < sp.values.size(); v++)
+        {
+            const int value = graphicsMod::reg::value(sp.values[v]);
+            page.getCtrl<ctrlProgress>(ID_pgSlider + 10 * p + v)
+              ->setPosition(static_cast<unsigned short>(value - getSliderMin(sp.values[v])));
+            auto* text = page.getCtrl<ctrlText>(ID_txtSliderValue + 10 * p + v);
+            text->setText(getSliderText(sp.values[v], value));
+            text->setTextColor(isOn ? COLOR_YELLOW : COLOR_GREY);
+        }
+    }
+}
+
+void iwGraphicsMod::setSliderValue(const graphicsMod::reg::Key key, const int value)
+{
+    const switches::Switch* sw = switches::find(graphicsMod::reg::entry(key).key);
+    RTTR_Assert(sw);
+    switches::set(*sw, SETTINGS.getGraphicsMod(), static_cast<unsigned>(value));
+    SETTINGS.save();
+    updateSliderPages();
 }
 
 void iwGraphicsMod::layoutBalance()
@@ -379,6 +509,19 @@ void iwGraphicsMod::updateColourBalance()
 
 void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned short position)
 {
+    if(ctrl_id >= ID_pgSlider && ctrl_id < ID_pgSlider + 10 * sliderPages.size())
+    {
+        const unsigned p = (ctrl_id - ID_pgSlider) / 10;
+        const unsigned v = (ctrl_id - ID_pgSlider) % 10;
+        if(v < sliderPages[p].values.size())
+        {
+            const graphicsMod::reg::Key key = sliderPages[p].values[v];
+            setSliderValue(key, getSliderMin(key) + position);
+        }
+        if(VIDEODRIVER.isLeftDown())
+            setSeeThrough(true);
+        return;
+    }
     if(ctrl_id < ID_pgBalance || ctrl_id >= ID_pgBalance + colourBalance::NUM_CLASSES * colourBalance::NUM_PARAMS)
         return;
     const unsigned index = ctrl_id - ID_pgBalance;
@@ -395,6 +538,12 @@ void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned
 
 void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ctrl_id)
 {
+    if(ctrl_id >= ID_btSliderToggle && ctrl_id < ID_btSliderToggle + sliderPages.size())
+    {
+        const graphicsMod::reg::Key toggle = sliderPages[ctrl_id - ID_btSliderToggle].toggle;
+        setSliderValue(toggle, graphicsMod::reg::value(toggle) != 0 ? 0 : graphicsMod::reg::entry(toggle).onValue);
+        return;
+    }
     if(ctrl_id >= ID_btBalanceClass && ctrl_id < ID_btBalanceClass + colourBalance::NUM_CLASSES)
     {
         const unsigned cls = ctrl_id - ID_btBalanceClass;
@@ -507,7 +656,7 @@ void iwGraphicsMod::selectGround(const unsigned index)
 void iwGraphicsMod::showGroup(const unsigned group)
 {
     shownGroup_ = lastGroup = group;
-    for(unsigned g = topGroup; g <= getBalanceGroup(); g++)
+    for(unsigned g = topGroup; g <= getSliderGroup(static_cast<unsigned>(sliderPages.size()) - 1); g++)
     {
         if(auto* grp = getCtrl<ctrlGroup>(ID_grpCategory + g))
             grp->setVisible(g == group);
@@ -543,6 +692,7 @@ void iwGraphicsMod::updateRows()
     }
     updatePackageRows();
     updateColourBalance();
+    updateSliderPages();
 }
 
 void iwGraphicsMod::updatePackageRows()
