@@ -379,7 +379,8 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
     const glslTest::Interface heightVertex = glslTest::parse(glsl::Source("light/CastShadow.height.vert.glsl").text());
     const glslTest::Interface height = glslTest::parse(glsl::Source("light/CastShadow.height.frag.glsl").text());
     BOOST_TEST(glslTest::getLinkErrors(heightVertex, height).empty(), boost::test_tools::per_element());
-    BOOST_TEST(height.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uTex"}),
+    // The ground mask of an HD graphic: its ground parts cast nothing
+    BOOST_TEST(height.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uGround", "uGroundOn", "uTex"}),
                boost::test_tools::per_element());
     // The visible sprites: the uniforms drawReceived sets, the casters read from the height buffer only
     const glslTest::Interface vertex = glslTest::parse(glsl::Source("light/CastShadow.receive.vert.glsl").text());
