@@ -115,6 +115,8 @@ public:
 
 /// The renderer of a view, nullptr for the views without spots (off, the blueprint and transport without its plan: the
 /// light of the roads is the transport view)
-const Renderer* getRenderer(View view);
+/// The radius of a circle in whole pixels with the phase of its pulse as the fraction (SpotKind::RuneCircle and the
+/// plates of the workshops)
+float packRadiusAndPhase(float radiusPx, float phase);
 
 } // namespace graphicsMod::farView

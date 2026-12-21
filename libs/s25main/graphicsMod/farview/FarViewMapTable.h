@@ -87,8 +87,6 @@ constexpr unsigned MAX_MOTES = 16;
 float getPulsePhase(unsigned objId, float power);
 /// Forgets the pulses of buildings not seen for a while (a new frame starts)
 void forgetPulses();
-/// The radius of a circle in whole pixels with the phase of its pulse as the fraction (SpotKind::RuneCircle)
-float packRadiusAndPhase(float radiusPx, float phase);
 
 /// A military building or catapult of a player the viewer is not allied with (isEnemy) is highlighted (by
 /// Params::enemies): while the map table and the highlight of enemies are shown and only where the viewer sees the

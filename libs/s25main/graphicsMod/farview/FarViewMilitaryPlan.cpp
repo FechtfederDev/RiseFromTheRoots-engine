@@ -163,8 +163,8 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
             const float radius = (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH;
             const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size, building.nation);
             if(params_.hasRuneCircle)
-                return {Spot{middle.x, middle.y, mapTable::packRadiusAndPhase(radius, building.pulsePhase), power,
-                             RUNE_COLOR, mapTable::getCircleKind(params_.hasNationOrnament, building.nation)}};
+                return {Spot{middle.x, middle.y, packRadiusAndPhase(radius, building.pulsePhase), power, RUNE_COLOR,
+                             mapTable::getCircleKind(params_.hasNationOrnament, building.nation)}};
             return {Spot{middle.x, middle.y, radius,
                          params_.glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)),
                          GLOW_COLOR}};

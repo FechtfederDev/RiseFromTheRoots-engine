@@ -25,8 +25,6 @@ namespace {
     /// The light of the borders on the map table: the own one strong (the dashes of others take less of it, see
     /// mapLook::BorderLine)
     constexpr float BORDER_GAIN = 2.2f;
-    /// The phase as the fraction of the radius stays below a whole pixel
-    constexpr float PHASE_SHARE = 0.999f;
 
     /// The mark of an enemy is as wide as the circle under the weakest own building, a node and a fifth (in world
     /// pixels)
@@ -153,11 +151,6 @@ float getPulsePhase(const unsigned objId, const float power)
 void forgetPulses()
 {
     clock().forget(overlay::getSeconds());
-}
-
-float packRadiusAndPhase(const float radiusPx, const float phase)
-{
-    return std::floor(radiusPx) + (std::clamp(phase, 0.f, 1.f) * PHASE_SHARE);
 }
 
 namespace {

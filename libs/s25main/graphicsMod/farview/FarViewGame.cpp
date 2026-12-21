@@ -52,6 +52,43 @@
 namespace graphicsMod::farView {
 
 namespace {
+    /// Opacity of the spots from 0 to 1 (register far_view_opacity in tens of per cent)
+    float getOpacity() { return static_cast<float>(reg::value(reg::Key::far_view_opacity)) / 10.f; }
+
+    /// The renderer of the spots of a view, nullptr for none
+    const Renderer* getRenderer(const View view)
+    {
+        // The renderers take their values from the register whenever a frame asks for them
+        static MilitaryRenderer military(0.f, 0.f);
+        static EconomyRenderer economy(0.f, 0.f);
+        static goods::GoodsRenderer goodsPlan(0.f);
+        static militaryPlan::PlanRenderer militaryPlan(militaryPlan::Params{});
+        switch(view)
+        {
+            case View::Military:
+                if(showsMilitaryPlan())
+                {
+                    militaryPlan = militaryPlan::PlanRenderer(militaryPlan::getParams());
+                    return &militaryPlan;
+                }
+                military =
+                  MilitaryRenderer(static_cast<float>(reg::value(reg::Key::far_view_heat_radius)), getOpacity(),
+                                   static_cast<MilitaryLook>(reg::value(reg::Key::far_view_military_look)));
+                return &military;
+            case View::Economy:
+                economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity(),
+                                          getEconomyLook(), getPlinthParams());
+                return &economy;
+            case View::Transport:
+                if(!showsGoodsPlan())
+                    break;
+                goodsPlan = goods::GoodsRenderer(goods::getParams().tint);
+                return &goodsPlan;
+            case View::Off: break;
+        }
+        return nullptr;
+    }
+
     BuildingFacts getMilitaryFacts(const nobMilitary& building)
     {
         BuildingFacts facts;

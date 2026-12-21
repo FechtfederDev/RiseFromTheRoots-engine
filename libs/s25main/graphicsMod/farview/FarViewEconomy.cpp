@@ -5,7 +5,6 @@
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
-#include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "helpers/containerUtils.h"
 #include "ingameWindows/iwBuildingProductivities.h"
@@ -164,7 +163,7 @@ std::vector<Spot> EconomyRenderer::getSpots(const BuildingFacts& building) const
         {
             // (the productivity as the fraction of the radius, as the circle of the map table carries its phase)
             const auto share = static_cast<float>(getProductivityShare(building.productivity));
-            return {Spot{building.x, building.y, mapTable::packRadiusAndPhase(plinth_.radiusPx, share), opacity_, color,
+            return {Spot{building.x, building.y, packRadiusAndPhase(plinth_.radiusPx, share), opacity_, color,
                          plinth_.ornament == PlinthOrnament::Ears ? SpotKind::PlinthEars : SpotKind::PlinthGears}};
         }
     }
