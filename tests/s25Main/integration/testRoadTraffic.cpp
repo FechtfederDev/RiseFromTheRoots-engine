@@ -2,16 +2,22 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "GamePlayer.h"
 #include "RoadSegment.h"
+#include "Ware.h"
+#include "buildings/nobHQ.h"
+#include "figures/nofCarrier.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewRoadLooks.h"
+#include "graphicsMod/farview/FarViewWareTraffic.h"
 #include "graphicsMod/roadtraffic/RoadTraffic.h"
 #include "worldFixtures/WorldWithGCExecution.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noFlag.h"
 #include <boost/test/unit_test.hpp>
+#include <optional>
 #include <vector>
 
 namespace reg = graphicsMod::reg;
@@ -43,6 +49,33 @@ struct RoadWorld : WorldWithGCExecution2P
         BOOST_TEST_REQUIRE(road);
     }
     ~RoadWorld() { reg::resetToDefaults(); }
+};
+
+/// A building site with a road from its flag to that of the headquarters, which brings its boards and stones
+struct SiteWorld : WorldWithGCExecution2P
+{
+    MapPoint sitePt = world.makeMapPoint(hqPos + Position(5, 0));
+    MapPoint siteFlag = world.getNeighbour(sitePt, Direction::SouthEast);
+    std::vector<Direction> route = std::vector<Direction>(5, Direction::West);
+    std::vector<MapPoint> nodes;
+    RoadSegment* road = nullptr;
+
+    SiteWorld()
+    {
+        reg::resetToDefaults();
+        nobHQ& hq = *world.getPlayer(curPlayer).getHQ();
+        hq.addToInventory(hq.getStartInventory(StartWares::VLow), true);
+        SetBuildingSite(sitePt, BuildingType::Woodcutter);
+        BuildRoad(siteFlag, false, route);
+        nodes.push_back(siteFlag);
+        for(const Direction dir : route)
+            nodes.push_back(world.getNeighbour(nodes.back(), dir));
+        auto* flag = world.getSpecObj<noFlag>(siteFlag);
+        BOOST_TEST_REQUIRE(flag);
+        road = flag->getRoute(route.front());
+        BOOST_TEST_REQUIRE(road);
+    }
+    ~SiteWorld() { reg::resetToDefaults(); }
 };
 
 /// Game frames after which the smoothed weight of a road is that of its traffic (many times the time constant of the
@@ -146,7 +179,7 @@ BOOST_FIXTURE_TEST_CASE(TheWholeNetworkShowsTheUseOfItsRoads, RoadWorld)
     BOOST_TEST(busier.light == expectedNow().light, WEIGHT_TOLERANCE);
     BOOST_TEST(busier.light > plain.light);
     BOOST_TEST(busier.width > plain.width);
-    // A chosen good shows the gold of its chain only, every gold road alike: the new road is in none
+    // A chosen good shows the gold of its chain only: the new road is in none
     reg::set(reg::Key::far_view_goods, 5);
     const farView::roads::Look chain = lookNow();
     BOOST_TEST(chain.light == 0.f);
@@ -160,6 +193,50 @@ BOOST_FIXTURE_TEST_CASE(TheWholeNetworkShowsTheUseOfItsRoads, RoadWorld)
     }
     farView::setSitesShown(false);
     farView::set(farView::View::Off);
+}
+
+BOOST_FIXTURE_TEST_CASE(TheChainShowsTheTrafficOfTheChosenGoodsOnItsRoads, SiteWorld)
+{
+    namespace wareTraffic = farView::wareTraffic;
+    const std::vector<GoodType> boards = {GoodType::Boards};
+    const std::vector<GoodType> bread = {GoodType::Bread};
+    // The road to the site and one that is gone
+    const std::vector<wareTraffic::RoadStart> roads = {{siteFlag, route.front()},
+                                                       {siteFlag + MapPoint(0, 6), Direction::East}};
+    wareTraffic::History history;
+    std::optional<wareTraffic::FrameShares> shares;
+    const auto weigh = [&](const std::vector<GoodType>& goods) { shares.emplace(world, goods, roads, history); };
+    weigh(boards);
+    // Just after the choice nothing is known of the traffic
+    BOOST_TEST(shares->getCertainty() == 0.f);
+    BOOST_TEST(shares->getShare(0) == 0.f);
+    // The carrier brings the boards over the road: it is the busiest of the chain, the gone one carries nothing
+    const auto isBusiest = [&] {
+        weigh(boards);
+        return shares->getShare(0) == 1.f;
+    };
+    RTTR_EXEC_TILL(3000, isBusiest());
+    BOOST_TEST(shares->getShare(1) == 0.f);
+    BOOST_TEST(shares->getCertainty() > 0.f);
+    BOOST_TEST(shares->getCertainty() < 1.f);
+    // It carries no bread: another choice starts anew, and no road of its chain carries anything
+    BOOST_TEST(wareTraffic::getNumCarrying(*road, bread) == 0u);
+    weigh(bread);
+    BOOST_TEST(shares->getCertainty() == 0.f);
+    RTTR_SKIP_GFS(100);
+    weigh(bread);
+    BOOST_TEST(shares->getShare(0) == 0.f);
+    BOOST_TEST(shares->getCertainty() > 0.f);
+}
+
+BOOST_FIXTURE_TEST_CASE(ACarrierCountsWithTheGoodHeCarries, SiteWorld)
+{
+    RTTR_EXEC_TILL(3000, road->getCarrier(0) && road->getCarrier(0)->getCarriedWare());
+    const GoodType carried = road->getCarrier(0)->getCarriedWare()->type;
+    BOOST_TEST(farView::wareTraffic::getNumCarrying(*road, {carried}) == 1u);
+    BOOST_TEST(farView::wareTraffic::getNumCarrying(*road, {GoodType::Bread, carried}) == 1u);
+    BOOST_TEST(farView::wareTraffic::getNumCarrying(*road, {GoodType::Bread}) == 0u);
+    BOOST_TEST(farView::wareTraffic::getNumCarrying(*road, {}) == 0u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

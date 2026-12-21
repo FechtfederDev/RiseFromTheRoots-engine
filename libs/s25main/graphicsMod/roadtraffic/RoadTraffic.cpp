@@ -43,9 +43,6 @@ namespace {
     constexpr std::array<StageShares, MAX_STAGE + 1> STAGE_SHARES = {
       StageShares{.quiet = 1.f, .busy = 1.f}, StageShares{.quiet = 0.6f, .busy = 1.3f},
       StageShares{.quiet = 0.3f, .busy = 1.8f}, StageShares{.quiet = 0.15f, .busy = MAX_LIGHT_SHARE}};
-    /// Time constant of the smoothing in game frames: 200 frames are 10 s at the normal speed of the game, the light
-    /// of a road follows a change of its traffic within about half a minute
-    constexpr float TIME_CONSTANT_GF = 200.f;
     /// Roads not updated for this many game frames are forgotten, checked every FORGET_INTERVAL_GF game frames
     constexpr unsigned FORGET_AFTER_GF = 6000;
     constexpr unsigned FORGET_INTERVAL_GF = 1000;

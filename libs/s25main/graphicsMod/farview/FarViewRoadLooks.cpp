@@ -5,8 +5,10 @@
 #include "graphicsMod/farview/FarViewRoadLooks.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "world/GameWorldViewer.h"
 #include <algorithm>
+#include <vector>
 
 namespace graphicsMod::farView::roads {
 
@@ -16,6 +18,17 @@ namespace {
     /// Weight of the traffic from which a road counts as busy and gets the full light: in a grown economy about the
     /// busiest tenth of the roads weighs more, half of them less than a third of it
     constexpr float BUSY_WEIGHT = 0.6f;
+    /// The plain look of a road of the chain of the chosen goods, all alike
+    constexpr Look PLAIN{1.f, 1.f};
+
+    /// The look of a road from that of the quiet roads (busy 0) to that of the busy ones (busy 1)
+    Look getUseLook(const Params& params, const float busy)
+    {
+        RTTR_Assert(params.quietLight >= 0.f && params.quietLight <= 1.f);
+        RTTR_Assert(params.quietWidth > 0.f && params.busyWidth > 0.f);
+        return Look{params.quietLight + ((1.f - params.quietLight) * busy),
+                    params.quietWidth + ((params.busyWidth - params.quietWidth) * busy)};
+    }
 } // namespace
 
 Params getParams()
@@ -28,16 +41,29 @@ Params getParams()
 
 Look getNetworkLook(const Params& params, const float weight)
 {
-    RTTR_Assert(params.quietLight >= 0.f && params.quietLight <= 1.f);
-    RTTR_Assert(params.quietWidth > 0.f && params.busyWidth > 0.f);
-    const float busy = std::clamp(weight / BUSY_WEIGHT, 0.f, 1.f);
-    return Look{params.quietLight + ((1.f - params.quietLight) * busy),
-                params.quietWidth + ((params.busyWidth - params.quietWidth) * busy)};
+    return getUseLook(params, std::clamp(weight / BUSY_WEIGHT, 0.f, 1.f));
+}
+
+Look getChainLook(const Params& params, const float share, const float certainty)
+{
+    const Look use = getUseLook(params, std::clamp(share, 0.f, 1.f));
+    const float known = std::clamp(certainty, 0.f, 1.f);
+    return Look{PLAIN.light + ((use.light - PLAIN.light) * known), PLAIN.width + ((use.width - PLAIN.width) * known)};
 }
 
 FrameLooks::FrameLooks(const GameWorldViewer& viewer)
     : viewer_(viewer), traffic_(viewer), gold_(viewer), params_(getParams())
-{}
+{
+    if(!gold_.isGoodsChain())
+        return;
+    std::vector<wareTraffic::RoadStart> roads;
+    for(const blueprint::GoldSegment& segment : blueprint::getGoldSegments())
+    {
+        RTTR_Assert(!segment.nodes.empty());
+        roads.push_back(wareTraffic::RoadStart{segment.nodes.front(), segment.start});
+    }
+    wares_.emplace(viewer.getWorld(), goods::getGoods(), roads, blueprint::getWareHistory());
+}
 
 Look FrameLooks::getLook(const MapPoint pt, const RoadDir dir)
 {
@@ -47,9 +73,17 @@ Look FrameLooks::getLook(const MapPoint pt, const RoadDir dir)
     if(!gold_.isActive())
         return Look{traffic_.getShare(pt, dir), 1.f};
     const float gold = gold_.getShare(pt, dir);
-    if(!gold_.isNetwork() || gold <= 0.f)
+    if(gold <= 0.f)
         return Look{gold, 1.f};
-    const Look use = getNetworkLook(params_, traffic_.getWeight(pt, dir));
+    if(gold_.isNetwork())
+    {
+        const Look use = getNetworkLook(params_, traffic_.getWeight(pt, dir));
+        return Look{gold * use.light, use.width};
+    }
+    const std::optional<size_t> segment = wares_ ? gold_.getSegment(pt, dir) : std::nullopt;
+    if(!segment)
+        return Look{gold, 1.f};
+    const Look use = getChainLook(params_, wares_->getShare(*segment), wares_->getCertainty());
     return Look{gold * use.light, use.width};
 }
 

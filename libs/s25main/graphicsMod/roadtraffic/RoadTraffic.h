@@ -28,6 +28,9 @@ namespace graphicsMod::roadTraffic {
 constexpr unsigned MAX_STAGE = 3;
 /// Largest share of the light of the roads a piece gets (the busiest roads at the highest stage)
 constexpr float MAX_LIGHT_SHARE = 2.1f;
+/// Time constant of the smoothing of the weights in game frames: 200 frames are 10 s at the normal speed of the game,
+/// the light of a road follows a change of its traffic within about half a minute
+constexpr float TIME_CONSTANT_GF = 200.f;
 
 /// What a road carries at a moment
 struct RoadLoad
@@ -57,6 +60,8 @@ public:
     float update(unsigned roadId, float target, unsigned gf);
     /// Forgets the roads not updated for a long time before game frame gf (removed, or long out of sight)
     void forgetOld(unsigned gf);
+    /// The road has a weight
+    bool hasRoad(unsigned roadId) const { return entries_.count(roadId) > 0; }
     size_t size() const { return entries_.size(); }
     void clear() { entries_.clear(); }
 

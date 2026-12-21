@@ -13,6 +13,7 @@
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewWareTraffic.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "helpers/EnumRange.h"
 #include "world/GameWorldBase.h"
@@ -33,6 +34,8 @@
 namespace graphicsMod::farView::blueprint {
 
 namespace {
+    using Edge = GoldRoads::Edge;
+
     /// Game frames between two searches of the ways (a second at the normal speed)
     constexpr unsigned SEARCH_PERIOD_GF = 20;
     /// At most this many buildings of a chain of the goods and roads view are joined, the nearest links first (its ways
@@ -53,14 +56,16 @@ namespace {
         std::vector<GoodType> goods;
         goods::Depth depth;
         bool isValid = false;
-        /// The edges of the gold roads with their share of the gold
-        std::unordered_map<unsigned, float> edges;
+        /// The edges of the gold roads
+        std::unordered_map<unsigned, Edge> edges;
         std::vector<GoldSegment> segments;
         /// The places of the types of buildings in the chain of the goods and roads view
         goods::PlaceTable chainPlaces;
         /// The roads of the chain of the workshops view, laid by setChainRoads
-        std::unordered_map<unsigned, float> chainEdges;
+        std::unordered_map<unsigned, Edge> chainEdges;
         std::vector<GoldSegment> chainSegments;
+        /// The traffic of the chosen goods on the roads of the chain of the goods and roads view
+        wareTraffic::History wareHistory;
     };
 
     Cache& cache()
@@ -75,10 +80,11 @@ namespace {
     }
 
     /// Adds the edges of a segment of a road: each as the road from a node in one of the three RoadDirs
-    void addEdges(const GameWorldBase& world, const RoadSegment& segment, const float share,
-                  std::unordered_map<unsigned, float>& edges)
+    void addEdges(const GameWorldBase& world, const RoadSegment& segment, const Edge& edge,
+                  std::unordered_map<unsigned, Edge>& edges)
     {
-        const auto add = [&edges, share](const unsigned key) { edges[key] = std::max(edges[key], share); };
+        // (each edge belongs to one segment of a road only)
+        const auto add = [&edges, &edge](const unsigned key) { edges.emplace(key, edge); };
         MapPoint pt = segment.getF1()->getPos();
         for(unsigned i = 0; i < segment.getLength(); i++)
         {
@@ -95,12 +101,12 @@ namespace {
 
     /// The gold of the segments: their edges and their ways for the threads
     void addSegments(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments,
-                     std::unordered_map<unsigned, float>& edges, std::vector<GoldSegment>& golds)
+                     std::unordered_map<unsigned, Edge>& edges, std::vector<GoldSegment>& golds)
     {
         for(const auto& [segment, share] : segments)
         {
-            addEdges(world, *segment, share, edges);
-            GoldSegment gold{{segment->getF1()->getPos()}, share};
+            addEdges(world, *segment, Edge{share, golds.size()}, edges);
+            GoldSegment gold{{segment->getF1()->getPos()}, segment->getRoute(0), share};
             for(unsigned i = 0; i < segment->getLength(); i++)
                 gold.nodes.push_back(world.getNeighbour(gold.nodes.back(), segment->getRoute(i)));
             golds.push_back(std::move(gold));
@@ -269,16 +275,33 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 
 float GoldRoads::getShare(const MapPoint pt, const RoadDir dir) const
 {
+    const Edge* edge = findEdge(pt, dir);
+    return edge ? edge->share : 0.f;
+}
+
+std::optional<size_t> GoldRoads::getSegment(const MapPoint pt, const RoadDir dir) const
+{
+    const Edge* edge = findEdge(pt, dir);
+    return edge ? std::optional<size_t>(edge->segment) : std::nullopt;
+}
+
+const GoldRoads::Edge* GoldRoads::findEdge(const MapPoint pt, const RoadDir dir) const
+{
     if(!hasGold_)
-        return 0.f;
+        return nullptr;
     const auto& edges = isChain_ ? cache().chainEdges : cache().edges;
     const auto it = edges.find(getEdgeKey(width_, pt, dir));
-    return it != edges.end() ? it->second : 0.f;
+    return it != edges.end() ? &it->second : nullptr;
 }
 
 const goods::ChainPlace& getChainPlace(const BuildingType type)
 {
     return cache().chainPlaces[type];
+}
+
+wareTraffic::History& getWareHistory()
+{
+    return cache().wareHistory;
 }
 
 const std::vector<GoldSegment>& getGoldSegments()

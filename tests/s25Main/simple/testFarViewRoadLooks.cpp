@@ -4,11 +4,13 @@
 
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewRoadLooks.h"
+#include "graphicsMod/farview/FarViewWareTraffic.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
 
 namespace reg = graphicsMod::reg;
 namespace roads = graphicsMod::farView::roads;
+namespace wareTraffic = graphicsMod::farView::wareTraffic;
 
 namespace {
 struct DefaultSettings
@@ -62,8 +64,59 @@ BOOST_AUTO_TEST_CASE(TheSettingsAreShares)
         BOOST_TEST(look.light == 1.f);
         BOOST_TEST(look.width == 1.f);
     }
+    // So do those of a chain
+    BOOST_TEST(roads::getChainLook(params, 0.f, 1.f).light == 1.f);
+    BOOST_TEST(roads::getChainLook(params, 0.f, 1.f).width == 1.f);
     // The quiet roads are never without light
     BOOST_TEST(reg::entry(reg::Key::far_view_goods_quiet_light_percent).minValue > 0);
+}
+
+BOOST_AUTO_TEST_CASE(TheChainOfAGoodShowsItsTrafficOnceItIsKnown)
+{
+    const roads::Params params = roads::getParams();
+    // Known, the busiest road of the chain looks as a busy road of the network, one without the goods as a quiet one
+    const roads::Look busiest = roads::getChainLook(params, 1.f, 1.f);
+    const roads::Look quiet = roads::getChainLook(params, 0.f, 1.f);
+    BOOST_TEST(busiest.light == 1.f);
+    BOOST_TEST(busiest.width == params.busyWidth);
+    BOOST_TEST(quiet.light == params.quietLight);
+    BOOST_TEST(quiet.width == params.quietWidth);
+    const roads::Look middling = roads::getChainLook(params, 0.5f, 1.f);
+    BOOST_TEST(middling.light > quiet.light);
+    BOOST_TEST(middling.light < busiest.light);
+    // Just chosen, all roads look alike as the plain chain, and they part as the traffic gets known
+    for(const float share : std::array<float, 3>{0.f, 0.5f, 1.f})
+    {
+        const roads::Look look = roads::getChainLook(params, share, 0.f);
+        BOOST_TEST(look.light == 1.f);
+        BOOST_TEST(look.width == 1.f);
+    }
+    const roads::Look half = roads::getChainLook(params, 0.f, 0.5f);
+    BOOST_TEST(half.light < 1.f);
+    BOOST_TEST(half.light > quiet.light);
+}
+
+BOOST_AUTO_TEST_CASE(TheTrafficOfAGoodIsAShareOfThatOfTheBusiestRoad)
+{
+    BOOST_TEST(wareTraffic::getShare(0.4f, 0.8f) == 0.5f);
+    BOOST_TEST(wareTraffic::getShare(0.8f, 0.8f) == 1.f);
+    BOOST_TEST(wareTraffic::getShare(0.f, 0.8f) == 0.f);
+    // A chain that carries next to nothing does not make its roads busy
+    BOOST_TEST(wareTraffic::getShare(0.001f, 0.001f) < 0.1f);
+    BOOST_TEST(wareTraffic::getShare(0.f, 0.f) == 0.f);
+    // The traffic is known more and more after the choice, never fully at once
+    constexpr unsigned chosenGF = 1000;
+    BOOST_TEST(wareTraffic::getCertainty(chosenGF, chosenGF) == 0.f);
+    BOOST_TEST(wareTraffic::getCertainty(chosenGF, chosenGF - 1) == 0.f);
+    float before = 0.f;
+    for(const unsigned afterGF : std::array<unsigned, 3>{20, 200, 2000})
+    {
+        const float certainty = wareTraffic::getCertainty(chosenGF, chosenGF + afterGF);
+        BOOST_TEST(certainty > before);
+        BOOST_TEST(certainty <= 1.f);
+        before = certainty;
+    }
+    BOOST_TEST(before > 0.99f);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
