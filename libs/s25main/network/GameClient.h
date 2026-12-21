@@ -152,6 +152,10 @@ public:
     /// No value: the game runs in real time.
     void setCaptureHold(std::optional<unsigned> gf) { captureHoldGF_ = gf; }
     std::optional<unsigned> getCaptureHold() const { return captureHoldGF_; }
+    /// Capture mode: time within the held GF that is drawn (animations and walking figures are interpolated to it).
+    /// 0 shows exactly the GF. Values from the GF length on are clamped.
+    void setCaptureSubFrame(std::chrono::milliseconds subFrame) { captureSubFrame_ = subFrame; }
+    std::chrono::milliseconds GetCaptureSubFrame() const { return captureSubFrame_; }
 
     void setPause(bool pause);
     void togglePause() { setPause(!framesinfo.isPaused); }
@@ -338,6 +342,7 @@ private:
     std::vector<AI::Info> aiBattlePlayers_;
     bool autoStart_ = false;
     std::optional<unsigned> captureHoldGF_;
+    std::chrono::milliseconds captureSubFrame_{0};
 };
 
 ///////////////////////////////////////////////////////////////////////////////

@@ -253,6 +253,7 @@ void GameClient::stop()
     aiBattlePlayers_.clear();
     autoStart_ = false;
     captureHoldGF_.reset();
+    captureSubFrame_ = std::chrono::milliseconds::zero();
 }
 
 std::shared_ptr<GameLobby> GameClient::getGameLobby()
@@ -1284,12 +1285,12 @@ void GameClient::executeGameFrame()
 
     FramesInfo::UsedClock::time_point currentTime = FramesInfo::UsedClock::now();
 
-    // Capture mode: stop exactly at the hold GF and show it without interpolation
+    // Capture mode: stop exactly at the hold GF and show it at the requested time within the GF (default 0)
     const bool isCaptureHold = capture::isActive() && captureHoldGF_;
     if(isCaptureHold && getGFNumber() >= *captureHoldGF_)
     {
         framesinfo.lastTime = currentTime;
-        framesinfo.frameTime = std::chrono::milliseconds::zero();
+        framesinfo.frameTime = std::min(captureSubFrame_, framesinfo.gf_length - std::chrono::milliseconds(1));
         return;
     }
 

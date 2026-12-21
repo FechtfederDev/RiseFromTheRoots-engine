@@ -1036,7 +1036,14 @@ namespace {
             const json::value* draw = req.if_contains("draw");
             if(draw && !draw->is_bool())
                 throw CommandError("'draw' must be a bool");
+            // Time within the target GF that the held frames show (sub-GF frames for smooth videos), default 0
+            const int subMs = getInt(req, "sub_ms", 0);
+            const int gfLengthMs = static_cast<int>(GAMECLIENT.getGFLength().count());
+            if(subMs < 0 || subMs >= gfLengthMs)
+                throw CommandError("'sub_ms' must be in [0, " + std::to_string(gfLengthMs - 1) + "]");
             const unsigned target = GAMECLIENT.getGFNumber() + static_cast<unsigned>(n);
+            GAMECLIENT.setCaptureSubFrame(std::chrono::milliseconds(subMs));
+            res["sub_ms"] = subMs;
             GAMECLIENT.setCaptureHold(target);
             server->pending =
               Pending{Pending::Kind::Step, res, target, !draw || draw->as_bool(), {}, {}, {}, false, {}, {}};
@@ -1058,12 +1065,28 @@ namespace {
         } else if(cmd == "zoom")
         {
             GameWorldView& view = requireView();
-            const int level = getInt(req, "level");
-            if(level < 0 || level >= static_cast<int>(ZOOM_FACTORS.size()))
-                throw CommandError("'level' must be in [0, " + std::to_string(ZOOM_FACTORS.size() - 1) + "]");
-            view.setZoomFactor(ZOOM_FACTORS[level], false);
-            res["zoom"] = ZOOM_FACTORS[level];
-            res["zoom_level"] = level;
+            if(const json::value* factor = req.if_contains("factor"))
+            {
+                // Free zoom factor (smooth zoom in videos), from the smallest zoom level up to twice the largest:
+                // close-ups beyond the game's zoom range are only possible in capture mode
+                if(!factor->is_number())
+                    throw CommandError("'factor' must be a number");
+                const auto value = factor->to_number<double>();
+                const double maxFactor = 2.0 * ZOOM_FACTORS.back();
+                if(!(value >= ZOOM_FACTORS.front() && value <= maxFactor))
+                    throw CommandError("'factor' must be in [" + std::to_string(ZOOM_FACTORS.front()) + ", "
+                                       + std::to_string(maxFactor) + "]");
+                view.setZoomFactor(static_cast<float>(value), false);
+                res["zoom"] = view.getZoomFactor();
+            } else
+            {
+                const int level = getInt(req, "level");
+                if(level < 0 || level >= static_cast<int>(ZOOM_FACTORS.size()))
+                    throw CommandError("'level' must be in [0, " + std::to_string(ZOOM_FACTORS.size() - 1) + "]");
+                view.setZoomFactor(ZOOM_FACTORS[level], false);
+                res["zoom"] = ZOOM_FACTORS[level];
+                res["zoom_level"] = level;
+            }
             addGameInfo(res, view);
         } else if(cmd == "fow")
         {
