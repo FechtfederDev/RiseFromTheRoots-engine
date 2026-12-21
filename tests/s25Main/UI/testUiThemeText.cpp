@@ -107,6 +107,8 @@ BOOST_AUTO_TEST_CASE(EntranceWithoutTheThemeChangesNothing)
     BOOST_TEST(uiTheme::getEntranceAlpha() == 1.f);
     const uiTheme::EntranceScope scope;
     BOOST_TEST(uiTheme::getEntranceAlpha() == 1.f);
+    const uiTheme::SteadyScope steady;
+    BOOST_TEST(uiTheme::getEntranceAlpha() == 1.f);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

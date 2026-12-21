@@ -380,6 +380,8 @@ namespace {
         Clock::time_point start;
         /// Opacity inside an EntranceScope
         float alpha = 1.f;
+        /// Downward shift inside an EntranceScope
+        float rise = 0.f;
         /// The plan drawing is traced once, when it is first shown
         std::optional<Clock::time_point> planStart;
     };
@@ -421,8 +423,9 @@ EntranceScope::EntranceScope() : isMoved_(isActive())
         return;
     const float shown = easeOut(getPassed(entrance().start, Seconds(0.f), ENTRANCE_DURATION));
     entrance().alpha = shown;
+    entrance().rise = (1.f - shown) * ENTRANCE_RISE;
     glPushMatrix();
-    glTranslatef(0.f, (1.f - shown) * ENTRANCE_RISE, 0.f);
+    glTranslatef(0.f, entrance().rise, 0.f);
 }
 
 EntranceScope::~EntranceScope()
@@ -431,6 +434,24 @@ EntranceScope::~EntranceScope()
         return;
     glPopMatrix();
     entrance().alpha = 1.f;
+    entrance().rise = 0.f;
+}
+
+SteadyScope::SteadyScope() : isMoved_(entrance().rise != 0.f), alpha_(entrance().alpha)
+{
+    if(isMoved_)
+    {
+        glPushMatrix();
+        glTranslatef(0.f, -entrance().rise, 0.f);
+    }
+    entrance().alpha = 1.f;
+}
+
+SteadyScope::~SteadyScope()
+{
+    if(isMoved_)
+        glPopMatrix();
+    entrance().alpha = alpha_;
 }
 
 bool drawMenuImage(const ITexture* image, const Rect& rect)

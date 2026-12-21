@@ -53,6 +53,8 @@ namespace {
     constexpr tok::Rgba SUBTITLE_COLOR(0xec, 0xe8, 0xe1, 0xeb);
     /// The switch of the still counts frames of a video at this rate
     constexpr float STILL_FRAMES_PER_SECOND = 30.f;
+    /// A menu made within this time after the last frame with the tree continues it: a few frames of a slow switch
+    constexpr std::chrono::milliseconds CONTINUE_WINDOW(200);
     /// A growing root fades out over this length at its end (pixels of the canvas), as the round end of its mask
     constexpr float GROW_FADE = 20.f;
     /// Sap: colour and opacity of the pulse and the deviation of its glow (pixels of the canvas) as in the design
@@ -143,6 +145,8 @@ namespace {
         gl::Texture softTexture;
         /// The tree was first shown then: its roots grow from there
         std::optional<Clock::time_point> firstShown;
+        /// The tree was drawn last then
+        std::optional<Clock::time_point> lastDrawn;
     };
     void releaseGl(bool /*contextCurrent*/);
     State& state()
@@ -621,6 +625,16 @@ RectF getChronicleRoom(const RectF& visible)
     return room;
 }
 
+bool isContinued(const std::optional<Clock::time_point> lastDrawn, const Clock::time_point now)
+{
+    return lastDrawn && now >= *lastDrawn && now - *lastDrawn <= CONTINUE_WINDOW;
+}
+
+bool wasDrawnJustNow()
+{
+    return isContinued(state().lastDrawn, Clock::now());
+}
+
 bool draw(const RectF& visible, const float alpha)
 {
     if(!isShown())
@@ -685,6 +699,7 @@ bool draw(const RectF& visible, const float alpha)
 
     if(const Picture* p = findPicture(*pictures, "front"))
         drawPicture(visible, height, *p, alpha);
+    state().lastDrawn = Clock::now();
     return true;
 }
 

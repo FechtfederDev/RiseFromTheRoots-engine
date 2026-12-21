@@ -58,9 +58,10 @@ void dskMenuBase::addBottomTexts()
     for(unsigned i = 0; i < 2 * FOOTER_COLUMNS.size(); ++i)
     {
         const unsigned column = i % FOOTER_COLUMNS.size();
-        addText(MOD_FOOTER_FIRST_ID + i, DrawPoint(FOOTER_COLUMNS[column], FOOTER_BOTTOM),
-                i < FOOTER_COLUMNS.size() ? *modTexts[i] : "", MOD_FOOTER_COLORS[column],
-                FOOTER_ALIGNS[column] | FontStyle::BOTTOM, NormalFont)
+        addCtrl(std::make_unique<graphicsMod::uiMenuTree::SteadyText>(
+                  this, MOD_FOOTER_FIRST_ID + i, scaleIf(DrawPoint(FOOTER_COLUMNS[column], FOOTER_BOTTOM)),
+                  i < FOOTER_COLUMNS.size() ? *modTexts[i] : "", MOD_FOOTER_COLORS[column],
+                  FOOTER_ALIGNS[column] | FontStyle::BOTTOM, NormalFont))
           ->setVisible(false);
     }
     PlaceBottomTexts();

@@ -7,6 +7,7 @@
 #include "UiPainter.h"
 #include "UiTokens.h"
 #include <array>
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -34,6 +35,12 @@ uiPainter::RectF getChronicleRoom(const uiPainter::RectF& visible);
 /// Draws the tree with its roots and the subtitle onto the visible part of the desktop with the opacity alpha, false if
 /// it is not shown
 bool draw(const uiPainter::RectF& visible, float alpha);
+
+/// A tree drawn at lastDrawn is still on the screen at now, so a menu made now continues it instead of fading it in
+bool isContinued(std::optional<std::chrono::steady_clock::time_point> lastDrawn,
+                 std::chrono::steady_clock::time_point now);
+/// The tree was drawn in the last frame before now (see isContinued)
+bool wasDrawnJustNow();
 
 /// Places of the two pictures of the roots of the decoration of a page of the menus without the tree, at the bottom of
 /// the visible part of the desktop: one at the left edge, one at the right edge on any width, both diving under the

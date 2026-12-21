@@ -20,8 +20,10 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
+#include <chrono>
 #include <cmath>
 #include <locale>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -261,6 +263,20 @@ BOOST_AUTO_TEST_CASE(DecorationDivesUnderTheFrameAndKeepsTheRightEdge)
 
     set("ui_menu_tree", 0);
     BOOST_TEST(!tree::getRootDecoration(fullHd, 1073.f));
+}
+
+BOOST_AUTO_TEST_CASE(TreeStaysWhenTheNextMenuIsMadeRightAfterIt)
+{
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point now = Clock::now();
+    // Never shown (from the settings, the lobby, the game): the tree enters with the menu
+    BOOST_TEST(!tree::isContinued(std::nullopt, now));
+    // Drawn in the last frames: it stays
+    BOOST_TEST(tree::isContinued(now, now));
+    BOOST_TEST(tree::isContinued(now - std::chrono::milliseconds(50), now));
+    // Shown a while ago: enters again
+    BOOST_TEST(!tree::isContinued(now - std::chrono::seconds(2), now));
+    BOOST_TEST(!tree::wasDrawnJustNow());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

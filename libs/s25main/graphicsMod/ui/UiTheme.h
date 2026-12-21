@@ -93,6 +93,20 @@ private:
     bool isMoved_;
 };
 
+/// Inside an EntranceScope: draws what stays in place while the other controls enter (full opacity, not moved)
+class SteadyScope
+{
+public:
+    SteadyScope();
+    ~SteadyScope();
+    SteadyScope(const SteadyScope&) = delete;
+    SteadyScope& operator=(const SteadyScope&) = delete;
+
+private:
+    bool isMoved_;
+    float alpha_;
+};
+
 /// Pictures the theme draws itself: the logo of RttR becomes the title page (inscription with the origin of the game
 /// and a plan drawing), the paper scroll under the charts of the statistics a sheet of the plan. False for any other
 /// picture and without the theme.

@@ -13,6 +13,7 @@
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace graphicsMod::uiMenuTree {
 
@@ -110,15 +111,34 @@ void SymbolButton::drawContent() const
 }
 
 TreePicture::TreePicture(Window* parent, unsigned id, std::string heading)
-    : Window(parent, id, DrawPoint(0, 0)), heading_(std::move(heading))
+    : Window(parent, id, DrawPoint(0, 0)), heading_(std::move(heading)), isContinued_(wasDrawnJustNow())
 {}
+
+SteadyText::SteadyText(Window* parent, unsigned id, const DrawPoint& pos, const std::string& text, unsigned color,
+                       FontStyle format, const glFont* font)
+    : ctrlText(parent, id, pos, text, color, format, font), isContinued_(wasDrawnJustNow())
+{}
+
+void SteadyText::drawImpl()
+{
+    std::optional<uiTheme::SteadyScope> steady;
+    if(isContinued_)
+        steady.emplace();
+    ctrlText::drawImpl();
+}
 
 void TreePicture::drawImpl()
 {
     const uiPainter::RectF visible = getVisible(getParent()->getSize());
     const float alpha = uiTheme::getEntranceAlpha();
-    if(!uiMenuTree::draw(visible, alpha))
-        return;
+    {
+        std::optional<uiTheme::SteadyScope> steady;
+        if(isContinued_)
+            steady.emplace();
+        if(!uiMenuTree::draw(visible, isContinued_ ? 1.f : alpha))
+            return;
+        chronicleMenu::draw(getChronicleRoom(visible), isContinued_ ? 1.f : alpha);
+    }
     if(!heading_.empty())
     {
         const uiPainter::RectF first = getColumnButtonRect(visible, FIRST_BUTTON_TOP);
@@ -141,7 +161,6 @@ void TreePicture::drawImpl()
             }
         }
     }
-    chronicleMenu::draw(getChronicleRoom(visible), alpha);
 }
 
 } // namespace graphicsMod::uiMenuTree

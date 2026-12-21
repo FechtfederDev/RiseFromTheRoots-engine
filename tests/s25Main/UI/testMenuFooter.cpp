@@ -14,6 +14,7 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiFooter.h"
+#include "graphicsMod/ui/UiMenuTreeControls.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "mockupDrivers/MockupVideoDriver.h"
 #include "ogl/glFont.h"
@@ -207,6 +208,17 @@ BOOST_AUTO_TEST_CASE(WithTheThemeTheFooterStaysOnTheScreenBelowTheMinimumSizeOfT
     driver->resizeScreen(VideoMode(800, 600), DisplayMode::Windowed);
     driver->setGuiScalePercent(100);
     WINDOWMANAGER.windowResized();
+}
+
+BOOST_AUTO_TEST_CASE(FooterOfTheModEntersWithTheMenuUnlessTheTreeWasOnTheScreenBefore)
+{
+    choose(true);
+    dskMainMenu desktop;
+    const auto* text =
+      dynamic_cast<const graphicsMod::uiMenuTree::SteadyText*>(findText(desktop, footer::getModLine().left));
+    BOOST_TEST_REQUIRE(text);
+    // No tree was drawn before this menu, so the footer enters with it
+    BOOST_TEST(!text->isContinued());
 }
 
 BOOST_AUTO_TEST_CASE(ThemeTurnedOffPutsTheFooterOfRttRBack)

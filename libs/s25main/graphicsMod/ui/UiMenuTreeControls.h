@@ -6,6 +6,7 @@
 
 #include "UiMenuTree.h"
 #include "Window.h"
+#include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 
 /// Controls of the main menu as a tree (uiMenuTree). Without the tree they draw as the controls of RttR or nothing.
@@ -42,11 +43,33 @@ class TreePicture : public Window
 public:
     TreePicture(Window* parent, unsigned id, std::string heading);
 
+    /// The tree was on the screen before this picture was made: it stays in place instead of entering with the desktop
+    bool isContinued() const { return isContinued_; }
+
 protected:
     void drawImpl() override;
 
 private:
     std::string heading_;
+    bool isContinued_;
+};
+
+/// A text of the footer: stays in place, like the tree, while the other controls of a desktop enter after a menu that
+/// showed the tree
+class SteadyText : public ctrlText
+{
+public:
+    SteadyText(Window* parent, unsigned id, const DrawPoint& pos, const std::string& text, unsigned color,
+               FontStyle format, const glFont* font);
+
+    /// The tree was on the screen before this text was made
+    bool isContinued() const { return isContinued_; }
+
+protected:
+    void drawImpl() override;
+
+private:
+    bool isContinued_;
 };
 
 /// The visible part of the desktop of the size in units
