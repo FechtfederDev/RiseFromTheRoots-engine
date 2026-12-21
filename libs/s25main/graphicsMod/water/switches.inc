@@ -30,9 +30,10 @@ GM_SWITCH(water_mud_shore, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, 
 GM_SWITCH(water_surf, Water, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Surf and open sea"))
-GM_SWITCH(water_surf_winter, Water, false, true, 0, 2, 0x07, 0, 1, Stages, Prototype, "2026-11-14",
+GM_SWITCH(water_surf_winter, Water, false, true, 0, 3, 0x0F, 0, 1, Stages, Prototype, "2026-11-14",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf in winter"), "water_surf",
-          gettext_noop("Surf in winter (0 calm, 1 on the colors of the winter water, 2 colors of the open sea)"))
+          gettext_noop("Surf in winter (0 calm, 1 on the colors of the winter water, 2 colors of the open sea, 3 "
+                       "also lively snow shores)"))
 GM_SWITCH(water_floes, Water, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-14",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Ice floes"), "water",
           gettext_noop("Ice floes (0 from the texture, 1 drifting floes in the color of the ice)"))
