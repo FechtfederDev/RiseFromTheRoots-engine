@@ -246,13 +246,18 @@ namespace {
 } // namespace
 
 namespace {
+    /// Another player the viewer is not allied with
+    bool isEnemyPlayer(const GameWorldBase& world, const unsigned viewerId, const unsigned ownerId)
+    {
+        return !isOwnLand(viewerId, ownerId + 1u) && !world.getPlayer(viewerId).isAlly(ownerId);
+    }
+
     /// A military building or catapult of a player the viewer is not allied with
     bool isEnemyBuilding(const GameWorldBase& world, const unsigned viewerId, const noBaseBuilding& building)
     {
-        const unsigned char owner = building.getPlayer();
         const bool isMilitary =
           building.getGOT() == GO_Type::NobMilitary || building.getBuildingType() == BuildingType::Catapult;
-        return isMilitary && !isOwnLand(viewerId, owner + 1u) && !world.getPlayer(viewerId).isAlly(owner);
+        return isMilitary && isEnemyPlayer(world, viewerId, building.getPlayer());
     }
 } // namespace
 
@@ -472,13 +477,18 @@ bool glowsFlags()
     return showsRoadLight();
 }
 
-std::optional<SoldierLight> getSoldierLight(const militaryPlan::Params& plan, const unsigned viewerId,
-                                            const unsigned ownerId, const PointF& foot)
+std::optional<SoldierLight> getSoldierLight(const GameWorldBase& world, const SoldierLighting& lighting,
+                                            const unsigned viewerId, const unsigned ownerId,
+                                            const Visibility visibility, const PointF& foot)
 {
-    // Only the own soldiers: where those of others walk is no business of the viewer
-    if(!isOwnLand(viewerId, ownerId + 1u))
+    if(isOwnLand(viewerId, ownerId + 1u))
+        return SoldierLight{1.f, militaryPlan::getSoldierSpot(lighting.plan, foot.x, foot.y)};
+    // Of the others only enemies the viewer sees now: where they walk in the fog of war is no business of him
+    if(!mapTable::lightsEnemySoldier(lighting.table, isEnemyPlayer(world, viewerId, ownerId), visibility))
         return std::nullopt;
-    return SoldierLight{1.f, militaryPlan::getSoldierSpot(plan, foot.x, foot.y)};
+    const float share = std::min(lighting.table.enemySoldiers, 1.f);
+    return SoldierLight{share,
+                        militaryPlan::getEnemySoldierSpot(share, foot.x, foot.y, world.getPlayer(ownerId).color)};
 }
 
 namespace {
@@ -541,13 +551,14 @@ std::vector<Spot> FightLight::getSpots() const
     return spots;
 }
 
-SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos)
+SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos,
+                           const MapPoint pt)
 {
     // (called for every figure drawn: the cheap tests first)
     if(!showsMilitaryPlan() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
     const GameWorldViewer& viewer = *context.world.viewer;
-    const militaryPlan::Params plan = militaryPlan::getParams();
+    const GameWorldBase& world = viewer.getWorld();
     switch(figure.getGOT())
     {
         case GO_Type::NofAttacker:
@@ -557,13 +568,17 @@ SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& fig
         case GO_Type::Fighting:
         {
             const auto& fight = static_cast<const noFighting&>(figure);
+            const SoldierLighting lighting{militaryPlan::getParams(), mapTable::getParams()};
             const PointF foot(static_cast<float>(pos.x), static_cast<float>(pos.y));
+            // (a fight never walks: it stands on the node drawn)
+            const Visibility visibility = pt.isValid() ? viewer.getVisibility(pt) : Visibility::Invisible;
             std::vector<FightLight::Fighter> fighters;
-            for(unsigned player = 0; player < viewer.getWorld().getNumPlayers(); player++)
+            for(unsigned player = 0; player < world.getNumPlayers(); player++)
             {
                 if(fight.isSoldierOfPlayer(static_cast<unsigned char>(player)))
-                    fighters.push_back(FightLight::Fighter{viewer.getWorld().getPlayer(player).color,
-                                                           getSoldierLight(plan, viewer.getPlayerId(), player, foot)});
+                    fighters.push_back(FightLight::Fighter{
+                      world.getPlayer(player).color,
+                      getSoldierLight(world, lighting, viewer.getPlayerId(), player, visibility, foot)});
             }
             if(std::ranges::none_of(fighters, [](const FightLight::Fighter& f) { return f.light.has_value(); }))
                 return;
@@ -575,9 +590,10 @@ SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& fig
     }
     const auto& soldier = static_cast<const noFigure&>(figure);
     const DrawPoint drawn = getDrawnPos(soldier, pos, isSoldierStanding(soldier));
-    const std::optional<SoldierLight> light =
-      getSoldierLight(plan, viewer.getPlayerId(), soldier.getPlayer(),
-                      PointF(static_cast<float>(drawn.x), static_cast<float>(drawn.y)));
+    const SoldierLighting lighting{militaryPlan::getParams(), mapTable::getParams()};
+    const std::optional<SoldierLight> light = getSoldierLight(
+      world, lighting, viewer.getPlayerId(), soldier.getPlayer(), viewer.getVisibility(soldier.getPos()),
+      PointF(static_cast<float>(drawn.x), static_cast<float>(drawn.y)));
     isLit_ = light.has_value();
     if(!isLit_)
         return;

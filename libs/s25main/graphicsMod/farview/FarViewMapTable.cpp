@@ -81,7 +81,8 @@ Params getParams()
                   reg::value(reg::Key::far_view_military_enemy_mark) > 0,
                   reg::value(reg::Key::far_view_military_rune_nation) > 0,
                   static_cast<float>(reg::value(reg::Key::far_view_military_rune_rise_px)),
-                  static_cast<unsigned>(reg::value(reg::Key::far_view_military_rune_motes))};
+                  static_cast<unsigned>(reg::value(reg::Key::far_view_military_rune_motes)),
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_soldier_percent)) / 100.f};
 }
 
 SpotKind getCircleKind(const bool hasNationOrnament, const Nation nation)
@@ -170,6 +171,11 @@ namespace {
 bool highlightsEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
 {
     return showsEnemy(params, isEnemy, visibility);
+}
+
+bool lightsEnemySoldier(const Params& params, const bool isEnemy, const Visibility visibility)
+{
+    return isEnemy && params.isShown && params.enemySoldiers > 0.f && visibility == Visibility::Visible;
 }
 
 bool marksEnemy(const Params& params, const bool isEnemy, const Visibility visibility)

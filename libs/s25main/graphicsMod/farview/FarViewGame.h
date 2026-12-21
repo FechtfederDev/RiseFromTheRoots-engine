@@ -8,6 +8,7 @@
 #include "Point.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "gameTypes/MapCoordinates.h"
 #include <cstdint>
 #include <optional>
@@ -24,9 +25,6 @@ class TerrainRenderer;
 enum class Visibility : uint8_t;
 namespace graphicsMod::frame {
 struct FrameContext;
-}
-namespace graphicsMod::farView::militaryPlan {
-struct Params;
 }
 
 namespace graphicsMod::farView {
@@ -95,9 +93,19 @@ struct SoldierLight
     float highlight;
     Spot spot;
 };
-/// How the military view as a plan lights a soldier of the player ownerId with his foot at foot for the viewer: an own
-/// soldier keeps his colours and has the light of the plan (militaryPlan::getSoldierSpot); std::nullopt: not lit
-std::optional<SoldierLight> getSoldierLight(const militaryPlan::Params& plan, unsigned viewerId, unsigned ownerId,
+/// The settings the soldiers are lit by: those of the plan and of the map table
+struct SoldierLighting
+{
+    militaryPlan::Params plan;
+    mapTable::Params table;
+};
+/// How the military view as a plan lights a soldier of the player ownerId with his foot at foot for the viewer, who
+/// sees his node as visibility: an own soldier keeps his colours and has the light of the plan
+/// (militaryPlan::getSoldierSpot); one of a player the viewer is not allied with, seen now, while the map table lights
+/// them (mapTable::lightsEnemySoldier), keeps his colours as much as set and glows in the colour of his owner
+/// (militaryPlan::getEnemySoldierSpot); std::nullopt: not lit
+std::optional<SoldierLight> getSoldierLight(const GameWorldBase& world, const SoldierLighting& lighting,
+                                            unsigned viewerId, unsigned ownerId, Visibility visibility,
                                             const PointF& foot);
 
 /// The two soldiers of a fight are drawn by the fight at its node (GO_Type::Fighting), not as figures. Told of the
@@ -133,14 +141,14 @@ private:
     std::optional<size_t> current_;
 };
 
-/// GameWorldView draws a figure at pos: in the military view as a plan an own soldier walking (to a building, to an
-/// attack, to defend) keeps his colour and glows where he is drawn (walking, as far on his way as his Draw puts him),
-/// an own soldier fighting the same at his side of the fight (FightLight). While it lives, what is drawn of him is
-/// highlighted.
+/// GameWorldView draws a figure at pos standing on pt (MapPoint::Invalid(): walking, at his position): in the military
+/// view as a plan a soldier walking (to a building, to an attack, to defend) that is lit (getSoldierLight) keeps his
+/// colour and glows where he is drawn (walking, as far on his way as his Draw puts him), a soldier fighting the same at
+/// his side of the fight (FightLight). While it lives, what is drawn of him is highlighted.
 class SoldierScope
 {
 public:
-    SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos);
+    SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos, MapPoint pt);
     ~SoldierScope();
     SoldierScope(const SoldierScope&) = delete;
     SoldierScope& operator=(const SoldierScope&) = delete;

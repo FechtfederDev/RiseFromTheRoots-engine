@@ -39,8 +39,10 @@ struct Params
     float enemies = 0.f;       ///< "far_view_military_enemy_percent" as a share: the highlight of an enemy, 1 as an own
     bool hasEnemyMark = false; ///< "far_view_military_enemy_mark": a mark of enemies besides the highlight
     bool hasNationOrnament = false; ///< "far_view_military_rune_nation": the ornament of the nation in the circle
-    float risePx = 0.f; ///< "far_view_military_rune_rise_px": world pixels the ornament of a strong circle rises
-    unsigned motes = 0; ///< "far_view_military_rune_motes": motes of light rising from a strong circle
+    float risePx = 0.f;        ///< "far_view_military_rune_rise_px": world pixels the ornament of a strong circle rises
+    unsigned motes = 0;        ///< "far_view_military_rune_motes": motes of light rising from a strong circle
+    float enemySoldiers = 0.f; ///< "far_view_military_enemy_soldier_percent" as a share: the light of an enemy
+                               ///< soldier, 1 as an own
 };
 /// The values of the settings; isShown only while the military view as a plan is shown
 Params getParams();
@@ -92,6 +94,10 @@ float packRadiusAndPhase(float radiusPx, float phase);
 /// Params::enemies): while the map table and the highlight of enemies are shown and only where the viewer sees the
 /// building now, never in the fog of war (there the map shows what it saw last). Also with the mark of enemies.
 bool highlightsEnemy(const Params& params, bool isEnemy, Visibility visibility);
+/// A soldier of a player the viewer is not allied with (isEnemy) keeps his colours and glows in the colour of his owner
+/// (by Params::enemySoldiers): while the map table and the light of enemy soldiers are shown and only where the viewer
+/// sees his node now
+bool lightsEnemySoldier(const Params& params, bool isEnemy, Visibility visibility);
 /// Such a building bears the mark of an enemy besides: the same as highlightsEnemy with the mark of enemies chosen
 bool marksEnemy(const Params& params, bool isEnemy, Visibility visibility);
 /// The mark of an enemy round (x, y) in world pixels, the middle of the ground of the building, in the colour of its

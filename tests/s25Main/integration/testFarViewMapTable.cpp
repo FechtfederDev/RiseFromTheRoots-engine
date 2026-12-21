@@ -87,6 +87,14 @@ std::optional<farView::Spot> markOf(const GameWorld& world, const noBaseBuilding
 
 /// The military view as a plan without the map table
 const militaryPlan::Params PLAN{1.f, 0.2f, 1.f};
+
+/// The plan with the map table shown and the light of enemy soldiers
+farView::SoldierLighting getEnemyLighting()
+{
+    mapTable::Params table = getShownParams();
+    table.enemySoldiers = 0.8f;
+    return farView::SoldierLighting{PLAN, table};
+}
 /// Where a fight is drawn in the tests (its node) and the quads of the bodies of its fighters left and right of it
 const DrawPoint FIGHT(100, 200);
 constexpr std::array<GLfloat, 8> LEFT_QUAD{80.f, 180.f, 80.f, 200.f, 96.f, 200.f, 96.f, 180.f};
@@ -110,12 +118,20 @@ graphicsMod::spriteHook::Arrays arraysOf(const std::array<GLfloat, 8>& quad)
     return arrays;
 }
 
-/// The fighters of a fight of the viewer against the enemy (the viewer drawn first), as the plan lights them
-std::vector<farView::FightLight::Fighter> getFighters(const GameWorld& world)
+const PointF FIGHT_FOOT(static_cast<float>(FIGHT.x), static_cast<float>(FIGHT.y));
+
+std::optional<farView::SoldierLight> lightOf(const GameWorld& world, const farView::SoldierLighting& lighting,
+                                             const unsigned owner, const Visibility visibility)
 {
-    const PointF foot(static_cast<float>(FIGHT.x), static_cast<float>(FIGHT.y));
-    return {{world.getPlayer(VIEWER).color, farView::getSoldierLight(PLAN, VIEWER, VIEWER, foot)},
-            {world.getPlayer(ENEMY).color, farView::getSoldierLight(PLAN, VIEWER, ENEMY, foot)}};
+    return farView::getSoldierLight(world, lighting, VIEWER, owner, visibility, FIGHT_FOOT);
+}
+
+/// The fighters of a fight of the viewer against the enemy (the viewer drawn first), seen now, as the plan lights them
+std::vector<farView::FightLight::Fighter> getFighters(const GameWorld& world,
+                                                      const farView::SoldierLighting& lighting = {PLAN, {}})
+{
+    return {{world.getPlayer(VIEWER).color, lightOf(world, lighting, VIEWER, Visibility::Visible)},
+            {world.getPlayer(ENEMY).color, lightOf(world, lighting, ENEMY, Visibility::Visible)}};
 }
 } // namespace
 
@@ -221,8 +237,8 @@ BOOST_FIXTURE_TEST_CASE(AnOwnSoldierFightingKeepsHisLightAtHisSideOfTheFight, Fi
 {
     const auto ownColor = world.getPlayer(VIEWER).color;
     const auto enemyColor = world.getPlayer(ENEMY).color;
-    const PointF foot(static_cast<float>(FIGHT.x), static_cast<float>(FIGHT.y));
-    const std::optional<farView::SoldierLight> walking = farView::getSoldierLight(PLAN, VIEWER, VIEWER, foot);
+    const PointF foot = FIGHT_FOOT;
+    const std::optional<farView::SoldierLight> walking = lightOf(world, {PLAN, {}}, VIEWER, Visibility::Visible);
     BOOST_TEST_REQUIRE(walking.has_value());
     farView::FightLight fight(FIGHT, getFighters(world));
     const auto left = arraysOf(LEFT_QUAD);
@@ -265,6 +281,66 @@ BOOST_FIXTURE_TEST_CASE(AnOwnSoldierDyingInAFightKeepsHisLightAtTheSideOfHisSpri
     enemy.onSprite(world.getPlayer(ENEMY).color, &right, 8);
     BOOST_TEST(enemy.getHighlight() == 0.f);
     BOOST_TEST(enemy.getSpots().empty());
+}
+
+BOOST_FIXTURE_TEST_CASE(AnEnemySoldierGlowsInTheColourOfHisOwnerOnlyWhereSeenNow, EnemyFixture)
+{
+    const farView::SoldierLighting lighting = getEnemyLighting();
+    const std::optional<farView::SoldierLight> seen = lightOf(world, lighting, ENEMY, Visibility::Visible);
+    BOOST_TEST_REQUIRE(seen.has_value());
+    BOOST_TEST(seen->highlight == lighting.table.enemySoldiers);
+    BOOST_TEST(seen->spot.color == world.getPlayer(ENEMY).color);
+    BOOST_TEST(seen->spot.strength > 0.f);
+    // As large as the light of an own soldier, at the same place
+    const std::optional<farView::SoldierLight> own = lightOf(world, lighting, VIEWER, Visibility::Visible);
+    BOOST_TEST_REQUIRE(own.has_value());
+    BOOST_TEST(seen->spot.radius == own->spot.radius);
+    BOOST_TEST(seen->spot.x == own->spot.x);
+    BOOST_TEST(seen->spot.y == own->spot.y);
+    // In the fog of war and never seen: nothing, the own soldier lit wherever he is
+    BOOST_TEST(!lightOf(world, lighting, ENEMY, Visibility::FogOfWar));
+    BOOST_TEST(!lightOf(world, lighting, ENEMY, Visibility::Invisible));
+    BOOST_TEST(lightOf(world, lighting, VIEWER, Visibility::FogOfWar).has_value());
+}
+
+BOOST_FIXTURE_TEST_CASE(NoLightOfEnemySoldiersWithoutTheMapTableItsSettingOrOfAnAlly, EnemyFixture)
+{
+    farView::SoldierLighting lighting = getEnemyLighting();
+    lighting.table.enemySoldiers = 0.f;
+    BOOST_TEST(!lightOf(world, lighting, ENEMY, Visibility::Visible));
+    lighting = getEnemyLighting();
+    lighting.table.isShown = false;
+    BOOST_TEST(!lightOf(world, lighting, ENEMY, Visibility::Visible));
+    // The own soldier keeps the light of the plan without the map table
+    BOOST_TEST(lightOf(world, lighting, VIEWER, Visibility::Visible).has_value());
+    // An ally is no enemy
+    world.getPlayer(VIEWER).team = Team::Team1;
+    world.getPlayer(ENEMY).team = Team::Team1;
+    for(unsigned i = 0; i < world.getNumPlayers(); i++)
+        world.getPlayer(i).makeStartPacts();
+    BOOST_TEST_REQUIRE(world.getPlayer(VIEWER).isAlly(ENEMY));
+    BOOST_TEST(!lightOf(world, getEnemyLighting(), ENEMY, Visibility::Visible));
+}
+
+BOOST_FIXTURE_TEST_CASE(InAFightTheEnemySeenGlowsInHisColourAtHisSide, FightFixture)
+{
+    const farView::SoldierLighting lighting = getEnemyLighting();
+    farView::FightLight fight(FIGHT, getFighters(world, lighting));
+    const auto left = arraysOf(LEFT_QUAD);
+    const auto right = arraysOf(RIGHT_QUAD);
+    fight.onSprite(world.getPlayer(VIEWER).color, &left, 8);
+    BOOST_TEST(fight.getHighlight() == 1.f);
+    fight.onSprite(world.getPlayer(ENEMY).color, &right, 8);
+    BOOST_TEST(fight.getHighlight() == lighting.table.enemySoldiers);
+    // A sprite of a colour of no fighter is not highlighted
+    fight.onSprite(0xFF123456u, &right, 4);
+    BOOST_TEST(fight.getHighlight() == 0.f);
+    const std::vector<farView::Spot> spots = fight.getSpots();
+    BOOST_TEST_REQUIRE(spots.size() == 2u);
+    BOOST_TEST(spots[0].x < FIGHT_FOOT.x);
+    BOOST_TEST(spots[0].color != world.getPlayer(ENEMY).color);
+    BOOST_TEST(spots[1].x > FIGHT_FOOT.x);
+    BOOST_TEST(spots[1].color == world.getPlayer(ENEMY).color);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

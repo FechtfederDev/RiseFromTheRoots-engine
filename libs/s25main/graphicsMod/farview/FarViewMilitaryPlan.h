@@ -97,6 +97,9 @@ private:
 /// The light of an own soldier walking at (x, y), its foot as drawn: white on the plan, on the map table (a circle
 /// under the buildings) fainter and of the bronze of the circles
 Spot getSoldierSpot(const Params& params, float x, float y);
+/// The light of a soldier of an enemy at (x, y), his foot as drawn: as large as that of an own one, in the colour of
+/// his owner (0xAARRGGBB), as strong as share (above 0 to 1, 1 about as the own on the map table)
+Spot getEnemySoldierSpot(float share, float x, float y, unsigned color);
 
 /// A symbol of a soldier over a building: the rank and the middle of its bitmap, in pixels of the world
 struct SymbolPlace

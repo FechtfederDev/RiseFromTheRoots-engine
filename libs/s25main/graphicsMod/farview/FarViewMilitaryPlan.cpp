@@ -54,6 +54,9 @@ namespace {
     /// On the map table its light is fainter: a spot as bright as on the plan would read as the light of a building
     constexpr float SOLDIER_TABLE_SHARE = 0.55f;
     constexpr float SOLDIER_UP = 10.f;
+    /// The light of an enemy soldier at its full share: a little stronger than the own on the map table, a colour of
+    /// a player is darker than its bronze
+    constexpr float ENEMY_SOLDIER_SHARE = 0.7f;
     /// The first of the bitmaps of the ranks in the map textures (as the window of a military building draws them)
     constexpr unsigned RANK_TEXTURE = 2321;
     /// Pixels of the screen between two symbols of the troops and between the row of them and the building below
@@ -180,6 +183,12 @@ Spot getSoldierSpot(const Params& params, const float x, const float y)
     if(params.hasRuneCircle)
         return Spot{x, y - SOLDIER_UP, SOLDIER_RADIUS_NODES * NODE_WIDTH, SOLDIER_TABLE_SHARE, RUNE_COLOR};
     return Spot{x, y - SOLDIER_UP, SOLDIER_RADIUS_NODES * NODE_WIDTH, SOLDIER_SHARE, SOLDIER_COLOR};
+}
+
+Spot getEnemySoldierSpot(const float share, const float x, const float y, const unsigned color)
+{
+    RTTR_Assert(share > 0.f && share <= 1.f);
+    return Spot{x, y - SOLDIER_UP, SOLDIER_RADIUS_NODES * NODE_WIDTH, ENEMY_SOLDIER_SHARE * share, color};
 }
 
 std::vector<SymbolPlace> getSymbolPlaces(const PointF& top, const std::array<unsigned, NUM_RANKS>& soldiersByRank,
