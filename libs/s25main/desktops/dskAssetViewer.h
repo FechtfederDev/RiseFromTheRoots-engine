@@ -19,8 +19,9 @@ struct PackageInfo;
 /// the HD packages and the sets only for viewing that the list of sets names. For the chosen set it lists the graphics
 /// of the catalog by category and people, marks which of them the set has (converted, crafted, missing) and shows the
 /// original beside the version of the set with what is known of how it was made (model, prompt, seed, method); a
-/// missing version is marked as not converted. Only shows files, nothing is made or changed. Offered while the theme
-/// of the interface is.
+/// missing version is marked as not converted. A building is one entry of the list, a click on it opens its other
+/// states (construction, door) below it and closes those of another building, a click on it again closes them. Only
+/// shows files, nothing is made or changed. Offered while the theme of the interface is.
 class dskAssetViewer : public Desktop
 {
 public:
@@ -47,6 +48,7 @@ private:
     void msgButtonClick(unsigned ctrl_id) override;
     void msgComboSelectItem(unsigned ctrl_id, unsigned selection) override;
     void msgTableSelectItem(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
+    void msgTableLeftButton(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
 
     /// Rectangle of a picture inside its frame (a control)
     Rect getPictureRect(unsigned frameId) const;
@@ -57,6 +59,21 @@ private:
     void showSet();
     void fillPeople();
     void fillGroups();
+
+    /// What a row of the list shows: an entry or one of its parts
+    struct RowKey
+    {
+        unsigned entryIdx;
+        std::optional<unsigned> partIdx;
+    };
+    RowKey getRowKey(unsigned row) const;
+    std::optional<unsigned> findRow(const RowKey& key) const;
+    std::optional<unsigned> findRow(const graphicsMod::assetViewer::Group& group) const;
+    std::vector<std::string> makeRow(const RowKey& key) const;
+    /// The parts of the open entry follow it directly
+    bool isLaidOut() const;
+    /// Show the parts of this entry below it (none for nullopt), the shown group stays selected
+    void openEntry(const std::optional<unsigned>& entryIdx);
     void showImage();
 
     std::optional<graphicsMod::assetViewer::Catalog> catalog_;
@@ -66,7 +83,13 @@ private:
     std::optional<unsigned> setIdx_;
     /// People of the entries of the combo box after "All"
     std::vector<std::string> people_;
-    std::vector<const graphicsMod::assetViewer::Group*> groups_;
+    std::vector<graphicsMod::assetViewer::ListEntry> entries_;
+    /// Entry whose parts the list shows
+    std::optional<unsigned> openEntryIdx_;
+    /// The rows of the list are being changed, the selection of the table is no choice of the user
+    bool isChangingRows_ = false;
+    /// The last selection chose the group that was shown before
+    bool isSelectedAgain_ = false;
     const graphicsMod::assetViewer::Group* group_ = nullptr;
     unsigned imageIdx_ = 0;
     graphicsMod::assetViewer::Pictures pictures_;

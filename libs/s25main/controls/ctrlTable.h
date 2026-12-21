@@ -51,6 +51,8 @@ public:
     void deleteAllItems();
     /// fügt eine Zeile hinzu.
     void addRow(std::vector<std::string> row);
+    /// Insert a row before the one with the index (at the end for the number of rows), the selected row stays selected
+    void insertRow(unsigned rowIdx, std::vector<std::string> row);
     void removeRow(unsigned rowIdx);
     /// liefert den Wert eines Feldes.
     const std::string& getItemText(unsigned short row, unsigned short column) const;

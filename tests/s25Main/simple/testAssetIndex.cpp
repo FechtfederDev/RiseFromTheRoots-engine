@@ -224,4 +224,32 @@ BOOST_AUTO_TEST_CASE(GroupsAreFilteredByCategoryAndPeople)
     BOOST_TEST(av::getPeople(*catalog, "ware").empty());
 }
 
+BOOST_AUTO_TEST_CASE(FinishedBuildingHasItsOtherStatesAsParts)
+{
+    const std::vector<av::Group> groups{{"gebaeude/Africans/sommer/Well/rohbau", "gebaeude", "Africans", {}},
+                                        {"gebaeude/Romans/sommer/Mill/fertig", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/sommer/Mill/rohbau", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Romans/sommer/Mill/tuer", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Africans/sommer/Well/fertig", "gebaeude", "Africans", {}},
+                                        {"gebaeude/Romans/sommer/Harbor/feuer", "gebaeude", "Romans", {}},
+                                        {"gebaeude/Truppenfahne", "gebaeude", "", {}}};
+    std::vector<const av::Group*> pointers;
+    for(const av::Group& group : groups)
+        pointers.push_back(&group);
+    const std::vector<av::ListEntry> entries = av::makeEntries(pointers);
+    // In the order of the finished buildings and the other groups, a part before its building included
+    BOOST_TEST_REQUIRE(entries.size() == 4u);
+    BOOST_TEST(entries[0].id == "gebaeude/Romans/sommer/Mill");
+    BOOST_TEST(entries[0].group == &groups[1]);
+    BOOST_TEST((entries[0].parts == std::vector<const av::Group*>{&groups[2], &groups[3]}));
+    BOOST_TEST(entries[1].id == "gebaeude/Africans/sommer/Well");
+    BOOST_TEST((entries[1].parts == std::vector<const av::Group*>{&groups[0]}));
+    // A state without a finished building stays an entry of its own
+    BOOST_TEST(entries[2].id == "gebaeude/Romans/sommer/Harbor/feuer");
+    BOOST_TEST(entries[2].parts.empty());
+    BOOST_TEST(entries[3].group == &groups[6]);
+    BOOST_TEST(av::getState(groups[2]) == "rohbau");
+    BOOST_TEST(av::getState(av::Group{"gebaeude", "gebaeude", "", {}}) == "gebaeude");
+}
+
 BOOST_AUTO_TEST_SUITE_END()

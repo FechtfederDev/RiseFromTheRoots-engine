@@ -505,4 +505,23 @@ BOOST_AUTO_TEST_CASE(TableSorting)
     BOOST_TEST_CONTEXT("Date column") testRowsEqual({&r6, &r5, &r3, &r2, &r1, &r4});
 }
 
+BOOST_AUTO_TEST_CASE(TableInsertRowKeepsTheSelection)
+{
+    auto font = createMockFont({'?', 'a', 'z'});
+    ctrlTable table(nullptr, 0, DrawPoint::all(0), Extent(400, 300), TextureColor::Green1, font.get(),
+                    ctrlTable::Columns{{"String", 1, TableSortType::String}});
+    table.addRow({"a"});
+    table.addRow({"c"});
+    table.setSelection(1u);
+    table.insertRow(1, {"b"});
+    table.insertRow(3, {"d"});
+    BOOST_TEST_REQUIRE(table.getNumRows() == 4u);
+    for(const auto& [row, text] : {std::pair<unsigned, std::string>{0, "a"}, {1, "b"}, {2, "c"}, {3, "d"}})
+        BOOST_TEST(table.getItemText(row, 0) == text);
+    BOOST_TEST((table.getSelection() == 2u));
+    table.insertRow(0, {"z"});
+    BOOST_TEST(table.getItemText(0, 0) == "z");
+    BOOST_TEST((table.getSelection() == 3u));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

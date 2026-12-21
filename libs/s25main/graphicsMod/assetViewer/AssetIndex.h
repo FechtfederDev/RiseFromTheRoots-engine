@@ -140,4 +140,20 @@ std::vector<const Group*> filterGroups(const Catalog& catalog, const std::string
 /// The people of the groups of the category, sorted, without the empty one
 std::vector<std::string> getPeople(const Catalog& catalog, const std::string& category);
 
+/// An entry of the list of graphics: a group with the groups that are parts of it
+struct ListEntry
+{
+    /// Id of what the entry shows: the id of the group, for a finished building without its state
+    std::string id;
+    const Group* group;
+    /// The other states of a finished building, like its construction and its door, in their order
+    std::vector<const Group*> parts;
+};
+
+/// The groups as entries of the list in their order: a finished building with the other states of the same building as
+/// its parts, every other group as an entry of its own
+std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups);
+/// State of the group, the last part of its id
+std::string getState(const Group& group);
+
 } // namespace graphicsMod::assetViewer

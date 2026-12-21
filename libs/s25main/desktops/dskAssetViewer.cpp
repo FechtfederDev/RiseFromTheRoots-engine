@@ -76,8 +76,25 @@ constexpr int PICTURE_INSET = 6;
 constexpr int NAVIGATION_TOP = PICTURE_TOP + PICTURE_HEIGHT + 6;
 constexpr Extent NAVIGATION_BUTTON_SIZE(30, 20);
 constexpr int INFO_TOP = NAVIGATION_TOP + 28;
-/// Column of the table with the index of the group in groups_ (hidden, the table may sort its rows)
-constexpr unsigned GROUP_INDEX_COLUMN = 2;
+/// Columns of the table: the mark of an entry with parts, its name and status, and hidden the index of the entry in
+/// entries_ and of the part in it (empty for the entry itself), as the table may sort its rows
+enum
+{
+    MARK_COLUMN,
+    NAME_COLUMN,
+    STATUS_COLUMN,
+    ENTRY_COLUMN,
+    PART_COLUMN
+};
+/// Marks of an entry whose parts are hidden or shown
+constexpr const char* CLOSED_MARK = "+";
+constexpr const char* OPEN_MARK = "-";
+/// Space before the name of a part, below its entry
+constexpr const char* PART_INDENT = "   ";
+/// Names of the states of the parts of a building in the ids of the catalog; other states are shown as they are
+constexpr std::array<std::pair<const char*, const char*>, 3> PART_NAMES{{{"rohbau", gettext_noop("Under construction")},
+                                                                         {"tuer", gettext_noop("Door")},
+                                                                         {"steht", gettext_noop("Standing still")}}};
 
 const char* getStatusName(av::Status status)
 {
@@ -110,11 +127,18 @@ std::string describe(const av::SetInfo& set)
     return text;
 }
 
-/// Id of the group without its category, which the list shows above it
-std::string getGroupName(const av::Group& group)
+/// The id without the category of the group, which the list shows above it
+std::string getName(const std::string& id, const av::Group& group)
 {
     const std::string prefix = group.category + "/";
-    return group.id.compare(0, prefix.size(), prefix) == 0 ? group.id.substr(prefix.size()) : group.id;
+    return id.compare(0, prefix.size(), prefix) == 0 ? id.substr(prefix.size()) : id;
+}
+
+std::string getPartName(const av::Group& part)
+{
+    const std::string state = av::getState(part);
+    const auto it = helpers::findIf(PART_NAMES, [&state](const auto& name) { return state == name.first; });
+    return PART_INDENT + (it == PART_NAMES.end() ? state : std::string(_(it->second)));
 }
 
 } // namespace
@@ -143,10 +167,13 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
         top += ROW_HEIGHT;
     }
     using SRT = ctrlTable::SortType;
-    addTable(
-      ID_tblGroups, DrawPoint(LIST_LEFT, TABLE_TOP), Extent(LIST_WIDTH, CONTENT_BOTTOM - TABLE_TOP), TextureColor::Grey,
-      NormalFont,
-      ctrlTable::Columns{{_("Graphic"), 190, SRT::String}, {_("Status"), 80, SRT::String}, {"", 0, SRT::Default}});
+    addTable(ID_tblGroups, DrawPoint(LIST_LEFT, TABLE_TOP), Extent(LIST_WIDTH, CONTENT_BOTTOM - TABLE_TOP),
+             TextureColor::Grey, NormalFont,
+             ctrlTable::Columns{{"", 14, SRT::String},
+                                {_("Graphic"), 176, SRT::String},
+                                {_("Status"), 80, SRT::String},
+                                {"", 0, SRT::Default},
+                                {"", 0, SRT::Default}});
 
     const int versionLeft = VIEW_LEFT + PICTURE_WIDTH + PICTURE_GAP;
     addText(ID_txtOriginal, DrawPoint(VIEW_LEFT + PICTURE_WIDTH / 2, ROW_TOP), _("Original"), COLOR_YELLOW,
@@ -298,18 +325,183 @@ void dskAssetViewer::msgComboSelectItem(const unsigned ctrl_id, const unsigned s
 
 void dskAssetViewer::msgTableSelectItem(const unsigned ctrl_id, const std::optional<unsigned>& selection)
 {
-    if(ctrl_id != ID_tblGroups)
+    if(ctrl_id != ID_tblGroups || isChangingRows_)
         return;
-    group_ = nullptr;
+    if(!isLaidOut())
+    {
+        // The rows were sorted: the parts follow their entry again and the shown group stays
+        openEntry(openEntryIdx_);
+        return;
+    }
+    const av::Group* group = nullptr;
     if(selection)
     {
-        const unsigned groupIdx =
-          std::stoul(getCtrl<ctrlTable>(ID_tblGroups)->getItemText(*selection, GROUP_INDEX_COLUMN));
-        RTTR_Assert(groupIdx < groups_.size());
-        group_ = groups_[groupIdx];
+        const RowKey key = getRowKey(*selection);
+        const av::ListEntry& entry = entries_[key.entryIdx];
+        group = key.partIdx ? entry.parts[*key.partIdx] : entry.group;
     }
+    isSelectedAgain_ = group && group == group_;
+    group_ = group;
     imageIdx_ = 0;
     showImage();
+}
+
+void dskAssetViewer::msgTableLeftButton(const unsigned ctrl_id, const std::optional<unsigned>& selection)
+{
+    if(ctrl_id != ID_tblGroups || !selection)
+        return;
+    const RowKey key = getRowKey(*selection);
+    if(key.partIdx || entries_[key.entryIdx].parts.empty())
+        return;
+    if(openEntryIdx_ != key.entryIdx)
+        openEntry(key.entryIdx);
+    else if(isSelectedAgain_)
+        openEntry(std::nullopt);
+}
+
+dskAssetViewer::RowKey dskAssetViewer::getRowKey(const unsigned row) const
+{
+    const auto* table = getCtrl<ctrlTable>(ID_tblGroups);
+    const std::string& part = table->getItemText(row, PART_COLUMN);
+    const RowKey key{static_cast<unsigned>(std::stoul(table->getItemText(row, ENTRY_COLUMN))),
+                     part.empty() ? std::nullopt : std::optional<unsigned>(std::stoul(part))};
+    RTTR_Assert(key.entryIdx < entries_.size());
+    RTTR_Assert(!key.partIdx || *key.partIdx < entries_[key.entryIdx].parts.size());
+    return key;
+}
+
+std::optional<unsigned> dskAssetViewer::findRow(const RowKey& key) const
+{
+    const unsigned numRows = getCtrl<ctrlTable>(ID_tblGroups)->getNumRows();
+    for(unsigned row = 0; row < numRows; ++row)
+    {
+        const RowKey rowKey = getRowKey(row);
+        if(rowKey.entryIdx == key.entryIdx && rowKey.partIdx == key.partIdx)
+            return row;
+    }
+    return std::nullopt;
+}
+
+std::optional<unsigned> dskAssetViewer::findRow(const av::Group& group) const
+{
+    for(unsigned i = 0; i < entries_.size(); ++i)
+    {
+        if(entries_[i].group == &group)
+            return findRow(RowKey{i, std::nullopt});
+        const auto partIdx = helpers::indexOf(entries_[i].parts, &group);
+        if(partIdx >= 0)
+            return findRow(RowKey{i, static_cast<unsigned>(partIdx)});
+    }
+    return std::nullopt;
+}
+
+std::vector<std::string> dskAssetViewer::makeRow(const RowKey& key) const
+{
+    const av::ListEntry& entry = entries_[key.entryIdx];
+    const av::Group& group = key.partIdx ? *entry.parts[*key.partIdx] : *entry.group;
+    std::string mark;
+    if(!key.partIdx && !entry.parts.empty())
+        mark = openEntryIdx_ == key.entryIdx ? OPEN_MARK : CLOSED_MARK;
+    const std::optional<av::PackageView> view = getView();
+    return {mark, key.partIdx ? getPartName(group) : getName(entry.id, group),
+            view ? _(getStatusName(view->getStatus(group))) : "", std::to_string(key.entryIdx),
+            key.partIdx ? std::to_string(*key.partIdx) : ""};
+}
+
+bool dskAssetViewer::isLaidOut() const
+{
+    const unsigned numRows = getCtrl<ctrlTable>(ID_tblGroups)->getNumRows();
+    for(unsigned row = 0; row < numRows;)
+    {
+        const RowKey key = getRowKey(row++);
+        if(key.partIdx)
+            return false;
+        if(key.entryIdx != openEntryIdx_)
+            continue;
+        for(unsigned partIdx = 0; partIdx < entries_[key.entryIdx].parts.size(); ++partIdx, ++row)
+        {
+            if(row >= numRows || getRowKey(row).partIdx != partIdx)
+                return false;
+        }
+    }
+    return true;
+}
+
+void dskAssetViewer::openEntry(const std::optional<unsigned>& entryIdx)
+{
+    RTTR_Assert(!entryIdx || *entryIdx < entries_.size());
+    auto* table = getCtrl<ctrlTable>(ID_tblGroups);
+    isChangingRows_ = true;
+    for(unsigned row = table->getNumRows(); row > 0u; --row)
+    {
+        if(getRowKey(row - 1u).partIdx)
+            table->removeRow(row - 1u);
+    }
+    const std::optional<unsigned> closedIdx = openEntryIdx_;
+    openEntryIdx_ = entryIdx;
+    for(const std::optional<unsigned>& idx : {closedIdx, entryIdx})
+    {
+        // The mark of the entry changes with its row
+        if(const std::optional<unsigned> row = idx ? findRow(RowKey{*idx, std::nullopt}) : std::nullopt)
+        {
+            table->removeRow(*row);
+            table->insertRow(*row, makeRow(RowKey{*idx, std::nullopt}));
+        }
+    }
+    const std::optional<unsigned> entryRow = entryIdx ? findRow(RowKey{*entryIdx, std::nullopt}) : std::nullopt;
+    if(entryRow)
+    {
+        const auto numParts = static_cast<unsigned>(entries_[*entryIdx].parts.size());
+        for(unsigned partIdx = 0; partIdx < numParts; ++partIdx)
+            table->insertRow(*entryRow + 1u + partIdx, makeRow(RowKey{*entryIdx, partIdx}));
+        // Scroll the parts into view
+        table->setSelection(*entryRow + numParts);
+    }
+    table->setSelection(group_ ? findRow(*group_) : std::nullopt);
+    isChangingRows_ = false;
+}
+
+void dskAssetViewer::fillGroups()
+{
+    auto* table = getCtrl<ctrlTable>(ID_tblGroups);
+    // The shown image stays if its group is still in the list (another package chosen)
+    const av::Group* keptGroup = group_;
+    const unsigned keptImageIdx = imageIdx_;
+    table->deleteAllItems();
+    entries_.clear();
+    openEntryIdx_.reset();
+    const auto& category = getCtrl<ctrlComboBox>(ID_cbCategory)->getSelection();
+    const auto& people = getCtrl<ctrlComboBox>(ID_cbPeople)->getSelection();
+    if(catalog_ && category)
+    {
+        std::optional<std::string> wantedPeople;
+        if(people && *people > 0u)
+            wantedPeople = people_[*people - 1u];
+        entries_ = av::makeEntries(av::filterGroups(*catalog_, catalog_->categories[*category].id, wantedPeople));
+    }
+    for(unsigned i = 0; i < entries_.size(); ++i)
+        table->addRow(makeRow(RowKey{i, std::nullopt}));
+    std::optional<unsigned> keptRow = keptGroup ? findRow(*keptGroup) : std::nullopt;
+    if(!keptRow && keptGroup)
+    {
+        // A part of an entry: open it
+        const auto entryIdx = helpers::indexOfIf(
+          entries_, [keptGroup](const av::ListEntry& entry) { return helpers::contains(entry.parts, keptGroup); });
+        if(entryIdx >= 0)
+        {
+            openEntry(static_cast<unsigned>(entryIdx));
+            keptRow = findRow(*keptGroup);
+        }
+    }
+    if(keptRow)
+    {
+        table->setSelection(keptRow);
+        imageIdx_ = keptImageIdx;
+        showImage();
+    } else if(!entries_.empty())
+        table->setSelection(0u);
+    else
+        showImage();
 }
 
 std::optional<av::PackageView> dskAssetViewer::getView() const
@@ -347,43 +539,6 @@ void dskAssetViewer::fillPeople()
         cbPeople->addItem(_(people));
     cbPeople->setSelection(0);
     fillGroups();
-}
-
-void dskAssetViewer::fillGroups()
-{
-    auto* table = getCtrl<ctrlTable>(ID_tblGroups);
-    // The shown image stays if its group is still in the list (another package chosen)
-    const av::Group* keptGroup = group_;
-    const unsigned keptImageIdx = imageIdx_;
-    table->deleteAllItems();
-    groups_.clear();
-    const auto& category = getCtrl<ctrlComboBox>(ID_cbCategory)->getSelection();
-    const auto& people = getCtrl<ctrlComboBox>(ID_cbPeople)->getSelection();
-    if(catalog_ && category)
-    {
-        std::optional<std::string> wantedPeople;
-        if(people && *people > 0u)
-            wantedPeople = people_[*people - 1u];
-        groups_ = av::filterGroups(*catalog_, catalog_->categories[*category].id, wantedPeople);
-    }
-    const std::optional<av::PackageView> view = getView();
-    std::optional<unsigned> keptRow;
-    for(unsigned i = 0; i < groups_.size(); ++i)
-    {
-        const std::string status = view ? _(getStatusName(view->getStatus(*groups_[i]))) : "";
-        table->addRow({getGroupName(*groups_[i]), status, std::to_string(i)});
-        if(groups_[i] == keptGroup)
-            keptRow = i;
-    }
-    if(keptRow)
-    {
-        table->setSelection(keptRow);
-        imageIdx_ = keptImageIdx;
-        showImage();
-    } else if(!groups_.empty())
-        table->setSelection(0u);
-    else
-        showImage();
 }
 
 void dskAssetViewer::showImage()

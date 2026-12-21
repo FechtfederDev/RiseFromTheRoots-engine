@@ -262,8 +262,8 @@ BOOST_AUTO_TEST_CASE(ListMarksWhatTheChosenPackageHas)
     BOOST_TEST_REQUIRE(tables.size() == 1u);
     const ctrlTable& table = *tables.front();
     // First category, all peoples: the mill has one converted and one crafted image
-    BOOST_TEST((getColumn(table, 0) == std::vector<std::string>{"Romans/sommer/Mill", "Africans/sommer/Well"}));
-    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"partly", "converted"}));
+    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"Romans/sommer/Mill", "Africans/sommer/Well"}));
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"partly", "converted"}));
 
     // The first image of the selected mill with what is known of it
     const auto infos = desktop.getCtrls<ctrlMultiline>();
@@ -279,7 +279,7 @@ BOOST_AUTO_TEST_CASE(ListMarksWhatTheChosenPackageHas)
     const auto [packages, crafted] = findPackage(desktop, "Crafted");
     BOOST_TEST_REQUIRE(packages->getNumItems() == 2u);
     static_cast<Window&>(desktop).msgComboSelectItem(packages->getID(), crafted);
-    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"partly", "missing"}));
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"partly", "missing"}));
     BOOST_TEST(info.getLine(1) == "Status: missing");
     logAcc.clearLog();
 }
@@ -307,7 +307,7 @@ BOOST_AUTO_TEST_CASE(EachSetShowsOnlyItsOwnGraphics)
     const std::string details = "Model: Model X 1.0 | License: Apache-2.0 | Needs: 16 GB VRAM | State: sample";
     BOOST_TEST(hasText(getTexts<ctrlText>(desktop), details + " | only for viewing"));
     ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
-    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"missing", "converted"}));
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"missing", "converted"}));
     const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
     BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
     BOOST_TEST(info.getLine(1) == "Status: missing");
@@ -317,6 +317,83 @@ BOOST_AUTO_TEST_CASE(EachSetShowsOnlyItsOwnGraphics)
     BOOST_TEST(info.getLine(1) == "Status: converted");
     BOOST_TEST(info.getLine(2) == "Model: Model 300");
     BOOST_TEST(!hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(BuildingOpensItsPartsBelowIt)
+{
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "gebaeude", "titel": "Buildings"}],
+        "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+        "gruppen": [
+          {"id": "gebaeude/Romans/sommer/Mill/fertig", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250]]},
+          {"id": "gebaeude/Romans/sommer/Mill/rohbau", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 251]]},
+          {"id": "gebaeude/Romans/sommer/Mill/tuer", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 252]]},
+          {"id": "gebaeude/Africans/sommer/Well/fertig", "kategorie": "gebaeude", "volk": "Africans",
+           "bilder": [[0, 300]]},
+          {"id": "gebaeude/Africans/sommer/Well/rohbau", "kategorie": "gebaeude", "volk": "Africans",
+           "bilder": [[0, 301]]},
+          {"id": "gebaeude/gruen/Truppenfahne", "kategorie": "gebaeude", "volk": "", "bilder": [[0, 400]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    const auto clickRow = [&desktop, &table](const unsigned row) {
+        table.setSelection(row);
+        static_cast<Window&>(desktop).msgTableLeftButton(table.getID(), table.getSelection());
+    };
+    using Texts = std::vector<std::string>;
+    const std::string mill = "Romans/sommer/Mill";
+    const std::string well = "Africans/sommer/Well";
+    const std::string flag = "gruen/Truppenfahne";
+
+    // Each building once, with the status of the finished one
+    BOOST_TEST((getColumn(table, 0) == Texts{"+", "+", ""}));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, well, flag}));
+    BOOST_TEST((getColumn(table, 2) == Texts{"converted", "converted", "missing"}));
+
+    // A click on the building opens its parts below it, a part shows its image
+    clickRow(0);
+    BOOST_TEST((getColumn(table, 0) == Texts{"-", "", "", "+", ""}));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, "   Under construction", "   Door", well, flag}));
+    BOOST_TEST((getColumn(table, 2) == Texts{"converted", "crafted", "missing", "converted", "missing"}));
+    clickRow(1);
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/rohbau, AFR_Z.LST 251");
+    BOOST_TEST(info.getLine(1) == "Status: crafted");
+    BOOST_TEST(table.getNumRows() == 5u);
+
+    // Choosing the building leaves it open, a click on it again closes it
+    clickRow(0);
+    BOOST_TEST(table.getNumRows() == 5u);
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/fertig, AFR_Z.LST 250");
+    clickRow(0);
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, well, flag}));
+    BOOST_TEST((table.getSelection() == 0u));
+
+    // Opening another building closes the first one
+    clickRow(0);
+    clickRow(3);
+    BOOST_TEST((getColumn(table, 0) == Texts{"+", "-", "", ""}));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, well, "   Under construction", flag}));
+    BOOST_TEST((table.getSelection() == 1u));
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Africans/sommer/Well/fertig, AFR_Z.LST 300");
+
+    // Sorted, the parts still follow their building and the shown one stays chosen
+    table.sortRows(1, TableSortDir::Ascending);
+    table.setSelection(table.getSelection());
+    BOOST_TEST((getColumn(table, 1) == Texts{well, "   Under construction", flag, mill}));
+    BOOST_TEST((table.getSelection() == 0u));
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Africans/sommer/Well/fertig, AFR_Z.LST 300");
+    BOOST_TEST(table.getSortColumn() == 1);
+
+    // Another set keeps the chosen part and its building open
+    clickRow(1);
+    const auto [sets, crafted] = findPackage(desktop, "Crafted");
+    static_cast<Window&>(desktop).msgComboSelectItem(sets->getID(), crafted);
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, well, "   Under construction", flag}));
+    BOOST_TEST((table.getSelection() == 2u));
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Africans/sommer/Well/rohbau, AFR_Z.LST 301");
     logAcc.clearLog();
 }
 

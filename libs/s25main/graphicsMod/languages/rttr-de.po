@@ -1220,3 +1220,18 @@ msgstr "Schiffe"
 #: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "Map symbols"
 msgstr "Kartensymbole"
+
+#. Part of a building in the list of the asset viewer
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Under construction"
+msgstr "Rohbau"
+
+#. Part of a building in the list of the asset viewer
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Door"
+msgstr "Tür"
+
+#. Part of a building in the list of the asset viewer
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Standing still"
+msgstr "Stillstand"

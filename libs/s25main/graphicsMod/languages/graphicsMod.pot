@@ -1220,3 +1220,18 @@ msgstr ""
 #: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "Map symbols"
 msgstr ""
+
+#. Part of a building in the list of the asset viewer
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Under construction"
+msgstr ""
+
+#. Part of a building in the list of the asset viewer
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Door"
+msgstr ""
+
+#. Part of a building in the list of the asset viewer
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Standing still"
+msgstr ""

@@ -10,6 +10,7 @@
 #include <boost/property_tree/ptree.hpp>
 #include <algorithm>
 #include <exception>
+#include <map>
 #include <stdexcept>
 
 namespace bfs = boost::filesystem;
@@ -19,6 +20,15 @@ namespace graphicsMod::assetViewer {
 namespace {
     /// Version of both files this reader understands
     constexpr unsigned FORMAT_VERSION = 1;
+    /// State of a finished building in the ids of the catalog, the other states of the building are its parts
+    constexpr const char* FINISHED_STATE = "fertig";
+
+    /// Id of the group without its state, empty if the id has a single part
+    std::string getObjectId(const Group& group)
+    {
+        const auto pos = group.id.rfind('/');
+        return pos == std::string::npos ? std::string() : group.id.substr(0, pos);
+    }
 
     ptree readFile(const bfs::path& file)
     {
@@ -208,6 +218,40 @@ std::vector<std::string> getPeople(const Catalog& catalog, const std::string& ca
     std::sort(result.begin(), result.end());
     result.erase(std::unique(result.begin(), result.end()), result.end());
     return result;
+}
+
+std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups)
+{
+    std::vector<ListEntry> entries;
+    std::map<std::string, unsigned> buildingEntries;
+    for(const Group* group : groups)
+    {
+        if(getState(*group) == FINISHED_STATE && !getObjectId(*group).empty())
+            buildingEntries.emplace(getObjectId(*group), 0u);
+    }
+    std::vector<const Group*> parts;
+    for(const Group* group : groups)
+    {
+        const std::string objectId = getObjectId(*group);
+        const auto building = buildingEntries.find(objectId);
+        if(building == buildingEntries.end())
+            entries.push_back(ListEntry{group->id, group, {}});
+        else if(getState(*group) == FINISHED_STATE)
+        {
+            building->second = static_cast<unsigned>(entries.size());
+            entries.push_back(ListEntry{objectId, group, {}});
+        } else
+            parts.push_back(group);
+    }
+    for(const Group* part : parts)
+        entries[buildingEntries.at(getObjectId(*part))].parts.push_back(part);
+    return entries;
+}
+
+std::string getState(const Group& group)
+{
+    const auto pos = group.id.rfind('/');
+    return pos == std::string::npos ? group.id : group.id.substr(pos + 1);
 }
 
 } // namespace graphicsMod::assetViewer

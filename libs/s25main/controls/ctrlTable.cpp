@@ -223,6 +223,12 @@ void ctrlTable::setSelection(const std::optional<unsigned>& selection)
 
 void ctrlTable::addRow(std::vector<std::string> row)
 {
+    insertRow(getNumRows(), std::move(row));
+}
+
+void ctrlTable::insertRow(const unsigned rowIdx, std::vector<std::string> row)
+{
+    RTTR_Assert(rowIdx <= rows_.size());
     // We use unsigned short when handling the row count
     if(rows_.size() == std::numeric_limits<unsigned short>::max())
         throw std::range_error("Maximum amount of rows exceeded");
@@ -233,8 +239,10 @@ void ctrlTable::addRow(std::vector<std::string> row)
         row.push_back("");
     }
 
-    rows_.emplace_back(Row{std::move(row)});
+    rows_.emplace(rows_.begin() + rowIdx, Row{std::move(row)});
     getCtrl<ctrlScrollBar>(0)->setRange(getNumRows());
+    if(selection_ && *selection_ >= rowIdx)
+        ++*selection_;
 }
 
 void ctrlTable::removeRow(unsigned rowIdx)
