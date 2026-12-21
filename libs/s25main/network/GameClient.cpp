@@ -249,6 +249,7 @@ void GameClient::stop()
     LOG.write("client state changed to stop\n");
 
     aiBattlePlayers_.clear();
+    autoStart_ = false;
 }
 
 std::shared_ptr<GameLobby> GameClient::getGameLobby()

@@ -322,6 +322,23 @@ dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gam
         if(localPlayerId_ < aiBattlePlayers.size())
             lobbyController->setName(localPlayerId_,
                                      JoinPlayerInfo::makeAIName(aiBattlePlayers[localPlayerId_], localPlayerId_));
+    } else if(GAMECLIENT.isAutoStartOn() && !gameLobby_->isSavegame())
+    {
+        // Automated start: only the local player, all other slots closed
+        for(unsigned i = 0; i < gameLobby_->getNumPlayers(); i++)
+        {
+            if(i != localPlayerId_)
+                lobbyController->closeSlot(i);
+        }
+    } else if(GAMECLIENT.isAutoStartOn())
+    {
+        // Automated start of a savegame: slots of former human players are open and must be taken, so an AI plays
+        // them (savegame slots cannot be closed)
+        for(unsigned i = 0; i < gameLobby_->getNumPlayers(); i++)
+        {
+            if(i != localPlayerId_ && gameLobby_->getPlayer(i).ps == PlayerState::Free)
+                lobbyController->setPlayerState(i, PlayerState::AI, AI::Info(AI::Type::Default, AI::Level::Easy));
+        }
     } else if(isSinglePlayer() && !gameLobby_->isSavegame())
     {
         // Setze initial auf KI
@@ -546,6 +563,11 @@ void dskGameLobby::updatePlayerRow(const unsigned row)
 void dskGameLobby::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
+    if(GAMECLIENT.isAutoStartOn() && !autoStartTriggered_ && gameLobby_->isHost())
+    {
+        autoStartTriggered_ = true;
+        msgButtonClick(ID_btStartGame);
+    }
     // Chatfenster Fokus geben
     if(!isSinglePlayer())
         getCtrl<ctrlEdit>(ID_edtChatMsg)->setFocus();

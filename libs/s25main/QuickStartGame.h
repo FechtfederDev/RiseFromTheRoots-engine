@@ -13,4 +13,6 @@
 std::vector<AI::Info> parseAIOptions(const std::vector<std::string>& aiOptions);
 
 /// Tries to start a game (map, savegame, replay, or ai-battle) and returns whether this was successfull
-bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::vector<std::string>& ais);
+/// With autoStart the lobby closes all other slots and starts the game on its own (used for automated captures)
+bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::vector<std::string>& ais,
+                    bool autoStart = false);

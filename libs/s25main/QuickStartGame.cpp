@@ -51,7 +51,8 @@ std::vector<AI::Info> parseAIOptions(const std::vector<std::string>& aiOptions)
     return aiInfos;
 }
 
-bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::vector<std::string>& ais)
+bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::vector<std::string>& ais,
+                    bool autoStart)
 {
     if(!exists(mapOrReplayPath))
     {
@@ -68,7 +69,7 @@ bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::v
         MUSICPLAYER.play();
 
     // An AI-battle is a single-player game.
-    const bool isSinglePlayer = !ais.empty();
+    const bool isSinglePlayer = !ais.empty() || autoStart;
     std::vector<AI::Info> aiInfos;
     try
     {
@@ -92,6 +93,7 @@ bool quickStartGame(const boost::filesystem::path& mapOrReplayPath, const std::v
            && GAMECLIENT.hostGame(csi, {mapOrReplayPath, MapType::OldMap})))
     {
         GAMECLIENT.setAIBattlePlayers(std::move(aiInfos));
+        GAMECLIENT.setAutoStart(autoStart);
         WINDOWMANAGER.showAfterSwitch(std::make_unique<iwConnecting>(csi.type, nullptr));
         return true;
     } else

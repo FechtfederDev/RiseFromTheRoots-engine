@@ -92,6 +92,7 @@ private:
     unsigned localPlayerId_;
     std::unique_ptr<ILobbyClient> lobbyClient_;
     bool hasCountdown_;
+    bool autoStartTriggered_ = false;
     std::unique_ptr<LuaInterfaceSettings> lua;
     std::unique_ptr<GameLobbyController> lobbyController;
     bool wasActivated, allowAddonChange;

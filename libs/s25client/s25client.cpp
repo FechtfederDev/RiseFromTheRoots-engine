@@ -456,7 +456,7 @@ int runProgram(po::variables_map& options)
             if(options.count("ai"))
                 aiPlayers = options["ai"].as<std::vector<std::string>>();
 
-            if(!quickStartGame(options["map"].as<std::string>(), aiPlayers))
+            if(!quickStartGame(options["map"].as<std::string>(), aiPlayers, options.count("autostart") > 0))
                 return 1;
         }
 
@@ -507,6 +507,7 @@ int main(int argc, char** argv)
         ("help,h", "Show help")
         ("map,m", po::value<std::string>(),"Map to load")
         ("ai", po::value<std::vector<std::string>>(),"AI player(s) to add")
+        ("autostart", "Start the given map as single player game without lobby interaction")
         ("version", "Show version information and exit")
         ("convert-sounds", "Convert sounds and exit")
         ;

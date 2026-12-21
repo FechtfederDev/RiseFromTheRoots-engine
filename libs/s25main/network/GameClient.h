@@ -141,6 +141,9 @@ public:
     void setAIBattlePlayers(std::vector<AI::Info> aiInfos);
     const std::vector<AI::Info>& getAIBattlePlayers() const { return aiBattlePlayers_; }
     bool isAIBattleModeOn() const { return !aiBattlePlayers_.empty(); }
+    /// Lobby starts the game on its own (see quickStartGame)
+    void setAutoStart(bool autoStart) { autoStart_ = autoStart; }
+    bool isAutoStartOn() const { return autoStart_; }
 
     void setPause(bool pause);
     void togglePause() { setPause(!framesinfo.isPaused); }
@@ -323,6 +326,7 @@ private:
 
     /// Configured players for an AI battle.
     std::vector<AI::Info> aiBattlePlayers_;
+    bool autoStart_ = false;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
