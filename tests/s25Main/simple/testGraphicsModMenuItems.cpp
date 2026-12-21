@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 69 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 70 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -95,6 +95,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Map look smooth borders"},
                             {"Top level", "Map look smooth roads"},
                             {"Top level", "Goods and roads as a plan"},
+                            {"Top level", "Workshops as a plan"},
                             {"Top level", "Colour world"},
                             {"Sprites", "HD graphics"},
                             {"Sprites", "HD in the world"},
@@ -372,6 +373,36 @@ BOOST_AUTO_TEST_CASE(GoodsAndRoadsOnTheirPageOfValues)
                        {K::far_view_goods_quiet_light_percent, 46},
                        {K::far_view_goods_quiet_width_percent, 52},
                        {K::far_view_goods_busy_width_percent, 92}});
+}
+
+// The workshops view: its plan an item of the menu, its spots, plates, causes, reach and chain on its page
+BOOST_AUTO_TEST_CASE(WorkshopsOnTheirPageOfValues)
+{
+    const menu::Item& item = getItem("Workshops as a plan");
+    BOOST_TEST((item.kind == menu::Kind::Stages));
+    BOOST_TEST((getKeys(item.keys) == std::vector<std::string>{"far_view_economy_plan"}));
+    BOOST_TEST((reg::entry(K::far_view_economy_plan).status == reg::Status::Accepted));
+    BOOST_TEST(reg::entry(K::far_view_economy_plan).defaultValue == 1);
+    checkPageOfValues("Far view workshops", K::far_view_economy_plan,
+                      {{K::far_view_spot_radius, 2},
+                       {K::far_view_opacity, 7},
+                       {K::far_view_workshop_pulse_percent, 31},
+                       {K::far_view_workshop_pulse_period_s, 4},
+                       {K::far_view_workshop_area_percent, 7},
+                       {K::far_view_workshop_look, 3},
+                       {K::far_view_workshop_plinth_ornament, 1},
+                       {K::far_view_workshop_plinth_px, 64},
+                       {K::far_view_workshop_cause_below_percent, 50},
+                       {K::far_view_workshop_cause_px, 19},
+                       {K::far_view_workshop_reach_rest_ms, 500},
+                       {K::far_view_workshop_reach_percent, 100},
+                       {K::far_view_workshop_chain_percent, 94},
+                       {K::far_view_workshop_chain_pulse_percent, 98},
+                       {K::far_view_workshop_chain_period_s, 3},
+                       {K::far_view_workshop_chain_supply_links, 1},
+                       {K::far_view_workshop_chain_consumer_links, 1},
+                       {K::far_view_workshop_chain_speed_px, 20},
+                       {K::far_view_workshop_chain_outline_percent, 4}});
 }
 
 BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)

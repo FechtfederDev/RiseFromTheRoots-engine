@@ -18,11 +18,11 @@ constexpr unsigned HALF = 50;
 constexpr float TOLERANCE = 1e-5f;
 } // namespace
 
-BOOST_AUTO_TEST_CASE(ThePulseIsFaintAndTakesTwoSecondsAtFullProductivity)
+BOOST_AUTO_TEST_CASE(ThePulseIsFaintAndTakesFourSecondsAtFullProductivity)
 {
     const workshops::PulseParams params = workshops::getPulseParams();
-    BOOST_TEST(params.share == 0.2f, boost::test_tools::tolerance(TOLERANCE));
-    BOOST_TEST(params.periodS == 2.f);
+    BOOST_TEST(params.share == 0.31f, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(params.periodS == 4.f);
     reg::set(reg::Key::far_view_workshop_pulse_percent, 0);
     BOOST_TEST(workshops::getPulseParams().share == 0.f);
     reg::set(reg::Key::far_view_workshop_pulse_percent,

@@ -38,8 +38,9 @@ enum class PlinthOrnament : unsigned
     Gears,
     Ears
 };
-/// Half the width of the plate of the look Plinth by default in world pixels: a node and a half
-constexpr float DEFAULT_PLINTH_RADIUS_PX = 84.f;
+/// Half the width of the plate of the look Plinth by default in world pixels (that of far_view_workshop_plinth_px): a
+/// little more than a node, the plates of neighbours stay apart
+constexpr float DEFAULT_PLINTH_RADIUS_PX = 64.f;
 /// The plate of the look Plinth: half its width in world pixels and its ornament
 struct PlinthParams
 {

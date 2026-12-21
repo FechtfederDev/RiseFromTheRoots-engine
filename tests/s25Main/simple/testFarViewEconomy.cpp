@@ -116,13 +116,14 @@ BOOST_AUTO_TEST_CASE(ThePlinthIsTheLookOfTheRegister)
 {
     namespace reg = graphicsMod::reg;
     reg::resetToDefaults();
-    // The plate is the look by default, its ornament and width from the register
+    // The plate is the look by default with the ears of corn, its ornament and width from the register
     BOOST_TEST((farView::getEconomyLook() == farView::EconomyLook::Plinth));
-    BOOST_TEST((farView::getPlinthParams().ornament == farView::PlinthOrnament::Gears));
-    BOOST_TEST(farView::getPlinthParams().radiusPx == farView::DEFAULT_PLINTH_RADIUS_PX);
-    reg::set(reg::Key::far_view_workshop_plinth_ornament, 1);
-    reg::set(reg::Key::far_view_workshop_plinth_px, 70);
     BOOST_TEST((farView::getPlinthParams().ornament == farView::PlinthOrnament::Ears));
+    BOOST_TEST(farView::getPlinthParams().radiusPx == farView::DEFAULT_PLINTH_RADIUS_PX);
+    BOOST_TEST(reg::entry(reg::Key::far_view_workshop_plinth_px).defaultValue == farView::DEFAULT_PLINTH_RADIUS_PX);
+    reg::set(reg::Key::far_view_workshop_plinth_ornament, 0);
+    reg::set(reg::Key::far_view_workshop_plinth_px, 70);
+    BOOST_TEST((farView::getPlinthParams().ornament == farView::PlinthOrnament::Gears));
     BOOST_TEST(farView::getPlinthParams().radiusPx == 70.f);
     reg::resetToDefaults();
 }

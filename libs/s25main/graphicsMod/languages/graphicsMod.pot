@@ -2310,7 +2310,7 @@ msgid "Far view opacity"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Military and workshops view: opacity in tens of per cent (1 to 10)"
+msgid "Workshops view: opacity of the spots in tens of per cent (1 to 10)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview

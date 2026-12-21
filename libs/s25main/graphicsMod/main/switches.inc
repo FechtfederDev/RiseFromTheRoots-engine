@@ -167,12 +167,12 @@ GM_SWITCH(far_view_sites, Main, false, false, 0, 1, 0, 0, 0, Internal, Prototype
 GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x0F, 0, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
           gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"))
-GM_SWITCH(far_view_spot_radius, Main, false, true, 1, 8, 0x1FE, 3, 3, Stages, Prototype, "2026-11-22",
+GM_SWITCH(far_view_spot_radius, Main, false, true, 1, 8, 0, 2, 2, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Far view workshops radius"), "far_view_mode",
           gettext_noop("Workshops view: radius of the spot under a building in nodes (1 to 8)"))
-GM_SWITCH(far_view_opacity, Main, false, true, 1, 10, 0x7FE, 7, 7, Stages, Prototype, "2026-11-22",
+GM_SWITCH(far_view_opacity, Main, false, true, 1, 10, 0, 7, 7, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Far view opacity"), "far_view_mode",
-          gettext_noop("Military and workshops view: opacity in tens of per cent (1 to 10)"))
+          gettext_noop("Workshops view: opacity of the spots in tens of per cent (1 to 10)"))
 GM_SWITCH(far_view_military_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Military as a plan"), "far_view_mode",
           gettext_noop("Military view on the slate blue plan: the own military buildings highlighted, glowing by "
@@ -345,82 +345,82 @@ GM_SWITCH(far_view_goods_busy_width_percent, Main, false, true, 50, 200, 0, 92, 
           gettext_noop("Top level"), "", gettext_noop("Width of the busy roads"), "far_view_goods_plan",
           gettext_noop("Goods and roads view with the whole network: width of the light of the busiest roads in "
                        "percent of the width of the light of the roads"))
-GM_SWITCH(far_view_economy_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
+GM_SWITCH(far_view_economy_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Workshops as a plan"), "far_view_mode",
           gettext_noop("Workshops view on the slate blue plan: the own workshops highlighted, a window at the right "
                        "lists their types with number and productivity (0 the spots on the map only)"))
-GM_SWITCH(far_view_workshop_pulse_percent, Main, false, true, 0, 100, 0, 20, 20, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_pulse_percent, Main, false, true, 0, 100, 0, 31, 31, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Pulse of the workshops"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: a highlighted workshop at full productivity pulses brighter by up "
                        "to this share in percent, one working less by less (0 no pulse)"))
-GM_SWITCH(far_view_workshop_pulse_period_s, Main, false, true, 1, 20, 0, 2, 2, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_pulse_period_s, Main, false, true, 1, 20, 0, 4, 4, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Period of the pulse"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: seconds of a pulse of a workshop at full productivity, one at half "
                        "productivity pulses half as fast"))
-GM_SWITCH(far_view_workshop_look, Main, false, true, 0, 3, 0, 3, 3, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_look, Main, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Look of the productivity"), "far_view_mode",
           gettext_noop("Workshops view: 0 spots from red to green, 1 spots in the colours of copper from oxidised red "
                        "to verdigris, 2 a glow of copper brighter the better a building works and red below a third, "
                        "3 a plate engraved in bronze under the building with a gauge of the productivity round it"))
-GM_SWITCH(far_view_workshop_plinth_ornament, Main, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_plinth_ornament, Main, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Ornament of the plate"), "far_view_mode",
           gettext_noop("Workshops view with the plate: 0 a ring of gears engraved on the plate, 1 a ring of ears of "
                        "corn"))
-GM_SWITCH(far_view_workshop_plinth_px, Main, false, true, 48, 160, 0, 84, 84, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_plinth_px, Main, false, true, 48, 160, 0, 64, 64, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Width of the plate"), "far_view_mode",
           gettext_noop("Workshops view with the plate: half the width of the plate under a workshop in pixels of the "
                        "map (a node is 56 across)"))
-GM_SWITCH(far_view_workshop_area_percent, Main, false, true, 0, 100, 0, 12, 12, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_area_percent, Main, false, true, 0, 100, 0, 7, 7, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Work areas"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: opacity of the work areas of the chosen types in percent, with the "
                        "resources in them lit that the workers use (0 neither)"))
-GM_SWITCH(far_view_workshop_cause_below_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Prototype,
-          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Causes of a low productivity"),
+GM_SWITCH(far_view_workshop_cause_below_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Causes of a low productivity"),
           "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: below this productivity in percent a workshop shows over it why it "
                        "works little, as far as the game knows: a good missing, no worker, no land or no resources "
                        "round it (0 never)"))
-GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 22, 22, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 19, 19, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Size of the symbols of the causes"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: width of a symbol of a cause of a low productivity in pixels of the "
                        "interface"))
-GM_SWITCH(far_view_workshop_reach_rest_ms, Main, false, true, 0, 2000, 0, 500, 500, Switch, Prototype, "2026-12-11",
+GM_SWITCH(far_view_workshop_reach_rest_ms, Main, false, true, 0, 2000, 0, 500, 500, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Rest before the reach (ms)"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: milliseconds the mouse rests on an own workshop before a pulse of "
                        "light runs out to the rim of its reach, as the pulse of the catapults (game addon \"Show "
                        "building radius\")"))
-GM_SWITCH(far_view_workshop_reach_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-12-11",
+GM_SWITCH(far_view_workshop_reach_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Pulse of the reach (percent)"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: brightness in percent of the pulse of light running out to the rim "
                        "of the reach of an own workshop the mouse rests on (0 none)"))
-GM_SWITCH(far_view_workshop_chain_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_chain_percent, Main, false, true, 0, 100, 0, 94, 94, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Chain of the chosen type"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: the roads to the nearest suppliers and consumers of all own "
                        "workshops of the types chosen in the window lit as a chain, its buildings in their colours and "
                        "all others toned down, with the brightness in percent of the lights gliding along (0 no "
                        "chain)"))
-GM_SWITCH(far_view_workshop_chain_pulse_percent, Main, false, true, 0, 100, 0, 100, 100, Switch, Prototype,
-          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Pulse of the chain"), "far_view_economy_plan",
+GM_SWITCH(far_view_workshop_chain_pulse_percent, Main, false, true, 0, 100, 0, 98, 98, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Pulse of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: brightness in percent of the lights gliding along the roads of "
                        "the chain the way the goods go (0 none)"))
-GM_SWITCH(far_view_workshop_chain_period_s, Main, false, true, 1, 10, 0, 3, 3, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_workshop_chain_period_s, Main, false, true, 1, 10, 0, 3, 3, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Period of the pulse"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: seconds from one light gliding along a road of the chain to the "
                        "next"))
-GM_SWITCH(far_view_workshop_chain_supply_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-25",
+GM_SWITCH(far_view_workshop_chain_supply_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Suppliers of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: links the chain reaches back from the workshops of the chosen type, "
                        "the first their suppliers, the second those supplying them (0 none)"))
-GM_SWITCH(far_view_workshop_chain_consumer_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-25",
+GM_SWITCH(far_view_workshop_chain_consumer_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Consumers of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: links the chain reaches on from the workshops of the chosen type, "
                        "the first those taking their goods, the second those taking what these make (0 none)"))
-GM_SWITCH(far_view_workshop_chain_speed_px, Main, false, true, 5, 200, 0, 30, 30, Switch, Prototype, "2026-11-28",
+GM_SWITCH(far_view_workshop_chain_speed_px, Main, false, true, 5, 200, 0, 20, 20, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Speed of the chain (px/s)"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: speed in pixels of the interface per second at which the lights "
                        "glide along the roads of the chain"))
-GM_SWITCH(far_view_workshop_chain_outline_percent, Main, false, true, 0, 100, 0, 35, 35, Switch, Prototype,
-          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Outline of the chain (percent)"),
+GM_SWITCH(far_view_workshop_chain_outline_percent, Main, false, true, 0, 100, 0, 4, 4, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Outline of the chain (percent)"),
           "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: opacity in percent of a fine copper outline round the buildings of "
                        "the chain (0 none)"))
