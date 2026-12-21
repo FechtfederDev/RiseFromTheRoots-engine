@@ -117,106 +117,111 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 12> sliderPages = {{
-  {gettext_noop("Mud bank"),
-   graphicsMod::reg::Key::water_mud_bank,
-   {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
-     graphicsMod::reg::Key::water_mud_bank_rings, graphicsMod::reg::Key::water_mud_bank_ring_spacing_px,
-     graphicsMod::reg::Key::water_mud_bank_lip_percent, graphicsMod::reg::Key::water_mud_bank_soft_px,
-     graphicsMod::reg::Key::water_mud_bank_vary_percent}},
-   {{gettext_noop("Bank width"), gettext_noop("Shading"), gettext_noop("Former levels"), gettext_noop("Level spacing"),
-     gettext_noop("Lip"), gettext_noop("Softness"), gettext_noop("Variation")}}},
-  {gettext_noop("Wheel zoom in steps"),
-   graphicsMod::reg::Key::wheel_zoom_steps,
-   {{graphicsMod::reg::Key::wheel_zoom_steps_gap_ms}},
-   {{gettext_noop("Ticks as one within")}}},
-  {gettext_noop("Lava glow"),
-   graphicsMod::reg::Key::lava_glow,
-   {{graphicsMod::reg::Key::lava_glow_reach_nodes, graphicsMod::reg::Key::lava_glow_strength_percent,
-     graphicsMod::reg::Key::lava_glow_flicker_percent, graphicsMod::reg::Key::lava_glow_period_s}},
-   {{gettext_noop("Reach"), gettext_noop("Strength"), gettext_noop("Flicker depth"), gettext_noop("Flicker period")}}},
-  {gettext_noop("Wind in the forests"),
-   graphicsMod::reg::Key::wind_forest,
-   {{graphicsMod::reg::Key::wind_forest_tilt_deg, graphicsMod::reg::Key::wind_forest_speed_nodes_s,
-     graphicsMod::reg::Key::wind_forest_width_nodes, graphicsMod::reg::Key::wind_forest_recoil_percent,
-     graphicsMod::reg::Key::wind_forest_brighten_percent, graphicsMod::reg::Key::wind_forest_gust_gap_s}},
-   {{gettext_noop("Lean"), gettext_noop("Speed of the gusts"), gettext_noop("Width of a gust"),
-     gettext_noop("Swing back"), gettext_noop("Lighter leaves"), gettext_noop("Gust gap")}}},
-  {gettext_noop("Far zoom shadows"),
-   graphicsMod::reg::Key::far_zoom_shadows,
-   {{graphicsMod::reg::Key::far_zoom_shadows, graphicsMod::reg::Key::far_zoom_cast_shadow,
-     graphicsMod::reg::Key::cast_shadow_receive_batch}},
-   {{gettext_noop("Variant (0 all, 1 none, 2 cast shadows, 3 on the ground)"), gettext_noop("Darkness far out"),
-     gettext_noop("Sorted at every zoom (0 off, 1 on)")}}},
-  {gettext_noop("Far view military"),
-   graphicsMod::reg::Key::far_view,
-   {{graphicsMod::reg::Key::far_view_military_look, graphicsMod::reg::Key::far_view_aura_edge_px,
-     graphicsMod::reg::Key::far_view_aura_fill_percent, graphicsMod::reg::Key::far_view_aura_flicker_percent,
-     graphicsMod::reg::Key::far_view_aura_merge_percent}},
-   {{gettext_noop("Look (0 tint, 1 lines, 2 aura)"), gettext_noop("Edge width"), gettext_noop("Inner fill"),
-     gettext_noop("Flicker"), gettext_noop("Merge (0 maximum, 100 sum)")}}},
-  {gettext_noop("Far view military plan"),
-   graphicsMod::reg::Key::far_view_military_plan,
-   {{graphicsMod::reg::Key::far_view_military_glow_percent, graphicsMod::reg::Key::far_view_military_band_percent,
-     graphicsMod::reg::Key::far_view_military_troops_percent, graphicsMod::reg::Key::far_view_military_band_rim}},
-   {{gettext_noop("Glow at full troops"), gettext_noop("Band of the catapults"), gettext_noop("Size of the symbols"),
-     gettext_noop("Catapults as a rim (0 band, 1 rim)")}}},
-  {gettext_noop("Far view map table"),
-   graphicsMod::reg::Key::far_view_military_table,
-   {{graphicsMod::reg::Key::far_view_military_rune_percent, graphicsMod::reg::Key::far_view_military_rune_slow_ms,
-     graphicsMod::reg::Key::far_view_military_rune_fast_ms, graphicsMod::reg::Key::far_view_military_grid_percent,
-     graphicsMod::reg::Key::far_view_military_grid_nodes, graphicsMod::reg::Key::far_view_military_grid_width_percent,
-     graphicsMod::reg::Key::far_view_military_borders, graphicsMod::reg::Key::far_view_military_enemy_percent,
-     graphicsMod::reg::Key::far_view_military_enemy_mark, graphicsMod::reg::Key::far_view_military_rune_nation,
-     graphicsMod::reg::Key::far_view_military_rune_rise_px, graphicsMod::reg::Key::far_view_military_rune_motes,
-     graphicsMod::reg::Key::far_view_military_enemy_soldier_percent}},
-   {{gettext_noop("Circle"), gettext_noop("Loop of a single private"), gettext_noop("Loop at full troops"),
-     gettext_noop("Grid"), gettext_noop("Nodes across a cell"), gettext_noop("Width of the lines"),
-     gettext_noop("Own border strong, others dashed"), gettext_noop("Highlight of enemies seen"),
-     gettext_noop("Mark of enemies (0 off, 1 on)"), gettext_noop("Ornament of the nations (0 off, 1 on)"),
-     gettext_noop("Rise of the strong (px)"), gettext_noop("Motes of the strong"),
-     gettext_noop("Light of enemy soldiers seen")}}},
-  {gettext_noop("Far view blueprint"),
-   graphicsMod::reg::Key::far_view,
-   {{graphicsMod::reg::Key::far_view_blueprint_opacity_percent,
-     graphicsMod::reg::Key::far_view_blueprint_outline_percent, graphicsMod::reg::Key::far_view_blueprint_outline_px,
-     graphicsMod::reg::Key::far_view_blueprint_glow_percent,
-     graphicsMod::reg::Key::far_view_blueprint_highlight_outline}},
-   {{gettext_noop("Opacity of objects"), gettext_noop("Outline strength"), gettext_noop("Outline width"),
-     gettext_noop("Gold"), gettext_noop("Outline of the highlighted (0 off, 1 on)")}}},
-  {gettext_noop("Far view goods and roads"),
-   graphicsMod::reg::Key::far_view_goods_plan,
-   {{graphicsMod::reg::Key::far_view_goods, graphicsMod::reg::Key::far_view_goods_category,
-     graphicsMod::reg::Key::far_view_goods_threads_percent, graphicsMod::reg::Key::far_view_goods_tint_percent}},
-   {{gettext_noop("Good (key W)"), gettext_noop("Category (window of the goods)"), gettext_noop("Threads"),
-     gettext_noop("Tint of the roles")}}},
-  {gettext_noop("Stones at the shore"),
-   graphicsMod::reg::Key::water_surf_stone,
-   {{graphicsMod::reg::Key::water_surf_stone_percent, graphicsMod::reg::Key::water_surf_stone_reach_px,
-     graphicsMod::reg::Key::water_surf_stone_spray_px, graphicsMod::reg::Key::water_surf_stone_grain_percent,
-     graphicsMod::reg::Key::water_surf_stone_spray_percent, graphicsMod::reg::Key::water_surf_stone_border_percent}},
-   {{gettext_noop("Strength"), gettext_noop("Foot radius"), gettext_noop("Spray reach"), gettext_noop("Spray share"),
-     gettext_noop("Spray opacity"), gettext_noop("Border stones")}}},
-  {gettext_noop("Far view workshops"),
-   graphicsMod::reg::Key::far_view_economy_plan,
-   {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity,
-     graphicsMod::reg::Key::far_view_workshop_pulse_percent, graphicsMod::reg::Key::far_view_workshop_pulse_period_s,
-     graphicsMod::reg::Key::far_view_workshop_area_percent, graphicsMod::reg::Key::far_view_workshop_look,
-     graphicsMod::reg::Key::far_view_workshop_plinth_ornament, graphicsMod::reg::Key::far_view_workshop_plinth_px,
-     graphicsMod::reg::Key::far_view_workshop_cause_below_percent, graphicsMod::reg::Key::far_view_workshop_cause_px,
-     graphicsMod::reg::Key::far_view_workshop_chain_percent,
-     graphicsMod::reg::Key::far_view_workshop_chain_pulse_percent,
-     graphicsMod::reg::Key::far_view_workshop_chain_period_s,
-     graphicsMod::reg::Key::far_view_workshop_chain_supply_links,
-     graphicsMod::reg::Key::far_view_workshop_chain_consumer_links}},
-   {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)"),
-     gettext_noop("Pulse (percent)"), gettext_noop("Period of the pulse (s)"), gettext_noop("Work areas (percent)"),
-     gettext_noop("Look of the productivity (0 to 3)"), gettext_noop("Ornament of the plate (0 gears, 1 ears)"),
-     gettext_noop("Width of the plate (px)"), gettext_noop("Causes below (percent)"),
-     gettext_noop("Size of the causes (px)"), gettext_noop("Chain (percent)"),
-     gettext_noop("Pulse of the chain (percent)"), gettext_noop("Period of the chain (s)"),
-     gettext_noop("Suppliers of the chain (links)"), gettext_noop("Consumers of the chain (links)")}}},
-}};
+const std::array<SliderPage, 11>& getSliderPages()
+{
+    // Built on the first call, so a failing allocation does not throw during the static initialization
+    static const std::array<SliderPage, 11> pages = {{
+      {gettext_noop("Mud bank"),
+       graphicsMod::reg::Key::water_mud_bank,
+       {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
+         graphicsMod::reg::Key::water_mud_bank_rings, graphicsMod::reg::Key::water_mud_bank_ring_spacing_px,
+         graphicsMod::reg::Key::water_mud_bank_lip_percent, graphicsMod::reg::Key::water_mud_bank_soft_px,
+         graphicsMod::reg::Key::water_mud_bank_vary_percent}},
+       {{gettext_noop("Bank width"), gettext_noop("Shading"), gettext_noop("Former levels"),
+         gettext_noop("Level spacing"), gettext_noop("Lip"), gettext_noop("Softness"), gettext_noop("Variation")}}},
+      {gettext_noop("Lava glow"),
+       graphicsMod::reg::Key::lava_glow,
+       {{graphicsMod::reg::Key::lava_glow_reach_nodes, graphicsMod::reg::Key::lava_glow_strength_percent,
+         graphicsMod::reg::Key::lava_glow_flicker_percent, graphicsMod::reg::Key::lava_glow_period_s}},
+       {{gettext_noop("Reach"), gettext_noop("Strength"), gettext_noop("Flicker depth"),
+         gettext_noop("Flicker period")}}},
+      {gettext_noop("Wind in the forests"),
+       graphicsMod::reg::Key::wind_forest,
+       {{graphicsMod::reg::Key::wind_forest_tilt_deg, graphicsMod::reg::Key::wind_forest_speed_nodes_s,
+         graphicsMod::reg::Key::wind_forest_width_nodes, graphicsMod::reg::Key::wind_forest_recoil_percent,
+         graphicsMod::reg::Key::wind_forest_brighten_percent, graphicsMod::reg::Key::wind_forest_gust_gap_s}},
+       {{gettext_noop("Lean"), gettext_noop("Speed of the gusts"), gettext_noop("Width of a gust"),
+         gettext_noop("Swing back"), gettext_noop("Lighter leaves"), gettext_noop("Gust gap")}}},
+      {gettext_noop("Far zoom shadows"),
+       graphicsMod::reg::Key::far_zoom_shadows,
+       {{graphicsMod::reg::Key::far_zoom_shadows, graphicsMod::reg::Key::far_zoom_cast_shadow,
+         graphicsMod::reg::Key::cast_shadow_receive_batch}},
+       {{gettext_noop("Variant (0 all, 1 none, 2 cast shadows, 3 on the ground)"), gettext_noop("Darkness far out"),
+         gettext_noop("Sorted at every zoom (0 off, 1 on)")}}},
+      {gettext_noop("Far view military"),
+       graphicsMod::reg::Key::far_view,
+       {{graphicsMod::reg::Key::far_view_military_look, graphicsMod::reg::Key::far_view_aura_edge_px,
+         graphicsMod::reg::Key::far_view_aura_fill_percent, graphicsMod::reg::Key::far_view_aura_flicker_percent,
+         graphicsMod::reg::Key::far_view_aura_merge_percent}},
+       {{gettext_noop("Look (0 tint, 1 lines, 2 aura)"), gettext_noop("Edge width"), gettext_noop("Inner fill"),
+         gettext_noop("Flicker"), gettext_noop("Merge (0 maximum, 100 sum)")}}},
+      {gettext_noop("Far view military plan"),
+       graphicsMod::reg::Key::far_view_military_plan,
+       {{graphicsMod::reg::Key::far_view_military_glow_percent, graphicsMod::reg::Key::far_view_military_band_percent,
+         graphicsMod::reg::Key::far_view_military_troops_percent, graphicsMod::reg::Key::far_view_military_band_rim}},
+       {{gettext_noop("Glow at full troops"), gettext_noop("Band of the catapults"),
+         gettext_noop("Size of the symbols"), gettext_noop("Catapults as a rim (0 band, 1 rim)")}}},
+      {gettext_noop("Far view map table"),
+       graphicsMod::reg::Key::far_view_military_table,
+       {{graphicsMod::reg::Key::far_view_military_rune_percent, graphicsMod::reg::Key::far_view_military_rune_slow_ms,
+         graphicsMod::reg::Key::far_view_military_rune_fast_ms, graphicsMod::reg::Key::far_view_military_grid_percent,
+         graphicsMod::reg::Key::far_view_military_grid_nodes,
+         graphicsMod::reg::Key::far_view_military_grid_width_percent, graphicsMod::reg::Key::far_view_military_borders,
+         graphicsMod::reg::Key::far_view_military_enemy_percent, graphicsMod::reg::Key::far_view_military_enemy_mark,
+         graphicsMod::reg::Key::far_view_military_rune_nation, graphicsMod::reg::Key::far_view_military_rune_rise_px,
+         graphicsMod::reg::Key::far_view_military_rune_motes,
+         graphicsMod::reg::Key::far_view_military_enemy_soldier_percent}},
+       {{gettext_noop("Circle"), gettext_noop("Loop of a single private"), gettext_noop("Loop at full troops"),
+         gettext_noop("Grid"), gettext_noop("Nodes across a cell"), gettext_noop("Width of the lines"),
+         gettext_noop("Own border strong, others dashed"), gettext_noop("Highlight of enemies seen"),
+         gettext_noop("Mark of enemies (0 off, 1 on)"), gettext_noop("Ornament of the nations (0 off, 1 on)"),
+         gettext_noop("Rise of the strong (px)"), gettext_noop("Motes of the strong"),
+         gettext_noop("Light of enemy soldiers seen")}}},
+      {gettext_noop("Far view blueprint"),
+       graphicsMod::reg::Key::far_view,
+       {{graphicsMod::reg::Key::far_view_blueprint_opacity_percent,
+         graphicsMod::reg::Key::far_view_blueprint_outline_percent,
+         graphicsMod::reg::Key::far_view_blueprint_outline_px, graphicsMod::reg::Key::far_view_blueprint_glow_percent,
+         graphicsMod::reg::Key::far_view_blueprint_highlight_outline}},
+       {{gettext_noop("Opacity of objects"), gettext_noop("Outline strength"), gettext_noop("Outline width"),
+         gettext_noop("Gold"), gettext_noop("Outline of the highlighted (0 off, 1 on)")}}},
+      {gettext_noop("Far view goods and roads"),
+       graphicsMod::reg::Key::far_view_goods_plan,
+       {{graphicsMod::reg::Key::far_view_goods, graphicsMod::reg::Key::far_view_goods_category,
+         graphicsMod::reg::Key::far_view_goods_threads_percent, graphicsMod::reg::Key::far_view_goods_tint_percent}},
+       {{gettext_noop("Good (key W)"), gettext_noop("Category (window of the goods)"), gettext_noop("Threads"),
+         gettext_noop("Tint of the roles")}}},
+      {gettext_noop("Stones at the shore"),
+       graphicsMod::reg::Key::water_surf_stone,
+       {{graphicsMod::reg::Key::water_surf_stone_percent, graphicsMod::reg::Key::water_surf_stone_reach_px,
+         graphicsMod::reg::Key::water_surf_stone_spray_px, graphicsMod::reg::Key::water_surf_stone_grain_percent,
+         graphicsMod::reg::Key::water_surf_stone_spray_percent,
+         graphicsMod::reg::Key::water_surf_stone_border_percent}},
+       {{gettext_noop("Strength"), gettext_noop("Foot radius"), gettext_noop("Spray reach"),
+         gettext_noop("Spray share"), gettext_noop("Spray opacity"), gettext_noop("Border stones")}}},
+      {gettext_noop("Far view workshops"),
+       graphicsMod::reg::Key::far_view_economy_plan,
+       {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity,
+         graphicsMod::reg::Key::far_view_workshop_pulse_percent,
+         graphicsMod::reg::Key::far_view_workshop_pulse_period_s, graphicsMod::reg::Key::far_view_workshop_area_percent,
+         graphicsMod::reg::Key::far_view_workshop_look, graphicsMod::reg::Key::far_view_workshop_plinth_ornament,
+         graphicsMod::reg::Key::far_view_workshop_plinth_px,
+         graphicsMod::reg::Key::far_view_workshop_cause_below_percent,
+         graphicsMod::reg::Key::far_view_workshop_cause_px, graphicsMod::reg::Key::far_view_workshop_chain_percent,
+         graphicsMod::reg::Key::far_view_workshop_chain_pulse_percent,
+         graphicsMod::reg::Key::far_view_workshop_chain_period_s,
+         graphicsMod::reg::Key::far_view_workshop_chain_supply_links,
+         graphicsMod::reg::Key::far_view_workshop_chain_consumer_links}},
+       {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)"),
+         gettext_noop("Pulse (percent)"), gettext_noop("Period of the pulse (s)"), gettext_noop("Work areas (percent)"),
+         gettext_noop("Look of the productivity (0 to 3)"), gettext_noop("Ornament of the plate (0 gears, 1 ears)"),
+         gettext_noop("Width of the plate (px)"), gettext_noop("Causes below (percent)"),
+         gettext_noop("Size of the causes (px)"), gettext_noop("Chain (percent)"),
+         gettext_noop("Pulse of the chain (percent)"), gettext_noop("Period of the chain (s)"),
+         gettext_noop("Suppliers of the chain (links)"), gettext_noop("Consumers of the chain (links)")}}},
+    }};
+    return pages;
+}
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens
 unsigned lastGroup = topGroup;
@@ -252,7 +257,7 @@ unsigned getSliderGroup(const unsigned page)
 
 bool isSliderGroup(const unsigned group)
 {
-    return group > getBalanceGroup() && group <= getBalanceGroup() + sliderPages.size();
+    return group > getBalanceGroup() && group <= getBalanceGroup() + getSliderPages().size();
 }
 
 /// Buttons in the list of the groups: the top group, the other groups with items, the colour balance and one for all
@@ -280,7 +285,7 @@ unsigned getPageRows(const unsigned group, const unsigned openClass)
         return 1 + colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0)
                + colourBalance::SlotRows::NUM_ROWS;
     if(isSliderGroup(group))
-        return static_cast<unsigned>(1 + sliderPages[group - getSliderGroup(0)].values.size());
+        return static_cast<unsigned>(1 + getSliderPages()[group - getSliderGroup(0)].values.size());
     return countRows()[group] + (group == topGroup ? numExtraTopRows : 0);
 }
 
@@ -295,10 +300,10 @@ int getLabelWidth(const unsigned group)
     }
     if(isSliderGroup(group))
     {
-        for(const char* name : sliderPages[group - getSliderGroup(0)].names)
+        for(const char* name : getSliderPages()[group - getSliderGroup(0)].names)
             width = std::max(width, NormalFont->getWidth(_(name)) + 24);
         // The list of the pages above the names: the widest title and the button of the list
-        for(const SliderPage& page : sliderPages)
+        for(const SliderPage& page : getSliderPages())
             width = std::max(width, NormalFont->getWidth(_(page.title)) + ctrlHeight + 20);
     }
     // The names of the values of the colour balance are indented below their class
@@ -544,9 +549,9 @@ void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, const DrawPoint& but
 {
     groups->addTextButton(ID_btGroup0 + getSliderGroup(0), buttonPos, groupButtonSize, TextureColor::Green2,
                           _("Prototypes"), NormalFont);
-    for(unsigned p = 0; p < sliderPages.size(); p++)
+    for(unsigned p = 0; p < getSliderPages().size(); p++)
     {
-        const SliderPage& sp = sliderPages[p];
+        const SliderPage& sp = getSliderPages()[p];
         RTTR_Assert(sp.values.size() <= sliderIdStride);
         const unsigned group = getSliderGroup(p);
         const int stagesX = getStagesX(group);
@@ -555,7 +560,7 @@ void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, const DrawPoint& but
         DrawPoint pos(contentX, top);
         ctrlComboBox* choice = page->addComboBox(ID_cbSliderPage, pos, Extent(getLabelWidth(group) - 8, ctrlHeight),
                                                  TextureColor::Grey, NormalFont, sliderPageListHeight);
-        for(const SliderPage& other : sliderPages)
+        for(const SliderPage& other : getSliderPages())
             choice->addItem(_(other.title));
         choice->setSelection(p);
         page->addTextButton(ID_btSliderToggle + p, DrawPoint(stagesX, pos.y),
@@ -579,9 +584,9 @@ void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, const DrawPoint& but
 
 void iwGraphicsMod::updateSliderPages()
 {
-    for(unsigned p = 0; p < sliderPages.size(); p++)
+    for(unsigned p = 0; p < getSliderPages().size(); p++)
     {
-        const SliderPage& sp = sliderPages[p];
+        const SliderPage& sp = getSliderPages()[p];
         auto& page = getPage(*this, getSliderGroup(p));
         const bool isOn = graphicsMod::reg::value(sp.toggle) != 0;
         auto* toggle = page.getCtrl<ctrlTextButton>(ID_btSliderToggle + p);
@@ -664,13 +669,13 @@ void iwGraphicsMod::updateColourBalance()
 
 void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned short position)
 {
-    if(ctrl_id >= ID_pgSlider && ctrl_id < ID_pgSlider + sliderIdStride * sliderPages.size())
+    if(ctrl_id >= ID_pgSlider && ctrl_id < ID_pgSlider + sliderIdStride * getSliderPages().size())
     {
         const unsigned p = (ctrl_id - ID_pgSlider) / sliderIdStride;
         const unsigned v = (ctrl_id - ID_pgSlider) % sliderIdStride;
-        if(v < sliderPages[p].values.size())
+        if(v < getSliderPages()[p].values.size())
         {
-            const graphicsMod::reg::Key key = sliderPages[p].values[v];
+            const graphicsMod::reg::Key key = getSliderPages()[p].values[v];
             setSliderValue(key, getSliderMin(key) + position);
         }
         if(VIDEODRIVER.isLeftDown())
@@ -694,9 +699,9 @@ void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned
 
 void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ctrl_id)
 {
-    if(ctrl_id >= ID_btSliderToggle && ctrl_id < ID_btSliderToggle + sliderPages.size())
+    if(ctrl_id >= ID_btSliderToggle && ctrl_id < ID_btSliderToggle + getSliderPages().size())
     {
-        const graphicsMod::reg::Key toggle = sliderPages[ctrl_id - ID_btSliderToggle].toggle;
+        const graphicsMod::reg::Key toggle = getSliderPages()[ctrl_id - ID_btSliderToggle].toggle;
         setSliderValue(toggle, graphicsMod::reg::value(toggle) != 0 ? 0 : graphicsMod::reg::entry(toggle).onValue);
         return;
     }
@@ -757,7 +762,7 @@ void iwGraphicsMod::msgGroupComboSelectItem(unsigned /*group_id*/, const unsigne
         selectSet(selection);
     else if(ctrl_id == ID_cbGround)
         selectGround(selection);
-    else if(ctrl_id == ID_cbSliderPage && selection < sliderPages.size())
+    else if(ctrl_id == ID_cbSliderPage && selection < getSliderPages().size())
         showGroup(getSliderGroup(selection));
 }
 
@@ -827,7 +832,7 @@ void iwGraphicsMod::showGroup(const unsigned group)
     shownGroup_ = lastGroup = group;
     if(isSliderGroup(group))
         lastSliderPage = group - getSliderGroup(0);
-    for(unsigned g = topGroup; g <= getSliderGroup(static_cast<unsigned>(sliderPages.size()) - 1); g++)
+    for(unsigned g = topGroup; g <= getSliderGroup(static_cast<unsigned>(getSliderPages().size()) - 1); g++)
     {
         if(auto* grp = getCtrl<ctrlGroup>(ID_grpCategory + g))
             grp->setVisible(g == group);

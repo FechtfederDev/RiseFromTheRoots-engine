@@ -63,13 +63,6 @@ GM_SWITCH(smooth_zoom_near, Main, false, true, 0, 3, 0x0F, 2, 2, Stages, Prototy
 GM_SWITCH(smooth_zoom_ease, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Wheel zoom soft start"), "smooth_zoom",
           gettext_noop("Smooth wheel zoom: start of the glide (0 at once, 1 soft)"))
-GM_SWITCH(wheel_zoom_steps, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-21",
-          gettext_noop("Top level"), "", gettext_noop("Wheel zoom in steps"), "",
-          gettext_noop("Wheel zoom in steps: a tick goes to the next zoom level (0 off, the original 3 percent "
-                       "per tick, 1 on)"))
-GM_SWITCH(wheel_zoom_steps_gap_ms, Main, false, true, 0, 40, 0, 12, 12, Switch, Prototype, "2026-11-21",
-          gettext_noop("Top level"), "", gettext_noop("Wheel zoom in steps"), "wheel_zoom_steps",
-          gettext_noop("Wheel zoom in steps: ticks of the same direction within this many milliseconds count as one"))
 GM_SWITCH(hold_zoom, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Zoom keys"), "",
           gettext_noop("Zoom with Page Up and Page Down (0 off, 1 on: a tap is a small step, holding zooms on)"))
