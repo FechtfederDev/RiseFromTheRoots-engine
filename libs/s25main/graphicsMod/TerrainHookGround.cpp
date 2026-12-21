@@ -17,6 +17,7 @@
 #include "hd/HdPackages.h"
 #include "hd/HdPng.h"
 #include "helpers/EnumRange.h"
+#include "helpers/containerUtils.h"
 #include "world/GameWorldViewer.h"
 #include "world/MapGeometry.h"
 #include "s25util/Log.h"
@@ -100,7 +101,11 @@ struct TerrainSurfaceData
 
 TerrainHook::Ground::Ground(Map& map, const Water* water) : Layer(map), water_(water) {}
 
-TerrainHook::Ground::~Ground() = default;
+TerrainHook::Ground::~Ground()
+{
+    // The ground of this map is no longer drawn
+    frame::detail::edit().world.hdGround = false;
+}
 
 unsigned TerrainHook::Ground::getKey() const
 {
@@ -124,6 +129,9 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
     // Soft transitions of the terrain surface shader instead of the edges between soft terrains
     surface_ = terrainSurface::isShown(context) ? surfaceData_.get() : nullptr;
     updateHdPaints();
+    // (the sprites draw their ground parts in the color of the HD ground under them, spriteHook)
+    frame::detail::edit().world.hdGround =
+      helpers::containsIf(hdPaints_, [](const hdGround::Paint& paint) { return paint.tile != nullptr; });
     softTransitions_ = surface_ && terrainSurface::isBlendShown(context);
     // (and the coast: soft beaches, edge of the water on the land)
     coast_ = softTransitions_ && terrainSurface::isCoastShown(context) && surface_->coastWater && water_

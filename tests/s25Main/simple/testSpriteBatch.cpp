@@ -75,4 +75,31 @@ BOOST_AUTO_TEST_CASE(RunsKeepTheOrder)
     BOOST_TEST(batch.getDraws()[2].first == 12);
 }
 
+BOOST_AUTO_TEST_CASE(ShadingDrawsKeepTheColorAndRunApart)
+{
+    sb::Batch batch;
+    const std::array<float, 8> v = {};
+    graphicsMod::frame::SpriteArrays body;
+    body.vertices = v.data();
+    body.texCoords = v.data();
+    body.color = {10, 20, 30, 40};
+    graphicsMod::frame::SpriteArrays shade = body;
+    shade.color = {255, 255, 255, 255};
+    // The shade of the ground under a sprite, then its body; the same texture shading again
+    batch.add(1, 4, body, 0.f);
+    batch.add(2, 4, shade, 0.f, sb::Blend::Shade);
+    batch.add(2, 4, shade, 0.f, sb::Blend::Shade);
+    batch.add(2, 4, body, 0.f);
+    BOOST_TEST((batch.getDraws()[1].blend == sb::Blend::Shade));
+    BOOST_TEST((batch.getDraws()[3].blend == sb::Blend::Normal));
+    BOOST_TEST(batch.runEnd(1) == 3u);
+    BOOST_TEST(batch.runEnd(3) == 4u);
+    // The color after the batch is that of the last sprite, not of the shade
+    BOOST_TEST(batch.getVertices()[4].color[0] == 255);
+    BOOST_TEST(batch.getColor()[0] == 10);
+    batch.clear();
+    batch.add(2, 4, shade, 0.f, sb::Blend::Shade);
+    BOOST_TEST(!batch.hasColor());
+}
+
 BOOST_AUTO_TEST_SUITE_END()

@@ -20,7 +20,7 @@ void Batch::clear()
     hasColor_ = false;
 }
 
-void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha)
+void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend)
 {
     const auto first = static_cast<GLint>(vertices_.size());
     for(GLsizei i = 0; i < numVertices; i++)
@@ -33,19 +33,20 @@ void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays
         std::memcpy(v.color, arrays.colors ? arrays.colors + i * 4 : arrays.color.data(), 4);
         vertices_.push_back(v);
     }
-    if(!arrays.colors)
+    if(!arrays.colors && blend == Blend::Normal)
     {
         std::copy(arrays.color.begin(), arrays.color.end(), color_);
         hasColor_ = true;
     }
-    draws_.push_back(Draw{texture, minAlpha, first, numVertices});
+    draws_.push_back(Draw{texture, minAlpha, first, numVertices, blend});
 }
 
 size_t Batch::runEnd(size_t begin) const
 {
     size_t end = begin + 1;
     while(end < draws_.size() && draws_[end].texture == draws_[begin].texture
-          && draws_[end].minAlpha == draws_[begin].minAlpha) //-V550
+          && draws_[end].minAlpha == draws_[begin].minAlpha //-V550
+          && draws_[end].blend == draws_[begin].blend)
         end++;
     return end;
 }
@@ -95,6 +96,16 @@ namespace {
     }
 
     const GLvoid* offset(size_t bytes) { return reinterpret_cast<const GLvoid*>(bytes); }
+
+    void setBlend(Blend blend)
+    {
+        switch(blend)
+        {
+            case Blend::Normal: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); break;
+            // dst * src + src * dst: twice the texture times what is drawn, the alpha of the frame buffer kept
+            case Blend::Shade: glBlendFuncSeparate(GL_DST_COLOR, GL_SRC_COLOR, GL_ZERO, GL_ONE); break;
+        }
+    }
 } // namespace
 
 void begin()
@@ -118,11 +129,16 @@ bool isCollecting()
     return state().collecting;
 }
 
-void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha)
+void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend)
 {
     State& s = state();
     if(s.collecting && numVertices > 0)
-        s.batch.add(texture, numVertices, arrays, minAlpha);
+        s.batch.add(texture, numVertices, arrays, minAlpha, blend);
+}
+
+bool canShade()
+{
+    return glBlendFuncSeparate != nullptr;
 }
 
 void flush()
@@ -143,6 +159,7 @@ void flush()
     glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), offset(offsetof(Vertex, u)));
     glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), offset(offsetof(Vertex, color)));
     GLfloat minAlpha = 0.f;
+    Blend blend = Blend::Normal;
     unsigned numDraws = 0;
     for(size_t begin = 0; begin < draws.size();)
     {
@@ -153,6 +170,11 @@ void flush()
         {
             glAlphaFunc(GL_GREATER, d.minAlpha);
             minAlpha = d.minAlpha;
+        }
+        if(d.blend != blend)
+        {
+            setBlend(d.blend);
+            blend = d.blend;
         }
         if(end - begin == 1)
             glDrawArrays(GL_QUADS, d.first, d.count);
@@ -172,6 +194,8 @@ void flush()
     }
     if(minAlpha != 0.f) //-V550
         glAlphaFunc(GL_GREATER, 0.f);
+    if(blend != Blend::Normal)
+        setBlend(Blend::Normal);
     glDisableClientState(GL_COLOR_ARRAY);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     if(s.batch.hasColor())

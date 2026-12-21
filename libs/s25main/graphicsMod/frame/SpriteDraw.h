@@ -41,6 +41,10 @@ struct SpriteTexture
     unsigned height = 0;
     unsigned ground = 0;
     PointF geometryScale = PointF(1.f, 1.f);
+    /// HD replacement with a ground color (hdAssets::getGroundColorTexel, 0: none): the texture without the ground
+    /// parts and the shade of the ground under them, in the same layout
+    unsigned groundBody = 0;
+    unsigned groundShade = 0;
 };
 
 /// The vertex arrays the sprite class set up for the draw (glVertexPointer, glTexCoordPointer, glColorPointer or

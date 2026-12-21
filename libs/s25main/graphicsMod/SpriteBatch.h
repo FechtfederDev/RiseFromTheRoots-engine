@@ -32,6 +32,14 @@ struct Vertex
     GLubyte color[4];
 };
 
+/// How a draw of the batch blends with what is drawn under it
+enum class Blend
+{
+    /// Over it with the alpha of the texture, as the sprites draw
+    Normal,
+    /// Multiplied by twice the color of the texture, its alpha kept (128 keeps it; alpha 0 left out by the alpha test)
+    Shade
+};
 /// A sprite of the batch: its vertices in the buffer and its state
 struct Draw
 {
@@ -40,6 +48,7 @@ struct Draw
     GLfloat minAlpha = 0.f;
     GLint first = 0;
     GLsizei count = 0;
+    Blend blend = Blend::Normal;
 };
 
 /// The data of a batch, without GL
@@ -48,11 +57,14 @@ class Batch
 public:
     void clear();
     bool empty() const { return draws_.empty(); }
-    /// Copies a sprite (numVertices vertices from arrays: 2 floats each, colors 4 bytes each or arrays.color)
-    void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
+    /// Copies a sprite (numVertices vertices from arrays: 2 floats each, colors 4 bytes each or arrays.color). A draw
+    /// that shades leaves the current color after the batch as it is.
+    void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
+             Blend blend = Blend::Normal);
     const std::vector<Vertex>& getVertices() const { return vertices_; }
     const std::vector<Draw>& getDraws() const { return draws_; }
-    /// Index of the draw a run of consecutive draws of the same texture and alpha test ends before, from begin
+    /// Index of the draw a run of consecutive draws of the same texture, alpha test and blending ends before, from
+    /// begin
     size_t runEnd(size_t begin) const;
     /// The current color after drawing the batch: the constant color of its last sprite with one (hasColor)
     bool hasColor() const { return hasColor_; }
@@ -72,7 +84,10 @@ void end();
 /// True between begin and end if the batch works in this context
 bool isCollecting();
 /// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting
-void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
+void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
+         Blend blend = Blend::Normal);
+/// True if the batch can draw with Blend::Shade in this context (separate blending of the alpha)
+bool canShade();
 /// Draws what is collected (before anything else draws in the objects)
 void flush();
 

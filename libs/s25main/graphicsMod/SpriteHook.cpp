@@ -12,6 +12,7 @@
 #include "graphicsMod/ObjectList.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/WallLight.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include "hd/HdAssets.h"
 #include "ogl/glArchivItem_BitmapBase.h"
 #include "ogl/glBitmapItem.h"
@@ -22,6 +23,8 @@
 namespace graphicsMod::spriteHook {
 
 namespace {
+    /// Vertices of the quad of the body of a sprite (the quad of its player color follows)
+    constexpr GLsizei QUAD_VERTICES = 4;
     Replacement* currentReplacement = nullptr;
     std::optional<Position> currentFoot;
 } // namespace
@@ -114,6 +117,8 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
             result.height = hdTex->heightTexture;
             result.ground = hdTex->groundTexture;
             result.geometryScale = hdTex->geometryScale;
+            result.groundBody = hdTex->groundBodyTexture;
+            result.groundShade = hdTex->groundShadeTexture;
             hdAssets::extendToMargin(*hdTex, size, dstArea, srcArea);
         }
     }
@@ -169,8 +174,18 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
     if(use == castShadow::SpriteUse::Skip)
         return true;
     // (outside of the mask pass the sprite draws its quads as they are, shadows as bodies)
-    spriteBatch::add(texture.texture, numVertices, arrays,
-                     use == castShadow::SpriteUse::DrawBody ? castShadow::BODY_MIN_ALPHA : 0.f);
+    const GLfloat minAlpha = use == castShadow::SpriteUse::DrawBody ? castShadow::BODY_MIN_ALPHA : 0.f;
+    if(!shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade())
+    {
+        // Ground parts in the color of the HD ground drawn under them: shade that ground with the body quad, then
+        // draw the body without them (the mask pass and the G-buffer keep the texture with them)
+        Arrays shadeArrays = arrays;
+        shadeArrays.colors = nullptr;
+        shadeArrays.color = {255, 255, 255, 255};
+        spriteBatch::add(texture.groundShade, QUAD_VERTICES, shadeArrays, 0.f, spriteBatch::Blend::Shade);
+        spriteBatch::add(texture.groundBody, numVertices, arrays, minAlpha);
+    } else
+        spriteBatch::add(texture.texture, numVertices, arrays, minAlpha);
     if(use == castShadow::SpriteUse::DrawBody)
         captureMask::forgetState();
     return true;

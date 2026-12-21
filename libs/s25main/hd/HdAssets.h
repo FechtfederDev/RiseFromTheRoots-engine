@@ -93,6 +93,10 @@ struct Texture
     /// Ground mask in the same layout (0: none, see GBUFFER_GROUND_MIN): parts of the sprite that are ground
     unsigned groundTexture = 0;
     PointF geometryScale = PointF(1.f, 1.f);
+    /// Ground color (0: none, see getGroundColorTexel): the texture without the ground parts and the shade of the
+    /// ground drawn under them, both in the layout of the texture
+    unsigned groundBodyTexture = 0;
+    unsigned groundShadeTexture = 0;
 };
 
 /// G-buffer (fields "hoehe" and "normale" next to "licht"): height of every texel
@@ -112,6 +116,23 @@ constexpr uint8_t GBUFFER_GROUND_MIN = 128;
 unsigned getNumHeightMaps();
 unsigned getNumNormalMaps();
 unsigned getNumGroundMasks();
+
+/// Ground color (field "bodenfarbe" next to "bodenmaske", 8 bit gray with alpha, half the size of the image like the
+/// light map): parts of a sprite drawn in the color of the ground under them instead of their own (a mound of grass
+/// on a map of ash). Alpha is the share of the ground color, gray the shading of the sprite there (128 = the ground
+/// as it is). Only sprites of the sprite caches (glSmartBitmap) get it, the layers of the shadows do not.
+/// A texel of the sprite drawn with it: first the ground under it is multiplied by twice the shade (shade 128 keeps
+/// it), then the body is drawn with bodyAlpha over it. Together that is the body with its own alpha blended over the
+/// ground color shaded where share is 1, and the original where share is 0.
+constexpr uint8_t GROUND_SHADING_NEUTRAL = 128;
+struct GroundColorTexel
+{
+    uint8_t bodyAlpha;
+    uint8_t shade;
+};
+GroundColorTexel getGroundColorTexel(uint8_t alpha, uint8_t share, uint8_t shading);
+/// Number of entries of the loaded package with a ground color
+unsigned getNumGroundColors();
 /// Bytes of the G-buffer maps uploaded by the last preload (without mipmaps)
 size_t getGeometryBytes();
 

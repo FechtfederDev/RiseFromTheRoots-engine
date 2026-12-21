@@ -68,6 +68,8 @@ struct World
     unsigned reflectingWidth = 0;
     /// Zoom factor of the view drawn now (GameWorldView::getZoomFactor), 1 outside a view
     float zoom = 1.f;
+    /// The terrain drawn now has HD ground textures (hdGround) for some of its terrains
+    bool hdGround = false;
 };
 
 /// Far zoom simplification (setting far_zoom_lod): from FAR_ZOOM_FADE down to FAR_ZOOM_GONE the features of a level

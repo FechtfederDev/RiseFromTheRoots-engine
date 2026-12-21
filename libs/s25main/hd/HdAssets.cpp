@@ -68,6 +68,8 @@ namespace {
         /// Optional G-buffer maps (fields "hoehe", "normale", "bodenmaske"): half the size of the image like the light
         /// map
         std::string heightMap, normalMap, groundMap;
+        /// Optional ground color (field "bodenfarbe", getGroundColorTexel): half the size of the image
+        std::string groundColorMap;
         bool isShadow = false;
         /// Shadow only: index in State::specs of the building layer of the same entry (-1: none). The shadow is bound
         /// only while that layer is bound, so several variants of the same graphic (an addon replaces the archive with
@@ -143,6 +145,7 @@ namespace {
         /// Number of entries with a height map, a normal map and a ground mask, bytes of their textures uploaded
         /// (without mipmaps)
         unsigned numHeightMaps = 0, numNormalMaps = 0, numGroundMasks = 0;
+        unsigned numGroundColors = 0;
         size_t geometryBytes = 0;
         /// Sprites of the last preload in its order, and those of them not reset or destroyed since
         std::vector<const glSmartBitmap*> preloadOrder;
@@ -163,6 +166,17 @@ namespace {
         return hdState;
     }
 
+    /// GL textures of an HD texture besides the texture itself (0: none)
+    std::vector<unsigned> getMaps(const Texture& texture)
+    {
+        return {texture.lightTexture,  texture.heightTexture,     texture.normalTexture,
+                texture.groundTexture, texture.groundBodyTexture, texture.groundShadeTexture};
+    }
+    std::vector<unsigned> getMaps(const DirectTexture& texture)
+    {
+        return {texture.lightTexture, texture.heightTexture, texture.normalTexture, texture.groundTexture};
+    }
+
     /// Delete the GL textures of the HD textures in the maps and empty them
     template<typename Map>
     void deleteTextures(PerArea<Map>& perArea)
@@ -174,8 +188,7 @@ namespace {
                 if(!it.second)
                     continue;
                 VIDEODRIVER.deleteTexture(it.second->texture);
-                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture,
-                                          it.second->groundTexture})
+                for(const unsigned map : getMaps(*it.second))
                 {
                     if(map)
                         VIDEODRIVER.deleteTexture(map);
@@ -303,6 +316,64 @@ namespace {
 
     /// The light map of a texture
     HalfMap makeLightMap(const Extent& textureSize) { return HalfMap(textureSize, 1, LIGHT_NEUTRAL); }
+
+    /// The ground color of a texture: gray and share, no share
+    HalfMap makeGroundColorMap(const Extent& textureSize)
+    {
+        HalfMap map(textureSize, 2, 0);
+        for(size_t i = 0; i < map.values.size(); i += 2)
+            map.values[i] = GROUND_SHADING_NEUTRAL;
+        return map;
+    }
+
+    /// Gray and share of the ground color map at the pixel (x, y) of its texture, bilinear between the texel centers
+    std::array<float, 2> sampleGroundColor(const HalfMap& map, unsigned x, unsigned y)
+    {
+        const float u = std::clamp(((static_cast<float>(x) + 0.5f) / 2.f) - 0.5f, 0.f, map.width - 1.f);
+        const float v = std::clamp(((static_cast<float>(y) + 0.5f) / 2.f) - 0.5f, 0.f, map.height - 1.f);
+        const auto x0 = static_cast<unsigned>(u), y0 = static_cast<unsigned>(v);
+        const unsigned x1 = std::min(x0 + 1u, map.width - 1u), y1 = std::min(y0 + 1u, map.height - 1u);
+        const float tx = u - x0, ty = v - y0;
+        std::array<float, 2> result{};
+        for(unsigned c = 0; c < 2; c++)
+        {
+            const auto at = [&map, c](unsigned px, unsigned py) {
+                return static_cast<float>(map.values[(((static_cast<size_t>(py) * map.width) + px) * 2) + c]);
+            };
+            const float top = at(x0, y0) + ((at(x1, y0) - at(x0, y0)) * tx);
+            const float bottom = at(x0, y1) + ((at(x1, y1) - at(x0, y1)) * tx);
+            result[c] = top + ((bottom - top) * ty);
+        }
+        return result;
+    }
+
+    /// The textures of the ground color of a sprite texture (see getGroundColorTexel): the body without the ground
+    /// parts, and the shade (gray, alpha 0 where nothing is shaded, so the alpha test leaves those texels out)
+    void uploadGroundColor(const PixelBufferBGRA& buffer, const HalfMap& map, Texture& result)
+    {
+        PixelBufferBGRA body = buffer;
+        PixelBufferBGRA shade(buffer.getWidth(), buffer.getHeight(),
+                              ColorBGRA(GROUND_SHADING_NEUTRAL, GROUND_SHADING_NEUTRAL, GROUND_SHADING_NEUTRAL, 0));
+        for(unsigned y = 0; y < buffer.getHeight(); y++)
+        {
+            for(unsigned x = 0; x < buffer.getWidth(); x++)
+            {
+                const ColorBGRA texel = buffer.get(x, y);
+                const auto [shading, share] = sampleGroundColor(map, x, y);
+                const auto shareValue = static_cast<uint8_t>(std::lround(share));
+                if(!texel.getAlpha() || !shareValue)
+                    continue;
+                const GroundColorTexel colored =
+                  getGroundColorTexel(texel.getAlpha(), shareValue, static_cast<uint8_t>(std::lround(shading)));
+                ColorBGRA bodyTexel = texel;
+                bodyTexel.setAlpha(colored.bodyAlpha);
+                body.set(x, y, bodyTexel);
+                shade.set(x, y, ColorBGRA(colored.shade, colored.shade, colored.shade, 255));
+            }
+        }
+        result.groundBodyTexture = uploadTexture(body);
+        result.groundShadeTexture = result.groundBodyTexture ? uploadTexture(shade) : 0;
+    }
 
     /// Load a map at half the resolution of the HD image of a layer (light, height, normal): nullopt (with warning)
     /// if it is missing, broken or not half the size of the image (rounded up). The layer goes without it then.
@@ -447,6 +518,8 @@ namespace {
         Position lightPos;
         /// G-buffer maps of the whole HD image, at lightPos like the light map
         std::optional<PixelBufferBGRA> height, normal, ground;
+        /// Ground color of the whole HD image, at lightPos like the light map
+        std::optional<PixelBufferBGRA> groundColor;
     };
 
     /// Load an HD image and check its size. Returns false (with warning) if it cannot be used.
@@ -584,6 +657,7 @@ namespace {
             layers.height = loadHalfMap(*spec, spec->heightMap, "height", imageSize);
             layers.normal = loadHalfMap(*spec, spec->normalMap, "normal", imageSize);
             layers.ground = loadHalfMap(*spec, spec->groundMap, "ground mask", imageSize);
+            layers.groundColor = loadHalfMap(*spec, spec->groundColorMap, "ground color", imageSize);
             layers.lightPos = Position(-hdPos.x, -hdPos.y);
         } else
             spec = nullptr;
@@ -724,6 +798,7 @@ namespace {
         PixelBufferBGRA buffer(bufSize.x, bufSize.y);
         HalfMap light = makeLightMap(bufSize);
         GeometryMaps geometry(bufSize);
+        HalfMap groundColor = makeGroundColorMap(bufSize);
 
         // Same composition as glSmartBitmap::drawTo, in HD
         for(const glBitmapItem& item : bmp.getItems())
@@ -743,7 +818,11 @@ namespace {
             if(layers.light)
                 light.put(*layers.light, offset + layers.lightPos);
             if(item.type != glBitmapItemType::ShadowBitmap)
+            {
                 geometry.put(layers.height, layers.normal, layers.ground, offset + layers.lightPos);
+                if(layers.groundColor)
+                    groundColor.put(*layers.groundColor, offset + layers.lightPos);
+            }
             for(unsigned y = 0; y < layers.image.getHeight(); y++)
             {
                 for(unsigned x = 0; x < layers.image.getWidth(); x++)
@@ -788,6 +867,8 @@ namespace {
         if(light.used)
             result.lightTexture = light.upload(bufSize, result.lightScale);
         geometry.upload(bufSize, result);
+        if(groundColor.used)
+            uploadGroundColor(buffer, groundColor, result);
 
         // Layout as in glSmartBitmap::generateTexture:
         //  0--3  4--7
@@ -1000,6 +1081,7 @@ bool load(const std::string& dir)
     }
     std::vector<LayerSpec> specs;
     unsigned numEntries = 0, numLightMaps = 0, numHeightMaps = 0, numNormalMaps = 0, numGroundMasks = 0;
+    unsigned numGroundColors = 0;
     float lightRange = DEFAULT_LIGHT_RANGE;
     try
     {
@@ -1064,6 +1146,11 @@ bool load(const std::string& dir)
                 spec.groundMap = (dirPath / *ground).string();
                 numGroundMasks++;
             }
+            if(const auto groundColor = entry.get_optional<std::string>("bodenfarbe"))
+            {
+                spec.groundColorMap = (dirPath / *groundColor).string();
+                numGroundColors++;
+            }
             // The building layer first: the shadow is resolved after it (owner)
             specs.push_back(spec);
             if(const auto shadowNode = entry.get_child_optional("schatten"))
@@ -1091,6 +1178,7 @@ bool load(const std::string& dir)
     s.numHeightMaps = numHeightMaps;
     s.numNormalMaps = numNormalMaps;
     s.numGroundMasks = numGroundMasks;
+    s.numGroundColors = numGroundColors;
     s.lightRange = lightRange;
     s.loaded = true;
     s.dir = dir;
@@ -1127,7 +1215,7 @@ void unload()
     s.specs.clear();
     s.numEntries = 0;
     s.numLightMaps = 0;
-    s.numHeightMaps = s.numNormalMaps = s.numGroundMasks = 0;
+    s.numHeightMaps = s.numNormalMaps = s.numGroundMasks = s.numGroundColors = 0;
     s.geometryBytes = 0;
     s.lightRange = DEFAULT_LIGHT_RANGE;
     s.loaded = s.shown = false;
@@ -1217,6 +1305,24 @@ unsigned getNumNormalMaps()
 unsigned getNumGroundMasks()
 {
     return state().numGroundMasks;
+}
+
+unsigned getNumGroundColors()
+{
+    return state().numGroundColors;
+}
+
+GroundColorTexel getGroundColorTexel(uint8_t alpha, uint8_t share, uint8_t shading)
+{
+    const float a = alpha / 255.f, w = share / 255.f, k = static_cast<float>(shading) / GROUND_SHADING_NEUTRAL;
+    // The body keeps its parts that are not ground: alpha a * (1 - w)
+    const float bodyAlpha = a * (1.f - w);
+    // Ground under it times f, then the body over it: ground * f * (1 - bodyAlpha) must be the ground the original
+    // let through (1 - a) plus the shaded ground color where it is ground (a * w * k)
+    const float rest = 1.f - bodyAlpha;
+    const float f = rest > 1.f / 255.f ? ((a * w * k) + 1.f - a) / rest : 1.f;
+    const auto shade = static_cast<uint8_t>(std::min(std::lround(f * GROUND_SHADING_NEUTRAL), 255L));
+    return GroundColorTexel{.bodyAlpha = static_cast<uint8_t>(std::lround(bodyAlpha * 255.f)), .shade = shade};
 }
 
 size_t getGeometryBytes()

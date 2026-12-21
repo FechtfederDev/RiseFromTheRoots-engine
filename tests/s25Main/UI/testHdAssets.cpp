@@ -930,6 +930,63 @@ BOOST_AUTO_TEST_CASE(GroundMask)
     BOOST_TEST(hdAssets::getNumGroundMasks() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(GroundColorTexels)
+{
+    // Not ground: the body as it is, the ground under it kept where it shows through
+    BOOST_TEST(hdAssets::getGroundColorTexel(255, 0, 64).bodyAlpha == 255);
+    BOOST_TEST(hdAssets::getGroundColorTexel(0, 255, 64).shade == hdAssets::GROUND_SHADING_NEUTRAL);
+    // Ground: no body, the ground under it shaded as the sprite was
+    const hdAssets::GroundColorTexel ground = hdAssets::getGroundColorTexel(255, 255, 64);
+    BOOST_TEST(ground.bodyAlpha == 0);
+    BOOST_TEST(ground.shade == 64);
+    BOOST_TEST(hdAssets::getGroundColorTexel(255, 255, hdAssets::GROUND_SHADING_NEUTRAL).shade
+               == hdAssets::GROUND_SHADING_NEUTRAL);
+    // Half ground: half the body over the ground as it is
+    const hdAssets::GroundColorTexel half = hdAssets::getGroundColorTexel(255, 128, hdAssets::GROUND_SHADING_NEUTRAL);
+    BOOST_TEST(half.bodyAlpha == 127);
+    BOOST_TEST(half.shade == hdAssets::GROUND_SHADING_NEUTRAL);
+    // Brighter than the ground (at most twice)
+    BOOST_TEST(hdAssets::getGroundColorTexel(255, 255, 255).shade > hdAssets::GROUND_SHADING_NEUTRAL);
+}
+
+BOOST_AUTO_TEST_CASE(GroundColorOfSprites)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Half the size of the 8x6 image like the other maps: all ground
+    writePng(dir / "color.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFF808080)));
+    const auto withColor = [](std::string entryJson) {
+        entryJson.pop_back();
+        return entryJson + ", \"bodenfarbe\": \"color.png\"}";
+    };
+    writePackage(dir, withColor(entry("colorarch", 1, "img.png", 2)) + ", " + entry("plainarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::getNumGroundColors() == 1u);
+
+    std::vector<std::unique_ptr<libsiedler2::Archiv>> archives;
+    for(const char* name : {"colorarch", "plainarch"})
+    {
+        archives.push_back(makeArchive());
+        hdAssets::onArchiveLoaded(ResourceId(name), *archives.back());
+    }
+    for(unsigned i = 0; i < archives.size(); i++)
+    {
+        auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[i])[1]);
+        glSmartBitmap sprite;
+        sprite.add(&bmp);
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        // Only the sprite of the entry with the field gets the textures of the ground color
+        BOOST_TEST((tex->groundBodyTexture != 0u) == (i == 0u));
+        BOOST_TEST((tex->groundShadeTexture != 0u) == (i == 0u));
+        BOOST_TEST(tex->groundBodyTexture != tex->texture);
+        sprite.reset();
+    }
+    hdAssets::unload();
+    BOOST_TEST(hdAssets::getNumGroundColors() == 0u);
+}
+
 BOOST_AUTO_TEST_CASE(WallLightRange)
 {
     BOOST_TEST(hdAssets::parseLightRange(std::nullopt) == hdAssets::DEFAULT_LIGHT_RANGE);
