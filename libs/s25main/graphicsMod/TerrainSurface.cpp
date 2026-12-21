@@ -9,6 +9,7 @@
 #include "TerrainLavaGround.h"
 #include "TerrainMountain.h"
 #include "TerrainMountainMeadow.h"
+#include "TerrainNoiseMap.h"
 #include "TerrainSnow.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
@@ -80,6 +81,7 @@ namespace {
         bool iceMaterial = true;
         std::string error;
         Program prog;
+        terrainNoiseMap::NoiseMap noiseMap;
     };
     /// The program belongs to a GL context: a new one creates it again
     void releaseGl(bool /*contextCurrent*/);
@@ -94,6 +96,7 @@ namespace {
     {
         State& s = state();
         s.prog = Program{};
+        s.noiseMap = terrainNoiseMap::NoiseMap{};
     }
 
     /// Program for the current GL context, created on first use. nullptr if the driver lacks something.
@@ -278,6 +281,28 @@ std::array<float, 2> getCells(const NoiseLayer& layer, const std::array<float, 2
         cells[i] = std::max(1.f, std::round(periodPx[i] / (scale * layer.cellSize)));
     return cells;
 }
+
+namespace {
+    /// The uniforms uCells and uLattice of all layers (TerrainSurface.noise.glsl) for a map period in ground pixels
+    struct NoiseUniforms
+    {
+        std::array<float, 2 * NUM_NOISE_LAYERS> cells;
+        std::array<float, 4 * NUM_NOISE_LAYERS> lattice;
+    };
+    NoiseUniforms getNoiseUniforms(const std::array<float, 2>& periodPx)
+    {
+        NoiseUniforms out;
+        for(unsigned k = 0; k < NUM_NOISE_LAYERS; k++)
+        {
+            const auto c = getCells(NOISE_LAYERS[k], periodPx);
+            out.cells[2 * k] = c[0];
+            out.cells[2 * k + 1] = c[1];
+            for(unsigned i = 0; i < 4; i++)
+                out.lattice[4 * k + i] = static_cast<float>(NOISE_LAYERS[k].lattice[i]);
+        }
+        return out;
+    }
+} // namespace
 
 float evalNoise(const NoiseLayer& layer, const std::array<float, 2>& cells, const std::array<float, 2>& periodPx,
                 float groundX, float groundY)
@@ -628,9 +653,10 @@ const char* getVertexShader()
 const char* getFragmentShader()
 {
     static graphicsMod::glsl::Joined source([] {
-        return std::string("#version 120\n") + NOISE_GLSL.text() + terrainDetail::getGlsl() + terrainMountain::getGlsl()
-               + terrainSnow::getGlsl() + terrainLavaGround::getGlsl() + terrainMountainMeadow::getGlsl()
-               + hdGround::getGlsl() + mountainLook::getGlsl() + FRAGMENT_SHADER.text();
+        return std::string("#version 120\n") + NOISE_GLSL.text() + terrainNoiseMap::getGlsl() + terrainDetail::getGlsl()
+               + terrainMountain::getGlsl() + terrainSnow::getGlsl() + terrainLavaGround::getGlsl()
+               + terrainMountainMeadow::getGlsl() + hdGround::getGlsl() + mountainLook::getGlsl()
+               + FRAGMENT_SHADER.text();
     });
     return source.text();
 }
@@ -664,16 +690,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
     if(material == Material::Ice && !isIceMaterialOn())
         material = Material::Land;
     const std::array<float, 2> period = {{periodPx[0], periodPx[1] * frame::GROUND_Y_SCALE}};
-    std::array<float, 2 * NUM_NOISE_LAYERS> cells;
-    std::array<float, 4 * NUM_NOISE_LAYERS> lattice;
-    for(unsigned k = 0; k < NUM_NOISE_LAYERS; k++)
-    {
-        const auto c = getCells(NOISE_LAYERS[k], period);
-        cells[2 * k] = c[0];
-        cells[2 * k + 1] = c[1];
-        for(unsigned i = 0; i < 4; i++)
-            lattice[4 * k + i] = static_cast<float>(NOISE_LAYERS[k].lattice[i]);
-    }
+    const NoiseUniforms noise = getNoiseUniforms(period);
     // (the HD ground texture replaces what the looks below paint on the original texture; on the edges it takes the
     // place of their colors, their shape stays)
     const bool isHd = hd && hd->tile;
@@ -686,8 +703,12 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
     const MaterialParams params = getMaterialParams(material, getVariation());
     glUseProgram(prog->program.get());
     glUniform2f(prog->period, period[0], period[1]);
-    glUniform2fv(prog->cells, NUM_NOISE_LAYERS, cells.data());
-    glUniform4fv(prog->lattice, NUM_NOISE_LAYERS, lattice.data());
+    glUniform2fv(prog->cells, NUM_NOISE_LAYERS, noise.cells.data());
+    glUniform4fv(prog->lattice, NUM_NOISE_LAYERS, noise.lattice.data());
+    state().noiseMap.apply(prog->program.get(), period, [&noise](unsigned program) {
+        glUniform2fv(glGetUniformLocation(program, "uCells"), NUM_NOISE_LAYERS, noise.cells.data());
+        glUniform4fv(glGetUniformLocation(program, "uLattice"), NUM_NOISE_LAYERS, noise.lattice.data());
+    });
     glUniform1f(prog->groundY, frame::GROUND_Y_SCALE);
     glUniform1f(prog->warp, WARP_PX);
     glUniform1i(prog->texture, 0);

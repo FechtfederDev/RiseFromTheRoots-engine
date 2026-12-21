@@ -102,8 +102,8 @@ void main()
     float iceRim = 0.0;
     if(uOverlay > 0.5)
     {
-        // Noise mask: three rotated layers, the border meanders around the triangle edges
-        float n = 0.55 * lnoise(vGround, 7) + 0.3 * lnoise(vGround, 8) + 0.15 * lnoise(vGround, 9);
+        // Noise mask (transitionNoise): the border meanders around the triangle edges
+        float n = transitionNoise(vGround);
         // (more contrast: the sum of the layers stays close to 0, then a border between strips one triangle wide
         // hardly left the node row and showed as a straight cut; the extremes stay)
         // (the same without the contrast for the slope of the bank of the ice: the contrast is infinitely steep at 0)
@@ -138,14 +138,14 @@ void main()
         if(uSnowOn > 0.5)
         {
             soft *= uSnowEdge.x;
-            x += uSnowEdge.y * lnoise(vGround + vec2(11.0, 23.0), 6);
+            x += uSnowEdge.y * fineNoise(vGround + vec2(11.0, 23.0));
         }
         // Beach: a wider, softer border, broken up by single tufts of grass on the sand and flecks of sand in the
         // grass (both ways alike, so the middle of the border stays where it was: buildable ground stays readable)
         if(vBorder.x > 0.0)
         {
             soft *= 1.0 + BEACH_WIDEN * vBorder.x;
-            float t = 0.6 * lnoise(vGround + vec2(31.0, 7.0), 9) + 0.4 * lnoise(vGround + vec2(3.0, 19.0), 8);
+            float t = beachNoise(vGround);
             x += vBorder.x * BEACH_TUFTS * (smoothstep(0.2, 0.5, t) - smoothstep(0.2, 0.5, -t));
         }
         // Rock (mountainLook seam): wider, broken up by patches of the land on the rock and a few flecks of rock on
@@ -154,7 +154,7 @@ void main()
         if(vBorder.y > 0.0)
         {
             soft *= 1.0 + ROCK_WIDEN * vBorder.y;
-            float t = 0.55 * lnoise(vGround + vec2(17.0, 41.0), 9) + 0.45 * lnoise(vGround + vec2(29.0, 11.0), 8);
+            float t = rockNoise(vGround);
             float open = 1.0 - smoothstep(ROCK_OPEN.x, ROCK_OPEN.y, share);
             x += vBorder.y * (ROCK_FLECKS * smoothstep(0.1, 0.4, t) - ROCK_PATCHES * open * smoothstep(0.1, 0.4, -t));
         }
@@ -192,7 +192,7 @@ void main()
     }
     if(uBright > 0.0 || uDry > 0.0)
     {
-        float bright = vFieldBary.x + 0.3 * lnoise(vGround, 6);
+        float bright = vFieldBary.x + 0.3 * fineNoise(vGround);
         color *= 1.0 + uBright * clamp(bright, -1.0, 1.0);
         // Dry patches: yellowish at the same luminance
         float dry = uDry * smoothstep(-0.05, 0.6, vFieldBary.y);

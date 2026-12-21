@@ -8,8 +8,10 @@
 #include "graphicsMod/TerrainLavaGround.h"
 #include "graphicsMod/TerrainMountain.h"
 #include "graphicsMod/TerrainMountainMeadow.h"
+#include "graphicsMod/TerrainNoiseMap.h"
 #include "graphicsMod/TerrainSnow.h"
 #include "graphicsMod/TerrainSurface.h"
+#include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/HdGround.h"
 #include <boost/test/unit_test.hpp>
@@ -687,6 +689,7 @@ BOOST_AUTO_TEST_CASE(FeaturesArePartOfTheTerrainProgram)
       {"mountain meadow", graphicsMod::terrainMountainMeadow::getGlsl()},
       {"lava ground", graphicsMod::terrainLavaGround::getGlsl()},
       {"hd ground", graphicsMod::hdGround::getGlsl()},
+      {"noise map", graphicsMod::terrainNoiseMap::getGlsl()},
     };
     for(const auto& feature : features)
     {
@@ -708,6 +711,51 @@ BOOST_AUTO_TEST_CASE(FeaturesArePartOfTheTerrainProgram)
             }
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(NoiseMapFineEnoughOrNone)
+{
+    namespace ts = graphicsMod::terrainSurface;
+    namespace nm = graphicsMod::terrainNoiseMap;
+    // The finest layer of the map (layer 9) spans several texels, also at the coarsest texel
+    BOOST_TEST(nm::MAX_TEXEL_PX * 2.f <= ts::getNoiseLayers()[9].cellSize);
+    // A map of 64 x 64 nodes: a texel per TEXEL_PX ground pixels
+    const std::array<float, 2> small = {{64.f * 56.f, 64.f * 28.f * graphicsMod::frame::GROUND_Y_SCALE}};
+    const std::array<unsigned, 2> size = nm::getSize(small, 16384);
+    BOOST_TEST(size[0] == static_cast<unsigned>(std::ceil(small[0] / nm::TEXEL_PX)));
+    BOOST_TEST(size[1] == static_cast<unsigned>(std::ceil(small[1] / nm::TEXEL_PX)));
+    // 256 x 256 nodes: limited to MAX_TEXELS, the texels coarser but not beyond MAX_TEXEL_PX
+    const std::array<float, 2> large = {{256.f * 56.f, 256.f * 28.f * graphicsMod::frame::GROUND_Y_SCALE}};
+    const std::array<unsigned, 2> limited = nm::getSize(large, 16384);
+    BOOST_TEST(limited[0] == nm::MAX_TEXELS);
+    BOOST_TEST(large[0] / static_cast<float>(limited[0]) <= nm::MAX_TEXEL_PX);
+    // The driver allows less: then fewer texels, or no map where they would get too coarse
+    BOOST_TEST((nm::getSize(small, 2048) == std::array<unsigned, 2>{{1792u, 1552u}}));
+    BOOST_TEST((nm::getSize(large, 2048) == std::array<unsigned, 2>{{0u, 0u}}));
+    // 1024 x 1024 nodes: no map, the shader computes the noise
+    const std::array<float, 2> huge = {{1024.f * 56.f, 1024.f * 28.f * graphicsMod::frame::GROUND_Y_SCALE}};
+    BOOST_TEST((nm::getSize(huge, 16384) == std::array<unsigned, 2>{{0u, 0u}}));
+}
+
+BOOST_AUTO_TEST_CASE(NoiseMapIsBakedWithTheFunctionsTheShaderReads)
+{
+    namespace ts = graphicsMod::terrainSurface;
+    namespace nm = graphicsMod::terrainNoiseMap;
+    const glslTest::Interface fs = glslTest::parse(ts::getFragmentShader());
+    BOOST_TEST(fs.uniforms.at("uNoiseMap").type == "sampler2D");
+    BOOST_TEST((fs.uniforms.at("uNoiseMapScale") == glslTest::Variable{"vec2", 0}));
+    const glslTest::Interface bake = glslTest::parse(
+      std::string("#version 120\n") + graphicsMod::glsl::Source("terrain/TerrainSurface.noise.glsl").text()
+      + nm::getGlsl() + graphicsMod::glsl::Source("terrain/TerrainNoiseMap.bake.frag.glsl").text());
+    const glslTest::Interface vs = glslTest::parse(graphicsMod::glsl::Source("light/ObjectShadow.vert.glsl").text());
+    BOOST_TEST(glslTest::getLinkErrors(vs, bake).empty(), boost::test_tools::per_element());
+    BOOST_TEST(bake.functions.count("terrainNoiseOf") == 1u);
+    // The uniforms the code sets for the bake: the layers as for the terrain and the size of a texel
+    BOOST_TEST((bake.uniforms.at("uCells") == glslTest::Variable{"vec2", ts::NUM_NOISE_LAYERS}));
+    BOOST_TEST((bake.uniforms.at("uLattice") == glslTest::Variable{"vec4", ts::NUM_NOISE_LAYERS}));
+    BOOST_TEST((bake.uniforms.at("uPeriod") == glslTest::Variable{"vec2", 0}));
+    BOOST_TEST((bake.uniforms.at("uTexelPx") == glslTest::Variable{"vec2", 0}));
+    BOOST_TEST(bake.uses("gl_FragCoord"));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
