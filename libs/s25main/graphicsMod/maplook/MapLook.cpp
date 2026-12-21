@@ -483,6 +483,11 @@ namespace {
         // Red times the alpha of the texture (cover) or red as it is (layers), the alpha for the alpha test
         glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
         glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, asLayers ? GL_REPLACE : GL_MODULATE);
+        if(asLayers)
+        {
+            // The game draws with a scale of 2, which would double the layer ids
+            glTexEnvf(GL_TEXTURE_ENV, GL_RGB_SCALE, 1.f);
+        }
         glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_PRIMARY_COLOR);
         glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_RGB, GL_SRC_COLOR);
         glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_TEXTURE);
