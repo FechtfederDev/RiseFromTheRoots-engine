@@ -2798,7 +2798,7 @@ msgid "Chain of the chosen type"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of all own workshops of the type chosen by a click (0 no chain)"
+msgid "Workshops view as a plan: the roads to the nearest suppliers and consumers of all own workshops of the types chosen in the window lit as a chain, its buildings in their colours and all others toned down, with the brightness in percent of the lights gliding along (0 no chain)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
@@ -2806,11 +2806,11 @@ msgid "Pulse of the chain"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: brightness in percent of the pulse running along the roads of the chain the way the goods go, bronze to the workshop and patina from it (0 no pulse)"
+msgid "Workshops view as a plan: brightness in percent of the lights gliding along the roads of the chain the way the goods go (0 none)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"
+msgid "Workshops view as a plan: seconds from one light gliding along a road of the chain to the next"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
@@ -3086,11 +3086,19 @@ msgid "Links of the chain shown on to the consumers"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
-msgid "A click on a workshop shows its chain"
+msgid "A click on a type shows its chain"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
-msgid "A click beside the workshops forgets it"
+msgid "Suppliers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Consumers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "%1% types"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp

@@ -313,15 +313,18 @@ GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 22, 22, Swit
                        "interface"))
 GM_SWITCH(far_view_workshop_chain_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Chain of the chosen type"), "far_view_economy_plan",
-          gettext_noop("Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and "
-                       "consumers of all own workshops of the type chosen by a click (0 no chain)"))
+          gettext_noop("Workshops view as a plan: the roads to the nearest suppliers and consumers of all own "
+                       "workshops of the types chosen in the window lit as a chain, its buildings in their colours and "
+                       "all others toned down, with the brightness in percent of the lights gliding along (0 no "
+                       "chain)"))
 GM_SWITCH(far_view_workshop_chain_pulse_percent, Main, false, true, 0, 100, 0, 100, 100, Switch, Prototype,
           "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Pulse of the chain"), "far_view_economy_plan",
-          gettext_noop("Workshops view as a plan: brightness in percent of the pulse running along the roads of the "
-                       "chain the way the goods go, bronze to the workshop and patina from it (0 no pulse)"))
+          gettext_noop("Workshops view as a plan: brightness in percent of the lights gliding along the roads of "
+                       "the chain the way the goods go (0 none)"))
 GM_SWITCH(far_view_workshop_chain_period_s, Main, false, true, 1, 10, 0, 3, 3, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Period of the pulse"), "far_view_economy_plan",
-          gettext_noop("Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"))
+          gettext_noop("Workshops view as a plan: seconds from one light gliding along a road of the chain to the "
+                       "next"))
 GM_SWITCH(far_view_workshop_chain_supply_links, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-25",
           gettext_noop("Top level"), "", gettext_noop("Suppliers of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: links the chain reaches back from the workshops of the chosen type, "

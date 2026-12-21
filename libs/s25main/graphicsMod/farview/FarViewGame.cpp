@@ -346,10 +346,13 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
     }
     if(showsEconomyPlan())
     {
-        if(object.getGOT() != GO_Type::NobUsual)
+        if(!isBuilding(object.getGOT()))
             return false;
-        const auto& building = static_cast<const nobUsual&>(object);
-        return isOwnLand(viewerId, building.getPlayer() + 1u) && isHighlightedWorkshop(building.getBuildingType());
+        // (the partners of the chain keep their colours with the workshops of the chosen types)
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        return isOwnLand(viewerId, building.getPlayer() + 1u)
+               && ((object.getGOT() == GO_Type::NobUsual && isHighlightedWorkshop(building.getBuildingType()))
+                   || workshopChain::isPartner(building.getPos()));
     }
     return false;
 }
@@ -362,9 +365,9 @@ HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase&
     if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object))
     {
         isHighlighted_ = true;
-        // (the workshops view highlights workshops only, each pulsing by its productivity)
-        mapLook::setHighlight(
-          true, showsEconomyPlan() ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
+        // (the workshops view lets its workshops pulse by their productivity, not the stores of the chain)
+        const bool isPulsing = showsEconomyPlan() && object.getGOT() == GO_Type::NobUsual;
+        mapLook::setHighlight(true, isPulsing ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
         return;
     }
     if(showsMilitaryPlan() && isBuilding(object.getGOT()))
@@ -658,6 +661,14 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
         observeMilitary(context, world, object, pos);
         return;
     }
+    // (the threads and the lights of the chain of the workshops view are placed from the own flags)
+    if(object.getGOT() == GO_Type::Flag && showsEconomyPlan() && context.world.viewer)
+    {
+        const auto& flag = static_cast<const noFlag&>(object);
+        if(isOwnLand(context.world.viewer->getPlayerId(), flag.getPlayer() + 1u))
+            goods::addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+        return;
+    }
     if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
         return;
     const Renderer* renderer = getRenderer(current());
@@ -692,9 +703,6 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     // Only what the viewer owns: the strength and the productivity of others are no business of the viewer
     if(!isOwnLand(context.world.viewer->getPlayerId(), owner + 1u))
         return;
-    if(showsEconomyPlan())
-        workshopChain::addDrawn(static_cast<const noBaseBuilding&>(object).getPos(),
-                                PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
     if(object.getGOT() == GO_Type::NobUsual && showsEconomyPlan())
     {
         const auto& building = static_cast<const nobUsual&>(object);

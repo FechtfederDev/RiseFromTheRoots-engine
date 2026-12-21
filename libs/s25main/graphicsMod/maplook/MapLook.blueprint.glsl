@@ -25,6 +25,9 @@ uniform float bpCopper;
 uniform float bpPulse;
 // The highlighted buildings have a golden outline and the outline of the toned objects (1) or none (0)
 uniform float bpHighlightOutline;
+// The chain of the workshops view: its roads lit as the gold roads (x, 1 or 0) and the opacity of the outline of the
+// accent round its buildings (y, 0 none)
+uniform vec2 bpChain;
 // The light of the borders times this (FarViewMapTable: more on the map table, where the own border is strong and
 // the borders of others are dashes, else 1)
 uniform float bpBorderGain;
@@ -141,21 +144,21 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     result = mix(result, OUTLINE_COLOUR, clamp(outer - object, 0.0, 1.0) * bpLook.y);
 
     float gold = bpLook.w * GOLD_GAIN;
+    vec3 accent = mix(GOLD, COPPER, bpCopper);
+    vec3 accentCore = mix(GOLD_CORE, COPPER_CORE, bpCopper);
 
-    // Gold roads: halo and a thin bright middle with pulses flowing along (the phase runs along the map, so the
-    // pulses of roads in different directions run at different speeds)
+    // Gold roads (copper in the workshops view): halo and a thin bright middle with pulses flowing along (the phase
+    // runs along the map, so the pulses of roads in different directions run at different speeds)
     float onGround = 1.0 - max(kept, object);
-    float thread = bpPulse > 0.0 ? 0.0 : covered.b;
+    float thread = bpPulse > 0.0 && bpChain.x < 0.5 ? 0.0 : covered.b;
     vec2 at = planOrigin + gl_FragCoord.xy * planScale;
     float wave = 0.5 + 0.5 * sin(6.2831853 * ((at.x * 0.6 + at.y) / FLOW_WAVELENGTH - bpTime * FLOW_SPEED));
     float pulse = wave * wave;
     float core = smoothstep(THREAD_CORE_FROM, THREAD_CORE_FULL, thread);
-    result = mix(result, GOLD, smoothstep(0.02, 0.6, thread) * THREAD_HALO * gold * onGround);
-    result = mix(result, mix(GOLD_CORE, GOLD_PALE, pulse), core * (0.55 + 0.45 * pulse) * min(gold, 1.0) * onGround);
+    result = mix(result, accent, smoothstep(0.02, 0.6, thread) * THREAD_HALO * gold * onGround);
+    result = mix(result, mix(accentCore, GOLD_PALE, pulse), core * (0.55 + 0.45 * pulse) * min(gold, 1.0) * onGround);
 
     // Highlighted buildings: their own colours, and a shimmer of gold or copper round them
-    vec3 accent = mix(GOLD, COPPER, bpCopper);
-    vec3 accentCore = mix(GOLD_CORE, COPPER_CORE, bpCopper);
     float reach = max(SHIMMER_REACH / abs(planScale.x), 2.0);
     vec2 r = invSize * reach;
     vec2 h = invSize * reach * 0.5;
@@ -176,7 +179,8 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     vec2 e = invSize * max(bpLook.z, 1.0);
     float edge = max(max(bpHighlight(uv + vec2(e.x, 0.0)), bpHighlight(uv - vec2(e.x, 0.0))),
                      max(bpHighlight(uv + vec2(0.0, e.y)), bpHighlight(uv - vec2(0.0, e.y))));
-    result = mix(result, accentCore, clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0) * bpHighlightOutline);
+    result = mix(result, accentCore,
+                 clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0) * max(bpHighlightOutline, bpChain.y));
     vec3 colour = clamp(rgb * vec3(1.04, 1.0, 0.92) * 0.95, 0.0, 1.0);
     // A pulsing workshop: brighter and towards the bright copper by its level
     float lift = bpPulse * clamp(covered.b / max(kept, 0.004), 0.0, 1.0);

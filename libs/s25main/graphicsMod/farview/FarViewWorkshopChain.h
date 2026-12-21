@@ -8,21 +8,23 @@
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/MapCoordinates.h"
-#include <optional>
+#include <map>
 #include <vector>
 
 class GameWorldBase;
 class GameWorldViewer;
 class GamePlayer;
 class nobUsual;
+class RoadSegment;
 namespace graphicsMod::frame {
 struct FrameContext;
 }
 
-/// The chain of a type of workshop chosen in the workshops view as a plan: a click on an own workshop chooses its type,
-/// and from all own workshops of the type the roads to their nearest suppliers and to their nearest consumers light up
-/// with a pulse running along them the way the goods go, in bronze to them and in patina from them, as many links back
-/// and on as set. Display only: reads the buildings, stores and roads of the viewer.
+/// The chain of the types of workshops chosen in the window of the workshops view as a plan: from all own workshops of
+/// the types the roads to their nearest suppliers and to their nearest consumers light up as the gold roads of the
+/// goods and roads view do (blueprint::setChainRoads), in copper, with lights gliding along them the way the goods go,
+/// as many links back and on as set. The buildings of the chain keep their colours. Display only: reads the buildings,
+/// stores and roads of the viewer.
 namespace graphicsMod::farView::workshopChain {
 
 /// The values of the settings in their units
@@ -30,11 +32,14 @@ struct Params
 {
     float opacity;          ///< "far_view_workshop_chain_percent" as a share, 0 no chain
     float pulse;            ///< "far_view_workshop_chain_pulse_percent" as a share, 0 the roads only
-    float period;           ///< "far_view_workshop_chain_period_s": seconds from one pulse to the next
+    float period;           ///< "far_view_workshop_chain_period_s": seconds from one light to the next
     unsigned supplyLinks;   ///< "far_view_workshop_chain_supply_links": links back to the suppliers
     unsigned consumerLinks; ///< "far_view_workshop_chain_consumer_links": links on to the consumers
 };
 Params getParams();
+
+/// The types whose chain the view shows: the workshops chosen in its window, none without a chain
+std::vector<BuildingType> getChainTypes();
 
 /// The goods a type of building needs (it consumes them in the chain of the goods and roads view)
 std::vector<GoodType> getInputs(BuildingType type);
@@ -60,26 +65,22 @@ struct Link
 /// store), at most maxConsumers of those, the nearest first
 std::vector<Link> getLinks(const GameWorldBase& world, const GamePlayer& player, const nobUsual& building,
                            size_t maxConsumers);
-/// The links of all own workshops of the type, and from their partners that are workshops the links on away from them,
-/// up to supplyLinks links back and consumerLinks links on (each partner followed once, at most maxLinks links, the
-/// nearer links first)
-std::vector<Link> getChainLinks(const GameWorldBase& world, const GamePlayer& player, BuildingType type,
-                                unsigned supplyLinks, unsigned consumerLinks, size_t maxConsumers, size_t maxLinks);
+/// The links of all own workshops of the types, and from their partners that are workshops the links on away from them,
+/// up to supplyLinks links back and consumerLinks links on (each partner followed once, at most maxLinks links each
+/// way, the nearer links first)
+std::vector<Link> getChainLinks(const GameWorldBase& world, const GamePlayer& player,
+                                const std::vector<BuildingType>& types, unsigned supplyLinks, unsigned consumerLinks,
+                                size_t maxConsumers, size_t maxLinks);
+/// The roads the links run over with the share of the light of each, the largest of the links over it: the share of
+/// a link by its stage (goods::getLinkShare), as the gold roads of the goods and roads view
+std::map<const RoadSegment*, float> getRoads(const GameWorldBase& world, const std::vector<Link>& links);
 
-/// A click of the viewer on the node pt of the map: in the workshops view as a plan it chooses the type of the own
-/// workshop there and forgets the one before if there is none (the click goes on to the game as before)
-void choose(const GameWorldViewer& viewer, MapPoint pt);
-/// The type of workshop chosen, none if none is
-std::optional<BuildingType> getChosen();
-/// Forgets the chosen type
-void forget();
-
-/// The frame starts: no building drawn yet
-void beginFrame();
-/// A building of the viewer at pt is drawn at pos (pixels of the world as the objects are drawn): the chain is placed
-/// from it
-void addDrawn(MapPoint pt, const PointF& pos);
-/// The roads of the chain with their pulses over the map of the far view, in the matrices of the objects
+/// The frame of the viewer starts, before the terrain draws its roads: finds the links of the chain again once a second
+/// of the game or when the choice changed, and lays its roads (blueprint::setChainRoads)
+void update(const GameWorldViewer& viewer);
+/// The building at pt is a partner in the chain shown: it keeps its colours as the workshops of the chosen types
+bool isPartner(MapPoint pt);
+/// The lights gliding along the roads of the chain over the map of the far view, in the matrices of the objects
 void draw(const frame::FrameContext& context);
 
 } // namespace graphicsMod::farView::workshopChain

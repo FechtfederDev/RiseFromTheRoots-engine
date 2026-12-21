@@ -30,7 +30,6 @@
 #include "graphicsMod/SwitchNotice.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
-#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
@@ -773,7 +772,6 @@ bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
         } else if(isScrolling)
             stopScrolling();
 
-        graphicsMod::farView::workshopChain::choose(worldViewer, gwv.getSelectedPt());
         return contextClick(mc);
 
     } else if(mc.num_tfingers < 2)

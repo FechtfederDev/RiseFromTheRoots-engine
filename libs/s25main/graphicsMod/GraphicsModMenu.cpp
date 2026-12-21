@@ -29,6 +29,29 @@ namespace graphicsMod { namespace menu {
             return std::find(keys.begin(), keys.end(), key) != keys.end();
         }
 
+        /// The pages with a slider added for each further value of the register that needs the switch of a page taking
+        /// them (its dependsOn), in their order there and named by their item of the menu
+        std::vector<ValuePage> addDependents(std::vector<ValuePage> pages)
+        {
+            for(ValuePage& page : pages)
+            {
+                if(!page.withDependents)
+                    continue;
+                const char* toggle = reg::entry(page.toggle).key;
+                for(const reg::Entry& e : reg::ENTRIES)
+                {
+                    const Key key = reg::keyOf(e);
+                    if(e.art == Art::Switch && !e.onOff && std::strcmp(e.dependsOn, toggle) == 0
+                       && !isIn(page.values, key))
+                    {
+                        page.values.push_back(key);
+                        page.names.push_back(e.menuItem);
+                    }
+                }
+            }
+            return pages;
+        }
+
         std::vector<Item> makeItems()
         {
             std::vector<Item> items;
@@ -346,7 +369,7 @@ namespace graphicsMod { namespace menu {
 
     const std::vector<ValuePage>& getValuePages()
     {
-        static const std::vector<ValuePage> pages = {
+        static const std::vector<ValuePage> listed = {
           {gettext_noop("Mud bank"),
            Key::water_mud_bank,
            {{Key::water_mud_bank_width_px, Key::water_mud_bank_shade_percent, Key::water_mud_bank_rings,
@@ -419,7 +442,8 @@ namespace graphicsMod { namespace menu {
              gettext_noop("Causes below (percent)"), gettext_noop("Size of the causes (px)"),
              gettext_noop("Chain (percent)"), gettext_noop("Pulse of the chain (percent)"),
              gettext_noop("Period of the chain (s)"), gettext_noop("Suppliers of the chain (links)"),
-             gettext_noop("Consumers of the chain (links)")}}},
+             gettext_noop("Consumers of the chain (links)")}},
+           true},
           {gettext_noop("Chronicle of the main menu"),
            Key::ui_menu_chronicle_fx,
            {{Key::ui_menu_chronicle_light_ms, Key::ui_menu_chronicle_light_percent}},
@@ -429,6 +453,8 @@ namespace graphicsMod { namespace menu {
            {Key::overlay_font_min_zoom_percent},
            {gettext_noop("Smallest zoom of the font (percent)")}},
         };
+        // With the values of the register added where a page takes them
+        static const std::vector<ValuePage> pages = addDependents(listed);
         return pages;
     }
 

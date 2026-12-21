@@ -8,6 +8,7 @@
 #include "CollisionDetection.h"
 #include "GamePlayer.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewChainFlow.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
@@ -18,6 +19,7 @@
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/containerUtils.h"
+#include "helpers/format.hpp"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
@@ -59,6 +61,11 @@ namespace {
     /// The line that tells how to choose the chain
     constexpr int HINT_HEIGHT = 16;
     constexpr float HINT_TEXT_SIZE = 12.f;
+    /// The legend of the chain in the line of the hint: a dot in the colour of the lights before each name, the space
+    /// between the dot and its name and between the two names
+    constexpr float LEGEND_DOT = 8.f;
+    constexpr int LEGEND_GAP = 5;
+    constexpr int LEGEND_SPACE = 16;
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
@@ -93,6 +100,32 @@ namespace {
         if(filled > bar.left)
             uiPainter::fillRect(uiPainter::RectF(bar.left, bar.top, filled, bar.bottom),
                                 tok::fromArgb(getProductivityColor(productivity, getEconomyLook())));
+    }
+    void drawLegend(const Rect& line)
+    {
+        int x = line.left;
+        const int y = panels::getCentreY(line);
+        for(const bool isSupply : {true, false})
+        {
+            const auto left = static_cast<float>(x);
+            const auto middle = static_cast<float>(y);
+            const uiPainter::RectF dot(left, middle - LEGEND_DOT / 2.f, left + LEGEND_DOT, middle + LEGEND_DOT / 2.f);
+            uiPainter::fillRoundRect(dot, LEGEND_DOT / 2.f, chainFlow::getColor(isSupply));
+            x += static_cast<int>(LEGEND_DOT) + LEGEND_GAP;
+            const std::string name = isSupply ? _("Suppliers") : _("Consumers");
+            panels::drawText(uiFont::Face::Text, HINT_TEXT_SIZE, DrawPoint(x, y), name,
+                             FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+            x += panels::getTextWidth(name, HINT_TEXT_SIZE) + LEGEND_SPACE;
+        }
+    }
+
+    std::string getChainHeading(const std::vector<BuildingType>& chosen)
+    {
+        if(chosen.empty())
+            return _("Chain");
+        if(chosen.size() == 1)
+            return std::string(_("Chain")) + ": " + _(BUILDING_NAMES[chosen.front()]);
+        return std::string(_("Chain")) + ": " + helpers::format(_("%1% types"), chosen.size());
     }
 } // namespace
 
@@ -145,7 +178,7 @@ Hit getHit(const Layout& layout, const Position& pos)
 {
     if(!isPointInRect(pos, layout.frame))
         return Hit{};
-    if(isPointInRect(pos, layout.heading))
+    if(isPointInRect(pos, layout.heading) || isPointInRect(pos, layout.chainHeading))
         return Hit{true, std::nullopt, true};
     if(isPointInRect(pos, layout.statisticsButton))
         return Hit{true, std::nullopt, false, true};
@@ -197,20 +230,23 @@ void draw(const GamePlayer& player)
                             !hasChosenWorkshops());
     for(const Cell& cell : layout.cells)
         drawCell(cell, getFigures(player, cell.type), player);
-    const std::optional<BuildingType> chosen = workshopChain::getChosen();
-    panels::drawHeadingLine(layout.chainHeading,
-                            chosen ? std::string(_("Chain")) + ": " + _(BUILDING_NAMES[*chosen]) : _("Chain"),
-                            chosen.has_value());
+    const std::vector<BuildingType>& chosen = getChosenWorkshops();
+    const bool hasChain = !workshopChain::getChainTypes().empty();
+    panels::drawHeadingLine(layout.chainHeading, getChainHeading(chosen), hasChain);
     if(layout.chainHint)
     {
-        panels::drawText(
-          uiFont::Face::Text, HINT_TEXT_SIZE, DrawPoint(layout.chainHint->left, panels::getCentreY(*layout.chainHint)),
-          chosen ? _("A click beside the workshops forgets it") : _("A click on a workshop shows its chain"),
-          FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+        if(hasChain)
+            drawLegend(*layout.chainHint);
+        else
+            panels::drawText(uiFont::Face::Text, HINT_TEXT_SIZE,
+                             DrawPoint(layout.chainHint->left, panels::getCentreY(*layout.chainHint)),
+                             _("A click on a type shows its chain"), FontStyle::LEFT | FontStyle::VCENTER,
+                             tok::TEXT_QUIET);
     }
-    // (without a chosen type the headquarters, where all chains meet)
-    const BuildingType base =
-      chosen && chainDepth::hasPicture(player.nation, *chosen) ? *chosen : BuildingType::Headquarters;
+    // (without a chosen type the headquarters, where all chains meet, else the one chosen last)
+    const BuildingType base = !chosen.empty() && chainDepth::hasPicture(player.nation, chosen.back()) ?
+                                chosen.back() :
+                                BuildingType::Headquarters;
     chainDepth::draw(layout.depth, player.nation, base);
     panels::drawStatisticsButton(layout.statisticsButton, statistics::isOpen());
     chainDepth::drawTooltip(layout.depth);

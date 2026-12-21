@@ -375,22 +375,6 @@ BOOST_AUTO_TEST_CASE(TheFartherLinksOfSuppliersAreFainter)
     BOOST_TEST(renderer.getSpots(facts).front().strength < near);
 }
 
-BOOST_AUTO_TEST_CASE(TheThreadsRunFromOneFlagToTheNextAlongTheWay)
-{
-    const MapPoint flagA(4, 4), flagB(7, 4);
-    const blueprint::GoldSegment segment{{flagA, MapPoint(5, 4), MapPoint(6, 4), flagB}, 1.f};
-    const auto pieces = blueprint::getThreadPieces(segment);
-    BOOST_TEST_REQUIRE(pieces.size() == 3u);
-    BOOST_TEST((pieces.front().first == flagA));
-    BOOST_TEST((pieces.back().second == flagB));
-    for(size_t i = 0; i + 1 < pieces.size(); i++)
-        BOOST_TEST((pieces[i].second == pieces[i + 1].first));
-    // No piece jumps from flag to flag past the way
-    for(const auto& [from, to] : pieces)
-        BOOST_TEST(!(from == flagA && to == flagB));
-    BOOST_TEST(blueprint::getThreadPieces(blueprint::GoldSegment{{flagA}, 1.f}).empty());
-}
-
 BOOST_AUTO_TEST_CASE(ACategoryShowsAllItsGoodsAtOnce)
 {
     unsigned numGoods = 0;

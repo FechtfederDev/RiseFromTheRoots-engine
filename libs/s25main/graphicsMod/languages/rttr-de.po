@@ -2799,20 +2799,20 @@ msgid "Chain of the chosen type"
 msgstr "Kette des gewählten Typs"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of all own workshops of the type chosen by a click (0 no chain)"
-msgstr "Betriebe als Plan: Deckkraft in Prozent der Wege zu den nächsten Zulieferern und Abnehmern aller eigenen Betriebe des per Klick gewählten Typs (0 keine Kette)"
+msgid "Workshops view as a plan: the roads to the nearest suppliers and consumers of all own workshops of the types chosen in the window lit as a chain, its buildings in their colours and all others toned down, with the brightness in percent of the lights gliding along (0 no chain)"
+msgstr "Betriebe als Plan: die Wege zu den nächsten Zulieferern und Abnehmern aller eigenen Betriebe der im Fenster gewählten Typen leuchten als Kette, ihre Gebäude in ihren Farben, alle anderen abgetönt, mit der Helligkeit in Prozent der Lichter, die darüber gleiten (0 keine Kette)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Pulse of the chain"
 msgstr "Puls der Kette"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: brightness in percent of the pulse running along the roads of the chain the way the goods go, bronze to the workshop and patina from it (0 no pulse)"
-msgstr "Betriebe als Plan: Helligkeit in Prozent des Pulses, der in Flussrichtung der Waren über die Wege der Kette läuft, Bronze zum Betrieb hin, Patina von ihm weg (0 kein Puls)"
+msgid "Workshops view as a plan: brightness in percent of the lights gliding along the roads of the chain the way the goods go (0 none)"
+msgstr "Betriebe als Plan: Helligkeit in Prozent der Lichter, die in Flussrichtung der Waren über die Wege der Kette gleiten (0 keine)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"
-msgstr "Betriebe als Plan: Sekunden von einem Puls über die Wege der Kette bis zum nächsten"
+msgid "Workshops view as a plan: seconds from one light gliding along a road of the chain to the next"
+msgstr "Betriebe als Plan: Sekunden von einem Licht, das über einen Weg der Kette gleitet, bis zum nächsten"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Chain (percent)"
@@ -3087,12 +3087,20 @@ msgid "Links of the chain shown on to the consumers"
 msgstr "Gezeigte Glieder der Kette weiter zu den Abnehmern"
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
-msgid "A click on a workshop shows its chain"
-msgstr "Klick auf einen Betrieb zeigt seine Kette"
+msgid "A click on a type shows its chain"
+msgstr "Klick auf einen Typ zeigt seine Kette"
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
-msgid "A click beside the workshops forgets it"
-msgstr "Klick daneben blendet sie aus"
+msgid "Suppliers"
+msgstr "Zulieferer"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Consumers"
+msgstr "Abnehmer"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "%1% types"
+msgstr "%1% Typen"
 
 #: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
 msgid "no treaty, the AI does not answer"

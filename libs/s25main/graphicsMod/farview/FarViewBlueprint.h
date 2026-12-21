@@ -43,7 +43,8 @@ enum class Accent
 Accent getAccent();
 
 /// The edges of the roads of the viewer that lie on the shortest ways between the flags of the links of the chain of
-/// the goods and roads view as a plan, found again once a second of the game
+/// the goods and roads view as a plan, found again once a second of the game, or in the workshops view as a plan those
+/// of its chain (setChainRoads), lit the same way in copper
 class GoldRoads
 {
 public:
@@ -55,8 +56,10 @@ public:
 
 private:
     bool isActive_ = false;
-    /// The view has gold roads (those of the workshops view stay plain)
+    /// The view has gold roads (those of the workshops view only with a chain)
     bool hasGold_ = false;
+    /// The roads are those of the chain of the workshops view
+    bool isChain_ = false;
     unsigned width_ = 0;
 };
 
@@ -67,11 +70,11 @@ struct GoldSegment
     std::vector<MapPoint> nodes;
     float share;
 };
-/// The pieces of the threads along a segment: one between each two nodes of its way that follow each other, so a
-/// thread runs along the road from one flag to the next and never across to a flag farther off
-std::vector<std::pair<MapPoint, MapPoint>> getThreadPieces(const GoldSegment& segment);
-/// The segments of the gold roads of the last search (GoldRoads)
+/// The segments of the gold roads of the last search (GoldRoads), in the workshops view those of its chain
 const std::vector<GoldSegment>& getGoldSegments();
+/// The roads of the chain of the workshops view with their shares of the light (1 in full), laid before the terrain
+/// draws its roads; none: the view shows no chain
+void setChainRoads(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments);
 /// The shortest way over the roads to a flag: the flag before it on the way, the segment of road from that one to it
 /// and the length of the way
 struct Way

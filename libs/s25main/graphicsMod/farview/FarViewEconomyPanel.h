@@ -15,10 +15,11 @@ class GamePlayer;
 
 /// The window of the workshops at the left of the workshops view as a plan (FarViewPanels): the types of the window of
 /// the productivities of the game, each with the number of the own buildings and their average productivity as that
-/// window shows it. A click on a type adds it to the highlighted ones or takes it out again (farView::chooseWorkshop),
-/// a click on the heading highlights all again, the heading names the type under the mouse. Under the types the chain
-/// of the type chosen on the map (FarViewWorkshopChain): how to choose it and the depth of its links back to the
-/// suppliers and on to the consumers. Display only: it reads the buildings of the own player and nothing else.
+/// window shows it. A click on a type adds it to the highlighted ones and to the chain or takes it out again
+/// (farView::chooseWorkshop), a click on a heading highlights all again, the heading names the type under the mouse.
+/// Above the types the chain of the chosen types (FarViewWorkshopChain): how to choose it or the legend of its lights,
+/// and the depth of its links back to the suppliers and on to the consumers. Display only: it reads the buildings of
+/// the own player and nothing else.
 namespace graphicsMod::farView::economyPanel {
 
 /// The field of a type with its picture, its number and its productivity

@@ -58,6 +58,9 @@ namespace {
         std::vector<GoldSegment> segments;
         /// The places of the types of buildings in the chain of the goods and roads view
         goods::PlaceTable chainPlaces;
+        /// The roads of the chain of the workshops view, laid by setChainRoads
+        std::unordered_map<unsigned, float> chainEdges;
+        std::vector<GoldSegment> chainSegments;
     };
 
     Cache& cache()
@@ -91,15 +94,16 @@ namespace {
     }
 
     /// The gold of the segments: their edges and their ways for the threads
-    void addSegments(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments, Cache& c)
+    void addSegments(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments,
+                     std::unordered_map<unsigned, float>& edges, std::vector<GoldSegment>& golds)
     {
         for(const auto& [segment, share] : segments)
         {
-            addEdges(world, *segment, share, c.edges);
+            addEdges(world, *segment, share, edges);
             GoldSegment gold{{segment->getF1()->getPos()}, share};
             for(unsigned i = 0; i < segment->getLength(); i++)
                 gold.nodes.push_back(world.getNeighbour(gold.nodes.back(), segment->getRoute(i)));
-            c.segments.push_back(std::move(gold));
+            golds.push_back(std::move(gold));
         }
     }
 
@@ -117,7 +121,7 @@ namespace {
         {
             for(const RoadSegment* segment : getNetwork(world, c.player))
                 segments[segment] = 1.f;
-            addSegments(world, segments, c);
+            addSegments(world, segments, c.edges, c.segments);
             return;
         }
         // (the way back from the flag to the source of the ways, if the roads join them)
@@ -158,7 +162,7 @@ namespace {
                 addWay(waysFrom(members[from].building->getFlag()), members[to].building->getFlag(), share);
             }
         }
-        addSegments(world, segments, c);
+        addSegments(world, segments, c.edges, c.segments);
     }
 } // namespace
 
@@ -232,13 +236,18 @@ Accent getAccent()
 GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 {
     // (the military view as a plan has no gold roads: they would join all its buildings)
-    if(!showsGoodsPlan())
+    if(!showsGoodsPlan() && !showsEconomyPlan())
         return;
     isActive_ = true;
-    if(showsEconomyPlan())
-        return;
-    Cache& c = cache();
     const GameWorldBase& world = viewer.getWorld();
+    if(showsEconomyPlan())
+    {
+        isChain_ = true;
+        width_ = world.getWidth();
+        hasGold_ = !cache().chainEdges.empty();
+        return;
+    }
+    Cache& c = cache();
     const unsigned period = world.getEvMgr().getCurrentGF() / SEARCH_PERIOD_GF;
     const std::vector<GoodType> goods = goods::getGoods();
     const goods::Depth depth = goods::getParams().depth;
@@ -261,7 +270,7 @@ float GoldRoads::getShare(const MapPoint pt, const RoadDir dir) const
 {
     if(!hasGold_)
         return 0.f;
-    const auto& edges = cache().edges;
+    const auto& edges = isChain_ ? cache().chainEdges : cache().edges;
     const auto it = edges.find(getEdgeKey(width_, pt, dir));
     return it != edges.end() ? it->second : 0.f;
 }
@@ -271,17 +280,17 @@ const goods::ChainPlace& getChainPlace(const BuildingType type)
     return cache().chainPlaces[type];
 }
 
-std::vector<std::pair<MapPoint, MapPoint>> getThreadPieces(const GoldSegment& segment)
-{
-    std::vector<std::pair<MapPoint, MapPoint>> pieces;
-    for(size_t i = 0; i + 1 < segment.nodes.size(); i++)
-        pieces.emplace_back(segment.nodes[i], segment.nodes[i + 1]);
-    return pieces;
-}
-
 const std::vector<GoldSegment>& getGoldSegments()
 {
-    return cache().segments;
+    return showsEconomyPlan() ? cache().chainSegments : cache().segments;
+}
+
+void setChainRoads(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments)
+{
+    Cache& c = cache();
+    c.chainEdges.clear();
+    c.chainSegments.clear();
+    addSegments(world, segments, c.chainEdges, c.chainSegments);
 }
 
 void upload(const unsigned program)
@@ -296,6 +305,11 @@ void upload(const unsigned program)
     // by that of their spots: the gold shimmer would cover it)
     glUniform1f(glGetUniformLocation(program, "bpShimmer"),
                 showsGoodsPlan() || showsEconomyPlan() ? GOODS_SHIMMER_SHARE : 1.f);
+    // (the chain of the workshops view lights its roads as the gold roads, the pulse of its workshops keeps to them)
+    const bool hasChain = showsEconomyPlan() && !cache().chainSegments.empty();
+    glUniform2f(glGetUniformLocation(program, "bpChain"), hasChain ? 1.f : 0.f,
+                hasChain ? static_cast<float>(reg::value(reg::Key::far_view_workshop_chain_outline_percent)) / 100.f :
+                           0.f);
 }
 
 } // namespace graphicsMod::farView::blueprint
