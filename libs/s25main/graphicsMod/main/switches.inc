@@ -198,6 +198,14 @@ GM_SWITCH(far_view_goods_links, Main, false, true, 0, 3, 0, 1, 1, Switch, Protot
           gettext_noop("Top level"), "", gettext_noop("Links of the chain"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: how many links of suppliers before the producers are shown (0 only "
                        "producers, consumers and stores)"))
+GM_SWITCH(far_view_goods_up, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Links before"), "far_view_goods_plan",
+          gettext_noop("Goods and roads view: how many links of suppliers before the producers are shown, set in the "
+                       "window of the goods (0 none)"))
+GM_SWITCH(far_view_goods_down, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Links after"), "far_view_goods_plan",
+          gettext_noop("Goods and roads view: how many links of consumers after the producers are shown, set in the "
+                       "window of the goods (0 none, 2 also those that need what the consumers make)"))
 GM_SWITCH(far_view_goods_threads_percent, Main, false, true, 0, 100, 0, 60, 60, Switch, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Threads"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: opacity of the threads between the flags of the chain in percent"))
