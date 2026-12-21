@@ -6,6 +6,7 @@
 #include "Loader.h"
 #include "driver/MouseCoords.h"
 #include "files.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "gameTypes/BuildingType.h"
 #include <string>
@@ -21,6 +22,14 @@ ctrlBuildingIcon::ctrlBuildingIcon(Window* const parent, const unsigned id, cons
  */
 void ctrlBuildingIcon::drawImpl()
 {
+    graphicsMod::uiTheme::BuildingButton themed;
+    themed.rect = getDrawRect();
+    themed.isHighlighted = state == ButtonState::Hover;
+    themed.isPressed = state == ButtonState::Pressed;
+    themed.building = dynamic_cast<const glArchivItem_Bitmap*>(LOADER.getBuildingTex(nation, type));
+    themed.icon = LOADER.getNationIcon(nation, type);
+    if(graphicsMod::uiTheme::drawBuildingButton(themed))
+        return;
     if(state == ButtonState::Hover || state == ButtonState::Pressed)
         LOADER.getImageN("io", 0)->drawPart(getDrawRect());
     glArchivItem_Bitmap* image = LOADER.getNationIcon(nation, type);

@@ -322,10 +322,10 @@ void IngameWindow::drawImpl()
 {
     if(isModal_ && !isActive())
         setActive(true);
-    if(!isMinimized_)
-        drawBackground();
     if(DrawThemedFrame())
         return;
+    if(!isMinimized_)
+        drawBackground();
     // Black border
     // TODO: It would be better if this was included in the windows size. But the controls are added with absolute
     // positions so adding the border to the size would move the border imgs inward into the content.
@@ -504,8 +504,11 @@ bool IngameWindow::DrawThemedFrame()
     frame.rightButton = getButtonBounds(IwButton::PinOrMinimize);
     frame.rightButtonKind = rightKind;
     frame.rightButtonState = toThemeState(buttonStates_[IwButton::PinOrMinimize]);
-    if(!uiTheme::drawWindowFrame(frame))
+    if(!uiTheme::drawWindowShadow(frame.rect))
         return false;
+    if(!isMinimized_)
+        drawBackground();
+    uiTheme::drawWindowFrame(frame);
     if(!isMinimized_)
     {
         Window::drawImpl();

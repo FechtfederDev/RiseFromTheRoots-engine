@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "Rect.h"
 #include "UiTokens.h"
 
 /// Shapes of the interface theme drawn with the fixed function of GL in units of the interface. Edges are put on whole
@@ -12,7 +13,7 @@ namespace graphicsMod::uiPainter {
 
 struct RectF
 {
-    constexpr RectF(float leftX, float topY, float rightX, float bottomY)
+    constexpr RectF(float leftX, float topY, float rightX, float bottomY) noexcept
         : left(leftX), top(topY), right(rightX), bottom(bottomY)
     {}
     float left, top, right, bottom;
@@ -22,6 +23,9 @@ struct RectF
     /// The rectangle grown by d on every side (shrunk for d < 0)
     constexpr RectF grown(float d) const { return RectF(left - d, top - d, right + d, bottom + d); }
 };
+
+/// The rectangle of RttR in units of the interface
+RectF toRectF(const Rect& rect);
 
 /// Screen pixels per unit of the interface (window size over render size)
 float getScale();
@@ -40,5 +44,7 @@ void dropShadow(const RectF& rect, float radius, float offsetY, float blur, uiTo
 void grid(const RectF& rect, float step, uiTokens::Rgba color, float scale);
 /// Straight line from (x0, y0) to (x1, y1) of the given width (symbols of the window buttons)
 void line(float x0, float y0, float x1, float y1, float width, uiTokens::Rgba color);
+/// The part texCoords (0..1) of the texture drawn into the rectangle, modulated by the colour (pictures in buttons)
+void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color);
 
 } // namespace graphicsMod::uiPainter

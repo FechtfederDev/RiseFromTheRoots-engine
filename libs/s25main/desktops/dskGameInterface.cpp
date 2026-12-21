@@ -28,6 +28,7 @@
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/format.hpp"
 #include "helpers/strUtils.h"
 #include "helpers/toString.h"
@@ -395,6 +396,13 @@ void dskGameInterface::msgPaintBefore()
     glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
     imgButtonBar.drawFull(
       DrawPoint((screenSize.x - imgButtonBar.getWidth()) / 2, screenSize.y - imgButtonBar.getHeight()));
+}
+
+void dskGameInterface::drawImpl()
+{
+    // Its controls are the buttons of the bar at the bottom: like the frame around the screen they keep the original
+    const graphicsMod::uiTheme::OriginalLookScope originalLook;
+    Desktop::drawImpl();
 }
 
 void dskGameInterface::msgPaintAfter()

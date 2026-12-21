@@ -123,6 +123,7 @@ protected:
     bool contextClick(const MouseCoords& mc);
 
     void msgButtonClick(unsigned ctrl_id) override;
+    void drawImpl() override;
     void msgPaintBefore() override;
     void msgPaintAfter() override;
     bool msgLeftDown(const MouseCoords& mc) override;

@@ -5,11 +5,13 @@
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiFont.h"
+#include "graphicsMod/ui/UiOrnament.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "gameTypes/TextureColor.h"
 #include "s25util/colors.h"
 #include <boost/test/unit_test.hpp>
+#include <cmath>
 #include <string>
 #include <test/testConfig.h>
 
@@ -54,6 +56,12 @@ BOOST_AUTO_TEST_CASE(OffByDefaultDrawsNothing)
                            COLOR_WHITE};
     BOOST_TEST(!uiTheme::drawBox(box));
     BOOST_TEST(!uiTheme::drawWindowBackground(Rect(0, 0, 40, 20)));
+    BOOST_TEST(!uiTheme::drawWindowShadow(Rect(0, 0, 40, 20)));
+    BOOST_TEST(!uiTheme::drawTabBackground(Rect(0, 0, 40, 20)));
+    uiTheme::BuildingButton button;
+    button.rect = Rect(0, 0, 36, 36);
+    button.isHighlighted = true;
+    BOOST_TEST(!uiTheme::drawBuildingButton(button));
 }
 
 BOOST_AUTO_TEST_CASE(ChosenThemeFollowsTheNewLook)
@@ -73,6 +81,31 @@ BOOST_AUTO_TEST_CASE(ChosenThemeFollowsTheNewLook)
     BOOST_TEST(uiTheme::isEnabled());
     BOOST_TEST(!nl::isOn());
     nl::setOn(true);
+    BOOST_TEST(uiTheme::isActive());
+}
+
+BOOST_AUTO_TEST_CASE(OriginalLookScopeLeavesTheDrawingToTheOriginal)
+{
+    const auto* entry = graphicsMod::reg::find("ui_theme");
+    if(!entry)
+        return; // Register without the switch
+    graphicsMod::reg::set(graphicsMod::reg::keyOf(*entry), 1);
+    const uiTheme::Box box{Rect(0, 0, 40, 20), TextureColor::Green1, uiTheme::BoxPart::Content, true, true, false,
+                           COLOR_WHITE};
+    BOOST_TEST_REQUIRE(uiTheme::isActive());
+    {
+        // In the scope, nested too, every hook leaves the drawing to RttR; the choice and the all key stay
+        const uiTheme::OriginalLookScope outer;
+        {
+            const uiTheme::OriginalLookScope inner;
+            BOOST_TEST(!uiTheme::isActive());
+        }
+        BOOST_TEST(!uiTheme::isActive());
+        BOOST_TEST(!uiTheme::drawBox(box));
+        BOOST_TEST(!uiTheme::drawTabBackground(Rect(0, 0, 40, 20)));
+        BOOST_TEST(uiTheme::isEnabled());
+        BOOST_TEST(uiTheme::isShown());
+    }
     BOOST_TEST(uiTheme::isActive());
 }
 
@@ -115,6 +148,67 @@ BOOST_AUTO_TEST_CASE(TextSizeFollowsTheBitmapFont)
 {
     BOOST_TEST(uiTheme::getTextSize(12, false) < uiTheme::getTextSize(12, true));
     BOOST_TEST(uiTheme::getTextSize(24, false) == 2.f * uiTheme::getTextSize(12, false));
+}
+
+BOOST_AUTO_TEST_CASE(PicturesKeepTheirAspectInTheButton)
+{
+    using graphicsMod::uiPainter::RectF;
+    const RectF bounds(10.f, 20.f, 42.f, 52.f);
+    // A wide building fills the width and is centred in the height
+    const RectF wide = uiTheme::fitPicture(Extent(80, 40), bounds);
+    BOOST_TEST(wide.getWidth() == 32.f);
+    BOOST_TEST(wide.getHeight() == 16.f);
+    BOOST_TEST(wide.top - bounds.top == bounds.bottom - wide.bottom);
+    // A small high one is enlarged to the height
+    const RectF high = uiTheme::fitPicture(Extent(10, 20), bounds);
+    BOOST_TEST(high.getHeight() == 32.f);
+    BOOST_TEST(high.getWidth() == 16.f);
+    BOOST_TEST(high.left - bounds.left == bounds.right - high.right);
+    // Nothing to fit
+    BOOST_TEST(uiTheme::fitPicture(Extent(0, 20), bounds).getWidth() == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(MeanderStaysSharpInsideItsBand)
+{
+    using graphicsMod::uiPainter::RectF;
+    namespace uiOrnament = graphicsMod::uiOrnament;
+    for(const float height : {6.f, 9.f, 15.f})
+    {
+        const RectF band(3.f, 100.f, 203.f, 100.f + height);
+        const auto strokes = uiOrnament::getMeanderStrokes(band);
+        BOOST_TEST_REQUIRE(!strokes.empty());
+        float left = band.right, right = band.left;
+        for(const RectF& stroke : strokes)
+        {
+            // Whole screen pixels inside the band
+            BOOST_TEST(stroke.left == std::round(stroke.left));
+            BOOST_TEST(stroke.top == std::round(stroke.top));
+            BOOST_TEST(stroke.right == std::round(stroke.right));
+            BOOST_TEST(stroke.bottom == std::round(stroke.bottom));
+            BOOST_TEST(stroke.getWidth() >= 1.f);
+            BOOST_TEST(stroke.getHeight() >= 1.f);
+            BOOST_TEST(stroke.top >= band.top);
+            BOOST_TEST(stroke.bottom <= band.bottom);
+            left = std::min(left, stroke.left);
+            right = std::max(right, stroke.right);
+        }
+        BOOST_TEST(left >= band.left);
+        BOOST_TEST(right <= band.right);
+        // Centred: the space left and right differs by a pixel at most
+        BOOST_TEST(std::abs((left - band.left) - (band.right - right)) <= 1.f);
+        // No pixel is covered twice, so a faint colour stays even
+        for(size_t i = 0; i < strokes.size(); ++i)
+        {
+            for(size_t j = i + 1; j < strokes.size(); ++j)
+            {
+                const bool overlaps = strokes[i].left < strokes[j].right && strokes[j].left < strokes[i].right
+                                      && strokes[i].top < strokes[j].bottom && strokes[j].top < strokes[i].bottom;
+                BOOST_TEST(!overlaps);
+            }
+        }
+    }
+    // A band too short for one cell stays empty
+    BOOST_TEST(uiOrnament::getMeanderStrokes(RectF(0.f, 0.f, 10.f, 8.f)).empty());
 }
 
 BOOST_AUTO_TEST_CASE(CapitalsOfTitles)

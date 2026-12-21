@@ -76,6 +76,12 @@ namespace {
     };
 } // namespace
 
+RectF toRectF(const Rect& rect)
+{
+    return RectF(static_cast<float>(rect.left), static_cast<float>(rect.top), static_cast<float>(rect.right),
+                 static_cast<float>(rect.bottom));
+}
+
 float getScale()
 {
     const Extent renderSize = VIDEODRIVER.getRenderSize();
@@ -205,6 +211,29 @@ void line(float x0, float y0, float x1, float y1, float width, uiTokens::Rgba co
     glVertex2f(x1 - nx, y1 - ny);
     glVertex2f(x1 + nx, y1 + ny);
     glEnd();
+}
+
+void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color)
+{
+    if(!texture || color.a == 0 || rect.getWidth() <= 0.f || rect.getHeight() <= 0.f)
+        return;
+    VIDEODRIVER.bindTexture(texture);
+    const bool isCulling = glIsEnabled(GL_CULL_FACE) == GL_TRUE;
+    if(isCulling)
+        glDisable(GL_CULL_FACE);
+    setColor(color);
+    glBegin(GL_QUADS);
+    glTexCoord2f(texCoords.left, texCoords.top);
+    glVertex2f(rect.left, rect.top);
+    glTexCoord2f(texCoords.left, texCoords.bottom);
+    glVertex2f(rect.left, rect.bottom);
+    glTexCoord2f(texCoords.right, texCoords.bottom);
+    glVertex2f(rect.right, rect.bottom);
+    glTexCoord2f(texCoords.right, texCoords.top);
+    glVertex2f(rect.right, rect.top);
+    glEnd();
+    if(isCulling)
+        glEnable(GL_CULL_FACE);
 }
 
 } // namespace graphicsMod::uiPainter

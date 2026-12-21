@@ -6,6 +6,7 @@
 #include "Loader.h"
 #include "ctrlButton.h"
 #include "ctrlGroup.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "ogl/glArchivItem_Bitmap.h"
 struct MouseCoords;
 
@@ -127,8 +128,9 @@ void ctrlTab::drawImpl()
 
     // TODO: What is this really?
     int headerSize = tab_count * 36;
-    LOADER.getImageN("io", 3)->drawPart(
-      Rect(getDrawPos() + DrawPoint(headerSize, 0), Extent(getSize().x - headerSize, 45)));
+    const Rect headerRect(getDrawPos() + DrawPoint(headerSize, 0), Extent(getSize().x - headerSize, 45));
+    if(!graphicsMod::uiTheme::drawTabBackground(headerRect))
+        LOADER.getImageN("io", 3)->drawPart(headerRect);
 
     draw3D(Rect(getDrawPos() + DrawPoint(0, 32), Extent(getSize().x, 13)), TextureColor::Green1, true);
 

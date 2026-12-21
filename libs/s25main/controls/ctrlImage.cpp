@@ -16,6 +16,7 @@ ctrlImage::~ctrlImage() = default;
 void ctrlImage::drawImpl()
 {
     const Rect rect(getDrawPos(), getImageRect().getSize());
+    const graphicsMod::uiTheme::WorldPictureScope worldPictures;
     if(!graphicsMod::uiTheme::drawMenuImage(getImage(), rect))
         drawImage(rect);
 }

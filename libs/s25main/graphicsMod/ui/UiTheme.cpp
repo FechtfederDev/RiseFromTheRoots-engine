@@ -4,9 +4,11 @@
 
 #include "UiTheme.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "UiFont.h"
 #include "UiMenus.h"
+#include "UiOrnament.h"
 #include "UiPainter.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
@@ -23,6 +25,7 @@ namespace graphicsMod::uiTheme {
 namespace {
     namespace tok = uiTokens;
     using uiPainter::RectF;
+    using uiPainter::toRectF;
 
     /// Size of the TrueType fonts relative to the line height of the bitmap font they replace: the capitals of
     /// Inter come out about as high as those of the original, the inscription capitals of the titles a bit higher
@@ -51,11 +54,16 @@ namespace {
     constexpr float PIN_HEAD_INSET = 0.25f;
     /// Shadow under a raised field: moved down by one unit (0 1px 0 of the design)
     constexpr float FIELD_SHADOW_OFFSET = 1.f;
+    /// Meander along the bottom bar of a window: its height in parts of the bar, its distance to the corners
+    constexpr float MEANDER_HEIGHT = 0.6f;
+    constexpr float MEANDER_INSET = 4.f;
 
     struct State
     {
         bool isShown = true;
         bool hasTriedFonts = false;
+        /// Open instances of OriginalLookScope
+        unsigned numOriginalScopes = 0;
     };
     State& state()
     {
@@ -82,12 +90,6 @@ namespace {
     constexpr unsigned toColor(tok::Rgba c, unsigned alpha)
     {
         return makeColor(static_cast<unsigned char>(alpha), c.r, c.g, c.b);
-    }
-
-    RectF toRectF(const Rect& rect)
-    {
-        return RectF(static_cast<float>(rect.left), static_cast<float>(rect.top), static_cast<float>(rect.right),
-                     static_cast<float>(rect.bottom));
     }
 
     bool isAccent(TextureColor color) { return color == TextureColor::Red1 || color == TextureColor::Red2; }
@@ -271,7 +273,18 @@ void setShown(bool shown)
 
 bool isActive()
 {
-    return isShown() && isEnabled();
+    return state().numOriginalScopes == 0 && isShown() && isEnabled();
+}
+
+OriginalLookScope::OriginalLookScope()
+{
+    ++state().numOriginalScopes;
+}
+
+OriginalLookScope::~OriginalLookScope()
+{
+    RTTR_Assert(state().numOriginalScopes > 0);
+    --state().numOriginalScopes;
 }
 
 unsigned mapTextColor(unsigned color)
@@ -350,6 +363,15 @@ bool drawWindowBackground(const Rect& rect)
     return true;
 }
 
+bool drawWindowShadow(const Rect& rect)
+{
+    if(!isActive())
+        return false;
+    const RectF r = uiPainter::snap(toRectF(rect), uiPainter::getScale());
+    uiPainter::dropShadow(r, tok::RADIUS, tok::SHADOW_OFFSET, tok::SHADOW_BLUR, tok::SHADOW);
+    return true;
+}
+
 bool drawWindowFrame(const WindowFrame& frame)
 {
     if(!isActive())
@@ -361,17 +383,27 @@ bool drawWindowFrame(const WindowFrame& frame)
     const auto right = static_cast<float>(frame.contentOffsetEnd.x);
     const auto bottom = static_cast<float>(frame.contentOffsetEnd.y);
 
-    uiPainter::dropShadow(r, tok::RADIUS, tok::SHADOW_OFFSET, tok::SHADOW_BLUR, tok::SHADOW);
-    // Title bar, side borders and bottom bar around the client area, which the window draws itself
-    uiPainter::fillRect(RectF(r.left, r.top, r.right, r.top + top), tok::BAR);
-    uiPainter::fillRect(RectF(r.left, r.bottom - bottom, r.right, r.bottom), tok::BAR);
-    if(!frame.isMinimized)
+    // Title bar, side borders and bottom bar around the client area, which the window draws itself; the bars take
+    // the rounded corners of the window, the borders reach under them
+    const RectF bottomBar(r.left, r.bottom - bottom, r.right, r.bottom);
+    if(frame.isMinimized)
     {
-        uiPainter::fillRect(RectF(r.left, r.top + top, r.left + left, r.bottom - bottom), tok::BAR);
-        uiPainter::fillRect(RectF(r.right - right, r.top + top, r.right, r.bottom - bottom), tok::BAR);
+        uiPainter::fillRoundRect(r, tok::RADIUS, tok::BAR);
+    } else
+    {
+        uiPainter::fillRoundRect(RectF(r.left, r.top, r.right, r.top + top), tok::RADIUS, tok::BAR);
+        uiPainter::fillRoundRect(bottomBar, tok::RADIUS, tok::BAR);
+        uiPainter::fillRect(RectF(r.left, r.top + tok::RADIUS, r.left + left, r.bottom - tok::RADIUS), tok::BAR);
+        uiPainter::fillRect(RectF(r.right - right, r.top + tok::RADIUS, r.right, r.bottom - tok::RADIUS), tok::BAR);
         const RectF client(r.left + left, r.top + top, r.right - right, r.bottom - bottom);
         uiPainter::strokeRoundRect(client.grown(tok::LINE_WIDTH), 0.f, tok::LINE_WIDTH, tok::LINE);
     }
+    // The meander of the plan along the bottom bar, between the corners
+    const float bandHeight = std::round(bottom * MEANDER_HEIGHT * scale) / scale;
+    const float bandTop = bottomBar.top + ((bottom - bandHeight) / 2.f);
+    uiOrnament::meander(
+      RectF(r.left + left + MEANDER_INSET, bandTop, r.right - right - MEANDER_INSET, bandTop + bandHeight),
+      tok::ORNAMENT_FAINT);
     uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, frame.isActive ? tok::ORNAMENT : tok::ORNAMENT_FAINT);
 
     drawTitleButton(frame.leftButton, frame.leftButtonKind, frame.leftButtonState);

@@ -6,7 +6,9 @@
 
 #include "DrawPoint.h"
 #include "Rect.h"
+#include "UiPainter.h"
 #include "ogl/FontStyle.h"
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -17,6 +19,9 @@ class ITexture;
 namespace graphicsMod::uiFont {
 enum class Face;
 } // namespace graphicsMod::uiFont
+namespace hdAssets {
+class WorldScope;
+} // namespace hdAssets
 
 /// Theme of the user interface ("Roman plan"): menus, windows and controls drawn from design tokens (uiTokens) at the
 /// resolution of the screen, the texts with TrueType fonts (uiFont). Chosen with the switch ui_theme of the developer
@@ -122,7 +127,9 @@ struct WindowFrame
     TitleButton rightButtonKind = TitleButton::None;
     ButtonState rightButtonState = ButtonState::Up;
 };
-/// Title bar, borders, buttons and shadow of an ingame window (the client area is drawn by the window)
+/// Shadow under an ingame window (whole window), drawn before its client area
+bool drawWindowShadow(const Rect& rect);
+/// Title bar, borders and buttons of an ingame window (the client area is drawn by the window)
 bool drawWindowFrame(const WindowFrame& frame);
 
 /// A text of a bitmap font of RttR (glFont::Draw), same alignment and maximum width, with the TrueType font of
@@ -156,5 +163,50 @@ std::optional<TextFit> fitText(const glFont& font, const std::string& text, unsi
 unsigned mapTextColor(unsigned color);
 /// Size of the TrueType font in units of the interface for a bitmap font with this line height
 float getTextSize(unsigned lineHeight, bool isTitle);
+
+/// A button with the picture of a building (the build tabs of the action window)
+struct BuildingButton
+{
+    Rect rect;
+    bool isHighlighted = false;
+    bool isPressed = false;
+    /// The graphic of the building in the game world, its HD graphic is the picture if the HD package has one
+    const glArchivItem_Bitmap* building = nullptr;
+    /// The icon of the original, the picture without an HD graphic
+    glArchivItem_Bitmap* icon = nullptr;
+};
+/// The field of the theme under the mouse and pressed, the HD graphic of the building filtered down into the button
+/// (the HD graphics as they are shown in the game world: package loaded and HD shown), else the original icon
+bool drawBuildingButton(const BuildingButton& button);
+/// Rectangle (units of the interface) of a picture of the given size fitted into the bounds, centred
+uiPainter::RectF fitPicture(const Extent& pictureSize, const uiPainter::RectF& bounds);
+
+/// While an instance exists and the theme is active, the pictures drawn take the HD graphics of the game world (the
+/// building in its window, the wares in a store): the window shows what the game world shows
+class WorldPictureScope
+{
+public:
+    WorldPictureScope();
+    ~WorldPictureScope();
+    WorldPictureScope(const WorldPictureScope&) = delete;
+    WorldPictureScope& operator=(const WorldPictureScope&) = delete;
+
+private:
+    std::unique_ptr<hdAssets::WorldScope> world_;
+};
+
+/// While an instance exists the theme is not active: what is drawn keeps the look of the original (the bar at the
+/// bottom of the game interface, which belongs with the frame of the screen)
+class OriginalLookScope
+{
+public:
+    OriginalLookScope();
+    ~OriginalLookScope();
+    OriginalLookScope(const OriginalLookScope&) = delete;
+    OriginalLookScope& operator=(const OriginalLookScope&) = delete;
+};
+
+/// Strip behind the tabs of a tab control
+bool drawTabBackground(const Rect& rect);
 
 } // namespace graphicsMod::uiTheme

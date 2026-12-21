@@ -375,17 +375,13 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
 {
     if(!isActive() || !image || image != LOADER.getImageN("logo", 0))
         return false;
-    const auto toRectF = [](const Rect& r) {
-        return uiPainter::RectF(static_cast<float>(r.left), static_cast<float>(r.top), static_cast<float>(r.right),
-                                static_cast<float>(r.bottom));
-    };
-    if(!uiMenus::drawTitle(toRectF(rect)))
+    if(!uiMenus::drawTitle(uiPainter::toRectF(rect)))
         return false;
     std::optional<Clock::time_point>& planStart = entrance().planStart;
     if(!planStart)
         planStart = Clock::now();
     const Extent renderSize = VIDEODRIVER.getRenderSize();
-    uiMenus::drawPlan(toRectF(Rect(Position(0, 0), renderSize)),
+    uiMenus::drawPlan(uiPainter::toRectF(Rect(Position(0, 0), renderSize)),
                       easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)), getEntranceAlpha());
     return true;
 }
