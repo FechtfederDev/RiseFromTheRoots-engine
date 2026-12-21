@@ -108,6 +108,8 @@ public:
 
     /// Show or hide construction aid
     void toggleShowBQ();
+    /// Construction aid (the building sites) shown
+    bool isShowBQ() const { return show_bq; }
     /// Show or hide building names
     void toggleShowNames();
     /// Show or hide productivity

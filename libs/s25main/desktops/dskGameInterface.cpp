@@ -28,6 +28,7 @@
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/zoom/HoldZoom.h"
@@ -146,6 +147,9 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
     road.start = MapPoint(0, 0);
 
     setScale(false);
+
+    // The views of the far view follow the building sites: this game starts as the aid stands
+    graphicsMod::farView::setSitesShown(gwv.isShowBQ());
 
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
 
@@ -361,7 +365,10 @@ void dskGameInterface::msgButtonClick(const unsigned ctrl_id)
         case ID_btOptions: WINDOWMANAGER.toggleWindow(std::make_unique<iwMainMenu>(gwv, GAMECLIENT)); break;
         case ID_btConstructionAid:
             if(WINDOWMANAGER.isDesktopActive())
+            {
                 gwv.toggleShowBQ();
+                graphicsMod::farView::setSitesShown(gwv.isShowBQ());
+            }
             break;
         case ID_btPost:
             WINDOWMANAGER.toggleWindow(std::make_unique<iwPostWindow>(gwv, getPostBox()));
@@ -1014,6 +1021,7 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
         case ' ': // Show/hide construction aid
             // workaround for Wayland which does not capture SDLK_SPACE when SDL_StartTextInput() was called
             gwv.toggleShowBQ();
+            graphicsMod::farView::setSitesShown(gwv.isShowBQ());
             return true;
         case 26: // ctrl+z
             gwv.setZoomFactor(ZOOM_FACTORS[ZOOM_DEFAULT_INDEX]);
