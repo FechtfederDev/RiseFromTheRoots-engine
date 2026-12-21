@@ -1,0 +1,1112 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "WaterSurface.h"
+#include "CaptureMask.h"
+#include "GameTime.h"
+#include "Register.h"
+#include "RiverFlow.h"
+#include "ShipWake.h"
+#include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/core/Fallback.h"
+#include "graphicsMod/core/GlContext.h"
+#include "graphicsMod/core/GlHandle.h"
+#include "graphicsMod/core/GlProgram.h"
+#include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/core/StreamArrays.h"
+#include "graphicsMod/core/TriangleBorder.h"
+#include "graphicsMod/core/WorldNoise.h"
+#include "graphicsMod/frame/FrameContext.h"
+#include "water/WaterProgram.h"
+#include "s25util/Log.h"
+#include <glad/glad.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+namespace graphicsMod::waterSurface {
+namespace reg = graphicsMod::reg;
+
+namespace {
+    // GLSL 1.20 with the fixed function inputs, so the terrain renderer keeps its vertex arrays.
+    // Noise lattices wrap with the map (uBase per layer across uPeriod, graphicsMod/WorldNoise), so the waves are fixed
+    // to the world and continue seamlessly where the map wraps around.
+    const graphicsMod::glsl::Source VERTEX_SHADER("water/WaterSurface.vert.glsl");
+
+    // worldNoise::getGlsl() goes after line 1
+    const graphicsMod::glsl::Source FRAGMENT_SHADER("water/WaterSurface.frag.glsl");
+
+    const std::array<WaveLayer, NUM_WAVE_LAYERS> WAVE_LAYERS = {{
+      // Lattices rotated by 26.6, 56.3, 18.4, 63.4, 33.7 and 71.6 degrees (modulo 90): no common axis
+      {170.f, {{8.f, 3.f}}, {{1.f, 2.f}}},
+      {83.f, {{-5.f, 7.f}}, {{-2.f, 3.f}}},
+      {41.f, {{7.f, -5.f}}, {{1.f, 3.f}}},
+      {20.f, {{-6.f, -3.f}}, {{-1.f, 2.f}}},
+      {10.f, {{4.f, 6.f}}, {{2.f, 3.f}}},
+      {5.f, {{-3.f, 4.f}}, {{-1.f, 3.f}}},
+    }};
+
+    // Natural sea (water_style 3): two still layers of large cells for the depth, two drifting layers for the caustics
+    // (a few ground pixels per second in other directions: the net moves and changes slowly)
+    const std::array<WaveLayer, NUM_SEA_LAYERS> SEA_LAYERS = {{
+      {620.f, {{0.f, 0.f}}, {{1.f, 4.f}}},
+      {290.f, {{0.f, 0.f}}, {{-3.f, 4.f}}},
+      {18.f, {{2.f, 1.f}}, {{2.f, 5.f}}},
+      {12.f, {{-1.5f, 1.8f}}, {{-3.f, 5.f}}},
+    }};
+
+    struct Program
+    {
+        gl::Program program;
+        GLint period = -1, base = -1, rot = -1, shift = -1, color = -1, shadeScale = -1, groundY = -1;
+        GLint texture = -1, dark = -1, depth = -1, flowPhase = -1, mud = -1, waveHeight = -1, foam = -1, floes = -1;
+        GLint edge = -1, coast = -1, iceEdge = -1, iceBreaks = -1;
+        GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
+        GLint toxic = -1, mudSize = -1, mudShore = -1;
+        GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
+        GLint surf = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1, swashEdge = -1,
+              surfLace = -1;
+        GLint surfCycle = -1;
+        GLint river = -1, riverTexture = -1, riverTextureSize = -1, riverFlow = -1;
+        GLint trainBase = -1, trainRot = -1, trainShift = -1, trainK = -1, trainPhase = -1, waves = -1;
+        GLint swell = -1, swellK = -1, swellPhase = -1, swellDrift = -1, swellCapShift = -1;
+        GLint sea = -1, seaBase = -1, seaRot = -1, seaShift = -1;
+        GLint wake = -1, wakePts = -1;
+    };
+
+    struct State
+    {
+        /// Texture of the surf distance and the build of the shore it was uploaded for
+        gl::Texture surfTexture;
+        unsigned surfSerial = 0;
+        /// Texture of the flow of the rivers (graphicsMod::riverFlow) and the build it was uploaded for
+        gl::Texture riverTexture;
+        unsigned riverSerial = 0;
+        /// Baked noise of the layers 1 and 2 for the streaks of the living mud (water_toxic 4, 5) and what it was baked
+        /// for
+        gl::Texture mudNoiseTexture;
+        std::array<float, 8> mudNoiseKey = {{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
+        /// GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS of the context, -1 until asked (once: a query waits for the driver)
+        GLint textureUnits = -1;
+        std::string error;
+        /// A program per combination of parts (see Part)
+        std::map<unsigned, Program> progs;
+        /// Mean color of the original water texture per GL texture
+        std::map<unsigned, std::array<float, 3>> colors;
+    };
+    /// The programs and the colors of the water textures belong to a GL context: a new one creates them again
+    void releaseGl(bool /*contextCurrent*/);
+    State& state()
+    {
+        static State s;
+        static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
+        (void)registered;
+        return s;
+    }
+    void releaseGl(bool /*contextCurrent*/)
+    {
+        State& s = state();
+        s.progs.clear();
+        s.surfTexture.reset();
+        s.riverTexture.reset();
+        s.mudNoiseTexture.reset();
+        s.mudNoiseKey = {{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
+        s.textureUnits = -1;
+        s.surfSerial = 0;
+        s.riverSerial = 0;
+        s.colors.clear();
+    }
+
+    gl::Program link(const char* vertexSource, const char* fragmentSource)
+    {
+        graphicsMod::fallback::require(glCreateShader && glUseProgram && glClientActiveTexture,
+                                       "OpenGL shaders (2.0) are not available");
+        return graphicsMod::glProgram::build(vertexSource, fragmentSource, "water shader (vertex)",
+                                             "water shader (fragment)", "water shader (link)");
+    }
+
+    /// Program of these parts for the current GL context, created on first use. nullptr if the driver lacks something
+    /// (then the water is drawn as before, whatever the parts).
+    const Program* getProgram(unsigned parts)
+    {
+        State& s = state();
+        if(reg::isFailed(reg::Key::water))
+            return nullptr;
+        const auto it = s.progs.find(parts);
+        if(it != s.progs.end())
+            return &it->second;
+        try
+        {
+            Program p;
+            p.program = link(VERTEX_SHADER, getFragmentShader(parts));
+            const GLuint program = p.program.get();
+            p.period = glGetUniformLocation(program, "uPeriod");
+            p.base = glGetUniformLocation(program, "uBase");
+            p.rot = glGetUniformLocation(program, "uRot");
+            p.shift = glGetUniformLocation(program, "uShift");
+            p.color = glGetUniformLocation(program, "uColor");
+            p.shadeScale = glGetUniformLocation(program, "uShadeScale");
+            p.groundY = glGetUniformLocation(program, "uGroundY");
+            p.texture = glGetUniformLocation(program, "uTexture");
+            p.dark = glGetUniformLocation(program, "uDark");
+            p.depth = glGetUniformLocation(program, "uDepth");
+            p.flowPhase = glGetUniformLocation(program, "uFlowPhase");
+            p.mud = glGetUniformLocation(program, "uMud");
+            p.waveHeight = glGetUniformLocation(program, "uWaveHeight");
+            p.foam = glGetUniformLocation(program, "uFoam");
+            p.floes = glGetUniformLocation(program, "uFloes");
+            p.edge = glGetUniformLocation(program, "uEdge");
+            p.coast = glGetUniformLocation(program, "uCoast");
+            p.iceEdge = glGetUniformLocation(program, "uIceEdge");
+            p.iceBreaks = glGetUniformLocation(program, "uIceBreaks");
+            p.swamp = glGetUniformLocation(program, "uSwamp");
+            p.swampShallow = glGetUniformLocation(program, "uSwampShallow");
+            p.swampDeep = glGetUniformLocation(program, "uSwampDeep");
+            p.swampShift = glGetUniformLocation(program, "uSwampShift");
+            p.toxic = glGetUniformLocation(program, "uToxic");
+            p.mudSize = glGetUniformLocation(program, "uMudSize");
+            p.mudShore = glGetUniformLocation(program, "uMudShore");
+            p.mudLife = glGetUniformLocation(program, "uMudLife");
+            p.mudNoise = glGetUniformLocation(program, "uMudNoise");
+            p.mudNoiseOn = glGetUniformLocation(program, "uMudNoiseOn");
+            p.surf = glGetUniformLocation(program, "uSurf");
+            p.swashLook = glGetUniformLocation(program, "uSwashLook");
+            p.surfRock = glGetUniformLocation(program, "uSurfRock");
+            p.swashEdge = glGetUniformLocation(program, "uSwashEdge");
+            p.surfLace = glGetUniformLocation(program, "uSurfLace");
+            p.surfCycle = glGetUniformLocation(program, "uSurfCycle");
+            p.wake = glGetUniformLocation(program, "uWake");
+            p.wakePts = glGetUniformLocation(program, "uWakePts");
+            p.surfTexture = glGetUniformLocation(program, "uSurfTexture");
+            p.surfTextureSize = glGetUniformLocation(program, "uSurfTextureSize");
+            p.river = glGetUniformLocation(program, "uRiver");
+            p.riverTexture = glGetUniformLocation(program, "uRiverTexture");
+            p.riverTextureSize = glGetUniformLocation(program, "uRiverTextureSize");
+            p.riverFlow = glGetUniformLocation(program, "uRiverFlow");
+            p.coastSwamp = glGetUniformLocation(program, "uCoastSwamp");
+            p.trainBase = glGetUniformLocation(program, "uTrainBase");
+            p.trainRot = glGetUniformLocation(program, "uTrainRot");
+            p.trainShift = glGetUniformLocation(program, "uTrainShift");
+            p.trainK = glGetUniformLocation(program, "uTrainK");
+            p.trainPhase = glGetUniformLocation(program, "uTrainPhase");
+            p.waves = glGetUniformLocation(program, "uWaves");
+            p.swell = glGetUniformLocation(program, "uSwell");
+            p.swellK = glGetUniformLocation(program, "uSwellK");
+            p.swellPhase = glGetUniformLocation(program, "uSwellPhase");
+            p.swellDrift = glGetUniformLocation(program, "uSwellDrift");
+            p.swellCapShift = glGetUniformLocation(program, "uSwellCapShift");
+            p.sea = glGetUniformLocation(program, "uSea");
+            p.seaBase = glGetUniformLocation(program, "uSeaBase");
+            p.seaRot = glGetUniformLocation(program, "uSeaRot");
+            p.seaShift = glGetUniformLocation(program, "uSeaShift");
+            s.progs[parts] = std::move(p);
+            if(s.progs.size() == 1)
+                LOG.write("Water surface shader ready\n");
+        } catch(const std::exception& e)
+        {
+            reg::fail(reg::Key::water, e.what());
+            s.error = e.what();
+            LOG.write("Water surface shader is not available, drawing the original water: %1%\n") % s.error;
+            return nullptr;
+        }
+        return &s.progs[parts];
+    }
+
+    /// Mean color of the opaque pixels of a texture (read once from the GPU)
+    std::array<float, 3> getMeanColor(unsigned texture)
+    {
+        State& s = state();
+        const auto it = s.colors.find(texture);
+        if(it != s.colors.end())
+            return it->second;
+        std::array<float, 3> color = {{0.2f, 0.3f, 0.45f}};
+        GLint prevTexture = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevTexture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        GLint width = 0, height = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+        if(width > 0 && height > 0)
+        {
+            std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 4);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            std::array<double, 3> sum = {{0, 0, 0}};
+            size_t count = 0;
+            for(size_t i = 0; i < pixels.size(); i += 4)
+            {
+                if(pixels[i + 3] == 0)
+                    continue;
+                for(unsigned c = 0; c < 3; c++)
+                    sum[c] += pixels[i + c];
+                count++;
+            }
+            if(count)
+            {
+                for(unsigned c = 0; c < 3; c++)
+                    color[c] = static_cast<float>(sum[c] / count / 255.);
+            }
+        }
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevTexture));
+        s.colors[texture] = color;
+        return color;
+    }
+} // namespace
+
+gl::Program linkProgram(const char* vertexSource, const char* fragmentSource)
+{
+    return link(vertexSource, fragmentSource);
+}
+
+void setEnabled(bool enabled)
+{
+    reg::set(reg::Key::water, enabled ? 1 : 0);
+}
+
+bool isEnabled()
+{
+    return (reg::value(reg::Key::water) != 0);
+}
+
+static_assert(static_cast<int>(MAX_STYLE) == reg::entry(reg::Key::water_style).maxValue);
+void setStyle(unsigned style)
+{
+    reg::set(reg::Key::water_style, static_cast<int>(std::min(style, MAX_STYLE)));
+}
+
+unsigned getStyle()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_style));
+}
+
+static_assert(static_cast<int>(MIN_DEPTH) == reg::entry(reg::Key::water_depth).minValue);
+static_assert(static_cast<int>(MAX_DEPTH) == reg::entry(reg::Key::water_depth).maxValue);
+void setDepth(unsigned depth)
+{
+    reg::set(reg::Key::water_depth, static_cast<int>(std::clamp(depth, MIN_DEPTH, MAX_DEPTH)));
+}
+
+unsigned getDepth()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_depth));
+}
+
+static_assert(static_cast<int>(MAX_SWAMP) == reg::entry(reg::Key::water_swamp).maxValue);
+void setSwamp(unsigned swamp)
+{
+    reg::set(reg::Key::water_swamp, static_cast<int>(std::min(swamp, MAX_SWAMP)));
+}
+
+unsigned getSwamp()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_swamp));
+}
+
+static_assert(static_cast<int>(MAX_WET) == reg::entry(reg::Key::water_wet).maxValue);
+void setWet(unsigned wet)
+{
+    reg::set(reg::Key::water_wet, static_cast<int>(std::min(wet, MAX_WET)));
+}
+
+unsigned getWet()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_wet));
+}
+
+static_assert(static_cast<int>(MAX_MUD_SHORE) == reg::entry(reg::Key::water_mud_shore).maxValue);
+void setMudShore(unsigned stage)
+{
+    reg::set(reg::Key::water_mud_shore, static_cast<int>(std::min(stage, MAX_MUD_SHORE)));
+}
+
+unsigned getMudShore()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_mud_shore));
+}
+
+static_assert(static_cast<int>(MAX_TOXIC_LEVEL) == reg::entry(reg::Key::water_toxic).maxValue);
+void setToxic(unsigned stage)
+{
+    reg::set(reg::Key::water_toxic, static_cast<int>(std::min(stage, MAX_TOXIC_LEVEL)));
+}
+
+unsigned getToxic()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_toxic));
+}
+
+static_assert(static_cast<int>(MAX_SURF) == reg::entry(reg::Key::water_surf).maxValue);
+void setSurf(unsigned stage)
+{
+    reg::set(reg::Key::water_surf, static_cast<int>(std::min(stage, MAX_SURF)));
+}
+
+unsigned getSurf()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_surf));
+}
+
+static_assert(static_cast<int>(MAX_SWASH) == reg::entry(reg::Key::water_swash).maxValue);
+void setSwash(unsigned stage)
+{
+    reg::set(reg::Key::water_swash, static_cast<int>(std::min(stage, MAX_SWASH)));
+}
+
+unsigned getSwash()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_swash));
+}
+
+static_assert(static_cast<int>(MAX_SURF_ROCK) == reg::entry(reg::Key::water_surf_rock).maxValue);
+void setSurfRock(unsigned stage)
+{
+    reg::set(reg::Key::water_surf_rock, static_cast<int>(std::min(stage, MAX_SURF_ROCK)));
+}
+
+unsigned getSurfRock()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_surf_rock));
+}
+
+static_assert(static_cast<int>(MAX_SWASH_EDGE) == reg::entry(reg::Key::water_swash_edge).maxValue);
+void setSwashEdge(unsigned stage)
+{
+    reg::set(reg::Key::water_swash_edge, static_cast<int>(std::min(stage, MAX_SWASH_EDGE)));
+}
+
+unsigned getSwashEdge()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::water_swash_edge));
+}
+
+bool isShown(const graphicsMod::frame::FrameContext& context)
+{
+    return isAvailable() && (reg::value(reg::Key::water) != 0) && !reg::isFailed(reg::Key::water)
+           && context.isLookActive() && !captureMask::isActive();
+}
+
+void forgetTextureColors()
+{
+    state().colors.clear();
+}
+
+bool isAvailable()
+{
+#ifdef RTTR_WATER_SHADER
+    return true;
+#else
+    return false;
+#endif
+}
+
+const std::array<WaveLayer, NUM_WAVE_LAYERS>& getWaveLayers()
+{
+    return WAVE_LAYERS;
+}
+
+std::array<float, 2> getCells(const WaveLayer& layer, const std::array<float, 2>& periodPx)
+{
+    return worldNoise::getBase(layer.cellSize, layer.rotation, periodPx);
+}
+
+std::array<float, 2> getShift(const WaveLayer& layer, const std::array<float, 2>& cells,
+                              const std::array<float, 2>& periodPx, double seconds)
+{
+    std::array<float, 2> shift;
+    for(unsigned i = 0; i < 2; i++)
+    {
+        // Drift in cells, the noise repeats after `cells` cells
+        const double d = seconds * layer.motion[i] * cells[i] / periodPx[i];
+        double m = std::fmod(d, static_cast<double>(cells[i]));
+        if(m < 0)
+            m += cells[i];
+        shift[i] = static_cast<float>(m);
+    }
+    return shift;
+}
+
+const std::array<WaveLayer, NUM_SEA_LAYERS>& getSeaLayers()
+{
+    return SEA_LAYERS;
+}
+
+const WaterProfile& getProfile(Landscape landscape)
+{
+    static constexpr std::array<WaterProfile, 3> profiles = {{PROFILE_GREENLAND, PROFILE_WINTER, PROFILE_WASTELAND}};
+    return profiles[static_cast<unsigned>(landscape)];
+}
+
+const SwampStyle& getSwampStyle(unsigned swamp)
+{
+    return SWAMP_STYLES[std::clamp(swamp, 1u, MAX_SWAMP) - 1u];
+}
+
+CoastProfile getDrawnCoastProfile(Landscape landscape, ShoreKind kind)
+{
+    CoastProfile c = getCoastProfile(landscape, kind);
+    const WetStage& wet = COAST_WET_STAGES[getWet()];
+    if(landscape == Landscape::Greenland && kind == ShoreKind::Land)
+        c.wet = wet.grass;
+    else if(landscape == Landscape::Greenland && kind == ShoreKind::Sand)
+        c.wet = wet.sand;
+    else if(landscape == Landscape::Wasteland)
+    {
+        c.wet = MUD_WET_WIDTH;
+        c.wetDark = MUD_WET_DARK;
+    }
+    return c;
+}
+
+const CoastProfile& getCoastProfile(Landscape landscape, ShoreKind kind)
+{
+    // (per landscape: sand, land, ice)
+    static constexpr std::array<std::array<CoastProfile, NUM_SHORE_KINDS>, 3> profiles = {{
+      {{COAST_SAND, COAST_GRASS, COAST_ICE}},
+      {{COAST_RELEASED, COAST_RELEASED, COAST_ICE}},
+      {{COAST_RELEASED, COAST_RELEASED, COAST_RELEASED}},
+    }};
+    return profiles[static_cast<unsigned>(landscape)][static_cast<unsigned>(kind)];
+}
+
+float getIceEdgeReach()
+{
+    float reach = ICE_EDGE_BIAS + ICE_NODE_RADIUS;
+    for(const IceBreak& b : ICE_BREAKS)
+        reach += b.amp;
+    return reach;
+}
+
+float getShoreReach(const CoastProfile& profile)
+{
+    const float shares = (profile.run + profile.amp + profile.soft + std::abs(profile.line - 0.5f)) * 2.f;
+    return profile.broken > 0.f ? std::max(shares, getIceEdgeReach() + 2.f * profile.soft) : shares;
+}
+
+float getShoreSignedDistance(bool secondTriangle, bool water, const std::array<unsigned, 3>& rays,
+                             const std::array<float, 3>& bary)
+{
+    return triangleBorder::getSignedDistance(secondTriangle, water, rays, bary, ICE_NODE_RADIUS);
+}
+
+float getRiverPhase(double seconds)
+{
+    double phase = std::fmod(seconds / RIVER_PERIOD_S, 1.);
+    if(phase < 0)
+        phase += 1.;
+    return static_cast<float>(phase);
+}
+
+float getFlowPhase(double seconds)
+{
+    double phase = std::fmod(seconds / FLOW_PERIOD_S, 1.);
+    if(phase < 0)
+        phase += 1.;
+    return static_cast<float>(phase);
+}
+
+float getFlowCycle(double seconds)
+{
+    double cycle = std::fmod(std::floor(seconds / FLOW_PERIOD_S), static_cast<double>(SURF_LACE_WAVES));
+    if(cycle < 0)
+        cycle += SURF_LACE_WAVES;
+    return static_cast<float>(cycle);
+}
+
+double getTime()
+{
+    return gameTime::getSeconds();
+}
+
+const char* getVertexShader()
+{
+    return VERTEX_SHADER;
+}
+
+const char* getPartDefine(unsigned i)
+{
+    static constexpr std::array<const char*, NUM_PARTS> DEFINES = {
+      {"WATER_WAVES", "WATER_SEA", "WATER_SURF", "WATER_SWAMP", "WATER_MUD", "WATER_RIVER", "WATER_WAKE"}};
+    return i < NUM_PARTS ? DEFINES[i] : "";
+}
+
+const char* getFragmentShader(unsigned parts)
+{
+    // The defines of the parts, the functions of the world noise and of the triangle border go right after the #version
+    // line (a text per variant, kept: the map does not move its elements)
+    static std::map<unsigned, graphicsMod::glsl::Joined> sources;
+    auto it = sources.find(parts);
+    if(it == sources.end())
+    {
+        it = sources
+               .emplace(parts, graphicsMod::glsl::Joined([parts] {
+                            std::string defines = "#define WATER_VARIANT\n";
+                            for(unsigned i = 0; i < NUM_PARTS; i++)
+                                defines +=
+                                  std::string("#define ") + getPartDefine(i) + ((parts & (1u << i)) ? " 1\n" : " 0\n");
+                            std::string s = FRAGMENT_SHADER.text();
+                            s.insert(s.find('\n') + 1, defines + worldNoise::getGlsl() + triangleBorder::getGlsl());
+                            return s;
+                        }))
+               .first;
+    }
+    return it->second.text();
+}
+
+Info getInfo()
+{
+    const State& s = state();
+    Info info;
+    info.available = isAvailable();
+    info.enabled = isEnabled();
+    info.style = getStyle();
+    info.waves = getWaves();
+    info.depth = getDepth();
+    info.swamp = getSwamp();
+    info.wet = getWet();
+    info.mudShore = getMudShore();
+    info.surf = getSurf();
+    info.swash = getSwash();
+    info.surfRock = getSurfRock();
+    info.swashEdge = getSwashEdge();
+    info.toxic = getToxic();
+    info.routeAlpha = getRouteAlpha();
+    info.failed = reg::isFailed(reg::Key::water);
+    info.error = s.error;
+    return info;
+}
+
+namespace {
+    /// Texture unit of the surf distance (ShoreDistance::getSurfTexture)
+    constexpr GLenum SURF_TEXTURE_UNIT = GL_TEXTURE5;
+    /// Surf per corner (ShoreDistance::getCornerSurf, SURF_FLOATS each) as an array on texture unit 4
+    void bindSurfArrays(const float* data, unsigned stride)
+    {
+        glClientActiveTexture(GL_TEXTURE4);
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+        glTexCoordPointer(4, GL_FLOAT, static_cast<GLsizei>(stride), data);
+    }
+    /// Texture of the surf distance of this shore, uploaded again when it was built anew (a new map)
+    GLuint getSurfTexture(const ShoreDistance& shore)
+    {
+        State& s = state();
+        if(s.surfTexture.isValid() && s.surfSerial == shore.getSurfSerial())
+            return s.surfTexture.get();
+        if(!s.surfTexture.isValid())
+            s.surfTexture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, s.surfTexture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        // 16 bit on two 8 bit channels (red: high byte, green: low byte) in RGBA8, which every driver has (16 bit
+        // luminance is not safe on all of them, e.g. the Steam Deck). Read exactly, the shader filters (surfTexel).
+        const auto size = shore.getSurfTextureSize();
+        const std::vector<uint16_t>& values = shore.getSurfTexture();
+        // (blue: the rock of the nearest shore, water_surf_rock)
+        const std::vector<uint8_t>& rock = shore.getSurfRockTexture();
+        std::vector<uint8_t> texels(values.size() * 4u);
+        for(size_t i = 0; i < values.size(); i++)
+        {
+            texels[i * 4] = static_cast<uint8_t>(values[i] >> 8);
+            texels[i * 4 + 1] = static_cast<uint8_t>(values[i] & 0xFFu);
+            texels[i * 4 + 2] = i < rock.size() ? rock[i] : 0;
+            texels[i * 4 + 3] = 255;
+        }
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+        s.surfSerial = shore.getSurfSerial();
+        return s.surfTexture.get();
+    }
+    /// Texture unit of the flow of the rivers (graphicsMod::riverFlow::Field::getTexture)
+    constexpr GLenum RIVER_TEXTURE_UNIT = GL_TEXTURE6;
+    /// Texture of the flow of the rivers, uploaded again when it was built anew (filtered linearly by the hardware)
+    GLuint getRiverTexture(const graphicsMod::riverFlow::Field& river)
+    {
+        State& s = state();
+        if(s.riverTexture.isValid() && s.riverSerial == river.getSerial())
+            return s.riverTexture.get();
+        if(!s.riverTexture.isValid())
+            s.riverTexture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, s.riverTexture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        const auto size = river.getTextureSize();
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, river.getTexture().data());
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+        s.riverSerial = river.getSerial();
+        return s.riverTexture.get();
+    }
+    /// MUD_NOISE=0 of core/DevConfig hashes the streaks of the mud for every tap instead of the baked noise
+    /// (comparison of cost and look)
+    bool mudNoiseOff() { return !devConfig::get().mudNoise; }
+    /// Texture unit of the baked noise of the mud
+    constexpr GLenum MUD_NOISE_UNIT = GL_TEXTURE7;
+    /// Texels of the baked noise per lattice cell of the finer layer (the cells are smoothed, 8 keep the filtering
+    /// error of the linear lookup below a gray level), and the most texels per axis
+    constexpr unsigned MUD_NOISE_TEXELS = 8;
+    constexpr unsigned MUD_NOISE_MAX = 2048;
+    /// Texture with the noise of the layers 1 (red) and 2, mirrored as the shader reads it (alpha), baked again when
+    /// the map period changed. 0 if there is no unit for it.
+    GLuint getMudNoiseTexture(const std::array<float, 2 * NUM_WAVE_LAYERS>& cells,
+                              const std::array<float, 2 * NUM_WAVE_LAYERS>& rots, std::array<unsigned, 2>& size)
+    {
+        State& s = state();
+        if(s.textureUnits < 0)
+        {
+            s.textureUnits = 0;
+            glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &s.textureUnits);
+        }
+        if(s.textureUnits <= static_cast<GLint>(MUD_NOISE_UNIT - GL_TEXTURE0))
+            return 0;
+        const std::array<float, 2> base1 = {{cells[2], cells[3]}}, base2 = {{cells[4], cells[5]}};
+        const std::array<float, 2> rot1 = {{rots[2], rots[3]}}, rot2 = {{rots[5], rots[4]}};
+        const std::array<float, 8> key = {{base1[0], base1[1], base2[0], base2[1], rot1[0], rot1[1], rot2[0], rot2[1]}};
+        const float n2 = rot2[0] * rot2[0] + rot2[1] * rot2[1];
+        for(unsigned i = 0; i < 2; i++)
+            size[i] =
+              std::min(MUD_NOISE_MAX, static_cast<unsigned>(std::ceil(base2[i] * MUD_NOISE_TEXELS / std::sqrt(n2))));
+        if(s.mudNoiseTexture.isValid() && s.mudNoiseKey == key)
+            return s.mudNoiseTexture.get();
+        const auto red = worldNoise::bake(base1, rot1, size[0], size[1]);
+        const auto alpha = worldNoise::bake(base2, rot2, size[0], size[1]);
+        std::vector<std::uint8_t> texels(2 * red.size());
+        for(size_t i = 0; i < red.size(); i++)
+        {
+            texels[2 * i] = red[i];
+            texels[2 * i + 1] = alpha[i];
+        }
+        if(!s.mudNoiseTexture.isValid())
+            s.mudNoiseTexture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, s.mudNoiseTexture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        GLint align = 4;
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &align);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8_ALPHA8, static_cast<GLsizei>(size[0]),
+                     static_cast<GLsizei>(size[1]), 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, texels.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, align);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+        s.mudNoiseKey = key;
+        return s.mudNoiseTexture.get();
+    }
+} // namespace
+
+DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const ShoreDistance& shore,
+                     unsigned originalTexture, const std::array<float, 2>& periodPx, float shadeScale,
+                     Landscape landscape, bool floes)
+    : active_(false)
+{
+    if(!isShown(context))
+        return;
+    if(shore.getCornerAttributes().empty() || periodPx[0] <= 0 || periodPx[1] <= 0 || !originalTexture)
+        return;
+    const WaterProfile& profile = getProfile(landscape);
+    // Swamp: only where the shore distance was built with it (the caller shows the swamp as water)
+    const bool swamp = shore.hasSwamp() && getSwamp() > 0 && !profile.mud;
+    // Surf and open sea: greenland only (winter and wasteland keep their water)
+    const unsigned surfStage = landscape == Landscape::Greenland && !profile.mud && !floes ? getSurf() : 0;
+    const SurfStage& surf = SURF_STAGES[surfStage];
+    // Flow of the rivers (water_river, its data view): needs the position on the ground plane of the surf arrays
+    const graphicsMod::riverFlow::Field* river = graphicsMod::riverFlow::isWanted() ? shore.getRiver() : nullptr;
+    if(river && (river->getWidth() != shore.getWidth() || river->getHeight() != shore.getHeight()))
+        river = nullptr;
+    // The parts of the program: what can show with these switches in this landscape
+    unsigned parts = 0;
+    if(getWaves() > 0 && profile.trains > 0.f)
+        parts |= PART_WAVES;
+    if(getStyle() == SEA_STYLE && surf.color > 0.f)
+        parts |= PART_SEA;
+    if(surf.surf > 0.f || surf.spray > 0.f || surf.ripple > 0.f || surf.color > 0.f)
+        parts |= PART_SURF;
+    if(swamp)
+        parts |= PART_SWAMP;
+    if(profile.mud)
+        parts |= PART_MUD;
+    if(river)
+        parts |= PART_RIVER;
+    if(graphicsMod::shipWake::getLevel() > 0 && !profile.mud)
+        parts |= PART_WAKE;
+    const Program* prog = getProgram(parts);
+    if(!prog)
+        return;
+    parts_ = parts;
+    const std::array<float, 3> color = getMeanColor(originalTexture);
+    const std::array<float, 2> period = {{periodPx[0], periodPx[1] * frame::GROUND_Y_SCALE}};
+    // (all motion of the profile at its speed)
+    const double seconds = getTime() * profile.speed;
+    std::array<float, 2 * NUM_WAVE_LAYERS> cells, rots, shifts;
+    for(unsigned k = 0; k < NUM_WAVE_LAYERS; k++)
+    {
+        const auto c = getCells(WAVE_LAYERS[k], period);
+        const auto sh = getShift(WAVE_LAYERS[k], c, period, seconds);
+        cells[2 * k] = c[0];
+        cells[2 * k + 1] = c[1];
+        rots[2 * k] = WAVE_LAYERS[k].rotation[0];
+        rots[2 * k + 1] = WAVE_LAYERS[k].rotation[1];
+        shifts[2 * k] = sh[0];
+        shifts[2 * k + 1] = sh[1];
+    }
+    glUseProgram(prog->program.get());
+    glUniform2f(prog->period, period[0], period[1]);
+    glUniform2fv(prog->base, NUM_WAVE_LAYERS, cells.data());
+    glUniform2fv(prog->rot, NUM_WAVE_LAYERS, rots.data());
+    glUniform2fv(prog->shift, NUM_WAVE_LAYERS, shifts.data());
+    glUniform3f(prog->color, color[0], color[1], color[2]);
+    glUniform1f(prog->shadeScale, shadeScale);
+    const double flowTime = getTime() * profile.speed * profile.flow;
+    glUniform1f(prog->flowPhase, getFlowPhase(flowTime));
+    glUniform1f(prog->mud, profile.mud ? 1.f : 0.f);
+    glUniform1f(prog->waveHeight, profile.waveHeight);
+    glUniform1f(prog->foam, profile.foam);
+    glUniform1f(prog->floes, floes && !profile.mud ? 1.f : 0.f);
+    glUniform1f(prog->edge, 0.f);
+    std::array<float, 4 * 3 * NUM_SHORE_KINDS> coast;
+    for(unsigned k = 0; k < NUM_SHORE_KINDS; k++)
+    {
+        const CoastProfile c = getDrawnCoastProfile(landscape, static_cast<ShoreKind>(k));
+        const std::array<float, 12> values = {
+          {c.line, c.run, c.amp, c.soft, c.wet, c.wetDark, c.film, c.scatter, c.bank, c.lip, c.foam, c.broken}};
+        std::copy(values.begin(), values.end(), coast.begin() + 12 * k);
+    }
+    glUniform4fv(prog->coast, 3 * NUM_SHORE_KINDS, coast.data());
+    glUniform2f(prog->iceEdge, ICE_EDGE_BIAS, ICE_NODE_RADIUS);
+    std::array<float, 2 * NUM_ICE_BREAKS> breaks;
+    for(unsigned k = 0; k < NUM_ICE_BREAKS; k++)
+    {
+        breaks[2 * k] = ICE_BREAKS[k].cellPx;
+        breaks[2 * k + 1] = ICE_BREAKS[k].amp;
+    }
+    glUniform2fv(prog->iceBreaks, NUM_ICE_BREAKS, breaks.data());
+    const SwampStyle& swampStyle = getSwampStyle(getSwamp());
+    glUniform4f(prog->swamp, swamp ? 1.f : 0.f, swampStyle.waveHeight, 0.f, 0.f);
+    glUniform3f(prog->swampShallow, swampStyle.shallow[0], swampStyle.shallow[1], swampStyle.shallow[2]);
+    glUniform3f(prog->swampDeep, swampStyle.deep[0], swampStyle.deep[1], swampStyle.deep[2]);
+    {
+        const double swampSeconds = getTime() * swampStyle.speed;
+        std::array<float, 2 * NUM_WAVE_LAYERS> swampShifts;
+        for(unsigned k = 0; k < NUM_WAVE_LAYERS; k++)
+        {
+            const auto sh = getShift(WAVE_LAYERS[k], {{cells[2 * k], cells[2 * k + 1]}}, period, swampSeconds);
+            swampShifts[2 * k] = sh[0];
+            swampShifts[2 * k + 1] = sh[1];
+        }
+        glUniform2fv(prog->swampShift, NUM_WAVE_LAYERS, swampShifts.data());
+        const CoastProfile& c = COAST_SWAMP;
+        const std::array<float, 12> values = {
+          {c.line, c.run, c.amp, c.soft, c.wet, c.wetDark, c.film, c.scatter, c.bank, c.lip, c.foam, c.broken}};
+        glUniform4fv(prog->coastSwamp, 3, values.data());
+    }
+    // Wasteland mud: wet band at the shore and toxic events (only where the profile is mud: other landscapes keep 0)
+    {
+        const bool mudStage = profile.mud;
+        const ToxicStage& toxic = TOXIC_STAGES[mudStage ? std::min(getToxic(), MAX_TOXIC) : 0];
+        // (the time of the events modulo 4096 s in double precision: a float keeps well under a frame in it)
+        const auto toxicTime = static_cast<float>(std::fmod(getTime(), 4096.));
+        glUniform4f(prog->toxic, toxic.share, toxic.strength, toxic.fountain, toxicTime);
+        // (water_toxic 4, 5: the living mud, prototype)
+        const MudLifeStage& life = MUD_LIFE_STAGES[mudStage && getToxic() > MAX_TOXIC ? getToxic() - MAX_TOXIC : 0];
+        glUniform4f(prog->mudLife, life.flow, life.crust, life.rings, toxicTime);
+        // (the streaks read the baked noise: the first frame of the living mud bakes it, a few ms per million texels)
+        GLuint mudNoise = 0;
+        if(life.flow > 0.f && !mudNoiseOff())
+        {
+            std::array<unsigned, 2> size;
+            mudNoise = getMudNoiseTexture(cells, rots, size);
+        }
+        glUniform1f(prog->mudNoiseOn, mudNoise ? 1.f : 0.f);
+        if(mudNoise)
+        {
+            mudNoiseBound_ = true;
+            GLint unit = GL_TEXTURE0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+            glActiveTexture(MUD_NOISE_UNIT);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevMudNoiseTexture_);
+            glBindTexture(GL_TEXTURE_2D, mudNoise);
+            glActiveTexture(static_cast<GLenum>(unit));
+            glUniform1i(prog->mudNoise, static_cast<GLint>(MUD_NOISE_UNIT - GL_TEXTURE0));
+        }
+        glUniform1f(prog->mudSize, toxic.size);
+        const MudShoreStage& shore = MUD_SHORE_STAGES[mudStage ? getMudShore() : 0];
+        glUniform3f(prog->mudShore, shore.rimOff, shore.soft, shore.clear);
+    }
+    glUniform4f(prog->surf, surf.surf, surf.spray, surf.ripple, surf.color);
+    glUniform1f(prog->surfLace, surfStage >= SURF_LACE_STAGE ? 1.f : 0.f);
+    glUniform1f(prog->surfCycle, getFlowCycle(flowTime));
+    const SwashStage& swash = SWASH_STAGES[surf.surf > 0.f ? getSwash() : 0];
+    glUniform3f(prog->swashLook, swash.cover, swash.blue, swash.keep);
+    const RockSurfStage& rockSurf = ROCK_SURF_STAGES[surf.surf > 0.f ? getSurfRock() : 0];
+    glUniform4f(prog->surfRock, rockSurf.surf, rockSurf.burst, rockSurf.height, rockSurf.spray);
+    glUniform1f(prog->swashEdge, SWASH_EDGE_STAGES[surf.surf > 0.f ? getSwashEdge() : 0]);
+    glUniform1f(prog->groundY, frame::GROUND_Y_SCALE);
+    // Wake of the ships (water_wake): the trails of the ships drawn lately (graphicsMod::shipWake)
+    {
+        static_assert(graphicsMod::shipWake::MAX_POINTS == 128, "WAKE_MAX_POINTS in the water shader");
+        unsigned wakePoints = 0;
+        if(graphicsMod::shipWake::getLevel() > 0 && !profile.mud)
+        {
+            std::array<float, 4 * graphicsMod::shipWake::MAX_POINTS> points;
+            wakePoints = graphicsMod::shipWake::getPoints(points, PointF(period[0], period[1]), frame::GROUND_Y_SCALE,
+                                                          gameTime::getSeconds());
+            if(wakePoints > 1)
+                glUniform4fv(prog->wakePts, static_cast<GLsizei>(wakePoints), points.data());
+        }
+        glUniform4f(prog->wake, wakePoints > 1 ? static_cast<float>(wakePoints) : 0.f, graphicsMod::shipWake::STRENGTH,
+                    static_cast<float>(graphicsMod::shipWake::LIFE_S), 0.f);
+    }
+    glUniform1i(prog->texture, 0);
+    // (the natural sea has the colors of stage 2)
+    glUniform1f(prog->dark, std::min(getStyle(), 2u) * 0.5f);
+    glUniform1f(prog->depth, static_cast<float>(getDepth() - MIN_DEPTH) / (MAX_DEPTH - MIN_DEPTH));
+    std::array<float, 2 * NUM_TRAIN_LAYERS> trainCells, trainRots, trainShifts;
+    for(unsigned k = 0; k < NUM_TRAIN_LAYERS; k++)
+    {
+        const auto c = getCells(getTrainLayers()[k], period);
+        const auto sh = getShift(getTrainLayers()[k], c, period, seconds);
+        trainCells[2 * k] = c[0];
+        trainCells[2 * k + 1] = c[1];
+        trainRots[2 * k] = getTrainLayers()[k].rotation[0];
+        trainRots[2 * k + 1] = getTrainLayers()[k].rotation[1];
+        trainShifts[2 * k] = sh[0];
+        trainShifts[2 * k + 1] = sh[1];
+    }
+    const std::array<float, 2> trainK = getTrainK(period);
+    glUniform2fv(prog->trainBase, NUM_TRAIN_LAYERS, trainCells.data());
+    glUniform2fv(prog->trainRot, NUM_TRAIN_LAYERS, trainRots.data());
+    glUniform2fv(prog->trainShift, NUM_TRAIN_LAYERS, trainShifts.data());
+    glUniform2f(prog->trainK, trainK[0], trainK[1]);
+    glUniform1f(prog->trainPhase, getTrainPhase(trainK, seconds));
+    // (the swell replaces the trains)
+    const bool swell = getWaves() == SWELL_WAVES;
+    glUniform1f(prog->waves, swell ? 0.f : getWaves() * 0.5f * profile.trains);
+    glUniform4f(prog->swell, swell ? profile.trains : 0.f, 0.f, 0.f, 0.f);
+    if(swell)
+    {
+        const auto swellK = getSwellK(period);
+        const auto swellPhases = getSwellPhases(swellK, seconds);
+        const auto swellDrift = getSwellDrift(period, seconds);
+        glUniform2fv(prog->swellK, NUM_SWELL_WAVES, swellK.data());
+        glUniform1fv(prog->swellPhase, NUM_SWELL_WAVES, swellPhases.data());
+        glUniform2f(prog->swellDrift, swellDrift[0], swellDrift[1]);
+        const auto swellCapShift = getSwellCapShift(swellK, period, seconds);
+        glUniform2f(prog->swellCapShift, swellCapShift[0], swellCapShift[1]);
+    }
+    // Natural sea: greenland only, with the colors of the open sea (water_surf 2, 3); winter and wasteland keep stage 2
+    if(getStyle() == SEA_STYLE && surf.color > 0.f)
+    {
+        std::array<float, 2 * NUM_SEA_LAYERS> seaCells, seaRots, seaShifts;
+        for(unsigned k = 0; k < NUM_SEA_LAYERS; k++)
+        {
+            const auto c = getCells(SEA_LAYERS[k], period);
+            const auto sh = getShift(SEA_LAYERS[k], c, period, seconds);
+            seaCells[2 * k] = c[0];
+            seaCells[2 * k + 1] = c[1];
+            seaRots[2 * k] = SEA_LAYERS[k].rotation[0];
+            seaRots[2 * k + 1] = SEA_LAYERS[k].rotation[1];
+            seaShifts[2 * k] = sh[0];
+            seaShifts[2 * k + 1] = sh[1];
+        }
+        glUniform4f(prog->sea, 1.f, 1.f, 1.f, 0.f);
+        glUniform2fv(prog->seaBase, NUM_SEA_LAYERS, seaCells.data());
+        glUniform2fv(prog->seaRot, NUM_SEA_LAYERS, seaRots.data());
+        glUniform2fv(prog->seaShift, NUM_SEA_LAYERS, seaShifts.data());
+    } else
+        glUniform4f(prog->sea, 0.f, 0.f, 0.f, 0.f);
+
+    // Shore distance per triangle corner on texture unit 1, a client array (the terrain may use buffer objects for
+    // its other arrays: their pointers are already set, so unbinding the buffer does not change them)
+    GLint prevBuffer = 0;
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prevBuffer);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glClientActiveTexture(GL_TEXTURE1);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glTexCoordPointer(4, GL_FLOAT, 0, shore.getCornerAttributes().data());
+    // Share of swamp per corner on unit 2 (without swamp a constant 0)
+    swampArray_ = swamp;
+    if(swamp)
+    {
+        glClientActiveTexture(GL_TEXTURE2);
+        glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+        glTexCoordPointer(1, GL_FLOAT, 0, shore.getCornerSwamp().data());
+    } else
+        glMultiTexCoord4f(GL_TEXTURE2, 0.f, 0.f, 0.f, 1.f);
+    // Surf per corner on unit 4 (only read by the shader while water_surf is on or the flow of the rivers is wanted)
+    if((surf.surf > 0.f || river) && !shore.getSurfTexture().empty()
+       && shore.getCornerSurf().size() * 4 >= shore.getCornerAttributes().size() * ShoreDistance::SURF_FLOATS)
+    {
+        surfArray_ = shore.getCornerSurf().data();
+        surfOn_ = surf.surf > 0.f;
+        bindSurfArrays(surfArray_, ShoreDistance::SURF_FLOATS * sizeof(float));
+        const GLuint texture = getSurfTexture(shore);
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(SURF_TEXTURE_UNIT);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevSurfTexture_);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glActiveTexture(static_cast<GLenum>(unit));
+        glUniform1i(prog->surfTexture, static_cast<GLint>(SURF_TEXTURE_UNIT - GL_TEXTURE0));
+        const auto size = shore.getSurfTextureSize();
+        glUniform2f(prog->surfTextureSize, static_cast<float>(size[0]), static_cast<float>(size[1]));
+    } else
+    {
+        glMultiTexCoord4f(GL_TEXTURE4, 0.f, 0.f, 0.f, 1.f);
+        river = nullptr;
+    }
+    // (no surf where the water flows: level 1 of water_river, only with the surf)
+    const float riverCalm = river && surf.surf > 0.f && graphicsMod::riverFlow::getLevel() > 0 ? 1.f : 0.f;
+    const float riverView = river && graphicsMod::riverFlow::isViewOn() ? 1.f : 0.f;
+    glUniform2f(prog->river, riverCalm, riverView);
+    // (flowing water: water_river 2, 3, with or without the surf)
+    static_assert(RIVER_STAGES.size() == graphicsMod::riverFlow::MAX_LEVEL + 1, "a stage per level of water_river");
+    const RiverStage& riverStage = RIVER_STAGES[river ? graphicsMod::riverFlow::getLevel() : 0];
+    glUniform4f(prog->riverFlow, riverStage.flow, riverStage.white, riverStage.bank,
+                riverStage.flow > 0.f ? getRiverPhase(seconds) : 0.f);
+    if(river && (riverCalm > 0.f || riverView > 0.f || riverStage.flow > 0.f))
+    {
+        riverBound_ = true;
+        const GLuint texture = getRiverTexture(*river);
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(RIVER_TEXTURE_UNIT);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevRiverTexture_);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glActiveTexture(static_cast<GLenum>(unit));
+        glUniform1i(prog->riverTexture, static_cast<GLint>(RIVER_TEXTURE_UNIT - GL_TEXTURE0));
+        const auto size = river->getTextureSize();
+        glUniform2f(prog->riverTextureSize, static_cast<float>(size[0]), static_cast<float>(size[1]));
+    }
+    glClientActiveTexture(GL_TEXTURE0);
+    glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(prevBuffer));
+    active_ = true;
+}
+
+DrawScope::~DrawScope()
+{
+    if(!active_)
+        return;
+    if(swampArray_)
+    {
+        glClientActiveTexture(GL_TEXTURE2);
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    }
+    if(surfArray_)
+    {
+        glClientActiveTexture(GL_TEXTURE4);
+        glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(SURF_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevSurfTexture_));
+        glActiveTexture(static_cast<GLenum>(unit));
+    }
+    if(riverBound_)
+    {
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(RIVER_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevRiverTexture_));
+        glActiveTexture(static_cast<GLenum>(unit));
+    }
+    if(mudNoiseBound_)
+    {
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(MUD_NOISE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevMudNoiseTexture_));
+        glActiveTexture(static_cast<GLenum>(unit));
+    }
+    glClientActiveTexture(GL_TEXTURE1);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    glClientActiveTexture(GL_TEXTURE0);
+    glUseProgram(0);
+}
+
+void DrawScope::drawShoreEdge(const std::vector<ShoreEdgeVertex>& vertices, bool swash) const
+{
+    if(!active_ || vertices.empty())
+        return;
+    GLint prevBuffer = 0;
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prevBuffer);
+    const ShoreEdgeVertex* data = vertices.data();
+    // (the vertices in one copy in a buffer object, see streamArrays)
+    const graphicsMod::streamArrays::Upload stream(data, vertices.size() * sizeof(ShoreEdgeVertex));
+    drawShoreEdgeArrays(static_cast<const char*>(stream.at(data)), swash,
+                        [&] { glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size())); });
+    glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(prevBuffer));
+}
+
+void DrawScope::drawShoreEdge(unsigned buffer, const std::vector<int>& firsts, const std::vector<int>& counts,
+                              bool swash) const
+{
+    if(!active_ || firsts.empty() || !buffer)
+        return;
+    GLint prevBuffer = 0;
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prevBuffer);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    drawShoreEdgeArrays(nullptr, swash, [&] {
+        graphicsMod::streamArrays::multiDraw(GL_TRIANGLES, firsts.data(), counts.data(),
+                                             static_cast<int>(firsts.size()));
+    });
+    glBindBuffer(GL_ARRAY_BUFFER, static_cast<GLuint>(prevBuffer));
+}
+
+template<class T_Draw>
+void DrawScope::drawShoreEdgeArrays(const char* base, bool swash, const T_Draw& draw) const
+{
+    const Program& prog = state().progs.at(parts_);
+    glUniform1f(prog.edge, swash ? 2.f : 1.f);
+    const GLsizei stride = sizeof(ShoreEdgeVertex);
+    // (a member of the first vertex: its address in the client array or its offset in the bound buffer object)
+    const auto at = [base](std::size_t member) {
+        return reinterpret_cast<const void*>(reinterpret_cast<std::uintptr_t>(base) + member);
+    };
+    glVertexPointer(2, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, x)));
+    glColorPointer(4, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, r)));
+    glTexCoordPointer(4, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, ice)));
+    glClientActiveTexture(GL_TEXTURE1);
+    glTexCoordPointer(4, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, shore)));
+    glClientActiveTexture(GL_TEXTURE2);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glTexCoordPointer(4, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, value)));
+    glClientActiveTexture(GL_TEXTURE3);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glTexCoordPointer(4, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, rays0)));
+    if(surfArray_)
+    {
+        glClientActiveTexture(GL_TEXTURE4);
+        glTexCoordPointer(4, GL_FLOAT, stride, at(offsetof(ShoreEdgeVertex, surfSand)));
+        glClientActiveTexture(GL_TEXTURE3);
+    }
+    draw();
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    if(surfArray_)
+    {
+        // (the triangles of the terrain drawn afterwards read the surf of the shore distance again, a client array)
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        bindSurfArrays(surfArray_, ShoreDistance::SURF_FLOATS * sizeof(float));
+    }
+    glClientActiveTexture(GL_TEXTURE2);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    glClientActiveTexture(GL_TEXTURE0);
+    glUniform1f(prog.edge, 0.f);
+}
+
+} // namespace graphicsMod::waterSurface

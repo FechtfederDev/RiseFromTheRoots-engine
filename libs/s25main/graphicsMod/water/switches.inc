@@ -7,6 +7,38 @@
 // GM_SWITCH(key, tab, onOff, saved, min, max, menuStages, default, onValue, art, status, date, group, subgroup,
 //           menuItem, dependsOn, text)
 
+GM_SWITCH(water, Water, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "",
+          gettext_noop("Water shader"))
+GM_SWITCH(water_style, Water, false, true, 0, 3, 0x0d, 3, 3, Stages, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water color"), "water",
+          gettext_noop("Water color (0 bright)"))
+GM_SWITCH(water_waves, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
+          gettext_noop("Wave trains"))
+GM_SWITCH(water_depth, Water, false, true, 1, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water", gettext_noop("Depth"))
+GM_SWITCH(water_swamp, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
+          gettext_noop("Swamp as water"))
+GM_SWITCH(water_wet, Water, false, false, 0, 3, 0, 3, 3, Fixed, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
+          gettext_noop("Wet band at the coast"))
+GM_SWITCH(water_mud_shore, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
+          gettext_noop("Mud meets sand"))
+GM_SWITCH(water_surf, Water, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
+          gettext_noop("Surf and open sea"))
+GM_SWITCH(water_swash, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
+          gettext_noop("Bolder waves on the beach"))
+GM_SWITCH(water_surf_rock, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
+          gettext_noop("Surf at rocky shores"))
+GM_SWITCH(water_swash_edge, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
+          gettext_noop("Surf: water line without triangles"))
 GM_SWITCH(water_river, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water",
           gettext_noop("Rivers: flow"))
@@ -16,6 +48,12 @@ GM_SWITCH(water_river_lake, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted,
 GM_SWITCH(water_river_view, Water, true, false, 0, 1, 0x03, 1, 1, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Water"), gettext_noop("River view"), "water_river",
           gettext_noop("Rivers: data view"))
+GM_SWITCH(water_toxic, Water, false, true, 0, 5, 0, 5, 5, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
+          gettext_noop("Toxic mud"))
 GM_SWITCH(water_wake, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water",
           gettext_noop("Wake behind ships"))
+GM_SWITCH(water_route_alpha, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
+          gettext_noop("Subtle waterway line"))

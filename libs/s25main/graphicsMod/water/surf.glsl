@@ -1,0 +1,430 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Building block of the family water: surf and open sea, swash, rocky shores and the water line under the swash
+// (water_surf, water_swash, water_surf_rock, water_swash_edge; waterSurface::PART_SURF).
+#if WATER_SURF
+#if WATER_AT == WATER_AT_DECL
+// Body of the swash (waterSurface::SWASH_STAGES): (more cover, blue, keep), 0 = as before
+uniform vec3 uSwashLook;
+// Surf at rocky shores (waterSurface::ROCK_SURF_STAGES): (strength of the surf at rock, white water of the breakers,
+// height of their burst in nodes, spray), 0 = as before. The rock of the nearest shore is the blue channel of
+// uSurfTexture (ShoreDistance::getSurfRockTexture)
+uniform vec4 uSurfRock;
+// Water line under the swash (waterSurface::SWASH_EDGE_STAGES): share of the smooth line, 0 = as before
+uniform float uSwashEdge;
+// Lace of the foam (water_surf waterSurface::SURF_LACE_STAGE, prototype): 1 threads around holes, 0 = as before
+uniform float uSurfLace;
+// Whole cycles of the flow phase, modulo SURF_LACE_WAVES (waterSurface::getFlowCycle): the index of a wave counts on
+// when uFlowPhase wraps, so each wave keeps its stretch of the shore
+uniform float uSurfCycle;
+// Surf (waterSurface::SURF_WAVE_NODES, SURF_PER_CYCLE, SURF_BREAK_NODES, SURF_FROM_NODES, SURF_GRASS)
+const float SURF_WAVE = 0.42;
+const float SURF_PER_CYCLE = 1.0;
+const float SURF_BREAK = 0.5;
+const float SURF_FROM = 1.7;
+const float SURF_GRASS = 0.45;
+// Swash (waterSurface::SWASH_RUN, SWASH_DOWN, SWASH_LOBES, SWASH_UP, SWASH_BACK, SWASH_DRY, SWASH_FILM,
+// SWASH_SHARE_PER_NODE, SWASH_DRAIN, SWASH_LAYER_GUARD, SWASH_LAND, SWASH_LAND_FADE, SWASH_FRONT_BULGE_PX)
+const float SWASH_RUN = 0.36;
+const float SWASH_DOWN = 0.2;
+const float SWASH_LOBES = 1.45;
+const float SWASH_UP = 0.3;
+const float SWASH_BACK = 0.85;
+const float SWASH_DRY = 1.2;
+const float SWASH_SHARE_PER_NODE = 0.55;
+const float SWASH_DRAIN = 0.45;
+const float SWASH_LAYER_GUARD = 0.02;
+const float SWASH_LAND = 0.75;
+const float SWASH_LAND_FADE = 0.35;
+const float SWASH_FRONT_BULGE_PX = 16.0;
+// (waterSurface::SWASH_MAX_COVER) and the blue of the sheet of the swash at its thin front and behind it (water_swash)
+const float SWASH_MAX_COVER = 0.8;
+const vec3 SWASH_BLUE_THIN = vec3(0.3, 0.56, 0.62);
+const vec3 SWASH_BLUE_THICK = vec3(0.11, 0.35, 0.48);
+// Breakers at a rocky shore (waterSurface::ROCK_LEAD, ROCK_RISE, ROCK_FALL, ROCK_OPEN): share of the cycle the burst
+// starts before the crest reaches the water line, rises and has fallen back; least strength of the surf at rock
+const float ROCK_LEAD = 0.04;
+const float ROCK_RISE = 0.08;
+const float ROCK_FALL = 0.5;
+const float ROCK_OPEN = 0.7;
+// Height of the surf in ground pixels at full strength
+const float SURF_HEIGHT_PX = 1.6;
+// Height of a breaking wave over its phase q (0 at the crest, rising seaward): a steep face towards the shore (q near
+// 1), a long back
+float surfHeight(float q)
+{
+    return mix(pow(1.0 - q, 2.0), 1.0, smoothstep(0.7, 1.0, q));
+}
+// Rock of the nearest shore (water_surf_rock): the blue channel of the surf texture, linear between the texels
+float surfRock(vec2 pos)
+{
+    vec2 t = vec2(pos.x, pos.y / SURF_ROW) * SURF_TEXELS - 0.5;
+    vec2 i = floor(t);
+    vec2 f = t - i;
+    float a = texture2D(uSurfTexture, (i + 0.5) / uSurfTextureSize).b;
+    float b = texture2D(uSurfTexture, (i + vec2(1.5, 0.5)) / uSurfTextureSize).b;
+    float c = texture2D(uSurfTexture, (i + vec2(0.5, 1.5)) / uSurfTextureSize).b;
+    float d = texture2D(uSurfTexture, (i + 1.5) / uSurfTextureSize).b;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+// Single waves (waterSurface::SURF_LACE_FROM_NODES, SURF_LACE_OPEN_FROM, SURF_LACE_GATE): reach of the surf in nodes,
+// from which openness of the water the surf shows (ponds, small lakes: none), the share of the shore a wave breaks on
+const float SURF_LACE_FROM = 1.25;
+const float SURF_LACE_OPEN_FROM = 0.25;
+const float SURF_LACE_GATE = 0.1;
+const float SURF_LACE_WAVES = 16.0;
+#endif
+#if WATER_AT == WATER_AT_OPEN
+    // (water_surf 4: small enclosed waters, ponds and lakes, get no surf)
+    if(uSurfLace > 0.0)
+        surfOpen = smoothstep(SURF_LACE_OPEN_FROM, 1.0, surfOpen);
+#endif
+#if WATER_AT == WATER_AT_FIELD
+    float rockOpen = surfOpen;
+    if(uSurfRock.x > 0.0 && uSurf.x > 0.0)
+    {
+        rock = surfRock(vSurf.zw);
+        rockOpen = mix(surfOpen, max(surfOpen, ROCK_OPEN), min(2.0 * rock, 1.0));
+        if(uRiver.x > 0.0)
+            rockOpen *= 1.0 - riverCalm;
+        if(rock > 0.004)
+        {
+            // (the phase of the swash: 0 when the crest of the surf reaches the water line)
+            float tauR = fract(uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE);
+            rockHit = fract(tauR + ROCK_LEAD);
+            float rise = smoothstep(0.0, ROCK_RISE, rockHit);
+            float fall = 1.0 - smoothstep(ROCK_RISE, ROCK_FALL, rockHit);
+            float top = uSurfRock.z * (0.35 + 0.65 * smoothstep(0.0, 0.3, rockHit)) * (0.75 + 0.5 * smoothstep(-0.5, 0.5, stillB));
+            // (water at the fragment and water `top` below it on the screen: the column crosses the water line)
+            float eps = max(0.03, 1.5 * surfDW);
+            float here = smoothstep(-eps, eps, surfD);
+            float below = smoothstep(-eps, eps, surfDistance(vSurf.zw + vec2(0.0, top)));
+            float column = here * (1.0 - below) + below * (1.0 - here);
+            float line = 1.0 - smoothstep(0.0, 0.15 + 0.3 * uSurfRock.z * rise, abs(surfD));
+            // (dense when it hits, thinning out while it rises and falls)
+            rockBurst = rock * rise * fall * max(column, line) * (1.0 - 0.65 * smoothstep(ROCK_RISE, ROCK_FALL, rockHit));
+        }
+    }
+#endif
+#if WATER_AT == WATER_AT_EDGE_LINE
+        if(uSurf.x > 0.0)
+            swashAmount =
+              uSurf.x * surfOpen * mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)) * (1.0 - swamp) * (1.0 - edgeIce);
+        if(rock > 0.0)
+            swashAmount = uSurf.x * rockOpen * mix(mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)), uSurfRock.x, rock)
+                          * (1.0 - swamp) * (1.0 - edgeIce);
+        // Water line under the swash (water_swash_edge: "a visible edge under the water"): where the
+        // layer keeps a lonely triangle or an edge in (keep, inner), its lines of equal value run along the triangle
+        // edges, steep and bent there, and the meander hardly moves them: a straight, hard edge along the triangles (a
+        // V at a spit of sand) shows through the thin sheet of the swash. Where the swash runs, the line follows the
+        // smooth surf distance instead, like the swash itself (the same mean line as lineD below, the same meander)
+        if(uSwashEdge > 0.0)
+        {
+            float smoothD = 0.5 + wiggle + SWASH_SHARE_PER_NODE * surfD - edgeLine;
+            edgeD = mix(edgeD, smoothD, uSwashEdge * clamp(swashAmount, 0.0, 1.0));
+            soft = max(coastA.w, 0.7 * fwidth(edgeD));
+        }
+#endif
+#if WATER_AT == WATER_AT_EDGE_SWASH
+        // Swash (water_surf): after a crest of the surf reached the water line a thin sheet of water runs up the sand
+        // past the line, slows down and runs back, past the line into the sea (the water drains from the beach before
+        // the next wave comes); its front in lobes fixed to the world. Behind it the sand stays dark and wet and dries
+        // until the next one. Translucent: the mean water line stays where it was (the logical shore stays readable).
+        // Heights in nodes from the smooth surf distance (no bends at the triangle edges); where the water is narrow
+        // (a notch of the water at a corner of the shore) it lies close to the land on all sides, so the water drains
+        // from there first and furthest.
+        // (derivatives outside the branches below)
+        float lineD = (coastA.x - 0.5 * coastA.y - 0.5 - wiggle) / SWASH_SHARE_PER_NODE;
+        // Height above the mean line of the surge in nodes (negative: below it, in the water)
+        float hs = lineD - surfD;
+        float hsW = fwidth(hs);
+        // (the offset of the phase of the swash below, its gradient and the size of a screen pixel on the ground)
+        float swashX = SURGE_SPREAD * (stillA + 0.5 * stillB) + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE;
+        float swashXRate = length(vec2(dFdx(swashX), dFdy(swashX)))
+                           / max(length(vec2(dFdx(vGround.x), dFdy(vGround.x))), 1e-4);
+        // (fades out before the end of the water layer, by the smooth distance into the land: no cut along the
+        // triangles where the layer ends; its share (without the meander, which reaches below 0 far inside the
+        // layer) only guards its very end)
+        float layerEnd = smoothstep(0.0, SWASH_LAYER_GUARD, share)
+                         * (1.0 - smoothstep(SWASH_LAND - SWASH_LAND_FADE, SWASH_LAND, -surfD));
+        if(swashAmount > 0.0)
+        {
+            float lobes = 1.0 + (SWASH_LOBES - 1.0) * clamp(0.7 * stillB + 0.6 * f10 + 0.3 * fine, -1.0, 1.0);
+            float reach = SWASH_RUN * uSurf.x * mix(0.5, 1.0, kind.x) * lobes;
+            float down = SWASH_DOWN * uSurf.x * mix(0.5, 1.0, kind.x);
+            // (0 when the crest of the surf arrives at the water line: same phase and offsets as the surf below)
+            // Bulges of its front, fixed to the world and the same in pixels on the ground on every beach (without
+            // them a straight edge runs across a flat spit of sand: there the height hardly rises and the front
+            // follows the line of equal phase, straight over a hundred pixels): the lines of equal phase move by up to
+            // SWASH_FRONT_BULGE_PX across, by the rate of the phase per pixel (steady in time: the wet sand dries in
+            // the same shape)
+            float bulge = 0.7 * worldNoise(vGround * uBase[2] / uPeriod + vec2(5.0, 23.0), uBase[2], uRot[2]).x
+                          + 0.3 * worldNoise(vGround * uBase[3] / uPeriod + vec2(13.0, 3.0), uBase[3], uRot[3].yx).x;
+            float tau = fract(uFlowPhase + swashX + SWASH_FRONT_BULGE_PX * swashXRate * clamp(1.6 * bulge, -1.0, 1.0));
+            float up = clamp(tau / SWASH_UP, 0.0, 1.0);
+            float back = clamp((tau - SWASH_UP) / (SWASH_BACK - SWASH_UP), 0.0, 1.0);
+            // (up fast from below the line and slowing down, back slow at first and then faster down below the line,
+            // where it stays until the next wave)
+            float span = reach + down;
+            float run = tau < SWASH_UP ? span * (1.0 - (1.0 - up) * (1.0 - up)) - down : reach - span * back * back;
+            float inFront = run - hs;
+            // (a soft front: its outline must not show the triangles of the water layer)
+            float soft = max(0.025, 0.7 * hsW);
+            float s = clamp(swashAmount, 0.0, 1.0) * layerEnd;
+            // The sheet: thicker behind, thin at the front, thinning out while it runs back
+            float depth = clamp(inFront / max(0.5 * reach, 1e-3), 0.0, 1.0);
+            swashA = s * smoothstep(0.0, soft, inFront) * (0.08 + 0.2 * depth) * (1.0 - 0.6 * back);
+            // (water_swash: a body of water, thick behind the front, thinning less while it runs back)
+            if(uSwashLook.x > 0.0)
+                swashA = s * smoothstep(0.0, soft, inFront)
+                         * min((0.08 + 0.2 * depth) * (1.0 + uSwashLook.x * (0.5 + depth)), SWASH_MAX_COVER)
+                         * (1.0 - 0.6 * (1.0 - 0.5 * uSwashLook.z) * back);
+            // Drained: below the mean line, above the front of the backwash the water is a thin sheet only
+            if(run < 0.0)
+            {
+                float drained = SWASH_DRAIN * s * smoothstep(-soft, soft, -inFront);
+                if(uSwashLook.z > 0.0)
+                    drained *= 1.0 - uSwashLook.z;
+                alpha *= 1.0 - drained;
+            }
+            swashDepth = depth;
+            // Foam at its front while it runs up and back, broken bubbles left while it runs back
+            float w = max(0.04, 1.2 * hsW);
+            float fr = inFront / w;
+            swashFoam = s * smoothstep(-soft, soft, inFront)
+                        * (exp(-fr * fr) * (1.0 - 0.5 * back) + 0.35 * (1.0 - back) * smoothstep(1.0, 3.0, fr) * (1.0 - depth));
+            // The foam of the water line runs on with the sheet (instead of ending at the water line, a tile edge,
+            // while the wave runs on): full at the mean line, thinning up the beach and while the sheet runs back
+            swashCarpet = s * smoothstep(0.0, soft, inFront) * (1.0 - 0.6 * back)
+                          * (1.0 - smoothstep(0.0, max(0.8 * reach, 1e-3), hs));
+            // Wet sand: under water from tau_w to tau_l of the cycle (inverse of the run), then drying
+            float hr = clamp((hs + down) / max(span, 1e-3), 0.0, 1.0);
+            float r = sqrt(1.0 - hr);
+            float tauW = SWASH_UP * (1.0 - r);
+            float tauL = SWASH_UP + (SWASH_BACK - SWASH_UP) * r;
+            float since = tau >= tauL ? tau - tauL : (tau < tauW ? tau + 1.0 - tauL : 0.0);
+            swashWet = s * (1.0 - pow(clamp(since / SWASH_DRY, 0.0, 1.0), 0.7)) * (1.0 - smoothstep(0.85, 1.0, hr));
+            // (water_surf_rock: the burst up the rock, white, and the rock it hit stays wet until it dries)
+            if(rockBurst > 0.0)
+            {
+                float b = rockBurst * rockOpen * (1.0 - swamp) * (1.0 - edgeIce) * layerEnd;
+                swashFoam = max(swashFoam, uSurfRock.y * b);
+                swashWet = max(swashWet, min(2.0 * b, 1.0) * (1.0 - smoothstep(ROCK_FALL, 1.0, rockHit)));
+            }
+        }
+#endif
+#if WATER_AT == WATER_AT_EDGE_FILM
+            // (water_swash: the front of the beach stays denser where the swash runs)
+            if(uSwashLook.z > 0.0)
+                clearUp *= 1.0 - uSwashLook.z * clamp(swashAmount, 0.0, 1.0) * kind.x;
+#endif
+#if WATER_AT == WATER_AT_NORMAL
+    // Surf (water_surf, greenland only): breaking waves in lines along the shore (lines of equal shore distance, bent by
+    // the still noise), rolling in with the surge, SURF_PER_CYCLE crests per cycle so they reach the water line when it
+    // runs up. Only where open water lies in front (vSurf.y, not where a river flows), weaker at grass shores. The swell shows in the shading
+    // from SURF_FROM nodes on, the crests turn white where they break and run out as lacy foam towards the shore.
+    float surfAmount = 0.0;
+    float surfFoam = 0.0;
+    float surfSpray = 0.0;
+    float lace = 0.0;
+    float grain = 0.0;
+    float surfZone = 0.0;
+    float surfLace = 0.5;
+    // (water_surf 4: the cells of the lace of the foam, foamCells)
+    float laceBig = 0.3;
+    float laceFine = 0.3;
+    if(uSurf.x > 0.0)
+    {
+        surfAmount = uSurf.x * surfOpen * mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)) * (1.0 - swamp) * (1.0 - ice);
+        if(rock > 0.0)
+            surfAmount = uSurf.x * rockOpen * mix(mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)), uSurfRock.x, rock)
+                         * (1.0 - swamp) * (1.0 - ice);
+        // (zoomed far out the lines would get thinner than a few screen pixels)
+        surfAmount *= 1.0 - smoothstep(0.12, 0.3, footprint / (SURF_WAVE * NODE_PX));
+        // (the smooth surf distance: the crests do not bend or shift at the triangle edges)
+        float sd = surfD + 0.12 * stillA + 0.06 * stillB;
+        // (from SURF_FROM nodes on nothing of the surf shows: no noise for the open sea)
+        float surfFrom = uSurfLace > 0.0 ? SURF_LACE_FROM : SURF_FROM;
+        if(surfAmount > 0.0 && sd < surfFrom)
+        {
+            float u = sd / SURF_WAVE + SURF_PER_CYCLE * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB));
+            float q = fract(u);
+            // (one crest per cycle: the phase wraps by a whole crest, so nothing jumps when it does)
+            float strength = 1.0;
+            float env = smoothstep(surfFrom, surfFrom - 0.8, sd);
+            // (the wave grows towards the break and collapses into foam behind it)
+            float grow = env * (0.45 + 0.55 * smoothstep(surfFrom - 0.3, SURF_BREAK + 0.05, sd))
+                         * smoothstep(SURF_BREAK - 0.4, SURF_BREAK + 0.05, sd);
+            float dq = 0.05;
+            float slope = (surfHeight(min(q + dq, 1.0)) - surfHeight(max(q - dq, 0.0))) / (min(q + dq, 1.0) - max(q - dq, 0.0));
+            vec2 seaward = surfGrad / max(length(surfGrad), 0.3);
+            grad += SURF_HEIGHT_PX * surfAmount * strength * grow * slope * seaward / (SURF_WAVE * NODE_PX);
+            // Lacy foam: a fine noise carried with the surge
+            lace = 0.65 * worldNoise(p * uBase[4] / uPeriod + uShift[4] + vec2(3.0, 7.0), uBase[4], uRot[4]).x
+                   + 0.35 * worldNoise(p * uBase[5] / uPeriod + uShift[5] + vec2(5.0, 1.0), uBase[5], uRot[5]).x;
+            // (the crests break in pieces along the shore, not as one long line)
+            float pieces = worldNoise(warped * uBase[2] / uPeriod + vec2(9.0, 4.0), uBase[2], uRot[2].yx).x;
+            strength *= 0.45 + 0.55 * smoothstep(-0.45, 0.35, pieces + 0.4 * stillB);
+            // (water_surf 4: single waves, each one breaks only on stretches of the shore, others on other stretches)
+            if(uSurfLace > 0.0)
+            {
+                // (the index of the wave goes on with the whole cycles: no wave changes its stretch when the phase wraps)
+                float k0 = mod(floor(u) + uSurfCycle, SURF_LACE_WAVES);
+                float k1 = mod(k0 + 1.0, SURF_LACE_WAVES);
+                vec2 gp = warped * uBase[1] / uPeriod;
+                float g0 = worldNoise(gp + vec2(3.7 * k0, 1.9 * k0), uBase[1], uRot[1]).x;
+                float g1 = worldNoise(gp + vec2(3.7 * k1, 1.9 * k1), uBase[1], uRot[1]).x;
+                float gate = smoothstep(-2.5 * SURF_LACE_GATE, SURF_LACE_GATE, mix(g0, g1, smoothstep(0.6, 1.0, q)));
+                strength *= gate;
+            }
+            // White crest where a wave breaks, whitewater with a trail of foam on its back (seaward, q small) running
+            // in from the break line, a few white caps on the crests just before it
+            float c = min(q, 1.0 - q) / 0.09;
+            float crestLine = exp(-c * c);
+            float breakZone = smoothstep(SURF_BREAK + 0.45, SURF_BREAK - 0.05, sd);
+            float caps = 0.3 * crestLine * smoothstep(SURF_BREAK + 1.0, SURF_BREAK + 0.45, sd) * (1.0 - breakZone);
+            // (close to the water line the foam of the last waves stays: a lacy band the swash runs over)
+            float swashZone = 1.0 - smoothstep(0.05, 0.35, sd);
+            // (the trail ends at the crest in front of it, over about a pixel: no stairs along the front)
+            float trail = mix(exp(-q / 0.4), 1.0, smoothstep(1.0 - max(surfDW / SURF_WAVE, 1e-3), 1.0, q));
+            float cover = surfAmount * strength * (breakZone * (crestLine + 0.9 * trail) + caps + 0.6 * swashZone);
+            // (water_surf_rock: the water churns white along the rock, most when a breaker hits)
+            if(rock > 0.0)
+                cover += rock * uSurfRock.y * rockOpen * (0.35 + 0.65 * smoothstep(0.0, ROCK_RISE, rockHit)
+                                                          * (1.0 - smoothstep(ROCK_RISE, ROCK_FALL, rockHit)))
+                         * (1.0 - smoothstep(0.0, 0.45, sd));
+            float lace01 = clamp(0.5 + 0.7 * lace + 0.2 * detail, 0.0, 1.0);
+            // (for the foam carried on by the sheet of the swash: the same cover and lace as here at the water line)
+            surfZone = cover;
+            surfLace = lace01;
+            // Grain of the foam (bubbles), fixed to the water carried by the surge; fades out where it gets finer than
+            // a few screen pixels
+            grain = foamGrain(p, SURF_GRAIN_PX) * (1.0 - smoothstep(0.35, 0.7, footprint / SURF_GRAIN_PX));
+            // (water_surf 4: the cells of the lace, their borders bent by the noise)
+            if(uSurfLace > 0.0)
+            {
+                vec2 lp = p + 3.0 * vec2(lace, detail)
+                          + 2.5 * vec2(grain, foamGrain(p.yx + vec2(17.0, 5.0), SURF_LACE_FINE_PX));
+                laceBig = foamCells(lp, SURF_LACE_CELL_PX, 7.0);
+                laceFine = foamCells(lp + vec2(1.7, 0.6), SURF_LACE_FINE_PX, 13.0);
+            }
+            // (dense at the crest, a lace with holes in the trail; a hard, grainy edge: whitewater, not a soft haze)
+            float edge = SURF_FOAM_EDGE + 0.1 * smoothstep(0.35, 1.5, footprint / SURF_GRAIN_PX);
+            surfFoam = smoothstep(SURF_FOAM_FROM - edge, SURF_FOAM_FROM + edge,
+                                  cover * (0.25 + 0.95 * lace01) + SURF_FOAM_GRAIN * grain);
+            // (water_surf 4: threads around holes instead of patches; the noise only thins them)
+            if(uSurfLace > 0.0)
+                surfFoam = foamLace(cover * (0.55 + 0.6 * lace01) + 0.5 * SURF_FOAM_GRAIN * grain, laceBig, laceFine,
+                                    footprint);
+            // Spray: a soft white haze over the crest where it breaks
+            surfSpray = uSurf.y * surfAmount * strength * breakZone * (1.0 - smoothstep(SURF_BREAK - 0.3, SURF_BREAK - 0.1, sd) * 0.7)
+                        * crestLine * (0.6 + 0.4 * smoothstep(-0.4, 0.4, lace + stillB));
+            if(rock > 0.0)
+                surfSpray += uSurfRock.w * rockBurst * rockOpen * (0.6 + 0.4 * smoothstep(-0.4, 0.4, lace + stillB));
+        }
+    }
+#endif
+#if WATER_AT == WATER_AT_COLOR
+    if(uSurf.w > 0.0)
+    {
+        float t = smoothstep(0.2, 7.0, nodes);
+        vec3 sea = mix(vec3(0.08, 0.3, 0.37), vec3(0.03, 0.19, 0.27), t);
+        float beach = clamp(vSurf.x, 0.0, 1.0) * (1.0 - swamp);
+        float shallowT = beach * (1.0 - smoothstep(0.05, 0.8, max(surfD, 0.0) + 0.2 * stillA + 0.1 * detail));
+        sea = mix(sea, vec3(0.17, 0.42, 0.42), shallowT);
+        body = mix(body, sea * (0.9 + 0.2 * smoothstep(-0.6, 0.6, still)), uSurf.w * (1.0 - swamp));
+    }
+#endif
+#if WATER_AT == WATER_AT_LIGHT
+    // Open water (water_surf): fine ripples catch the light of the sky stronger, small glints of the sun on them
+    if(uSurf.z > 0.0)
+    {
+        vec3 ripple = normalize(vec3(-grad * (1.0 + 0.7 * uSurf.z), 1.0));
+        float fresnel2 = 0.04 + 0.96 * pow(1.0 - max(dot(ripple, view), 0.0), 5.0);
+        float sheen = (min(fresnel2 * 2.0, 0.7) - min(fresnel * 2.0, 0.6)) * (1.0 - 0.5 * coast);
+        color = mix(color, sky, clamp(sheen * uSurf.z * (1.0 - swamp), -0.15, 0.25));
+        color *= 1.0 + 0.15 * uSurf.z * (dot(ripple, light) - dot(normal, light)) * (1.0 - swamp);
+        // (soft glints: a narrow lobe would light single pixels that blink from frame to frame)
+        float sparkle = pow(max(dot(ripple, normalize(light + view)), 0.0), 90.0) * swellGlint;
+        color += vec3(1.0, 0.97, 0.9) * sparkle * 0.25 * uSurf.z * (1.0 - swamp) * (1.0 - coast);
+    }
+#endif
+#if WATER_AT == WATER_AT_FOAM
+    // Surf: whitewater and spray (water_surf)
+    if(surfAmount > 0.0)
+    {
+        // (water_surf 4: lighter, more turquoise, aerated water under the lace)
+        if(uSurfLace > 0.0)
+            color = mix(color, min(color * 1.15 + vec3(0.02, 0.07, 0.06), 1.0), 0.5 * smoothstep(0.1, 0.7, surfZone));
+        color = mix(color, vec3(0.86, 0.91, 0.9) * (0.92 + 0.08 * grain), surfFoam * 0.8);
+        color = mix(color, vec3(0.93, 0.95, 0.95), min(surfSpray, 1.0) * 0.35);
+        // (water_surf_rock: the burst over the water, grainy white water)
+        if(rockBurst > 0.0)
+            color = mix(color, vec3(0.88, 0.92, 0.91) * (0.92 + 0.08 * grain),
+                        min(uSurfRock.y * rockBurst * rockOpen * (1.0 - swamp) * (1.0 - ice)
+                            * smoothstep(0.3, 0.48, 0.55 + 0.5 * lace + 0.3 * detail + 0.25 * grain), 1.0) * 0.9);
+    }
+#endif
+#if WATER_AT == WATER_AT_EDGE_FOAM
+        // Surf: a lace of foam where the water runs up the beach (water_surf)
+        if(surfAmount > 0.0)
+        {
+            float swash = surfAmount * alpha * (1.0 - smoothstep(0.0, 0.1, edgeD)) * (0.45 + 0.55 * surgeUp)
+                          * smoothstep(0.27, 0.43, 0.55 + 0.5 * lace + 0.3 * detail + 0.25 * grain);
+            if(uSurfLace > 0.0)
+                swash = foamLace(surfAmount * alpha * (1.0 - smoothstep(0.0, 0.1, edgeD)) * (0.45 + 0.55 * surgeUp)
+                                   * (0.6 + 0.6 * clamp(0.5 + 0.5 * lace + 0.3 * detail, 0.0, 1.0)),
+                                 laceBig, laceFine, footprint);
+            color = mix(color, vec3(0.88, 0.92, 0.91), min(swash, 1.0) * 0.8);
+        }
+#endif
+#if WATER_AT == WATER_AT_EDGE_SWASH_PASS
+        if(swashAmount > 0.0 && uEdge > 1.5)
+        {
+            float wetSandA = 0.38 * swashWet * (1.0 - alpha);
+            p = vec3(0.02, 0.025, 0.03) * wetSandA + p * (1.0 - wetSandA);
+            a = wetSandA + a * (1.0 - wetSandA);
+            // (thin and clear: lighter than the water, with the sky in it; the wet sand below carries it)
+            vec3 sheet = mix(min(color * 1.3 + vec3(0.06, 0.1, 0.09), 1.0), vec3(0.78, 0.86, 0.88), 0.35);
+            // (water_swash: the blue of the sea, lighter at the thin front, a little of the water's own color)
+            if(uSwashLook.y > 0.0)
+            {
+                vec3 blue = mix(SWASH_BLUE_THIN, SWASH_BLUE_THICK, smoothstep(0.0, 0.8, swashDepth));
+                blue = mix(blue, min(color * 1.1, 1.0), 0.3) * (0.92 + 0.16 * smoothstep(-0.5, 0.5, detail));
+                sheet = mix(sheet, blue, uSwashLook.y);
+            }
+            p = sheet * swashA + p * (1.0 - swashA);
+            a = swashA + a * (1.0 - swashA);
+            float frothA = min(swashFoam * smoothstep(0.32, 0.48, 0.55 + 0.5 * lace + 0.3 * detail + 0.25 * grain), 1.0) * 0.85;
+            // (water_surf 4: the front a dense lace, threads at its sides and behind it)
+            if(uSurfLace > 0.0)
+                frothA = 0.85
+                         * foamLace(swashFoam * (0.7 + 0.6 * clamp(0.5 + 0.5 * lace + 0.3 * detail, 0.0, 1.0)), laceBig,
+                                    laceFine, footprint);
+            // (the foam of the water line carried on by the sheet: as the foam of the surf, its cover thinning)
+            if(swashCarpet > 0.0 && uSurfLace > 0.0)
+                frothA = max(frothA, 0.8 * swashCarpet
+                                       * foamLace(surfZone * swashCarpet * (0.55 + 0.6 * surfLace), laceBig, laceFine,
+                                                  footprint));
+            else if(swashCarpet > 0.0)
+            {
+                float edge = SURF_FOAM_EDGE + 0.1 * smoothstep(0.35, 1.5, footprint / SURF_GRAIN_PX);
+                frothA = max(frothA, 0.8 * swashCarpet
+                                       * smoothstep(SURF_FOAM_FROM - edge, SURF_FOAM_FROM + edge,
+                                                    surfZone * swashCarpet * (0.25 + 0.95 * surfLace)
+                                                      + SURF_FOAM_GRAIN * grain));
+            }
+            p = vec3(0.88, 0.92, 0.91) * frothA + p * (1.0 - frothA);
+            a = frothA + a * (1.0 - frothA);
+            // (under the water, which the layer drew before)
+            p *= 1.0 - alpha;
+            a *= 1.0 - alpha;
+            if(a <= 0.002)
+                discard;
+            gl_FragColor = vec4(p * vShade * uShadeScale / a, a);
+            return;
+        }
+#endif
+#endif

@@ -24,6 +24,10 @@ if(RTTR_HD_ASSETS)
 endif()
 
 
+# Water surface (graphicsMod/WaterSurface): water terrain drawn with a GLSL shader instead of the animated texture,
+# shown together with the world look (needs RTTR_WORLD_LOOK to be switched on in game). Needs no library.
+# Off: water is always drawn with the original texture.
+option(RTTR_WATER_SHADER "Build the water surface shader (shown with the world look)" OFF)
 
 # Terrain surface (graphicsMod/TerrainSurface): land, mountains and snow drawn with a GLSL shader (large scale variation,
 # soft transitions between terrains), shown together with the world look. Needs no library.
@@ -141,6 +145,9 @@ target_link_libraries(s25Main PUBLIC
 
 if(RTTR_CAPTURE_MODE)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
+endif()
+if(RTTR_WATER_SHADER)
+    target_compile_definitions(s25Main PRIVATE RTTR_WATER_SHADER)
 endif()
 if(RTTR_TERRAIN_SHADER)
     target_compile_definitions(s25Main PRIVATE RTTR_TERRAIN_SHADER)
