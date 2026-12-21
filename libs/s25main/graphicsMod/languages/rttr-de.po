@@ -2862,3 +2862,27 @@ msgstr "Militär als Plan: die Reichweite eines Katapults als kräftiger Rand mi
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Catapults as a rim (0 band, 1 rim)"
 msgstr "Katapulte als Rand (0 Fläche, 1 Rand)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Causes of a low productivity"
+msgstr "Ursachen niedriger Produktivität"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: below this productivity in percent a workshop shows over it why it works little, as far as the game knows: a good missing, no worker, no land or no resources round it (0 never)"
+msgstr "Betriebe als Plan: unter dieser Produktivität in Prozent zeigt ein Betrieb über sich, warum er wenig arbeitet, soweit das Spiel es weiß: eine fehlende Ware, kein Arbeiter, kein Land oder keine Rohstoffe in der Umgebung (0 nie)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Size of the symbols of the causes"
+msgstr "Größe der Ursachensymbole"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: width of a symbol of a cause of a low productivity in pixels of the interface"
+msgstr "Betriebe als Plan: Breite eines Symbols für die Ursache niedriger Produktivität in Pixeln der Oberfläche"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Causes below (percent)"
+msgstr "Ursachen unter (Prozent)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Size of the causes (px)"
+msgstr "Größe der Ursachen (px)"

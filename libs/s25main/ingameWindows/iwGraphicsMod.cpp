@@ -185,11 +185,13 @@ const std::array<SliderPage, 11> sliderPages = {{
    {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity,
      graphicsMod::reg::Key::far_view_workshop_pulse_percent, graphicsMod::reg::Key::far_view_workshop_pulse_period_s,
      graphicsMod::reg::Key::far_view_workshop_area_percent, graphicsMod::reg::Key::far_view_workshop_look,
-     graphicsMod::reg::Key::far_view_workshop_plinth_ornament, graphicsMod::reg::Key::far_view_workshop_plinth_px}},
+     graphicsMod::reg::Key::far_view_workshop_plinth_ornament, graphicsMod::reg::Key::far_view_workshop_plinth_px,
+     graphicsMod::reg::Key::far_view_workshop_cause_below_percent, graphicsMod::reg::Key::far_view_workshop_cause_px}},
    {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)"),
      gettext_noop("Pulse (percent)"), gettext_noop("Period of the pulse (s)"), gettext_noop("Work areas (percent)"),
      gettext_noop("Look of the productivity (0 to 3)"), gettext_noop("Ornament of the plate (0 gears, 1 ears)"),
-     gettext_noop("Width of the plate (px)")}}},
+     gettext_noop("Width of the plate (px)"), gettext_noop("Causes below (percent)"),
+     gettext_noop("Size of the causes (px)")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens

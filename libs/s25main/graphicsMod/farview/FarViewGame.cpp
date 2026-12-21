@@ -26,6 +26,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
+#include "graphicsMod/farview/FarViewWorkshopCauses.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -559,6 +560,14 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     // Only what the viewer owns: the strength and the productivity of others are no business of the viewer
     if(!isOwnLand(context.world.viewer->getPlayerId(), owner + 1u))
         return;
+    if(object.getGOT() == GO_Type::NobUsual && showsEconomyPlan())
+    {
+        const auto& building = static_cast<const nobUsual&>(object);
+        if(isHighlightedWorkshop(building.getBuildingType()))
+            workshopCauses::add(world, context.world.viewer->getPlayerId(), building,
+                                PointF(static_cast<float>(pos.x),
+                                       static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())));
+    }
     facts.x = static_cast<float>(pos.x);
     facts.y = static_cast<float>(pos.y);
     facts.color = world.getPlayer(owner).color;

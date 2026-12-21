@@ -1,0 +1,125 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewWorkshopCauses.h"
+#include "gameTypes/BuildingType.h"
+#include <boost/test/unit_test.hpp>
+#include <vector>
+
+namespace causes = graphicsMod::farView::workshopCauses;
+namespace reg = graphicsMod::reg;
+using causes::Cause;
+using causes::Symbol;
+
+namespace {
+constexpr unsigned BELOW = 50;
+
+/// A worker at home and waiting, with nothing read yet
+causes::Facts makeFacts(const BuildingType type)
+{
+    causes::Facts facts;
+    facts.type = type;
+    facts.productivity = 0;
+    facts.hasWorker = true;
+    facts.isWorkerHome = true;
+    return facts;
+}
+} // namespace
+
+BOOST_AUTO_TEST_SUITE(FarViewWorkshopCausesSuite)
+
+BOOST_AUTO_TEST_CASE(ThePlayerSetsBelowWhichProductivityTheCausesShow)
+{
+    BOOST_TEST(causes::getBelowPercent() == BELOW);
+    reg::set(reg::Key::far_view_workshop_cause_below_percent, 0);
+    BOOST_TEST(causes::getBelowPercent() == 0u);
+    reg::set(reg::Key::far_view_workshop_cause_below_percent,
+             reg::entry(reg::Key::far_view_workshop_cause_below_percent).defaultValue);
+}
+
+BOOST_AUTO_TEST_CASE(AWorkshopWorkingWellOrStoppedShowsNoCause)
+{
+    causes::Facts facts = makeFacts(BuildingType::Sawmill);
+    facts.hasWorker = false;
+    facts.productivity = BELOW;
+    BOOST_TEST(causes::getSymbols(facts, BELOW).empty());
+    facts.productivity = 0;
+    facts.isProductionStopped = true;
+    BOOST_TEST(causes::getSymbols(facts, BELOW).empty());
+    facts.isProductionStopped = false;
+    BOOST_TEST(causes::getSymbols(facts, 0).empty());
+}
+
+BOOST_AUTO_TEST_CASE(AWorkshopWithoutAWorkerShowsItButNotWhileHeWalksToIt)
+{
+    causes::Facts facts = makeFacts(BuildingType::Sawmill);
+    facts.hasWorker = false;
+    facts.isWorkerHome = false;
+    BOOST_TEST((causes::getSymbols(facts, BELOW) == std::vector<Symbol>{{Cause::NoWorker, std::nullopt}}));
+    facts.hasWorker = true;
+    BOOST_TEST(causes::getSymbols(facts, BELOW).empty());
+}
+
+BOOST_AUTO_TEST_CASE(AWorkerWaitingShowsEachGoodMissing)
+{
+    causes::Facts facts = makeFacts(BuildingType::Metalworks);
+    facts.missingGoods = {GoodType::Iron, GoodType::Boards};
+    // Only while he waits for them: else the goods are on their way and he works
+    BOOST_TEST(causes::getSymbols(facts, BELOW).empty());
+    facts.isWaitingForGoods = true;
+    BOOST_TEST((causes::getSymbols(facts, BELOW)
+                == std::vector<Symbol>{{Cause::MissingGood, GoodType::Iron}, {Cause::MissingGood, GoodType::Boards}}));
+}
+
+BOOST_AUTO_TEST_CASE(AWorkerFindingNothingShowsNoLandOrNoResources)
+{
+    causes::Facts farm = makeFacts(BuildingType::Farm);
+    farm.hasWork = false;
+    BOOST_TEST((causes::getSymbols(farm, BELOW) == std::vector<Symbol>{{Cause::NoLand, std::nullopt}}));
+    causes::Facts mine = makeFacts(BuildingType::CoalMine);
+    mine.isWaitingForGoods = true;
+    mine.missingGoods = {GoodType::Fish};
+    mine.hasWork = false;
+    // (nothing to dig comes before the food)
+    BOOST_TEST((causes::getSymbols(mine, BELOW) == std::vector<Symbol>{{Cause::NoResources, GoodType::Coal}}));
+    mine.hasWork = true;
+    BOOST_TEST((causes::getSymbols(mine, BELOW) == std::vector<Symbol>{{Cause::MissingGood, GoodType::Fish}}));
+}
+
+BOOST_AUTO_TEST_CASE(WhereTheGameCannotTellNoSymbolGuesses)
+{
+    // A hunter finding no game: the game keeps no reason
+    causes::Facts hunter = makeFacts(BuildingType::Hunter);
+    BOOST_TEST((causes::getNeed(BuildingType::Hunter) == causes::Need::Nothing));
+    BOOST_TEST(causes::getSymbols(hunter, BELOW).empty());
+    BOOST_TEST(!causes::getResourceGood(BuildingType::Hunter).has_value());
+}
+
+BOOST_AUTO_TEST_CASE(TheNeedsOfTheWorkersAreTheLandOrItsResources)
+{
+    for(const BuildingType type :
+        {BuildingType::Forester, BuildingType::Farm, BuildingType::Charburner, BuildingType::Vineyard})
+        BOOST_TEST((causes::getNeed(type) == causes::Need::Land));
+    for(const BuildingType type : {BuildingType::Woodcutter, BuildingType::Quarry, BuildingType::Fishery,
+                                   BuildingType::GoldMine, BuildingType::Well})
+    {
+        BOOST_TEST((causes::getNeed(type) == causes::Need::Resources));
+        BOOST_TEST(causes::getResourceGood(type).has_value());
+    }
+    BOOST_TEST((causes::getNeed(BuildingType::Sawmill) == causes::Need::Nothing));
+}
+
+BOOST_AUTO_TEST_CASE(TheSymbolsStandInARowCentredOverTheBuilding)
+{
+    const std::vector<PointF> places = causes::getPlaces(PointF(100.f, 50.f), 3, 20.f, 22.f);
+    BOOST_TEST_REQUIRE(places.size() == 3u);
+    BOOST_TEST(places[0].x == 78.f);
+    BOOST_TEST(places[1].x == 100.f);
+    BOOST_TEST(places[2].x == 122.f);
+    BOOST_TEST(places[1].y == 50.f);
+    BOOST_TEST(causes::getPlaces(PointF(0.f, 0.f), 0, 20.f, 22.f).empty());
+}
+
+BOOST_AUTO_TEST_SUITE_END()

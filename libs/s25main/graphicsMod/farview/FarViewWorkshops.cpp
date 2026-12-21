@@ -7,6 +7,7 @@
 #include "GamePlayer.h"
 #include "RTTR_Assert.h"
 #include "buildings/nobUsual.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "figures/nofFarmhand.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/MathHelpers.h"
@@ -33,6 +34,8 @@
 namespace graphicsMod::farView::workshops {
 
 namespace {
+    /// Near the marks grow with the world: never less than one pixel of the world for one of the interface
+    constexpr float MIN_WORLD_PX = 1.f;
     /// Below this share of the productivity the pulse runs no slower: a workshop working a tenth pulses ten times
     /// slower than one working fully, and so faintly that it seems to stand still
     constexpr double SLOWEST_TEMPO_SHARE = 0.1;
@@ -151,6 +154,12 @@ bool isLitIn(const GameWorldBase& world, const unsigned viewerId, const std::vec
     return std::any_of(areas.begin(), areas.end(), [&](const WorkArea& area) {
         return isResourceOf(area.resource, object) && world.calcDistance(at, area.pt) <= area.radius;
     });
+}
+
+float getWorldPxPerInterfacePx(const frame::FrameContext& context)
+{
+    RTTR_Assert(context.world.zoom > 0.f);
+    return VIDEODRIVER.getGuiScale().scaleFactor() * std::max(1.f / context.world.zoom, MIN_WORLD_PX);
 }
 
 float getAreaShare()

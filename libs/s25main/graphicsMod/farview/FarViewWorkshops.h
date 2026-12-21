@@ -63,6 +63,9 @@ bool isLitIn(const GameWorldBase& world, unsigned viewerId, const std::vector<Wo
 /// The value of the setting in its unit: "far_view_workshop_area_percent" as a share, the opacity of the fill of the
 /// work areas (0: no areas, no resources lit)
 float getAreaShare();
+/// Pixels of the world drawn for one pixel of the interface over the map: far the marks keep their size on the screen,
+/// near they grow with the world
+float getWorldPxPerInterfacePx(const frame::FrameContext& context);
 
 /// The values of the settings in their units
 struct PulseParams

@@ -2862,3 +2862,27 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Catapults as a rim (0 band, 1 rim)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Causes of a low productivity"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: below this productivity in percent a workshop shows over it why it works little, as far as the game knows: a good missing, no worker, no land or no resources round it (0 never)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Size of the symbols of the causes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: width of a symbol of a cause of a low productivity in pixels of the interface"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Causes below (percent)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Size of the causes (px)"
+msgstr ""
