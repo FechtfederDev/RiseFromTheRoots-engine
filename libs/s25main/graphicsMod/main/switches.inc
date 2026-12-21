@@ -30,3 +30,15 @@ GM_SWITCH(glsl_reload, Diagnosis, true, false, 0, 1, 0x03, 0, 1, Diagnosis, Diag
 GM_SWITCH(far_zoom_lod, Main, false, true, 0, 2, 0x07, 0, 1, Stages, Prototype, "2026-10-26",
           gettext_noop("Top level"), "", gettext_noop("Simplify far zoom"), "",
           gettext_noop("Simplify far zoom (0 off, 1 subtle, 2 strong)"))
+GM_SWITCH(map_look, Main, false, true, 0, 3, 0x0F, 0, 2, Stages, Accepted, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Map look far out"), "",
+          gettext_noop("Map look far out (0 off, 1 effects left out, 2 subtle map, 3 strong map)"))
+GM_SWITCH(map_look_onset, Main, false, true, 0, 4, 0x1F, 2, 2, Stages, Accepted, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Map look starts"), "map_look",
+          gettext_noop("Map look starts (0 much later, 2 normal, 4 much earlier)"))
+GM_SWITCH(map_look_exponent, Main, false, true, 0, 9, 0x3FF, 7, 7, Stages, Accepted, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Map look by screen size"), "map_look",
+          gettext_noop("Map look by screen size (exponent of the area: 0 same zoom, 9 almost the same map part)"))
+GM_SWITCH(map_look_roads, Main, false, true, 0, 4, 0x1F, 3, 3, Stages, Accepted, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Map look roads"), "map_look",
+          gettext_noop("Light of the roads in the map look (0 none, 1 faint, 2 clear, 3 strong, 4 very strong)"))
