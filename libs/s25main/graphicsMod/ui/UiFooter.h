@@ -24,11 +24,11 @@ constexpr const char* MOD_NAME = "Rise from the Roots";
 /// Version of the mod, the same in every language
 constexpr const char* MOD_VERSION = "Alpha v0.1";
 /// Author, the holder of the copyright: the only place that names him
-constexpr const char* AUTHOR = "Rise from the Roots";
+constexpr const char* AUTHOR = "FechtfederDev";
 /// Year of the first version, the start of the years of the copyright
 constexpr int FIRST_YEAR = 2026;
 /// Project page, also the only place that names it; empty as long as there is none, the footer then shows no page
-constexpr const char* PROJECT_URL = "";
+constexpr const char* PROJECT_URL = "https://github.com/FechtfederDev/RiseFromTheRoots";
 
 /// Title of the window: the name of the mod if the saved settings choose the theme of the interface (the window is
 /// made before the switches are applied), otherwise that of RttR
