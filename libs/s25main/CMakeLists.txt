@@ -30,6 +30,10 @@ endif()
 # Off: terrain is always drawn with the original textures and edges.
 option(RTTR_TERRAIN_SHADER "Build the terrain surface shader (shown with the world look)" OFF)
 
+# Lava surface (graphicsMod/LavaSurface): lava drawn with a GLSL shader instead of the animated texture (flowing crust
+# with glowing cracks, a charred seam on the ground), shown together with the world look. Needs no library.
+# Off: lava is always drawn with the original texture and edges.
+option(RTTR_LAVA_SHADER "Build the lava surface shader (shown with the world look)" OFF)
 
 
 
@@ -132,6 +136,9 @@ if(RTTR_CAPTURE_MODE)
 endif()
 if(RTTR_TERRAIN_SHADER)
     target_compile_definitions(s25Main PRIVATE RTTR_TERRAIN_SHADER)
+endif()
+if(RTTR_LAVA_SHADER)
+    target_compile_definitions(s25Main PRIVATE RTTR_LAVA_SHADER)
 endif()
 if(RTTR_HD_ASSETS)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)

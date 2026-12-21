@@ -39,3 +39,13 @@ GM_SWITCH(terrain_mountain_meadow, Terrain, false, false, 0, 3, 0, 0, 0, Fixed, 
 GM_SWITCH(terrain_mountain_meadow_size, Terrain, false, false, 0, 3, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Mountain meadow: patch size"),
           "terrain_mountain_meadow", gettext_noop("Mountain meadow: patch size (0 large)"))
+GM_SWITCH(lava, Lava, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava"), "", gettext_noop("Lava shader"))
+GM_SWITCH(lava_style, Lava, false, false, 0, 2, 0, 1, 1, Internal, Accepted, "2026-10-24",
+          gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava: style and brightness"), "lava",
+          gettext_noop("Style (0 calm, 2 hot)"))
+GM_SWITCH(lava_bright, Lava, false, false, 0, 2, 0, 1, 1, Internal, Accepted, "2026-10-24",
+          gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava: style and brightness"), "lava",
+          gettext_noop("Brightness"))
+GM_SWITCH(lava_rim, Lava, false, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",
+          gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava rim"), "lava", gettext_noop("Rim"))
