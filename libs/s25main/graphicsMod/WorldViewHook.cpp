@@ -3,15 +3,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/WorldViewHook.h"
+#include "CaptureMask.h"
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "WindowManager.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/FarViewHooks.h"
+#include "graphicsMod/FloatingAid.h"
 #include "graphicsMod/FrameStats.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/OverlayFont.h"
+#include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGame.h"
@@ -33,6 +36,7 @@
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
 #include "gameData/MapConsts.h"
+#include "s25util/colors.h"
 #include <algorithm>
 #include <vector>
 
@@ -49,6 +53,28 @@ namespace {
     {
         const auto* action = dynamic_cast<const iwAction*>(WINDOWMANAGER.findWindowAtPos(VIDEODRIVER.getMousePos()));
         return action && action->getSelectedPt() == center;
+    }
+} // namespace
+
+namespace {
+    /// The shadow of a floating symbol of the construction aid, then its body, with the sprite hook
+    void drawFloatingSymbol(const floatingAid::Symbol& symbol, const Position& origin)
+    {
+        for(const floatingAid::Layer* layer : {&symbol.shadow, &symbol.body})
+        {
+            spriteHook::Texture texture;
+            texture.texture = layer->texture;
+            texture.texSize = symbol.texSize;
+            texture.margin = symbol.margin;
+            texture.hd = true;
+            texture.foot = origin;
+            spriteHook::Arrays arrays;
+            arrays.vertices = &layer->vertices[0].x;
+            arrays.texCoords = &layer->texCoords[0].x;
+            arrays.color = {static_cast<GLubyte>(getRed(layer->color)), static_cast<GLubyte>(getGreen(layer->color)),
+                            static_cast<GLubyte>(getBlue(layer->color)), static_cast<GLubyte>(getAlpha(layer->color))};
+            spriteHook::drawQuad(texture, arrays);
+        }
     }
 } // namespace
 
@@ -111,6 +137,13 @@ void DrawScope::endObjects()
     profile_.reset();
     profile_.emplace(frameProfile::Look);
     look_.finish();
+    // The floating symbols of the construction aid over the world and its look (signs of the interface); a mask pass
+    // of the look draws the world again inside finish, its symbols wait for the image they belong to
+    if(!captureMask::isActive())
+    {
+        for(const floatingAid::Deferred& deferred : floatingAid::takeDeferred())
+            drawFloatingSymbol(deferred.symbol, deferred.origin);
+    }
     // The map of the far view onto the world with its look
     mapLook::apply(frame::current());
     // The threads of the goods and roads view over the map

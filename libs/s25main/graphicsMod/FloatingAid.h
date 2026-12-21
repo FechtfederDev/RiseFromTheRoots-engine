@@ -8,6 +8,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include <array>
 #include <optional>
+#include <vector>
 
 class glArchivItem_Bitmap;
 
@@ -99,5 +100,17 @@ struct Symbol
 /// The floating symbol of bmp drawn with its origin at origin in color as the construction aid of node pt; nothing if
 /// it does not float (switch off, no HD graphics, no ground part)
 std::optional<Symbol> getSymbol(const glArchivItem_Bitmap& bmp, MapPoint pt, const Position& origin, unsigned color);
+/// A symbol kept for the image of the world being drawn, with the foot of its bitmap
+struct Deferred
+{
+    Symbol symbol;
+    Position origin;
+};
+/// Keeps symbol until the look of the world is applied (objectHook::ConstructionAidScope): the symbols are signs of
+/// the interface, not things of the world, so worldViewHook::DrawScope::endObjects draws them after the look (cloud
+/// shadows, light, colour balance) over the objects
+void defer(Symbol symbol, const Position& origin);
+/// The symbols kept by defer since the last call, in their order; none are kept afterwards
+std::vector<Deferred> takeDeferred();
 
 } // namespace graphicsMod::floatingAid

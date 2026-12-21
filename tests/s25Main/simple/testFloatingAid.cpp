@@ -9,6 +9,7 @@
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <set>
+#include <vector>
 
 namespace fa = graphicsMod::floatingAid;
 namespace reg = graphicsMod::reg;
@@ -146,6 +147,24 @@ BOOST_AUTO_TEST_CASE(OnlyHdSymbolsWithAShadowFloat)
     BOOST_TEST(!fa::getSymbol(bmp, MapPoint(3, 4), Position(10, 10), COLOR_WHITE));
     reg::set(reg::Key::construction_aid_float, 0);
     BOOST_TEST(!fa::getSymbol(bmp, MapPoint(3, 4), Position(10, 10), COLOR_WHITE));
+}
+
+BOOST_AUTO_TEST_CASE(DeferredSymbolsAreTakenOnceInTheirOrder)
+{
+    // The symbols wait for the look of the image (drawn after it, without cloud shadows), each only once
+    BOOST_TEST(fa::takeDeferred().empty());
+    fa::Symbol first;
+    first.body.texture = 1;
+    fa::Symbol second;
+    second.body.texture = 2;
+    fa::defer(first, Position(5, 6));
+    fa::defer(second, Position(7, 8));
+    const std::vector<fa::Deferred> taken = fa::takeDeferred();
+    BOOST_TEST_REQUIRE(taken.size() == 2u);
+    BOOST_TEST(taken[0].symbol.body.texture == 1u);
+    BOOST_TEST((taken[0].origin == Position(5, 6)));
+    BOOST_TEST(taken[1].symbol.body.texture == 2u);
+    BOOST_TEST(fa::takeDeferred().empty());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

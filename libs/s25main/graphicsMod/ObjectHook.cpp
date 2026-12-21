@@ -964,24 +964,13 @@ ConstructionAidScope::FloatingSymbols::FloatingSymbols(const MapPoint pt) : pt_(
 bool ConstructionAidScope::FloatingSymbols::replace(const glArchivItem_Bitmap& bmp, const Position& origin,
                                                     const unsigned color)
 {
-    const std::optional<floatingAid::Symbol> symbol = floatingAid::getSymbol(bmp, pt_, origin, color);
+    std::optional<floatingAid::Symbol> symbol = floatingAid::getSymbol(bmp, pt_, origin, color);
     if(!symbol)
         return false;
-    for(const floatingAid::Layer* layer : {&symbol->shadow, &symbol->body})
-    {
-        spriteHook::Texture texture;
-        texture.texture = layer->texture;
-        texture.texSize = symbol->texSize;
-        texture.margin = symbol->margin;
-        texture.hd = true;
-        texture.foot = origin;
-        spriteHook::Arrays arrays;
-        arrays.vertices = &layer->vertices[0].x;
-        arrays.texCoords = &layer->texCoords[0].x;
-        arrays.color = {static_cast<GLubyte>(getRed(layer->color)), static_cast<GLubyte>(getGreen(layer->color)),
-                        static_cast<GLubyte>(getBlue(layer->color)), static_cast<GLubyte>(getAlpha(layer->color))};
-        spriteHook::drawQuad(texture, arrays);
-    }
+    // In an image of the world the symbol waits until the look is applied (floatingAid::defer); a mask leaves it out,
+    // it is drawn over the image after the look, the world below it is the ground
+    if(!captureMask::isActive())
+        floatingAid::defer(std::move(*symbol), origin);
     return true;
 }
 

@@ -12,6 +12,7 @@
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace graphicsMod::floatingAid {
 
@@ -103,6 +104,26 @@ std::optional<Symbol> getSymbol(const glArchivItem_Bitmap& bmp, const MapPoint p
     symbol.texSize = hdTex->texSize;
     symbol.margin = hdTex->margin;
     return symbol;
+}
+
+namespace {
+    std::vector<Deferred>& deferredSymbols()
+    {
+        static std::vector<Deferred> symbols;
+        return symbols;
+    }
+} // namespace
+
+void defer(Symbol symbol, const Position& origin)
+{
+    deferredSymbols().push_back({std::move(symbol), origin});
+}
+
+std::vector<Deferred> takeDeferred()
+{
+    std::vector<Deferred> symbols;
+    symbols.swap(deferredSymbols());
+    return symbols;
 }
 
 } // namespace graphicsMod::floatingAid
