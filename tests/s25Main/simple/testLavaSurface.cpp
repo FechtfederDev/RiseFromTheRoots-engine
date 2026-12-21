@@ -355,7 +355,7 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheLava)
     BOOST_TEST(!fs.uniforms.count("uDetail"));
     BOOST_TEST(std::string(ls::getFragmentShader(0)) == ls::getFragmentShader());
     // The looks of lava with stones are programs of their own with the interface of the basalt look
-    for(const unsigned look : {ls::LOOK_STONES_MELT, ls::LOOK_STONES_SKIN})
+    for(const unsigned look : {ls::LOOK_STONES_MELT, ls::LOOK_STONES_CRUST})
     {
         const std::string source = ls::getFragmentShader(look);
         BOOST_TEST(source != ls::getFragmentShader(ls::LOOK_BASALT));

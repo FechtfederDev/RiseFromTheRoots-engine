@@ -57,7 +57,7 @@ GM_SWITCH(lava_rim, Lava, false, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava rim"), "lava", gettext_noop("Rim"))
 GM_SWITCH(lava_look, Lava, false, true, 0, 3, 0x0F, 3, 1, Stages, Prototype, "2026-11-01", gettext_noop("Mountains"),
           gettext_noop("Lava"), gettext_noop("Lava look"), "lava",
-          gettext_noop("Lava look (0 smooth plates, 1 basalt crust, 2 and 3 stones without plates: melt, skin)"))
+          gettext_noop("Lava look (0 smooth plates, 1 basalt crust, 2 stones in melt, 3 stones in the crust)"))
 GM_SWITCH(deco, Deco, true, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details overall"), "",
           gettext_noop("Ground decoration"))

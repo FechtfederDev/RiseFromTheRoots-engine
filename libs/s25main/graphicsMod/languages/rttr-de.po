@@ -292,8 +292,8 @@ msgid "Lava look"
 msgstr "Lava-Optik"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Lava look (0 smooth plates, 1 basalt crust, 2 and 3 stones without plates: melt, skin)"
-msgstr "Lava-Optik (0 glatte Platten, 1 Basaltkruste, 2 und 3 Steine ohne Platten: Schmelze, Haut)"
+msgid "Lava look (0 smooth plates, 1 basalt crust, 2 stones in melt, 3 stones in the crust)"
+msgstr "Lava-Optik (0 glatte Platten, 1 Basaltkruste, 2 Steine in Schmelze, 3 Steine in der Kruste)"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava rim"
