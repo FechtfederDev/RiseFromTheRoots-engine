@@ -212,6 +212,7 @@ struct HdFixture : uiHelper::Fixture
         hdAssets::setLandscape("");
         hdAssets::setAreaEnabled(hdAssets::Area::World, true);
         hdAssets::setAreaEnabled(hdAssets::Area::Ui, true);
+        hdAssets::setVariantsShown(true);
     }
 };
 
@@ -722,6 +723,92 @@ BOOST_AUTO_TEST_CASE(VariantIsFixedByThePositionAndWellSpread)
         BOOST_TEST(std::abs(count / NUM_NODES - 1.f / NUM_VARIANTS) < TOLERANCE);
     for(const unsigned count : sameAsNeighbour)
         BOOST_TEST(std::abs(count / NUM_NODES - 1.f / NUM_VARIANTS) < TOLERANCE);
+}
+
+BOOST_AUTO_TEST_CASE(EachGraphicTakesTheVariantOfTheNodeAmongItsOwn)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Variant 1 is told apart by its ground mask, variant 2 by its light map
+    writePng(dir / "map.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    const auto variants = [](const std::string& archive, unsigned numVariants) {
+        const std::string base = entry(archive, 1, "img.png", 2);
+        std::string result = base;
+        if(numVariants > 1)
+            result += ", " + withField(withField(base, "bodenmaske", "\"map.png\""), "variante", "1");
+        if(numVariants > 2)
+            result += ", " + withField(withLight(base, "map.png"), "variante", "2");
+        return result;
+    };
+    enum class Shown
+    {
+        Original,
+        Variant0,
+        Variant1,
+        Variant2
+    };
+    const auto shownBy = [](const auto* tex) {
+        if(!tex)
+            return Shown::Original;
+        if(tex->groundTexture)
+            return Shown::Variant1;
+        return tex->lightTexture ? Shown::Variant2 : Shown::Variant0;
+    };
+    writePackage(dir, variants("threearch", 3) + ", " + variants("twoarch", 2) + ", " + variants("onearch", 1));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const auto three = makeArchive();
+    const auto two = makeArchive();
+    const auto one = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("threearch"), *three);
+    hdAssets::onArchiveLoaded(ResourceId("twoarch"), *two);
+    hdAssets::onArchiveLoaded(ResourceId("onearch"), *one);
+    // The graphic with three variants also as a sprite
+    glSmartBitmap sprite;
+    sprite.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*three)[1]));
+    const hdAssets::WorldScope world;
+    const hdAssets::DirectTexture* withoutVariants = hdAssets::getDirectTexture(getBitmap(*one));
+    BOOST_TEST_REQUIRE(withoutVariants);
+
+    constexpr unsigned MAP_SIZE = 32;
+    std::array<unsigned, 3> perVariant{};
+    for(unsigned y = 0; y < MAP_SIZE; y++)
+    {
+        for(unsigned x = 0; x < MAP_SIZE; x++)
+        {
+            const MapPoint pt(x, y);
+            const hdAssets::NodeVariantScope node(pt);
+            const Shown ofThree = shownBy(hdAssets::getDirectTexture(getBitmap(*three)));
+            BOOST_TEST((ofThree == Shown(1 + hdAssets::chooseVariant(pt, 3))));
+            BOOST_TEST((shownBy(hdAssets::getTexture(sprite)) == ofThree));
+            // The same at every call
+            BOOST_TEST((shownBy(hdAssets::getDirectTexture(getBitmap(*three))) == ofThree));
+            perVariant[static_cast<unsigned>(ofThree) - 1]++;
+            BOOST_TEST(
+              (shownBy(hdAssets::getDirectTexture(getBitmap(*two))) == Shown(1 + hdAssets::chooseVariant(pt, 2))));
+            // A graphic without variants as without the scope
+            BOOST_TEST(hdAssets::getDirectTexture(getBitmap(*one)) == withoutVariants);
+            // A variant scope inside sets the variant
+            {
+                const hdAssets::VariantScope fixed(2);
+                BOOST_TEST((shownBy(hdAssets::getDirectTexture(getBitmap(*three))) == Shown::Variant2));
+            }
+        }
+    }
+    constexpr float NUM_NODES = MAP_SIZE * MAP_SIZE;
+    for(const unsigned count : perVariant)
+        BOOST_TEST(std::abs(count / NUM_NODES - 1.f / 3.f) < 0.06f);
+
+    // Switched off every graphic shows variant 0, in both scopes
+    hdAssets::setVariantsShown(false);
+    for(unsigned x = 0; x < MAP_SIZE; x++)
+    {
+        const hdAssets::NodeVariantScope node(MapPoint(x, 0));
+        BOOST_TEST((shownBy(hdAssets::getDirectTexture(getBitmap(*three))) == Shown::Variant0));
+        BOOST_TEST((shownBy(hdAssets::getTexture(sprite)) == Shown::Variant0));
+        const hdAssets::VariantScope fixed(1);
+        BOOST_TEST((shownBy(hdAssets::getDirectTexture(getBitmap(*two))) == Shown::Variant0));
+    }
+    sprite.reset();
 }
 
 BOOST_AUTO_TEST_CASE(WallLightMaps)

@@ -75,6 +75,25 @@ private:
     unsigned prevVariant_;
 };
 
+/// While an instance exists (and no VariantScope inside it), each graphic drawn takes the variant of the node pt among
+/// its own variants (chooseVariant with the number of variants of that graphic), so objects whose graphics have
+/// different numbers of variants each show all of theirs. A graphic without variants is drawn as without the scope.
+class NodeVariantScope
+{
+public:
+    explicit NodeVariantScope(MapPoint pt);
+    ~NodeVariantScope();
+    NodeVariantScope(const NodeVariantScope&) = delete;
+    NodeVariantScope& operator=(const NodeVariantScope&) = delete;
+
+private:
+    std::optional<MapPoint> prevNode_;
+};
+
+/// Display of the variants (default on): off, every graphic is drawn in variant 0 whatever the scopes say
+bool areVariantsShown();
+void setVariantsShown(bool shown);
+
 struct Texture
 {
     unsigned texture = 0;

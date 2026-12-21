@@ -154,14 +154,21 @@ namespace {
 
     /// Number of HD variants of the trees in the image drawn now (set by beginObjects), 1: none or switched off
     unsigned numTreeVariants = 1;
+    /// The decoration of the map shows the HD variants of its nodes in the image drawn now (set by beginObjects)
+    bool decoVariants = false;
+
+    /// Switch hd_variants, looked up by its key: without it (prototype removed) the variants are shown
+    bool variantsSwitchedOn()
+    {
+        static const reg::Entry* const entry = reg::find("hd_variants");
+        return !entry || reg::value(reg::keyOf(*entry)) != 0;
+    }
 
     /// The highest number of HD variants of a sprite of the trees (hdAssets::getNumVariants). The variant of a tree
     /// stays the same in all its states; a tree type with fewer variants than this shows variant 0 for the others.
     unsigned countTreeVariants()
     {
-        // (the switch is looked up by its key, without it the variants are shown)
-        static const reg::Entry* const entry = reg::find("hd_variants");
-        if(!hdAssets::isActive() || (entry && reg::value(reg::keyOf(*entry)) == 0))
+        if(!hdAssets::isActive() || !hdAssets::areVariantsShown())
             return 1;
         unsigned result = 1;
         for(unsigned type = 0; type < LOADER.tree_cache.size(); type++)
@@ -370,7 +377,9 @@ bool beginObjects(const GameWorldView& view)
         castShadow::beginObjects(frameContext());
     }
     objectEffects().beginObjects();
+    hdAssets::setVariantsShown(variantsSwitchedOn());
     numTreeVariants = countTreeVariants();
+    decoVariants = hdAssets::isActive() && hdAssets::areVariantsShown();
     const objectList::Key key = keyOf(view);
     if(captureMask::isActive())
         treesOfImage = noTree::queryDrawCounter();
@@ -521,6 +530,9 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     // A tree shows the HD variant of its node in every state (swaying, growing, falling)
     if(numTreeVariants > 1 && obj.getGOT() == GO_Type::Tree)
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
+    // The graphics of the decoration do not change with a state: each takes the variant of the node among its own
+    else if(decoVariants && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject))
+        decoVariant_.emplace(pt);
     if(canSmoke(obj))
     {
         objectEffects().beginSmoke(checkedCast<const noCoordBase*>(&obj)->getPos());

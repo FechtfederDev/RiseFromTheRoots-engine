@@ -144,6 +144,10 @@ namespace {
         PerArea<VariantMap<libsiedler2::ArchivItem_BitmapBase, std::optional<DirectTexture>>> directVariantTextures;
         /// Variant drawn right now (VariantScope)
         unsigned currentVariant = 0;
+        /// Node whose variant each graphic takes among its own (NodeVariantScope) while currentVariant is 0
+        std::optional<MapPoint> variantNode;
+        /// Switch of the variants (setVariantsShown)
+        bool variantsShown = true;
         /// Bytes uploaded to HD textures (without mipmaps), for the log
         size_t uploadedBytes = 0;
         /// Softening of the player color mask (setPlayerSmooth): 0 the blocks of the original, 1 and 2 softer
@@ -774,6 +778,25 @@ namespace {
         return result;
     }
 
+    unsigned numVariants(const libsiedler2::ArchivItem_BitmapBase& bmp, Area area)
+    {
+        const auto& maxVariant = state().maxVariant[idx(area)];
+        const auto it = maxVariant.find(&bmp);
+        return it != maxVariant.end() ? it->second + 1 : 1;
+    }
+
+    /// Variant to draw a graphic in now (VariantScope, NodeVariantScope, switch), 0 also if it has no other
+    template<typename T>
+    unsigned drawnVariant(const T& bmp, Area area)
+    {
+        const State& s = state();
+        if(!s.variantsShown)
+            return 0;
+        if(s.currentVariant || !s.variantNode || s.maxVariant[idx(area)].empty())
+            return s.currentVariant;
+        return chooseVariant(*s.variantNode, numVariants(bmp, area));
+    }
+
     /// True if a layer of the sprite has an entry of the variant in the area
     bool hasVariant(const glSmartBitmap& bmp, Area area, unsigned variant)
     {
@@ -1394,6 +1417,26 @@ VariantScope::~VariantScope()
     state().currentVariant = prevVariant_;
 }
 
+NodeVariantScope::NodeVariantScope(const MapPoint pt) : prevNode_(state().variantNode)
+{
+    state().variantNode = pt;
+}
+
+NodeVariantScope::~NodeVariantScope()
+{
+    state().variantNode = prevNode_;
+}
+
+bool areVariantsShown()
+{
+    return state().variantsShown;
+}
+
+void setVariantsShown(const bool shown)
+{
+    state().variantsShown = shown;
+}
+
 WorldScope::WorldScope() : prevArea_(state().currentArea)
 {
     state().currentArea = Area::World;
@@ -1516,13 +1559,14 @@ const Texture* getTexture(const glSmartBitmap& bmp)
     const Area area = s.currentArea;
     if(!isActive())
         return nullptr;
-    if(s.currentVariant && !s.byVariant[idx(area)].empty() && hasVariant(bmp, area, s.currentVariant))
+    const unsigned variant = drawnVariant(bmp, area);
+    if(variant && !s.byVariant[idx(area)].empty() && hasVariant(bmp, area, variant))
     {
         auto& textures = s.variantTextures[idx(area)];
-        const VariantKey<glSmartBitmap> key(&bmp, s.currentVariant);
+        const VariantKey<glSmartBitmap> key(&bmp, variant);
         auto it = textures.find(key);
         if(it == textures.end())
-            it = textures.emplace(key, createTexture(bmp, area, s.currentVariant)).first;
+            it = textures.emplace(key, createTexture(bmp, area, variant)).first;
         return it->second ? &*it->second : nullptr;
     }
     if(s.byBitmap[idx(area)].empty())
@@ -1540,12 +1584,12 @@ const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& 
     if(!isActive())
         return nullptr;
     const unsigned area = idx(s.currentArea);
-    if(s.currentVariant)
+    if(const unsigned variant = drawnVariant(bmp, s.currentArea))
     {
-        if(const LayerSpec* spec = findLayer(&bmp, s.currentArea, s.currentVariant))
+        if(const LayerSpec* spec = findLayer(&bmp, s.currentArea, variant))
         {
             auto& textures = s.directVariantTextures[area];
-            const VariantKey<libsiedler2::ArchivItem_BitmapBase> key(&bmp, s.currentVariant);
+            const VariantKey<libsiedler2::ArchivItem_BitmapBase> key(&bmp, variant);
             auto it = textures.find(key);
             if(it == textures.end())
                 it = textures.emplace(key, createDirectTexture(bmp, *spec)).first;
