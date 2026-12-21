@@ -2959,6 +2959,30 @@ msgstr ""
 msgid "Period of the chain (s)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Suppliers of the chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: links the chain reaches back from the workshops of the chosen type, the first their suppliers, the second those supplying them (0 none)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Consumers of the chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: links the chain reaches on from the workshops of the chosen type, the first those taking their goods, the second those taking what these make (0 none)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Suppliers of the chain (links)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Consumers of the chain (links)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
 msgid "All"
 msgstr ""
