@@ -83,7 +83,7 @@ BOOST_AUTO_TEST_CASE(SavedValuesOfOnOffSwitches)
         } else
         {
             BOOST_TEST(e.fromSaved(e.maxValue + 1) == e.maxValue);
-            BOOST_TEST(e.fromSaved(-1) == e.minValue);
+            BOOST_TEST(e.fromSaved(e.minValue - 1) == e.minValue);
         }
     }
 }

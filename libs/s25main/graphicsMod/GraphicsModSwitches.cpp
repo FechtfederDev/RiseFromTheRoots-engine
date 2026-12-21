@@ -20,8 +20,7 @@ namespace graphicsMod { namespace switches {
             std::vector<Switch> table;
             for(const reg::Entry& e : reg::ENTRIES)
             {
-                table.push_back(Switch{e.key, e.tab, static_cast<unsigned>(e.minValue),
-                                       static_cast<unsigned>(e.maxValue), reg::keyOf(e), nullptr, nullptr, nullptr,
+                table.push_back(Switch{e.key, e.tab, e.minValue, e.maxValue, reg::keyOf(e), nullptr, nullptr, nullptr,
                                        nullptr, nullptr, nullptr, e.text});
                 for(const Hooks& h : getHooks())
                 {
@@ -62,7 +61,7 @@ namespace graphicsMod { namespace switches {
     void Switch::setValue(GraphicsModSettings& settings, unsigned value) const
     {
         if(isSaved())
-            settings.set(regKey, static_cast<int>(std::clamp(value, minValue, maxValue)));
+            settings.set(regKey, std::clamp(static_cast<int>(value), minValue, maxValue));
     }
 
     const std::vector<Switch>& getAll()
@@ -107,7 +106,7 @@ namespace graphicsMod { namespace switches {
     unsigned getCurrent(const Switch& sw, const GraphicsModSettings& /*settings*/)
     {
         if(sw.current)
-            return std::clamp(sw.current(), sw.minValue, sw.maxValue);
+            return static_cast<unsigned>(std::clamp(static_cast<int>(sw.current()), sw.minValue, sw.maxValue));
         return static_cast<unsigned>(reg::value(sw.regKey));
     }
 
@@ -126,7 +125,7 @@ namespace graphicsMod { namespace switches {
         const Switch* sw = find(key);
         if(!sw)
             return "unknown key '" + key + "'";
-        if(value < static_cast<int>(sw->minValue) || value > static_cast<int>(sw->maxValue))
+        if(value < sw->minValue || value > sw->maxValue)
         {
             return "'" + key + "' must be " + std::to_string(sw->minValue) + " to " + std::to_string(sw->maxValue)
                    + ", not " + std::to_string(value);
@@ -143,7 +142,7 @@ namespace graphicsMod { namespace switches {
         if(!sw)
             return std::nullopt;
         if(sw->current)
-            return std::clamp(sw->current(), sw->minValue, sw->maxValue);
+            return static_cast<unsigned>(std::clamp(static_cast<int>(sw->current()), sw->minValue, sw->maxValue));
         return static_cast<unsigned>(reg::value(sw->regKey));
     }
 
@@ -166,7 +165,7 @@ namespace graphicsMod { namespace switches {
 
     void set(const Switch& sw, GraphicsModSettings& settings, unsigned value)
     {
-        value = std::clamp(value, sw.minValue, sw.maxValue);
+        value = static_cast<unsigned>(std::clamp(static_cast<int>(value), sw.minValue, sw.maxValue));
         sw.setValue(settings, value);
         if(!sw.available || sw.available())
             applyToGame(sw, value);

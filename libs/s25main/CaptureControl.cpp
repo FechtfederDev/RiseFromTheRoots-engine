@@ -976,7 +976,7 @@ namespace {
         if(!sw)
             throw CommandError("unknown key '" + key + "'");
         res["key"] = key;
-        res["value"] = *graphicsMod::switches::getByKey(key);
+        res["value"] = static_cast<int>(*graphicsMod::switches::getByKey(key));
         res["default"] = graphicsMod::switches::getDefault(*sw);
         res["available"] = !sw->available || sw->available();
         addFamilyInfo(res, sw->group);
@@ -1240,7 +1240,7 @@ namespace {
             {
                 json::object values;
                 for(const graphicsMod::switches::Switch& sw : graphicsMod::switches::getAll())
-                    values[sw.key] = *graphicsMod::switches::getByKey(sw.key);
+                    values[sw.key] = static_cast<int>(*graphicsMod::switches::getByKey(sw.key));
                 res["values"] = std::move(values);
             }
         } else if(cmd == "water")

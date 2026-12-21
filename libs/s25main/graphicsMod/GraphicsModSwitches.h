@@ -48,9 +48,10 @@ namespace graphicsMod { namespace switches {
         /// Key in the section [graphics_mod]. A switch of the running game only (not saved) has a name of its own.
         const char* key;
         Group group;
-        /// Stages minValue..maxValue, an on/off switch has 0 and 1
-        unsigned minValue;
-        unsigned maxValue;
+        /// Stages minValue..maxValue (negative for a value in signed units, which the unsigned values of the
+        /// functions carry as their two's complement), an on/off switch has 0 and 1
+        int minValue;
+        int maxValue;
         /// Entry of the register
         reg::Key regKey;
         /// Applies a value to the running game, nullptr: the value is set in the register

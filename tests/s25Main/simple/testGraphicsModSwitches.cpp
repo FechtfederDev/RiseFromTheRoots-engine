@@ -106,7 +106,7 @@ BOOST_AUTO_TEST_CASE(EntriesAreComplete)
         BOOST_TEST(!std::string(sw.label).empty());
         BOOST_TEST(sw.minValue <= sw.maxValue);
         // (a row without an item of the menu, e.g. a prototype, may have more values: set by key)
-        BOOST_TEST((!menu::findItem(sw.regKey) || sw.maxValue - sw.minValue < 10u),
+        BOOST_TEST((!menu::findItem(sw.regKey) || sw.maxValue - sw.minValue < 10),
                    sw.key << ": the menu has room for 10 stages");
         // A switch of the running game only acts with a function of its own, every other one at least in the register
         const bool internal =
@@ -115,8 +115,8 @@ BOOST_AUTO_TEST_CASE(EntriesAreComplete)
                    sw.key << " cannot be applied to the running game");
         BOOST_TEST(std::string(sw.key) == sw.getEntry().key);
         if((sw.isSaved() && sw.isOnOff()) || (!sw.isSaved() && !internal))
-            BOOST_TEST((sw.minValue == 0u && sw.maxValue == 1u && sw.isOnOff()));
-        const unsigned def = switches::getDefault(sw);
+            BOOST_TEST((sw.minValue == 0 && sw.maxValue == 1 && sw.isOnOff()));
+        const int def = static_cast<int>(switches::getDefault(sw));
         BOOST_TEST((def >= sw.minValue && def <= sw.maxValue), sw.key << ": default outside the stages");
     }
     BOOST_TEST(switches::find("no_such_switch") == nullptr);
@@ -129,13 +129,13 @@ BOOST_AUTO_TEST_CASE(StagesMatchTheSettings)
     {
         if(!sw.isSaved())
             continue;
-        for(unsigned value = sw.minValue; value <= sw.maxValue; value++)
+        for(int value = sw.minValue; value <= sw.maxValue; value++)
             BOOST_TEST(sw.getValue(loadWith(sw.key, static_cast<int>(value))) == value, sw.key << "=" << value);
         if(!sw.isOnOff())
         {
             BOOST_TEST(sw.getValue(loadWith(sw.key, static_cast<int>(sw.maxValue) + 1)) == sw.maxValue,
                        sw.key << ": maximum of the table differs from the settings");
-            BOOST_TEST(sw.getValue(loadWith(sw.key, static_cast<int>(sw.minValue) - 1)) == sw.minValue,
+            BOOST_TEST(static_cast<int>(sw.getValue(loadWith(sw.key, sw.minValue - 1))) == sw.minValue,
                        sw.key << ": minimum of the table differs from the settings");
         }
     }
@@ -158,7 +158,7 @@ BOOST_FIXTURE_TEST_CASE(SetChangesSettingsAndRunningGame, KeepRunningGame)
             continue;
         }
         const unsigned before = switches::getCurrent(sw, settings);
-        for(unsigned value = sw.minValue; value <= sw.maxValue; value++)
+        for(int value = sw.minValue; value <= sw.maxValue; value++)
         {
             switches::set(sw, settings, value);
             if(sw.isSaved())
@@ -264,16 +264,16 @@ BOOST_FIXTURE_TEST_CASE(SetAndGetByKey, KeepRunningGame)
         BOOST_TEST_INFO(sw.key);
         if(sw.available && !sw.available())
         {
-            BOOST_TEST(!switches::setByKey(sw.key, static_cast<int>(sw.minValue)).empty());
+            BOOST_TEST(!switches::setByKey(sw.key, sw.minValue).empty());
             continue;
         }
-        for(unsigned value = sw.minValue; value <= sw.maxValue; value++)
+        for(int value = sw.minValue; value <= sw.maxValue; value++)
         {
             BOOST_TEST_INFO(value);
             BOOST_TEST(switches::setByKey(sw.key, static_cast<int>(value)).empty());
             BOOST_TEST(switches::getByKey(sw.key).value_or(sw.maxValue + 1u) == value);
         }
-        BOOST_TEST(!switches::setByKey(sw.key, static_cast<int>(sw.minValue) - 1).empty());
+        BOOST_TEST(!switches::setByKey(sw.key, sw.minValue - 1).empty());
         BOOST_TEST(!switches::setByKey(sw.key, static_cast<int>(sw.maxValue) + 1).empty());
         BOOST_TEST(switches::getByKey(sw.key).value_or(sw.maxValue + 1u) == sw.maxValue);
     }

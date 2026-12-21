@@ -207,8 +207,9 @@ std::string describe(const std::string& key)
     if(!sw)
         return {};
     const reg::Entry& e = sw->getEntry();
-    return helpers::format(_("%1% = %2% (%3%..%4%, default %5%): %6%"), key, switches::getByKey(key).value_or(0),
-                           e.minValue, e.maxValue, e.defaultValue, _(e.text));
+    return helpers::format(_("%1% = %2% (%3%..%4%, default %5%): %6%"), key,
+                           static_cast<int>(switches::getByKey(key).value_or(0)), e.minValue, e.maxValue,
+                           e.defaultValue, _(e.text));
 }
 
 std::string hint(const std::string& line)
