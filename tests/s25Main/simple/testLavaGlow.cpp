@@ -36,13 +36,19 @@ struct Defaults
 
 BOOST_FIXTURE_TEST_SUITE(LavaGlowSuite, Defaults)
 
-BOOST_AUTO_TEST_CASE(OffByDefaultAndWithoutLava)
+BOOST_AUTO_TEST_CASE(OnByDefaultOnlyWithLava)
 {
-    // Default 0: the pass does not run and the picture is as before
-    BOOST_TEST(reg::entry(reg::Key::lava_glow).defaultValue == 0);
+    // Accepted and on by default, but a map without lava (empty field): nothing to do
+    const reg::Entry& entry = reg::entry(reg::Key::lava_glow);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
+    BOOST_TEST(entry.defaultValue == 1);
     BOOST_TEST(!lg::isWanted());
-    // On, but a map without lava (empty field): nothing to do
+    // Off: the pass does not run and the picture is as without it
+    reg::set(reg::Key::lava_glow, 0);
+    lg::setField(4, 4, std::vector<uint8_t>(16, 255));
+    BOOST_TEST(!lg::isWanted());
     reg::set(reg::Key::lava_glow, 1);
+    lg::setField(0, 0, {});
     BOOST_TEST(!lg::isWanted());
     lg::setField(4, 4, std::vector<uint8_t>(16, 255));
     BOOST_TEST(lg::isWanted());
@@ -52,12 +58,16 @@ BOOST_AUTO_TEST_CASE(OffByDefaultAndWithoutLava)
 
 BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
 {
-    // Defaults: reach 8 nodes, strength 55 %, flicker depth 35 %, period 6 s
+    // Defaults: reach 6 nodes, strength 53 %, flicker depth 83 %, period 6 s; accepted values with a slider on the
+    // page of values of the glow
     const lg::Params p = lg::getParams();
-    BOOST_TEST(p.reachNodes == 8.f);
-    BOOST_TEST(p.strength == 0.55f);
-    BOOST_TEST(p.flickerDepth == 0.35f);
+    BOOST_TEST(p.reachNodes == 6.f);
+    BOOST_TEST(p.strength == 0.53f);
+    BOOST_TEST(p.flickerDepth == 0.83f);
     BOOST_TEST(p.flickerPeriodSec == 6.f);
+    for(const reg::Key key : {reg::Key::lava_glow_reach_nodes, reg::Key::lava_glow_strength_percent,
+                              reg::Key::lava_glow_flicker_percent, reg::Key::lava_glow_period_s})
+        BOOST_TEST((reg::entry(key).status == reg::Status::Accepted));
     reg::set(reg::Key::lava_glow_reach_nodes, 12);
     reg::set(reg::Key::lava_glow_strength_percent, 80);
     reg::set(reg::Key::lava_glow_flicker_percent, 10);
@@ -91,8 +101,8 @@ BOOST_AUTO_TEST_CASE(GlowFallsWithTheDistance)
 
 BOOST_AUTO_TEST_CASE(LightFollowsStrengthAndReach)
 {
-    // Default strength 55 %: the peak gain at the lava is that share of the largest gain
-    BOOST_TEST(lg::getPeakGain(lg::getParams()) == 0.55f * lg::MAX_GLOW);
+    // Default strength 53 %: the peak gain at the lava is that share of the largest gain
+    BOOST_TEST(lg::getPeakGain(lg::getParams()) == 0.53f * lg::MAX_GLOW);
     reg::set(reg::Key::lava_glow_strength_percent, 0);
     BOOST_TEST(lg::getPeakGain(lg::getParams()) == 0.f);
     reg::set(reg::Key::lava_glow_strength_percent, 100);

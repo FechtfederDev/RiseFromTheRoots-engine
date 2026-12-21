@@ -114,20 +114,20 @@ GM_SWITCH(lava_foot, Lava, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "20
 GM_SWITCH(lava_foot_ring, Lava, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-15",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Rocks in the lava"), "lava_foot",
           gettext_noop("Rocks in the lava: strength of the ring of melt at the foot in percent"))
-GM_SWITCH(lava_glow, Lava, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-22",
+GM_SWITCH(lava_glow, Lava, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava",
           gettext_noop("Lava glow: ground, rocks, buildings and figures near the lava take on a warm, slowly "
                        "flickering light"))
-GM_SWITCH(lava_glow_reach_nodes, Lava, false, true, 2, 16, 0, 8, 8, Switch, Prototype, "2026-11-22",
+GM_SWITCH(lava_glow_reach_nodes, Lava, false, true, 2, 16, 0, 6, 6, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava_glow",
           gettext_noop("Lava glow: reach of the light from the lava in nodes"))
-GM_SWITCH(lava_glow_strength_percent, Lava, false, true, 0, 100, 0, 55, 55, Switch, Prototype, "2026-11-22",
+GM_SWITCH(lava_glow_strength_percent, Lava, false, true, 0, 100, 0, 53, 53, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava_glow",
           gettext_noop("Lava glow: strength of the light at the lava in percent"))
-GM_SWITCH(lava_glow_flicker_percent, Lava, false, true, 0, 100, 0, 35, 35, Switch, Prototype, "2026-11-22",
+GM_SWITCH(lava_glow_flicker_percent, Lava, false, true, 0, 100, 0, 83, 83, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava_glow",
           gettext_noop("Lava glow: depth of the flicker in percent of the light"))
-GM_SWITCH(lava_glow_period_s, Lava, false, true, 2, 20, 0, 6, 6, Switch, Prototype, "2026-11-22",
+GM_SWITCH(lava_glow_period_s, Lava, false, true, 2, 20, 0, 6, 6, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava_glow",
           gettext_noop("Lava glow: seconds of one swing of the flicker"))
 GM_SWITCH(deco, Deco, true, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",

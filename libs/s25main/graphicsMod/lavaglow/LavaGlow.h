@@ -11,7 +11,7 @@ namespace graphicsMod::frame {
 struct WorldOnScreen;
 }
 
-/// Glow of the lava on its surroundings (graphics mod, prototype): the ground, rocks, buildings and figures close to
+/// Glow of the lava on its surroundings (graphics mod): the ground, rocks, buildings and figures close to
 /// lava take on a warm orange-red light that flickers slowly and calmly, strongest at the lava and fading out over a
 /// few nodes. The distance to the lava per node comes from terrainLavaGround::makeNearField (steps over the six
 /// neighbours of the nodes that touch a lava triangle), read in the shader like the cobble ground does.
@@ -27,8 +27,8 @@ struct WorldOnScreen;
 /// scrolls or zooms. Time is the real time, with reproducible frames (devConfig::isReproducible) the time of the
 /// game, so every recording shows the same glow.
 ///
-/// Display only: no game state, savegames, replays or network. Off (setting "lava_glow" = 0, the default) the pass is
-/// skipped and the picture is exactly as before.
+/// Display only: no game state, savegames, replays or network. Off (setting "lava_glow" = 0) the pass is skipped and
+/// the picture is exactly as without it. On by default, it acts only while the look of the world is shown.
 namespace graphicsMod::lavaGlow {
 
 /// Largest reach of the glow in nodes: the field holds the closeness over this many steps, the reach of the setting

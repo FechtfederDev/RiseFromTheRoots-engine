@@ -346,6 +346,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"lava_style", 1, 1},
                                                                                  {"lava_bright", 1, 1},
                                                                                  {"lava_rim", 1, 1},
+                                                                                 {"lava_glow", 1, 1},
                                                                                  {"deco", 1, 1},
                                                                                  {"deco_density", 1, 1},
                                                                                  {"deco_wind", 1, 1},
