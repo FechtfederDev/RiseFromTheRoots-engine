@@ -8,6 +8,7 @@
 #include "UiFont.h"
 #include "UiFooter.h"
 #include "UiOrnament.h"
+#include "UiSplash.h"
 #include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/chronicle/ChronicleMenu.h"
@@ -299,13 +300,14 @@ bool drawSplash(const RectF& desktop)
                                         scale),
                         tok::ACCENT);
     const float subtitleSize = ORIGIN_SIZE * sizeFactor;
-    uiTheme::drawLabel(uiFont::Face::Text, subtitleSize,
-                       DrawPoint(x, static_cast<int>(strokeTop + strokeHeight + (ORIGIN_GAP * sizeFactor))),
-                       _(SUBTITLE), FontStyle::CENTER | FontStyle::TOP, toColor(tok::TEXT_QUIET));
-    uiTheme::drawLabel(uiFont::Face::Text, ORIGIN_SIZE,
-                       DrawPoint(x, static_cast<int>(desktop.bottom - SPLASH_ORIGIN_BOTTOM)),
+    const float subtitleTop = strokeTop + strokeHeight + (ORIGIN_GAP * sizeFactor);
+    uiTheme::drawLabel(uiFont::Face::Text, subtitleSize, DrawPoint(x, static_cast<int>(subtitleTop)), _(SUBTITLE),
+                       FontStyle::CENTER | FontStyle::TOP, toColor(tok::TEXT_QUIET));
+    const float originBottom = desktop.bottom - SPLASH_ORIGIN_BOTTOM;
+    uiTheme::drawLabel(uiFont::Face::Text, ORIGIN_SIZE, DrawPoint(x, static_cast<int>(originBottom)),
                        "Return to the Roots \xC2\xB7 www.siedler25.org", FontStyle::CENTER | FontStyle::BOTTOM,
                        toColor(tok::TEXT_QUIET));
+    uiSplash::draw(uiSplash::Room{desktop, subtitleTop + subtitleSize, originBottom - ORIGIN_SIZE, originBottom});
     return true;
 }
 
