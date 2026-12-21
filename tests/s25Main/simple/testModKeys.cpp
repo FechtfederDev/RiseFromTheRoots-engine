@@ -5,6 +5,7 @@
 #include "driver/KeyEvent.h"
 #include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/Register.h"
@@ -14,6 +15,7 @@
 #include "graphicsMod/terrain/HdGround.h"
 #include "hd/HdAssets.h"
 #include "mygettext/mygettext.h"
+#include "libsiedler2/ArchivItem_Ini.h"
 #include "rttr/test/TmpFolder.hpp"
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
@@ -64,6 +66,9 @@ struct LookFixture
         graphicsMod::terrainSurface::setEnabled(true);
         graphicsMod::terrainSurface::setBlend(graphicsMod::terrainSurface::DEFAULT_BLEND);
         graphicsMod::waterSurface::setEnabled(true);
+        // A first start with the package gives the recommended look (newLook::applyAtStart)
+        for(const graphicsMod::reg::Recommendation& r : graphicsMod::reg::RECOMMENDED)
+            graphicsMod::reg::set(r.key, graphicsMod::reg::entry(r.key).defaultValue);
     }
 };
 } // namespace
@@ -196,6 +201,58 @@ BOOST_AUTO_TEST_CASE(NewLookSwitchWithoutPackages)
     settings.set(K::new_look, 0);
     nl::applyAtStart(settings);
     BOOST_TEST(!nl::isOn());
+}
+
+// Without a package of the mod the first start and the defaults of the menu stay the original
+BOOST_AUTO_TEST_CASE(RecommendedLookNeedsAPackage)
+{
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    namespace nl = graphicsMod::newLook;
+    GraphicsModSettings settings;
+    BOOST_TEST_REQUIRE(!settings.hasSavedSwitches());
+    nl::applyAtStart(settings);
+    for(const auto& r : graphicsMod::reg::RECOMMENDED)
+        BOOST_TEST(settings.get(r.key) == graphicsMod::reg::entry(r.key).defaultValue);
+    settings.set(K::ui_theme, 1);
+    nl::restoreDefaults(settings);
+    for(const auto& r : graphicsMod::reg::RECOMMENDED)
+    {
+        BOOST_TEST(settings.get(r.key) == graphicsMod::reg::entry(r.key).defaultValue);
+        BOOST_TEST(graphicsMod::reg::value(r.key) == graphicsMod::reg::entry(r.key).defaultValue);
+    }
+}
+
+// With a package the first start and the defaults of the menu give the recommended look; saved switches stay
+BOOST_FIXTURE_TEST_CASE(RecommendedLookWithAPackage, LookFixture)
+{
+    if(!loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    namespace nl = graphicsMod::newLook;
+    namespace reg = graphicsMod::reg;
+    GraphicsModSettings firstStart;
+    nl::applyAtStart(firstStart);
+    for(const reg::Recommendation& r : reg::RECOMMENDED)
+    {
+        BOOST_TEST(firstStart.get(r.key) == r.value, reg::entry(r.key).key);
+        // A switch with a function of its own (the colour world) acts only where its package has what it needs
+        if(!graphicsMod::switches::find(reg::entry(r.key).key)->apply)
+            BOOST_TEST(reg::value(r.key) == r.value, reg::entry(r.key).key);
+    }
+    libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+    section.setValue(reg::entry(K::water_toxic).key, 3);
+    GraphicsModSettings saved;
+    saved.load(&section);
+    nl::applyAtStart(saved);
+    BOOST_TEST(saved.get(K::ui_theme) == reg::entry(K::ui_theme).defaultValue);
+    BOOST_TEST(saved.get(K::shaders) == reg::entry(K::shaders).defaultValue);
+    // The defaults of the menu: every saved switch to its value in the recommended look
+    nl::restoreDefaults(saved);
+    for(const reg::Entry& e : reg::ENTRIES)
+    {
+        if(e.saved)
+            BOOST_TEST(saved.get(reg::keyOf(e)) == reg::recommendedValue(reg::keyOf(e)), e.key);
+    }
 }
 
 BOOST_FIXTURE_TEST_CASE(NewLookSwitchSharesTheAllKey, LookFixture)

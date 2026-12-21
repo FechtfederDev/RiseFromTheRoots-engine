@@ -52,6 +52,24 @@ BOOST_AUTO_TEST_CASE(DefaultsWithoutSection)
     BOOST_TEST(settings.featureKeyTarget == "shore");
 }
 
+// A first start has no switch in the settings: neither without a section nor with only packages and keys in it
+BOOST_AUTO_TEST_CASE(FirstStartHasNoSavedSwitches)
+{
+    GraphicsModSettings settings;
+    settings.load(nullptr);
+    BOOST_TEST(!settings.hasSavedSwitches());
+    libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+    section.setValue("hd_package", "hd");
+    section.setValue("look_package", "look");
+    BOOST_TEST(!loadSection(section).hasSavedSwitches());
+    section.setValue(reg::entry(K::ui_theme).key, 0);
+    const GraphicsModSettings saved = loadSection(section);
+    BOOST_TEST(saved.hasSavedSwitches());
+    BOOST_TEST(saved.get(K::ui_theme) == 0);
+    settings.load(nullptr);
+    BOOST_TEST(!settings.hasSavedSwitches());
+}
+
 // Every saved switch of the register, generic: every stage is saved under its key and loaded as it was. A switch of
 // the running game only is not saved.
 BOOST_AUTO_TEST_CASE(SaveAndLoadEverySwitch)

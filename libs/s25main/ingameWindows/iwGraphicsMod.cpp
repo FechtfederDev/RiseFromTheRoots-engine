@@ -19,6 +19,7 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/MenuRows.h"
+#include "graphicsMod/NewLook.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/colourbalance/ColourBalanceSlotRows.h"
@@ -412,7 +413,8 @@ iwGraphicsMod::iwGraphicsMod()
 
     const int bottom = getSize().y - ctrlHeight - 12;
     addTextButton(ID_btDefaults, DrawPoint(left, bottom), groupButtonSize, TextureColor::Red1, _("Defaults"),
-                  NormalFont, _("All saved switches to their default"));
+                  NormalFont,
+                  _("All saved switches to the recommended look (without a package of the mod: the original)"));
     addTextButton(ID_btConsole, DrawPoint(contentX, bottom), groupButtonSize, TextureColor::Grey, _("Set switches..."),
                   NormalFont, _("Type key=value, also for switches without an item here. Saved in [graphics_mod]"));
     addText(ID_txtHint, DrawPoint(contentX + groupButtonSize.x + 10, bottom + 4), _("Acts at once, is saved"),
@@ -779,7 +781,7 @@ void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
     if(ctrl_id != ID_btDefaults)
         return;
     slotRows_->endComparison();
-    switches::restoreDefaults(SETTINGS.getGraphicsMod());
+    graphicsMod::newLook::restoreDefaults(SETTINGS.getGraphicsMod());
     SETTINGS.save();
     updateRows();
 }

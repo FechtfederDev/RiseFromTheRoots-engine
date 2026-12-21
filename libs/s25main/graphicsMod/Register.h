@@ -122,6 +122,33 @@ namespace graphicsMod { namespace reg {
     const Entry* find(const std::string& key);
     inline Key keyOf(const Entry& e) { return static_cast<Key>(&e - ENTRIES.data()); }
 
+    /// A saved value of the recommended look that differs from the default of its switch
+    struct Recommendation
+    {
+        Key key;
+        int value;
+    };
+    /// The recommended look, given by the defaults of the menu and by the first start while a package of the mod is
+    /// loaded (newLook::restoreDefaults, newLook::applyAtStart): one row per switch in RecommendedLook.inc. The
+    /// defaults are the original where a switch acts without any package (the new interface, the shaders without a
+    /// look package) and the plain start of a feature elsewhere; the recommended look holds the values it was judged
+    /// with.
+    inline constexpr std::array RECOMMENDED = {
+#define GM_RECOMMENDED(key, value) Recommendation{Key::key, value},
+#include "graphicsMod/RecommendedLook.inc"
+#undef GM_RECOMMENDED
+    };
+    /// Value of the switch in the recommended look: its value in RECOMMENDED, else its default
+    constexpr int recommendedValue(Key key)
+    {
+        for(const Recommendation& r : RECOMMENDED)
+        {
+            if(r.key == key)
+                return r.value;
+        }
+        return entry(key).defaultValue;
+    }
+
     /// Value in the running game
     int value(Key key);
     /// Sets the value in the running game (clamped to the stages). Changes the version if the value changes.

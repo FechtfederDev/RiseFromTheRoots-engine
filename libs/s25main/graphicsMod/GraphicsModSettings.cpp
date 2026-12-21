@@ -62,8 +62,11 @@ void GraphicsModSettings::load(const libsiedler2::ArchivItem_Ini* section)
     for(unsigned i = 0; i < graphicsMod::reg::NUM_KEYS; i++)
     {
         const graphicsMod::reg::Entry& e = graphicsMod::reg::ENTRIES[i];
-        if(e.saved)
+        if(e.saved && section->find(e.key))
+        {
             values_[i] = e.fromSaved(section->getValue(e.key, values_[i]));
+            hasSavedSwitches_ = true;
+        }
     }
     wallLightK = std::clamp(section->getValue("wall_light_k", wallLightK), -100, 100);
     // The keys of the first versions (toggle_key: HD, default F4; look_key: world look, default F5) are not read: the

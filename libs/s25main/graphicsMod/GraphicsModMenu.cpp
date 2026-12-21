@@ -623,8 +623,8 @@ namespace graphicsMod { namespace menu {
             const std::vector<int> menuValues = getMenuValues(key);
             for(unsigned i = 0; i < menuValues.size(); i++)
                 out << (i ? ", " : "") << menuValues[i];
-            out << "], \"default\": " << e.defaultValue << ", \"wert_an\": " << e.onValue
-                << ", \"an_aus\": " << (e.onOff ? "true" : "false")
+            out << "], \"default\": " << e.defaultValue << ", \"empfohlen\": " << reg::recommendedValue(key)
+                << ", \"wert_an\": " << e.onValue << ", \"an_aus\": " << (e.onOff ? "true" : "false")
                 << ", \"gespeichert\": " << (e.saved ? "true" : "false") << ", \"status\": \""
                 << reg::toString(e.status) << "\", \"datum\": ";
             writeString(out, e.date);

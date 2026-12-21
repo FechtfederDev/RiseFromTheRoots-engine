@@ -184,6 +184,12 @@ namespace graphicsMod { namespace switches {
         }
     }
 
+    void applyRecommended(GraphicsModSettings& settings)
+    {
+        for(const reg::Recommendation& r : reg::RECOMMENDED)
+            set(*find(reg::entry(r.key).key), settings, static_cast<unsigned>(r.value));
+    }
+
     void applyAtStart(const GraphicsModSettings& settings)
     {
         if(gpuPreference::isRequested())

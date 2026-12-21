@@ -74,6 +74,8 @@ struct GraphicsModSettings
 
     /// Read from the section, missing values keep their defaults. Section may be nullptr (missing)
     void load(const libsiedler2::ArchivItem_Ini* section);
+    /// The loaded section had a switch of the register: false for a first start (packages and keys only, no section)
+    bool hasSavedSwitches() const { return hasSavedSwitches_; }
     void save(libsiedler2::ArchivItem_Ini& section) const;
     /// Keys of the section that are no switches of the register (packages, keys) with their default as saved
     static std::vector<std::pair<std::string, std::string>> getOtherDefaults();
@@ -86,4 +88,5 @@ struct GraphicsModSettings
 private:
     static std::array<int, graphicsMod::reg::NUM_KEYS> getDefaults();
     std::array<int, graphicsMod::reg::NUM_KEYS> values_ = getDefaults();
+    bool hasSavedSwitches_ = false;
 };

@@ -108,6 +108,9 @@ namespace graphicsMod { namespace switches {
     /// All saved switches to their defaults, in the settings and in the running game, the internal and fixed ones in
     /// the running game. Packages and keys stay.
     void restoreDefaults(GraphicsModSettings& settings);
+    /// The switches of the recommended look (reg::RECOMMENDED) to their value there, in the settings and in the running
+    /// game. The others stay.
+    void applyRecommended(GraphicsModSettings& settings);
 
     /// Applies every saved switch to the running game at the start of the program, with the function of its line in the
     /// table or in the register (also for a package that is not loaded, as the start always did), every internal or

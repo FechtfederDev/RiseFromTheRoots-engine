@@ -88,6 +88,30 @@ BOOST_AUTO_TEST_CASE(SavedValuesOfOnOffSwitches)
     }
 }
 
+// The recommended look differs from the defaults only in saved switches, with a stage of the menu each
+BOOST_AUTO_TEST_CASE(RecommendedLookDiffersFromTheDefaults)
+{
+    std::set<std::string> keys;
+    for(const reg::Recommendation& r : reg::RECOMMENDED)
+    {
+        const reg::Entry& e = reg::entry(r.key);
+        BOOST_TEST_INFO(e.key);
+        BOOST_TEST(keys.insert(e.key).second);
+        BOOST_TEST(e.saved);
+        BOOST_TEST(r.value != e.defaultValue);
+        BOOST_TEST(e.clamp(r.value) == r.value);
+        if(e.menuStages != 0)
+            BOOST_TEST(e.isMenuStage(r.value));
+        BOOST_TEST(reg::recommendedValue(r.key) == r.value);
+    }
+    BOOST_TEST(reg::recommendedValue(reg::Key::ui_theme) == 1);
+    for(const reg::Entry& e : reg::ENTRIES)
+    {
+        if(!keys.count(e.key))
+            BOOST_TEST(reg::recommendedValue(reg::keyOf(e)) == e.defaultValue, e.key);
+    }
+}
+
 namespace {
 /// The register as external tools read it (menu::writeJson)
 boost::property_tree::ptree readRegisterJson(const std::vector<std::pair<std::string, std::string>>& otherKeys = {})
@@ -123,6 +147,9 @@ BOOST_AUTO_TEST_CASE(JsonNamesEveryKey)
     BOOST_TEST(keys == expected, boost::test_tools::per_element());
     for(const auto& row : json.get_child("eintraege"))
     {
+        // External tools take the recommended look from here
+        const reg::Entry& e = *reg::find(row.second.get<std::string>("key"));
+        BOOST_TEST(row.second.get<int>("empfohlen") == reg::recommendedValue(reg::keyOf(e)), e.key);
         if(row.second.get<std::string>("key") == reg::entry(reg::Key::water_reflection).key)
             BOOST_TEST(arrayValues(row.second.get_child("menuestufen")) == (std::vector<std::string>{"0", "2"}),
                        boost::test_tools::per_element());

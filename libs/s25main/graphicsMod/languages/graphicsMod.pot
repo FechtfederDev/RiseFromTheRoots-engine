@@ -38,7 +38,7 @@ msgid "All effects"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "All saved switches to their default"
+msgid "All saved switches to the recommended look (without a package of the mod: the original)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/ColourWorld.cpp

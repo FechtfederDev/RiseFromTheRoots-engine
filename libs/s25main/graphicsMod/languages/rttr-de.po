@@ -38,8 +38,8 @@ msgid "All effects"
 msgstr "Alle Effekte"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "All saved switches to their default"
-msgstr "Alle gespeicherten Schalter auf ihren Standard"
+msgid "All saved switches to the recommended look (without a package of the mod: the original)"
+msgstr "Alle gespeicherten Schalter auf den empfohlenen Look (ohne Paket der Mod: das Original)"
 
 #: libs/s25main/graphicsMod/ColourWorld.cpp
 msgid "Autumnal"

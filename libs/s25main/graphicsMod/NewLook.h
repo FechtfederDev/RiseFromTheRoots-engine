@@ -33,8 +33,12 @@ namespace newLook {
     /// Texts of the options menu in the language of the game. Label with a colon for the menu of the main window.
     std::string getTitle(bool colon);
     std::string getTooltip(bool available);
-    /// At start: with new_look 0 all measures are hidden (the single switches are kept for switching on again)
-    void applyAtStart(const GraphicsModSettings& settings);
+    /// At start: with new_look 0 all measures are hidden (the single switches are kept for switching on again). On the
+    /// first start (no switch in the settings) with a package of the mod loaded the settings get the recommended look.
+    void applyAtStart(GraphicsModSettings& settings);
+    /// Every saved switch to its default (switches::restoreDefaults), with a package of the mod loaded (HD, look or
+    /// overlay font) to the recommended look (reg::RECOMMENDED). Without a package the game stays the original.
+    void restoreDefaults(GraphicsModSettings& settings);
 
     /// The theme of the interface as a part of the new look: chosen in the menu (switch ui_theme), shown or hidden by
     /// the main switch and the all key (graphicsMod::modKeys). Defined by the adapter (SwitchHooks.cpp), which knows

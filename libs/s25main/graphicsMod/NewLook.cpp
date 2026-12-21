@@ -29,13 +29,14 @@ namespace graphicsMod { namespace newLook {
         }
         bool isShown(const switches::Switch& sw) { return switches::getCurrent(sw, GraphicsModSettings()) != 0; }
         const InterfaceHooks& ui() { return getInterfaceHooks(); }
+        /// A package of the mod is loaded: HD graphics, a look (or its shaders) or an overlay font
+        bool hasPackage()
+        {
+            return switches::isAvailable(hd()) || switches::isAvailable(look()) || switches::isAvailable(font());
+        }
     } // namespace
 
-    bool isAvailable()
-    {
-        return switches::isAvailable(hd()) || switches::isAvailable(look()) || switches::isAvailable(font())
-               || ui().isChosen();
-    }
+    bool isAvailable() { return hasPackage() || ui().isChosen(); }
 
     bool isOn()
     {
@@ -82,8 +83,18 @@ namespace graphicsMod { namespace newLook {
         return _("Switch between the new and the original look (also on the F5 key)");
     }
 
-    void applyAtStart(const GraphicsModSettings& settings)
+    void restoreDefaults(GraphicsModSettings& settings)
     {
+        // The shaders without a look package are off by default: after this only a loaded look package counts
+        switches::restoreDefaults(settings);
+        if(hasPackage())
+            switches::applyRecommended(settings);
+    }
+
+    void applyAtStart(GraphicsModSettings& settings)
+    {
+        if(!settings.hasSavedSwitches() && hasPackage())
+            switches::applyRecommended(settings);
         if(settings.get(graphicsMod::reg::Key::new_look))
             return;
         // Before the first frame: the look is set up on first use, so only the flags are set
