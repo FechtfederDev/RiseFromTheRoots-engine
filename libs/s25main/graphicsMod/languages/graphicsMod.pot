@@ -2089,7 +2089,7 @@ msgid "Far view"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "View of the map far out (0 off, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"
+msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2130,6 +2130,20 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/farview
 msgid "Off"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Building sites"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Building sites shown"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid ""
+"The building sites are shown (the building site button or the space key): the switcher of the views stands at the "
+"top, the views work from there (0 no view, nothing of the far view)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview

@@ -62,10 +62,15 @@ float getLargestShareStep(const frame::FarViewRange& range)
     return largest;
 }
 
-/// Every switch of the register on its default for each test
+/// Every switch of the register on its default for each test; the views of the far view off: the map look follows the
+/// zoom as it does in the interface of the original (the views take it over)
 struct SwitchDefaults
 {
-    SwitchDefaults() { reg::resetToDefaults(); }
+    SwitchDefaults()
+    {
+        reg::resetToDefaults();
+        reg::set(reg::Key::far_view, 0);
+    }
     ~SwitchDefaults() { reg::resetToDefaults(); }
 };
 
@@ -194,6 +199,25 @@ BOOST_AUTO_TEST_CASE(OffByDefault)
     BOOST_TEST(!mapLook::isColouring(context));
     // The far zoom simplification of before stays as it was
     BOOST_TEST(context.farZoomKeep(1) == 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(WithTheViewsTheZoomStartsNoLookButAViewTakesTheWholeMap)
+{
+    reg::set(reg::Key::far_view, 1);
+    reg::set(reg::Key::map_look, 3);
+    // No view chosen: far out the map is as it is
+    BOOST_TEST(contextAt(0.5f).farViewStage() == 0u);
+    BOOST_TEST(contextAt(0.5f).farViewShare() == 0.f);
+    BOOST_TEST(!mapLook::isGlowing(contextAt(0.5f)));
+    // A view takes the whole map at every zoom
+    reg::set(reg::Key::far_view_sites, 1);
+    reg::set(reg::Key::far_view_mode, 2);
+    for(const float zoom : {0.5f, 1.f, 3.f})
+    {
+        BOOST_TEST(contextAt(zoom).farViewShare() == 1.f);
+        BOOST_TEST(contextAt(zoom).farViewGlowShare() == 1.f);
+        BOOST_TEST(mapLook::isGlowing(contextAt(zoom)));
+    }
 }
 
 BOOST_AUTO_TEST_CASE(StagesOfTheMapLook)
