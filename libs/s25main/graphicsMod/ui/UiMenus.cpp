@@ -8,6 +8,7 @@
 #include "UiFont.h"
 #include "UiFooter.h"
 #include "UiLoadingScreen.h"
+#include "UiMarks.h"
 #include "UiOrnament.h"
 #include "UiSplash.h"
 #include "UiTheme.h"
@@ -454,6 +455,37 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
     if(!chronicleMenu::draw(chronicleMenu::getRoom(desktop), getEntranceAlpha()))
         uiMenus::drawPlan(uiMenus::getPlanRoom(desktop), easeInOut(getPassed(planStart, PLAN_DELAY, PLAN_DURATION)),
                           getEntranceAlpha());
+    return true;
+}
+
+bool drawSpriteInstead(const glArchivItem_Bitmap& bmp, const DrawPoint& origin)
+{
+    // The arrows up and down in io.lst and the width of the angle drawn instead as a part of their larger side
+    constexpr unsigned ARROW_UP = 33;
+    constexpr unsigned ARROW_DOWN = 34;
+    constexpr float ARROW_ANGLE_PART = 0.9f;
+    // The spriteHook asks for every sprite drawn, also in the world: the size sorts out nearly all before the loader
+    static std::optional<Extent> arrowSize;
+    if(!isActive())
+        return false;
+    if(!arrowSize)
+    {
+        const glArchivItem_Bitmap* arrow = LOADER.getImageN("io", ARROW_DOWN);
+        if(!arrow)
+            return false;
+        arrowSize = arrow->getSize();
+    }
+    if(bmp.getSize() != *arrowSize)
+        return false;
+    const bool pointsUp = &bmp == LOADER.getImageN("io", ARROW_UP);
+    if(!pointsUp && &bmp != LOADER.getImageN("io", ARROW_DOWN))
+        return false;
+    // The sprite is drawn less its origin (offset of the picture)
+    const DrawPoint topLeft = origin - bmp.getOrigin();
+    const auto size = static_cast<float>(std::max(arrowSize->x, arrowSize->y));
+    uiMarks::drawAngle(static_cast<float>(topLeft.x) + static_cast<float>(arrowSize->x) / 2.f,
+                       static_cast<float>(topLeft.y) + static_cast<float>(arrowSize->y) / 2.f, ARROW_ANGLE_PART * size,
+                       uiMarks::COLOR, pointsUp);
     return true;
 }
 

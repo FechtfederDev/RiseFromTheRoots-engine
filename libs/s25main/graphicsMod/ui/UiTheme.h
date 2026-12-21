@@ -112,6 +112,10 @@ private:
 /// picture and without the theme.
 bool drawMenuImage(const ITexture* image, const Rect& rect);
 
+/// The arrows up and down of RttR (drop-down lists, scroll bars, order buttons) become the bronze angle of the fields
+/// of the game lobby, drawn at origin, the place of the sprite. False for any other sprite and without the theme.
+bool drawSpriteInstead(const glArchivItem_Bitmap& bmp, const DrawPoint& origin);
+
 /// Background of the client area of an ingame window that has one
 bool drawWindowBackground(const Rect& rect);
 

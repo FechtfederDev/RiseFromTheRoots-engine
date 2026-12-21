@@ -7,6 +7,7 @@
 #include "RTTR_Assert.h"
 #include "UiFont.h"
 #include "UiFooter.h"
+#include "UiMarks.h"
 #include "UiMenuTree.h"
 #include "UiMenuTreeControls.h"
 #include "UiTheme.h"
@@ -97,9 +98,9 @@ namespace {
     constexpr float CHAT_EDIT_GAP = 12.f;
     /// Buttons below the right side at a fixed place, as in the other pages
     constexpr float BUTTON_GAP = 30.f;
-    constexpr float CHEVRON_SIZE = 22.f;
-    constexpr float CHEVRON_RIGHT = 30.f;
-    constexpr float MIN_CHEVRON_SIZE = 6.f;
+    constexpr float MARK_SIZE = 22.f;
+    constexpr float MARK_RIGHT = 30.f;
+    constexpr float MIN_MARK_SIZE = 6.f;
 
     constexpr tok::Rgba BRONZE(0xc4, 0xa0, 0x6a, 0xff);
     constexpr tok::Rgba BRONZE_LIGHT(0xd8, 0xb7, 0x80, 0xff);
@@ -129,15 +130,12 @@ namespace {
         return static_cast<float>(uiTheme::getTextWidth(font, text).value_or(font.getWidth(text)));
     }
 
-    /// A small angle pointing down: the field opens a choice
-    void drawChevron(const RectF& field, const float scale, const float alpha)
+    /// Mark of a field that opens a window with the choices, at the place of the angle of a drop-down list
+    void drawPickerMark(const RectF& field, const float scale, const float alpha)
     {
-        const float size = std::max(MIN_CHEVRON_SIZE, CHEVRON_SIZE * scale);
-        const float x = field.right - std::max(MIN_CHEVRON_SIZE, CHEVRON_RIGHT * scale);
-        const float y = (field.top + field.bottom) / 2.f;
-        const tok::Rgba color = tok::withAlpha(BRONZE_LIGHT, alpha);
-        uiPainter::line(x - size / 2.f, y - size / 4.f, x, y + size / 4.f, 1.5f * tok::LINE_WIDTH, color);
-        uiPainter::line(x, y + size / 4.f, x + size / 2.f, y - size / 4.f, 1.5f * tok::LINE_WIDTH, color);
+        const float x = field.right - std::max(MIN_MARK_SIZE, MARK_RIGHT * scale);
+        uiMarks::drawSquares(x, (field.top + field.bottom) / 2.f, std::max(MIN_MARK_SIZE, MARK_SIZE * scale),
+                             tok::withAlpha(uiMarks::COLOR, alpha), scale);
     }
 } // namespace
 
@@ -208,7 +206,7 @@ float Geometry::getNeededWidth(const Column column, const TextWidths& texts) con
     if(column == Column::Nation)
         field = (texts.fields[column] + 2.f * getNationSymbolSize()) / getScale() + 4.f * CELL_INSET;
     else if(column == Column::Name && texts.fields[column] > 0.f)
-        field = texts.fields[column] / getScale() + 2.f * (CHEVRON_RIGHT + CHEVRON_SIZE) + 2.f * CELL_INSET;
+        field = texts.fields[column] / getScale() + 2.f * (MARK_RIGHT + MARK_SIZE) + 2.f * CELL_INSET;
     return std::max(header, field);
 }
 
@@ -818,7 +816,7 @@ void Page::drawTable(const Geometry& geometry, const DrawPoint& origin) const
         const float bottom = geometry.getRowTop(row + 1u) + oy;
         uiPainter::fillRect(uiPainter::snap(RectF(tableLeft, bottom - tok::LINE_WIDTH, tableRight, bottom), scale),
                             tok::withAlpha(BRONZE_LIGHT, ROW_LINE_ALPHA * alpha));
-        // Fields that open a choice get an angle, the swap buttons their symbol
+        // Fields that open a window with the choices get its mark, the swap buttons their symbol
         for(const auto column : {Column::Name, Column::Nation, Column::Portrait, Column::Color, Column::Team})
         {
             const auto* button = dynamic_cast<const ctrlButton*>(getRowControl(row, column));
@@ -827,11 +825,11 @@ void Page::drawTable(const Geometry& geometry, const DrawPoint& origin) const
             const RectF field = offsetBy(geometry.getCell(row, column), origin);
             if(column == Column::Portrait)
             {
-                const float size = std::max(MIN_CHEVRON_SIZE, CHEVRON_SIZE * geometry.getScale());
-                drawChevron(RectF(field.right - 2.f * size, field.bottom - size, field.right, field.bottom),
-                            geometry.getScale() / 2.f, alpha);
+                const float size = std::max(MIN_MARK_SIZE, MARK_SIZE * geometry.getScale());
+                drawPickerMark(RectF(field.right - 2.f * size, field.bottom - size, field.right, field.bottom),
+                               geometry.getScale() / 2.f, alpha);
             } else
-                drawChevron(field, geometry.getScale(), alpha);
+                drawPickerMark(field, geometry.getScale(), alpha);
         }
         drawNationSymbol(geometry, row, origin);
         const auto* swap = getParent()->getCtrl<Window>(controls_.firstSwapId + row);

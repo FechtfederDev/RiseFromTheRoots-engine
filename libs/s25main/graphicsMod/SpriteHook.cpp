@@ -17,6 +17,7 @@
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/terrain/GroundPatches.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/wind/ForestWind.h"
 #include "graphicsMod/wind/TreePace.h"
 #include "hd/HdAssets.h"
@@ -218,7 +219,10 @@ ReplaceScope::~ReplaceScope()
 
 bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, const unsigned color)
 {
-    return currentReplacement && currentReplacement->replace(bmp, origin, color);
+    if(currentReplacement)
+        return currentReplacement->replace(bmp, origin, color);
+    // Outside the effects of the world: pictures of the menus that the theme draws itself
+    return uiTheme::drawSpriteInstead(bmp, origin);
 }
 
 ObserveScope::ObserveScope(Observer& observer) : prev_(currentObserver)
