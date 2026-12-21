@@ -44,6 +44,8 @@ struct BuildingFacts
     unsigned color = 0;
     std::array<unsigned, NUM_RANKS> soldiersByRank{};
     bool coinsAccepted = false;
+    /// Phase of the pulse of the building in cycles (0 to 1), from the clock of its view (mapTable::getPulsePhase)
+    float pulsePhase = 0.f;
     /// Reach of the land of the building in nodes as the game gives it (fixed per type, not by the soldiers)
     unsigned reachNodes = 8;
     /// Productivity in per cent as the window of the building shows it (0 to 100)
@@ -63,7 +65,12 @@ enum class SpotKind : unsigned
     Aura,  ///< an aura of the reach with a bright edge, on the ground only (radius in nodes)
     Mark,  ///< a small mark that shines over the building too (radius in world pixels)
     Band,  ///< an even band of a reach with a fixed edge, on the ground only (radius in nodes as the game counts them)
-    WaterBand ///< a band as Band whose fill lies on the water only, its edge everywhere
+    WaterBand,  ///< a band as Band whose fill lies on the water only, its edge everywhere
+    RuneCircle, ///< the pulsing circle of the map table on the ground (radius in whole world pixels, its fraction the
+                ///< phase of the pulse, strength the power)
+    BandRim,    ///< a band as Band without its fill: a strong edge with a glow inwards (strength that of the glow)
+    EnemyMark   ///< the mark of the map table under a military building of an enemy (radius in world pixels, strength
+                ///< its opacity)
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius

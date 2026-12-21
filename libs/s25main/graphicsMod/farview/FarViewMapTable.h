@@ -1,0 +1,80 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "graphicsMod/farview/FarViewRenderer.h"
+#include <cstdint>
+#include <vector>
+
+enum class Visibility : uint8_t;
+
+/// The military view as a map table (register far_view_military_table, a part of the military view as a plan): under
+/// each own military building a circle like one engraved in bronze pulses by the power of its troops (a ring with
+/// ticks, a light running round it, a wave of light from the middle and sparks rising), the stronger the faster and
+/// the brighter. A grid of hexagons lies on the ground, a cell round a node as the triangles of the terrain meet at it.
+/// The own border is strong, those of others where the viewer sees them are dashes. The military buildings and
+/// catapults of enemies the viewer sees now bear one plain mark in the colour of their owner.
+///
+/// Display only: the power is that of the own buildings the military view as a plan reads already; of an enemy the mark
+/// tells only what the map shows anyway, a building where the viewer sees it, nothing of its troops.
+namespace graphicsMod::farView::mapTable {
+
+/// The values of the settings in their units
+struct Params
+{
+    bool isShown;            ///< "far_view_military_table" in the military view as a plan
+    float rune;              ///< "far_view_military_rune_percent" as a share, 0 the plain light of the plan
+    float slowestSeconds;    ///< "far_view_military_rune_slow_ms" in seconds: the loop of a single private
+    float fastestSeconds;    ///< "far_view_military_rune_fast_ms" in seconds: the loop at the full power
+    float grid = 0.f;        ///< "far_view_military_grid_percent" as a share: opacity of the lines of the grid
+    unsigned gridNodes = 1;  ///< "far_view_military_grid_nodes": nodes across a cell of the grid
+    bool hasBorders = false; ///< "far_view_military_borders": the own border strong, those of others dashed
+    float enemies = 0.f;     ///< "far_view_military_enemy_percent" as a share: opacity of the mark of an enemy
+};
+/// The values of the settings; isShown only while the military view as a plan is shown
+Params getParams();
+
+/// The circle is drawn under the military buildings (shown and a share above 0)
+bool hasRuneCircle(const Params& params);
+
+/// Seconds of a loop of the circle of a building of a power from 0 to 1: from the slowest to the fastest, the stronger
+/// the faster
+float getLoopSeconds(const Params& params, float power);
+
+/// The border of a player (ownerPlusOne, as the boundary stones keep it) is dashed for the viewer: that of every other
+/// player while the borders of the map table are shown. The own one is solid and its light stronger (getBorderGain).
+bool isDashedBorder(const Params& params, unsigned viewerId, unsigned ownerPlusOne);
+/// The light of the borders on the plan times this: more while the borders of the map table are shown, else 1
+float getBorderGain(const Params& params);
+
+/// The phase (cycles, 0 to 1) of the pulse of the circle of the military building with this id at the time of the
+/// views: the clock of the pulses of the workshops (workshops::PulseClock), its period getLoopSeconds of the power, so
+/// a change of the troops changes the speed of the pulse, never its phase
+float getPulsePhase(unsigned objId, float power);
+/// Forgets the pulses of buildings not seen for a while (a new frame starts)
+void forgetPulses();
+/// The radius of a circle in whole pixels with the phase of its pulse as the fraction (SpotKind::RuneCircle)
+float packRadiusAndPhase(float radiusPx, float phase);
+
+/// A military building or catapult of a player the viewer is not allied with (isEnemy) bears the mark of an enemy:
+/// while the map table and its marks are shown and only where the viewer sees the building now, never in the fog of
+/// war (there the map shows what it saw last)
+bool marksEnemy(const Params& params, bool isEnemy, Visibility visibility);
+/// The mark of an enemy under the building whose foot is at (x, y) in world pixels, in the colour of its owner
+/// (0xAARRGGBB): the same for every building, whatever its type or its troops
+Spot getEnemyMark(const Params& params, float x, float y, unsigned color);
+
+/// The grid follows the ground: the grid is shown (the map table and a share above 0)
+bool needsGround(const Params& params);
+/// The altitudes of the nodes for the grid of this frame, rows of columns nodes from the node (firstX, firstY) as the
+/// world view counts them (beyond the edge of the map as it repeats); empty for none, the grid then lies flat
+void setGround(int firstX, int firstY, unsigned columns, std::vector<uint8_t> altitudes);
+
+/// Sets the uniforms of the map table in the colour program (bound) of the map look, every frame
+void upload(unsigned program);
+/// Unbinds the texture of the ground after the colour pass drew
+void unbind();
+
+} // namespace graphicsMod::farView::mapTable

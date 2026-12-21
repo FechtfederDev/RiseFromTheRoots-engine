@@ -25,6 +25,9 @@ uniform float bpCopper;
 uniform float bpPulse;
 // The highlighted buildings have a golden outline and the outline of the toned objects (1) or none (0)
 uniform float bpHighlightOutline;
+// The light of the borders times this (FarViewMapTable: more on the map table, where the own border is strong and
+// the borders of others are dashes, else 1)
+uniform float bpBorderGain;
 
 // ---- Ground ----
 // Slate blue of the land from its darkest to its brightest tone, and the brightness of the world that spans them
@@ -122,7 +125,7 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     float shore = clamp(abs(around * 0.25 - water) * 2.0, 0.0, 1.0) * (1.0 - object);
     ground = mix(ground, SHORE_COLOUR, shore * SHORE_SHARE);
     ground = mix(ground, ROAD_BODY_COLOUR, covered.g * ROAD_BODY_SHARE * (1.0 - object));
-    ground += glowLit * BORDER_LIGHT;
+    ground += glowLit * BORDER_LIGHT * bpBorderGain;
 
     // Objects: the brightness on the ramp over the ground at the opacity of the setting
     float tone = clamp((luma - OBJECT_LUMA_LOW) / (OBJECT_LUMA_HIGH - OBJECT_LUMA_LOW), 0.0, 1.0);

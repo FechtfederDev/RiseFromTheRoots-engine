@@ -6,6 +6,7 @@
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "network/GameClient.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <chrono>
@@ -32,8 +33,15 @@ double getSeconds()
 {
     using Clock = std::chrono::steady_clock;
     static const Clock::time_point start = Clock::now();
-    return devConfig::isReproducible() ? gameTime::getSeconds() :
-                                         std::chrono::duration<double>(Clock::now() - start).count();
+    if(!devConfig::isReproducible())
+        return std::chrono::duration<double>(Clock::now() - start).count();
+    // (the time into the game frame is fixed while the frames are reproducible: a clip of the pulses runs smoothly
+    // between the game frames)
+    const auto length = GAMECLIENT.getGFLength();
+    const double share = length.count() > 0 ? static_cast<double>(GAMECLIENT.getFrameTime().count())
+                                                / static_cast<double>(length.count()) :
+                                              0.;
+    return gameTime::getSeconds(GAMECLIENT.getGFNumber(), share);
 }
 
 Params getParams()

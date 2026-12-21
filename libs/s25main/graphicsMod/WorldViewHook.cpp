@@ -10,6 +10,7 @@
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
@@ -65,6 +66,8 @@ bool DrawScope::beginObjects()
     farView::goods::beginFrame();
     farView::militaryPlan::beginFrame();
     farView::workshops::beginFrame(frame::current(), view_);
+    farView::observeGround(view_.getWorld(), view_.getViewer().getTerrainRenderer(), view_.getFirstPt(),
+                           view_.getLastPt());
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
         farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),
@@ -163,8 +166,12 @@ StoneScope::StoneScope(const GameWorldBase& world, const MapPoint pt, const Draw
     if(owner == 0)
         return;
     const Position half = getHalfWayToNeighbour(world, pt, bPos);
+    const mapLook::BorderLine line =
+      farView::mapTable::isDashedBorder(farView::mapTable::getParams(), context.world.viewer->getPlayerId(), owner) ?
+        mapLook::BorderLine::Dashed :
+        mapLook::BorderLine::Solid;
     mapLook::addStone(context, static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(half.x),
-                      static_cast<float>(half.y), world.getPlayer(owner - 1).color);
+                      static_cast<float>(half.y), world.getPlayer(owner - 1).color, line);
 }
 
 } // namespace graphicsMod::worldViewHook

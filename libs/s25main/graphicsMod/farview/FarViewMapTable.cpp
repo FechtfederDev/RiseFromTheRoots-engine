@@ -1,0 +1,180 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/farview/FarViewMapTable.h"
+#include "RTTR_Assert.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/core/GlHandle.h"
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewWorkshops.h"
+#include "gameTypes/MapTypes.h"
+#include <glad/glad.h>
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace graphicsMod::farView::mapTable {
+
+namespace {
+    constexpr float MS_PER_SECOND = 1000.f;
+    /// The light of the borders on the map table: the own one strong (the dashes of others take less of it, see
+    /// mapLook::BorderLine)
+    constexpr float BORDER_GAIN = 2.2f;
+    /// The phase as the fraction of the radius stays below a whole pixel
+    constexpr float PHASE_SHARE = 0.999f;
+
+    /// The mark of an enemy is as wide as the circle under the weakest own building, a node and a fifth (in world
+    /// pixels), and sits as high over the foot
+    constexpr float ENEMY_MARK_RADIUS = 1.2f * NODE_WIDTH;
+    constexpr float ENEMY_MARK_UP = 6.f;
+    /// Texture unit of the altitudes of the ground in the colour pass of the map look (it binds 0 to 2)
+    constexpr int GROUND_UNIT = 3;
+
+    /// The altitudes of the nodes of this frame for the grid and their texture
+    struct Ground
+    {
+        int firstX = 0, firstY = 0;
+        unsigned columns = 0;
+        std::vector<uint8_t> altitudes;
+        gl::Texture texture;
+    };
+    Ground& ground()
+    {
+        static Ground g;
+        return g;
+    }
+
+    workshops::PulseClock& clock()
+    {
+        static workshops::PulseClock pulses;
+        return pulses;
+    }
+} // namespace
+
+Params getParams()
+{
+    return Params{showsMilitaryPlan() && reg::value(reg::Key::far_view_military_table) > 0,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_rune_percent)) / 100.f,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_rune_slow_ms)) / MS_PER_SECOND,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_rune_fast_ms)) / MS_PER_SECOND,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_grid_percent)) / 100.f,
+                  static_cast<unsigned>(reg::value(reg::Key::far_view_military_grid_nodes)),
+                  reg::value(reg::Key::far_view_military_borders) > 0,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_percent)) / 100.f};
+}
+
+bool hasRuneCircle(const Params& params)
+{
+    return params.isShown && params.rune > 0.f;
+}
+
+float getLoopSeconds(const Params& params, const float power)
+{
+    const float p = std::clamp(power, 0.f, 1.f);
+    return params.slowestSeconds + ((params.fastestSeconds - params.slowestSeconds) * p);
+}
+
+bool isDashedBorder(const Params& params, const unsigned viewerId, const unsigned ownerPlusOne)
+{
+    return params.isShown && params.hasBorders && !isOwnLand(viewerId, ownerPlusOne);
+}
+
+float getBorderGain(const Params& params)
+{
+    return params.isShown && params.hasBorders ? BORDER_GAIN : 1.f;
+}
+
+float getPulsePhase(const unsigned objId, const float power)
+{
+    const Params p = getParams();
+    if(!hasRuneCircle(p))
+        return 0.f;
+    return static_cast<float>(clock().getPhase(objId, std::max(getLoopSeconds(p, power), 0.1f), overlay::getSeconds()));
+}
+
+void forgetPulses()
+{
+    clock().forget(overlay::getSeconds());
+}
+
+float packRadiusAndPhase(const float radiusPx, const float phase)
+{
+    return std::floor(radiusPx) + (std::clamp(phase, 0.f, 1.f) * PHASE_SHARE);
+}
+
+bool marksEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
+{
+    return isEnemy && params.isShown && params.enemies > 0.f && visibility == Visibility::Visible;
+}
+
+Spot getEnemyMark(const Params& params, const float x, const float y, const unsigned color)
+{
+    return Spot{x, y - ENEMY_MARK_UP, ENEMY_MARK_RADIUS, params.enemies, color, SpotKind::EnemyMark};
+}
+
+bool needsGround(const Params& params)
+{
+    return params.isShown && params.grid > 0.f;
+}
+
+void setGround(const int firstX, const int firstY, const unsigned columns, std::vector<uint8_t> altitudes)
+{
+    RTTR_Assert(columns > 0u || altitudes.empty());
+    RTTR_Assert(altitudes.empty() || altitudes.size() % columns == 0u);
+    Ground& g = ground();
+    g.firstX = firstX;
+    g.firstY = firstY;
+    g.columns = columns;
+    g.altitudes = std::move(altitudes);
+}
+
+namespace {
+    /// Uploads the altitudes of the frame into the texture of the ground, false without any
+    bool uploadGround(Ground& g)
+    {
+        if(g.altitudes.empty())
+            return false;
+        if(!g.texture.isValid())
+            g.texture.create();
+        glActiveTexture(GL_TEXTURE0 + GROUND_UNIT);
+        glBindTexture(GL_TEXTURE_2D, g.texture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, static_cast<GLsizei>(g.columns),
+                     static_cast<GLsizei>(g.altitudes.size() / g.columns), 0, GL_LUMINANCE, GL_UNSIGNED_BYTE,
+                     g.altitudes.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glActiveTexture(GL_TEXTURE0);
+        return true;
+    }
+} // namespace
+
+void upload(const unsigned program)
+{
+    const Params p = getParams();
+    const float rune = hasRuneCircle(p) ? p.rune * militaryPlan::getParams().glow : 0.f;
+    glUniform1f(glGetUniformLocation(program, "fvRune"), rune);
+    glUniform1f(glGetUniformLocation(program, "bpBorderGain"), getBorderGain(p));
+    glUniform2f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes));
+    Ground& g = ground();
+    const bool hasGround = needsGround(p) && uploadGround(g);
+    glUniform1i(glGetUniformLocation(program, "fvGround"), GROUND_UNIT);
+    glUniform4f(glGetUniformLocation(program, "fvGroundArea"), static_cast<float>(g.firstX),
+                static_cast<float>(g.firstY), hasGround ? static_cast<float>(g.columns) : 0.f,
+                hasGround ? static_cast<float>(g.altitudes.size() / g.columns) : 0.f);
+}
+
+void unbind()
+{
+    glActiveTexture(GL_TEXTURE0 + GROUND_UNIT);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+}
+
+} // namespace graphicsMod::farView::mapTable

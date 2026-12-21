@@ -144,9 +144,16 @@ bool isGlowing(const frame::FrameContext& context);
 /// The colours of the far view are shown in this frame: the roads and the objects that keep their colours are
 /// collected
 bool isColouring(const frame::FrameContext& context);
+/// How the glow of a border runs: a solid band, or dashes, one in the middle of each step between two nodes
+enum class BorderLine
+{
+    Solid,
+    Dashed
+};
 /// A boundary stone with its foot at (x, y) of a player with color is drawn (only on visible nodes). A stone between
 /// two nodes glows along the border from one to the other: (dx, dy) from its foot to one of them, 0 on a node.
-void addStone(const frame::FrameContext& context, float x, float y, float dx, float dy, unsigned color);
+void addStone(const frame::FrameContext& context, float x, float y, float dx, float dy, unsigned color,
+              BorderLine line = BorderLine::Solid);
 /// A flag with its foot at (x, y) of a player with color is drawn
 void addFlag(const frame::FrameContext& context, float x, float y, unsigned color);
 /// Lights collected in this frame

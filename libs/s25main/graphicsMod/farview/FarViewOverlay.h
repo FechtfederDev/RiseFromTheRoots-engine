@@ -27,7 +27,8 @@ struct Params
 };
 Params getParams();
 
-/// Seconds the views animate by: the game time while the frames are reproducible, else the time since the first call
+/// Seconds the views animate by: the game time with the time into the game frame while the frames are reproducible,
+/// else the time since the first call
 double getSeconds();
 
 /// A new frame of objects starts: the spots of the frame before are gone

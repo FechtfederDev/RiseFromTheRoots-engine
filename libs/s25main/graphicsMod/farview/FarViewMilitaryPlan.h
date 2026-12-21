@@ -34,6 +34,10 @@ struct Params
     float glow;        ///< "far_view_military_glow_percent" as a share
     float band;        ///< "far_view_military_band_percent" as a share
     float troopsScale; ///< "far_view_military_troops_percent" as a share of the size of the symbols
+    /// The light under a building is the circle of the map table (FarViewMapTable), its strength the power
+    bool hasRuneCircle = false;
+    /// "far_view_military_band_rim": the reach of a catapult is a rim (SpotKind::BandRim), not an even band
+    bool hasBandRim = false;
 };
 Params getParams();
 
@@ -70,7 +74,8 @@ bool isHighlighted(unsigned viewerId, unsigned ownerId, BuildingType type,
                    const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice);
 
 /// The spots of the military view as a plan: a white light on the ground under a military building, the stronger and
-/// wider the more power its troops have (getMilitaryStrength), and the band of the reach of a catapult
+/// wider the more power its troops have (getMilitaryStrength), or the circle of the map table of that size with the
+/// power as its strength, and the band of the reach of a catapult
 class PlanRenderer final : public Renderer
 {
 public:

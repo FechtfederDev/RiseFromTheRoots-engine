@@ -16,6 +16,7 @@
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -52,6 +53,11 @@ namespace {
     /// Radius of the light of the roads in world pixels while it follows their traffic: half that of the band of a
     /// border, so the borders read as the stronger lines
     constexpr float TRAFFIC_ROAD_LIGHT_RADIUS = STONE_RADIUS / 2.f;
+    /// A dashed border: share of the step between two nodes a dash covers (without the round ends of its light), its
+    /// width and its strength as shares of those of a stone
+    constexpr float DASH_SHARE = 0.4f;
+    constexpr float DASH_RADIUS_SHARE = 0.7f;
+    constexpr float DASH_GLOW_SHARE = 0.8f;
     /// Saturation from which a pixel can be in the colour of a player, fully from the second
     constexpr float PLAYER_FROM_SATURATION = 0.3f;
     constexpr float PLAYER_FULL_SATURATION = 0.5f;
@@ -782,6 +788,7 @@ namespace {
         glUniform2fv(g.planOrigin, 1, plan.origin.data());
         glUniform2fv(g.planScale, 1, plan.scale.data());
         farView::overlay::upload(g.program.get(), s.mapOffset);
+        farView::mapTable::upload(g.program.get());
         if(plan.style == Style::Blueprint)
             farView::blueprint::upload(g.program.get());
         glBegin(GL_QUADS);
@@ -791,6 +798,7 @@ namespace {
         glVertex2f(-1.f, 1.f);
         glEnd();
         glUseProgram(0);
+        farView::mapTable::unbind();
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, 0);
         glActiveTexture(GL_TEXTURE1);
@@ -974,8 +982,22 @@ void endObjects()
 }
 
 void addStone(const frame::FrameContext& context, const float x, const float y, const float dx, const float dy,
-              const unsigned color)
+              const unsigned color, const BorderLine line)
 {
+    if(line == BorderLine::Dashed)
+    {
+        // A dash in the middle of a step, none on the nodes; not a part of the band (its corners are not rounded)
+        if(dx == 0.f && dy == 0.f)
+            return;
+        addLight(context, Light{.x = x,
+                                .y = y,
+                                .dx = dx * DASH_SHARE,
+                                .dy = dy * DASH_SHARE,
+                                .radius = STONE_RADIUS * DASH_RADIUS_SHARE,
+                                .strength = STONE_GLOW * DASH_GLOW_SHARE,
+                                .color = color});
+        return;
+    }
     addLight(context, Light{.x = x,
                             .y = y,
                             .dx = dx,

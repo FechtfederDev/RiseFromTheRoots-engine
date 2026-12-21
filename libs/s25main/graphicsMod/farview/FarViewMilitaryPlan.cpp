@@ -6,6 +6,7 @@
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -25,6 +26,8 @@ namespace {
     constexpr float GLOW_LEAST_SHARE = 0.3f;
     constexpr float GLOW_FULL_SHARE = 0.8f;
     constexpr unsigned GLOW_COLOR = 0xFFFFFFFF;
+    /// The circle of the map table: pale bronze, engraved light on the slate
+    constexpr unsigned RUNE_COLOR = 0xFFF2D49A;
     /// The light rises from the ground round the foot (a little above it: the middle of the base)
     constexpr float GLOW_UP = 6.f;
     /// The band of a catapult: brick red, it is the reach of danger
@@ -39,6 +42,9 @@ namespace {
     /// Pixels of the screen between two symbols of the troops and between the row of them and the building below
     constexpr float SYMBOL_GAP_PX = 1.f;
     constexpr float SYMBOL_LIFT_PX = 6.f;
+    /// Near the symbols grow with the world: from the zoom where a pixel of a bitmap is this many pixels of the world
+    /// in the size of the window (zoom 1), further out they keep the size of the window
+    constexpr float SYMBOL_WORLD_PX = 1.f;
 
     struct Troops
     {
@@ -56,7 +62,8 @@ Params getParams()
 {
     const auto share = [](const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; };
     return Params{share(reg::Key::far_view_military_glow_percent), share(reg::Key::far_view_military_band_percent),
-                  share(reg::Key::far_view_military_troops_percent)};
+                  share(reg::Key::far_view_military_troops_percent), mapTable::hasRuneCircle(mapTable::getParams()),
+                  reg::value(reg::Key::far_view_military_band_rim) > 0};
 }
 
 bool isMilitaryType(const BuildingType type)
@@ -118,12 +125,18 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
             const float power = getMilitaryStrength(building.soldiersByRank);
             if(power <= 0.f || params_.glow <= 0.f)
                 return {};
-            return {Spot{building.x, building.y - GLOW_UP, (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH,
+            const float radius = (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH;
+            if(params_.hasRuneCircle)
+                return {Spot{building.x, building.y - GLOW_UP,
+                             mapTable::packRadiusAndPhase(radius, building.pulsePhase), power, RUNE_COLOR,
+                             SpotKind::RuneCircle}};
+            return {Spot{building.x, building.y - GLOW_UP, radius,
                          params_.glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)),
                          GLOW_COLOR}};
         }
         case BuildingFacts::Kind::Catapult:
-            return {Spot{building.x, building.y, CATAPULT_REACH_NODES, params_.band, BAND_COLOR, SpotKind::Band}};
+            return {Spot{building.x, building.y, CATAPULT_REACH_NODES, params_.band, BAND_COLOR,
+                         params_.hasBandRim ? SpotKind::BandRim : SpotKind::Band}};
         case BuildingFacts::Kind::Production:
         case BuildingFacts::Kind::Chain: break;
     }
@@ -160,6 +173,7 @@ std::vector<SymbolPlace> getSymbolPlaces(const PointF& top, const std::array<uns
 void beginFrame()
 {
     frameTroops().clear();
+    mapTable::forgetPulses();
 }
 
 float getTopHeight(const BuildingQuality size)
@@ -187,8 +201,9 @@ void drawTroops(const frame::FrameContext& context)
     const float scale = getParams().troopsScale;
     if(!showsMilitaryPlan() || frameTroops().empty() || scale <= 0.f || !mapLook::isGlowing(context))
         return;
-    // The symbols keep the size of the window of a building: one pixel of a bitmap is scale pixels of the interface
-    const float perPixel = scale / context.world.zoom;
+    // The symbols keep the size of the window of a building (one pixel of a bitmap is scale pixels of the interface),
+    // near they grow with the world
+    const float perPixel = scale * std::max(1.f / context.world.zoom, SYMBOL_WORLD_PX);
     std::array<glArchivItem_Bitmap*, NUM_RANKS> bitmaps{};
     for(unsigned rank = 0; rank < NUM_RANKS; rank++)
         bitmaps[rank] = LOADER.getMapImage(RANK_TEXTURE + rank);

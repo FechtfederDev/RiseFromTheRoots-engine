@@ -20,6 +20,8 @@
 #include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewMapTable.h"
+#include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
@@ -40,6 +42,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace graphicsMod::farView {
@@ -198,6 +202,17 @@ namespace {
         if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
             return;
         const auto& building = static_cast<const noBaseBuilding&>(object);
+        const unsigned viewerId = context.world.viewer->getPlayerId();
+        // Of the buildings of others only the mark of an enemy, never their light, band or troops
+        if(!isOwnLand(viewerId, building.getPlayer() + 1u))
+        {
+            const std::optional<Spot> mark = getEnemyMark(
+              world, mapTable::getParams(), viewerId, context.world.viewer->getVisibility(building.getPos()), building,
+              PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+            if(mark)
+                overlay::add(*mark);
+            return;
+        }
         if(!militaryPlan::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
                                         building.getBuildingType(), getSoldiers(building), militaryPlan::getChoice()))
             return;
@@ -205,6 +220,7 @@ namespace {
         if(object.getGOT() == GO_Type::NobMilitary)
         {
             facts = getMilitaryFacts(static_cast<const nobMilitary&>(object));
+            facts.pulsePhase = mapTable::getPulsePhase(object.getObjId(), getMilitaryStrength(facts.soldiersByRank));
             militaryPlan::addTroops(PointF(static_cast<float>(pos.x),
                                            static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())),
                                     facts.soldiersByRank);
@@ -222,6 +238,44 @@ namespace {
             overlay::add(spot);
     }
 } // namespace
+
+std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Params& params, const unsigned viewerId,
+                                 const Visibility visibility, const noBaseBuilding& building, const PointF& foot)
+{
+    const unsigned char owner = building.getPlayer();
+    const bool isMilitary =
+      building.getGOT() == GO_Type::NobMilitary || building.getBuildingType() == BuildingType::Catapult;
+    const bool isEnemy = isMilitary && !isOwnLand(viewerId, owner + 1u) && !world.getPlayer(viewerId).isAlly(owner);
+    if(!mapTable::marksEnemy(params, isEnemy, visibility))
+        return std::nullopt;
+    return mapTable::getEnemyMark(params, foot.x, foot.y, world.getPlayer(owner).color);
+}
+
+void observeGround(const GameWorldBase& world, const TerrainRenderer& terrainRenderer, const Position& firstPt,
+                   const Position& lastPt)
+{
+    if(!mapTable::needsGround(mapTable::getParams()))
+    {
+        mapTable::setGround(0, 0, 0, {});
+        return;
+    }
+    // (a node more on each side: the cells of the grid at the edge reach into the triangles beyond)
+    const int firstX = firstPt.x - 1, firstY = firstPt.y - 1;
+    const auto columns = static_cast<unsigned>(lastPt.x - firstPt.x + 3);
+    const auto rows = static_cast<unsigned>(lastPt.y - firstPt.y + 3);
+    std::vector<uint8_t> altitudes;
+    altitudes.reserve(static_cast<size_t>(columns) * rows);
+    for(unsigned y = 0; y < rows; y++)
+    {
+        for(unsigned x = 0; x < columns; x++)
+        {
+            const MapPoint pt =
+              terrainRenderer.convertCoords(Position(firstX + static_cast<int>(x), firstY + static_cast<int>(y)));
+            altitudes.push_back(world.getNode(pt).altitude);
+        }
+    }
+    mapTable::setGround(firstX, firstY, columns, std::move(altitudes));
+}
 
 bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
 {

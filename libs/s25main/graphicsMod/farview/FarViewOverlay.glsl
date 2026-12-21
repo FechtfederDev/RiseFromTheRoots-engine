@@ -8,7 +8,9 @@
 // on
 // the ground (radius in pixels), 1 lines of the strength (radius = reach in nodes), 2 an aura of the reach (nodes),
 // 3 a mark that shines over everything (pixels), 4 an even band of a reach with a fixed edge (radius in nodes as the
-// game counts them, strength the opacity inside of the edge).
+// game counts them, strength the opacity inside of the edge), 5 a band whose fill lies on the water only, 6 the circle of
+// the map table (radius in pixels, strength the power), 7 a band as 4 without its fill: a strong edge with a glow
+// inwards, 8 the mark of an enemy on the map table (radius in pixels, strength its opacity).
 #ifndef GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 #define GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 
@@ -68,6 +70,18 @@ float fvReach(vec2 d, out vec2 g)
 // Width of the fixed edge of a band in pixels of the screen, and its opacity
 const float FV_BAND_EDGE_PX = 2.0;
 const float FV_BAND_EDGE_ALPHA = 0.85;
+// A band as a rim like the line of a front on a map of war: a strong outer line, a thin inner line, ticks across
+// between them every FV_BAND_RIM_TICK_PX, and a glow inwards from the inner line falling to a third over
+// FV_BAND_RIM_GLOW_PX at FV_BAND_RIM_GLOW_GAIN times the opacity of the band (pixels of the screen, more when near)
+const float FV_BAND_RIM_EDGE_PX = 2.5;
+const float FV_BAND_RIM_EDGE_ALPHA = 0.95;
+const float FV_BAND_RIM_INNER_PX = 8.0;
+const float FV_BAND_RIM_INNER_ALPHA = 0.8;
+const float FV_BAND_RIM_TICK_PX = 9.0;
+const float FV_BAND_RIM_TICK_ALPHA = 0.7;
+const float FV_BAND_RIM_GLOW_PX = 14.0;
+const float FV_BAND_RIM_GLOW_GAIN = 1.5;
+const float FV_BAND_RIM_LINE = 0.9;
 
 // Distance in nodes as the game counts it (World::CalcDistance, FarViewOverlay::getNodeDistance), a hexagon flat at the
 // top and the bottom; px the pixels of the map per node across its edge there
@@ -81,10 +95,229 @@ float fvNodes(vec2 d, out float px)
     return max(rows, across);
 }
 
+// The circle of the map table (FarViewMapTable): share of its light (0 none)
+uniform float fvRune;
+
+const float FV_TAU = 6.2831853;
+// The circle lies on the ground: its height is half its width, as the rows of the nodes are half as high as wide
+const float FV_RUNE_FLAT = 2.0;
+// Radius of the outer and the inner ring as shares of the radius of the light, the ticks between them (and every
+// FV_RUNE_LONG_EVERY a long one, the four quarters as on the cross of a surveyor)
+const float FV_RUNE_RING = 0.80;
+const float FV_RUNE_INNER = 0.64;
+const float FV_RUNE_TICKS = 24.0;
+const float FV_RUNE_LONG_EVERY = 6.0;
+const float FV_RUNE_LONG_OUT = 0.10;
+// The ring of the ticks turns a quarter in a loop (so the long ticks meet again at the end of it), the light on the
+// ring once in a loop with a tail of this share of a turn
+const float FV_RUNE_TURN = 0.25;
+const float FV_RUNE_TAIL = 0.16;
+// The wave of light runs from the middle to the ring in this share of a loop, then the ring flashes and fades
+const float FV_RUNE_WAVE = 0.55;
+const float FV_RUNE_FLASH_FADE = 5.0;
+// Brightness of a single private and at the full power, share of the soft light on the ground under it
+const float FV_RUNE_LEAST = 0.45;
+const float FV_RUNE_GROUND = 0.55;
+// Sparks: most per circle (the weakest has FV_RUNE_SPARKS_LEAST), how high they rise in pixels of the map, seconds
+// of the life of one
+const int FV_RUNE_SPARKS = 5;
+const float FV_RUNE_SPARKS_LEAST = 2.0;
+const float FV_RUNE_RISE = 46.0;
+const float FV_RUNE_SPARK_S = 3.0;
+// The engraved lines are this many pixels of the map wide, at least a pixel of the screen
+const float FV_RUNE_LINE = 0.9;
+
+// The grid of the map table (FarViewMapTable): opacity of its lines (0 none), nodes across a cell
+uniform vec2 fvGrid;
+// A cell of the grid round a node is the hexagon whose corners are the middles of the six triangles of the terrain at
+// the node, pointed at the top: 56 pixels wide, two thirds of a row high at the corners. In a space with the height
+// stretched by FV_GRID_STRETCH the cells are regular.
+const float FV_GRID_STRETCH = 1.7320508;
+const vec3 FV_GRID_COLOUR = vec3(0.62, 0.72, 0.82);
+// The altitudes of the nodes under the grid (FarViewMapTable): a texel per node, red the altitude / 255; the area is
+// (x, y of its first node as the world view counts them, columns, rows), without columns the grid lies flat
+uniform sampler2D fvGround;
+uniform vec4 fvGroundArea;
+// A node is TR_W pixels of the map from the next in its row, a row TR_H below the other, every other row half a node
+// aside; the altitude lifts a node HEIGHT_FACTOR pixels each, flat land has FV_FLAT_ALTITUDE
+const float FV_NODE_PX = 56.0;
+const float FV_ROW_PX = 28.0;
+const float FV_HEIGHT_PX = 5.0;
+const float FV_FLAT_ALTITUDE = 10.0;
+// Steps to find the ground a pixel shows, each going this share of the way (less than all of it, so that a steep
+// slope does not swing to and fro)
+const int FV_GROUND_STEPS = 5;
+const float FV_GROUND_STEP = 0.75;
+
+float fvNodeAltitude(vec2 node)
+{
+    vec2 uv = (node - fvGroundArea.xy + 0.5) / fvGroundArea.zw;
+    return texture2D(fvGround, uv).r * 255.0;
+}
+
+// The altitude of the ground at the point p of the flat map (the rows without their altitudes), as the triangles of the
+// terrain lie between their nodes. In units skewed by the half node between the rows the nodes of a row and of the
+// next are a square, split along one diagonal or the other.
+float fvGroundAltitude(vec2 p)
+{
+    float row = floor(p.y / FV_ROW_PX);
+    float t = p.y / FV_ROW_PX - row;
+    float isOdd = mod(row, 2.0);
+    // (the next row lies half a node to the right of an even row, to the left of an odd one)
+    float aside = 0.5 - isOdd;
+    float u = p.x / FV_NODE_PX - isOdd * 0.5 - t * aside;
+    float i = floor(u);
+    float f = u - i;
+    float h00 = fvNodeAltitude(vec2(i, row));
+    float h10 = fvNodeAltitude(vec2(i + 1.0, row));
+    float h01 = fvNodeAltitude(vec2(i, row + 1.0));
+    float h11 = fvNodeAltitude(vec2(i + 1.0, row + 1.0));
+    if(aside > 0.0)
+    {
+        if(f + t <= 1.0)
+            return h00 + f * (h10 - h00) + t * (h01 - h00);
+        return h11 + (1.0 - f) * (h01 - h11) + (1.0 - t) * (h10 - h11);
+    }
+    if(f >= t)
+        return h00 + f * (h10 - h00) + t * (h11 - h10);
+    return h00 + t * (h01 - h00) + f * (h11 - h01);
+}
+
+// The point of the flat map whose ground the pixel w of the map shows: the ground is drawn higher by its altitude, so
+// the point lies that far below w
+vec2 fvGroundPoint(vec2 w)
+{
+    vec2 p = vec2(w.x, w.y + FV_FLAT_ALTITUDE * FV_HEIGHT_PX);
+    if(fvGroundArea.z <= 0.0)
+        return p;
+    for(int i = 0; i < FV_GROUND_STEPS; i++)
+        p.y += FV_GROUND_STEP * (w.y + fvGroundAltitude(p) * FV_HEIGHT_PX - p.y);
+    return p;
+}
+
+// Opacity of the line of the grid at the point flat of the flat map (fvGroundPoint), screenPx the pixels of the map
+// per pixel of the screen
+float fvGridLine(vec2 flat, float screenPx)
+{
+    float nodes = max(fvGrid.y, 1.0);
+    vec2 p = vec2(flat.x, flat.y * FV_GRID_STRETCH) / nodes;
+    // Centres every 56 pixels along a row and every other row, the rows between them half a cell aside
+    vec2 cell = vec2(56.0, 56.0 * FV_GRID_STRETCH);
+    vec2 a = mod(p, cell) - cell * 0.5;
+    vec2 b = mod(p - cell * 0.5, cell) - cell * 0.5;
+    vec2 g = dot(a, a) < dot(b, b) ? a : b;
+    vec2 q = abs(g);
+    // Distance to the edge across its normal; the normal in pixels of the map is longer as the height is stretched
+    vec2 slanted = vec2(0.5, 0.8660254);
+    float side = dot(q, slanted);
+    float edge = 28.0 - max(q.x, side);
+    float perMap = q.x >= side ? 1.0 : length(vec2(slanted.x, slanted.y * FV_GRID_STRETCH));
+    float px = edge * nodes / perMap / screenPx;
+    return fvGrid.x * (1.0 - smoothstep(0.3, 1.1, px));
+}
+
 // Layer over: premultiplied top over the layers below
 vec4 fvOver(vec4 below, vec3 colour, float alpha)
 {
     return vec4(colour * alpha + below.rgb * (1.0 - alpha), alpha + below.a * (1.0 - alpha));
+}
+
+// The circle of the map table at the offset d from its middle, a the spot (radius in whole pixels with the phase of
+// the pulse as the fraction in z, power in w), seed its own place of the sparks, screenPx the pixels of the map per
+// pixel of the screen
+void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, float screenPx, inout vec4 ink, inout vec3 add,
+                  inout vec3 mark)
+{
+    float radius = floor(a.z);
+    float phase = fract(a.z);
+    float power = clamp(a.w, 0.0, 1.0);
+    float bright = fvRune * mix(FV_RUNE_LEAST, 1.0, power);
+    vec2 e = vec2(d.x, d.y * FV_RUNE_FLAT);
+    float r = length(e);
+    // (pixels of the screen per unit of r: the circle is flat, across it a unit is shorter)
+    float slope = r > 1e-3 ? length(vec2(e.x, e.y * FV_RUNE_FLAT)) / r : 1.0;
+    // (pixels of the screen per unit of r divided by the width of a line: the lines grow with the zoom)
+    float line = max(1.0, FV_RUNE_LINE / screenPx);
+    float perPx = 1.0 / (slope * screenPx * line);
+    float ringR = radius * FV_RUNE_RING;
+    float innerR = radius * FV_RUNE_INNER;
+    float turn = atan(e.y, e.x) / FV_TAU;
+
+    // Soft light on the ground, breathing with the wave
+    float rr = r * r / (radius * radius);
+    float wave = phase < FV_RUNE_WAVE ? phase / FV_RUNE_WAVE : 1.0;
+    float flash = phase < FV_RUNE_WAVE ? 0.0 : exp(-(phase - FV_RUNE_WAVE) * FV_RUNE_FLASH_FADE);
+    if(rr < 1.0)
+    {
+        float f = (1.0 - rr) * (1.0 - rr);
+        add = max(add, colour * bright * FV_RUNE_GROUND * f * (0.7 + 0.3 * (flash + (1.0 - wave))));
+    }
+    // The wave of light from the middle to the ring
+    if(phase < FV_RUNE_WAVE)
+    {
+        float front = (r - ringR * wave) / (radius * 0.07);
+        add = max(add, colour * bright * exp(-front * front) * (1.0 - wave * 0.6));
+    }
+    // Engraved rings and the turning ticks between them
+    float ringA = 1.0 - smoothstep(0.6, 1.6, abs(r - ringR) * perPx);
+    float innerA = 1.0 - smoothstep(0.3, 1.1, abs(r - innerR) * perPx);
+    float tickTurn = (turn - phase * FV_RUNE_TURN) * FV_RUNE_TICKS;
+    float tick = floor(tickTurn + 0.5);
+    float tickPx = abs(tickTurn - tick) / FV_RUNE_TICKS * FV_TAU * r / (screenPx * line);
+    bool isLong = mod(tick, FV_RUNE_LONG_EVERY) < 0.5;
+    float from = isLong ? innerR : mix(innerR, ringR, 0.4);
+    float to = isLong ? ringR + radius * FV_RUNE_LONG_OUT : ringR;
+    float tickA = (1.0 - smoothstep(0.6, 1.5, tickPx)) * step(from, r) * step(r, to);
+    // (a stud at the end of each long tick, as the stones of a surveyor mark the quarters)
+    float studPx = length(vec2(tickPx, (r - to) * perPx));
+    float studA = isLong ? 1.0 - smoothstep(1.2, 2.4, studPx) : 0.0;
+    float lines = max(max(ringA, studA), max(innerA * 0.75, tickA * 0.9));
+    float linesA = min(fvRune, 1.0) * mix(0.55, 0.95, power) * (1.0 + 0.5 * flash);
+    ink = fvOver(ink, colour, clamp(lines * linesA, 0.0, 1.0));
+    // The ring glows a little, the light running round it with its tail behind it more
+    float behind = fract(phase - turn);
+    float ringPx = abs(r - ringR) * perPx;
+    float halo = 1.0 - smoothstep(0.0, 6.0, ringPx);
+    float near = 1.0 - smoothstep(0.0, 3.0, ringPx);
+    add = max(add, colour * bright
+                     * (halo * (0.25 + 0.5 * flash) + exp(-behind / FV_RUNE_TAIL) * near * 1.2 + ringA * flash * 0.8));
+    // Sparks rising from the ring, a new place in every loop of their own
+    float sparks = mix(FV_RUNE_SPARKS_LEAST, float(FV_RUNE_SPARKS), power);
+    for(int k = 0; k < FV_RUNE_SPARKS; k++)
+    {
+        float own = fvHash(vec2(seed * 97.0, float(k) * 13.0));
+        float life = fvTime / FV_RUNE_SPARK_S + own;
+        float t = fract(life);
+        float at = fvHash(vec2(floor(life), own * 31.0 + seed)) * FV_TAU;
+        vec2 start = vec2(cos(at), sin(at) / FV_RUNE_FLAT) * ringR;
+        vec2 spark = start + vec2(sin(t * 5.0 + own * 6.0) * 3.0, -t * FV_RUNE_RISE);
+        float px = length(d - spark) / (screenPx * line);
+        float sparkA = (1.0 - smoothstep(0.5, 1.6, px)) * sin(3.14159265 * t) * clamp(sparks - float(k), 0.0, 1.0);
+        mark = max(mark, colour * bright * sparkA);
+    }
+}
+
+// The mark of an enemy on the map table at the offset d from its middle, a the spot (radius in pixels, opacity in w):
+// a ring engraved on the ground in the colour of its owner with a tick pointing in at each quarter and a faint wash
+// inside. It never moves and is the same for every building.
+const float FV_ENEMY_TICK = 0.3;
+const float FV_ENEMY_WASH = 0.16;
+void fvEnemyMark(vec2 d, vec4 a, vec3 colour, float screenPx, inout vec4 ink)
+{
+    vec2 e = vec2(d.x, d.y * FV_RUNE_FLAT);
+    float r = length(e);
+    float radius = a.z;
+    float line = max(1.0, FV_RUNE_LINE / screenPx);
+    float slope = r > 1e-3 ? length(vec2(e.x, e.y * FV_RUNE_FLAT)) / r : 1.0;
+    float perPx = 1.0 / (slope * screenPx * line);
+    float ringA = 1.0 - smoothstep(0.7, 1.7, abs(r - radius) * perPx);
+    // (a tick along the axis it lies on: across it the distance to the axis)
+    float across = abs(e.x) > abs(e.y) ? abs(d.y) : abs(d.x);
+    float tickA = (1.0 - smoothstep(0.5, 1.4, across / (screenPx * line))) * step(radius * (1.0 - FV_ENEMY_TICK), r)
+                  * step(r, radius);
+    float wash = 1.0 - smoothstep(radius - screenPx * line, radius, r);
+    ink = fvOver(ink, colour, wash * FV_ENEMY_WASH * a.w);
+    ink = fvOver(ink, colour, max(ringA, tickA) * a.w);
 }
 
 // The overlay at the pixel w of the map with the share of water there: ink (premultiplied colour, opacity) laid over the
@@ -94,6 +327,8 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     ink = vec4(0.0);
     add = vec3(0.0);
     mark = vec3(0.0);
+    if(fvGrid.x > 0.0)
+        ink = fvOver(ink, FV_GRID_COLOUR, fvGridLine(fvGroundPoint(w), abs(planScale.x)));
     float edge = fvP.x;
     // Aura: sum and maximum of the fields, the power of the strongest and the mean by field
     float fSum = 0.0, fMax = 0.0, pWeighted = 0.0, pMax = 0.0;
@@ -102,7 +337,7 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     vec2 nearGrad = vec2(0.0);
     // Bands: the signed distance of the union of all to their edge in pixels of the map (positive inside), the colour and
     // opacity of the one reaching farthest
-    float bandSd = -1e9, bandFill = 0.0, bandOnWater = 0.0;
+    float bandSd = -1e9, bandFill = 0.0, bandOnWater = 0.0, bandRim = 0.0;
     vec3 bandColour = vec3(0.0);
     for(int i = 0; i < FV_MAX; i++)
     {
@@ -112,6 +347,20 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         vec4 b = fvB[i];
         vec2 d = w - a.xy;
         int kind = int(b.w + 0.5);
+        if(kind == 6)
+        {
+            if(abs(d.x) > a.z * 1.1 || d.y > a.z * 0.6 || d.y < -(a.z * 0.6 + FV_RUNE_RISE + 4.0))
+                continue;
+            fvRuneCircle(d, a, b.rgb, fvHash(a.xy), abs(planScale.x), ink, add, mark);
+            continue;
+        }
+        if(kind == 8)
+        {
+            if(abs(d.x) > a.z + 4.0 * abs(planScale.x) || abs(d.y) > a.z * 0.5 + 4.0 * abs(planScale.x))
+                continue;
+            fvEnemyMark(d, a, b.rgb, abs(planScale.x), ink);
+            continue;
+        }
         if(kind == 0 || kind == 3)
         {
             float rr = dot(d, d) / (a.z * a.z);
@@ -127,7 +376,7 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         }
         if(abs(d.x) > 80.0 * a.z || abs(d.y) > 40.0 * a.z)
             continue;
-        if(kind == 4 || kind == 5)
+        if(kind == 4 || kind == 5 || kind == 7)
         {
             float px;
             float sd = (a.z - fvNodes(d, px)) * px;
@@ -137,6 +386,7 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
                 bandFill = a.w;
                 bandColour = b.rgb;
                 bandOnWater = kind == 5 ? 1.0 : 0.0;
+                bandRim = kind == 7 ? 1.0 : 0.0;
             }
             continue;
         }
@@ -162,9 +412,27 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     if(bandSd > -2.0 * screenPx)
     {
         float inside = smoothstep(-screenPx, screenPx, bandSd);
-        float rimA = inside * (1.0 - smoothstep(FV_BAND_EDGE_PX * screenPx, (FV_BAND_EDGE_PX + 1.0) * screenPx, bandSd));
-        ink = fvOver(ink, bandColour, bandFill * inside * mix(1.0, water, bandOnWater));
-        ink = fvOver(ink, bandColour, FV_BAND_EDGE_ALPHA * rimA);
+        if(bandRim > 0.5)
+        {
+            // (in pixels of the screen times the width of a line, which grows when near)
+            float unit = screenPx * max(1.0, FV_BAND_RIM_LINE / screenPx);
+            float s = bandSd / unit;
+            float outerA = inside * (1.0 - smoothstep(FV_BAND_RIM_EDGE_PX, FV_BAND_RIM_EDGE_PX + 1.0, s));
+            float innerA = 1.0 - smoothstep(0.5, 1.2, abs(s - FV_BAND_RIM_INNER_PX));
+            float along = fract(w.x / (unit * FV_BAND_RIM_TICK_PX));
+            float tickA = (1.0 - smoothstep(0.12, 0.22, abs(along - 0.5)))
+                          * step(FV_BAND_RIM_EDGE_PX, s) * step(s, FV_BAND_RIM_INNER_PX);
+            float glowA = step(FV_BAND_RIM_INNER_PX, s) * exp(-1.0986 * (s - FV_BAND_RIM_INNER_PX) / FV_BAND_RIM_GLOW_PX);
+            ink = fvOver(ink, bandColour, min(bandFill * FV_BAND_RIM_GLOW_GAIN, 1.0) * glowA);
+            ink = fvOver(ink, bandColour, max(FV_BAND_RIM_TICK_ALPHA * tickA, FV_BAND_RIM_INNER_ALPHA * innerA));
+            ink = fvOver(ink, bandColour, FV_BAND_RIM_EDGE_ALPHA * outerA);
+        } else
+        {
+            float rimA = inside
+                         * (1.0 - smoothstep(FV_BAND_EDGE_PX * screenPx, (FV_BAND_EDGE_PX + 1.0) * screenPx, bandSd));
+            ink = fvOver(ink, bandColour, bandFill * inside * mix(1.0, water, bandOnWater));
+            ink = fvOver(ink, bandColour, FV_BAND_EDGE_ALPHA * rimA);
+        }
     }
     // (the derivatives are taken for every pixel, outside of the branches)
     float merge = fvP.w;
