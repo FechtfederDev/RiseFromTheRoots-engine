@@ -38,6 +38,7 @@ public:
 
     void recordReplay(const boost::filesystem::path& path, unsigned random_init);
     void saveGame(const boost::filesystem::path& path) const;
+    GameWorld& getWorld() { return world_; }
 
 private:
     void printState();

@@ -7,6 +7,7 @@
 #include "QuickStartGame.h"
 #include "RTTR_Version.h"
 #include "RttrConfig.h"
+#include "StandardSettings.h"
 #include "addons/Addon.h"
 #include "addons/AddonBool.h"
 #include "addons/AddonList.h"
@@ -97,6 +98,7 @@ int main(int argc, char** argv)
         optional<std::string> savegamePath;
         optional<std::string> lua_path;
         optional<std::string> settingsPath;
+        std::vector<unsigned> standardSettingsPlayers;
         unsigned random_init =
           static_cast<unsigned>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         unsigned randomAiInit = random_init;
@@ -114,6 +116,7 @@ int main(int argc, char** argv)
         ("settings", po::value(&opts.settingsPath),"INI file with an [addons] section to configure addon settings (optional)")
         ("replay", po::value(&opts.replayPath),"Filename to write replay to (optional)")
         ("save", po::value(&opts.savegamePath),"Filename to write savegame to (optional)")
+        ("standard-settings", po::value(&opts.standardSettingsPlayers), "Player with standard settings (optional)")
         ("lua", po::value(&opts.lua_path),"Lua script to execute during the game (optional)")
         ("random_init", po::value(&opts.random_init),"Seed value for the random number generator (optional)")
         ("random_ai_init", po::value(&opts.randomAiInit),"Seed value for the AI random number generator (optional)")
@@ -272,11 +275,13 @@ int main(int argc, char** argv)
 
         HeadlessGame game(ggs, mapPath, ais, opts.lua_path ? RTTRCONFIG.expandPath(*opts.lua_path) : bfs::path{}, teams,
                           nations);
+        const StandardSettings standardSettings(game.getWorld());
         if(opts.replayPath)
             game.recordReplay(RTTRCONFIG.expandPath(*opts.replayPath), opts.random_init);
 
         game.run(opts.maxGF);
         game.close();
+        standardSettings.apply(game.getWorld(), opts.standardSettingsPlayers);
         if(opts.savegamePath)
             game.saveGame(RTTRCONFIG.expandPath(*opts.savegamePath));
     } catch(const std::exception& e)
