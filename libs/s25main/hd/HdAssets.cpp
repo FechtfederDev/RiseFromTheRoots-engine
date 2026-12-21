@@ -34,6 +34,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <locale>
 #include <memory>
 #include <optional>
@@ -1343,6 +1344,33 @@ namespace {
         return static_cast<unsigned>(
           helpers::countIf(specs, [file](const LayerSpec& spec) { return !(spec.*file).empty(); }));
     }
+
+    /// Work of making the texture of a layer, for the progress of a loading: thousands of pixels of its HD image.
+    /// Reading and uploading take about that long, an image of 2000x2000 pixels as long as hundreds of small ones.
+    unsigned getWorkUnits(const LayerSpec& spec)
+    {
+        const uint64_t width = (static_cast<uint64_t>(spec.width) + 2u * spec.border) * spec.factor;
+        const uint64_t height = (static_cast<uint64_t>(spec.height) + 2u * spec.border) * spec.factor;
+        return std::max(1u, static_cast<unsigned>((width * height + 999) / 1000));
+    }
+
+    /// Work of making the textures of a sprite in the world: its layers in each variant and in-between image
+    unsigned getWorkUnits(const glSmartBitmap& sprite)
+    {
+        unsigned units = 0;
+        for(unsigned variant = 0; variant < numVariants(sprite, Area::World); variant++)
+        {
+            for(unsigned inBetween = 0; inBetween < numInBetween(sprite, Area::World); inBetween++)
+            {
+                for(const glBitmapItem& item : sprite.getItems())
+                {
+                    if(const LayerSpec* spec = findLayer(item.bmp, Area::World, variantSlot(variant, inBetween)))
+                        units += getWorkUnits(*spec);
+                }
+            }
+        }
+        return std::max(units, 1u);
+    }
 } // namespace
 
 const char* getAreaName(Area area)
@@ -1802,10 +1830,17 @@ void repeatPreload()
                 direct.emplace_back(area, entry);
         }
     }
-    // A loading screen shows the progress texture by texture
-    const auto numToMake = static_cast<unsigned>(withLayer.size() + direct.size());
-    unsigned numMade = 0;
-    graphicsMod::loadProgress::count(numMade, numToMake);
+    // A loading screen shows the progress by the work done
+    std::vector<unsigned> spriteUnits;
+    spriteUnits.reserve(withLayer.size());
+    unsigned unitsToDo = 0;
+    for(const glSmartBitmap* sprite : withLayer)
+        unitsToDo += spriteUnits.emplace_back(getWorkUnits(*sprite));
+    for(const auto& entry : direct)
+        unitsToDo += getWorkUnits(*entry.second.second);
+    unsigned unitsDone = 0;
+    graphicsMod::loadProgress::count(unitsDone, unitsToDo);
+    auto spriteUnit = spriteUnits.begin();
     for(const glSmartBitmap* sprite : withLayer)
     {
         const auto it = s.textures[world].emplace(sprite, createTexture(*sprite, Area::World, 0)).first;
@@ -1822,7 +1857,8 @@ void repeatPreload()
                 numTextures += itVariant.first->second ? 1 : 0;
             }
         }
-        graphicsMod::loadProgress::count(++numMade, numToMake);
+        unitsDone += *spriteUnit++;
+        graphicsMod::loadProgress::count(unitsDone, unitsToDo);
     }
     for(const auto& [area, entry] : direct)
     {
@@ -1832,7 +1868,8 @@ void repeatPreload()
         if(it == textures.end())
             it = textures.emplace(entry.first, createDirectTexture(*entry.first, *entry.second)).first;
         numTextures += it->second ? 1 : 0;
-        graphicsMod::loadProgress::count(++numMade, numToMake);
+        unitsDone += getWorkUnits(*entry.second);
+        graphicsMod::loadProgress::count(unitsDone, unitsToDo);
     }
     const auto ms =
       std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();

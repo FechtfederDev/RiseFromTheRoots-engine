@@ -4,6 +4,7 @@
 
 #include "LoadProgress.h"
 #include <algorithm>
+#include <cmath>
 #include <istream>
 #include <locale>
 #include <ostream>
@@ -14,15 +15,15 @@
 namespace graphicsMod::loadProgress {
 
 namespace {
-    constexpr const char* FORMAT = "rttr-loading-times 1";
+    constexpr const char* FORMAT = "rttr-loading-times 2";
     /// Names of the parts in the text of write(), in the order of Part
     constexpr std::array<const char*, NUM_PARTS> PART_NAMES{"archives", "hd_textures", "packing", "world"};
 
-    /// Loading a savegame of five nations with an HD package of about 3300 graphics on a desktop PC (Ryzen 7
-    /// 5800X, Radeon RX 9070 XT, NVMe, 3840x2160): 893 HD textures to make. Only the shares count, a slower computer
-    /// takes longer in each.
-    constexpr std::array<float, NUM_PARTS> DEFAULT_MS{70.f, 7000.f, 850.f, 350.f};
-    constexpr unsigned DEFAULT_HD_TEXTURES = 893;
+    /// Loading a savegame of five nations with HD packages of about 3300 graphics on a desktop PC (Ryzen 7 5800X,
+    /// Radeon RX 9070 XT, NVMe, 3840x2160): 1175 HD textures of 134 million pixels to make. Only the shares count, a
+    /// slower computer takes longer in each.
+    constexpr std::array<float, NUM_PARTS> DEFAULT_MS{105.f, 6000.f, 740.f, 535.f};
+    constexpr unsigned DEFAULT_HD_UNITS = 133653;
 
     /// The innermost scope, the one the reports go to
     Scope* activeScope = nullptr;
@@ -34,9 +35,15 @@ Durations getDefaultDurations()
 {
     Durations d;
     d.ms = DEFAULT_MS;
-    d.numHdTextures = DEFAULT_HD_TEXTURES;
-    d.msPerHdTexture = d.at(Part::HdTextures) / static_cast<float>(DEFAULT_HD_TEXTURES);
+    d.numHdUnits = DEFAULT_HD_UNITS;
+    d.msPerHdUnit = d.at(Part::HdTextures) / static_cast<float>(DEFAULT_HD_UNITS);
     return d;
+}
+
+bool isPlausible(const Durations& durations)
+{
+    const auto isPlausibleMs = [](const float ms) { return std::isfinite(ms) && ms >= 0.f && ms <= MAX_PART_MS; };
+    return std::all_of(durations.ms.begin(), durations.ms.end(), isPlausibleMs) && isPlausibleMs(durations.msPerHdUnit);
 }
 
 std::optional<Durations> read(std::istream& in)
@@ -60,12 +67,12 @@ std::optional<Durations> read(std::istream& in)
         const auto index = static_cast<unsigned>(it - PART_NAMES.begin());
         words >> d.ms[index];
         if(index == static_cast<unsigned>(Part::HdTextures))
-            words >> d.numHdTextures >> d.msPerHdTexture;
-        if(words.fail() || d.ms[index] < 0.f || d.msPerHdTexture < 0.f)
+            words >> d.numHdUnits >> d.msPerHdUnit;
+        if(words.fail())
             return std::nullopt;
         isRead[index] = true;
     }
-    if(!std::all_of(isRead.begin(), isRead.end(), [](bool b) { return b; }))
+    if(!std::all_of(isRead.begin(), isRead.end(), [](bool b) { return b; }) || !isPlausible(d))
         return std::nullopt;
     return d;
 }
@@ -78,25 +85,24 @@ void write(std::ostream& out, const Durations& durations)
     {
         out << PART_NAMES[i] << ' ' << durations.ms[i];
         if(i == static_cast<unsigned>(Part::HdTextures))
-            out << ' ' << durations.numHdTextures << ' ' << durations.msPerHdTexture;
+            out << ' ' << durations.numHdUnits << ' ' << durations.msPerHdUnit;
         out << '\n';
     }
 }
 
 Tracker::Tracker(const Durations& expected, Clock::time_point start) : expected_(expected), partStart_(start)
 {
-    // A loading without HD textures keeps the time per texture of the last one that made any
-    measured_.numHdTextures = expected.numHdTextures;
-    measured_.msPerHdTexture = expected.msPerHdTexture;
+    // A loading without HD textures keeps the time per unit of the last one that made any
+    measured_.numHdUnits = expected.numHdUnits;
+    measured_.msPerHdUnit = expected.msPerHdUnit;
 }
 
 float Tracker::getExpectedMs(const Part part) const
 {
     if(part != Part::HdTextures || !hasHdTotal_)
         return expected_.at(part);
-    const float perTexture =
-      expected_.msPerHdTexture > 0.f ? expected_.msPerHdTexture : getDefaultDurations().msPerHdTexture;
-    return perTexture * static_cast<float>(hdTotal_);
+    const float perUnit = expected_.msPerHdUnit > 0.f ? expected_.msPerHdUnit : getDefaultDurations().msPerHdUnit;
+    return perUnit * static_cast<float>(hdTotal_);
 }
 
 void Tracker::closePart(const Clock::time_point now)
@@ -106,8 +112,8 @@ void Tracker::closePart(const Clock::time_point now)
     measured_.at(*current_) += toMs(now - partStart_);
     if(*current_ == Part::HdTextures && hdTotal_ > 0)
     {
-        measured_.numHdTextures = hdTotal_;
-        measured_.msPerHdTexture = measured_.at(Part::HdTextures) / static_cast<float>(hdTotal_);
+        measured_.numHdUnits = hdTotal_;
+        measured_.msPerHdUnit = measured_.at(Part::HdTextures) / static_cast<float>(hdTotal_);
     }
 }
 
@@ -200,11 +206,12 @@ void Scope::redrawIfDue()
         return;
     lastFraction_ = tracker_.getFraction();
     redraw_();
-    // The pause after a drawing is long enough that drawing takes at most its share of the time
+    // The pause after a drawing is long enough that the quickest drawing so far takes at most its share of the time
     const Clock::time_point end = Clock::now();
+    quickestRedraw_ = std::min(quickestRedraw_.value_or(end - start), end - start);
     const auto pause =
-      std::chrono::duration_cast<Clock::duration>((end - start) * (1.f - MAX_REDRAW_SHARE) / MAX_REDRAW_SHARE);
-    nextRedraw_ = end + std::max<Clock::duration>(REDRAW_INTERVAL, pause);
+      std::chrono::duration_cast<Clock::duration>(*quickestRedraw_ * (1.f - MAX_REDRAW_SHARE) / MAX_REDRAW_SHARE);
+    nextRedraw_ = end + std::clamp<Clock::duration>(pause, REDRAW_INTERVAL, MAX_REDRAW_PAUSE);
 }
 
 void enter(const Part part)

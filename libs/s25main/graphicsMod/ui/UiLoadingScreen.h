@@ -10,6 +10,9 @@
 
 class Desktop;
 class glArchivItem_Bitmap;
+namespace libsiedler2 {
+class ArchivItem_BitmapBase;
+}
 
 /// The loading screen of a game in the style of the main menu as a tree (switch ui_loading_screen): the tree at the
 /// left, the name of the map above the column and the steps of the loading in it, the picture of the loading screen of
@@ -19,8 +22,12 @@ class glArchivItem_Bitmap;
 /// stays.
 namespace graphicsMod::uiLoadingScreen {
 
-/// The switch is on and the main menu shows its tree
-bool isShown();
+/// The switch is on, the main menu shows its tree and the picture of the loading screen has its HD graphic. Without the
+/// new look, without HD graphics or without this picture in the HD package the screen of RttR stays.
+bool isShown(const libsiedler2::ArchivItem_BitmapBase& picture);
+
+/// The part of the loading done in whole per cent as the screen shows it: below 100 until the loading is done
+int getPercent(const loadProgress::Tracker& tracker);
 
 /// Places of the picture and the bar on the visible part of the desktop
 struct Layout
@@ -41,11 +48,12 @@ std::optional<loadProgress::Part> getRunningPart(unsigned numLinesDone);
 /// The game is loaded when the line of the world shows
 bool isLoaded(unsigned numLinesDone);
 
-/// For the hook of the background of a desktop (uiTheme::drawDesktopBackground). On the loading screen of a game it
-/// follows the loading by the lines of its steps and the reports of the HD textures, draws the desktop again from
-/// inside a long step and keeps the durations of the parts for the next loading. Returns whether the new screen is
-/// shown on the desktop; then the texts of RttR are hidden.
-bool follow(Desktop& desktop);
+/// For the hook of the background of a desktop (uiTheme::drawDesktopBackground), picture: its background. On the
+/// loading screen of a game it follows the loading by the lines of its steps and the reports of the HD textures, draws
+/// the desktop again from inside a long step and keeps the durations of the parts for the next loading. Whether the
+/// picture has its HD graphic is decided when the loading begins, so the screen does not change when a step holds the
+/// HD graphics back. Returns whether the new screen is shown on the desktop; then the texts of RttR are hidden.
+bool follow(Desktop& desktop, const glArchivItem_Bitmap& picture);
 /// The new loading screen on the ground of the menus: the tree, the steps, the picture in its frame and the bar
 void draw(const Desktop& loader, const glArchivItem_Bitmap& picture);
 

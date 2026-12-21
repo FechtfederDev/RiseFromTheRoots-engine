@@ -4,6 +4,7 @@
 
 #include "graphicsMod/core/LoadProgress.h"
 #include <boost/test/unit_test.hpp>
+#include <limits>
 #include <sstream>
 #include <thread>
 
@@ -20,8 +21,8 @@ progress::Durations lastLoading()
 {
     progress::Durations d;
     d.ms = {100.f, 600.f, 100.f, 200.f};
-    d.numHdTextures = 300;
-    d.msPerHdTexture = 2.f;
+    d.numHdUnits = 300;
+    d.msPerHdUnit = 2.f;
     return d;
 }
 
@@ -115,8 +116,8 @@ BOOST_AUTO_TEST_CASE(MeasuresTheTimeOfEachPartAndOfAnHdTexture)
     BOOST_TEST(d.at(Part::HdTextures) == 500.f, boost::test_tools::tolerance(TOLERANCE));
     BOOST_TEST(d.at(Part::Packing) == 50.f, boost::test_tools::tolerance(TOLERANCE));
     BOOST_TEST(d.at(Part::World) == 350.f, boost::test_tools::tolerance(TOLERANCE));
-    BOOST_TEST(d.numHdTextures == 50u);
-    BOOST_TEST(d.msPerHdTexture == 10.f, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(d.numHdUnits == 50u);
+    BOOST_TEST(d.msPerHdUnit == 10.f, boost::test_tools::tolerance(TOLERANCE));
 }
 
 BOOST_AUTO_TEST_CASE(ALoadingWithoutHdTexturesKeepsTheTimePerTextureOfTheLastOne)
@@ -128,8 +129,8 @@ BOOST_AUTO_TEST_CASE(ALoadingWithoutHdTexturesKeepsTheTimePerTextureOfTheLastOne
     tracker.finish(START + 200ms);
     const progress::Durations& d = tracker.getMeasured();
     BOOST_TEST(d.at(Part::HdTextures) == 1.f, boost::test_tools::tolerance(TOLERANCE));
-    BOOST_TEST(d.numHdTextures == 300u);
-    BOOST_TEST(d.msPerHdTexture == 2.f);
+    BOOST_TEST(d.numHdUnits == 300u);
+    BOOST_TEST(d.msPerHdUnit == 2.f);
 }
 
 BOOST_AUTO_TEST_CASE(DurationsAreWrittenAndReadBack)
@@ -139,33 +140,55 @@ BOOST_AUTO_TEST_CASE(DurationsAreWrittenAndReadBack)
     const std::optional<progress::Durations> d = progress::read(text);
     BOOST_TEST_REQUIRE(d.has_value());
     BOOST_TEST((d->ms == lastLoading().ms));
-    BOOST_TEST(d->numHdTextures == 300u);
-    BOOST_TEST(d->msPerHdTexture == 2.f);
+    BOOST_TEST(d->numHdUnits == 300u);
+    BOOST_TEST(d->msPerHdUnit == 2.f);
 }
 
 BOOST_AUTO_TEST_CASE(OtherTextsAreNotRead)
 {
     for(const char* text :
-        {"", "rttr-loading-times 2\n", "rttr-loading-times 1\narchives 1\nhd_textures 2 3 4\npacking 5\n",
-         "rttr-loading-times 1\narchives -1\nhd_textures 2 3 4\npacking 5\nworld 6\n",
-         "rttr-loading-times 1\narchives 1\nhd_textures 2 3\npacking 5\nworld 6\n",
-         "rttr-loading-times 1\narchives 1\nhd_textures 2 3 4\npacking 5\nworld 6\nother 7\n"})
+        {"", "rttr-loading-times 2\n", "rttr-loading-times 2\narchives 1\nhd_textures 2 3 4\npacking 5\n",
+         // Textures counted instead of units of work
+         "rttr-loading-times 1\narchives 1\nhd_textures 2 3 4\npacking 5\nworld 6\n",
+         "rttr-loading-times 2\narchives -1\nhd_textures 2 3 4\npacking 5\nworld 6\n",
+         "rttr-loading-times 2\narchives 1\nhd_textures 2 3\npacking 5\nworld 6\n",
+         "rttr-loading-times 2\narchives 1\nhd_textures 2 3 4\npacking 5\nworld 6\nother 7\n"})
     {
         std::istringstream in(text);
         BOOST_TEST(!progress::read(in).has_value(), text);
     }
-    std::istringstream decimals("rttr-loading-times 1\narchives 1.5\nhd_textures 2 3 0.25\npacking 5\nworld 6\n");
+    std::istringstream decimals("rttr-loading-times 2\narchives 1.5\nhd_textures 2 3 0.25\npacking 5\nworld 6\n");
     const std::optional<progress::Durations> d = progress::read(decimals);
     BOOST_TEST_REQUIRE(d.has_value());
     BOOST_TEST(d->at(Part::Archives) == 1.5f);
-    BOOST_TEST(d->msPerHdTexture == 0.25f);
+    BOOST_TEST(d->msPerHdUnit == 0.25f);
 }
 
-BOOST_AUTO_TEST_CASE(TheDefaultsExpectHdTexturesAtTheirTimePerTexture)
+BOOST_AUTO_TEST_CASE(TheDurationsOfAHeldUpLoadingAreNotRead)
+{
+    BOOST_TEST(progress::isPlausible(lastLoading()));
+    BOOST_TEST(progress::isPlausible(progress::getDefaultDurations()));
+    // A computer that slept in the middle of the loading
+    for(const char* text : {"rttr-loading-times 2\narchives 1\nhd_textures 2 3 4\npacking 5\nworld 7200000\n",
+                            "rttr-loading-times 2\narchives 1\nhd_textures 2 3 900000\npacking 5\nworld 6\n",
+                            "rttr-loading-times 2\narchives 1e40\nhd_textures 2 3 4\npacking 5\nworld 6\n",
+                            "rttr-loading-times 2\narchives nan\nhd_textures 2 3 4\npacking 5\nworld 6\n"})
+    {
+        std::istringstream in(text);
+        BOOST_TEST(!progress::read(in).has_value(), text);
+    }
+    progress::Durations heldUp = lastLoading();
+    heldUp.at(Part::World) = progress::MAX_PART_MS * 2.f;
+    BOOST_TEST(!progress::isPlausible(heldUp));
+    heldUp.at(Part::World) = std::numeric_limits<float>::infinity();
+    BOOST_TEST(!progress::isPlausible(heldUp));
+}
+
+BOOST_AUTO_TEST_CASE(TheDefaultsExpectHdTexturesAtTheirTimePerUnit)
 {
     const progress::Durations d = progress::getDefaultDurations();
-    BOOST_TEST_REQUIRE(d.numHdTextures > 0u);
-    BOOST_TEST(d.msPerHdTexture * static_cast<float>(d.numHdTextures) == d.at(Part::HdTextures),
+    BOOST_TEST_REQUIRE(d.numHdUnits > 0u);
+    BOOST_TEST(d.msPerHdUnit * static_cast<float>(d.numHdUnits) == d.at(Part::HdTextures),
                boost::test_tools::tolerance(TOLERANCE));
 }
 
@@ -219,6 +242,32 @@ BOOST_AUTO_TEST_CASE(SlowDrawingIsDoneMoreRarely)
     std::this_thread::sleep_for(2 * progress::REDRAW_INTERVAL);
     progress::count(20, 300);
     BOOST_TEST(numRedraws == 1u);
+    // But the bar does not stand still for longer than the longest pause
+    std::this_thread::sleep_for(progress::MAX_REDRAW_PAUSE);
+    progress::count(30, 300);
+    BOOST_TEST(numRedraws == 2u);
+}
+
+BOOST_AUTO_TEST_CASE(ASlowFirstDrawingDoesNotHoldTheBarStill)
+{
+    progress::Tracker tracker(lastLoading(), START);
+    // The first drawing waits for the textures made before it, the others are quick
+    unsigned numRedraws = 0;
+    const progress::Scope scope(tracker, [&numRedraws]() {
+        if(++numRedraws == 1)
+            std::this_thread::sleep_for(4 * progress::REDRAW_INTERVAL);
+    });
+    progress::enter(Part::HdTextures);
+    std::this_thread::sleep_for(progress::REDRAW_INTERVAL + 10ms);
+    progress::count(10, 300);
+    BOOST_TEST(numRedraws == 1u);
+    std::this_thread::sleep_for(progress::MAX_REDRAW_PAUSE + 10ms);
+    progress::count(20, 300);
+    BOOST_TEST(numRedraws == 2u);
+    // Quick drawings are done once an interval again
+    std::this_thread::sleep_for(progress::REDRAW_INTERVAL + 10ms);
+    progress::count(30, 300);
+    BOOST_TEST(numRedraws == 3u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

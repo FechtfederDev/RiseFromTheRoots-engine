@@ -375,7 +375,6 @@ void drawPlan(const RectF& room, float progress, float alpha)
 namespace graphicsMod::uiTheme {
 
 namespace {
-    namespace tok = uiTokens;
     using uiPainter::RectF;
     using uiPainter::toRectF;
     using Clock = std::chrono::steady_clock;
@@ -427,7 +426,7 @@ namespace {
 bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original)
 {
     // The loading screen of a game follows the loading also when the screen of RttR is shown
-    if(Desktop* desktop = WINDOWMANAGER.getCurrentDesktop(); desktop && uiLoadingScreen::follow(*desktop))
+    if(Desktop* desktop = WINDOWMANAGER.getCurrentDesktop(); desktop && uiLoadingScreen::follow(*desktop, original))
     {
         uiMenus::drawDesktopGround(toRectF(rect), getFrameRect(rect), false, uiPainter::getScale());
         uiLoadingScreen::draw(*desktop, original);

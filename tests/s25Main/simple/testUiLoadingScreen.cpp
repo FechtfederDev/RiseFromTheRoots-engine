@@ -49,13 +49,56 @@ struct Defaults
 
 BOOST_FIXTURE_TEST_SUITE(UiLoadingScreen, Defaults)
 
-BOOST_AUTO_TEST_CASE(OnByDefaultButShownWithTheTreeOfTheNewInterfaceOnly)
+BOOST_AUTO_TEST_CASE(OnByDefault)
 {
+    // Shown only with the tree of the new interface and the picture in HD (UiLoadingScreenFallbackSuite)
     BOOST_TEST(reg::entry(reg::Key::ui_loading_screen).defaultValue == 1);
-    // The tests run without the new interface: the loading screen of RttR stays
-    BOOST_TEST(!screen::isShown());
-    reg::set(reg::Key::ui_loading_screen, 0);
-    BOOST_TEST(!screen::isShown());
+}
+
+BOOST_AUTO_TEST_CASE(ThePercentStaysBelowAHundredUntilTheEnd)
+{
+    namespace progress = graphicsMod::loadProgress;
+    progress::Durations last;
+    last.ms = {100.f, 0.f, 0.f, 0.f};
+    const progress::Clock::time_point start{};
+    progress::Tracker tracker(last, start);
+    BOOST_TEST(screen::getPercent(tracker) == 0);
+    // All that was expected is done, the world is not yet put together
+    tracker.enter(progress::Part::World, start);
+    BOOST_TEST(tracker.getFraction() == 1.f);
+    BOOST_TEST(screen::getPercent(tracker) == 99);
+    tracker.finish(start);
+    BOOST_TEST(screen::getPercent(tracker) == 100);
+}
+
+BOOST_AUTO_TEST_CASE(ThePercentNeverGoesBack)
+{
+    namespace progress = graphicsMod::loadProgress;
+    const progress::Clock::time_point start{};
+    progress::Tracker tracker(progress::getDefaultDurations(), start);
+    int last = screen::getPercent(tracker);
+    const auto check = [&tracker, &last]() {
+        BOOST_TEST(screen::getPercent(tracker) >= last);
+        last = screen::getPercent(tracker);
+    };
+    tracker.enter(progress::Part::Archives, start);
+    check();
+    tracker.enter(progress::Part::HdTextures, start);
+    check();
+    // Far more work on HD textures than in the last loading: the share of the part grows, the bar waits
+    for(unsigned done = 0; done <= 500000; done += 25000)
+    {
+        tracker.count(done, 500000);
+        check();
+    }
+    tracker.enter(progress::Part::Packing, start);
+    check();
+    tracker.enter(progress::Part::World, start);
+    check();
+    BOOST_TEST(last <= 99);
+    tracker.finish(start);
+    check();
+    BOOST_TEST(last == 100);
 }
 
 BOOST_AUTO_TEST_CASE(PictureKeepsItsAspectInTheRoomAndTheBarRunsBelowFromTheColumn)

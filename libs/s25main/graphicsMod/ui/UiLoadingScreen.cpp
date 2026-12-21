@@ -17,6 +17,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "hd/HdAssets.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
@@ -72,6 +73,9 @@ namespace {
 
     loadProgress::Durations readDurations()
     {
+        // Reproducible frames do not depend on an earlier loading
+        if(devConfig::isReproducible())
+            return loadProgress::getDefaultDurations();
         boost::nowide::ifstream file(RTTRCONFIG.expandPath(DURATIONS_FILE));
         if(file)
         {
@@ -93,11 +97,20 @@ namespace {
         return picture.getHeight() ? static_cast<float>(picture.getWidth()) / static_cast<float>(picture.getHeight()) :
                                      1.f;
     }
+
+    bool isSwitchedOn() { return reg::value(reg::Key::ui_loading_screen) != 0 && uiMenuTree::isShown(); }
 } // namespace
 
-bool isShown()
+bool isShown(const libsiedler2::ArchivItem_BitmapBase& picture)
 {
-    return reg::value(reg::Key::ui_loading_screen) != 0 && uiMenuTree::isShown();
+    return isSwitchedOn() && hdAssets::getDirectTexture(picture);
+}
+
+int getPercent(const loadProgress::Tracker& tracker)
+{
+    if(tracker.isFinished())
+        return 100;
+    return std::min(99, static_cast<int>(tracker.getFraction() * 100.f));
 }
 
 Layout getLayout(const RectF& room, const float columnLeft, const float canvasScale, const float pictureAspect)
@@ -131,15 +144,25 @@ namespace {
     /// The loading followed on the loading screen now
     struct Session
     {
-        explicit Session(const Desktop& loader) : loader(&loader), tracker(readDurations(), Clock::now()) {}
+        Session(const Desktop& loader, const bool isNew)
+            : loader(&loader), isNew(isNew), tracker(readDurations(), Clock::now())
+        {}
 
         /// Only to know the desktop again, never used through
         const Desktop* loader;
+        /// The new screen was chosen when the loading began
+        bool isNew;
         loadProgress::Tracker tracker;
         /// Takes the reports of the HD textures and draws the screen in between while the loading runs
         std::optional<loadProgress::Scope> scope;
+        /// Lines of the steps shown when the screen was followed last
+        unsigned numLinesSeen = 0;
         loadProgress::Clock::duration drawTime{};
         unsigned numDrawn = 0;
+        /// Part of the loading the bar showed when it was drawn last, and the largest step it made from one drawing to
+        /// the next
+        float lastShown = 0.f;
+        float largestStep = 0.f;
     };
 
     std::unique_ptr<Session>& session()
@@ -149,6 +172,9 @@ namespace {
     }
 
     bool isDrawingInBetween = false;
+
+    /// The new screen is shown as long as its switch stays on
+    bool isShownNow(const Session& s) { return s.isNew && isSwitchedOn(); }
 
     /// Lines of the steps the loading screen of RttR shows now
     unsigned getNumLinesDone(const Desktop& loader)
@@ -167,7 +193,7 @@ namespace {
     void drawInBetween(Session& s)
     {
         // Reproducible frames come from the main loop only
-        if(isDrawingInBetween || !isShown() || devConfig::isReproducible())
+        if(isDrawingInBetween || !isShownNow(s) || devConfig::isReproducible())
             return;
         Desktop* desktop = WINDOWMANAGER.getCurrentDesktop();
         if(!desktop || desktop != s.loader)
@@ -188,22 +214,25 @@ namespace {
         s.tracker.finish(Clock::now());
         const loadProgress::Durations& d = s.tracker.getMeasured();
         LOG.write("Loading screen: archives %1% ms, HD textures %2% ms, packing %3% ms, world %4% ms; drawn %5% times "
-                  "in between in %6% ms\n")
+                  "in between in %6% ms, largest step of the bar %7% per cent\n")
           % std::lround(d.at(loadProgress::Part::Archives)) % std::lround(d.at(loadProgress::Part::HdTextures))
           % std::lround(d.at(loadProgress::Part::Packing)) % std::lround(d.at(loadProgress::Part::World)) % s.numDrawn
-          % std::lround(std::chrono::duration<float, std::milli>(s.drawTime).count());
-        // Reproducible frames do not depend on an earlier loading
-        if(isShown() && !devConfig::isReproducible())
+          % std::lround(std::chrono::duration<float, std::milli>(s.drawTime).count())
+          % std::lround(s.largestStep * 100.f);
+        // Reproducible frames do not depend on an earlier loading, the screen of RttR keeps no file
+        if(s.isNew && !devConfig::isReproducible() && loadProgress::isPlausible(d))
             writeDurations(d);
     }
 
     /// Follows the loading shown by the desktop, a new loading begins a new session
-    void followLoading(const Desktop& loader)
+    void followLoading(const Desktop& loader, const glArchivItem_Bitmap& picture)
     {
         const unsigned numDone = getNumLinesDone(loader);
         std::unique_ptr<Session>& s = session();
-        if(!s || s->loader != &loader || (s->tracker.isFinished() && !isLoaded(numDone)))
-            s = std::make_unique<Session>(loader);
+        // The lines of one loading only come: fewer than before are another loading on a desktop at the same place
+        if(!s || s->loader != &loader || numDone < s->numLinesSeen)
+            s = std::make_unique<Session>(loader, isShown(picture));
+        s->numLinesSeen = numDone;
         const std::optional<loadProgress::Part> current = s->tracker.getPart();
         if(isLoaded(numDone))
         {
@@ -260,8 +289,11 @@ namespace {
                             tok::withAlpha(HEAD_COLOR, alpha));
     }
 
-    void draw(const Desktop& loader, const glArchivItem_Bitmap& picture, const loadProgress::Tracker& tracker)
+    void draw(const Desktop& loader, const glArchivItem_Bitmap& picture, Session& s)
     {
+        const loadProgress::Tracker& tracker = s.tracker;
+        s.largestStep = std::max(s.largestStep, tracker.getFraction() - s.lastShown);
+        s.lastShown = tracker.getFraction();
         const RectF visible = uiMenuTree::getVisible(loader.getSize());
         const float scale = uiPainter::getScale();
         {
@@ -294,13 +326,11 @@ namespace {
                                        place);
         drawBar(tracker, uiPainter::snap(layout.bar, scale), alpha);
 
-        // The part done as a whole number of per cent, below 100 until the loading is done
-        const auto percent = tracker.isFinished() ? 100 : std::min(99, static_cast<int>(tracker.getFraction() * 100.f));
         const float size = PERCENT_SIZE * canvasScale;
         uiTheme::drawLabel(uiFont::Face::Text, size,
                            DrawPoint(static_cast<int>(layout.bar.right),
                                      static_cast<int>(layout.bar.top - (PERCENT_GAP * canvasScale) - size)),
-                           std::to_string(percent) + " %", FontStyle::RIGHT | FontStyle::TOP,
+                           std::to_string(getPercent(tracker)) + " %", FontStyle::RIGHT | FontStyle::TOP,
                            tok::toArgb(tok::withAlpha(tok::TEXT_QUIET, alpha)));
     }
 
@@ -317,7 +347,7 @@ namespace {
     }
 } // namespace
 
-bool follow(Desktop& desktop)
+bool follow(Desktop& desktop, const glArchivItem_Bitmap& picture)
 {
     if(!dynamic_cast<const dskGameLoader*>(&desktop))
     {
@@ -325,8 +355,11 @@ bool follow(Desktop& desktop)
         session().reset();
         return false;
     }
-    followLoading(desktop);
-    const bool isNew = isShown();
+    // Drawing from inside a step only draws, the loading did not move on
+    if(!isDrawingInBetween)
+        followLoading(desktop, picture);
+    const std::unique_ptr<Session>& s = session();
+    const bool isNew = s && isShownNow(*s);
     showTextsOfRttr(desktop, !isNew);
     return isNew;
 }
@@ -334,7 +367,7 @@ bool follow(Desktop& desktop)
 void draw(const Desktop& loader, const glArchivItem_Bitmap& picture)
 {
     if(const std::unique_ptr<Session>& s = session(); s && s->loader == &loader)
-        draw(loader, picture, s->tracker);
+        draw(loader, picture, *s);
 }
 
 } // namespace graphicsMod::uiLoadingScreen
