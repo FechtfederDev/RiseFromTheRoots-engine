@@ -27,6 +27,7 @@
 #include "graphicsMod/terrain/SnowLayer.h"
 #include "graphicsMod/terrain/TerrainKinds.h"
 #include "graphicsMod/terrain/TerrainLayer.h"
+#include "graphicsMod/water/SwampShare.h"
 #include "gameData/LandscapeDesc.h"
 #include "gameData/TerrainDesc.h"
 #include "gameData/WorldDescription.h"
@@ -86,6 +87,8 @@ struct TerrainHook::Map : TerrainMap
     /// nullptr: nothing is left out
     const GameWorldViewer* viewer = nullptr;
     bool swamp = false;
+    /// The swamp was drawn as water in the last frame drawn in colour (the mask pass shows no water surface)
+    bool swampShown = false;
     /// The ice floes are drawn by the water shader (waterSurface::getFloes), not from their texture, of this ice (the
     /// ground layer takes it from the HD ground of the ice)
     bool floes = false;
@@ -116,9 +119,9 @@ public:
     ~Water() override;
     void build() override;
     void beginFrame(const frame::FrameContext& context) override;
-    bool wantsNodes() const override { return fish_ || stones_; }
+    bool wantsNodes() const override { return fish_ || stones_ || maskShare_; }
     void addNode(unsigned firstTriangle, const MapPos& posOffset) override;
-    bool hasOverlays() const override { return fish_; }
+    bool hasOverlays() const override { return fish_ || maskShare_; }
     void draw(Stage stage) override;
 
     /// Distance to the shore drawn in this frame: with the swamp as water or without
@@ -157,9 +160,14 @@ private:
     std::unique_ptr<riverFlow::Field> waterRiver_;
     /// This frame: the fish under the water surface are drawn (graphicsMod::waterFish)
     bool fish_ = false;
+    /// This frame is the mask of the look and shows the swamp as water: the triangles where it fades into the water
+    bool maskShare_ = false;
+    swampShare::Triangles fading_;
     /// This frame: the waves respect the stones at the water (water_natural stones). Per node the foot of its stone
     /// as last seen (all 0: none), given to the shores when it changed
     void addStone(const MapPt& pt);
+    /// The triangles of a node where the swamp fades into the water, for the mask
+    void addFading(unsigned firstTriangle, const MapPos& posOffset);
     bool stones_ = false;
     bool stonesDirty_ = false;
     std::vector<waterSurface::StoneFoot> stoneNodes_;
@@ -204,7 +212,7 @@ public:
     bool isCoast() const { return coast_; }
     bool isSwamp() const { return swamp_; }
     /// The swamp was drawn as water in the last frame drawn in colour (for the G-buffer of the mask pass)
-    bool isSwampShown() const { return swampShown_; }
+    bool isSwampShown() const { return map_.swampShown; }
     /// This frame: the edge triangles replaced by the soft transitions (index - firstEdge), nullptr: none
     const std::vector<bool>* getReplacedEdges(unsigned& firstEdge) const;
     /// The terrain surface shader for the triangles of a terrain (waterActive: the water surface draws them) and for
@@ -254,7 +262,6 @@ private:
     bool rockSeam_ = false;
     /// The swamp is drawn as water (with the coast, waterSurface::getSwamp)
     bool swamp_ = false;
-    bool swampShown_ = false;
     /// The ice floes are drawn by the water shader (with the coast, waterSurface::getFloes)
     bool floes_ = false;
     unsigned blendSet_ = 0;

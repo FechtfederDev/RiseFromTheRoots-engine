@@ -10,6 +10,7 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/water/SwampShare.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
 
@@ -202,6 +203,8 @@ BOOST_AUTO_TEST_CASE(ShaderKnowsTheLayersOfTheMask)
     BOOST_TEST(fs.constants.at("BUILDING") == static_cast<int>(captureMask::Layer::Building));
     BOOST_TEST(fs.constants.at("TREE") == static_cast<int>(captureMask::Layer::Tree));
     BOOST_TEST(fs.constants.at("TERRAIN") == static_cast<int>(captureMask::Layer::Terrain));
+    BOOST_TEST(fs.constants.at("WATER") == static_cast<int>(captureMask::Layer::Water));
+    BOOST_TEST(fs.constants.at("SHARE_NONE") == static_cast<int>(graphicsMod::swampShare::MASK_NONE));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

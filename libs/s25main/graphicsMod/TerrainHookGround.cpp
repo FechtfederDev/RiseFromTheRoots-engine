@@ -119,7 +119,7 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
     map_.floeIce = floes_ ? getFloeIce() : waterSurface::FloeIce();
     // (the mask pass shows no water surface: the G-buffer marks the swamp as the frame drawn in colour showed it)
     if(!captureMask::isActive())
-        swampShown_ = swamp_;
+        map_.swampShown = swamp_;
     blendSet_ = coast_ ? (swamp_ ? 2 : 1) : 0;
     // The fine detail fades out far out with the far zoom simplification of the second level (far_zoom_lod)
     terrainDetail::setFarKeep(context.farZoomKeep(2));
@@ -324,6 +324,12 @@ bool TerrainHook::Ground::isLavaGround(unsigned terrain) const
 
 const std::vector<bool>* TerrainHook::Ground::getReplacedEdges(unsigned& firstEdge) const
 {
+    // (the mask of the look: no edges between the swamp and the water, as the image shows them)
+    if(!softTransitions_ && frame().isMaskPass() && map_.swampShown && surfaceData_)
+    {
+        firstEdge = surfaceData_->firstEdge;
+        return &surfaceData_->swampWaterEdges;
+    }
     if(!softTransitions_)
         return nullptr;
     firstEdge = surface_->firstEdge;

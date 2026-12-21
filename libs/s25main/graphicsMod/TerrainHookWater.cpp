@@ -46,6 +46,9 @@ void TerrainHook::Water::build()
 
 void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
 {
+    // (the swamp shown as water has its shore)
+    maskShare_ = context.isMaskPass() && map_.swampShown && swampShore_;
+    fading_.clear();
     // Fish under the water surface on the visible water nodes
     fish_ = viewer_ && waterFish::beginFrame(context);
     beginRiverFrame();
@@ -159,14 +162,40 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
     const MapPt pt(static_cast<uint16_t>(node % r.size.x), static_cast<uint16_t>(node / r.size.x));
     if(stones_)
         addStone(pt);
+    if(maskShare_)
+        addFading(firstTriangle, posOffset);
     if(!fish_)
         return;
     const MapPosF pos = r.vertexPos(pt) + MapPosF(posOffset);
     waterFish::addNode(*viewer_, MapPoint(pt.x, pt.y), PointF(pos.x, pos.y));
 }
 
+void TerrainHook::Water::addFading(const unsigned firstTriangle, const MapPos& posOffset)
+{
+    const std::vector<float>& cornerSwamp = swampShore_->getCornerSwamp();
+    for(unsigned triangle = firstTriangle; triangle < firstTriangle + 2; triangle++)
+    {
+        const bool isSwamp = swampTriangles_[triangle];
+        if(!isSwamp && !waterTriangles_[triangle])
+            continue;
+        std::array<float, 3> shares{};
+        std::array<std::array<float, 2>, 3> corners{};
+        for(unsigned i = 0; i < 3; i++)
+        {
+            shares[i] = cornerSwamp[(static_cast<size_t>(triangle) * 3) + i];
+            const MapPosF pos = view_.corner(triangle, i) + MapPosF(posOffset);
+            corners[i] = {{pos.x, pos.y}};
+        }
+        if(swampShare::isFading(isSwamp, shares))
+            fading_.add(corners, shares);
+    }
+}
+
 void TerrainHook::Water::draw(Stage stage)
 {
+    // Into the mask before the edges, which stay ground or water as their layer says
+    if(stage == Stage::CoastWater && maskShare_)
+        fading_.draw();
     // The fish under the water surface (they darken the water drawn so far, foam stays bright), under the edges, the
     // roads and everything drawn later
     if(stage == Stage::Fish && fish_)

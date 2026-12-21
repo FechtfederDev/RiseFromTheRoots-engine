@@ -36,6 +36,8 @@ struct GroundSurface
     /// Per edge triangle (index - firstEdge): edge between two soft terrains, replaced by the soft transition (without
     /// and with the beaches, with the swamp as water)
     std::array<std::vector<bool>, 3> softEdges;
+    /// Per edge triangle: edge between the swamp and the water, which are one surface with the swamp as water
+    std::vector<bool> swampWaterEdges;
     unsigned firstEdge = 0;
     /// Terrain ids in the order their overlays are drawn (by family, then by id, as Transitions orders the layers)
     std::vector<uint16_t> drawOrder;

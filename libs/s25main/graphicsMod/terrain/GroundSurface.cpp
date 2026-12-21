@@ -418,6 +418,7 @@ namespace {
         s.firstEdge = map.size.x * map.size.y * 2;
         for(auto& edges : s.softEdges)
             edges.assign(map.numTriangles - s.firstEdge, false);
+        s.swampWaterEdges.assign(map.numTriangles - s.firstEdge, false);
         const auto markEdges = [&](const std::array<MapIdx<MapEdgeType>, 2>& types,
                                    const std::array<unsigned, 2>& offsets, unsigned a, unsigned b) {
             for(unsigned j = 0; j < 2; j++)
@@ -433,7 +434,10 @@ namespace {
                 if(!swampIds.empty() && swampIds[a] == *s.coastWater && swampIds[b] == *s.coastWater
                    && swampIds[a] == swampIds[b] && (ids[a] != swampIds[a] || ids[b] != swampIds[b])
                    && (isSwampTerrain(map, terrain[a / 2][a % 2]) || isSwampTerrain(map, terrain[b / 2][b % 2])))
+                {
                     s.softEdges[2][offsets[j] - s.firstEdge] = true;
+                    s.swampWaterEdges[offsets[j] - s.firstEdge] = true;
+                }
                 // (ice keeps its edges towards the land: that border shows where the land ends)
                 const bool iceA = isIceTerrain(map, terrain[a / 2][a % 2]),
                            iceB = isIceTerrain(map, terrain[b / 2][b % 2]);

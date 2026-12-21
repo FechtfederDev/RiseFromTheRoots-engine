@@ -4,7 +4,8 @@
 
 #version 120
 uniform sampler2D image; // the world drawn so far
-uniform sampler2D mask;  // RGBA8: red = layer, blue = strength of a cast shadow
+// RGBA8: red = layer, green = share of ground (swampShare), blue = strength of a cast shadow
+uniform sampler2D mask;
 uniform vec2 invSize;
 // Per class (building, foliage, ground): shadow lift (1 = 100 %), contrast change, saturation factor, hue turn (cos, sin);
 // median and dark end of L*
@@ -23,22 +24,29 @@ uniform float midtones;
 const float BUILDING = 5.0;
 const float TREE = 8.0;
 const float TERRAIN = 1.0;
+const float WATER = 2.0;
+// Green on terrain and water where a swamp fades into the water: from this (not ground) up to 255 (ground); below it
+// the layer alone decides (swampShare::MASK_NONE)
+const float SHARE_NONE = 16.0;
 // A pixel with a cast shadow of this strength (of 255) or more belongs to no class: light, not material
 const float SHADOW_LIMIT = 32.0;
 const float DARK_LIMIT = 8.0;
 
-// Class of a pixel of the mask: 0 building, 1 foliage, 2 ground, -1 none
-int classAt(vec2 uv)
+// How much a pixel of the mask belongs to the class: 0 building, 1 foliage, 2 ground
+float memberOf(vec2 uv, int cls)
 {
     vec4 m = texture2D(mask, uv);
     if(m.b * 255.0 >= SHADOW_LIMIT)
-        return -1;
+        return 0.0;
     float layer = floor(m.r * 255.0 + 0.5);
-    if(layer == BUILDING)
-        return 0;
-    if(layer == TREE)
-        return 1;
-    return layer == TERRAIN ? 2 : -1;
+    if(cls == 0)
+        return float(layer == BUILDING);
+    if(cls == 1)
+        return float(layer == TREE);
+    float green = floor(m.g * 255.0 + 0.5);
+    if(green < SHARE_NONE || (layer != TERRAIN && layer != WATER))
+        return float(layer == TERRAIN);
+    return smoothstep(SHARE_NONE, 255.0, green);
 }
 
 // Share of the class around the pixel (3x3 neighbourhood, binomial weights, softens the borders of the class)
@@ -50,8 +58,7 @@ float share(vec2 uv, int cls)
         for(int x = -1; x <= 1; x++)
         {
             float weight = (2.0 - abs(float(x))) * (2.0 - abs(float(y)));
-            if(classAt(uv + vec2(float(x), float(y)) * invSize) == cls)
-                sum += weight;
+            sum += weight * memberOf(uv + vec2(float(x), float(y)) * invSize, cls);
         }
     }
     return sum / 16.0;
