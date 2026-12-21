@@ -62,6 +62,7 @@ public:
     void CI_ReplayEndReached(const std::string& msg) override;
     void CI_GamePaused() override;
     void CI_GameResumed() override;
+    void CI_GameSaved(const boost::filesystem::path& filepath) override;
     void CI_Error(ClientError ce) override;
     void CI_PlayersSwapped(unsigned player1, unsigned player2) override;
 
@@ -79,6 +80,7 @@ public:
 
     /// Bündnisvertrag wurde abgeschlossen oder abgebrochen --> Minimap updaten
     void GI_TreatyOfAllianceChanged(unsigned playerId) override;
+    void GI_GameFrameDone() override;
     void GI_Winner(unsigned playerId) override;
     void GI_TeamWinner(unsigned playerMask) override;
     void GI_StartRoadBuilding(MapPoint startPt, bool waterRoad) override;

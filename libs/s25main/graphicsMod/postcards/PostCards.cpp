@@ -9,6 +9,7 @@
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/course/CourseSession.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiFont.h"
@@ -237,18 +238,22 @@ namespace {
         return Rect::move(place, Position(static_cast<int>(std::lround(static_cast<float>(way) * (1.f - share))), 0));
     }
 
-    /// Takes the messages since the last frame into the stack, none of a part of the game the player skipped
-    void takeArrived(const unsigned currentGF, const double nowS)
+    /// Forgets the cards and the messages of a part of the game the player skipped
+    void dropSkipped(const unsigned currentGF)
     {
         if(isSkipped(state.lastFrameGF.value_or(currentGF), currentGF))
-            state.stack.clear();
-        else
         {
-            for(const Message& message : state.arrived)
-                state.stack.add(message, nowS, getDurations());
+            state.stack.clear();
+            state.arrived.clear();
         }
-        state.arrived.clear();
         state.lastFrameGF = currentGF;
+    }
+
+    void takeArrived(const double nowS)
+    {
+        for(const Message& message : state.arrived)
+            state.stack.add(message, nowS, getDurations());
+        state.arrived.clear();
     }
 } // namespace
 
@@ -277,8 +282,12 @@ void update(const unsigned currentGF, const Rect& chat)
         clear();
         return;
     }
+    dropSkipped(currentGF);
+    // (the messages wait, so none passes unseen behind the window)
+    if(gameCourse::isReviewOpen())
+        return;
     const double nowS = getNowS();
-    takeArrived(currentGF, nowS);
+    takeArrived(nowS);
     const Position mouse = VIDEODRIVER.getMousePos();
     std::vector<Rect> covered = farView::switcher::getWindowFrames();
     if(chat.getSize().y > 0)

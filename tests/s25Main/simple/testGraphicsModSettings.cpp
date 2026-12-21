@@ -290,6 +290,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"wind_forest", 1, 1},
                                                                                  {"new_look", 1, 1},
                                                                                  {"ui_theme", 0, 0},
+                                                                                 {"victory_review", 1, 1},
                                                                                  {"ui_menu_chronicle", 1, 1},
                                                                                  {"ui_menu_chronicle_at", 0, 0},
                                                                                  {"ui_menu_chronicle_full", 1, 1},

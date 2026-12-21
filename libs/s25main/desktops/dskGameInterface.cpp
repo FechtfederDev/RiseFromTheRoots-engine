@@ -28,6 +28,7 @@
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
+#include "graphicsMod/course/CourseSession.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/postcards/PostCards.h"
@@ -174,6 +175,9 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
     addText(ID_txtNumMsg, barPos, "", COLOR_YELLOW, FontStyle::CENTER | FontStyle::VCENTER, SmallFont);
 
     const_cast<Game&>(*game_).world_.setGameInterface(this);
+    graphicsMod::gameCourse::startGame(worldViewer.getWorld(), GAMECLIENT.getMapType() == MapType::Savegame ?
+                                                                 GAMECLIENT.getMapPath() :
+                                                                 boost::filesystem::path());
 
     std::fill(borders.begin(), borders.end(), (glArchivItem_Bitmap*)(nullptr));
     cbb.loadEdges(LOADER.getArchive("resource"));
@@ -221,6 +225,7 @@ dskGameInterface::~dskGameInterface()
         deletePtr(border);
     GAMECLIENT.removeInterface(this);
     LOBBYCLIENT.removeListener(this);
+    graphicsMod::gameCourse::leaveGame();
     graphicsMod::landscapeChoice::leaveGame();
     graphicsMod::switchNotice::clear();
     graphicsMod::postCards::clear();
@@ -1529,6 +1534,8 @@ void dskGameInterface::GI_Winner(const unsigned playerId)
     const std::string name = worldViewer.getWorld().getPlayer(playerId).name;
     const std::string text = (boost::format(_("Player '%s' is the winner!")) % name).str();
     messenger.addMessage("", 0, ChatDestination::System, text, COLOR_ORANGE);
+    if(graphicsMod::gameCourse::showVictory({playerId}))
+        return;
     WINDOWMANAGER.show(std::make_unique<iwVictory>(std::vector<std::string>(1, name)));
 }
 
@@ -1538,14 +1545,30 @@ void dskGameInterface::GI_Winner(const unsigned playerId)
 void dskGameInterface::GI_TeamWinner(const unsigned playerMask)
 {
     std::vector<std::string> winners;
+    std::vector<unsigned> winnerIds;
     const GameWorldBase& world = worldViewer.getWorld();
     for(unsigned i = 0; i < world.getNumPlayers(); i++)
     {
         if(playerMask & (1 << i))
+        {
             winners.push_back(world.getPlayer(i).name);
+            winnerIds.push_back(i);
+        }
     }
     const std::string text =
       (boost::format(_("%1% are the winners!")) % helpers::join(winners, ", ", _(" and "))).str();
     messenger.addMessage("", 0, ChatDestination::System, text, COLOR_ORANGE);
+    if(graphicsMod::gameCourse::showVictory(winnerIds))
+        return;
     WINDOWMANAGER.show(std::make_unique<iwVictory>(winners));
+}
+
+void dskGameInterface::GI_GameFrameDone()
+{
+    graphicsMod::gameCourse::onGameFrame();
+}
+
+void dskGameInterface::CI_GameSaved(const boost::filesystem::path& filepath)
+{
+    graphicsMod::gameCourse::onGameSaved(filepath);
 }

@@ -4131,3 +4131,127 @@ msgstr ""
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Messages as cards: seconds the card of an attack or of a building lost by one stays"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Review of the game at its end"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "End of the game: a window with the growth of the realms on the map and the statistics of all players instead of the one with the winner only; its record is kept beside the savegame"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Course of the game"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Pause"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Play again"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Go on"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Game time"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Share of the land"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "Share of the land since the record began"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "%1%, buildings: %2%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseWindow.cpp
+msgid "* counted since %1%, when the record began; goods before that from the statistics of the game, rounded"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Realm"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Result"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Victory"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Defeated after"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Defeated"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Still in the game"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Land at the end"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Largest land"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Buildings at the end"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Buildings built"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Inhabitants at the end"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Goods produced"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Gold ore"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Coins minted"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Swords and shields"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Army"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Soldiers recruited"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Soldiers at the end"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Soldiers lost"
+msgstr ""
+
+#: libs/s25main/graphicsMod/course/CourseStatistics.cpp
+msgid "Military buildings captured"
+msgstr ""

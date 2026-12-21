@@ -24,6 +24,10 @@ GM_SWITCH(radius_preview, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "20
 GM_SWITCH(ui_theme, Main, true, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-07",
           gettext_noop("Top level"), "", gettext_noop("New interface"), "",
           gettext_noop("New interface (0 off, 1 Roman plan)"))
+GM_SWITCH(victory_review, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-12-19",
+          gettext_noop("Top level"), "", gettext_noop("Review of the game at its end"), "ui_theme",
+          gettext_noop("End of the game: a window with the growth of the realms on the map and the statistics of all "
+                       "players instead of the one with the winner only; its record is kept beside the savegame"))
 GM_SWITCH(ui_menu_chronicle, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle"), "ui_theme",
           gettext_noop("Main menu: recorded settlements grow one after the other (0 off, 1 on)"))

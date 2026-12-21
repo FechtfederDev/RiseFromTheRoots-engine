@@ -6,6 +6,7 @@
 
 #include "DrawPoint.h"
 #include "Rect.h"
+#include "UiFont.h"
 #include "UiPainter.h"
 #include "ogl/FontStyle.h"
 #include <functional>
@@ -28,6 +29,9 @@ bool isShown();
 /// Draws a text of a cell finer than the text of the controls, shortened with an ellipsis to the room (units)
 void drawFineText(const glFont& font, const DrawPoint& pos, const std::string& text, FontStyle style, unsigned color,
                   float room);
+
+/// The text of a label of this size (units) shortened with an ellipsis to the room, as glFont shortens it
+std::string fitLabel(float size, const std::string& text, float room, uiFont::Face face = uiFont::Face::Text);
 
 /// Height of a row of a table with the font in units of the desktop: the height of the font, more in the ledger
 unsigned getRowHeight(const glFont& font);

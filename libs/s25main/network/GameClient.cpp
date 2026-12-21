@@ -1734,7 +1734,11 @@ bool GameClient::saveToFile(const boost::filesystem::path& filepath)
         // Spiel serialisieren
         save.sgd.makeSnapshot(*game);
         // Und alles speichern
-        return save.save(filepath, mapinfo.title);
+        if(!save.save(filepath, mapinfo.title))
+            return false;
+        if(ci)
+            ci->CI_GameSaved(filepath);
+        return true;
     } catch(const std::exception& e)
     {
         systemChat(std::string(_("Error during saving: ")) + e.what());

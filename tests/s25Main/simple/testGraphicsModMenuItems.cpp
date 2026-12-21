@@ -62,13 +62,14 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 78 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 79 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
     const Items expected = {{"Top level", "New look"},
                             {"Top level", "Reach of buildings"},
                             {"Top level", "New interface"},
+                            {"Top level", "Review of the game at its end"},
                             {"Top level", "Settlement chronicle"},
                             {"Top level", "Settlement chronicle size"},
                             {"Top level", "Settlement chronicle effects"},

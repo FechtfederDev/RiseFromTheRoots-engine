@@ -10,6 +10,7 @@
 #include "driver/MouseCoords.h"
 #include "factories/BuildingFactory.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/course/CourseSession.h"
 #include "graphicsMod/postcards/PostCards.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "ingameWindows/IngameWindow.h"
@@ -48,7 +49,7 @@ struct PostDesktop : dskGameInterface
     static constexpr unsigned VIEWER = 0;
 };
 
-/// The map of a game with the cards switched on, every other switch of the register on its default
+/// The map of a game with the new interface, every other switch of the register on its default: the cards are shown
 struct PostCardsFixture : uiHelper::Fixture
 {
     /// Longer than a card takes to slide in
@@ -63,7 +64,6 @@ struct PostCardsFixture : uiHelper::Fixture
     {
         reg::resetToDefaults();
         reg::set(reg::Key::ui_theme, 1);
-        reg::set(reg::Key::ui_post_cards, 1);
         graphicsMod::uiTheme::setShown(true);
         // A window left open by another test would be opened again with the desktop
         SETTINGS.windows.persistentSettings[CGI_POSTOFFICE].isOpen = false;
@@ -179,6 +179,27 @@ BOOST_AUTO_TEST_CASE(NoCardOfAPartOfTheGameThePlayerSkips)
     sendWithPlace();
     postCards::update(postCards::MAX_GF_BETWEEN_FRAMES + 1, Rect());
     BOOST_TEST(!postCards::onLeftDown(onCard).isUsed);
+}
+
+BOOST_AUTO_TEST_CASE(TheCardsWaitWhileTheReviewIsOpen)
+{
+    namespace gameCourse = graphicsMod::gameCourse;
+    BOOST_TEST_REQUIRE(gameCourse::showVictory({PostDesktop::VIEWER}));
+    IngameWindow* const review = WINDOWMANAGER.findNonModalWindow(CGI_VICTORY);
+    BOOST_TEST_REQUIRE(review);
+    sendWithPlace();
+    runFrames();
+    BOOST_TEST(!postCards::onLeftDown(onCard).isUsed);
+
+    // Minimized it covers nothing
+    review->setMinimized(true);
+    BOOST_TEST(!gameCourse::isReviewOpen());
+    review->setMinimized(false);
+    BOOST_TEST(gameCourse::isReviewOpen());
+
+    WINDOWMANAGER.closeNow(review);
+    runFrames();
+    BOOST_TEST(postCards::onLeftDown(onCard).isUsed);
 }
 
 BOOST_AUTO_TEST_CASE(NoCardWithoutTheSwitchOrTheNewInterface)

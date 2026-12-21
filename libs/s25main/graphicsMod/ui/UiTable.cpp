@@ -102,28 +102,6 @@ namespace {
         return left + inset;
     }
 
-    /// The text shortened with an ellipsis to the room, as glFont shortens it
-    std::string fitLabel(const float size, const std::string& text, const float room)
-    {
-        const std::optional<float> width = uiTheme::getLabelWidth(uiFont::Face::Text, size, text);
-        if(!width || *width <= room)
-            return text;
-        const std::u32string chars = uiFont::decode(text);
-        const std::string ellipsis = "...";
-        // The longest start that fits with the ellipsis
-        size_t lo = 0, hi = chars.size();
-        while(lo < hi)
-        {
-            const size_t mid = (lo + hi + 1) / 2;
-            const std::string candidate = uiFont::encode(chars.substr(0, mid)) + ellipsis;
-            if(uiTheme::getLabelWidth(uiFont::Face::Text, size, candidate).value_or(0.f) <= room)
-                lo = mid;
-            else
-                hi = mid - 1;
-        }
-        return uiFont::encode(chars.substr(0, lo)) + ellipsis;
-    }
-
     void drawRule(const float left, const float right, const float bottom, const float height, const tok::Rgba color)
     {
         uiPainter::fillRect(uiPainter::snap(RectF(left, bottom - height, right, bottom), uiPainter::getScale()), color);
@@ -164,6 +142,27 @@ namespace {
         uiPainter::line(x, middle + tip, x + half, middle - tip, 1.5f * tok::LINE_WIDTH, lineColor);
     }
 } // namespace
+
+std::string fitLabel(const float size, const std::string& text, const float room, const uiFont::Face face)
+{
+    const std::optional<float> width = uiTheme::getLabelWidth(face, size, text);
+    if(!width || *width <= room)
+        return text;
+    const std::u32string chars = uiFont::decode(text);
+    const std::string ellipsis = "...";
+    // The longest start that fits with the ellipsis
+    size_t lo = 0, hi = chars.size();
+    while(lo < hi)
+    {
+        const size_t mid = (lo + hi + 1) / 2;
+        const std::string candidate = uiFont::encode(chars.substr(0, mid)) + ellipsis;
+        if(uiTheme::getLabelWidth(face, size, candidate).value_or(0.f) <= room)
+            lo = mid;
+        else
+            hi = mid - 1;
+    }
+    return uiFont::encode(chars.substr(0, lo)) + ellipsis;
+}
 
 bool isShown()
 {

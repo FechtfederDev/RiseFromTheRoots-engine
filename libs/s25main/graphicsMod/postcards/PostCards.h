@@ -24,7 +24,8 @@ void clear();
 /// dskGameInterface::newPostMessage: the message gets its card when the next frame is drawn
 void onMessage(const PostMsg& msg, const GameWorldBase& world);
 /// dskGameInterface::msgPaintAfter: takes in the new messages and places the cards of this frame, after the windows of
-/// the views: they keep clear of these and of the lines of the chat
+/// the views: they keep clear of these and of the lines of the chat. While the review of the game at its end is open
+/// there are none, the new messages come when it is closed.
 void update(unsigned currentGF, const Rect& chat);
 /// dskGameInterface::msgPaintAfter: draws the cards where update placed them
 void draw();

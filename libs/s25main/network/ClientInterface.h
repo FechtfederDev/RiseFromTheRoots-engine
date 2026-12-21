@@ -8,6 +8,7 @@
 #include "gameTypes/ChatDestination.h"
 #include "gameTypes/PlayerState.h"
 #include "gameData/NationConsts.h"
+#include <boost/filesystem/path.hpp>
 #include <memory>
 
 class Game;
@@ -59,4 +60,6 @@ public:
     virtual void CI_ReplayEndReached(const std::string& /*msg*/) {}
     virtual void CI_GamePaused() {}
     virtual void CI_GameResumed() {}
+    /// The running game was written to this savegame
+    virtual void CI_GameSaved(const boost::filesystem::path& /*filepath*/) {}
 };

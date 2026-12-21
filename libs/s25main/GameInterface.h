@@ -27,6 +27,9 @@ public:
     /// Update minimap and colors for whole map
     virtual void GI_UpdateMapVisibility() {}
 
+    /// A game frame was executed
+    virtual void GI_GameFrameDone() {}
+
     virtual void GI_Winner(unsigned playerId) = 0;
     virtual void GI_TeamWinner(unsigned playerId) = 0;
 

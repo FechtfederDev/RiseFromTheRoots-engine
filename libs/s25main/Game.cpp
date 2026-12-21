@@ -95,6 +95,9 @@ void Game::runGF()
     // If some players got defeated check objective
     if(getNumAlivePlayers(world_) < numPlayersAlive)
         checkObjective();
+
+    if(world_.getGameInterface())
+        world_.getGameInterface()->GI_GameFrameDone();
 }
 
 void Game::statisticStep()
