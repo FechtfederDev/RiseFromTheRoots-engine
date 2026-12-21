@@ -27,12 +27,25 @@ std::vector<BorderDot> getGrowingBorder(const chronicle::Chronicle& chronicle, f
 /// Maps a point in pixels of the world to the desktop
 using Transform = std::function<PointF(PointF)>;
 
-/// Beams of light on the buildings finished within lightFrames before the game frame; size is the scale of the world
+/// Beams of light on the buildings finished within lightFrames before the game frame, with a glory of fine rays, rings
+/// running out and embers rising; size is the scale of the world, scale the one of the screen
 void drawLights(const chronicle::Chronicle& chronicle, float gf, float lightFrames, const Transform& toDesktop,
-                float size, float alpha);
+                float size, float alpha, float scale);
 
 /// Pairs of placed flags close enough to be joined by a thread, each pair once
 std::vector<std::pair<MapPoint, MapPoint>> getThreadPairs(const chronicle::Chronicle& chronicle, float gf);
+
+/// A strand of a thread between two flags: each pair has a few, each comes and goes in a life of its own; seed tells
+/// the strands and their lives apart, alpha is its opacity now
+struct Strand
+{
+    MapPoint from, to;
+    float seed;
+    float alpha;
+};
+
+/// The strands shown at the time in seconds
+std::vector<Strand> getStrands(const chronicle::Chronicle& chronicle, float gf, float seconds);
 
 /// Faint threads between neighbouring flags that sway and carry a wandering light at the time in seconds
 void drawThreads(const chronicle::Chronicle& chronicle, float gf, float seconds, const Transform& toDesktop, float size,

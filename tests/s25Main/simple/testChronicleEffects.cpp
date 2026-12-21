@@ -93,4 +93,53 @@ BOOST_AUTO_TEST_CASE(ThreadsJoinNeighbouringFlagsOnce)
     }
 }
 
+BOOST_AUTO_TEST_CASE(ThreadsReachAtMostFourNodes)
+{
+    chr::Chronicle c;
+    c.mapSize = MapExtent(64, 64);
+    c.endGf = 100;
+    // Three nodes apart: joined; six nodes apart: not, it would seem to be a road of the net
+    c.flags.push_back(chr::Flag{MapPoint(10, 10), 0, chr::NEVER});
+    c.flags.push_back(chr::Flag{MapPoint(13, 10), 0, chr::NEVER});
+    c.flags.push_back(chr::Flag{MapPoint(19, 10), 0, chr::NEVER});
+    const auto pairs = fx::getThreadPairs(c, 50.f);
+    BOOST_TEST(pairs.size() == 1u);
+}
+
+BOOST_AUTO_TEST_CASE(StrandsComeAndGo)
+{
+    chr::Chronicle c;
+    c.mapSize = MapExtent(64, 64);
+    c.endGf = 100;
+    c.flags.push_back(chr::Flag{MapPoint(10, 10), 0, chr::NEVER});
+    c.flags.push_back(chr::Flag{MapPoint(12, 10), 0, chr::NEVER});
+    // Over a minute the pair shows several strands at once at some time, at most one at another, and they change
+    size_t most = 0, fewest = 99;
+    float lowest = 1.f;
+    std::vector<float> seeds;
+    for(float seconds = 0.f; seconds < 60.f; seconds += 0.25f)
+    {
+        const auto strands = fx::getStrands(c, 50.f, seconds);
+        most = std::max(most, strands.size());
+        fewest = std::min(fewest, strands.size());
+        for(const fx::Strand& strand : strands)
+        {
+            BOOST_TEST(strand.alpha > 0.f);
+            BOOST_TEST(strand.alpha <= 1.f);
+            lowest = std::min(lowest, strand.alpha);
+            if(std::find(seeds.begin(), seeds.end(), strand.seed) == seeds.end())
+                seeds.push_back(strand.seed);
+        }
+    }
+    BOOST_TEST(most >= 2u);
+    BOOST_TEST(fewest <= 1u);
+    BOOST_TEST(lowest < 0.1f);
+    BOOST_TEST(seeds.size() > 6u);
+    // The same time gives the same strands (still frames)
+    const auto a = fx::getStrands(c, 50.f, 12.5f), b = fx::getStrands(c, 50.f, 12.5f);
+    BOOST_TEST_REQUIRE(a.size() == b.size());
+    for(size_t i = 0; i < a.size(); ++i)
+        BOOST_TEST(a[i].seed == b[i].seed);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

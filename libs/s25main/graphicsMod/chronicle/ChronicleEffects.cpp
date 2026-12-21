@@ -25,9 +25,15 @@ namespace {
     constexpr float BEAM_FOOT_ABOVE_NODE = 8.f;
     constexpr float GLOW_RADIUS = 40.f;
     constexpr tok::Rgba LIGHT(0xf0, 0xb8, 0x6a, 0xe0);
-    /// Flags at most this many nodes apart are joined by a thread, each flag to at most this many neighbours
-    constexpr float THREAD_REACH_NODES = 4.5f;
-    constexpr unsigned THREADS_PER_FLAG = 2;
+    /// Flags at most this many nodes apart are joined by threads (further ones would seem to change the net of the
+    /// roads), each flag to at most this many neighbours, each pair by this many strands
+    constexpr float THREAD_REACH_NODES = 3.5f;
+    constexpr unsigned THREADS_PER_FLAG = 4;
+    constexpr unsigned STRANDS_PER_PAIR = 3;
+    /// A strand comes and goes: its life lasts between these many seconds, it shows for this part of it
+    constexpr float STRAND_LIFE_MIN = 4.f;
+    constexpr float STRAND_LIFE_SPREAD = 5.f;
+    constexpr float STRAND_SHOWN = 0.6f;
     /// Points along a thread, how far its middle swings sideways (pixels of the world) and how fast
     constexpr unsigned THREAD_POINTS = 14;
     constexpr float THREAD_SWING = 9.f;
@@ -36,8 +42,30 @@ namespace {
     /// brighter it is
     constexpr float THREAD_LIGHT_LENGTH = 0.3f;
     constexpr float THREAD_LIGHT_PERIOD = 3.5f;
-    constexpr float THREAD_LIGHT_GAIN = 2.5f;
-    constexpr float THREAD_WIDTH = 1.6f;
+    constexpr float THREAD_LIGHT_GAIN = 1.5f;
+    /// Width of a thread in its middle (pixels of the world) and at least (screen pixels; thinner ones fade)
+    constexpr float THREAD_WIDTH = 0.8f;
+    constexpr float THREAD_MIN_WIDTH = 0.35f;
+
+    /// The consecration of a finished building, all sizes in pixels of the world: the glory of fine rays around it
+    /// (number, inner radius, length of the long and the short ones), the rings running out of it and the embers
+    /// rising in the beam
+    constexpr float GLORY_HEIGHT = 30.f;
+    constexpr unsigned GLORY_RAYS = 32;
+    constexpr float GLORY_INNER = 38.f;
+    constexpr float GLORY_LONG = 70.f;
+    constexpr float GLORY_SHORT = 34.f;
+    constexpr float GLORY_TURN = 0.25f;
+    constexpr float RAY_WIDTH = 1.4f;
+    constexpr unsigned RINGS = 2;
+    constexpr float RING_DELAY = 0.18f;
+    constexpr float RING_RADIUS = 120.f;
+    constexpr unsigned RING_POINTS = 48;
+    constexpr float RING_WIDTH = 1.2f;
+    constexpr unsigned EMBERS = 9;
+    constexpr float EMBER_RISE = 130.f;
+    constexpr float EMBER_DRIFT = 16.f;
+    constexpr float EMBER_RADIUS = 7.f;
 
     unsigned getKey(MapPoint pt) { return (static_cast<unsigned>(pt.y) << 16u) | pt.x; }
 
@@ -62,6 +90,73 @@ namespace {
     {
         return static_cast<float>(flag.placedGf) <= gf
                && (flag.goneGf == chronicle::NEVER || gf < static_cast<float>(flag.goneGf));
+    }
+
+    /// Opacity of a strand of a thread at a time: it fades in and out once per life, a life of its own length
+    float getStrandAlpha(float seed, float seconds, float& life)
+    {
+        const float period = STRAND_LIFE_MIN + (STRAND_LIFE_SPREAD * seed);
+        const float age = (seconds / period) + math::fract(seed * 7.13f);
+        life = std::floor(age);
+        const float shown = math::fract(age) / STRAND_SHOWN;
+        if(shown >= 1.f)
+            return 0.f;
+        const float s = std::sin(math::PI * shown);
+        return s * s;
+    }
+
+    /// The consecration of a building finished a part t (0..1) of the light ago around its middle and its foot on the
+    /// desktop: a glory of fine rays that grows out and turns a little, two thin rings running out and embers rising
+    void drawConsecration(const chronicle::Building& b, float t, PointF middle, PointF foot, float size, float alpha,
+                          float scale)
+    {
+        const float seed = math::hashCell(static_cast<float>(b.pos.x), static_cast<float>(b.pos.y));
+        // The rays shoot out within the first quarter and fade until the end, the long and the short ones in turn
+        const float grow = math::smoothstep(0.f, 0.25f, t);
+        const float fade = 1.f - math::smoothstep(0.35f, 1.f, t);
+        const float turn = (GLORY_TURN * t) + (seed * (2.f * math::PI));
+        for(unsigned i = 0; i < GLORY_RAYS; ++i)
+        {
+            const float angle = turn + ((2.f * math::PI) * static_cast<float>(i) / static_cast<float>(GLORY_RAYS));
+            const float length = ((i % 2u) == 0u ? GLORY_LONG : GLORY_SHORT) * grow;
+            const PointF dir(std::cos(angle), std::sin(angle) * 0.8f);
+            const PointF from = middle + (dir * (GLORY_INNER * size));
+            const PointF to = middle + (dir * ((GLORY_INNER + length) * size));
+            const float width = RAY_WIDTH * size;
+            uiPainter::taperedLine({from, (from + to) * 0.5f, to}, {width, width, 0.f},
+                                   tok::withAlpha(LIGHT, alpha * fade * 0.8f), scale);
+        }
+        // Rings like ripples, flattened like the map
+        for(unsigned r = 0; r < RINGS; ++r)
+        {
+            const float rt = (t - (RING_DELAY * static_cast<float>(r))) / (1.f - (RING_DELAY * (RINGS - 1)));
+            if(rt <= 0.f || rt >= 1.f)
+                continue;
+            const float radius = RING_RADIUS * size * (1.f - ((1.f - rt) * (1.f - rt)));
+            const float ringAlpha = alpha * (1.f - rt) * (1.f - rt) * 0.9f;
+            std::vector<PointF> points;
+            std::vector<float> widths;
+            for(unsigned i = 0; i <= RING_POINTS; ++i)
+            {
+                const float angle = (2.f * math::PI) * static_cast<float>(i) / static_cast<float>(RING_POINTS);
+                points.push_back(foot + PointF(std::cos(angle) * radius, std::sin(angle) * radius * 0.55f));
+                widths.push_back(RING_WIDTH * size);
+            }
+            uiPainter::taperedLine(points, widths, tok::withAlpha(LIGHT, ringAlpha), scale);
+        }
+        // Embers rise in the beam, sway and die out
+        for(unsigned i = 0; i < EMBERS; ++i)
+        {
+            const float own = math::hashCell(seed * 97.f + static_cast<float>(i), static_cast<float>(i) * 3.7f);
+            const float et = (t - (0.5f * own)) / 0.5f;
+            if(et <= 0.f || et >= 1.f)
+                continue;
+            const float drift = EMBER_DRIFT * std::sin((et * 5.f) + (own * (2.f * math::PI))) * (own - 0.5f) * 2.f;
+            const PointF at = foot + (PointF(drift + ((own - 0.5f) * 20.f), -EMBER_RISE * et) * size);
+            const float glowAlpha = alpha * std::sin(math::PI * et);
+            uiPainter::glow(at, EMBER_RADIUS * size, tok::withAlpha(LIGHT, glowAlpha));
+            uiPainter::glow(at, 1.5f / scale, tok::withAlpha(LIGHT, glowAlpha));
+        }
     }
 } // namespace
 
@@ -121,7 +216,8 @@ std::vector<BorderDot> getGrowingBorder(const Chronicle& c, float gf, float grow
     return dots;
 }
 
-void drawLights(const Chronicle& c, float gf, float lightFrames, const Transform& toDesktop, float size, float alpha)
+void drawLights(const Chronicle& c, float gf, float lightFrames, const Transform& toDesktop, float size, float alpha,
+                float scale)
 {
     if(lightFrames <= 0.f)
         return;
@@ -142,6 +238,8 @@ void drawLights(const Chronicle& c, float gf, float lightFrames, const Transform
                                      PointF(foot.x + bottom, foot.y), PointF(foot.x - bottom, foot.y)},
                                     {clear, clear, lit, lit});
         uiPainter::glow(foot, GLOW_RADIUS * size, tok::withAlpha(LIGHT, strength));
+        drawConsecration(b, t, toDesktop(chronicle::getWorldPos(b.pos) - PointF(0.f, GLORY_HEIGHT)), foot, size, alpha,
+                         scale);
     }
 }
 
@@ -176,19 +274,40 @@ std::vector<std::pair<MapPoint, MapPoint>> getThreadPairs(const Chronicle& c, fl
     return pairs;
 }
 
+std::vector<Strand> getStrands(const Chronicle& c, float gf, float seconds)
+{
+    std::vector<Strand> strands;
+    for(const auto& [a, b] : getThreadPairs(c, gf))
+    {
+        const float pairSeed = math::hashCell(static_cast<float>(a.x + b.x), static_cast<float>(a.y + b.y));
+        for(unsigned k = 0; k < STRANDS_PER_PAIR; ++k)
+        {
+            const float seed = math::hashCell((pairSeed * 131.f) + static_cast<float>(k), static_cast<float>(k) * 5.3f);
+            float life = 0.f;
+            const float strandAlpha = getStrandAlpha(seed, seconds, life);
+            if(strandAlpha > 0.f)
+                strands.push_back(Strand{a, b, math::hashCell(seed * 53.f + life, life * 1.7f), strandAlpha});
+        }
+    }
+    return strands;
+}
+
 void drawThreads(const Chronicle& c, float gf, float seconds, const Transform& toDesktop, float size, tok::Rgba color,
                  float scale)
 {
-    for(const auto& [a, b] : getThreadPairs(c, gf))
+    for(const Strand& strand : getStrands(c, gf, seconds))
     {
-        const PointF from = chronicle::getWorldPos(a), to = chronicle::getWorldPos(b);
+        const PointF from = chronicle::getWorldPos(strand.from), to = chronicle::getWorldPos(strand.to);
         const PointF along = to - from;
         const float length = getDistance(from, to);
         if(length <= 0.f)
             continue;
         const PointF normal(-along.y / length, along.x / length);
-        const float seed = math::hashCell(static_cast<float>(a.x + b.x), static_cast<float>(a.y + b.y));
-        const float swing = THREAD_SWING * std::sin((seconds * THREAD_SWING_SPEED * 2.f * math::PI) + (seed * 6.f));
+        const float seed = strand.seed;
+        // Each strand of its own life bows to its own side, by its own amount
+        const float amount = THREAD_SWING * (0.4f + seed) * (seed < 0.5f ? -1.f : 1.f);
+        const float swing =
+          amount * (0.6f + (0.4f * std::sin((seconds * THREAD_SWING_SPEED * 2.f * math::PI) + (seed * 6.f))));
         const float light = math::fract((seconds / THREAD_LIGHT_PERIOD) + seed);
         std::vector<PointF> points;
         std::vector<float> widths;
@@ -197,9 +316,9 @@ void drawThreads(const Chronicle& c, float gf, float seconds, const Transform& t
             const float t = static_cast<float>(i) / static_cast<float>(THREAD_POINTS - 1);
             // A bow with a second, slower wave on it, so the thread looks loose
             const float bend = (swing * std::sin(math::PI * t))
-                               + (0.4f * THREAD_SWING * std::sin((2.f * math::PI * t) + (seconds * 1.3f) + seed));
+                               + (0.3f * THREAD_SWING * std::sin((2.f * math::PI * t) + (seconds * 1.3f) + seed * 9.f));
             points.push_back(toDesktop(from + (along * t) + (normal * (bend * std::sin(math::PI * t)))));
-            widths.push_back(THREAD_WIDTH * size * std::sin(math::PI * t) + (0.5f / scale));
+            widths.push_back(THREAD_WIDTH * size * std::sin(math::PI * t) + (THREAD_MIN_WIDTH / scale));
         }
         // The threads are drawn in pieces, brighter where the wandering light is
         constexpr unsigned PIECES = THREAD_POINTS - 1;
@@ -209,7 +328,8 @@ void drawThreads(const Chronicle& c, float gf, float seconds, const Transform& t
             const float dist = std::abs(t - light);
             const float gain = 1.f + (THREAD_LIGHT_GAIN * std::max(0.f, 1.f - (dist / THREAD_LIGHT_LENGTH)));
             uiPainter::taperedLine({points[i], points[i + 1]}, {widths[i], widths[i + 1]},
-                                   tok::withAlpha(color, std::min(1.f, gain * std::sin(math::PI * t))), scale);
+                                   tok::withAlpha(color, std::min(1.f, gain * std::sin(math::PI * t) * strand.alpha)),
+                                   scale);
         }
     }
 }

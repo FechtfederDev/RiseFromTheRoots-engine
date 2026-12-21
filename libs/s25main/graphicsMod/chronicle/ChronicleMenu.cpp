@@ -13,6 +13,7 @@
 #include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/chronicle/ChronicleOutline.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/ui/UiMenus.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -63,16 +64,20 @@ namespace {
     constexpr unsigned ZOOM_SAMPLES = 24;
     /// Free nodes around the largest extent of the border
     constexpr float MARGIN_NODES = 2.f;
-
     /// Parts of the course of the chronicle a road needs to grow, an outline to be traced and something gone to fade
     constexpr float GROW = 0.02f;
     constexpr float TRACE = 0.03f;
     constexpr float FADE = 0.02f;
     /// Parts of the course a new border needs to grow out and the light on a finished building to fade
     constexpr float BORDER_GROW = 0.012f;
-    constexpr float LIGHT = 0.03f;
+    constexpr float LIGHT = 0.045f;
+    /// The outline of a finished building glows like fresh gilding for this part of the light, the tip of the burin
+    /// tracing a new site is a spark of this radius (pixels of the world)
+    constexpr float GILDING = 0.6f;
+    constexpr float BURIN_RADIUS = 14.f;
+    constexpr tok::Rgba GOLD(0xf6, 0xd0, 0x8a, 0xff);
     /// Opacity of the threads between the flags away from their wandering light
-    constexpr float THREAD_ALPHA = 0.3f;
+    constexpr float THREAD_ALPHA = 0.16f;
     /// Opacities as in the plan of the temple: finished buildings like its outline, sites like its construction lines
     constexpr float BUILDING_ALPHA = 0.6f;
     constexpr float SITE_ALPHA = 0.3f;
@@ -291,11 +296,12 @@ namespace {
     }
 
     /// Part of a polyline from its start, as long as the part of its length
-    void addPolyline(std::vector<Segment>& out, const std::vector<PointF>& pts, float part, bool isClosed, float width,
-                     tok::Rgba color)
+    /// Adds the part (0..1) of the polyline, returns where it ends
+    PointF addPolyline(std::vector<Segment>& out, const std::vector<PointF>& pts, float part, bool isClosed,
+                       float width, tok::Rgba color)
     {
         if(pts.size() < 2 || part <= 0.f || color.a == 0)
-            return;
+            return pts.empty() ? PointF(0.f, 0.f) : pts.front();
         const size_t numEdges = isClosed ? pts.size() : pts.size() - 1;
         float total = 0.f;
         for(size_t i = 0; i < numEdges; ++i)
@@ -312,7 +318,15 @@ namespace {
             remaining -= length;
             out.push_back(Segment{a, a + (b - a) * share, width, color});
         }
+        return out.back().b;
     }
+
+    /// A spark of light: where the burin traces a new site
+    struct Spark
+    {
+        PointF pos;
+        float alpha;
+    };
 
     struct State
     {
@@ -369,7 +383,8 @@ namespace {
     }
 
     std::vector<Segment> makeSegments(const Chronicle& c, const Outlines& outlines, float gf, const RectF& room,
-                                      float alpha, float scale, bool isGrowing = false)
+                                      float alpha, float scale, bool isGrowing = false,
+                                      std::vector<Spark>* sparks = nullptr)
     {
         std::vector<Segment> out;
         if(alpha <= 0.f)
@@ -433,10 +448,24 @@ namespace {
             pts.reserve(outline.size());
             for(const PointF& pt : outline)
                 pts.push_back(fit(origin + pt));
-            const bool isDone = since(b.doneGf) >= 0.f;
+            const float done = since(b.doneGf);
+            const bool isDone = done >= 0.f;
             const float buildingAlpha = (isDone ? BUILDING_ALPHA : SITE_ALPHA) * stay(b.goneGf) * alpha;
-            addPolyline(out, pts, b.siteGf == 0 ? 1.f : placed / TRACE, !outlines[b.type].empty(), pixel,
-                        tok::withAlpha(tok::ORNAMENT, buildingAlpha));
+            const bool isClosed = !outlines[b.type].empty();
+            const float traced = b.siteGf == 0 ? 1.f : placed / TRACE;
+            const PointF tip =
+              addPolyline(out, pts, traced, isClosed, pixel, tok::withAlpha(tok::ORNAMENT, buildingAlpha));
+            if(!sparks)
+                continue;
+            if(traced < 1.f)
+                sparks->push_back(Spark{tip, alpha * std::sin(math::PI * std::sqrt(traced))});
+            // Fresh gilding: the finished outline in gold, a wider soft one under it, cooling to bronze
+            const float gilding = isDone ? 1.f - clamp01(done / (LIGHT * GILDING)) : 0.f;
+            if(gilding > 0.f)
+            {
+                addPolyline(out, pts, 1.f, isClosed, pixel * 3.f, tok::withAlpha(GOLD, 0.25f * gilding * alpha));
+                addPolyline(out, pts, 1.f, isClosed, pixel * 1.5f, tok::withAlpha(GOLD, gilding * alpha));
+            }
         }
 
         // Carriers as points
@@ -548,10 +577,17 @@ bool draw(const RectF& room, float alpha)
             chronicleGhosts::draw(
               c, gf, [&graphics](BuildingType type) noexcept { return &graphics.pictures[type]; }, fit, shown);
         }
-        uiPainter::lines(makeSegments(c, graphics.outlines, gf, room, shown, scale, isGrowing));
+        std::vector<Spark> sparks;
+        uiPainter::lines(
+          makeSegments(c, graphics.outlines, gf, room, shown, scale, isGrowing, hasEffects() ? &sparks : nullptr));
+        for(const Spark& spark : sparks)
+        {
+            uiPainter::glow(spark.pos, BURIN_RADIUS * fit.size, tok::withAlpha(GOLD, 0.8f * spark.alpha));
+            uiPainter::glow(spark.pos, 2.f / scale, tok::withAlpha(GOLD, spark.alpha));
+        }
         if(hasEffects())
             chronicleEffects::drawLights(c, gf, LIGHT * std::max(1.f, static_cast<float>(c.endGf)), fit, fit.size,
-                                         shown);
+                                         shown, scale);
     }
     return true;
 }
