@@ -214,7 +214,7 @@ ctrlText* getRowText(Window& wnd, unsigned index)
 iwGraphicsMod::iwGraphicsMod()
     : IngameWindow(CGI_GRAPHICS_MOD, getStartPos(), getWindowSize(lastGroup, lastClass),
                    _("Graphics mod (development)"), LOADER.getImageN("resource", 41)),
-      shownGroup_(lastGroup), openClass_(lastClass)
+      shownGroup_(lastGroup), openClass_(lastClass), isSeeThrough_(false)
 {
     landscapeChoice::findPacks();
     sets_ = landscapeChoice::getEntries();
@@ -388,6 +388,9 @@ void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned
                             getBalanceMin(param) + position);
     SETTINGS.save();
     updateColourBalance();
+    // A slider pressed lets the world show through until the button is released
+    if(VIDEODRIVER.isLeftDown())
+        setSeeThrough(true);
 }
 
 void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ctrl_id)
@@ -453,6 +456,26 @@ void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
     switches::restoreDefaults(SETTINGS.getGraphicsMod());
     SETTINGS.save();
     updateRows();
+}
+
+bool iwGraphicsMod::msgLeftUp(const MouseCoords& mc)
+{
+    setSeeThrough(false);
+    return IngameWindow::msgLeftUp(mc);
+}
+
+bool iwGraphicsMod::msgMouseMove(const MouseCoords& mc)
+{
+    // The button was released outside of the window
+    if(isSeeThrough_ && !VIDEODRIVER.isLeftDown())
+        setSeeThrough(false);
+    return IngameWindow::msgMouseMove(mc);
+}
+
+void iwGraphicsMod::setSeeThrough(const bool seeThrough)
+{
+    isSeeThrough_ = seeThrough;
+    setVisible(!seeThrough);
 }
 
 void iwGraphicsMod::msgPaintBefore()

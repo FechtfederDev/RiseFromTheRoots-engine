@@ -28,6 +28,8 @@ public:
     void msgGroupProgressChange(unsigned group_id, unsigned ctrl_id, unsigned short position) override;
     void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;
     void msgPaintBefore() override;
+    bool msgLeftUp(const MouseCoords& mc) override;
+    bool msgMouseMove(const MouseCoords& mc) override;
 
 private:
     /// The group of the colour balance (graphicsMod::colourBalance): a slider per value in its unit, per class a
@@ -38,6 +40,8 @@ private:
     void layoutBalance();
     /// Sizes the window for the group shown and moves the buttons at its bottom
     void relayout();
+    /// Hides the window while a slider is held, so that the effect on the world can be seen; shows it again after
+    void setSeeThrough(bool seeThrough);
     void addRow(Window& parent, unsigned index, const DrawPoint& pos);
     void setItem(unsigned index, unsigned value);
     void showGroup(unsigned group);
@@ -51,5 +55,6 @@ private:
 
     unsigned shownGroup_;
     unsigned openClass_;
+    bool isSeeThrough_;
     std::vector<graphicsMod::landscapeChoice::Entry> sets_;
 };
