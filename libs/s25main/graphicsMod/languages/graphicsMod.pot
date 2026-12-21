@@ -126,6 +126,10 @@ msgid "Cast shadows: length of the shadow of rocks, in percent of that of other 
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: length of the shadow of low decoration, in percent of that of other objects"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: objects in the shadow of others, soft upper edge in world pixels (0 off)"
 msgstr ""
 
