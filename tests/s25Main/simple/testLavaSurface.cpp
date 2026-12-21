@@ -354,6 +354,17 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheLava)
     BOOST_TEST((basalt.uniforms.at("uDetailTiles") == glslTest::Variable{"vec2"}));
     BOOST_TEST(!fs.uniforms.count("uDetail"));
     BOOST_TEST(std::string(ls::getFragmentShader(0)) == ls::getFragmentShader());
+    // The looks of lava with stones are programs of their own with the interface of the basalt look
+    for(const unsigned look : {ls::LOOK_STONES_MELT, ls::LOOK_STONES_SKIN})
+    {
+        const std::string source = ls::getFragmentShader(look);
+        BOOST_TEST(source != ls::getFragmentShader(ls::LOOK_BASALT));
+        const glslTest::Interface stones = glslTest::parse(source);
+        BOOST_TEST(glslTest::getLinkErrors(vs, stones).empty(), boost::test_tools::per_element());
+        BOOST_TEST(glslTest::getMissingFunctions(stones, noise).empty(), boost::test_tools::per_element());
+        BOOST_TEST((stones.uniforms == basalt.uniforms));
+    }
+    BOOST_TEST(std::string(ls::getFragmentShader(ls::MAX_LOOK + 1)) == ls::getFragmentShader(ls::MAX_LOOK));
 }
 
 BOOST_AUTO_TEST_CASE(LookOfTheLava)
@@ -373,6 +384,10 @@ BOOST_AUTO_TEST_CASE(LookOfTheLava)
     BOOST_TEST(ls::getLook() == 0u);
     reg::set(key, static_cast<int>(ls::LOOK_BASALT));
     BOOST_TEST(ls::getLook() == ls::LOOK_BASALT);
+    // Each look up to the last is a stage of the switch
+    BOOST_TEST(entry->maxValue == static_cast<int>(ls::MAX_LOOK));
+    reg::set(key, static_cast<int>(ls::MAX_LOOK));
+    BOOST_TEST(ls::getLook() == ls::MAX_LOOK);
     reg::set(key, prev);
 }
 

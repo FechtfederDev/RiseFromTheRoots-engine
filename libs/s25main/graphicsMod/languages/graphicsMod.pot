@@ -292,7 +292,7 @@ msgid "Lava look"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Lava look (0 smooth plates, 1 basalt crust)"
+msgid "Lava look (0 smooth plates, 1 basalt crust, 2 and 3 stones without plates: melt, skin)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc

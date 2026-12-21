@@ -66,6 +66,12 @@ const vec3 BASALT_SHEEN = vec3(0.55, 0.58, 0.64);
 const vec3 VIEW = vec3(0.0, 0.55, 0.835);
 // Share of the warp of the smooth plates
 const float BASALT_WARP = 0.4;
+#if defined(LAVA_STONES_MELT) || defined(LAVA_STONES_SKIN)
+#define LAVA_STONES_OWN
+// Factor on the color of the stones of lava with stones: the tone of the cobbles of the ground next to the lava
+// (measured on the lit tops of both: red to green 0.98 against 0.87, blue to green about the same), a little darker
+const vec3 STONE_GROUND_TONE = vec3(1.0, 0.88, 0.86);
+#endif
 
 // Detail at ground position g with k repeats per repeat of the texture: x the noise, yz its derivative per ground
 // pixel, w the distance to the small cracks
@@ -593,9 +599,44 @@ void main()
         // Charred, glowing seam around each stone; the narrow lava between the stones is hot and molten (the stones
         // hold no crust), with a few dark skins
         float seam = 1.0 - smoothstep(stoneTh, stoneTh + 0.3, stone);
+        float seamGlow = 0.6;
+#ifdef LAVA_STONES_OWN
+        // (skins drift close to some stones: the gap of molten lava around them is narrower or wider with the noise,
+        // and so is the glow on their edge)
+        float gapReach = 0.08 + 0.3 * clamp(0.5 + 0.6 * rk.x, 0.0, 1.0);
+        seamGlow *= smoothstep(0.08, 0.3, gapReach);
+        stoneColor *= STONE_GROUND_TONE;
+#endif
         stoneColor = mix(stoneColor, CHAR * uBright.x * shade + glowColor(heat * 0.7 + 0.1) * glow * glowShade
-                                                                  * uBright.y * 0.6 * seam,
+                                                                  * uBright.y * seamGlow * seam,
                          0.85 * seam);
+#ifdef LAVA_STONES_OWN
+        // The stones are the cobbles of the ground broken up: no plates of the crust between them (a second pattern of
+        // plates under the stones), only melt with skins drifting on it. Close to a stone the lava is still molten.
+        float gap = smoothstep(stoneTh - gapReach, stoneTh, stone);
+        // Skins drifting with the lava, shaped by the coarse relief (large outlines, frayed a little by the fine one)
+        float coarse = mix(detailAt(drift1 + vec2(29.0, 13.0), 0.5).x, detailAt(drift0, 0.5).x, w0) + 0.25 * rk.x;
+#ifdef LAVA_STONES_MELT
+        float tearLine = 0.0;
+        float skinCover = smoothstep(0.18, 0.3, coarse + 0.15 * rk.x) * (1.0 - 0.6 * pool);
+#else
+        // (mostly skin, torn open along meandering lines of the coarse relief, wider where the lava is hotter)
+        float tearWidth = 0.06 + 0.12 * (1.0 - thick);
+        float tearLine = 1.0 - smoothstep(0.5 * tearWidth, tearWidth, abs(coarse - 0.1));
+        float skinCover = smoothstep(-0.45, -0.15, coarse) * (1.0 - tearLine);
+#endif
+        skinCover *= 1.0 - gap;
+        // Skin: black glassy rock, wrinkled by the fine relief, with a sheen; darker than the matte stones and dull red
+        // where it is thin
+        vec3 nS = normalize(vec3(-1.8 * rk.y, -1.8 * rk.z, 1.0));
+        float lightS = 0.35 + 1.0 * max(dot(nS, normalize(SUN_LIGHT)), 0.0);
+        float sheenS = pow(max(dot(nS, normalize(normalize(SUN_LIGHT) + VIEW)), 0.0), 24.0) * 0.25;
+        float grainS = clamp(0.5 + rk.x * 0.3, 0.0, 1.0);
+        vec3 skinRock = (BASALT * uBright.x * 0.85 * (0.7 + 0.6 * grainS) * lightS + BASALT_SHEEN * sheenS) * shade;
+        skinRock += glowColor(t * 0.6) * glow * glowShade * uBright.y * 0.6 * (1.0 - smoothstep(0.2, 0.8, skinCover));
+        vec3 melt = glowColor(t + 0.1 + 0.15 * gap + 0.1 * tearLine - 0.25 * film) * glow * glowShade * uBright.y;
+        vec3 between = mix(color, mix(melt, skinRock, skinCover), smoothstep(0.55, 0.95, vGeom.w));
+#else
         float skin = smoothstep(0.1, 0.3, edge) * 0.5;
 #ifdef LAVA_BASALT
         // (the skins and the film of the molten lava also between the stones)
@@ -603,6 +644,7 @@ void main()
 #endif
         vec3 between = mix(color, glowColor(t + 0.12 - 0.3 * skin) * glow * glowShade * uBright.y,
                            smoothstep(0.55, 0.95, vGeom.w) * (0.35 + 0.5 * smoothstep(0.05, 0.4, stone)));
+#endif
         color = mix(between, stoneColor, cover);
     }
     gl_FragColor = vec4(color, 1.0);

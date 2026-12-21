@@ -65,9 +65,14 @@ void setRim(unsigned rim);
 unsigned getRim();
 /// Look of the lava (setting "lava_look"): 0 smooth plates; 1 basalt: a rough crust of rock (fine relief, small
 /// cracks, torn edges of the plates), glowing cracks with a gradient of temperature that bleeds into the crust, and a
-/// molten surface with skins drifting on it. Each look is its own program. Without the switch the basalt look.
-constexpr unsigned MAX_LOOK = 1;
+/// molten surface with skins drifting on it; 2 and 3 basalt, and lava with stones without plates of the crust between
+/// its stones (they are the cobbles of the ground broken up, in its tone): 2 melt with skins drifting on it, 3 mostly
+/// cooled skin torn along meandering lines and glowing in a gap around each stone. Each look is its own program.
+/// Without the switch the basalt look.
+constexpr unsigned MAX_LOOK = 3;
 constexpr unsigned LOOK_BASALT = 1;
+constexpr unsigned LOOK_STONES_MELT = 2;
+constexpr unsigned LOOK_STONES_SKIN = 3;
 unsigned getLook();
 /// True if built with RTTR_LAVA_SHADER
 bool isAvailable();

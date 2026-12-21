@@ -896,7 +896,17 @@ const char* getFragmentShader(unsigned look)
     };
     static graphicsMod::glsl::Joined smooth([join] { return join(""); });
     static graphicsMod::glsl::Joined basalt([join] { return join("#define LAVA_BASALT\n"); });
-    return look >= LOOK_BASALT ? basalt.text() : smooth.text();
+    static graphicsMod::glsl::Joined stonesMelt(
+      [join] { return join("#define LAVA_BASALT\n#define LAVA_STONES_MELT\n"); });
+    static graphicsMod::glsl::Joined stonesSkin(
+      [join] { return join("#define LAVA_BASALT\n#define LAVA_STONES_SKIN\n"); });
+    switch(std::min(look, MAX_LOOK))
+    {
+        case 0: return smooth.text();
+        case LOOK_BASALT: return basalt.text();
+        case LOOK_STONES_MELT: return stonesMelt.text();
+        default: return stonesSkin.text();
+    }
 }
 
 Info getInfo()
