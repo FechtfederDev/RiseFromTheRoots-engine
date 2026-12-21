@@ -75,11 +75,9 @@ glArchivItem_Bitmap* SailImages::get(const Image& image) const
     return (image.isShadow ? shadows : sails)[image.frame];
 }
 
-SailsScope::SailsScope(const SailImages& images, const float workStep)
-    : images_(images), workStep_(workStep), scope_(*this)
-{}
+Sails::Sails(const SailImages& images, const float workStep) : images_(images), workStep_(workStep) {}
 
-bool SailsScope::replace(const glArchivItem_Bitmap& bmp, const Position& origin, const unsigned color)
+bool Sails::replace(const glArchivItem_Bitmap& bmp, const Position& origin, const unsigned color)
 {
     if(isDrawing_)
         return false;

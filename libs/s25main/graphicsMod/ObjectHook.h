@@ -149,6 +149,18 @@ private:
         spriteHook::ObserveScope scope_;
     };
 
+    /// While it lives, the sails of the mill of a working miller are drawn turning smoothly (millSails::Sails)
+    class TurningSails final : public spriteHook::Replacement
+    {
+    public:
+        TurningSails(const millSails::SailImages& images, float workStep);
+        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) override;
+
+    private:
+        millSails::Sails sails_;
+        spriteHook::ReplaceScope scope_;
+    };
+
     objectList::Scope list_;
     captureMask::ScopedLayer maskLayer_;
     gbuffer::FigureScope gbuffer_;
@@ -159,7 +171,7 @@ private:
     farView::HighlightScope highlight_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     /// The sails of the mill of a working miller turn smoothly
-    std::optional<millSails::SailsScope> sails_;
+    std::optional<TurningSails> sails_;
     /// The catapult a working catapult man turns on the roof sits on the HD body of the catapult house
     std::optional<spriteHook::AttachmentScope> attachment_;
 };

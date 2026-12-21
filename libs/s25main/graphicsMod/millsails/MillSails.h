@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "graphicsMod/SpriteHook.h"
+#include "Point.h"
 #include "gameTypes/Nation.h"
 #include <array>
 #include <optional>
@@ -67,24 +67,24 @@ struct SailImages
     glArchivItem_Bitmap* get(const Image& image) const;
 };
 
-/// While an instance exists (a working miller is drawn at the step workStep of its work animation), the images of the
-/// turning sails of its mill and their shadows are drawn at the position of that step instead
-/// (spriteHook::ReplaceScope). Only the given images are looked at: those of the other nations may not be loaded.
-class SailsScope final : public spriteHook::Replacement
+/// The sails of the mill of a working miller drawn at the step workStep of its work animation: while the miller is
+/// drawn, the object hook gives it each sprite drawn (spriteHook::ReplaceScope), and it draws the images of the turning
+/// sails of its mill and their shadows at the position of that step instead. Only the given images are looked at:
+/// those of the other nations may not be loaded.
+class Sails
 {
 public:
-    SailsScope(const SailImages& images, float workStep);
-    SailsScope(const SailsScope&) = delete;
-    SailsScope& operator=(const SailsScope&) = delete;
+    Sails(const SailImages& images, float workStep);
 
-    bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) override;
+    /// Draws the image of the sails at the step instead of bmp at origin in color; false if bmp is none of the images
+    /// or is drawn as in the original
+    bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color);
 
 private:
     SailImages images_;
     float workStep_;
     /// The replacing image is being drawn (it is not replaced again)
     bool isDrawing_ = false;
-    spriteHook::ReplaceScope scope_;
 };
 
 } // namespace graphicsMod::millSails

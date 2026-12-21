@@ -660,6 +660,15 @@ void FigureScope::FightSprites::onSprite(const unsigned playerColor, const sprit
     fight_.onSprite(playerColor, arrays, numVertices);
 }
 
+FigureScope::TurningSails::TurningSails(const millSails::SailImages& images, const float workStep)
+    : sails_(images, workStep), scope_(*this)
+{}
+
+bool FigureScope::TurningSails::replace(const glArchivItem_Bitmap& bmp, const Position& origin, const unsigned color)
+{
+    return sails_.replace(bmp, origin, color);
+}
+
 FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawPoint& pos, const MapPoint pt)
     : list_(objectList::Kind::Figure, &world, &figure, nullptr, pt, pos), maskLayer_(figureLayer(figure)),
       gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos),

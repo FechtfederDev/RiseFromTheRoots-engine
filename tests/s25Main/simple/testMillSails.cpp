@@ -165,23 +165,22 @@ BOOST_AUTO_TEST_CASE(SailImagesKnowOnlyTheirOwnNation)
     BOOST_TEST(images.get({0, false}) == nullptr);
 }
 
-BOOST_AUTO_TEST_CASE(ScopeLeavesTheImagesOfOtherNationsAlone)
+BOOST_AUTO_TEST_CASE(SailsLeaveTheImagesOfOtherNationsAlone)
 {
     // Only the images of the miller's nation are given: no nation archive is loaded here, as for the nations that do
     // not play in a game
-    namespace sh = graphicsMod::spriteHook;
     const HighestStage stage;
     NationSails own, other;
     const glArchivItem_Bitmap_Raw unrelated;
-    const millSails::SailsScope scope(own.images(), 60.f);
+    millSails::Sails sails(own.images(), 60.f);
     for(unsigned frame = 0; frame < millSails::NUM_SAIL_FRAMES; frame++)
     {
-        BOOST_TEST(!sh::replace(other.sails[frame], Position(0, 0), COLOR_WHITE));
-        BOOST_TEST(!sh::replace(other.shadows[frame], Position(0, 0), COLOR_SHADOW));
+        BOOST_TEST(!sails.replace(other.sails[frame], Position(0, 0), COLOR_WHITE));
+        BOOST_TEST(!sails.replace(other.shadows[frame], Position(0, 0), COLOR_SHADOW));
     }
-    BOOST_TEST(!sh::replace(unrelated, Position(0, 0), COLOR_WHITE));
+    BOOST_TEST(!sails.replace(unrelated, Position(0, 0), COLOR_WHITE));
     // Without HD its own sails are drawn as in the original
-    BOOST_TEST(!sh::replace(own.sails[3], Position(0, 0), COLOR_WHITE));
+    BOOST_TEST(!sails.replace(own.sails[3], Position(0, 0), COLOR_WHITE));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
