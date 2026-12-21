@@ -29,6 +29,7 @@ public:
     /// Größe ändern-Reaktionen die nicht vom Skaling-Mechanismus erfasst werden.
     void resize(const Extent& newSize) override;
     void setActive(bool activate = true) override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
 
 private:
     void setPlayerReady(unsigned char player, bool ready);
@@ -44,6 +45,17 @@ private:
     void changePortrait(unsigned player, unsigned portraitIndex);
     void changePing(unsigned playerId);
     void changeColor(unsigned player, unsigned color);
+
+    /// Sets a field of a player and sends it
+    void ApplyNation(unsigned player, Nation nation);
+    void ApplyPortrait(unsigned player, unsigned portraitIndex);
+    void ApplyColor(unsigned player, unsigned color);
+    void ApplyTeam(unsigned player, Team team);
+
+    /// The lobby in the compact layout of the interface theme of the graphics mod
+    void AddModPage();
+    /// Opens the choice for a field of a row instead of stepping to the next value, false if the field has none
+    bool OpenModPicker(unsigned playerId, unsigned ctrlId);
 
     void msgPaintBefore() override;
     void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;

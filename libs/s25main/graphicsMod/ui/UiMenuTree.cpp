@@ -749,6 +749,14 @@ float getSymbolGap(const RectF& visible)
     return d.symbolGap * getCanvasScale(d, visible);
 }
 
+bool hasSymbol(const Symbol symbol, const RectF& visible)
+{
+    Description* d = getDescription();
+    const std::map<std::string, Picture>* pictures = d ? getPictures(*d, visible) : nullptr;
+    const Picture* p = pictures ? findPicture(*pictures, "icons") : nullptr;
+    return p && static_cast<float>(static_cast<unsigned>(symbol)) < std::round(p->width / std::max(p->height, 1.f));
+}
+
 void drawSymbol(const Symbol symbol, const RectF& visible, const float x, const float y, const tok::Rgba color)
 {
     Description* d = getDescription();

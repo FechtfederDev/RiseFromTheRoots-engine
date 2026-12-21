@@ -9,10 +9,13 @@
 #include "Window.h"
 #include "controls/ctrlButton.h"
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
 
+class ctrlBaseText;
+class ctrlCheck;
 class ctrlOptionGroup;
 class ctrlText;
 class glArchivItem_Bitmap;
@@ -22,8 +25,96 @@ class glArchivItem_Bitmap;
 /// place. The controls of the page stay the ones of RttR with their messages, only their places change.
 namespace graphicsMod::uiSettingsPage {
 
+/// Measures of the pages in the compact layout on their canvas of 3840 x 2160 pixels, the same on every page
+namespace design {
+    constexpr float CANVAS_HEIGHT = 2160.f;
+    constexpr float CANVAS_MIDDLE = 1920.f;
+    constexpr float BUTTON_HEIGHT = 77.f;
+    constexpr float HEADING_HEIGHT = 84.f;
+    /// A switch with the word of its state left of it
+    constexpr float SWITCH_WIDTH = 120.f;
+    constexpr float SWITCH_HEIGHT = 56.f;
+    constexpr float STATE_WORD_GAP = 22.f;
+    /// Middle of the symbol of a button from its left edge
+    constexpr float SYMBOL_LEFT = 52.f;
+    /// A control is at least this many lines of its text high (RttR: 22 units for a line of about 14)
+    constexpr float CONTROL_LINES = 1.5f;
+    /// Space between the text of a row and its control; a control is never narrower than this part of its width
+    constexpr float LABEL_GAP = 24.f;
+    constexpr float MIN_CONTROL_PART = 0.4f;
+} // namespace design
+
 /// The compact layout is shown: the theme of the interface is shown and the new menus (switch ui_menu_tree) are on
 bool isShown();
+
+/// The text of a row without the colon RttR puts after it
+std::string withoutColon(std::string text);
+
+/// Draws a switch between on and off as a pill in the rectangle (units of the screen)
+void drawSwitch(const uiPainter::RectF& rect, bool isOn, bool isEnabled, bool isHover);
+
+/// Places of the controls of a desktop that a compact layout moved, to put them back where they were made
+class Placements
+{
+public:
+    explicit Placements(const Window& desktop) : desktop_(desktop) {}
+
+    /// Puts the window to the rectangle in units of the desktop
+    void setPlace(Window& window, const uiPainter::RectF& rect);
+    /// Puts the text without its colon with its left edge and vertical middle there (units of the desktop)
+    void setLabelPlace(ctrlText& label, float left, float middle);
+    /// Remembers the place and visibility of the window, so that it can be changed
+    void save(Window& window);
+    /// Changes the text of a control, restore brings the old one back
+    void setText(Window& window, ctrlBaseText& control, const std::string& text);
+    template<class T>
+    void setText(T& control, const std::string& text)
+    {
+        setText(static_cast<Window&>(control), static_cast<ctrlBaseText&>(control), text);
+    }
+    /// The text a control had before setText, nullptr if it was not changed
+    const std::string* getSavedText(const ctrlBaseText& control) const;
+    /// Puts every saved control back
+    void restore();
+    /// Forgets the saved controls inside the window, before it is deleted
+    void forget(const Window& parent);
+
+private:
+    struct Saved
+    {
+        Window* window;
+        DrawPoint pos;
+        Extent size;
+        bool isVisible;
+    };
+    const Window& desktop_;
+    std::vector<Saved> saved_;
+    struct SavedText
+    {
+        const Window* window;
+        ctrlBaseText* control;
+        std::string text;
+    };
+    std::vector<SavedText> savedTexts_;
+};
+
+/// A switch for a check box: shows its state as a pill and passes a click on to it. The check box stays hidden at the
+/// place of the switch.
+class CheckSwitch : public Window
+{
+public:
+    CheckSwitch(Window* parent, unsigned id, ctrlCheck& check);
+
+    bool msgLeftDown(const MouseCoords& mc) override;
+    bool msgMouseMove(const MouseCoords& mc) override;
+
+protected:
+    void drawImpl() override;
+
+private:
+    ctrlCheck& check_;
+    bool isHover_ = false;
+};
 
 /// Switch between on and off for a group of two buttons: shows the state of the group as a pill and selects the other
 /// button of the group when clicked, as a click on it would
@@ -99,6 +190,9 @@ private:
     float rowScale_;
     float left_;
 };
+
+/// Draws the heading of a section in bronze capitals with a hair line after it to right (units of the screen)
+void drawHeading(const Geometry& geometry, float left, float right, float top, const std::string& text);
 
 /// The control of a row and how it is shown
 enum class RowKind
@@ -191,20 +285,10 @@ protected:
     void drawImpl() override;
 
 private:
-    struct Saved
-    {
-        Window* window;
-        DrawPoint pos;
-        Extent size;
-        bool isVisible;
-    };
-    void save(Window& window);
     void apply(const Geometry& geometry);
     void placeRow(const Geometry& geometry, unsigned column, float top, const Row& row);
     void placeBelow(const Geometry& geometry, unsigned column, float top, const Row& row);
     void drawSymbols(const Geometry& geometry) const;
-    void setPlace(Window& window, const uiPainter::RectF& rect);
-    void setLabelPlace(ctrlText& label, float left, float middle);
 
     ctrlText& title_;
     std::vector<Tab> tabs_;
@@ -212,9 +296,7 @@ private:
     ctrlText* hint_ = nullptr;
     std::vector<Window*> onlyCompact_;
     std::vector<Switch*> switches_;
-    std::vector<Saved> saved_;
-    std::vector<std::pair<ctrlText*, std::string>> savedLabels_;
-    std::vector<std::pair<Window*, std::string>> savedActionTexts_;
+    Placements placements_;
     bool isPlaced_ = false;
     Extent placedSize_;
 };
@@ -223,13 +305,16 @@ private:
 class Decoration : public Window
 {
 public:
-    Decoration(Window* parent, unsigned id, const Page& page, const glArchivItem_Bitmap& background);
+    /// Bottom of the lowest control of the page on the screen, nothing while the page is not in the compact layout
+    using ContentBottom = std::function<std::optional<float>()>;
+
+    Decoration(Window* parent, unsigned id, ContentBottom getContentBottom, const glArchivItem_Bitmap& background);
 
 protected:
     void drawImpl() override;
 
 private:
-    const Page& page_;
+    ContentBottom getContentBottom_;
     const glArchivItem_Bitmap& background_;
 };
 

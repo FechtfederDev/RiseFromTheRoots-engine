@@ -1663,3 +1663,27 @@ msgstr "Oberfläche"
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "Play"
 msgstr "Spiel"
+
+#: libs/s25main/graphicsMod/ui/UiLobbyPage.cpp
+msgid "Players"
+msgstr "Spieler"
+
+#: libs/s25main/graphicsMod/ui/UiLobbyPage.cpp
+msgid "Game settings"
+msgstr "Spieleinstellungen"
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "Portrait"
+msgstr "Porträt"
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "for %s"
+msgstr "für %s"
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "Several players may have the same portrait."
+msgstr "Ein Porträt dürfen mehrere Spieler haben."
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "Colors of other players are taken."
+msgstr "Die Farben der anderen Spieler sind vergeben."

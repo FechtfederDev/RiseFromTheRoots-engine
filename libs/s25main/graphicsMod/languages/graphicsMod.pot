@@ -1663,3 +1663,27 @@ msgstr ""
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "Play"
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiLobbyPage.cpp
+msgid "Players"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiLobbyPage.cpp
+msgid "Game settings"
+msgstr ""
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "Portrait"
+msgstr ""
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "for %s"
+msgstr ""
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "Several players may have the same portrait."
+msgstr ""
+
+#: libs/s25main/desktops/dskGameLobby.cpp
+msgid "Colors of other players are taken."
+msgstr ""

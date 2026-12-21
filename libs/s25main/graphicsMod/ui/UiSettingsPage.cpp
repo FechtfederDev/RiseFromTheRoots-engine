@@ -9,6 +9,7 @@
 #include "UiMenuTreeControls.h"
 #include "UiTheme.h"
 #include "UiTokens.h"
+#include "controls/ctrlCheck.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
@@ -27,9 +28,9 @@ namespace {
     namespace tok = uiTokens;
     using uiPainter::RectF;
 
+    using namespace design;
+
     /// The design on its canvas of 3840 x 2160 pixels: a content of 2400 pixels in the middle of the visible width
-    constexpr float CANVAS_HEIGHT = 2160.f;
-    constexpr float CANVAS_MIDDLE = 1920.f;
     /// Title in inscription capitals centred above the tabs, a stroke in the accent colour under it
     constexpr float TITLE_TOP = 168.f;
     constexpr float TITLE_SIZE = 150.f;
@@ -39,12 +40,10 @@ namespace {
     constexpr float TAB_TOP = 410.f;
     constexpr float TAB_WIDTH = 600.f;
     constexpr float TAB_GAP = 30.f;
-    constexpr float BUTTON_HEIGHT = 77.f;
     /// Two columns with a gap, a heading above each section of rows
     constexpr float CONTENT_TOP = 580.f;
     constexpr float COLUMN_WIDTH = 1120.f;
     constexpr float COLUMN_GAP = 160.f;
-    constexpr float HEADING_HEIGHT = 84.f;
     constexpr float HEADING_SIZE = 46.f;
     constexpr float HEADING_TEXT_TOP = 18.f;
     constexpr float HEADING_LINE_Y = 40.f;
@@ -54,9 +53,6 @@ namespace {
     /// Controls right-aligned in their column, the switch with the word of its state left of it
     constexpr float CONTROL_WIDTH = 560.f;
     constexpr float CONTROL_HEIGHT = 60.f;
-    constexpr float SWITCH_WIDTH = 120.f;
-    constexpr float SWITCH_HEIGHT = 56.f;
-    constexpr float STATE_WORD_GAP = 22.f;
     /// The slider of a volume ends left of the switch and the word of its state
     constexpr float VOLUME_WIDTH = 500.f;
     constexpr float VOLUME_RIGHT_GAP = 290.f;
@@ -73,17 +69,10 @@ namespace {
     constexpr float BOTTOM_GAP = 30.f;
     /// Space at least between the last row of the longest column and the buttons below
     constexpr float BOTTOM_MIN_GAP = 76.f;
-    /// Middle of the symbol of a button from its left edge
-    constexpr float SYMBOL_LEFT = 52.f;
     /// Controls below a row: the gap between them and to the next row
     constexpr float BELOW_GAP = 24.f;
     /// The text of a row with a note below it moves up by this part of the row, the note stands as far below
     constexpr float NOTE_SHIFT = 0.2f;
-    /// A control is at least this many lines of its text high (RttR: 22 units for a line of about 14)
-    constexpr float CONTROL_LINES = 1.5f;
-    /// Space between the text of a row and its control; a control is never narrower than this part of its width
-    constexpr float LABEL_GAP = 24.f;
-    constexpr float MIN_CONTROL_PART = 0.4f;
     /// IDs of the switches: the ID of their group plus this
     constexpr unsigned SWITCH_ID_OFFSET = 20000;
 
@@ -105,14 +94,6 @@ namespace {
     {
         const glFont* font = NormalFont;
         return font ? static_cast<float>(font->getHeight()) : 0.f;
-    }
-
-    /// The text of a row without the colon RttR puts after it
-    std::string withoutColon(std::string text)
-    {
-        while(!text.empty() && (text.back() == ':' || text.back() == ' '))
-            text.pop_back();
-        return text;
     }
 
     /// Height of the row with the controls below it
@@ -139,6 +120,122 @@ namespace {
 bool isShown()
 {
     return uiTheme::isActive() && uiMenuTree::isEnabled();
+}
+
+std::string withoutColon(std::string text)
+{
+    while(!text.empty() && (text.back() == ':' || text.back() == ' '))
+        text.pop_back();
+    return text;
+}
+
+void drawSwitch(const RectF& screenRect, const bool isOn, const bool isEnabled, const bool isHover)
+{
+    const float scale = uiPainter::getScale();
+    const RectF rect = uiPainter::snap(screenRect, scale);
+    const float radius = rect.getHeight() / 2.f;
+    const float alpha = (isEnabled ? 1.f : tok::DISABLED_ALPHA) * uiTheme::getEntranceAlpha();
+    const tok::Rgba fill = isOn ? BRONZE : SWITCH_OFF_FILL;
+    uiPainter::fillRoundRect(rect, radius, tok::withAlpha(fill, alpha));
+    const tok::Rgba edge = isOn ? BRONZE_LIGHT : (isHover ? BRONZE : SWITCH_OFF_EDGE);
+    uiPainter::strokeRoundRect(rect, radius, tok::LINE_WIDTH, tok::withAlpha(edge, alpha));
+    // The knob on the right is on, on the left off: a dark disc on the bronze or a ring on the dark
+    const float inset = rect.getHeight() / 6.f;
+    const float knob = rect.getHeight() - 2.f * inset;
+    const float left = isOn ? rect.right - inset - knob : rect.left + inset;
+    const RectF knobRect(left, rect.top + inset, left + knob, rect.bottom - inset);
+    if(isOn)
+        uiPainter::fillRoundRect(knobRect, knob / 2.f, tok::withAlpha(tok::GROUND, alpha));
+    else
+        uiPainter::strokeRoundRect(knobRect, knob / 2.f, 2.f * tok::LINE_WIDTH, tok::withAlpha(SWITCH_OFF_KNOB, alpha));
+}
+
+void Placements::save(Window& window)
+{
+    saved_.push_back(Saved{&window, window.getPos(), window.getSize(), window.isVisible()});
+}
+
+void Placements::setPlace(Window& window, const RectF& rect)
+{
+    save(window);
+    // The controls are placed relative to their parents, the groups of RttR stand at the origin of the desktop
+    const Rect r = toRect(rect);
+    window.setPos(r.getOrigin() - window.getParent()->getDrawPos() + desktop_.getDrawPos());
+    window.resize(r.getSize());
+}
+
+void Placements::setLabelPlace(ctrlText& label, const float left, const float middle)
+{
+    save(label);
+    setText(label, withoutColon(label.getText()));
+    const float height = label.getFont() ? static_cast<float>(label.getFont()->getHeight()) : 0.f;
+    label.setPos(DrawPoint(static_cast<int>(left), static_cast<int>(middle - height / 2.f))
+                 - label.getParent()->getDrawPos() + desktop_.getDrawPos());
+}
+
+void Placements::setText(Window& window, ctrlBaseText& control, const std::string& text)
+{
+    if(!getSavedText(control))
+        savedTexts_.push_back(SavedText{&window, &control, control.getText()});
+    control.setText(text);
+}
+
+const std::string* Placements::getSavedText(const ctrlBaseText& control) const
+{
+    const auto it = std::find_if(savedTexts_.begin(), savedTexts_.end(),
+                                 [&control](const SavedText& saved) { return saved.control == &control; });
+    return it == savedTexts_.end() ? nullptr : &it->text;
+}
+
+void Placements::restore()
+{
+    // Backwards: a control saved twice gets the place it was made at
+    for(auto it = saved_.rbegin(); it != saved_.rend(); ++it)
+    {
+        it->window->setPos(it->pos);
+        it->window->resize(it->size);
+        it->window->setVisible(it->isVisible);
+    }
+    for(const SavedText& saved : savedTexts_)
+        saved.control->setText(saved.text);
+    saved_.clear();
+    savedTexts_.clear();
+}
+
+void Placements::forget(const Window& parent)
+{
+    const auto isInside = [&parent](const Window* window) {
+        return window == &parent || window->getParent() == &parent;
+    };
+    saved_.erase(
+      std::remove_if(saved_.begin(), saved_.end(), [&](const Saved& saved) { return isInside(saved.window); }),
+      saved_.end());
+    savedTexts_.erase(std::remove_if(savedTexts_.begin(), savedTexts_.end(),
+                                     [&](const SavedText& saved) { return isInside(saved.window); }),
+                      savedTexts_.end());
+}
+
+CheckSwitch::CheckSwitch(Window* parent, const unsigned id, ctrlCheck& check)
+    : Window(parent, id, DrawPoint(0, 0)), check_(check)
+{}
+
+bool CheckSwitch::msgLeftDown(const MouseCoords& mc)
+{
+    if(!isMouseOver(mc.pos))
+        return false;
+    // The check box is at the place of the switch and toggles as if it was clicked itself
+    return check_.msgLeftDown(MouseCoords(check_.getDrawPos() + DrawPoint(check_.getSize() / 2u)));
+}
+
+bool CheckSwitch::msgMouseMove(const MouseCoords& mc)
+{
+    isHover_ = !check_.isReadOnly() && isMouseOver(mc.pos);
+    return false;
+}
+
+void CheckSwitch::drawImpl()
+{
+    drawSwitch(uiPainter::toRectF(Rect(getDrawPos(), getSize())), check_.isChecked(), !check_.isReadOnly(), isHover_);
 }
 
 Switch::Switch(Window* parent, const unsigned id, ctrlOptionGroup& group)
@@ -172,25 +269,8 @@ bool Switch::msgLeftUp(const MouseCoords& mc)
 
 void Switch::drawImpl()
 {
-    const float scale = uiPainter::getScale();
-    const RectF rect = uiPainter::snap(uiPainter::toRectF(Rect(getDrawPos(), getSize())), scale);
-    const float radius = rect.getHeight() / 2.f;
-    const bool on = isOn();
-    const float alpha = (getOther() ? 1.f : tok::DISABLED_ALPHA) * uiTheme::getEntranceAlpha();
-    const tok::Rgba fill = on ? BRONZE : SWITCH_OFF_FILL;
-    uiPainter::fillRoundRect(rect, radius, tok::withAlpha(fill, alpha));
-    const bool isHover = state == ButtonState::Hover || state == ButtonState::Pressed;
-    const tok::Rgba edge = on ? BRONZE_LIGHT : (isHover ? BRONZE : SWITCH_OFF_EDGE);
-    uiPainter::strokeRoundRect(rect, radius, tok::LINE_WIDTH, tok::withAlpha(edge, alpha));
-    // The knob on the right is on, on the left off: a dark disc on the bronze or a ring on the dark
-    const float inset = rect.getHeight() / 6.f;
-    const float knob = rect.getHeight() - 2.f * inset;
-    const float left = on ? rect.right - inset - knob : rect.left + inset;
-    const RectF knobRect(left, rect.top + inset, left + knob, rect.bottom - inset);
-    if(on)
-        uiPainter::fillRoundRect(knobRect, knob / 2.f, tok::withAlpha(tok::GROUND, alpha));
-    else
-        uiPainter::strokeRoundRect(knobRect, knob / 2.f, 2.f * tok::LINE_WIDTH, tok::withAlpha(SWITCH_OFF_KNOB, alpha));
+    drawSwitch(uiPainter::toRectF(Rect(getDrawPos(), getSize())), isOn(), getOther() != nullptr,
+               state == ButtonState::Hover || state == ButtonState::Pressed);
 }
 
 Geometry::Geometry(const RectF& visible, const float lineHeight)
@@ -330,10 +410,30 @@ RectF Geometry::getBelow(const unsigned column, const float top, const float bot
     return RectF(controlLeft, top, controlLeft + width, bottom - gap);
 }
 
+void drawHeading(const Geometry& geometry, const float left, const float right, const float top,
+                 const std::string& text)
+{
+    const float alpha = uiTheme::getEntranceAlpha();
+    const float size = geometry.getHeadingSize();
+    uiTheme::drawLabel(
+      uiFont::Face::Title, size,
+      DrawPoint(static_cast<int>(left), static_cast<int>(top + HEADING_TEXT_TOP * geometry.getRowScale())), text,
+      FontStyle::LEFT | FontStyle::TOP, tok::toArgb(tok::withAlpha(BRONZE, alpha)));
+    const float textWidth = uiTheme::getLabelWidth(uiFont::Face::Title, size, text).value_or(0.f);
+    const float lineLeft = left + textWidth + HEADING_LINE_GAP * geometry.getScale();
+    const float lineY = top + HEADING_LINE_Y * geometry.getRowScale();
+    if(lineLeft < right)
+    {
+        uiPainter::fillRect(
+          uiPainter::snap(RectF(lineLeft, lineY, right, lineY + tok::LINE_WIDTH), uiPainter::getScale()),
+          tok::withAlpha(BRONZE, HEADING_LINE_ALPHA * alpha));
+    }
+}
+
 Page::Page(Window* parent, const unsigned id, ctrlText& title, std::vector<Tab> tabs, std::vector<BottomButton> bottom,
            std::vector<Window*> onlyCompact)
     : Window(parent, id, DrawPoint(0, 0)), title_(title), tabs_(std::move(tabs)), bottom_(std::move(bottom)),
-      onlyCompact_(std::move(onlyCompact))
+      onlyCompact_(std::move(onlyCompact)), placements_(*parent)
 {
     for(const Tab& tab : tabs_)
     {
@@ -368,7 +468,8 @@ Switch* Page::getSwitch(const ctrlOptionGroup& group) const
 void Page::addDecoration(const unsigned id, const glArchivItem_Bitmap& background)
 {
     Window& desktop = *getParent();
-    desktop.addCtrl(std::make_unique<Decoration>(&desktop, id, *this, background));
+    desktop.addCtrl(std::make_unique<Decoration>(
+      &desktop, id, [this]() { return isPlaced_ ? std::optional<float>(getBottom()) : std::nullopt; }, background));
 }
 
 float Page::getBottom() const
@@ -382,13 +483,15 @@ float Page::getBottom() const
     return bottom;
 }
 
-Decoration::Decoration(Window* parent, const unsigned id, const Page& page, const glArchivItem_Bitmap& background)
-    : Window(parent, id, DrawPoint(0, 0)), page_(page), background_(background)
+Decoration::Decoration(Window* parent, const unsigned id, ContentBottom getContentBottom,
+                       const glArchivItem_Bitmap& background)
+    : Window(parent, id, DrawPoint(0, 0)), getContentBottom_(std::move(getContentBottom)), background_(background)
 {}
 
 void Decoration::drawImpl()
 {
-    if(!page_.isPlaced())
+    const std::optional<float> contentBottom = getContentBottom_();
+    if(!contentBottom)
         return;
     const Window& desktop = *getParent();
     const std::optional<float> frameBottom = uiTheme::getDesktopFrameBottom(desktop.getDrawRect(), background_);
@@ -399,7 +502,7 @@ void Decoration::drawImpl()
     uiMenuTree::drawRootDecoration(
       RectF(visible.left + static_cast<float>(origin.x), visible.top + static_cast<float>(origin.y),
             visible.right + static_cast<float>(origin.x), visible.bottom + static_cast<float>(origin.y)),
-      *frameBottom, page_.getBottom(), uiTheme::getEntranceAlpha());
+      *frameBottom, *contentBottom, uiTheme::getEntranceAlpha());
 }
 
 void Page::place()
@@ -423,19 +526,7 @@ void Page::restore()
 {
     if(!isPlaced_)
         return;
-    for(const Saved& saved : saved_)
-    {
-        saved.window->setPos(saved.pos);
-        saved.window->resize(saved.size);
-        saved.window->setVisible(saved.isVisible);
-    }
-    for(const auto& [label, text] : savedLabels_)
-        label->setText(text);
-    for(const auto& [button, text] : savedActionTexts_)
-        static_cast<ctrlTextButton*>(button)->setText(text);
-    saved_.clear();
-    savedLabels_.clear();
-    savedActionTexts_.clear();
+    placements_.restore();
     for(Switch* sw : switches_)
         sw->setVisible(false);
     for(Window* window : onlyCompact_)
@@ -443,40 +534,16 @@ void Page::restore()
     isPlaced_ = false;
 }
 
-void Page::save(Window& window)
-{
-    saved_.push_back(Saved{&window, window.getPos(), window.getSize(), window.isVisible()});
-}
-
-void Page::setPlace(Window& window, const RectF& rect)
-{
-    save(window);
-    // The controls are placed relative to their parents, the groups of RttR stand at the origin of the desktop
-    const Rect r = toRect(rect);
-    window.setPos(r.getOrigin() - window.getParent()->getDrawPos() + getParent()->getDrawPos());
-    window.resize(r.getSize());
-}
-
-void Page::setLabelPlace(ctrlText& label, const float left, const float middle)
-{
-    save(label);
-    savedLabels_.emplace_back(&label, label.getText());
-    label.setText(withoutColon(label.getText()));
-    const float height = label.getFont() ? static_cast<float>(label.getFont()->getHeight()) : 0.f;
-    label.setPos(DrawPoint(static_cast<int>(left), static_cast<int>(middle - height / 2.f))
-                 - label.getParent()->getDrawPos() + getParent()->getDrawPos());
-}
-
 void Page::apply(const Geometry& geometry)
 {
-    save(title_);
+    placements_.save(title_);
     title_.setVisible(false);
     const unsigned numTabButtons = countTabButtons(tabs_);
     unsigned tabIndex = 0;
     for(const Tab& tab : tabs_)
     {
         if(tab.button)
-            setPlace(*tab.button, geometry.getTab(tabIndex++, numTabButtons));
+            placements_.setPlace(*tab.button, geometry.getTab(tabIndex++, numTabButtons));
     }
     for(Window* window : onlyCompact_)
         window->setVisible(true);
@@ -503,11 +570,11 @@ void Page::apply(const Geometry& geometry)
     // The buttons below stay at their place on every tab, below the longest column
     const auto numBottom = static_cast<unsigned>(bottom_.size());
     for(unsigned i = 0; i < numBottom; ++i)
-        setPlace(*bottom_[i].button, geometry.getBottomButton(i, numBottom, contentBottom));
+        placements_.setPlace(*bottom_[i].button, geometry.getBottomButton(i, numBottom, contentBottom));
     if(hint_ && numBottom > 0u)
     {
         const RectF first = geometry.getBottomButton(0, numBottom, contentBottom);
-        setLabelPlace(*hint_, geometry.getColumnLeft(0), (first.top + first.bottom) / 2.f);
+        placements_.setLabelPlace(*hint_, geometry.getColumnLeft(0), (first.top + first.bottom) / 2.f);
     }
 }
 
@@ -519,10 +586,10 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
     // A note below the text of the row moves it up
     const float noteShift = row.note ? NOTE_SHIFT * geometry.getRowHeight() : 0.f;
     if(row.note)
-        setLabelPlace(*row.note, left, middle + noteShift);
+        placements_.setLabelPlace(*row.note, left, middle + noteShift);
     if(row.label)
     {
-        setLabelPlace(*row.label, left, middle - noteShift);
+        placements_.setLabelPlace(*row.label, left, middle - noteShift);
         // A long text pushes the control to the right, down to a part of its width
         if(const glFont* font = row.label->getFont())
         {
@@ -536,31 +603,30 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
     {
         case RowKind::Control:
             for(Window* alternative : row.controls)
-                setPlace(*alternative, control);
+                placements_.setPlace(*alternative, control);
             break;
         case RowKind::Text: break;
         case RowKind::Action:
         {
             auto* button = static_cast<ctrlTextButton*>(row.controls.front());
-            savedActionTexts_.emplace_back(button, button->getText());
-            button->setText(row.actionText);
-            setPlace(*button, control);
+            placements_.setText(*button, row.actionText);
+            placements_.setPlace(*button, control);
             break;
         }
         case RowKind::Switch:
         case RowKind::Volume:
         {
             auto& group = *static_cast<ctrlOptionGroup*>(row.controls.back());
-            save(group);
+            placements_.save(group);
             group.setVisible(false);
             Switch& sw = *getSwitch(group);
-            setPlace(sw, geometry.getSwitch(column, top));
+            placements_.setPlace(sw, geometry.getSwitch(column, top));
             sw.setVisible(true);
             if(row.kind == RowKind::Volume)
             {
                 const float right = geometry.getColumnRight(column) - VOLUME_RIGHT_GAP * geometry.getScale();
-                setPlace(*row.controls.front(),
-                         RectF(right - VOLUME_WIDTH * geometry.getScale(), control.top, right, control.bottom));
+                placements_.setPlace(*row.controls.front(), RectF(right - VOLUME_WIDTH * geometry.getScale(),
+                                                                  control.top, right, control.bottom));
             }
             break;
         }
@@ -570,7 +636,8 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
             for(unsigned i = 0; i < row.controls.size(); ++i)
             {
                 const float segmentLeft = control.left + static_cast<float>(i) * width;
-                setPlace(*row.controls[i], RectF(segmentLeft, control.top, segmentLeft + width, control.bottom));
+                placements_.setPlace(*row.controls[i],
+                                     RectF(segmentLeft, control.top, segmentLeft + width, control.bottom));
             }
             break;
         }
@@ -578,14 +645,15 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
         {
             const float small = PAIR_SMALL_WIDTH * geometry.getScale();
             const float gap = PAIR_GAP * geometry.getScale();
-            setPlace(*row.controls.front(),
-                     RectF(control.left, control.top, control.right - small - gap, control.bottom));
-            setPlace(*row.controls.back(), RectF(control.right - small, control.top, control.right, control.bottom));
+            placements_.setPlace(*row.controls.front(),
+                                 RectF(control.left, control.top, control.right - small - gap, control.bottom));
+            placements_.setPlace(*row.controls.back(),
+                                 RectF(control.right - small, control.top, control.right, control.bottom));
             break;
         }
     }
     if(row.picture)
-        setPlace(*row.picture, geometry.getPicture(column, top));
+        placements_.setPlace(*row.picture, geometry.getPicture(column, top));
     placeBelow(geometry, column, top + geometry.getRowHeight(), row);
 }
 
@@ -594,7 +662,7 @@ void Page::placeBelow(const Geometry& geometry, const unsigned column, const flo
     const auto count = static_cast<unsigned>(row.below.size());
     const float bottom = top + geometry.getRowHeight() * row.belowRows;
     for(unsigned i = 0; i < count; ++i)
-        setPlace(*row.below[i], geometry.getBelow(column, top, bottom, i, count));
+        placements_.setPlace(*row.below[i], geometry.getBelow(column, top, bottom, i, count));
 }
 
 void Page::drawImpl()
@@ -629,22 +697,8 @@ void Page::drawImpl()
             {
                 if(top > geometry.getContentTop())
                     top += geometry.getSectionGap();
-                const float size = geometry.getHeadingSize();
-                uiTheme::drawLabel(
-                  uiFont::Face::Title, size,
-                  DrawPoint(static_cast<int>(left), static_cast<int>(top + HEADING_TEXT_TOP * geometry.getRowScale()))
-                    + origin,
-                  section.heading, FontStyle::LEFT | FontStyle::TOP, tok::toArgb(tok::withAlpha(BRONZE, alpha)));
-                const float textWidth =
-                  uiTheme::getLabelWidth(uiFont::Face::Title, size, section.heading).value_or(0.f);
-                const float lineLeft = left + textWidth + HEADING_LINE_GAP * geometry.getScale();
-                const float lineY = top + HEADING_LINE_Y * geometry.getRowScale();
-                if(lineLeft < right)
-                {
-                    uiPainter::fillRect(
-                      uiPainter::snap(offset(RectF(lineLeft, lineY, right, lineY + tok::LINE_WIDTH)), scale),
-                      tok::withAlpha(BRONZE, HEADING_LINE_ALPHA * alpha));
-                }
+                drawHeading(geometry, left + static_cast<float>(origin.x), right + static_cast<float>(origin.x),
+                            top + static_cast<float>(origin.y), section.heading);
                 top += geometry.getHeadingHeight();
                 for(const Row& row : section.rows)
                 {
@@ -653,12 +707,10 @@ void Page::drawImpl()
                     if(row.kind == RowKind::Action)
                     {
                         const auto* button = static_cast<const ctrlTextButton*>(row.controls.front());
-                        const auto it = std::find_if(savedActionTexts_.begin(), savedActionTexts_.end(),
-                                                     [button](const auto& saved) { return saved.first == button; });
-                        if(it != savedActionTexts_.end())
+                        if(const std::string* text = placements_.getSavedText(*button))
                         {
                             NormalFont->draw(DrawPoint(static_cast<int>(left), static_cast<int>(middle)) + origin,
-                                             it->second, FontStyle::LEFT | FontStyle::VCENTER, COLOR_YELLOW);
+                                             *text, FontStyle::LEFT | FontStyle::VCENTER, COLOR_YELLOW);
                         }
                     }
                     for(const Window* control : row.controls)

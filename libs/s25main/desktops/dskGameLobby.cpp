@@ -28,6 +28,9 @@
 #include "desktops/dskLAN.h"
 #include "desktops/dskLobby.h"
 #include "desktops/dskSinglePlayer.h"
+#include "graphicsMod/ui/UiLobbyPage.h"
+#include "graphicsMod/ui/UiLookPicker.h"
+#include "helpers/EnumRange.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwAddons.h"
@@ -48,10 +51,13 @@
 #include <memory>
 #include <mygettext/mygettext.h>
 #include <set>
+#include <utility>
+#include <vector>
 
 namespace {
 enum CtrlIds
 {
+    ID_rootDecoration,
     ID_btStartGame,
     ID_btReturn,
     ID_chkLockTeams,
@@ -102,6 +108,8 @@ enum CtrlIds
     ID_btChatLobby,
     ID_grpPlayerStart,                           // up to and including ID_grpPlayerStart + MAX_PLAYERS - 1
     ID_btSwap = ID_grpPlayerStart + MAX_PLAYERS, // up to and including ID_btSwap + MAX_PLAYERS - 1
+    ID_modPage = ID_btSwap + MAX_PLAYERS,
+    ID_modPicker = ID_modPage + 1 + graphicsMod::uiLobbyPage::NUM_SWITCH_IDS,
 };
 template<typename T>
 constexpr T nextEnumValue(T value)
@@ -122,6 +130,33 @@ Nation nextNation(const Nation value)
     if(++it == NATION_ORDER.end())
         it = NATION_ORDER.begin();
     return *it;
+}
+
+constexpr helpers::EnumArray<const char*, Team> TEAM_NAMES = {"-", "?", "1", "2", "3", "4", "1-2", "1-3", "1-4"};
+
+constexpr helpers::EnumArray<graphicsMod::uiMenuTree::Symbol, Nation> NATION_SYMBOLS = {
+  graphicsMod::uiMenuTree::Symbol::Africans, graphicsMod::uiMenuTree::Symbol::Japanese,
+  graphicsMod::uiMenuTree::Symbol::Romans, graphicsMod::uiMenuTree::Symbol::Vikings,
+  graphicsMod::uiMenuTree::Symbol::Babylonians};
+
+/// Short name of a player below a choice he has: AIs by their number, as their full names are long
+std::string getOwnerName(const JoinPlayerInfo& player, const unsigned playerId)
+{
+    return player.ps == PlayerState::AI ? helpers::format("%s %u", _("AI"), playerId) : player.name;
+}
+
+/// States the host can give a slot, in the order of togglePlayerState
+std::vector<std::pair<PlayerState, AI::Info>> getPlayerStates(const bool isSinglePlayer)
+{
+    std::vector<std::pair<PlayerState, AI::Info>> states;
+    // Free slots of single player games get an AI anyway
+    if(!isSinglePlayer)
+        states.emplace_back(PlayerState::Free, AI::Info());
+    for(const auto level : {AI::Level::Easy, AI::Level::Medium, AI::Level::Hard})
+        states.emplace_back(PlayerState::AI, AI::Info(AI::Type::Default, level));
+    states.emplace_back(PlayerState::AI, AI::Info(AI::Type::Dummy));
+    states.emplace_back(PlayerState::Locked, AI::Info());
+    return states;
 }
 } // namespace
 
@@ -364,6 +399,7 @@ dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gam
         }
     }
     CI_GGSChanged(gameLobby_->getSettings());
+    AddModPage();
 
     if(serverType == ServerType::Lobby && lobbyClient_ && lobbyClient_->isLoggedIn())
     {
@@ -427,6 +463,8 @@ void dskGameLobby::updatePlayerRow(const unsigned row)
     TextureColor tc = (row & 1 ? TextureColor::Grey : TextureColor::Green2);
 
     // Alle Controls erstmal zerstören (die ganze Gruppe)
+    if(auto* modPage = getCtrl<graphicsMod::uiLobbyPage::Page>(ID_modPage))
+        modPage->forgetRow(row);
     deleteCtrl(ID_grpPlayerStart + row);
     // und neu erzeugen
     ctrlGroup* group = addGroup(ID_grpPlayerStart + row);
@@ -563,6 +601,11 @@ void dskGameLobby::updatePlayerRow(const unsigned row)
 void dskGameLobby::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
+    if(auto* modPage = getCtrl<graphicsMod::uiLobbyPage::Page>(ID_modPage))
+        modPage->place();
+    if(auto* modPicker = getCtrl<graphicsMod::uiLookPicker::Picker>(ID_modPicker);
+       modPicker && !graphicsMod::uiLobbyPage::isShown())
+        modPicker->close();
     if(GAMECLIENT.isAutoStartOn() && !autoStartTriggered_ && gameLobby_->isHost())
     {
         autoStartTriggered_ = true;
@@ -576,6 +619,8 @@ void dskGameLobby::msgPaintBefore()
 void dskGameLobby::msgGroupButtonClick(const unsigned group_id, const unsigned ctrl_id)
 {
     unsigned playerId = group_id - ID_grpPlayerStart;
+    if(graphicsMod::uiLobbyPage::isShown() && OpenModPicker(playerId, ctrl_id))
+        return;
 
     switch(ctrl_id)
     {
@@ -591,15 +636,7 @@ void dskGameLobby::msgGroupButtonClick(const unsigned group_id, const unsigned c
             setPlayerReady(playerId, false);
 
             if(playerId == localPlayerId_ || gameLobby_->isHost())
-            {
-                JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
-                player.nation = nextNation(player.nation);
-                if(gameLobby_->isHost())
-                    lobbyController->setNation(playerId, player.nation);
-                else
-                    GAMECLIENT.commandSetNation(player.nation);
-                changeNation(playerId, player.nation);
-            }
+                ApplyNation(playerId, nextNation(gameLobby_->getPlayer(playerId).nation));
         }
         break;
 
@@ -608,15 +645,7 @@ void dskGameLobby::msgGroupButtonClick(const unsigned group_id, const unsigned c
             setPlayerReady(playerId, false);
 
             if(playerId == localPlayerId_ || gameLobby_->isHost())
-            {
-                JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
-                player.portraitIndex = (player.portraitIndex + 1) % Portraits.size();
-                if(gameLobby_->isHost())
-                    lobbyController->setPortrait(playerId, player.portraitIndex);
-                else
-                    GAMECLIENT.commandSetPortrait(player.portraitIndex);
-                changePortrait(playerId, player.portraitIndex);
-            }
+                ApplyPortrait(playerId, (gameLobby_->getPlayer(playerId).portraitIndex + 1) % Portraits.size());
         }
         break;
 
@@ -640,18 +669,13 @@ void dskGameLobby::msgGroupButtonClick(const unsigned group_id, const unsigned c
                 }
 
                 // Look for a unique color
-                JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
-                int newColorIdx = JoinPlayerInfo::getColorIdx(player.color);
+                int newColorIdx = JoinPlayerInfo::getColorIdx(gameLobby_->getPlayer(playerId).color);
+                unsigned newColor;
                 do
                 {
-                    player.color = PLAYER_COLORS[(++newColorIdx) % PLAYER_COLORS.size()];
-                } while(helpers::contains(takenColors, player.color));
-
-                if(gameLobby_->isHost())
-                    lobbyController->setColor(playerId, player.color);
-                else
-                    GAMECLIENT.commandSetColor(player.color);
-                changeColor(playerId, player.color);
+                    newColor = PLAYER_COLORS[(++newColorIdx) % PLAYER_COLORS.size()];
+                } while(helpers::contains(takenColors, newColor));
+                ApplyColor(playerId, newColor);
             }
 
             // Start-Farbe der Minimap ändern
@@ -663,15 +687,7 @@ void dskGameLobby::msgGroupButtonClick(const unsigned group_id, const unsigned c
             setPlayerReady(playerId, false);
 
             if(playerId == localPlayerId_ || gameLobby_->isHost())
-            {
-                JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
-                player.team = nextEnumValue(player.team);
-                if(gameLobby_->isHost())
-                    lobbyController->setTeam(playerId, player.team);
-                else
-                    GAMECLIENT.commandSetTeam(player.team);
-                changeTeam(playerId, player.team);
-            }
+                ApplyTeam(playerId, nextEnumValue(gameLobby_->getPlayer(playerId).team));
         }
         break;
     }
@@ -982,9 +998,7 @@ void dskGameLobby::updateGGS()
 
 void dskGameLobby::changeTeam(const unsigned player, const Team team)
 {
-    constexpr helpers::EnumArray<const char*, Team> teams = {"-", "?", "1", "2", "3", "4", "1-2", "1-3", "1-4"};
-
-    getCtrl<ctrlGroup>(ID_grpPlayerStart + player)->getCtrl<ctrlBaseText>(ID_btTeam)->setText(teams[team]);
+    getCtrl<ctrlGroup>(ID_grpPlayerStart + player)->getCtrl<ctrlBaseText>(ID_btTeam)->setText(TEAM_NAMES[team]);
 }
 
 void dskGameLobby::changeReady(const unsigned player, const bool ready)
@@ -1191,5 +1205,236 @@ bool dskGameLobby::checkOptions()
           this, MsgboxButton::YesNoCancel, MsgboxIcon::QuestionRed, ID_mbQuestionPeaceful));
         return false;
     }
+    return true;
+}
+
+void dskGameLobby::ApplyNation(const unsigned player, const Nation nation)
+{
+    gameLobby_->getPlayer(player).nation = nation;
+    if(gameLobby_->isHost())
+        lobbyController->setNation(player, nation);
+    else
+        GAMECLIENT.commandSetNation(nation);
+    changeNation(player, nation);
+}
+
+void dskGameLobby::ApplyPortrait(const unsigned player, const unsigned portraitIndex)
+{
+    gameLobby_->getPlayer(player).portraitIndex = portraitIndex;
+    if(gameLobby_->isHost())
+        lobbyController->setPortrait(player, portraitIndex);
+    else
+        GAMECLIENT.commandSetPortrait(portraitIndex);
+    changePortrait(player, portraitIndex);
+}
+
+void dskGameLobby::ApplyColor(const unsigned player, const unsigned color)
+{
+    gameLobby_->getPlayer(player).color = color;
+    if(gameLobby_->isHost())
+        lobbyController->setColor(player, color);
+    else
+        GAMECLIENT.commandSetColor(color);
+    changeColor(player, color);
+}
+
+void dskGameLobby::ApplyTeam(const unsigned player, const Team team)
+{
+    gameLobby_->getPlayer(player).team = team;
+    if(gameLobby_->isHost())
+        lobbyController->setTeam(player, team);
+    else
+        GAMECLIENT.commandSetTeam(team);
+    changeTeam(player, team);
+}
+
+void dskGameLobby::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    // The desktop scales the places of RttR, the compact layout is made anew for the new size
+    if(auto* modPage = getCtrl<graphicsMod::uiLobbyPage::Page>(ID_modPage))
+        modPage->restore();
+    Desktop::msgScreenResize(sr);
+}
+
+void dskGameLobby::AddModPage()
+{
+    namespace page = graphicsMod::uiLobbyPage;
+    using Column = page::Column;
+    page::Controls controls{};
+    controls.title = getCtrl<ctrlText>(ID_txtGameName);
+    controls.mapTitle = GAMECLIENT.getMapTitle();
+    controls.headers[Column::Swap] = getCtrl<ctrlText>(ID_txtColSwap);
+    controls.headers[Column::Name] = getCtrl<ctrlText>(ID_txtColName);
+    controls.headers[Column::Nation] = getCtrl<ctrlText>(ID_txtColRace);
+    controls.headers[Column::Color] = getCtrl<ctrlText>(ID_txtColColor);
+    controls.headers[Column::Team] = getCtrl<ctrlText>(ID_txtColTeam);
+    controls.headers[Column::Ready] = getCtrl<ctrlText>(ID_txtColReady);
+    controls.headers[Column::Ping] = getCtrl<ctrlText>(ID_txtColPing);
+    controls.headers[Column::PastPlayer] = getCtrl<ctrlText>(ID_txtColPastPlayer);
+    controls.firstRowGroupId = ID_grpPlayerStart;
+    controls.cellIds[Column::Name] = ID_btPlayerState;
+    controls.cellIds[Column::Nation] = ID_btNation;
+    controls.cellIds[Column::Portrait] = ID_btPortrait;
+    controls.cellIds[Column::Color] = ID_btColor;
+    controls.cellIds[Column::Team] = ID_btTeam;
+    controls.cellIds[Column::Ready] = ID_chkReady;
+    controls.cellIds[Column::Ping] = ID_txtPing;
+    controls.cellIds[Column::PastPlayer] = ID_cbMove;
+    controls.firstSwapId = ID_btSwap;
+    controls.isOwnRow = [this](const unsigned row) { return row == localPlayerId_; };
+    controls.settings[0] = {{getCtrl<ctrlText>(ID_txtSpeed), getCtrl<Window>(ID_cbSpeed)},
+                            {getCtrl<ctrlText>(ID_txtGoals), getCtrl<Window>(ID_cbGoals)},
+                            {getCtrl<ctrlText>(ID_txtGoods), getCtrl<Window>(ID_cbGoods)},
+                            {getCtrl<ctrlText>(ID_txtExploration), getCtrl<Window>(ID_cbExploration)}};
+    controls.settings[1] = {{nullptr, getCtrl<Window>(ID_chkRandomSpawn)},
+                            {nullptr, getCtrl<Window>(ID_chkLockTeams)},
+                            {nullptr, getCtrl<Window>(ID_chkSharedView)},
+                            {getCtrl<ctrlText>(ID_txtAddons), getCtrl<Window>(ID_btSettings)}};
+    controls.map = getCtrl<Window>(ID_miniMap);
+    if(!controls.map)
+        controls.map = getCtrl<Window>(ID_txtNoPreview);
+    controls.mapName = getCtrl<ctrlText>(ID_txtMapName);
+    controls.chatTabs = getCtrl<Window>(ID_optChatTab);
+    for(ctrlChat* chat : {gameChat, lobbyChat})
+    {
+        if(chat)
+            controls.chats.push_back(chat);
+    }
+    controls.chatEdit = getCtrl<Window>(ID_edtChatMsg);
+    controls.returnButton = getCtrl<Window>(ID_btReturn);
+    controls.startButton = getCtrl<Window>(ID_btStartGame);
+    const page::Shape shape{gameLobby_->getNumPlayers(), getCtrl<Window>(ID_btSwap) != nullptr,
+                            !isSinglePlayer(),           gameLobby_->isSavegame(),
+                            controls.map != nullptr,     gameChat != nullptr,
+                            controls.chatTabs != nullptr};
+    auto* modPage = addCtrl(std::make_unique<page::Page>(this, ID_modPage, std::move(controls), shape));
+    if(background)
+        modPage->addDecoration(ID_rootDecoration, *background);
+    addCtrl(std::make_unique<graphicsMod::uiLookPicker::Picker>(this, ID_modPicker));
+}
+
+bool dskGameLobby::OpenModPicker(const unsigned playerId, const unsigned ctrlId)
+{
+    namespace picker = graphicsMod::uiLookPicker;
+    const bool isHost = gameLobby_->isHost();
+    if(ctrlId == ID_btPlayerState ? !isHost : (playerId != localPlayerId_ && !isHost))
+        return false;
+    const Window* field = getCtrl<ctrlGroup>(ID_grpPlayerStart + playerId)->getCtrl<Window>(ctrlId);
+    auto* modPicker = getCtrl<picker::Picker>(ID_modPicker);
+    if(!field || !modPicker)
+        return false;
+    const std::string subject = helpers::format(_("for %s"), gameLobby_->getPlayer(playerId).name);
+    // A choice changes the field as a click on it does: the player is not ready anymore
+    const auto change = [this, playerId](auto apply) {
+        return [this, playerId, apply](const unsigned index) {
+            setPlayerReady(playerId, false);
+            if(playerId == localPlayerId_ || gameLobby_->isHost())
+                apply(index);
+        };
+    };
+    picker::Picker::Source source;
+    picker::Picker::Choose choose;
+    switch(ctrlId)
+    {
+        case ID_btPlayerState:
+            source = [this, playerId]() {
+                const JoinPlayerInfo& player = gameLobby_->getPlayer(playerId);
+                picker::Choices choices{picker::Kind::List, _("Player"), {}, {}, std::nullopt, {}};
+                const auto states = getPlayerStates(isSinglePlayer());
+                for(unsigned i = 0; i < states.size(); ++i)
+                {
+                    const auto& [ps, aiInfo] = states[i];
+                    std::string text =
+                      ps == PlayerState::Free ?
+                        _("Open") :
+                        ps == PlayerState::Locked ? _("Closed") : JoinPlayerInfo::makeAIName(aiInfo, playerId);
+                    choices.entries.push_back(picker::Entry{std::move(text)});
+                    if(player.ps == ps && (ps != PlayerState::AI || player.aiInfo == aiInfo))
+                        choices.current = i;
+                }
+                return choices;
+            };
+            choose = [this, playerId](const unsigned index) {
+                const auto states = getPlayerStates(isSinglePlayer());
+                if(gameLobby_->isHost() && index < states.size())
+                    lobbyController->setPlayerState(playerId, states[index].first, states[index].second);
+            };
+            break;
+        case ID_btNation:
+            source = [this, playerId, subject]() {
+                picker::Choices choices{picker::Kind::List, _("Race"), subject, {}, std::nullopt, {}};
+                for(unsigned i = 0; i < NATION_ORDER.size(); ++i)
+                {
+                    const Nation nation = NATION_ORDER[i];
+                    choices.entries.push_back(
+                      picker::Entry{_(NationNames[nation]), nullptr, 0, NATION_SYMBOLS[nation]});
+                    if(gameLobby_->getPlayer(playerId).nation == nation)
+                        choices.current = i;
+                }
+                return choices;
+            };
+            choose = change([this, playerId](const unsigned index) { ApplyNation(playerId, NATION_ORDER[index]); });
+            break;
+        case ID_btPortrait:
+            source = [this, playerId, subject]() {
+                picker::Choices choices{picker::Kind::Pictures,
+                                        _("Portrait"),
+                                        subject,
+                                        {},
+                                        gameLobby_->getPlayer(playerId).portraitIndex,
+                                        _("Several players may have the same portrait.")};
+                for(const PortraitInfo& portrait : Portraits)
+                    choices.entries.push_back(
+                      picker::Entry{_(portrait.name), LOADER.getImageN(portrait.resourceId, portrait.resourceIndex)});
+                // Portraits of the other players are only marked with their names
+                for(unsigned p = 0; p < gameLobby_->getNumPlayers(); ++p)
+                {
+                    const JoinPlayerInfo& other = gameLobby_->getPlayer(p);
+                    picker::Entry& entry = choices.entries[other.portraitIndex];
+                    if(p != playerId && other.isUsed() && entry.owner.empty())
+                        entry.owner = getOwnerName(other, p);
+                }
+                return choices;
+            };
+            choose = change([this, playerId](const unsigned index) { ApplyPortrait(playerId, index); });
+            break;
+        case ID_btColor:
+            source = [this, playerId, subject]() {
+                const int colorIdx = JoinPlayerInfo::getColorIdx(gameLobby_->getPlayer(playerId).color);
+                picker::Choices choices{picker::Kind::Swatches,
+                                        _("Color"),
+                                        subject,
+                                        {},
+                                        colorIdx < 0 ? std::nullopt : std::optional<unsigned>(colorIdx),
+                                        _("Colors of other players are taken.")};
+                for(const unsigned color : PLAYER_COLORS)
+                    choices.entries.push_back(picker::Entry{{}, nullptr, color});
+                // Colors are unique as when stepping through them: the ones of the other players are taken
+                for(unsigned p = 0; p < gameLobby_->getNumPlayers(); ++p)
+                {
+                    const JoinPlayerInfo& other = gameLobby_->getPlayer(p);
+                    const int idx = JoinPlayerInfo::getColorIdx(other.color);
+                    if(p == playerId || !other.isUsed() || idx < 0)
+                        continue;
+                    choices.entries[idx].owner = getOwnerName(other, p);
+                    choices.entries[idx].isTaken = true;
+                }
+                return choices;
+            };
+            choose = change([this, playerId](const unsigned index) { ApplyColor(playerId, PLAYER_COLORS[index]); });
+            break;
+        case ID_btTeam:
+            source = [this, playerId, subject]() {
+                picker::Choices choices{
+                  picker::Kind::List, _("Team"), subject, {}, rttr::enumCast(gameLobby_->getPlayer(playerId).team), {}};
+                for(const auto team : helpers::enumRange<Team>())
+                    choices.entries.push_back(picker::Entry{TEAM_NAMES[team]});
+                return choices;
+            };
+            choose = change([this, playerId](const unsigned index) { ApplyTeam(playerId, Team(index)); });
+            break;
+        default: return false;
+    }
+    modPicker->open(field->getDrawRect(), std::move(source), std::move(choose));
     return true;
 }

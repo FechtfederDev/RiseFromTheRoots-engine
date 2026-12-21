@@ -28,6 +28,7 @@ public:
         return this;
     }
     bool isReadOnly() const { return readonly; }
+    const std::string& getText() const { return text; }
 
     bool msgLeftDown(const MouseCoords& mc) override;
     bool msgMouseMove(const MouseCoords& mc) override;

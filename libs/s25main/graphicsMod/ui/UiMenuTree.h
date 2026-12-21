@@ -94,11 +94,21 @@ enum class Symbol
     /// Stacked tiles of the terrain: texture packs
     Tiles,
     /// Flag set on a pole: create a game
-    Flag
+    Flag,
+    /// Two arrows against each other: swap places
+    Swap,
+    /// Signs of the nations: laurel wreath, longship, torii, shield with spear, ziggurat
+    Romans,
+    Vikings,
+    Japanese,
+    Africans,
+    Babylonians
 };
 /// Width of the symbol and the gap before the text, in units of the desktop
 float getSymbolWidth(const uiPainter::RectF& visible);
 float getSymbolGap(const uiPainter::RectF& visible);
+/// The picture of the symbols has the symbol (an older picture lacks the later ones)
+bool hasSymbol(Symbol symbol, const uiPainter::RectF& visible);
 /// Draws the symbol centred at (x, y) in the colour, nothing if the picture of the symbols lacks it
 void drawSymbol(Symbol symbol, const uiPainter::RectF& visible, float x, float y, uiTokens::Rgba color);
 
