@@ -10,6 +10,7 @@
 #include "gameTypes/BuildingType.h"
 #include <array>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace graphicsMod::frame {
@@ -51,25 +52,30 @@ bool isMilitaryType(BuildingType type);
 /// The type of building is a store of soldiers too: the headquarters, a storehouse, a harbour
 bool isStoreType(BuildingType type);
 
-/// What the window of the view chose to highlight: a type of building, or the buildings where soldiers of a rank stand
-/// (the stores too); neither, all military buildings
+/// What the window of the view chose to highlight: types of building and ranks, each click adding one or taking it out
+/// again. A building is highlighted when it is of a type chosen or soldiers of a rank chosen stand in it (the stores
+/// too); nothing chosen, all military buildings.
 struct Choice
 {
-    std::optional<BuildingType> type;
-    std::optional<unsigned> rank;
+    std::set<BuildingType> types;
+    std::set<unsigned> ranks;
+
+    bool isEmpty() const { return types.empty() && ranks.empty(); }
+    bool hasType(BuildingType type) const { return types.count(type) > 0u; }
+    bool hasRank(unsigned rank) const { return ranks.count(rank) > 0u; }
 };
 /// The choice of the window (kept while the game runs, not in the settings)
 const Choice& getChoice();
-/// Chooses a type alone, a click on the chosen one again chooses nothing
+/// Adds the type to the choice, or takes it out when chosen
 void chooseType(BuildingType type);
-/// Chooses a rank alone, a click on the chosen one again chooses nothing
+/// Adds the rank to the choice, or takes it out when chosen
 void chooseRank(unsigned rank);
 /// Nothing chosen: all military buildings are highlighted
 void clearChoice();
 
 /// The building is highlighted in the military view as a plan: it belongs to the viewer (owner and viewer are player
-/// numbers), and it is of a military type (of the type chosen) or soldiers of the rank chosen stand in it
-/// (soldiersByRank, its troops or the soldiers in a store). What others own is never highlighted.
+/// numbers), and with nothing chosen it is of a military type, else it is of a type chosen or soldiers of a rank
+/// chosen stand in it (soldiersByRank, its troops or the soldiers in a store). What others own is never highlighted.
 bool isHighlighted(unsigned viewerId, unsigned ownerId, BuildingType type,
                    const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice);
 

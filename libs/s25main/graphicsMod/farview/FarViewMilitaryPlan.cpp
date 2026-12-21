@@ -92,13 +92,18 @@ const Choice& getChoice()
 
 void chooseType(const BuildingType type)
 {
-    choice() = choice().type == type ? Choice{} : Choice{type, std::nullopt};
+    RTTR_Assert(isMilitaryType(type));
+    std::set<BuildingType>& types = choice().types;
+    if(!types.erase(type))
+        types.insert(type);
 }
 
 void chooseRank(const unsigned rank)
 {
     RTTR_Assert(rank < NUM_RANKS);
-    choice() = choice().rank == rank ? Choice{} : Choice{std::nullopt, rank};
+    std::set<unsigned>& ranks = choice().ranks;
+    if(!ranks.erase(rank))
+        ranks.insert(rank);
 }
 
 void clearChoice()
@@ -111,9 +116,18 @@ bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const Buildi
 {
     if(!isOwnLand(viewerId, ownerId + 1u))
         return false;
-    if(choice.rank)
-        return (isMilitaryType(type) || isStoreType(type)) && soldiersByRank[*choice.rank] > 0;
-    return isMilitaryType(type) && (!choice.type || *choice.type == type);
+    if(choice.isEmpty())
+        return isMilitaryType(type);
+    if(choice.hasType(type))
+        return true;
+    if(!isMilitaryType(type) && !isStoreType(type))
+        return false;
+    for(const unsigned rank : choice.ranks)
+    {
+        if(soldiersByRank[rank] > 0)
+            return true;
+    }
+    return false;
 }
 
 std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const

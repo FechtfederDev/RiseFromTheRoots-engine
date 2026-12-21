@@ -378,17 +378,17 @@ void draw(const GamePlayer& player)
     const Counts counts = getCounts(player);
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
     goodsPanel::drawFrame(layout.frame);
-    goodsPanel::drawHeadingLine(layout.buildingsHeading, _("Military buildings"), choice.type.has_value());
+    goodsPanel::drawHeadingLine(layout.buildingsHeading, _("Military buildings"), !choice.types.empty());
     for(size_t i = 0; i < layout.buildings.size(); i++)
     {
         const BuildingType type = militaryPlan::MILITARY_TYPES[i];
         drawCell(layout.buildings[i], LOADER.getNationIcon(player.nation, type), counts.buildings[i],
-                 choice.type == type);
+                 choice.hasType(type));
     }
-    goodsPanel::drawHeadingLine(layout.soldiersHeading, _("Soldiers"), choice.rank.has_value());
+    goodsPanel::drawHeadingLine(layout.soldiersHeading, _("Soldiers"), !choice.ranks.empty());
     for(unsigned rank = 0; rank < NUM_RANKS; rank++)
         drawCell(layout.ranks[rank], LOADER.getMapImage(RANK_TEXTURE + rank), counts.soldiers[rank],
-                 choice.rank == rank);
+                 choice.hasRank(rank));
     goodsPanel::drawHeadingLine(layout.settingsHeading, _("Military settings"), false);
     for(unsigned i = 0; i < NUM_SETTINGS; i++)
     {

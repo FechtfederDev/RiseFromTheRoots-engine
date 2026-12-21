@@ -619,7 +619,7 @@ BOOST_AUTO_TEST_CASE(TheAllKeyHidesTheViewsWithTheNewLookAndBringsThemBack)
     graphicsMod::uiTheme::setShown(true);
     BOOST_TEST((farView::current() == farView::View::Military));
     BOOST_TEST(militaryPanel::isShown());
-    BOOST_TEST((militaryPlan::getChoice().type == BuildingType::Fortress));
+    BOOST_TEST(militaryPlan::getChoice().hasType(BuildingType::Fortress));
     militaryPlan::clearChoice();
     reset();
 }
@@ -956,7 +956,7 @@ BOOST_AUTO_TEST_CASE(OnlyTheOwnMilitaryBuildingsAreHighlightedInTheMilitaryPlan)
         BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, type, {}, {}));
 }
 
-BOOST_AUTO_TEST_CASE(AChosenTypeOrRankHighlightsOnlyItsBuildingsAndTheSameClickAgainAll)
+BOOST_AUTO_TEST_CASE(EachClickAddsATypeOrRankToTheChoiceOrTakesItOut)
 {
     constexpr unsigned viewer = 1, other = 2;
     constexpr std::array<unsigned, farView::NUM_RANKS> generals = {0, 0, 0, 0, 2}, privates = {3, 0, 0, 0, 0};
@@ -964,14 +964,21 @@ BOOST_AUTO_TEST_CASE(AChosenTypeOrRankHighlightsOnlyItsBuildingsAndTheSameClickA
     militaryPlan::chooseType(BuildingType::Fortress);
     BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Fortress, {}, militaryPlan::getChoice()));
     BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, BuildingType::Barracks, {}, militaryPlan::getChoice()));
-    militaryPlan::chooseType(BuildingType::Fortress);
-    BOOST_TEST(!militaryPlan::getChoice().type.has_value());
-    BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Barracks, {}, militaryPlan::getChoice()));
-    // A rank: the buildings where soldiers of it stand, the stores too, and only the own
+    // A second type adds its buildings
     militaryPlan::chooseType(BuildingType::Barracks);
+    BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Fortress, {}, militaryPlan::getChoice()));
+    BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Barracks, {}, militaryPlan::getChoice()));
+    BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, BuildingType::Guardhouse, {}, militaryPlan::getChoice()));
+    // The same click again takes it out, the last one out lights all again
+    militaryPlan::chooseType(BuildingType::Fortress);
+    BOOST_TEST(!militaryPlan::getChoice().hasType(BuildingType::Fortress));
+    BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, BuildingType::Fortress, {}, militaryPlan::getChoice()));
+    militaryPlan::chooseType(BuildingType::Barracks);
+    BOOST_TEST(militaryPlan::getChoice().isEmpty());
+    BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Guardhouse, {}, militaryPlan::getChoice()));
+    // A rank: the buildings where soldiers of it stand, the stores too, and only the own
     militaryPlan::chooseRank(4);
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
-    BOOST_TEST(!choice.type.has_value());
     BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Guardhouse, generals, choice));
     BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Headquarters, generals, choice));
     BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::HarborBuilding, generals, choice));
@@ -979,8 +986,17 @@ BOOST_AUTO_TEST_CASE(AChosenTypeOrRankHighlightsOnlyItsBuildingsAndTheSameClickA
     BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, BuildingType::Storehouse, privates, choice));
     BOOST_TEST(!militaryPlan::isHighlighted(viewer, other, BuildingType::Headquarters, generals, choice));
     BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, BuildingType::Armory, generals, choice));
+    // Types and ranks together: the union, a building of a type chosen or with soldiers of a rank chosen
+    militaryPlan::chooseRank(0);
+    militaryPlan::chooseType(BuildingType::Fortress);
+    BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Guardhouse, privates, choice));
+    BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, BuildingType::Fortress, {}, choice));
+    BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, BuildingType::Guardhouse, {}, choice));
+    BOOST_TEST(!militaryPlan::isHighlighted(viewer, other, BuildingType::Fortress, {}, choice));
     militaryPlan::chooseRank(4);
-    BOOST_TEST(!militaryPlan::getChoice().rank.has_value());
+    militaryPlan::chooseRank(0);
+    militaryPlan::chooseType(BuildingType::Fortress);
+    BOOST_TEST(militaryPlan::getChoice().isEmpty());
 }
 
 BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheLeftOfTheScreen)
