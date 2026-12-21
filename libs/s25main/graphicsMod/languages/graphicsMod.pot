@@ -404,6 +404,18 @@ msgid "Lava look (0 smooth plates, 1 basalt crust, 2 stones in melt, 3 stones in
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Rocks in the lava"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava: rocks in it darker and glowing from below, ring of melt at the foot"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Rocks in the lava: strength of the ring of melt at the foot in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava rim"
 msgstr ""
 

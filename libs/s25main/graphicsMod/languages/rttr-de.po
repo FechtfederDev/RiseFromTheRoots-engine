@@ -404,6 +404,18 @@ msgid "Lava look (0 smooth plates, 1 basalt crust, 2 stones in melt, 3 stones in
 msgstr "Lava-Optik (0 glatte Platten, 1 Basaltkruste, 2 Steine in Schmelze, 3 Steine in der Kruste)"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Rocks in the lava"
+msgstr "Felsen in der Lava"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava: rocks in it darker and glowing from below, ring of melt at the foot"
+msgstr "Lava: Felsen darin dunkler, von unten glühend, Schmelzring am Fuß"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Rocks in the lava: strength of the ring of melt at the foot in percent"
+msgstr "Felsen in der Lava: Stärke des Schmelzrings am Fuß in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava rim"
 msgstr "Lavarand"
 
