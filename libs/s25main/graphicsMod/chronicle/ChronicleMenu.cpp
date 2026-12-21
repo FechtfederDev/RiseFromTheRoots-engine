@@ -77,9 +77,10 @@ namespace {
     constexpr float GROW = 0.02f;
     constexpr float TRACE = 0.03f;
     constexpr float FADE = 0.02f;
-    /// Parts of the course a new border needs to grow out and the light on a finished building to fade
+    /// Part of the course a new border needs to grow out
     constexpr float BORDER_GROW = 0.012f;
-    constexpr float LIGHT = 0.045f;
+    /// Unit of the strength of the light in the register
+    constexpr float PERCENT = 100.f;
     /// The outline of a finished building glows like fresh gilding for this part of the light, the tip of the burin
     /// tracing a new site is a spark of this radius (pixels of the world)
     constexpr float GILDING = 0.6f;
@@ -465,6 +466,7 @@ namespace {
         const Fit& fit = chosen.fit;
         const float pixel = std::max(1.f, std::round(tok::LINE_WIDTH * scale)) / scale;
         const float course = std::max(1.f, static_cast<float>(c.endGf));
+        const float lightCourse = getLight().seconds / CHRONICLE_DURATION;
         // Part of the course since a game frame (0 before it)
         const auto since = [&](unsigned startGf) {
             return startGf == chronicle::NEVER || gf < static_cast<float>(startGf) ?
@@ -533,7 +535,7 @@ namespace {
             if(traced < 1.f)
                 sparks->push_back(Spark{tip, alpha * std::sin(math::PI * std::sqrt(traced))});
             // Fresh gilding: the finished outline in gold, a wider soft one under it, cooling to bronze
-            const float gilding = isDone ? 1.f - clamp01(done / (LIGHT * GILDING)) : 0.f;
+            const float gilding = isDone && lightCourse > 0.f ? 1.f - clamp01(done / (lightCourse * GILDING)) : 0.f;
             if(gilding > 0.f)
             {
                 addPolyline(out, pts, 1.f, isClosed, pixel * GILDING_GLOW_LINES,
@@ -567,6 +569,13 @@ namespace {
         return out;
     }
 } // namespace
+
+Light getLight()
+{
+    const std::chrono::milliseconds duration(reg::value(reg::Key::ui_menu_chronicle_light_ms));
+    return Light{std::chrono::duration<float>(duration).count(),
+                 static_cast<float>(reg::value(reg::Key::ui_menu_chronicle_light_percent)) / PERCENT};
+}
 
 float getCycleSeconds()
 {
@@ -684,8 +693,13 @@ bool draw(const RectF& room, float alpha)
             uiPainter::glow(spark.pos, SPARK_CORE_RADIUS / scale, tok::withAlpha(GOLD, spark.alpha));
         }
         if(hasEffects())
-            chronicleEffects::drawLights(c, gf, LIGHT * std::max(1.f, static_cast<float>(c.endGf)), fit, fit.size,
-                                         shown, scale);
+        {
+            // The light grows and fades with its strength
+            const Light light = getLight();
+            chronicleEffects::drawLights(
+              c, gf, light.seconds / CHRONICLE_DURATION * std::max(1.f, static_cast<float>(c.endGf)), fit,
+              fit.size * light.strength, shown * light.strength, scale);
+        }
     }
     return true;
 }

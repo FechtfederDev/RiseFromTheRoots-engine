@@ -236,4 +236,24 @@ BOOST_AUTO_TEST_CASE(SmallRoomShowsALegiblePartThatFollowsTheSites)
     BOOST_TEST(previous > first + (10.f * TR_W));
 }
 
+BOOST_AUTO_TEST_CASE(LightOfAFinishedBuildingLastsAndShinesAsInTheRegister)
+{
+    // Shorter and fainter than the full light by default, which stays reachable
+    const menu::Light light = menu::getLight();
+    BOOST_TEST(light.seconds == 1.5f);
+    BOOST_TEST(light.strength == 0.5f);
+    BOOST_TEST(reg::entry(reg::Key::ui_menu_chronicle_light_ms).maxValue >= 2700);
+    BOOST_TEST(reg::entry(reg::Key::ui_menu_chronicle_light_percent).maxValue == 100);
+
+    reg::set(reg::Key::ui_menu_chronicle_light_ms, 2700);
+    reg::set(reg::Key::ui_menu_chronicle_light_percent, 100);
+    BOOST_TEST(menu::getLight().seconds == 2.7f, boost::test_tools::tolerance(0.0001f));
+    BOOST_TEST(menu::getLight().strength == 1.f);
+    reg::set(reg::Key::ui_menu_chronicle_light_ms, 0);
+    BOOST_TEST(menu::getLight().seconds == 0.f);
+
+    for(const reg::Key key : {reg::Key::ui_menu_chronicle_light_ms, reg::Key::ui_menu_chronicle_light_percent})
+        reg::set(key, reg::entry(key).defaultValue);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

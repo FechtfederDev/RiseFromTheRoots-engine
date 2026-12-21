@@ -31,6 +31,14 @@ uiPainter::RectF getRoom(const uiPainter::RectF& desktop);
 /// Length of one cycle: the chronicle drawn and held, then faded
 float getCycleSeconds();
 
+/// The light on a building finished in the chronicle (registers ui_menu_chronicle_light_ms and _percent): how long it
+/// lasts in seconds of the cycle, and its size and opacity to those of the full light (0..1)
+struct Light
+{
+    float seconds, strength;
+};
+Light getLight();
+
 /// What one cycle shows at a time in it (seconds since its start)
 struct Phase
 {
