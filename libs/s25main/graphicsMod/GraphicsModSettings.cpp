@@ -68,6 +68,11 @@ void GraphicsModSettings::load(const libsiedler2::ArchivItem_Ini* section)
             hasSavedSwitches_ = true;
         }
     }
+    // Settings of a version without the window of the messages: it follows the cards, as one switch of the players sets
+    // both
+    using graphicsMod::reg::Key;
+    if(!section->find(graphicsMod::reg::entry(Key::ui_post_window).key))
+        set(Key::ui_post_window, get(Key::ui_post_cards));
     wallLightK = std::clamp(section->getValue("wall_light_k", wallLightK), -100, 100);
     // The keys of the first versions (toggle_key: HD, default F4; look_key: world look, default F5) are not read: the
     // game saves all values, so they are in every settings file and would keep the old layout. They get dropped on

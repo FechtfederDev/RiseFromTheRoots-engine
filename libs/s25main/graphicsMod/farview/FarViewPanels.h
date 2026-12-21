@@ -93,14 +93,15 @@ void setOpen(switcher::SideWindow window, bool open);
 /// Closes the windows beside but this one, as this one opens
 void closeOthers(switcher::SideWindow window);
 
-/// The width of a text of the face for texts of the windows in this size, in pixels of the interface
-int getTextWidth(const std::string& text, float size);
+/// The width of a text of the face in this size, in pixels of the interface
+int getTextWidth(const std::string& text, float size, uiFont::Face face = uiFont::Face::Text);
 /// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game; a text
 /// wider than maxWidth pixels of the interface breaks into lines between its words
 void drawTooltip(const std::string& text, std::optional<int> maxWidth = std::nullopt);
 /// The lines of text, broken between its words so that each is at most maxWidth wide in this size; a word wider than
 /// that stands alone in its line
-std::vector<std::string> getLines(const std::string& text, float size, int maxWidth);
+std::vector<std::string> getLines(const std::string& text, float size, int maxWidth,
+                                  uiFont::Face face = uiFont::Face::Text);
 
 /// The cross that closes a window: in its top left corner as in the windows of the game, as high as a heading
 constexpr int CLOSE_SIZE = 22;

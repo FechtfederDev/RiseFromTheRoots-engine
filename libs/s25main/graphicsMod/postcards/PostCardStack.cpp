@@ -142,6 +142,7 @@ std::optional<Click> CardStack::click(const unsigned slot, const double nowS, co
     if(!card)
         return std::nullopt;
     Click click;
+    click.text = card->text;
     if(!card->isQuestion && !card->places.empty())
     {
         click.pos = card->places.back().pos;
@@ -160,6 +161,20 @@ std::optional<Click> CardStack::click(const unsigned slot, const double nowS, co
 void CardStack::dismiss(const unsigned slot)
 {
     slots_.at(slot).reset();
+}
+
+void CardStack::remove(const Message& message)
+{
+    for(std::optional<Card>& card : slots_)
+    {
+        if(!card || card->text != message.text)
+            continue;
+        helpers::eraseIf(card->places, [&message](const Place& place) { return place.pos == message.pos; });
+        if(card->places.empty())
+            card.reset();
+        else
+            card->picture = card->places.back().picture;
+    }
 }
 
 void CardStack::clear()

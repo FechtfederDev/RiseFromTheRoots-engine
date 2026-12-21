@@ -18,7 +18,9 @@ enum class Face
     /// Running text (Inter)
     Text,
     /// Titles in inscription capitals (Libertinus Serif Display)
-    Title
+    Title,
+    /// The face of the titles in capitals and small letters, for a text to read (a message on parchment)
+    Letter
 };
 
 /// Files of the faces in the font folder of RTTR

@@ -116,9 +116,9 @@ int getCentreY(const Rect& rect)
     return rect.top + static_cast<int>(rect.getSize().y) / 2;
 }
 
-int getTextWidth(const std::string& text, const float size)
+int getTextWidth(const std::string& text, const float size, const uiFont::Face face)
 {
-    if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Text, size, text))
+    if(const auto width = uiTheme::getLabelWidth(face, size, text))
         return static_cast<int>(std::ceil(*width));
     return static_cast<int>(SmallFont->getWidth(text));
 }
@@ -200,7 +200,8 @@ void closeOthers(const switcher::SideWindow window)
     }
 }
 
-std::vector<std::string> getLines(const std::string& text, const float size, const int maxWidth)
+std::vector<std::string> getLines(const std::string& text, const float size, const int maxWidth,
+                                  const uiFont::Face face)
 {
     std::vector<std::string> lines;
     std::string line;
@@ -213,7 +214,7 @@ std::vector<std::string> getLines(const std::string& text, const float size, con
         if(word.empty())
             continue;
         const std::string longer = line.empty() ? word : line + " " + word;
-        if(!line.empty() && getTextWidth(longer, size) > maxWidth)
+        if(!line.empty() && getTextWidth(longer, size, face) > maxWidth)
         {
             lines.push_back(line);
             line = word;

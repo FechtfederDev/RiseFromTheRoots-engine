@@ -95,7 +95,8 @@ BOOST_AUTO_TEST_CASE(SaveAndLoadEverySwitch)
 }
 
 // A value of the settings file outside the stages: an on/off switch is on for every value other than 0 (as the bool
-// of the settings was), stages are clamped. A missing value keeps the default, values of other keys stay.
+// of the settings was), stages are clamped. A missing value keeps the default, values of other keys stay. Only
+// the window of the messages follows the cards as long as it has no value of its own.
 BOOST_AUTO_TEST_CASE(LoadClampsEverySwitch)
 {
     for(const reg::Entry& e : reg::ENTRIES)
@@ -111,8 +112,10 @@ BOOST_AUTO_TEST_CASE(LoadClampsEverySwitch)
             BOOST_TEST(loaded.get(reg::keyOf(e)) == expected, e.key << "=" << value);
             for(const reg::Entry& other : reg::ENTRIES)
             {
-                if(&other != &e)
-                    BOOST_TEST(loaded.get(reg::keyOf(other)) == other.defaultValue, other.key);
+                if(&other == &e)
+                    continue;
+                const bool isFollowing = reg::keyOf(e) == K::ui_post_cards && reg::keyOf(other) == K::ui_post_window;
+                BOOST_TEST(loaded.get(reg::keyOf(other)) == (isFollowing ? expected : other.defaultValue), other.key);
             }
         }
     }
@@ -301,6 +304,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"ui_loading_screen", 1, 1},
                                                                                  {"ui_map_gallery", 0, 0},
                                                                                  {"ui_post_cards", 1, 1},
+                                                                                 {"ui_post_window", 1, 1},
                                                                                  {"smooth_zoom", 1, 1},
                                                                                  {"smooth_zoom_step", 2, 2},
                                                                                  {"smooth_zoom_speedup", 2, 2},
@@ -462,6 +466,24 @@ BOOST_AUTO_TEST_CASE(OldZoomsOfTheMapLookLoadTheDefaultOnset)
     BOOST_TEST(loaded.get(reg::Key::map_look_exponent) == reg::entry(reg::Key::map_look_exponent).defaultValue);
     BOOST_TEST(reg::find("map_look_start") == nullptr);
     BOOST_TEST(reg::find("map_look_full") == nullptr);
+}
+
+// A player who switched the cards off before there was a window of the messages keeps the post office of the original
+BOOST_AUTO_TEST_CASE(TheWindowOfTheMessagesFollowsTheCardsInOldSettings)
+{
+    for(const int cards : {0, 1})
+    {
+        libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+        section.setValue("ui_post_cards", cards);
+        BOOST_TEST(loadSection(section).get(K::ui_post_window) == cards);
+        // A value of its own counts
+        for(const int window : {0, 1})
+        {
+            section.setValue("ui_post_window", window);
+            BOOST_TEST(loadSection(section).get(K::ui_post_window) == window);
+            BOOST_TEST(loadSection(section).get(K::ui_post_cards) == cards);
+        }
+    }
 }
 
 BOOST_AUTO_TEST_CASE(OldKeysDoNotKeepTheOldLayout)

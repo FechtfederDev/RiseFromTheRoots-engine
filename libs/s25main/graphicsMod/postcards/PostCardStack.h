@@ -67,6 +67,8 @@ struct Durations
 struct Click
 {
     MapPoint pos = MapPoint::invalid();
+    /// The message clicked, for the window of the messages
+    std::string text;
     bool opensPostOffice() const { return !pos.isValid(); }
 };
 
@@ -109,6 +111,8 @@ public:
     /// the card
     std::optional<Click> click(unsigned slot, double nowS, const Durations& durations);
     void dismiss(unsigned slot);
+    /// The message is deleted: its place goes from its card, the card with its last place
+    void remove(const Message& message);
     void clear();
 
     const std::optional<Card>& getCard(unsigned slot) const;

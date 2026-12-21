@@ -4,7 +4,6 @@
 
 #include "graphicsMod/postcards/PostCards.h"
 #include "CollisionDetection.h"
-#include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
@@ -12,12 +11,14 @@
 #include "graphicsMod/course/CourseSession.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
+#include "graphicsMod/postcards/PostArchive.h"
+#include "graphicsMod/postcards/PostDrawing.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
 #include "ogl/FontStyle.h"
-#include "ogl/ITexture.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -45,7 +46,6 @@ namespace {
     constexpr tok::Rgba ATTACK = tok::GAUGE_LOW;
     constexpr float ATTACK_STRIPE_WIDTH = 4.f;
     constexpr float ATTACK_LINE_WIDTH = 1.5f;
-    constexpr float ATTACK_GROUND_ALPHA = 0.22f;
 
     struct State
     {
@@ -59,6 +59,8 @@ namespace {
         std::optional<unsigned> hoveredSlot;
     };
     State state;
+    /// Apart from the state of the cards, which starts anew while they are off or the original is shown
+    PostArchive archive;
 
     /// Real time: a card stays as long at every speed of the game and goes while it is paused, too. With reproducible
     /// frames the time of the game, so every capture shows the same.
@@ -88,80 +90,6 @@ namespace {
         constexpr int INSET = (RIGHT_COLUMN_WIDTH - panels::CLOSE_SIZE) / 2;
         return Rect(Position(card.right - INSET - panels::CLOSE_SIZE, card.top + INSET),
                     Extent(panels::CLOSE_SIZE, panels::CLOSE_SIZE));
-    }
-
-    /// The picture of the button of the category in the post office
-    unsigned getCategoryPicture(const PostCategory category)
-    {
-        switch(category)
-        {
-            case PostCategory::Military: return 30;
-            case PostCategory::Geologist: return 20;
-            case PostCategory::Economy: return 28;
-            case PostCategory::General:
-            case PostCategory::Diplomacy: break;
-        }
-        return 189;
-    }
-
-    ITexture* getSignTexture(const Resource resource)
-    {
-        // (the signs of a resource follow each other from little to much)
-        unsigned index = 0;
-        switch(resource.getType())
-        {
-            case ResourceType::Iron: index = 680; break;
-            case ResourceType::Gold: index = 683; break;
-            case ResourceType::Coal: index = 686; break;
-            case ResourceType::Granite: index = 689; break;
-            case ResourceType::Water: index = 692; break;
-            case ResourceType::Fish:
-            case ResourceType::Nothing: return nullptr;
-        }
-        return LOADER.getMapTexture(index + std::min(resource.getAmount() / 3u, 2u));
-    }
-
-    ITexture* getTexture(const Picture& picture)
-    {
-        switch(picture.kind)
-        {
-            case PictureKind::Building: return LOADER.getBuildingTex(picture.nation, picture.building);
-            case PictureKind::Ship: return LOADER.getTextureN("boot_z", 12);
-            case PictureKind::Sign: return getSignTexture(picture.resource);
-            case PictureKind::Category: break;
-        }
-        return nullptr;
-    }
-
-    void drawPicture(const Picture& picture, const Rect& box)
-    {
-        if(ITexture* texture = getTexture(picture))
-        {
-            // (a picture of the map, with its HD graphic)
-            const uiTheme::WorldPictureScope worldPicture;
-            panels::drawFittedPicture(*texture, box);
-        } else if(ITexture* symbol = LOADER.getTextureN("io", getCategoryPicture(picture.category)))
-            panels::drawFittedPicture(*symbol, box);
-    }
-
-    /// The lines of the text in this width, the last one ending in dots where there are more
-    std::vector<std::string> getTextLines(const std::string& text, const int maxWidth)
-    {
-        std::vector<std::string> lines;
-        size_t start = 0;
-        while(start < text.size())
-        {
-            const size_t end = std::min(text.find('\n', start), text.size());
-            for(std::string& line : panels::getLines(text.substr(start, end - start), TEXT_SIZE, maxWidth))
-                lines.push_back(std::move(line));
-            start = end + 1;
-        }
-        if(lines.size() > MAX_LINES)
-        {
-            lines.resize(MAX_LINES);
-            lines.back() += "...";
-        }
-        return lines;
     }
 
     /// Nothing of a card is drawn left of it: the edge of the screen, or of the window the stack stands beside
@@ -210,7 +138,8 @@ namespace {
                                        Extent(PICTURE_SIZE, PICTURE_SIZE)));
 
         const int textWidth = static_cast<int>(rect.getSize().x) - TEXT_LEFT - RIGHT_COLUMN_WIDTH;
-        const std::vector<std::string> lines = getTextLines(card.text, textWidth);
+        const std::vector<std::string> lines =
+          getTextLines(card.text, uiFont::Face::Text, TEXT_SIZE, textWidth, MAX_LINES);
         int lineY = centreY - LINE_HEIGHT * static_cast<int>(lines.size() - 1) / 2;
         for(const std::string& line : lines)
         {
@@ -265,12 +194,29 @@ bool isShown()
 void clear()
 {
     state = State();
+    archive.clear();
 }
 
 void onMessage(const PostMsg& msg, const GameWorldBase& world)
 {
     if(isShown())
         state.arrived.push_back(read(msg, world));
+    // (also while the original is shown for a moment)
+    if(reg::value(reg::Key::ui_post_window) != 0)
+        archive.add(msg, world);
+}
+
+PostArchive& getArchive()
+{
+    return archive;
+}
+
+void onMessageDeleted(const Message& message)
+{
+    helpers::eraseIf(state.arrived, [&message](const Message& arrived) {
+        return arrived.text == message.text && arrived.pos == message.pos;
+    });
+    state.stack.remove(message);
 }
 
 void update(const unsigned currentGF, const Rect& chat)
@@ -279,7 +225,7 @@ void update(const unsigned currentGF, const Rect& chat)
     state.hoveredSlot.reset();
     if(!isShown())
     {
-        clear();
+        state = State();
         return;
     }
     dropSkipped(currentGF);

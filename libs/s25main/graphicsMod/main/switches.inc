@@ -88,6 +88,9 @@ GM_SWITCH(ui_post_cards_s, Main, false, true, 2, 60, 0, 8, 8, Switch, Accepted, 
 GM_SWITCH(ui_post_cards_attack_s, Main, false, true, 2, 60, 0, 20, 20, Switch, Accepted, "2026-12-19",
           gettext_noop("Top level"), "", gettext_noop("A card of an attack stays"), "ui_post_cards",
           gettext_noop("Messages as cards: seconds the card of an attack or of a building lost by one stays"))
+GM_SWITCH(ui_post_window, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-20",
+          gettext_noop("Top level"), "", gettext_noop("Window of the messages"), "ui_theme",
+          gettext_noop("The post office as a list of all messages with the one chosen large on parchment"))
 GM_SWITCH(smooth_zoom, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Smooth wheel zoom"), "",
           gettext_noop("Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"))

@@ -20,9 +20,12 @@ namespace {
        gettext_noop("The new design of the menus and windows. Off: the original design")},
       {Key::far_view, Section::Interface, gettext_noop("Additional views"),
        gettext_noop("Military and economy view of the map. Needs the new GUI")},
-      {Key::ui_post_cards, Section::Interface, gettext_noop("Improved mailbox & notifications"),
-       gettext_noop("New messages show as small cards at the edge of the screen. Off: only in the post office, as in "
-                    "the original. Needs the new GUI")},
+      {Key::ui_post_cards,
+       Section::Interface,
+       gettext_noop("Improved mailbox & notifications"),
+       gettext_noop("New messages show as small cards at the edge of the screen, the mailbox lists all messages with "
+                    "the one chosen on parchment. Off: the post office of the original. Needs the new GUI"),
+       {Key::ui_post_window}},
       {Key::victory_review, Section::Interface, gettext_noop("Extensive victory screen"),
        gettext_noop("End of the game: the growth of the realms on the map and the statistics of all players. Off: the "
                     "window with the winner, as in the original. Needs the new GUI")},

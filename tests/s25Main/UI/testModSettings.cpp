@@ -68,8 +68,9 @@ struct SettingsFixture : uiHelper::Fixture
 
     SettingsFixture()
     {
-        for(const K key : {K::smooth_zoom_step, K::hold_zoom, K::ui_theme, K::far_view, K::construction_aid_hd,
-                           K::overlay_font_shown, K::power_saving, K::new_look, K::ui_post_cards, K::victory_review})
+        for(const K key :
+            {K::smooth_zoom_step, K::hold_zoom, K::ui_theme, K::far_view, K::construction_aid_hd, K::overlay_font_shown,
+             K::power_saving, K::new_look, K::ui_post_cards, K::ui_post_window, K::victory_review})
             valuesBefore.emplace_back(key, *switches::getByKey(reg::entry(key).key));
     }
     ~SettingsFixture()
@@ -276,6 +277,21 @@ BOOST_AUTO_TEST_CASE(PartnersAreSwitchedTogether)
     BOOST_TEST(options::isOn(option));
     switches::applyToGame(*switches::find("victory_review"), 0);
     BOOST_TEST(!options::isOn(option));
+}
+
+BOOST_AUTO_TEST_CASE(TheMailboxSwitchesTheCardsAndTheWindow)
+{
+    GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+    const auto& all = options::getOptions();
+    const auto isMailbox = [](const options::Option& option) { return option.key == K::ui_post_cards; };
+    const auto mailbox = std::find_if(all.begin(), all.end(), isMailbox);
+    BOOST_TEST_REQUIRE((mailbox != all.end()));
+    for(const int value : {0, 1})
+    {
+        options::set(*mailbox, settings, value != 0);
+        BOOST_TEST(reg::value(K::ui_post_cards) == value);
+        BOOST_TEST(reg::value(K::ui_post_window) == value);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(TooltipsNameNoKeyOfTheSettings)

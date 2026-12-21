@@ -32,6 +32,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/postcards/PostCards.h"
+#include "graphicsMod/postcards/PostWindow.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
@@ -544,6 +545,7 @@ void dskGameInterface::msgPaintAfter()
     // The new messages of the post office
     graphicsMod::postCards::update(world.getEvMgr().getCurrentGF(), messenger.getDrawnRect());
     graphicsMod::postCards::draw();
+    graphicsMod::postCards::syncWindow(gwv, getPostBox());
     // Last, above the windows: short notice after a key of the graphics mod
     graphicsMod::switchNotice::draw();
 }
@@ -765,13 +767,8 @@ bool dskGameInterface::contextClick(const MouseCoords& mc)
 bool dskGameInterface::clickPostCard(const Position& pos)
 {
     const auto result = graphicsMod::postCards::onLeftDown(pos);
-    if(result.click && result.click->opensPostOffice())
-    {
-        // (made anew if it is open, so it shows the latest message)
-        WINDOWMANAGER.replaceWindow(std::make_unique<iwPostWindow>(gwv, getPostBox()));
+    if(result.click && graphicsMod::postCards::execute(*result.click, gwv, getPostBox()))
         updatePostIcon(getPostBox().getNumMsgs(), false);
-    } else if(result.click)
-        gwv.moveToMapPt(result.click->pos);
     return result.isUsed;
 }
 

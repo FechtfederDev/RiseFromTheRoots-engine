@@ -97,6 +97,21 @@ BOOST_AUTO_TEST_CASE(ACardWithoutPlaceOrWithAQuestionOpensThePostOffice)
     BOOST_TEST(stack.isEmpty());
 }
 
+BOOST_AUTO_TEST_CASE(AMessageDeletedLeavesItsCard)
+{
+    add(makeMessage("Found coal", MapPoint(1, 1)));
+    add(makeMessage("Found coal", MapPoint(2, 2)));
+    add(makeMessage("Completed the ordered amount of tools."));
+    stack.remove(makeMessage("Found coal", MapPoint(2, 2)));
+    BOOST_TEST_REQUIRE(stack.getCard(0).has_value());
+    BOOST_TEST_REQUIRE(stack.getCard(0)->places.size() == 1u);
+    BOOST_TEST(stack.getCard(0)->places.front().pos == MapPoint(1, 1));
+    stack.remove(makeMessage("Found coal", MapPoint(1, 1)));
+    BOOST_TEST(!stack.getCard(0).has_value());
+    stack.remove(makeMessage("Completed the ordered amount of tools."));
+    BOOST_TEST(stack.isEmpty());
+}
+
 BOOST_AUTO_TEST_CASE(ACardGoesAfterItsTimeAndAnAttackStaysLonger)
 {
     add(makeMessage("Found coal", MapPoint(1, 1)));

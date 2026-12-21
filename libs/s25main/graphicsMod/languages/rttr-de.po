@@ -4109,8 +4109,8 @@ msgid "Improved mailbox & notifications"
 msgstr "Verbessertes Postfach & Benachrichtigungen"
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
-msgid "New messages show as small cards at the edge of the screen. Off: only in the post office, as in the original. Needs the new GUI"
-msgstr "Neue Nachrichten erscheinen als kleine Karten am Bildschirmrand. Aus: nur im Postfach, wie im Original. Braucht die neue GUI"
+msgid "New messages show as small cards at the edge of the screen, the mailbox lists all messages with the one chosen on parchment. Off: the post office of the original. Needs the new GUI"
+msgstr "Neue Nachrichten erscheinen als kleine Karten am Bildschirmrand, das Postfach zeigt alle Nachrichten als Liste und die gewählte auf Pergament. Aus: das Postfach des Originals. Braucht die neue GUI"
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
 msgid "Extensive victory screen"
@@ -4327,3 +4327,75 @@ msgstr "Sie gehören in diesen Ordner:"
 #: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
 msgid "Please run the setup (%1%). It converts the graphics and puts them there. Then start the game again."
 msgstr "Bitte das Setup ausführen (%1%). Es wandelt die Grafiken um und legt sie dort ab. Danach das Spiel neu starten."
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Window of the messages"
+msgstr "Nachrichtenfenster"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "The post office as a list of all messages with the one chosen large on parchment"
+msgstr "Die Post als Liste aller Nachrichten, die gewählte groß auf Pergament"
+
+#: libs/s25main/graphicsMod/postcards/PostArchive.cpp
+msgid "just now"
+msgstr "gerade eben"
+
+#: libs/s25main/graphicsMod/postcards/PostArchive.cpp
+msgid "%1% min ago"
+msgstr "vor %1% min"
+
+#: libs/s25main/graphicsMod/postcards/PostArchive.cpp
+msgid "%1% h %2% min ago"
+msgstr "vor %1% h %2% min"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Messages"
+msgstr "Nachrichten"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Geologists"
+msgstr "Geologen"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Accept"
+msgstr "Annehmen"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Decline"
+msgstr "Ablehnen"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Delete this"
+msgstr "Löschen"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Delete all %1%"
+msgstr "Alle %1% löschen"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Delete all: %1%"
+msgstr "Alle löschen: %1%"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Delete all messages"
+msgstr "Alle Nachrichten löschen"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Mission goal"
+msgstr "Missionsziel"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "Game time %1%"
+msgstr "Spielzeit %1%"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "%1% of %2%"
+msgstr "%1% von %2%"
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "All messages of the game stand in this window, the latest at the top, messages alike in one row. The symbols above the list show one category only. The message chosen stands at the right with its age and its time of the game. With the key Delete it goes, with + and - the newer or older one is shown, with g the map moves to its place."
+msgstr "Alle Nachrichten des Spiels stehen in diesem Fenster, die neueste oben, gleiche Nachrichten in einer Zeile. Die Symbole über der Liste zeigen nur eine Kategorie. Die gewählte Nachricht steht rechts mit Alter und Spielzeit. Mit Entf wird sie gelöscht, mit + und - kommt die neuere oder ältere, mit g springt die Karte zu ihrem Ort."
+
+#: libs/s25main/graphicsMod/postcards/PostWindow.cpp
+msgid "General messages"
+msgstr "Allgemein"

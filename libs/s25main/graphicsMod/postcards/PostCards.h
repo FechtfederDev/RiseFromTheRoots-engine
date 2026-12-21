@@ -16,13 +16,20 @@ class PostMsg;
 /// Only while the new interface is shown. Display only.
 namespace graphicsMod::postCards {
 
+class PostArchive;
+
 /// The cards are switched on and the new interface is shown
 bool isShown();
 
-/// dskGameInterface: a game starts or ends without cards
+/// dskGameInterface: a game starts or ends without cards and messages kept
 void clear();
-/// dskGameInterface::newPostMessage: the message gets its card when the next frame is drawn
+/// dskGameInterface::newPostMessage: the message gets its card when the next frame is drawn and is kept for the
+/// window of the messages
 void onMessage(const PostMsg& msg, const GameWorldBase& world);
+/// The messages of the running game, forgotten when a game starts or ends
+PostArchive& getArchive();
+/// The player deleted the message in the window of the messages: its card goes, too
+void onMessageDeleted(const Message& message);
 /// dskGameInterface::msgPaintAfter: takes in the new messages and places the cards of this frame, after the windows of
 /// the views: they keep clear of these and of the lines of the chat. While the review of the game at its end is open
 /// there are none, the new messages come when it is closed.

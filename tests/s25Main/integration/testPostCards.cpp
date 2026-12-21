@@ -7,11 +7,13 @@
 #include "WindowManager.h"
 #include "buildings/nobMilitary.h"
 #include "desktops/dskGameInterface.h"
+#include "driver/KeyEvent.h"
 #include "driver/MouseCoords.h"
 #include "factories/BuildingFactory.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/course/CourseSession.h"
 #include "graphicsMod/postcards/PostCards.h"
+#include "graphicsMod/postcards/PostWindow.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "ingameWindows/IngameWindow.h"
 #include "mockupDrivers/MockupVideoDriver.h"
@@ -42,7 +44,9 @@ struct PostDesktop : dskGameInterface
     void msgPaintBefore() override {}
     void msgPaintAfter() override {}
     using dskGameInterface::getPostBox;
+    using dskGameInterface::gwv;
     using dskGameInterface::isScrolling;
+    using dskGameInterface::msgKeyDown;
     using dskGameInterface::msgLeftDown;
     using dskGameInterface::msgRightDown;
 
@@ -170,6 +174,47 @@ BOOST_AUTO_TEST_CASE(AQuestionOpensThePostOffice)
     const IngameWindow* window = WINDOWMANAGER.getTopMostWindow();
     BOOST_TEST_REQUIRE(window);
     BOOST_TEST(window->getID() == static_cast<unsigned>(CGI_POSTOFFICE));
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowShowsTheMessageOfTheCardClicked)
+{
+    reg::set(reg::Key::ui_post_window, 1);
+    // (a question opens the window, the other one that came later is not shown)
+    send(std::make_unique<DiplomacyPostQuestion>(0, PactType::TreatyOfAlliance, 0, game.world.getPlayer(1), 0));
+    runFrames();
+    send(std::make_unique<DiplomacyPostQuestion>(1, PactType::NonAgressionPact, 0, game.world.getPlayer(1), 0));
+    BOOST_TEST(desktop->msgLeftDown(MouseCoords(onCard)));
+    auto* window = dynamic_cast<postCards::PostWindow*>(WINDOWMANAGER.getTopMostWindow());
+    BOOST_TEST_REQUIRE(window);
+    BOOST_TEST_REQUIRE(window->getSelection().getShown());
+    BOOST_TEST_REQUIRE(window->getSelection().getShown()->question.has_value());
+    BOOST_TEST((window->getSelection().getShown()->question->pact == PactType::TreatyOfAlliance));
+
+    // A card with a place moves the map and shows its message in the open window
+    postCards::clear();
+    sendWithPlace();
+    runFrames();
+    const DrawPoint before = desktop->getView().getOffset();
+    BOOST_TEST(desktop->msgLeftDown(MouseCoords(onCard)));
+    BOOST_TEST((desktop->getView().getOffset() != before));
+    BOOST_TEST(WINDOWMANAGER.getTopMostWindow() == window);
+    BOOST_TEST_REQUIRE(window->getSelection().getShown());
+    BOOST_TEST(window->getSelection().getShown()->message.text == "Found coal");
+}
+
+BOOST_AUTO_TEST_CASE(AMessageDeletedInTheWindowLosesItsCard)
+{
+    reg::set(reg::Key::ui_post_window, 1);
+    sendWithPlace();
+    runFrames();
+    BOOST_TEST(desktop->msgKeyDown(KeyEvent(U'n')));
+    postCards::syncWindow(desktop->gwv, desktop->getPostBox());
+    auto* window = dynamic_cast<postCards::PostWindow*>(WINDOWMANAGER.getTopMostWindow());
+    BOOST_TEST_REQUIRE(window);
+    BOOST_TEST(window->msgKeyDown(KeyEvent(KeyType::Delete)));
+    BOOST_TEST(desktop->getPostBox().getNumMsgs() == 0u);
+    runFrames();
+    BOOST_TEST(!postCards::onLeftDown(onCard).isUsed);
 }
 
 BOOST_AUTO_TEST_CASE(NoCardOfAPartOfTheGameThePlayerSkips)

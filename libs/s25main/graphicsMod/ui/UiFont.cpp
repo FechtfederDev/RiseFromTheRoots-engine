@@ -85,7 +85,7 @@ namespace {
             entry.second.texture.reset();
     }
 
-    FaceData& getFace(Face face) { return state().faces[face == Face::Title ? 1 : 0]; }
+    FaceData& getFace(Face face) { return state().faces[face == Face::Text ? 0 : 1]; }
 
     bool readFace(const std::string& path, FaceData& face)
     {
