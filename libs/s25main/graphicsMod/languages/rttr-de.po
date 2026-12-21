@@ -2847,6 +2847,30 @@ msgstr "Marke der Gegner"
 msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now bear a plain mark on the ground in the colour of their owner instead of being highlighted, its opacity that of the highlight (0 highlight, 1 mark)"
 msgstr "Militär als Kartentisch: Militärgebäude und Katapulte der Gegner, wo sie gerade zu sehen sind, tragen eine schlichte Marke am Boden in der Farbe ihres Besitzers statt hervorgehoben zu werden, ihre Deckkraft die der Hervorhebung (0 Hervorhebung, 1 Marke)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Ornament of the nations"
+msgstr "Ornament der Völker"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: the circle under a military building bears an ornament of the nation of the building instead of the ticks, far away only plain rings (0 ticks, 1 ornament)"
+msgstr "Militär als Kartentisch: Der Kreis unter einem Militärgebäude trägt statt der Teilstriche ein Ornament des Volkes des Gebäudes, aus der Ferne nur schlichte Ringe (0 Teilstriche, 1 Ornament)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Rise of the strong circles"
+msgstr "Aufstieg der starken Kreise"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: pixels of the world the ornament of the circle under a strong military building rises into the air (0 none)"
+msgstr "Militär als Kartentisch: Pixel der Welt, um die sich das Ornament des Kreises unter einem starken Militärgebäude in die Luft hebt (0 keiner)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Motes of the strong circles"
+msgstr "Lichtfunken der starken Kreise"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: motes of light rising from the ornament of the circle under a strong military building (0 none)"
+msgstr "Militär als Kartentisch: Lichtfunken, die vom Ornament des Kreises unter einem starken Militärgebäude aufsteigen (0 keine)"
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Enemies as a mark (0 highlight, 1 mark)"
 msgstr "Gegner als Marke (0 Hervorhebung, 1 Marke)"

@@ -223,6 +223,18 @@ GM_SWITCH(far_view_military_enemy_mark, Main, false, true, 0, 1, 0, 0, 0, Switch
           gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
                        "seen now bear a plain mark on the ground in the colour of their owner instead of being "
                        "highlighted, its opacity that of the highlight (0 highlight, 1 mark)"))
+GM_SWITCH(far_view_military_rune_nation, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Ornament of the nations"), "far_view_military_table",
+          gettext_noop("Military view as a map table: the circle under a military building bears an ornament of the "
+                       "nation of the building instead of the ticks, far away only plain rings (0 ticks, 1 ornament)"))
+GM_SWITCH(far_view_military_rune_rise_px, Main, false, true, 0, 30, 0, 10, 10, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Rise of the strong circles"), "far_view_military_table",
+          gettext_noop("Military view as a map table: pixels of the world the ornament of the circle under a strong "
+                       "military building rises into the air (0 none)"))
+GM_SWITCH(far_view_military_rune_motes, Main, false, true, 0, 16, 0, 8, 8, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Motes of the strong circles"), "far_view_military_table",
+          gettext_noop("Military view as a map table: motes of light rising from the ornament of the circle under a "
+                       "strong military building (0 none)"))
 GM_SWITCH(far_view_blueprint_opacity_percent, Main, false, true, 10, 100, 0, 40, 40, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint opacity"), "far_view_mode",
           gettext_noop("Plan look: opacity of the toned objects over the ground in percent"))
