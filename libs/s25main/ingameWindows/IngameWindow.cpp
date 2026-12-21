@@ -11,6 +11,7 @@
 #include "WindowManager.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/EnumRange.h"
 #include "helpers/MultiArray.h"
 #include "helpers/containerUtils.h"
@@ -323,6 +324,8 @@ void IngameWindow::drawImpl()
         setActive(true);
     if(!isMinimized_)
         drawBackground();
+    if(DrawThemedFrame())
+        return;
     // Black border
     // TODO: It would be better if this was included in the windows size. But the controls are added with absolute
     // positions so adding the border to the size would move the border imgs inward into the content.
@@ -461,8 +464,54 @@ void IngameWindow::drawImpl()
 
 void IngameWindow::drawBackground()
 {
-    if(background)
-        background->drawPart(Rect(getPos() + DrawPoint(contentOffset), getIwSize()));
+    const Rect clientRect(getPos() + DrawPoint(contentOffset), getIwSize());
+    if(background && !graphicsMod::uiTheme::drawWindowBackground(clientRect))
+        background->drawPart(clientRect);
+}
+
+bool IngameWindow::DrawThemedFrame()
+{
+    namespace uiTheme = graphicsMod::uiTheme;
+    const auto toThemeState = [](ButtonState state) {
+        switch(state)
+        {
+            case ButtonState::Up: break;
+            case ButtonState::Hover: return uiTheme::ButtonState::Hover;
+            case ButtonState::Pressed: return uiTheme::ButtonState::Pressed;
+        }
+        return uiTheme::ButtonState::Up;
+    };
+    uiTheme::TitleButton rightKind = uiTheme::TitleButton::None;
+    if(!isModal())
+    {
+        if(!SETTINGS.interface.enableWindowPinning)
+            rightKind = uiTheme::TitleButton::Minimize;
+        else
+            rightKind = isPinned_ ? uiTheme::TitleButton::Unpin : uiTheme::TitleButton::Pin;
+    }
+    uiTheme::WindowFrame frame;
+    frame.rect = Rect(getPos(), getSize());
+    frame.contentOffset = contentOffset;
+    frame.contentOffsetEnd = contentOffsetEnd;
+    frame.title = title_;
+    frame.isActive = isActive();
+    frame.isMoving = isMoving;
+    frame.isMinimized = isMinimized_;
+    frame.leftButton = getButtonBounds(IwButton::Close);
+    if(closeBehavior_ != CloseBehavior::Custom)
+        frame.leftButtonKind = uiTheme::TitleButton::Close;
+    frame.leftButtonState = toThemeState(buttonStates_[IwButton::Close]);
+    frame.rightButton = getButtonBounds(IwButton::PinOrMinimize);
+    frame.rightButtonKind = rightKind;
+    frame.rightButtonState = toThemeState(buttonStates_[IwButton::PinOrMinimize]);
+    if(!uiTheme::drawWindowFrame(frame))
+        return false;
+    if(!isMinimized_)
+    {
+        Window::drawImpl();
+        drawContent();
+    }
+    return true;
 }
 
 void IngameWindow::moveToCenter()

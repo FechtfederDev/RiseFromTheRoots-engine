@@ -75,6 +75,7 @@ AddDirectory(gameTypes)
 AddDirectory(graphicsMod)
 AddDirectory(graphicsMod/frame)
 AddDirectory(graphicsMod/terrain)
+AddDirectory(graphicsMod/ui)
 AddDirectory(graphicsMod/water)
 AddDirectory(hd)
 AddDirectory(helpers)
@@ -129,6 +130,8 @@ target_link_libraries(graphicsModCore PUBLIC glad Boost::filesystem Boost::disab
 
 add_library(s25Main STATIC ${s25Main_SRCS})
 target_include_directories(s25Main PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# stb_truetype (single header, third party) for the TrueType fonts of the interface theme (graphicsMod/ui)
+target_include_directories(s25Main SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/external/stb)
 set_target_properties(s25Main PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_features(s25Main PUBLIC cxx_std_17)
 

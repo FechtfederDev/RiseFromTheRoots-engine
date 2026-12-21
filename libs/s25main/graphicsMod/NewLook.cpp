@@ -5,6 +5,7 @@
 #include "NewLook.h"
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include <mygettext/mygettext.h>
 
 namespace graphicsMod { namespace newLook {
@@ -32,19 +33,21 @@ namespace graphicsMod { namespace newLook {
 
     bool isAvailable()
     {
-        return switches::isAvailable(hd()) || switches::isAvailable(look()) || switches::isAvailable(font());
+        return switches::isAvailable(hd()) || switches::isAvailable(look()) || switches::isAvailable(font())
+               || uiTheme::isEnabled();
     }
 
     bool isOn()
     {
         // The target of the all key is "off" if any loaded part is shown
         return !getAllTarget(switches::isAvailable(hd()), isShown(hd()), switches::isAvailable(look()), isShown(look()),
-                             switches::isAvailable(font()), isShown(font()))
+                             switches::isAvailable(font()), isShown(font()), uiTheme::isEnabled(), uiTheme::isShown())
                && isAvailable();
     }
 
     void setOn(bool on)
     {
+        uiTheme::setShown(on);
         for(const switches::Switch* sw : {&font(), &hd()})
         {
             if(switches::isAvailable(*sw))
@@ -59,9 +62,11 @@ namespace graphicsMod { namespace newLook {
             switches::applyToGame(look(), 0u); // Shown as off while held back, the switch itself can still be on
     }
 
-    bool getAllTarget(bool hdLoaded, bool hdShown, bool lookLoaded, bool lookShown, bool fontLoaded, bool fontShown)
+    bool getAllTarget(bool hdLoaded, bool hdShown, bool lookLoaded, bool lookShown, bool fontLoaded, bool fontShown,
+                      bool uiChosen, bool uiShown)
     {
-        return !((hdLoaded && hdShown) || (lookLoaded && lookShown) || (fontLoaded && fontShown));
+        return !((hdLoaded && hdShown) || (lookLoaded && lookShown) || (fontLoaded && fontShown)
+                 || (uiChosen && uiShown));
     }
 
     std::string getTitle(bool colon)
@@ -82,6 +87,7 @@ namespace graphicsMod { namespace newLook {
         if(settings.get(graphicsMod::reg::Key::new_look))
             return;
         // Before the first frame: the look is set up on first use, so only the flags are set
+        uiTheme::setShown(false);
         if(switches::isAvailable(font()))
             switches::applyToGame(font(), 0u);
         switches::applyToGame(hd(), 0u);

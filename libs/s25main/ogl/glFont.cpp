@@ -9,6 +9,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "glArchivItem_Bitmap_Raw.h"
 #include "graphicsMod/EffectBatch.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/containerUtils.h"
 #include "libsiedler2/ArchivItem_Bitmap_Player.h"
 #include "libsiedler2/ArchivItem_Font.h"
@@ -175,6 +176,8 @@ void glFont::draw(DrawPoint pos, const std::string& text, FontStyle format, unsi
                   const std::string& end) const
 {
     RTTR_Assert(s25util::isValidUTF8(text));
+    if(graphicsMod::uiTheme::drawText(*this, pos, text, format, color, maxWidth, end))
+        return;
 
     unsigned maxNumChars;
     unsigned short textWidth;

@@ -1,0 +1,387 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "UiTheme.h"
+#include "Loader.h"
+#include "RttrConfig.h"
+#include "UiFont.h"
+#include "UiPainter.h"
+#include "drivers/VideoDriverWrapper.h"
+#include "files.h"
+#include "graphicsMod/Register.h"
+#include "ogl/glFont.h"
+#include "gameTypes/TextureColor.h"
+#include "s25util/colors.h"
+#include <glad/glad.h>
+#include <algorithm>
+#include <cmath>
+
+namespace graphicsMod::uiTheme {
+
+namespace {
+    namespace tok = uiTokens;
+    using uiPainter::RectF;
+
+    /// Size of the TrueType fonts relative to the line height of the bitmap font they replace: the capitals of
+    /// Inter come out about as high as those of the original, the inscription capitals of the titles a bit higher
+    constexpr float TEXT_SIZE_FACTOR = 0.95f;
+    constexpr float TITLE_SIZE_FACTOR = 1.1f;
+    /// Smallest font size in screen pixels, smaller glyphs are not legible
+    constexpr unsigned MIN_FONT_PIXELS = 6;
+    /// Opacity of the shadow of a text drawn with outline in the original (texts over pictures)
+    constexpr float TEXT_SHADOW_ALPHA = 0.6f;
+    /// Grey of the texts of disabled buttons in RttR
+    constexpr unsigned COLOR_DISABLED_TEXT = 0xFFBBBBBB;
+    /// Inset of the symbols in the buttons of the title bar
+    constexpr float BUTTON_INSET = 3.f;
+    constexpr float SYMBOL_WIDTH = 1.2f;
+    /// Space between a button of the title bar and the title
+    constexpr unsigned TITLE_MARGIN = 2;
+    /// The highlight of a title button stays inside its bounds by this much
+    constexpr float BUTTON_MARGIN = 1.f;
+    /// Pin symbol: height of the head and inset of its sides, in parts of the symbol
+    constexpr float PIN_HEAD_HEIGHT = 0.45f;
+    constexpr float PIN_HEAD_INSET = 0.25f;
+    /// Shadow under a raised field: moved down by one unit (0 1px 0 of the design)
+    constexpr float FIELD_SHADOW_OFFSET = 1.f;
+
+    struct State
+    {
+        bool isShown = true;
+        bool hasTriedFonts = false;
+    };
+    State& state()
+    {
+        static State s;
+        return s;
+    }
+
+    bool ensureFonts()
+    {
+        State& s = state();
+        if(!s.hasTriedFonts)
+        {
+            s.hasTriedFonts = true;
+            uiFont::load(RTTRCONFIG.expandPath(s25::folders::fonts).string());
+        }
+        return uiFont::isLoaded();
+    }
+
+    constexpr tok::Rgba toRgba(unsigned color)
+    {
+        return tok::Rgba(static_cast<uint8_t>(getRed(color)), static_cast<uint8_t>(getGreen(color)),
+                         static_cast<uint8_t>(getBlue(color)), static_cast<uint8_t>(getAlpha(color)));
+    }
+    constexpr unsigned toColor(tok::Rgba c, unsigned alpha)
+    {
+        return makeColor(static_cast<unsigned char>(alpha), c.r, c.g, c.b);
+    }
+
+    RectF toRectF(const Rect& rect)
+    {
+        return RectF(static_cast<float>(rect.left), static_cast<float>(rect.top), static_cast<float>(rect.right),
+                     static_cast<float>(rect.bottom));
+    }
+
+    bool isAccent(TextureColor color) { return color == TextureColor::Red1 || color == TextureColor::Red2; }
+
+    struct BoxStyle
+    {
+        BoxStyle(tok::Rgba fillColor, tok::Rgba borderColor, bool checked)
+            : fill(fillColor), border(borderColor), isChecked(checked)
+        {}
+        tok::Rgba fill;
+        tok::Rgba border;
+        /// Terracotta tint of a checked control
+        bool isChecked;
+    };
+
+    BoxStyle getStyle(const Box& box)
+    {
+        if(isAccent(box.color))
+        {
+            if(!box.isElevated)
+                return BoxStyle(tok::ACCENT_PRESSED, tok::ACCENT_PRESSED, false);
+            return BoxStyle(box.isHighlighted ? tok::ACCENT_HOVER : tok::ACCENT, tok::ACCENT_PRESSED, false);
+        }
+        if(!box.isElevated)
+            return BoxStyle(tok::BAR, box.isIlluminated ? tok::ACCENT : tok::LINE, box.isIlluminated);
+        if(box.isHighlighted)
+            return BoxStyle(tok::SURFACE_HOVER, tok::ORNAMENT, box.isIlluminated);
+        return BoxStyle(box.color == TextureColor::Grey ? tok::SURFACE : tok::SURFACE_RAISED,
+                        box.isIlluminated ? tok::ORNAMENT : tok::LINE, box.isIlluminated);
+    }
+
+    tok::Rgba fade(tok::Rgba color, bool isDisabled)
+    {
+        return isDisabled ? tok::withAlpha(color, tok::DISABLED_ALPHA) : color;
+    }
+
+    /// Text with the TrueType face in a box of the given height (the line height of the bitmap font), aligned and
+    /// shortened like glFont::Draw
+    bool drawFaceText(uiFont::Face face, unsigned boxHeight, float sizeView, DrawPoint pos, const std::string& text,
+                      FontStyle format, unsigned color, unsigned short maxWidth, const std::string& end)
+    {
+        const float scale = uiPainter::getScale();
+        const unsigned pixels = std::max(MIN_FONT_PIXELS, static_cast<unsigned>(std::lround(sizeView * scale)));
+        const bool isTitle = face == uiFont::Face::Title;
+        const float spacing = isTitle ? tok::TITLE_TRACKING : 0.f;
+        const auto prepare = [isTitle](const std::string& s) {
+            return isTitle ? uiFont::toUpper(uiFont::decode(s)) : uiFont::decode(s);
+        };
+        std::u32string glyphs = prepare(text);
+        const auto width = uiFont::getWidth(face, pixels, glyphs, spacing);
+        if(!width)
+            return false;
+        float widthView = *width / scale;
+        if(maxWidth != 0xFFFF && widthView > maxWidth)
+        {
+            const std::u32string endGlyphs = prepare(end);
+            const auto endWidth = uiFont::getWidth(face, pixels, endGlyphs, spacing);
+            if(!endWidth)
+                return false;
+            // As the original: if the end does not fit, nothing is drawn
+            if(*endWidth / scale > maxWidth)
+                return true;
+            while(!glyphs.empty())
+            {
+                glyphs.pop_back();
+                const auto shortWidth = uiFont::getWidth(face, pixels, glyphs + endGlyphs, spacing);
+                if(shortWidth && *shortWidth / scale <= maxWidth)
+                    break;
+            }
+            if(glyphs.empty() && endGlyphs.empty())
+                return true;
+            glyphs += endGlyphs;
+            widthView = uiFont::getWidth(face, pixels, glyphs, spacing).value_or(0.f) / scale;
+        }
+
+        // Alignment as glFont::Draw, the capitals centred in the line of the bitmap font
+        if(format.is(FontStyle::BOTTOM))
+            pos.y -= static_cast<int>(boxHeight);
+        else if(format.is(FontStyle::VCENTER))
+            pos.y -= static_cast<int>(boxHeight / 2);
+        auto x = static_cast<float>(pos.x);
+        if(format.is(FontStyle::RIGHT))
+            x -= widthView;
+        else if(format.is(FontStyle::CENTER))
+            x -= widthView / 2.f;
+        const float capView = uiFont::getCapHeight(face, pixels) / scale;
+        const float baseline = static_cast<float>(pos.y) + ((static_cast<float>(boxHeight) + capView) / 2.f);
+
+        // The glyphs are laid out in screen pixels from an origin on a whole screen pixel
+        GLfloat modelview[16];
+        glGetFloatv(GL_MODELVIEW_MATRIX, modelview);
+        const float devX = std::round((x + modelview[12]) * scale);
+        const float devY = std::round((baseline + modelview[13]) * scale);
+        glPushMatrix();
+        glTranslatef((devX / scale) - modelview[12], (devY / scale) - modelview[13], 0.f);
+        glScalef(1.f / scale, 1.f / scale, 1.f);
+        const tok::Rgba rgba = toRgba(mapTextColor(color));
+        bool isDrawn = true;
+        if(!format.is(FontStyle::NO_OUTLINE))
+            isDrawn = uiFont::draw(face, pixels, 1.f, 1.f, glyphs,
+                                   tok::Rgba(0, 0, 0, static_cast<uint8_t>(rgba.a * TEXT_SHADOW_ALPHA)), spacing);
+        isDrawn = isDrawn && uiFont::draw(face, pixels, 0.f, 0.f, glyphs, rgba, spacing);
+        glPopMatrix();
+        return isDrawn;
+    }
+
+    /// True while the interface is drawn with its own projection: a zoomed view (the game world) keeps the bitmap
+    /// font, the theme lays out for the GUI scale only
+    bool isInterfaceProjection()
+    {
+        GLfloat projection[16];
+        glGetFloatv(GL_PROJECTION_MATRIX, projection);
+        const Extent renderSize = VIDEODRIVER.getRenderSize();
+        return renderSize.x > 0 && std::abs((projection[0] * static_cast<float>(renderSize.x)) - 2.f) < 1e-3f;
+    }
+
+    void drawTitleButton(const Rect& bounds, TitleButton kind, ButtonState buttonState)
+    {
+        if(kind == TitleButton::None)
+            return;
+        const float scale = uiPainter::getScale();
+        const RectF r = uiPainter::snap(toRectF(bounds).grown(-BUTTON_MARGIN), scale);
+        if(buttonState == ButtonState::Hover)
+            uiPainter::fillRoundRect(r, tok::RADIUS_SMALL, tok::SURFACE_HOVER);
+        else if(buttonState == ButtonState::Pressed)
+            uiPainter::fillRoundRect(r, tok::RADIUS_SMALL, tok::ACCENT_PRESSED);
+        const tok::Rgba color = buttonState == ButtonState::Up ? tok::TEXT_QUIET : tok::TEXT;
+        const RectF s = r.grown(-BUTTON_INSET);
+        const float cx = (s.left + s.right) / 2.f;
+        switch(kind)
+        {
+            case TitleButton::None: break;
+            case TitleButton::Close:
+                uiPainter::line(s.left, s.top, s.right, s.bottom, SYMBOL_WIDTH, color);
+                uiPainter::line(s.left, s.bottom, s.right, s.top, SYMBOL_WIDTH, color);
+                break;
+            case TitleButton::Minimize:
+                uiPainter::line(s.left, s.bottom - SYMBOL_WIDTH, s.right, s.bottom - SYMBOL_WIDTH, SYMBOL_WIDTH, color);
+                break;
+            case TitleButton::Pin:
+            case TitleButton::Unpin:
+            {
+                const tok::Rgba pinColor = kind == TitleButton::Unpin ? tok::ACCENT : color;
+                const float head = s.top + (s.getHeight() * PIN_HEAD_HEIGHT);
+                const float inset = s.getWidth() * PIN_HEAD_INSET;
+                uiPainter::fillRect(RectF(s.left + inset, s.top, s.right - inset, head), pinColor);
+                uiPainter::line(s.left, head, s.right, head, SYMBOL_WIDTH, pinColor);
+                uiPainter::line(cx, head, cx, s.bottom, SYMBOL_WIDTH, pinColor);
+                break;
+            }
+        }
+    }
+} // namespace
+
+bool isEnabled()
+{
+    // The switch is looked up by its key: without it in the register the theme is never chosen
+    static const reg::Entry* const entry = reg::find("ui_theme");
+    return entry && reg::value(reg::keyOf(*entry)) != 0;
+}
+
+bool isShown()
+{
+    return state().isShown;
+}
+
+void setShown(bool shown)
+{
+    state().isShown = shown;
+}
+
+bool isActive()
+{
+    return isShown() && isEnabled();
+}
+
+unsigned mapTextColor(unsigned color)
+{
+    const unsigned alpha = getAlpha(color);
+    switch(color | 0xFF000000u)
+    {
+        case COLOR_YELLOW:
+        case COLOR_WHITE: return toColor(tok::TEXT, alpha);
+        case COLOR_ORANGE: return toColor(tok::TEXT_TITLE, alpha);
+        case COLOR_GREEN: return toColor(tok::GOOD, alpha);
+        case COLOR_RED: return toColor(tok::BAD, alpha);
+        case COLOR_GREY:
+        case COLOR_DISABLED_TEXT: return toColor(tok::TEXT_QUIET, alpha);
+        default: return color;
+    }
+}
+
+float getTextSize(unsigned lineHeight, bool isTitle)
+{
+    return static_cast<float>(lineHeight) * (isTitle ? TITLE_SIZE_FACTOR : TEXT_SIZE_FACTOR);
+}
+
+bool drawBox(const Box& box)
+{
+    if(!isActive())
+        return false;
+    const float scale = uiPainter::getScale();
+    const RectF r = uiPainter::snap(toRectF(box.rect), scale);
+    const BoxStyle style = getStyle(box);
+    const bool isDisabled = (box.contentColor | 0xFF000000u) != COLOR_WHITE;
+    if(box.part != BoxPart::Border)
+    {
+        // A small shadow under raised fields lifts them from the surface
+        if(box.isElevated && box.part == BoxPart::Full)
+            uiPainter::fillRoundRect(
+              RectF(r.left, r.top + FIELD_SHADOW_OFFSET, r.right, r.bottom + FIELD_SHADOW_OFFSET), tok::RADIUS,
+              fade(tok::SHADOW_SMALL, isDisabled));
+        uiPainter::fillRoundRect(r, tok::RADIUS, fade(style.fill, isDisabled));
+        if(style.isChecked)
+            uiPainter::fillRoundRect(r, tok::RADIUS, fade(tok::ACCENT_SOFT, isDisabled));
+    }
+    if(box.part != BoxPart::Content)
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, fade(style.border, isDisabled));
+    return true;
+}
+
+bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original)
+{
+    if(!isActive())
+        return false;
+    // Only the backgrounds of the menus: the pictures of the loading screens and the splash stay
+    const bool isMenuBackground = &original == LOADER.getImageN("menu", 0)
+                                  || &original == LOADER.getImageN("setup013", 0)
+                                  || &original == LOADER.getImageN("setup015", 0);
+    if(!isMenuBackground)
+        return false;
+    const float scale = uiPainter::getScale();
+    const RectF r = toRectF(rect);
+    uiPainter::fillRect(r, tok::GROUND);
+    uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
+    uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
+    return true;
+}
+
+bool drawWindowBackground(const Rect& rect)
+{
+    if(!isActive())
+        return false;
+    uiPainter::fillRect(uiPainter::snap(toRectF(rect), uiPainter::getScale()), tok::SURFACE);
+    return true;
+}
+
+bool drawWindowFrame(const WindowFrame& frame)
+{
+    if(!isActive())
+        return false;
+    const float scale = uiPainter::getScale();
+    const RectF r = uiPainter::snap(toRectF(frame.rect), scale);
+    const auto left = static_cast<float>(frame.contentOffset.x);
+    const auto top = static_cast<float>(frame.contentOffset.y);
+    const auto right = static_cast<float>(frame.contentOffsetEnd.x);
+    const auto bottom = static_cast<float>(frame.contentOffsetEnd.y);
+
+    uiPainter::dropShadow(r, tok::RADIUS, tok::SHADOW_OFFSET, tok::SHADOW_BLUR, tok::SHADOW);
+    // Title bar, side borders and bottom bar around the client area, which the window draws itself
+    uiPainter::fillRect(RectF(r.left, r.top, r.right, r.top + top), tok::BAR);
+    uiPainter::fillRect(RectF(r.left, r.bottom - bottom, r.right, r.bottom), tok::BAR);
+    if(!frame.isMinimized)
+    {
+        uiPainter::fillRect(RectF(r.left, r.top + top, r.left + left, r.bottom - bottom), tok::BAR);
+        uiPainter::fillRect(RectF(r.right - right, r.top + top, r.right, r.bottom - bottom), tok::BAR);
+        const RectF client(r.left + left, r.top + top, r.right - right, r.bottom - bottom);
+        uiPainter::strokeRoundRect(client.grown(tok::LINE_WIDTH), 0.f, tok::LINE_WIDTH, tok::LINE);
+    }
+    uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, frame.isActive ? tok::ORNAMENT : tok::ORNAMENT_FAINT);
+
+    drawTitleButton(frame.leftButton, frame.leftButtonKind, frame.leftButtonState);
+    drawTitleButton(frame.rightButton, frame.rightButtonKind, frame.rightButtonState);
+
+    // Title in inscription capitals between the buttons, falls back to the bitmap font without TrueType
+    const tok::Rgba titleColor = frame.isMoving ? tok::ORNAMENT : (frame.isActive ? tok::TEXT_TITLE : tok::TEXT_QUIET);
+    const DrawPoint titleCenter(frame.rect.left + static_cast<int>(frame.rect.getSize().x / 2),
+                                frame.rect.top + static_cast<int>(frame.contentOffset.y / 2));
+    // Between the buttons, with a margin of a button on both sides
+    const int buttonsWidth = 2 * static_cast<int>(frame.leftButton.getSize().x + TITLE_MARGIN);
+    const auto titleWidth =
+      static_cast<unsigned short>(std::max(0, static_cast<int>(frame.rect.getSize().x) - buttonsWidth));
+    const unsigned color = toColor(titleColor, 0xFF);
+    const unsigned lineHeight = NormalFont->getHeight() - 1;
+    if(!ensureFonts()
+       || !drawFaceText(uiFont::Face::Title, lineHeight, getTextSize(lineHeight, true), titleCenter, frame.title,
+                        FontStyle::CENTER | FontStyle::VCENTER | FontStyle::NO_OUTLINE, color, titleWidth, "..."))
+        NormalFont->draw(titleCenter, frame.title, FontStyle::CENTER | FontStyle::VCENTER, color, titleWidth);
+    return true;
+}
+
+bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontStyle format, unsigned color,
+              unsigned short maxWidth, const std::string& end)
+{
+    if(!isActive() || text.empty() || !ensureFonts() || !isInterfaceProjection())
+        return false;
+    const bool isTitle = &font == LOADER.getFont(FontSize::Large);
+    const unsigned lineHeight = font.getHeight() - 1;
+    return drawFaceText(isTitle ? uiFont::Face::Title : uiFont::Face::Text, lineHeight,
+                        getTextSize(lineHeight, isTitle), pos, text, format, color, maxWidth, end);
+}
+
+} // namespace graphicsMod::uiTheme

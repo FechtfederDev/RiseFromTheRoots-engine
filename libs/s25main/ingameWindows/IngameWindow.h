@@ -141,6 +141,8 @@ protected:
 private:
     /// Get bounds of given button
     Rect getButtonBounds(IwButton btn) const;
+    /// Draw frame and content with the theme of the interface, false if it is off
+    bool DrawThemedFrame();
 
     bool isModal_;
     bool closeme;

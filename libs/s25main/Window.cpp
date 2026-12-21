@@ -11,6 +11,7 @@
 #include "driver/MouseCoords.h"
 #include "drivers/ScreenResizeEvent.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/containerUtils.h"
 #include "ogl/IRenderer.h"
 #include <boost/range/adaptor/map.hpp>
@@ -404,6 +405,10 @@ void Window::draw3D(const Rect& rect, TextureColor tc, bool elevated, bool highl
     const Extent rectSize = rect.getSize();
     if(rectSize.x < 4 || rectSize.y < 4)
         return;
+    if(tc != TextureColor::Invisible
+       && graphicsMod::uiTheme::drawBox(
+         {rect, tc, graphicsMod::uiTheme::BoxPart::Full, elevated, highlighted, illuminated, contentColor}))
+        return;
     draw3DBorder(rect, tc, elevated);
     // Move content inside border
     Rect contentRect(rect.getOrigin() + Position(2, 2), rectSize - Extent(4, 4));
@@ -412,7 +417,9 @@ void Window::draw3D(const Rect& rect, TextureColor tc, bool elevated, bool highl
 
 void Window::draw3DBorder(const Rect& rect, TextureColor tc, bool elevated)
 {
-    if(tc == TextureColor::Invisible)
+    if(tc == TextureColor::Invisible
+       || graphicsMod::uiTheme::drawBox(
+         {rect, tc, graphicsMod::uiTheme::BoxPart::Border, elevated, false, false, COLOR_WHITE}))
         return;
     glArchivItem_Bitmap* borderImg = LOADER.getImageN("io", 12 + rttr::enumCast(tc));
     VIDEODRIVER.getRenderer()->draw3DBorder(rect, elevated, *borderImg);
@@ -421,7 +428,9 @@ void Window::draw3DBorder(const Rect& rect, TextureColor tc, bool elevated)
 void Window::draw3DContent(const Rect& rect, TextureColor tc, bool elevated, bool highlighted, bool illuminated,
                            unsigned contentColor)
 {
-    if(tc == TextureColor::Invisible)
+    if(tc == TextureColor::Invisible
+       || graphicsMod::uiTheme::drawBox(
+         {rect, tc, graphicsMod::uiTheme::BoxPart::Content, elevated, highlighted, illuminated, contentColor}))
         return;
     glArchivItem_Bitmap* contentImg = LOADER.getImageN("io", rttr::enumCast(tc) * 2 + (highlighted ? 0 : 1));
     VIDEODRIVER.getRenderer()->draw3DContent(rect, elevated, *contentImg, illuminated, contentColor);

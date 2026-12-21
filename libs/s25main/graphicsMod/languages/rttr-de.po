@@ -397,6 +397,14 @@ msgstr "Braucht das HD-Paket"
 msgid "Needs the HD package with colour worlds"
 msgstr "Braucht das HD-Paket mit Farbwelten"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "New interface"
+msgstr "Neue Oberfläche"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "New interface (0 off, 1 Roman plan)"
+msgstr "Neue Oberfläche (0 aus, 1 Bauplan römisch)"
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"

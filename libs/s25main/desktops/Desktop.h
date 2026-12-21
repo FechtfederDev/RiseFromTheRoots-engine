@@ -17,6 +17,8 @@ public:
     Desktop(glArchivItem_Bitmap* background);
     ~Desktop();
     void msgScreenResize(const ScreenResizeEvent& sr) override;
+    /// Keys of the graphics mod in the menus: the all key and the developer menu (the game interface has its own)
+    bool msgKeyDown(const KeyEvent& ke) override;
     /// Callback when a window was closed
     virtual void msgWindowClosed(IngameWindow&){};
     /// Show or hide the fps

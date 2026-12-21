@@ -6,10 +6,16 @@
 #include "CaptureControl.h"
 #include "Loader.h"
 #include "Settings.h"
+#include "WindowManager.h"
 #include "controls/ctrlText.h"
 #include "drivers/ScreenResizeEvent.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/ModKeys.h"
+#include "graphicsMod/NewLook.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/toString.h"
+#include "ingameWindows/iwGraphicsMod.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include <RescaleWindowProp.h>
@@ -41,10 +47,23 @@ void Desktop::drawImpl()
     if(curFPS != lastFPS_)
         updateFps(curFPS);
 
-    if(background)
+    if(background && !graphicsMod::uiTheme::drawDesktopBackground(getDrawRect(), *background))
         background->drawFull(getDrawRect());
 
     Window::drawImpl();
+}
+
+bool Desktop::msgKeyDown(const KeyEvent& ke)
+{
+    const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+    if(graphicsMod::modKeys::opensMenu(ke, settings, graphicsMod::newLook::isAvailable()))
+    {
+        WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsMod>());
+        return true;
+    }
+    // Only the all key: the other keys of the mod act on the game world
+    return graphicsMod::modKeys::getAction(ke, settings) == graphicsMod::modKeys::Action::All
+           && !graphicsMod::modKeys::onKey(ke, settings).empty();
 }
 
 void Desktop::msgScreenResize(const ScreenResizeEvent& sr)

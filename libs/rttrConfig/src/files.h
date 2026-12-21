@@ -23,6 +23,7 @@ namespace folders {
     constexpr auto driver = "<RTTR_DRIVER>";
     constexpr auto gamedata = "<RTTR_RTTR>/gamedata";   // Path to the gamedata
     constexpr auto languages = "<RTTR_RTTR>/languages"; // translation files
+    constexpr auto fonts = "<RTTR_RTTR>/fonts";         // TrueType fonts of the interface theme
     constexpr auto loadScreens = "<RTTR_GAME>/GFX/PICS";
     constexpr auto loadScreensMissions = "<RTTR_GAME>/GFX/PICS/MISSION";
     constexpr auto logs = "<RTTR_USERDATA>/LOGS";

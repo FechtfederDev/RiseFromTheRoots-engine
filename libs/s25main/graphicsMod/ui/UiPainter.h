@@ -1,0 +1,44 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "UiTokens.h"
+
+/// Shapes of the interface theme drawn with the fixed function of GL in units of the interface. Edges are put on whole
+/// screen pixels and hairlines are one screen pixel wide, so the shapes stay sharp at every GUI scale.
+namespace graphicsMod::uiPainter {
+
+struct RectF
+{
+    constexpr RectF(float leftX, float topY, float rightX, float bottomY)
+        : left(leftX), top(topY), right(rightX), bottom(bottomY)
+    {}
+    float left, top, right, bottom;
+
+    constexpr float getWidth() const { return right - left; }
+    constexpr float getHeight() const { return bottom - top; }
+    /// The rectangle grown by d on every side (shrunk for d < 0)
+    constexpr RectF grown(float d) const { return RectF(left - d, top - d, right + d, bottom + d); }
+};
+
+/// Screen pixels per unit of the interface (window size over render size)
+float getScale();
+/// The coordinate on the nearest screen pixel
+float snap(float value, float scale);
+/// The rectangle with its edges on screen pixels
+RectF snap(const RectF& rect, float scale);
+
+void fillRect(const RectF& rect, uiTokens::Rgba color);
+void fillRoundRect(const RectF& rect, float radius, uiTokens::Rgba color);
+/// Line of the given width inside the edge of the rounded rectangle
+void strokeRoundRect(const RectF& rect, float radius, float width, uiTokens::Rgba color);
+/// Soft shadow under the rounded rectangle, moved down by offsetY and spread by blur
+void dropShadow(const RectF& rect, float radius, float offsetY, float blur, uiTokens::Rgba color);
+/// Lines of one screen pixel at the multiples of step inside the rectangle (grid of the plan)
+void grid(const RectF& rect, float step, uiTokens::Rgba color, float scale);
+/// Straight line from (x0, y0) to (x1, y1) of the given width (symbols of the window buttons)
+void line(float x0, float y0, float x1, float y1, float width, uiTokens::Rgba color);
+
+} // namespace graphicsMod::uiPainter

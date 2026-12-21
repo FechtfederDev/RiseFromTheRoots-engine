@@ -1,0 +1,165 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/NewLook.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/ui/UiFont.h"
+#include "graphicsMod/ui/UiTheme.h"
+#include "graphicsMod/ui/UiTokens.h"
+#include "gameTypes/TextureColor.h"
+#include "s25util/colors.h"
+#include <boost/test/unit_test.hpp>
+#include <string>
+#include <test/testConfig.h>
+
+namespace uiFont = graphicsMod::uiFont;
+namespace uiTheme = graphicsMod::uiTheme;
+namespace tok = graphicsMod::uiTokens;
+
+namespace {
+/// Font folder of the sources (installed as RTTR/fonts)
+std::string getFontFolder()
+{
+    return (rttr::test::rttrBaseDir / "data" / "RTTR" / "fonts").string();
+}
+
+unsigned toColor(tok::Rgba c)
+{
+    return makeColor(c.a, c.r, c.g, c.b);
+}
+
+/// The theme switch at its default and the theme shown, the fonts unloaded after the test
+struct ThemeFixture
+{
+    ThemeFixture() { uiTheme::setShown(true); }
+    ~ThemeFixture()
+    {
+        if(const auto* entry = graphicsMod::reg::find("ui_theme"))
+            graphicsMod::reg::set(graphicsMod::reg::keyOf(*entry), entry->defaultValue);
+        uiTheme::setShown(true);
+        uiFont::unload();
+    }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(UiTheme, ThemeFixture)
+
+BOOST_AUTO_TEST_CASE(OffByDefaultDrawsNothing)
+{
+    // Without the switch the interface is the original: every hook leaves the drawing to RttR
+    BOOST_TEST(!uiTheme::isEnabled());
+    BOOST_TEST(!uiTheme::isActive());
+    const uiTheme::Box box{Rect(0, 0, 40, 20), TextureColor::Green2, uiTheme::BoxPart::Full, true, false, false,
+                           COLOR_WHITE};
+    BOOST_TEST(!uiTheme::drawBox(box));
+    BOOST_TEST(!uiTheme::drawWindowBackground(Rect(0, 0, 40, 20)));
+}
+
+BOOST_AUTO_TEST_CASE(ChosenThemeFollowsTheNewLook)
+{
+    const auto* entry = graphicsMod::reg::find("ui_theme");
+    if(!entry)
+        return; // Register without the switch
+    graphicsMod::reg::set(graphicsMod::reg::keyOf(*entry), 1);
+    BOOST_TEST(uiTheme::isEnabled());
+    BOOST_TEST(uiTheme::isActive());
+    // The theme alone makes the new look available, the all key hides and shows it without changing the choice
+    namespace nl = graphicsMod::newLook;
+    BOOST_TEST(nl::isAvailable());
+    BOOST_TEST(nl::isOn());
+    nl::setOn(false);
+    BOOST_TEST(!uiTheme::isActive());
+    BOOST_TEST(uiTheme::isEnabled());
+    BOOST_TEST(!nl::isOn());
+    nl::setOn(true);
+    BOOST_TEST(uiTheme::isActive());
+}
+
+BOOST_AUTO_TEST_CASE(AllKeyCountsTheChosenTheme)
+{
+    namespace nl = graphicsMod::newLook;
+    // Shown and chosen: the all key switches everything off
+    BOOST_TEST(!nl::getAllTarget(false, false, false, false, false, false, true, true));
+    // Hidden: on again
+    BOOST_TEST(nl::getAllTarget(false, false, false, false, false, false, true, false));
+    // Not chosen: the theme does not count
+    BOOST_TEST(nl::getAllTarget(false, false, false, false, false, false, false, true));
+    // Together with the HD graphics
+    BOOST_TEST(!nl::getAllTarget(true, true, false, false, false, false, true, false));
+}
+
+BOOST_AUTO_TEST_CASE(TextColorsOfTheOriginalBecomeTokens)
+{
+    BOOST_TEST(uiTheme::mapTextColor(COLOR_YELLOW) == toColor(tok::TEXT));
+    BOOST_TEST(uiTheme::mapTextColor(COLOR_GREEN) == toColor(tok::GOOD));
+    BOOST_TEST(uiTheme::mapTextColor(COLOR_RED) == toColor(tok::BAD));
+    // The alpha of a fading text stays
+    BOOST_TEST(getAlpha(uiTheme::mapTextColor(setAlpha(COLOR_YELLOW, 0x80))) == 0x80u);
+    // Other colours (players, statistics) stay
+    BOOST_TEST(uiTheme::mapTextColor(COLOR_BLUE) == COLOR_BLUE);
+    BOOST_TEST(uiTheme::mapTextColor(COLOR_PURPLE) == COLOR_PURPLE);
+}
+
+BOOST_AUTO_TEST_CASE(TextSizeFollowsTheBitmapFont)
+{
+    BOOST_TEST(uiTheme::getTextSize(12, false) < uiTheme::getTextSize(12, true));
+    BOOST_TEST(uiTheme::getTextSize(24, false) == 2.f * uiTheme::getTextSize(12, false));
+}
+
+BOOST_AUTO_TEST_CASE(CapitalsOfTitles)
+{
+    BOOST_TEST((uiFont::toUpper(U"Return to the Roots") == U"RETURN TO THE ROOTS"));
+    // Umlauts, the sharp s stays, Latin Extended-A, Cyrillic, Greek with final sigma
+    BOOST_TEST((uiFont::toUpper(U"\u00e4\u00f6\u00fc\u00df") == U"\u00c4\u00d6\u00dc\u00df"));
+    BOOST_TEST((uiFont::toUpper(U"\u0142\u0107\u017c") == U"\u0141\u0106\u017b"));
+    BOOST_TEST((uiFont::toUpper(U"\u043c\u0451\u0434") == U"\u041c\u0401\u0414"));
+    BOOST_TEST((uiFont::toUpper(U"\u03bb\u03bf\u03c2") == U"\u039b\u039f\u03a3"));
+    // Digits and signs stay
+    BOOST_TEST((uiFont::toUpper(U"1:2 (x)") == U"1:2 (X)"));
+}
+
+BOOST_AUTO_TEST_CASE(Utf8RoundTrip)
+{
+    const std::string text = "Stra\xC3\x9F"
+                             "e \xD0\x9C\xD0\xB8\xD1\x80 \xE2\x82\xAC";
+    const std::u32string decoded = uiFont::decode(text);
+    BOOST_TEST(decoded.size() == 12u);
+    BOOST_TEST(uiFont::encode(decoded) == text);
+}
+
+BOOST_AUTO_TEST_CASE(FontsMeasureTexts)
+{
+    BOOST_TEST(!uiFont::load(getFontFolder() + "/missing"));
+    BOOST_TEST(!uiFont::isLoaded());
+    BOOST_TEST(!uiFont::getWidth(uiFont::Face::Text, 16, U"Text"));
+
+    BOOST_TEST_REQUIRE(uiFont::load(getFontFolder()));
+    for(const uiFont::Face face : {uiFont::Face::Text, uiFont::Face::Title})
+    {
+        const auto small = uiFont::getWidth(face, 16, U"Return to the Roots");
+        const auto large = uiFont::getWidth(face, 32, U"Return to the Roots");
+        BOOST_TEST_REQUIRE(small.has_value());
+        BOOST_TEST_REQUIRE(large.has_value());
+        BOOST_TEST(*small > 0.f);
+        // Twice the size is about twice as wide (whole pixels per glyph)
+        BOOST_TEST(*large > 1.8f * *small);
+        BOOST_TEST(*large < 2.2f * *small);
+        // Letter spacing widens the text by the spacing between the letters
+        const auto spaced = uiFont::getWidth(face, 16, U"ROMA", 0.1f);
+        const auto plain = uiFont::getWidth(face, 16, U"ROMA");
+        BOOST_TEST_REQUIRE((spaced && plain));
+        BOOST_TEST(*spaced - *plain == 3 * 1.6f, boost::test_tools::tolerance(0.01f));
+        // Capitals about two thirds of the size
+        BOOST_TEST(uiFont::getCapHeight(face, 30) > 15.f);
+        BOOST_TEST(uiFont::getCapHeight(face, 30) < 25.f);
+        // German and Russian texts have their glyphs
+        const std::u32string germanAndRussian = uiFont::decode("Gr\xC3\xBC\xC3\x9F"
+                                                               "e \xD0\x9C\xD0\xB8\xD1\x80");
+        BOOST_TEST(uiFont::getWidth(face, 16, germanAndRussian).has_value());
+    }
+    // A text with a glyph the atlas lacks (CJK) is left to the bitmap font
+    BOOST_TEST(!uiFont::getWidth(uiFont::Face::Text, 16, U"Text \u4e2d"));
+}
+
+BOOST_AUTO_TEST_SUITE_END()
