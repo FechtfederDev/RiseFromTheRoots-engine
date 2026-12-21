@@ -295,29 +295,23 @@ BOOST_AUTO_TEST_CASE(TheReachOfACatapultIsARimWithTheSwitch)
     BOOST_TEST(rim[0].strength == band[0].strength);
 }
 
-BOOST_AUTO_TEST_CASE(AnEnemyIsMarkedOnlyWhereTheViewerSeesItNow)
+BOOST_AUTO_TEST_CASE(AnEnemyIsHighlightedOnlyWhereTheViewerSeesItNow)
 {
     mapTable::Params params{true, 1.f, 5.f, 2.5f};
     params.enemies = 0.8f;
-    BOOST_TEST(mapTable::marksEnemy(params, true, Visibility::Visible));
-    // In the fog of war the map shows what the viewer saw last, the mark nothing
-    BOOST_TEST(!mapTable::marksEnemy(params, true, Visibility::FogOfWar));
-    BOOST_TEST(!mapTable::marksEnemy(params, true, Visibility::Invisible));
-    // Allies and the own buildings bear none
-    BOOST_TEST(!mapTable::marksEnemy(params, false, Visibility::Visible));
-    // Not on the map table or with the marks at 0: none
+    BOOST_TEST(mapTable::highlightsEnemy(params, true, Visibility::Visible));
+    // In the fog of war the map shows what the viewer saw last, the highlight nothing
+    BOOST_TEST(!mapTable::highlightsEnemy(params, true, Visibility::FogOfWar));
+    BOOST_TEST(!mapTable::highlightsEnemy(params, true, Visibility::Invisible));
+    // Allies and the own buildings not as enemies
+    BOOST_TEST(!mapTable::highlightsEnemy(params, false, Visibility::Visible));
+    // Not on the map table or with the highlight of enemies at 0: none
     mapTable::Params off = params;
     off.enemies = 0.f;
-    BOOST_TEST(!mapTable::marksEnemy(off, true, Visibility::Visible));
+    BOOST_TEST(!mapTable::highlightsEnemy(off, true, Visibility::Visible));
     off = params;
     off.isShown = false;
-    BOOST_TEST(!mapTable::marksEnemy(off, true, Visibility::Visible));
-    // The mark has the colour of the owner and its opacity, the same size everywhere
-    const farView::Spot mark = mapTable::getEnemyMark(params, 10.f, 20.f, 0xFF102030);
-    BOOST_TEST((mark.kind == farView::SpotKind::EnemyMark));
-    BOOST_TEST(mark.color == 0xFF102030u);
-    BOOST_TEST(mark.strength == params.enemies);
-    BOOST_TEST(mark.radius == mapTable::getEnemyMark(params, 500.f, 900.f, 0xFF405060).radius);
+    BOOST_TEST(!mapTable::highlightsEnemy(off, true, Visibility::Visible));
 }
 
 BOOST_AUTO_TEST_CASE(TheLinesOfTheGridAreAsWideAtEveryZoomAndGrowWithTheInterface)

@@ -16,7 +16,6 @@
 #include "gameData/MilitaryConsts.h"
 #include <boost/test/unit_test.hpp>
 #include <memory>
-#include <optional>
 
 namespace farView = graphicsMod::farView;
 namespace mapTable = graphicsMod::farView::mapTable;
@@ -29,7 +28,7 @@ using EnemyFixture = WorldFixture<CreateEmptyWorld, 2, 40, 40>;
 constexpr unsigned VIEWER = 0;
 constexpr unsigned ENEMY = 1;
 
-/// The map table shown with the marks of enemies
+/// The map table shown with the highlight of enemies
 mapTable::Params getShownParams()
 {
     mapTable::Params params{true, 1.f, 5.f, 2.5f};
@@ -37,10 +36,11 @@ mapTable::Params getShownParams()
     return params;
 }
 
-/// A building of the type for the player beside the headquarters of it
-noBaseBuilding& build(GameWorld& world, const BuildingType type, const unsigned player)
+/// A building of the type for the player beside the headquarters of it (by offset)
+noBaseBuilding& build(GameWorld& world, const BuildingType type, const unsigned player,
+                      const Position& offset = Position(4, 0))
 {
-    const MapPoint pt = world.makeMapPoint(world.getPlayer(player).getHQPos() + Position(4, 0));
+    const MapPoint pt = world.makeMapPoint(world.getPlayer(player).getHQPos() + offset);
     noBaseBuilding* building = BuildingFactory::createBuilding(world, type, pt, player, Nation::Romans);
     BOOST_TEST_REQUIRE(building);
     return *building;
@@ -60,70 +60,64 @@ void addSoldiers(GameWorld& world, nobMilitary& building, const unsigned count, 
     BOOST_TEST_REQUIRE(building.getNumTroops() == count);
 }
 
-std::optional<farView::Spot> markOf(const GameWorld& world, const noBaseBuilding& building, const Visibility visibility)
+float highlightOf(const GameWorld& world, const noBaseBuilding& building, const Visibility visibility)
 {
-    return farView::getEnemyMark(world, getShownParams(), VIEWER, visibility, building, PointF(100.f, 200.f));
+    return farView::getEnemyHighlight(world, getShownParams(), VIEWER, visibility, building);
 }
 } // namespace
 
 BOOST_AUTO_TEST_SUITE(FarViewMapTableSuite)
 
-BOOST_FIXTURE_TEST_CASE(AnEnemyBuildingInTheFogOfWarBearsNoMark, EnemyFixture)
+BOOST_FIXTURE_TEST_CASE(AnEnemyBuildingInTheFogOfWarIsNotHighlighted, EnemyFixture)
 {
     const noBaseBuilding& tower = build(world, BuildingType::Watchtower, ENEMY);
     const GameWorldViewer viewer(VIEWER, world);
-    // The viewer never saw the land of the enemy: no mark
+    // The viewer never saw the land of the enemy: no highlight
     BOOST_TEST_REQUIRE((viewer.getVisibility(tower.getPos()) != Visibility::Visible));
-    BOOST_TEST(!markOf(world, tower, viewer.getVisibility(tower.getPos())));
-    // Seen once, now in the fog of war: the map shows what was seen, the mark nothing
-    BOOST_TEST(!markOf(world, tower, Visibility::FogOfWar));
-    BOOST_TEST(!markOf(world, tower, Visibility::Invisible));
-    // Seen now: the mark in the colour of the enemy
+    BOOST_TEST(highlightOf(world, tower, viewer.getVisibility(tower.getPos())) == 0.f);
+    // Seen once, now in the fog of war: the map shows what was seen, the highlight nothing
+    BOOST_TEST(highlightOf(world, tower, Visibility::FogOfWar) == 0.f);
+    BOOST_TEST(highlightOf(world, tower, Visibility::Invisible) == 0.f);
+    // Seen now: highlighted as much as set
     world.makeVisibleAroundPoint(tower.getPos(), 1, VIEWER);
     BOOST_TEST_REQUIRE((viewer.getVisibility(tower.getPos()) == Visibility::Visible));
-    const std::optional<farView::Spot> mark = markOf(world, tower, viewer.getVisibility(tower.getPos()));
-    BOOST_TEST_REQUIRE(mark.has_value());
-    BOOST_TEST((mark->kind == farView::SpotKind::EnemyMark));
-    BOOST_TEST(mark->color == world.getPlayer(ENEMY).color);
+    BOOST_TEST(highlightOf(world, tower, viewer.getVisibility(tower.getPos())) == getShownParams().enemies);
 }
 
-BOOST_FIXTURE_TEST_CASE(TheMarkOfAnEnemyIsTheSameWhateverItsTroops, EnemyFixture)
+BOOST_FIXTURE_TEST_CASE(TheHighlightOfAnEnemyIsTheSameWhateverItsTroops, EnemyFixture)
 {
-    auto& empty = static_cast<nobMilitary&>(build(world, BuildingType::Watchtower, ENEMY));
-    const std::optional<farView::Spot> withoutTroops = markOf(world, empty, Visibility::Visible);
-    addSoldiers(world, empty, 1, 0);
-    const std::optional<farView::Spot> withAPrivate = markOf(world, empty, Visibility::Visible);
+    auto& tower = static_cast<nobMilitary&>(build(world, BuildingType::Watchtower, ENEMY));
+    const float withoutTroops = highlightOf(world, tower, Visibility::Visible);
+    addSoldiers(world, tower, 1, 0);
+    const float withAPrivate = highlightOf(world, tower, Visibility::Visible);
+    BOOST_TEST(withoutTroops > 0.f);
+    BOOST_TEST(withoutTroops == withAPrivate);
+    // The own fortress is not highlighted as an enemy
     const noBaseBuilding& fortress = build(world, BuildingType::Fortress, VIEWER);
-    BOOST_TEST_REQUIRE(withoutTroops.has_value());
-    BOOST_TEST_REQUIRE(withAPrivate.has_value());
-    BOOST_TEST(withoutTroops->radius == withAPrivate->radius);
-    BOOST_TEST(withoutTroops->strength == withAPrivate->strength);
-    BOOST_TEST(withoutTroops->x == withAPrivate->x);
-    BOOST_TEST(withoutTroops->y == withAPrivate->y);
-    // The own fortress bears no mark of an enemy
-    BOOST_TEST(!markOf(world, fortress, Visibility::Visible));
+    BOOST_TEST(highlightOf(world, fortress, Visibility::Visible) == 0.f);
 }
 
-BOOST_FIXTURE_TEST_CASE(ACatapultOfAnEnemyHasNoBand, EnemyFixture)
+BOOST_FIXTURE_TEST_CASE(ACatapultOfAnEnemyIsHighlightedWithoutItsReach, EnemyFixture)
 {
     const noBaseBuilding& catapult = build(world, BuildingType::Catapult, ENEMY);
-    const std::optional<farView::Spot> mark = markOf(world, catapult, Visibility::Visible);
-    BOOST_TEST_REQUIRE(mark.has_value());
-    // The same plain mark as over a military building, no reach
-    BOOST_TEST((mark->kind == farView::SpotKind::EnemyMark));
+    // Highlighted as a military building of an enemy
+    BOOST_TEST(highlightOf(world, catapult, Visibility::Visible) == getShownParams().enemies);
     // The plan lights only what the viewer owns: the band of the catapult never comes of it
     BOOST_TEST(!militaryPlan::isHighlighted(VIEWER, ENEMY, BuildingType::Catapult, {}, militaryPlan::Choice{}));
 }
 
-BOOST_FIXTURE_TEST_CASE(NoMarkWithoutTheMapTableOrItsMarks, EnemyFixture)
+BOOST_FIXTURE_TEST_CASE(NoHighlightOfEnemiesWithoutTheMapTableOrItsSetting, EnemyFixture)
 {
     const noBaseBuilding& tower = build(world, BuildingType::Watchtower, ENEMY);
     mapTable::Params params = getShownParams();
     params.enemies = 0.f;
-    BOOST_TEST(!farView::getEnemyMark(world, params, VIEWER, Visibility::Visible, tower, PointF(0.f, 0.f)));
+    BOOST_TEST(farView::getEnemyHighlight(world, params, VIEWER, Visibility::Visible, tower) == 0.f);
     params = getShownParams();
     params.isShown = false;
-    BOOST_TEST(!farView::getEnemyMark(world, params, VIEWER, Visibility::Visible, tower, PointF(0.f, 0.f)));
+    BOOST_TEST(farView::getEnemyHighlight(world, params, VIEWER, Visibility::Visible, tower) == 0.f);
+    // A workshop of an enemy is no military building
+    const noBaseBuilding& woodcutter = build(world, BuildingType::Woodcutter, ENEMY, Position(4, 4));
+    BOOST_TEST(highlightOf(world, woodcutter, Visibility::Visible) == 0.f);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

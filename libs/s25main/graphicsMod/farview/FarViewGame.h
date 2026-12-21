@@ -121,12 +121,12 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
 /// too, else a glow comes and goes at the edge of the drawn nodes when the map scrolls. The ring is as wide as the
 /// reach of the glow of the view shown; no view, no ring. offset is the one of the world view (as for DrawPoint of a
 /// node).
-/// The mark of an enemy for a building of another player at foot (world pixels): a military building or catapult of a
-/// player the viewer is not allied with, where the viewer sees it now (visibility of its node), while the map table
-/// shows the marks (mapTable::marksEnemy). The same mark for every such building, nothing of its troops; never a light,
-/// a band or the troops of a building of another player.
-std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
-                                 Visibility visibility, const noBaseBuilding& building, const PointF& foot);
+/// How much a building of another player is highlighted (mapLook::setHighlight), 0 not: a military building or
+/// catapult of a player the viewer is not allied with, where the viewer sees it now (visibility of its node), while the
+/// map table highlights enemies (mapTable::highlightsEnemy). The same for every such building, nothing of its troops;
+/// never a light, a circle, a band or the troops of a building of another player.
+float getEnemyHighlight(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
+                        Visibility visibility, const noBaseBuilding& building);
 
 /// The grid of the map table follows the ground: the altitudes of the nodes the world view draws ([firstPt, lastPt],
 /// a node more round them) for the frame (mapTable::setGround), none while the grid is not shown

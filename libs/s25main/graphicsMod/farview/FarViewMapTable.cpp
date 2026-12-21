@@ -28,10 +28,6 @@ namespace {
     /// The phase as the fraction of the radius stays below a whole pixel
     constexpr float PHASE_SHARE = 0.999f;
 
-    /// The mark of an enemy is as wide as the circle under the weakest own building, a node and a fifth (in world
-    /// pixels), and sits as high over the foot
-    constexpr float ENEMY_MARK_RADIUS = 1.2f * NODE_WIDTH;
-    constexpr float ENEMY_MARK_UP = 6.f;
     /// Texture unit of the altitudes of the ground in the colour pass of the map look (it binds 0 to 2)
     constexpr int GROUND_UNIT = 3;
 
@@ -108,14 +104,9 @@ float packRadiusAndPhase(const float radiusPx, const float phase)
     return std::floor(radiusPx) + (std::clamp(phase, 0.f, 1.f) * PHASE_SHARE);
 }
 
-bool marksEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
+bool highlightsEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
 {
     return isEnemy && params.isShown && params.enemies > 0.f && visibility == Visibility::Visible;
-}
-
-Spot getEnemyMark(const Params& params, const float x, const float y, const unsigned color)
-{
-    return Spot{x, y - ENEMY_MARK_UP, ENEMY_MARK_RADIUS, params.enemies, color, SpotKind::EnemyMark};
 }
 
 bool needsGround(const Params& params)

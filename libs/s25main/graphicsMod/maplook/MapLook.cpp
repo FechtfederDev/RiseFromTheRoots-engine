@@ -31,6 +31,7 @@
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 namespace graphicsMod::mapLook {
 
@@ -103,7 +104,8 @@ namespace {
         bool onlyCover;
         /// Highlighted in the blueprint view: keeps its colour while the others are toned
         bool isHighlighted;
-        /// The level of its pulse (setHighlight)
+        /// How much it is highlighted and the level of its pulse (setHighlight)
+        float highlightShare;
         float pulseLevel;
         size_t first;
         size_t count;
@@ -137,8 +139,9 @@ namespace {
         /// The objects that do not keep their colour are collected too, for the cover of the ground (the overlay of the
         /// views of the far view lies on the ground only)
         bool coverObjects = false;
-        /// What is drawn now is highlighted (setHighlight), with the level of its pulse
+        /// What is drawn now is highlighted (setHighlight), how much and with the level of its pulse
         bool isHighlighting = false;
+        float highlightShare = 1.f;
         float highlightPulse = 0.f;
         std::vector<Sprite> sprites;
         std::vector<GLfloat> spriteVertices, spriteTexCoords;
@@ -624,8 +627,9 @@ namespace {
         for(size_t begin = 0; begin < s.sprites.size();)
         {
             const Sprite& first = s.sprites[begin];
-            // (the cover holds the pulse of the highlighted in its blue: one level for all quads drawn at once)
-            std::optional<float> pulseLevel;
+            // (the cover holds the share of the highlighted in its red and their pulse in its blue: one of each for all
+            // quads drawn at once)
+            std::optional<std::pair<float, float>> highlight;
             size_t end = begin;
             for(; end < s.sprites.size(); end++)
             {
@@ -640,9 +644,10 @@ namespace {
                     continue;
                 if(mode == SpriteMode::Cover)
                 {
-                    if(pulseLevel && *pulseLevel != sprite.pulseLevel)
+                    const std::pair<float, float> own(sprite.highlightShare, sprite.pulseLevel);
+                    if(highlight && *highlight != own)
                         break;
-                    pulseLevel = sprite.pulseLevel;
+                    highlight = own;
                 }
                 const auto from = static_cast<std::ptrdiff_t>(sprite.first * 2u);
                 const auto to = static_cast<std::ptrdiff_t>((sprite.first + sprite.count) * 2u);
@@ -656,7 +661,7 @@ namespace {
             } else
             {
                 glAlphaFunc(GL_GREATER, first.minAlpha);
-                glColor4f(1.f, 0.f, pulseLevel.value_or(0.f), 1.f);
+                glColor4f(highlight ? highlight->first : 1.f, 0.f, highlight ? highlight->second : 0.f, 1.f);
             }
             if(!s.vertices.empty())
             {
@@ -981,6 +986,7 @@ void beginObjects(const frame::FrameContext& context, const DrawPoint& mapOffset
     s.isCollectingSprites = s.spritesCollected;
     s.coverObjects = farView::isEnabled() && farView::current() != farView::View::Off;
     s.isHighlighting = false;
+    s.highlightShare = 1.f;
     s.highlightPulse = 0.f;
     s.mapOffset = mapOffset;
     farView::overlay::begin();
@@ -1114,6 +1120,7 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
                                .layer = layer,
                                .onlyCover = onlyCover,
                                .isHighlighted = s.isHighlighting,
+                               .highlightShare = s.isHighlighting ? s.highlightShare : 1.f,
                                .pulseLevel = s.isHighlighting ? s.highlightPulse : 0.f,
                                .first = s.spriteVertices.size() / 2u,
                                .count = count});
@@ -1121,10 +1128,12 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
     s.spriteTexCoords.insert(s.spriteTexCoords.end(), texCoords, texCoords + (count * 2u));
 }
 
-void setHighlight(const bool isHighlighted, const float pulseLevel)
+void setHighlight(const bool isHighlighted, const float pulseLevel, const float share)
 {
     RTTR_Assert(pulseLevel >= 0.f && pulseLevel <= 1.f);
+    RTTR_Assert(share > 0.f && share <= 1.f);
     state().isHighlighting = isHighlighted;
+    state().highlightShare = isHighlighted ? share : 1.f;
     state().highlightPulse = isHighlighted ? pulseLevel : 0.f;
 }
 
