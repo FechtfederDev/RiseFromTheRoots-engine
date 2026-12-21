@@ -4,6 +4,8 @@
 
 #include "GraphicsModSwitches.h"
 #include "GraphicsModSettings.h"
+#include "graphicsMod/core/GpuPreference.h"
+#include "s25util/Log.h"
 #include <algorithm>
 #include <mygettext/mygettext.h>
 #include <string>
@@ -184,6 +186,8 @@ namespace graphicsMod { namespace switches {
 
     void applyAtStart(const GraphicsModSettings& settings)
     {
+        if(gpuPreference::isRequested())
+            LOG.write("Graphics mod: the executable asks for the dedicated GPU of laptops with two GPUs\n");
         for(const Switch& sw : getAll())
         {
             // The main switch of the new look hides the others at the start (below), it does not switch them

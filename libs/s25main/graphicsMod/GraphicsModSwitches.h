@@ -113,7 +113,8 @@ namespace graphicsMod { namespace switches {
     /// table or in the register (also for a package that is not loaded, as the start always did), every internal or
     /// fixed one with its default. A new switch needs no line at the start.
     /// The main switch of the new look is not applied: off it only hides HD, look and font (newLook::applyAtStart,
-    /// after this). Packages, keys and wall_light_k are loaded by the start itself.
+    /// after this). Packages, keys and wall_light_k are loaded by the start itself. Writes to the log when the
+    /// executable asks for the dedicated GPU (gpuPreference, Windows).
     void applyAtStart(const GraphicsModSettings& settings);
 
 }} // namespace graphicsMod::switches
