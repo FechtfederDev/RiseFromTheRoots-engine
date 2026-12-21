@@ -955,7 +955,7 @@ const MeanClump& getMeanClump(Profile profile)
         MeanClump m;
         // (at the mean scale of a clump, (0.8 + 0.3 u) (0.9 + 0.12 density) at density 1; getNodeAmount counts in it)
         m.area = static_cast<float>(area / weights / (TEXELS_PER_PX * TEXELS_PER_PX) * MEAN_SIZE_SQ
-                                    * (wasteland ? WASTELAND_SCALE * WASTELAND_SCALE : 1.f));
+                                    * (wasteland ? WASTELAND_SCALE * WASTELAND_SCALE : MEADOW_SCALE * MEADOW_SCALE));
         for(unsigned k = 0; k < 3; k++)
             m.color[k] = area > 0. ? static_cast<float>(color[k] / area) : 0.f;
         // (the mean dry share of the clumps, 0.25 u v: towards straw of the same luminance as the fragment shader;
@@ -1086,7 +1086,7 @@ void addClumps(std::vector<Clump>& clumps, unsigned triangle, const std::array<N
                 c.variant = std::min(7u, static_cast<unsigned>(which * 8.f));
             // (larger where the grass is denser, smaller at the rim of a patch)
             c.scale = (0.8f + 0.3f * gridHash.unit(triangle, slot, 6)) * (0.9f + 0.12f * std::min(density, 1.5f))
-                      * (0.7f + 0.3f * fill) * (wasteland ? WASTELAND_SCALE : 1.f);
+                      * (0.7f + 0.3f * fill) * (wasteland ? WASTELAND_SCALE : MEADOW_SCALE);
             // (the wasteland: the patches grow outwards with the stage)
             c.presence = wasteland ? wastelandGrass::getPresence(jittered, pick / share) : pick / share;
             c.sway = 0.7f + 0.6f * gridHash.unit(triangle, slot, 8);

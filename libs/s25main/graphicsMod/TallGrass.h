@@ -215,8 +215,11 @@ constexpr float MAX_SHARE = 0.6f;
 void addClumps(std::vector<Clump>& clumps, unsigned triangle, const std::array<NodeGrass, 3>& corners,
                Profile profile = Profile::Meadow);
 /// Tussocks of the wasteland per candidate place relative to the meadows (looser: single tussocks with ash between
-/// them) and their scale relative to a clump of the meadow (larger)
+/// them)
 constexpr float WASTELAND_SHARE = 0.8f;
+/// Scale of the clumps of each profile on the size they are painted at in the atlas: the meadows smaller, so that the
+/// clumps stay an accent of the ground; the tussocks of the wasteland larger
+constexpr float MEADOW_SCALE = 0.7f;
 constexpr float WASTELAND_SCALE = 1.05f;
 
 /// Objects standing among the tall grass (trees, felled trees, fields and decoration objects). The clumps are drawn

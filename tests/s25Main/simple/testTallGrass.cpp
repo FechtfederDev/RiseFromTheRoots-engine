@@ -89,6 +89,15 @@ BOOST_AUTO_TEST_CASE(PatchesInsteadOfSingleClumps)
     BOOST_TEST(tg::getCoverage(inside, 1.f) > tg::getCoverage(inside, 0.35f));
     BOOST_TEST(tg::getCoverage(inside, 1.f) > 0.2f);
     BOOST_TEST(tg::getCoverage(inside, 1.f) < 1.f);
+    // The clumps of the meadow are drawn at about MEADOW_SCALE of the size they are painted at
+    std::vector<tg::Clump> clumps;
+    for(unsigned t = 0; t < 400; t++)
+        tg::addClumps(clumps, t, {{grass(0.8f), grass(0.8f), grass(0.8f)}});
+    BOOST_TEST_REQUIRE(!clumps.empty());
+    const auto bounds = std::minmax_element(clumps.begin(), clumps.end(),
+                                            [](const tg::Clump& a, const tg::Clump& b) { return a.scale < b.scale; });
+    BOOST_TEST(bounds.first->scale > 0.75f * tg::MEADOW_SCALE);
+    BOOST_TEST(bounds.second->scale < 1.2f * tg::MEADOW_SCALE);
     const tg::MeanClump& mean = tg::getMeanClump();
     BOOST_TEST(mean.area > 10.f);
     BOOST_TEST(mean.area < tg::CELL_PX * tg::CELL_PX);
