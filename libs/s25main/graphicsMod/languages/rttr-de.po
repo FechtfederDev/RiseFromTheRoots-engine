@@ -3337,3 +3337,11 @@ msgstr "Abstand der Punkte (Pixel der Karte)"
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military view as a map table: pixels of the map at zoom 1 from a dot on the land of enemies to the next in its row; the rows lie as far apart, every other half a step aside"
 msgstr "Militär als Kartentisch: Pixel der Karte bei Zoom 1 von einem Punkt auf dem Land der Gegner zum nächsten in seiner Reihe; die Reihen liegen ebenso weit auseinander, jede zweite um einen halben Schritt versetzt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Pulse of the catapults (percent)"
+msgstr "Puls der Katapulte (Prozent)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan: brightness in percent of a pulse of light running out from a catapult and flaring at the rim of its reach, the rim between two pulses a faint line (0 the rim without a pulse)"
+msgstr "Militär als Plan: Helligkeit in Prozent eines Lichtpulses, der vom Katapult ausläuft und am Rand seiner Reichweite aufglüht, zwischen zwei Pulsen ist der Rand eine blasse Linie (0 Rand ohne Puls)"

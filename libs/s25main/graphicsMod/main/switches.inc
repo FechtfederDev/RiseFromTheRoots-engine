@@ -164,6 +164,11 @@ GM_SWITCH(far_view_military_band_rim, Main, false, true, 0, 1, 0, 1, 1, Switch, 
           gettext_noop("Top level"), "", gettext_noop("Reach of the catapults as a rim"), "far_view_military_plan",
           gettext_noop("Military view as a plan: the reach of a catapult as a strong edge with a glow inwards instead "
                        "of an even band (0 band, 1 rim)"))
+GM_SWITCH(far_view_military_pulse_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-11-28",
+          gettext_noop("Top level"), "", gettext_noop("Pulse of the catapults (percent)"), "far_view_military_table",
+          gettext_noop("Military view as a plan: brightness in percent of a pulse of light running out from a "
+                       "catapult and flaring at the rim of its reach, the rim between two pulses a faint line (0 the "
+                       "rim without a pulse)"))
 GM_SWITCH(far_view_military_troops_percent, Main, false, true, 0, 300, 0, 100, 100, Switch, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Symbols of the troops"), "far_view_military_plan",
           gettext_noop("Military view as a plan: size of the symbols of the soldiers over a military building in "
