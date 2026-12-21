@@ -5,6 +5,7 @@
 #include "TallGrass.h"
 #include "GroundDecoration.h"
 #include "Register.h"
+#include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -626,7 +627,7 @@ namespace {
     {
         std::string error;
         gl::Program program;
-        GLint shadeScale = -1, atlasUnit = -1, dryTone = -1;
+        GLint shadeScale = -1, atlasUnit = -1, dryTone = -1, tone = -1;
         /// The tint of the patches (far out the clumps fade into it)
         gl::Program tintProgram;
         GLint tintShadeScale = -1, tintColor = -1, tintShare = -1;
@@ -738,6 +739,7 @@ namespace {
             s.shadeScale = glGetUniformLocation(program, "uShadeScale");
             s.atlasUnit = glGetUniformLocation(program, "uAtlas");
             s.dryTone = glGetUniformLocation(program, "uDryTone");
+            s.tone = glGetUniformLocation(program, "uTone");
             // The atlas with all its mip levels (painted on the CPU)
             s.texture = upload(getAtlas());
             LOG.write("Tall grass shader ready\n");
@@ -1231,7 +1233,7 @@ void appendQuad(std::vector<Vertex>& out, const Clump& clump, float x, float y, 
 }
 
 void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Vertex>& vertices, float shadeScale,
-          Profile profile)
+          const std::array<float, 9>& tone, Profile profile)
 {
     if(vertices.size() < 4 || !isShown(context, profile) || !prepare(profile))
         return;
@@ -1255,6 +1257,7 @@ void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Ver
     // (straw of the same luminance: the dry grass of the ground decoration; ochre in the wasteland)
     const auto dry = getDryTone(profile);
     glUniform3f(s.dryTone, dry[0], dry[1], dry[2]);
+    glUniformMatrix3fv(s.tone, 1, GL_TRUE, tone.data());
     GLint active = GL_TEXTURE0, prevTexture = 0;
     glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
     glActiveTexture(GL_TEXTURE3);
@@ -1290,7 +1293,7 @@ void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Ver
 
 void drawTint(const graphicsMod::frame::FrameContext& context, const float* positions, const float* colors,
               unsigned stride, const std::vector<float>& cover, const std::vector<unsigned>& indices, float share,
-              float shadeScale, Profile profile)
+              float shadeScale, const std::array<float, 9>& tone, Profile profile)
 {
     if(indices.empty() || cover.empty() || share <= 0.f || !isShown(context, profile) || !prepare())
         return;
@@ -1299,7 +1302,8 @@ void drawTint(const graphicsMod::frame::FrameContext& context, const float* posi
     glUniform1f(s.tintShadeScale, profile == Profile::Wasteland ? shadeScale * WASTELAND_BRIGHT : shadeScale);
     glUniform1f(s.tintShare, share);
     const MeanClump& mean = getMeanClump(profile);
-    glUniform3f(s.tintColor, mean.color[0], mean.color[1], mean.color[2]);
+    const auto color = colorMatrix::apply(tone, mean.color);
+    glUniform3f(s.tintColor, color[0], color[1], color[2]);
     GLint prevBuffer = 0, prevElements = 0;
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prevBuffer);
     glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &prevElements);

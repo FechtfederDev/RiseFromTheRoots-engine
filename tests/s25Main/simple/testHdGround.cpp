@@ -4,6 +4,7 @@
 
 #include "GermanNumbers.h"
 #include "GlslInterface.h"
+#include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/terrain/HdGround.h"
 #include "rttr/test/TmpFolder.hpp"
@@ -223,6 +224,48 @@ BOOST_AUTO_TEST_CASE(ColorMatchMovesTheMeanToTheOriginal)
     for(unsigned c = 0; c < 3; c++)
         BOOST_TEST(half[c] == 0.5f * (1.f + full[c]), boost::test_tools::tolerance(1e-5f));
     BOOST_TEST(hdg::getTint(tile, std::nullopt) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
+}
+
+BOOST_AUTO_TEST_CASE(ToneIsTheShownGroundAgainstTheOriginal)
+{
+    namespace cm = graphicsMod::colorMatrix;
+    const auto chroma = [](const cm::Color& color) {
+        const float luma = cm::getLuma(color);
+        return std::sqrt((color[0] - luma) * (color[0] - luma) + (color[1] - luma) * (color[1] - luma)
+                         + (color[2] - luma) * (color[2] - luma));
+    };
+    // A meadow: the original saturated green with hardly any blue, the HD ground paler and as bright
+    const cm::Color original = {{0.35f, 0.53f, 0.07f}};
+    hdg::Tile tile;
+    tile.meanColor = {{0.38f, 0.51f, 0.18f}};
+    hdg::Paint paint;
+    // Without an HD ground or an original color: the colors of the original
+    BOOST_TEST(hdg::getTone(paint, original) == cm::IDENTITY);
+    paint.tile = &tile;
+    BOOST_TEST(hdg::getTone(paint, std::nullopt) == cm::IDENTITY);
+    // The original color moves to the luma and the chroma of the ground, the hue of the original kept
+    const cm::Matrix tone = hdg::getTone(paint, original);
+    const cm::Color moved = cm::apply(tone, original);
+    BOOST_TEST(cm::getLuma(moved) == cm::getLuma(tile.meanColor), boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(chroma(moved) == chroma(tile.meanColor), boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(moved[1] > moved[0]);
+    BOOST_TEST(moved[0] > moved[2]);
+    // A clump of the original stays green, paler
+    const cm::Color clump = cm::apply(tone, {{0.2f, 0.4f, 0.05f}});
+    BOOST_TEST(clump[1] > clump[0]);
+    BOOST_TEST(clump[0] > clump[2]);
+    BOOST_TEST(clump[1] - clump[2] < 0.35f);
+    // The ground matched fully to the original: its color
+    tile.colorMatch = 1.f;
+    paint.tint = hdg::getTint(tile, original);
+    const cm::Matrix matched = hdg::getTone(paint, original);
+    for(unsigned i = 0; i < matched.size(); i++)
+        BOOST_TEST(matched[i] == cm::IDENTITY[i], boost::test_tools::tolerance(1e-4f));
+    // Limited for a gray original and a far off ground
+    paint.tint = {{1.f, 1.f, 1.f}};
+    BOOST_TEST(hdg::getTone(paint, cm::Color{{0.5f, 0.5f, 0.5f}})
+               == cm::makeToneMatrix(cm::getLuma(tile.meanColor) / 0.5f, 1.f));
+    BOOST_TEST(hdg::getTone(paint, cm::Color{{0.02f, 0.02f, 0.02f}}) == cm::makeToneMatrix(hdg::MAX_TONE, 1.f));
 }
 
 BOOST_AUTO_TEST_CASE(TextureAndCellsWrapWithTheMap)

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "graphicsMod/TerrainMountain.h"
+#include <array>
 #include <vector>
 
 namespace graphicsMod {
@@ -25,6 +26,9 @@ public:
     virtual const std::vector<terrainMountain::Look>& getMountainLooks() const = 0;
     /// The terrain is the cobble ground at the lava (terrainLavaGround)
     virtual bool isLavaGround(unsigned terrain) const = 0;
+    /// This frame: color matrix from the original color of the terrain to the color its ground is drawn in (the HD
+    /// ground, hdGround::getTone; the identity: the original)
+    virtual std::array<float, 9> getTone(unsigned terrain) const = 0;
 };
 
 } // namespace graphicsMod

@@ -9,6 +9,7 @@
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/TerrainLavaGround.h"
 #include "graphicsMod/TerrainSnow.h"
+#include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/NodeCache.h"
@@ -401,6 +402,7 @@ void TerrainHook::Ground::updateHdPaints()
 {
     const unsigned numTerrains = view_.getNumTerrains();
     hdPaints_.assign(numTerrains, hdGround::Paint{});
+    hdTones_.clear();
     if(!surface_)
         return;
     const hdAssets::PackageInfo* const package = hdAssets::getGroundPackage();
@@ -423,15 +425,21 @@ void TerrainHook::Ground::updateHdPaints()
             continue;
         hdGround::Paint& paint = hdPaints_[t.value];
         paint.tile = tile;
-        if(tile->colorMatch <= 0.f)
-            continue;
         if(!isOriginalMeanRead_[t.value])
         {
             originalMeans_[t.value] = lavaSurface::getTextureMeanColor(getTexture(renderer_, t));
             isOriginalMeanRead_[t.value] = true;
         }
-        paint.tint = hdGround::getTint(*tile, originalMeans_[t.value]);
+        if(tile->colorMatch > 0.f)
+            paint.tint = hdGround::getTint(*tile, originalMeans_[t.value]);
+        hdTones_.resize(numTerrains, colorMatrix::IDENTITY);
+        hdTones_[t.value] = hdGround::getTone(paint, originalMeans_[t.value]);
     }
+}
+
+std::array<float, 9> TerrainHook::Ground::getTone(unsigned terrain) const
+{
+    return terrain < hdTones_.size() ? hdTones_[terrain] : colorMatrix::IDENTITY;
 }
 
 const hdGround::Paint* TerrainHook::Ground::getHdPaint(MapIdx<MapTerrain> t) const

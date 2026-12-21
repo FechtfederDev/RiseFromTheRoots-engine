@@ -280,17 +280,19 @@ struct Vertex
 };
 /// The four vertices of a clump with its root at (x, y) in world pixels, the sway of this frame, shading and opacity
 void appendQuad(std::vector<Vertex>& out, const Clump& clump, float x, float y, float sway, float shade, float opacity);
-/// Draw the clumps (4 vertices each, back to front as given), blended over what is drawn as the swamp plants
+/// Draw the clumps (4 vertices each, back to front as given), blended over what is drawn as the swamp plants, their
+/// colors through the color matrix tone (the ground they grow on against the original, hdGround::getTone)
 void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Vertex>& vertices, float shadeScale,
-          Profile profile = Profile::Meadow);
+          const std::array<float, 9>& tone, Profile profile = Profile::Meadow);
 /// Draw the tint of the patches in the mean color of the clumps (getMeanClump), before the clumps: triangles of nodes
 /// (indices, 3 per triangle) with per node its position in world pixels (positions: x, y), the shading of the terrain
 /// and 1 where the game shows nothing there, else 0 (colors: shading, free, any; both at the given stride in bytes, the
 /// free share faded per fragment as getFreeFade) and the coverage of the clumps (cover, getCoverage), times share
-/// (getTintShare). Drawn with the vertices of the ground decoration, no work per node on the CPU
+/// (getTintShare), its color through tone as the clumps. Drawn with the vertices of the ground decoration, no work per
+/// node on the CPU
 void drawTint(const graphicsMod::frame::FrameContext& context, const float* positions, const float* colors,
               unsigned stride, const std::vector<float>& cover, const std::vector<unsigned>& indices, float share,
-              float shadeScale, Profile profile = Profile::Meadow);
+              float shadeScale, const std::array<float, 9>& tone, Profile profile = Profile::Meadow);
 
 /// GLSL sources (GLSL 1.20), exposed for tests and benchmarks
 const char* getVertexShader();

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "HdGround.h"
+#include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/Glsl.h"
@@ -24,6 +25,8 @@
 namespace graphicsMod::hdGround {
 
 namespace {
+    /// A mean color channel below this is taken as black (no factor is derived from it)
+    constexpr float MIN_MEAN = 1.f / 255.f;
     const graphicsMod::glsl::Source GLSL("terrain/HdGround.glsl");
 
     struct LoadedTile
@@ -464,13 +467,38 @@ std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<fl
     if(!originalMean)
         return tint;
     // (a channel that is almost black in the texture keeps its value instead of being blown up)
-    constexpr float MIN_MEAN = 1.f / 255.f;
     for(unsigned c = 0; c < 3; c++)
     {
         if(tile.meanColor[c] >= MIN_MEAN)
             tint[c] = 1.f + (tile.colorMatch * (((*originalMean)[c] / tile.meanColor[c]) - 1.f));
     }
     return tint;
+}
+
+std::array<float, 9> getTone(const Paint& paint, const std::optional<std::array<float, 3>>& originalMean)
+{
+    if(!paint.tile || !originalMean)
+        return colorMatrix::IDENTITY;
+    std::array<float, 3> shown{};
+    for(unsigned c = 0; c < 3; c++)
+        shown[c] = paint.tile->meanColor[c] * paint.tint[c];
+    const auto chroma = [](const std::array<float, 3>& color) {
+        const float luma = colorMatrix::getLuma(color);
+        float sum = 0.f;
+        for(const float c : color)
+            sum += (c - luma) * (c - luma);
+        return std::sqrt(sum);
+    };
+    // (the saturation as the chroma against the luma, so the chroma ends at that of the ground with the brightness)
+    const float originalLuma = colorMatrix::getLuma(*originalMean), shownLuma = colorMatrix::getLuma(shown);
+    if(originalLuma < MIN_MEAN || shownLuma < MIN_MEAN)
+        return colorMatrix::IDENTITY;
+    const float brightness = std::clamp(shownLuma / originalLuma, MIN_TONE, MAX_TONE);
+    const float originalSaturation = chroma(*originalMean) / originalLuma;
+    const float saturation = originalSaturation < MIN_MEAN ?
+                               1.f :
+                               std::clamp(chroma(shown) / shownLuma / originalSaturation, MIN_TONE, MAX_TONE);
+    return colorMatrix::makeToneMatrix(brightness, saturation);
 }
 
 std::array<float, MAX_MATERIALS> getBlendShares(const std::array<float, MAX_MATERIALS>& leads, unsigned numMaterials,

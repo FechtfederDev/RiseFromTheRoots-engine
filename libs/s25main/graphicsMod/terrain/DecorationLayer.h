@@ -5,6 +5,7 @@
 #pragma once
 
 #include "graphicsMod/terrain/TerrainLayer.h"
+#include <array>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -12,6 +13,7 @@
 namespace graphicsMod {
 
 struct DecorationData;
+class GroundState;
 struct TallGrassData;
 
 /// Ground decoration (terrain/DecorationLayer.cpp): grass, flowers, pebbles, cracks on the land, left out where the
@@ -52,7 +54,8 @@ private:
 class GrassLayer final : public MapLayer
 {
 public:
-    GrassLayer(const TerrainMap& map, DecorationLayer& decoration);
+    /// ground: the ground layer the grass takes the color of (nullptr: none, the colors of the original)
+    GrassLayer(const TerrainMap& map, DecorationLayer& decoration, const GroundState* ground);
     ~GrassLayer() override;
     /// The level of tallGrass::getFill (its patches)
     unsigned getKey() const override;
@@ -69,8 +72,11 @@ public:
 private:
     void buildTallGrass(const MapView& desc);
     void drawTallGrass();
+    /// This frame: the tone of the ground (GroundState::getTone) over the clumps on each terrain
+    std::array<float, 9> getGroundTone() const;
 
     DecorationLayer& decoration_;
+    const GroundState* const ground_;
     /// Clumps of the tall grass per triangle (only if the map has meadows), this frame: shown
     std::unique_ptr<TallGrassData> grassData_;
     TallGrassData* grass_ = nullptr;

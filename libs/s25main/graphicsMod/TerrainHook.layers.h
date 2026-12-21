@@ -177,6 +177,7 @@ public:
     const std::vector<terrainMountain::Look>& getMountainLooks() const override;
     /// The terrain is the cobble ground at the lava (terrainLavaGround)
     bool isLavaGround(unsigned terrain) const override;
+    std::array<float, 9> getTone(unsigned terrain) const override;
     /// This frame: the coast is shown, with the swamp as water
     bool isCoast() const { return coast_; }
     bool isSwamp() const { return swamp_; }
@@ -233,7 +234,9 @@ private:
     bool prepared_ = false;
     /// This frame: the HD ground texture per terrain (hdGround; without a tile its original texture)
     std::vector<hdGround::Paint> hdPaints_;
-    /// Mean color of the original texture per terrain, read once for the color match of an HD ground texture
+    /// This frame: getTone per terrain (empty: all the identity)
+    std::vector<std::array<float, 9>> hdTones_;
+    /// Mean color of the original texture per terrain, read once for an HD ground texture (color match, tone)
     std::vector<std::optional<std::array<float, 3>>> originalMeans_;
     std::vector<bool> isOriginalMeanRead_;
 };

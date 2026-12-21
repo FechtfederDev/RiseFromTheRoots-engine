@@ -6,9 +6,11 @@
 #include "graphicsMod/GroundDecoration.h"
 #include "graphicsMod/TallGrass.h"
 #include "graphicsMod/TerrainSurface.h"
+#include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/ClumpOrder.h"
+#include "graphicsMod/terrain/GroundState.h"
 #include "graphicsMod/terrain/MapGame.h"
 #include "graphicsMod/terrain/TerrainKinds.h"
 #include <glad/glad.h>
@@ -75,6 +77,8 @@ struct TallGrassData
     /// firstClump[t + 1]
     std::vector<tallGrass::Clump> clumps;
     std::vector<unsigned> firstClump;
+    /// Number of the clumps per terrain
+    std::vector<unsigned> terrainClumps;
     /// Per node: clumps per triangle expected at the densest stage (tallGrass::getNodeAmount); the share of the ground
     /// they cover at coverStage (tallGrass::getCoverage)
     std::vector<float> nodeAmount;
@@ -168,7 +172,9 @@ void DecorationLayer::draw(Stage stage)
         drawDecoration();
 }
 
-GrassLayer::GrassLayer(const TerrainMap& map, DecorationLayer& decoration) : MapLayer(map), decoration_(decoration) {}
+GrassLayer::GrassLayer(const TerrainMap& map, DecorationLayer& decoration, const GroundState* ground)
+    : MapLayer(map), decoration_(decoration), ground_(ground)
+{}
 
 GrassLayer::~GrassLayer() = default;
 
@@ -472,6 +478,9 @@ void GrassLayer::buildTallGrass(const MapView& desc)
         }
     }
     data->firstClump.back() = static_cast<unsigned>(data->clumps.size());
+    data->terrainClumps.assign(r.getNumTerrains(), 0);
+    for(unsigned t = 0; t < terrain.size() * 2; t++)
+        data->terrainClumps[terrain[t / 2][t % 2].value] += data->firstClump[t + 1] - data->firstClump[t];
     std::array<unsigned, tallGrass::MAX_STAGE + 1> counts{};
     for(unsigned stage = 1; stage <= tallGrass::MAX_STAGE; stage++)
         counts[stage] = static_cast<unsigned>(
@@ -485,6 +494,32 @@ void GrassLayer::buildTallGrass(const MapView& desc)
     if(wasteland)
         data->nodePatch = std::move(patch);
     grassData_ = std::move(data);
+}
+
+std::array<float, 9> GrassLayer::getGroundTone() const
+{
+    // (the mean of the deviations from the identity: exactly the identity where no ground has a tone)
+    std::array<float, 9> tone = colorMatrix::IDENTITY;
+    if(!ground_)
+        return tone;
+    std::array<double, 9> sum{};
+    double total = 0.;
+    for(unsigned t = 0; t < grass_->terrainClumps.size(); t++)
+    {
+        const unsigned n = grass_->terrainClumps[t];
+        if(n == 0)
+            continue;
+        const std::array<float, 9> ground = ground_->getTone(t);
+        total += n;
+        for(unsigned i = 0; i < ground.size(); i++)
+            sum[i] += n * (static_cast<double>(ground[i]) - colorMatrix::IDENTITY[i]);
+    }
+    if(total > 0.)
+    {
+        for(unsigned i = 0; i < tone.size(); i++)
+            tone[i] = colorMatrix::IDENTITY[i] + static_cast<float>(sum[i] / total);
+    }
+    return tone;
 }
 
 void GrassLayer::drawTallGrass()
@@ -613,13 +648,14 @@ void GrassLayer::drawTallGrass()
     tallGrass::reportFrame(static_cast<unsigned>(g.vertices.size() / 4),
                            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(),
                            scale);
+    const std::array<float, 9> tone = getGroundTone();
     // (the vertices of the decoration: position, shading in red, 1 in green where the game shows nothing)
     if(!deco.vertices.empty())
     {
         const groundDecoration::Vertex& v0 = deco.vertices.front();
         if(freeLevel == 0)
             tallGrass::drawTint(frame(), &v0.x, &v0.r, sizeof(groundDecoration::Vertex), g.tintCover, deco.indices,
-                                tintShare, textureColorDivisor_, g.profile);
+                                tintShare, textureColorDivisor_, tone, g.profile);
         else
         {
             // (the free share of the tall grass per vertex, as the decoration sets its own: 1 where nothing is shown)
@@ -633,9 +669,9 @@ void GrassLayer::drawTallGrass()
             }
             const float* t0 = g.tintVertices.front().data();
             tallGrass::drawTint(frame(), t0, t0 + 2, sizeof(std::array<float, 5>), g.tintCover, deco.indices, tintShare,
-                                textureColorDivisor_, g.profile);
+                                textureColorDivisor_, tone, g.profile);
         }
     }
-    tallGrass::draw(frame(), g.vertices, textureColorDivisor_, g.profile);
+    tallGrass::draw(frame(), g.vertices, textureColorDivisor_, tone, g.profile);
 }
 } // namespace graphicsMod

@@ -6,6 +6,8 @@
 uniform sampler2D uAtlas;
 uniform float uShadeScale;
 uniform vec3 uDryTone;
+// Color matrix: the ground against the original (tallGrass::draw)
+uniform mat3 uTone;
 varying vec4 vColor;
 void main()
 {
@@ -15,6 +17,6 @@ void main()
         discard;
     vec3 c = t.rgb;
     float l = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(c, l * uDryTone, vColor.b) * (vColor.a * vColor.r * uShadeScale);
+    c = uTone * (mix(c, l * uDryTone, vColor.b) * (vColor.a * vColor.r * uShadeScale));
     gl_FragColor = vec4(c * vColor.g, 1.0 - a);
 }

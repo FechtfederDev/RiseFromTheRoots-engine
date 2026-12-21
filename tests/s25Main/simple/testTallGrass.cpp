@@ -367,7 +367,7 @@ BOOST_AUTO_TEST_CASE(QuadsAndShaders)
         BOOST_TEST(stage->version == glslTest::MOD_VERSION);
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
     BOOST_TEST(glslTest::getLinkErrors(vs, tint).empty(), boost::test_tools::per_element());
-    BOOST_TEST(fs.getUniformNames() == (std::set<std::string>{"uAtlas", "uDryTone", "uShadeScale"}),
+    BOOST_TEST(fs.getUniformNames() == (std::set<std::string>{"uAtlas", "uDryTone", "uShadeScale", "uTone"}),
                boost::test_tools::per_element());
     BOOST_TEST(tint.getUniformNames() == (std::set<std::string>{"uShadeScale", "uShare", "uTintColor"}),
                boost::test_tools::per_element());

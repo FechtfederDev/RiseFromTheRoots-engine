@@ -145,7 +145,7 @@ std::unique_ptr<TerrainHook> TerrainHook::create(const TerrainRenderer& renderer
     {
         DecorationLayer* decoration = h.addLayer<DecorationLayer>(frameProfile::TerrainLayerDeco);
         h.addLayer<Plants>(frameProfile::TerrainLayerPlants, h.water_, h.ground_);
-        h.addLayer<GrassLayer>(frameProfile::TerrainLayerGrass, *decoration);
+        h.addLayer<GrassLayer>(frameProfile::TerrainLayerGrass, *decoration, h.ground_);
     }
     if(softRoads::isAvailable())
         h.roads_ = h.addLayer<RoadsLayer>(frameProfile::TerrainLayerRoads);
