@@ -120,10 +120,10 @@ namespace {
             text->showBackground(false);
             text->addString(
               helpers::format(isMissingOrEmpty(folder) ?
-                                _("The graphics of %1% were not found. The game therefore runs with the original "
-                                  "graphics, like Return to the Roots.") :
-                                _("The graphics of %1% are missing or incomplete. The game therefore runs with the "
-                                  "original graphics, like Return to the Roots."),
+                                _("The new graphics of %1% were not found. %1% needs them: without them the game "
+                                  "runs as Return to the Roots, without the functions of the mod.") :
+                                _("The new graphics of %1% are missing or incomplete. %1% needs them: without them the "
+                                  "game runs as Return to the Roots, without the functions of the mod."),
                               uiFooter::MOD_NAME),
               COLOR_YELLOW);
             text->addString("", COLOR_YELLOW);

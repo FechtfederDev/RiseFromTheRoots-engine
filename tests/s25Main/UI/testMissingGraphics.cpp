@@ -2,20 +2,29 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "Loader.h"
 #include "PointOutput.h"
+#include "RttrConfig.h"
 #include "Settings.h"
 #include "WindowManager.h"
+#include "controls/ctrlGroup.h"
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlScrollBar.h"
 #include "controls/ctrlTextButton.h"
 #include "controls/ctrlTimer.h"
 #include "desktops/dskMainMenu.h"
+#include "desktops/dskOptions.h"
+#include "driver/KeyEvent.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "files.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
+#include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/PlayerOptions.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/StartOptions.h"
+#include "graphicsMod/WithoutGraphics.h"
 #include "graphicsMod/WorldLook.h"
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/ui/UiMissingGraphics.h"
@@ -54,6 +63,7 @@ struct StartFixture : uiHelper::Fixture
     {
         SETTINGS.global.submitDebugData = submitDebugData;
         graphicsMod::devConfig::setReproducible(false);
+        graphicsMod::withoutGraphics::setOn(false);
         notice::setFolder("");
         hdAssets::unload();
         graphicsMod::worldLook::setNeeded(nullptr);
@@ -80,6 +90,17 @@ struct StartFixture : uiHelper::Fixture
         BOOST_TEST_REQUIRE(graphicsMod::startOptions::apply(options, settings));
     }
     void startWithFolder() { start(hdFolder.string()); }
+
+    /// A player who chose every option of the mod in an earlier start with graphics
+    void chooseEveryOption()
+    {
+        for(const graphicsMod::playerOptions::Option& option : graphicsMod::playerOptions::getOptions())
+        {
+            settings.set(option.key, 1);
+            if(option.partner)
+                settings.set(*option.partner, 1);
+        }
+    }
 
     /// The main menu after its timer (if it has one) ran out
     static void openMainMenu()
@@ -121,7 +142,7 @@ struct StartFixture : uiHelper::Fixture
 
 BOOST_FIXTURE_TEST_SUITE(MissingGraphics, StartFixture)
 
-BOOST_AUTO_TEST_CASE(MissingOrEmptyFolderIsNamedOnce)
+BOOST_AUTO_TEST_CASE(MissingOrEmptyFolderIsNamedOnceAtEveryStart)
 {
     for(const bool isThere : {false, true})
     {
@@ -135,9 +156,12 @@ BOOST_AUTO_TEST_CASE(MissingOrEmptyFolderIsNamedOnce)
             BOOST_TEST_REQUIRE(msgbox);
             BOOST_TEST(boost::algorithm::contains(getText(*msgbox), "were not found"));
             BOOST_TEST(boost::algorithm::contains(getText(*msgbox), "folder:" + hdFolder.string() + "Please"));
-            // Not again on the way back to the main menu
+            // Not again on the way back to the main menu, but at the next start
             openMainMenu();
             BOOST_TEST(!getMsgbox());
+            startWithFolder();
+            openMainMenu();
+            BOOST_TEST(getMsgbox());
         }
     }
 }
@@ -296,6 +320,94 @@ BOOST_AUTO_TEST_CASE(LongPathFitsTheSmallestScreen)
     BOOST_TEST(msgbox->getSize().x <= screenSize.x);
     BOOST_TEST(msgbox->getSize().y <= screenSize.y);
     BOOST_TEST(msgbox->getPos() == DrawPoint(screenSize - msgbox->getSize()) / 2);
+}
+
+BOOST_AUTO_TEST_CASE(WithoutASetTheGameIsReturnToTheRootsAndTheSettingsStay)
+{
+    namespace options = graphicsMod::playerOptions;
+    using Key = graphicsMod::reg::Key;
+    chooseEveryOption();
+    const GraphicsModSettings saved = settings;
+    startWithFolder();
+    BOOST_TEST_REQUIRE(graphicsMod::withoutGraphics::isOn());
+    BOOST_TEST(!graphicsMod::newLook::isAvailable());
+    BOOST_TEST(!graphicsMod::newLook::isOn());
+    for(const options::Option& option : options::getOptions())
+    {
+        BOOST_TEST_CONTEXT(options::getName(option))
+        {
+            // Power saving only lowers the frame rate
+            const bool isKept = option.key == Key::power_saving;
+            BOOST_TEST(options::isOn(option) == isKept);
+            BOOST_TEST(options::isAvailable(option) == isKept);
+            BOOST_TEST(boost::algorithm::contains(options::getTooltip(option), "run the setup") == !isKept);
+            // Nothing to switch on, neither in the running game nor in the settings
+            if(!isKept)
+                options::set(option, settings, true);
+            BOOST_TEST((!options::isOn(option) || isKept));
+        }
+    }
+    for(const graphicsMod::switches::Switch& sw : graphicsMod::switches::getAll())
+    {
+        BOOST_TEST_CONTEXT(sw.key) { BOOST_TEST(sw.getValue(settings) == sw.getValue(saved)); }
+    }
+    BOOST_TEST(settings.isRecommendedLookDue);
+}
+
+BOOST_AUTO_TEST_CASE(WithoutASetTheKeysOfTheModDoNothing)
+{
+    chooseEveryOption();
+    startWithFolder();
+    BOOST_TEST_REQUIRE(graphicsMod::withoutGraphics::isOn());
+    for(const KeyType key : {settings.allKey, settings.hdKey, settings.shaderKey, settings.featureKey})
+    {
+        BOOST_TEST_CONTEXT(GraphicsModSettings::getKeyName(key))
+        {
+            const KeyEvent ke(key);
+            BOOST_TEST(graphicsMod::modKeys::onKey(ke, settings).empty());
+            BOOST_TEST(!graphicsMod::modKeys::turnsInterfaceOn(ke, settings));
+            BOOST_TEST((graphicsMod::modKeys::getWindowOfHdKey(ke, settings, graphicsMod::newLook::isAvailable())
+                        == graphicsMod::modKeys::KeyWindow::None));
+        }
+    }
+    BOOST_TEST(graphicsMod::reg::value(graphicsMod::reg::Key::ui_theme) == 0);
+    BOOST_TEST(settings.get(graphicsMod::reg::Key::ui_theme) == 1);
+}
+
+BOOST_AUTO_TEST_CASE(WithoutASetTheOptionsOfRttROfferNoModOptions)
+{
+    const auto isModOptionsShown = [] {
+        LOADER.load(RTTRCONFIG.expandPath(s25::folders::assetsBase) / "languages.ini", nullptr);
+        dskOptions optionsOfRttR;
+        bool isShown = false;
+        for(const ctrlGroup* group : static_cast<Window&>(optionsOfRttR).getCtrls<ctrlGroup>())
+        {
+            for(const ctrlTextButton* button : group->getCtrls<ctrlTextButton>())
+                isShown |= button->getText() == "Mod options" && button->isVisible();
+        }
+        return isShown;
+    };
+    startWithFolder();
+    BOOST_TEST(!isModOptionsShown());
+    graphicsMod::withoutGraphics::setOn(false);
+    BOOST_TEST(isModOptionsShown());
+}
+
+BOOST_AUTO_TEST_CASE(WithASetOrInCapturesTheChoicesOfThePlayerApply)
+{
+    chooseEveryOption();
+    graphicsMod::devConfig::setReproducible(true);
+    startWithFolder();
+    BOOST_TEST(!graphicsMod::withoutGraphics::isOn());
+    BOOST_TEST(graphicsMod::reg::value(graphicsMod::reg::Key::ui_theme) == 1);
+    graphicsMod::devConfig::setReproducible(false);
+    addPackage("oshd", TEXTURE_PACK);
+    startWithFolder();
+    BOOST_TEST_REQUIRE(hdAssets::isLoaded());
+    BOOST_TEST(!graphicsMod::withoutGraphics::isOn());
+    BOOST_TEST(graphicsMod::reg::value(graphicsMod::reg::Key::ui_theme) == 1);
+    BOOST_TEST(graphicsMod::reg::value(graphicsMod::reg::Key::far_view) == 1);
+    BOOST_TEST(graphicsMod::newLook::isAvailable());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

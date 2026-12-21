@@ -4321,12 +4321,16 @@ msgid "Graphics not found"
 msgstr "Grafiken nicht gefunden"
 
 #: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
-msgid "The graphics of %1% were not found. The game therefore runs with the original graphics, like Return to the Roots."
-msgstr "Die Grafiken von %1% wurden nicht gefunden. Deshalb läuft das Spiel mit der Originalgrafik, wie Return to the Roots."
+msgid "The new graphics of %1% were not found. %1% needs them: without them the game runs as Return to the Roots, without the functions of the mod."
+msgstr "Die neuen Grafiken von %1% wurden nicht gefunden. %1% braucht sie: Ohne sie läuft das Spiel als Return to the Roots, ohne die Funktionen der Mod."
 
 #: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
-msgid "The graphics of %1% are missing or incomplete. The game therefore runs with the original graphics, like Return to the Roots."
-msgstr "Die Grafiken von %1% fehlen oder sind unvollständig. Deshalb läuft das Spiel mit der Originalgrafik, wie Return to the Roots."
+msgid "The new graphics of %1% are missing or incomplete. %1% needs them: without them the game runs as Return to the Roots, without the functions of the mod."
+msgstr "Die neuen Grafiken von %1% fehlen oder sind unvollständig. %1% braucht sie: Ohne sie läuft das Spiel als Return to the Roots, ohne die Funktionen der Mod."
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "The graphics are missing: please run the setup"
+msgstr "Die Grafiken fehlen: bitte das Setup ausführen"
 
 #: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
 msgid "They belong in this folder:"

@@ -80,11 +80,13 @@ namespace graphicsMod { namespace modKeys {
     KeyWindow getWindowOfHdKey(const KeyEvent& ke, const GraphicsModSettings& settings, bool available);
 
     /// Handle a key in game: switch and return the text of the notice (graphicsMod::switchNotice). Empty if the key is
-    /// not one of the mod or there is nothing to switch for it: then the key goes on to the game as without the mod.
+    /// not one of the mod or there is nothing to switch for it (also without graphics, graphicsMod::withoutGraphics):
+    /// then the key goes on to the game as without the mod.
     std::string onKey(const KeyEvent& ke, const GraphicsModSettings& settings);
 
     /// The all key in the main menu: while the theme of the interface is off it turns it on (setting ui_theme, not
-    /// saved) and shows it. Returns false for another key and while the theme is on, then the key acts as onKey.
+    /// saved) and shows it. Returns false for another key, while the theme is on and without graphics, then the key
+    /// acts as onKey.
     bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings);
 
     /// Number of changes of the look by the all key so far (onKey and turnsInterfaceOn): the fade of the key

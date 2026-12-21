@@ -8,6 +8,7 @@
 #include "LandscapeChoice.h"
 #include "NewLook.h"
 #include "SwitchNotice.h"
+#include "WithoutGraphics.h"
 #include "driver/KeyEvent.h"
 #include "mygettext/mygettext.h"
 #include "s25util/Log.h"
@@ -221,6 +222,8 @@ namespace graphicsMod { namespace modKeys {
 
     std::string onKey(const KeyEvent& ke, const GraphicsModSettings& settings)
     {
+        if(withoutGraphics::isOn())
+            return {};
         const Action action = getAction(ke, settings);
         const std::string notice = perform(action, settings);
         if(action == Action::All && !notice.empty())
@@ -233,7 +236,7 @@ namespace graphicsMod { namespace modKeys {
     bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings)
     {
         const newLook::PartHooks& ui = newLook::getInterfaceHooks();
-        if(getAction(ke, settings) != Action::All || ui.isChosen())
+        if(withoutGraphics::isOn() || getAction(ke, settings) != Action::All || ui.isChosen())
             return false;
         switches::set(getSwitch(reg::entry(reg::Key::ui_theme).key), settings, 1u);
         ui.setShown(true);

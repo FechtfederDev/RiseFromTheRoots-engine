@@ -7,9 +7,12 @@
 #include "GraphicsModSwitches.h"
 #include "NewLook.h"
 #include "OverlayFont.h"
+#include "PlayerOptions.h"
 #include "Register.h"
 #include "WallLight.h"
+#include "WithoutGraphics.h"
 #include "WorldLook.h"
+#include "core/DevConfig.h"
 #include "graphicsMod/ui/UiMissingGraphics.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
@@ -21,6 +24,15 @@ namespace {
     bool loadGraphics(const std::string& folder, const GraphicsModSettings& settings, const bool isTexturePackNeeded)
     {
         return hdAssets::loadPackages(folder, settings.hdPackageId, settings.hdGroundPackageId, isTexturePackNeeded);
+    }
+
+    /// Every switch of the graphics mod as applied, each with the function of its line in the table
+    /// (graphicsMod::switches), then the main switch of the new look, which keeps its state in the saved settings
+    void applySwitches(const GraphicsModSettings& applied, GraphicsModSettings& saved)
+    {
+        switches::applyAtStart(applied);
+        newLook::applyAtStart(saved);
+        wallLight::setK(applied.wallLightK);
     }
 } // namespace
 
@@ -48,6 +60,15 @@ bool apply(const Options& options, GraphicsModSettings& settings)
     // Light and shaders made for the HD graphics do not suit the original ones
     if(lookNeedsHd)
         worldLook::setNeeded(hdAssets::isLoaded);
+    // Without a graphics set the game is Return to the Roots: no shaders, its font and look stay unloaded
+    withoutGraphics::setOn(!hdAssets::isLoaded() && !devConfig::isReproducible());
+    if(withoutGraphics::isOn())
+    {
+        LOG.write("Graphics mod: no graphics set, running as Return to the Roots\n");
+        worldLook::setNeeded(hdAssets::isLoaded);
+        applySwitches(playerOptions::getAppliedWithoutGraphics(settings), settings);
+        return true;
+    }
 
     // Font of the texts over the buildings: --overlay-font or the folder from the settings; without a usable folder
     // the original font stays (only an explicit option that cannot be loaded is an error)
@@ -67,14 +88,10 @@ bool apply(const Options& options, GraphicsModSettings& settings)
     } else if(!settings.lookPackage.empty())
         worldLook::load(settings.lookPackage);
 
-    // Every switch of the graphics mod from the settings, each with the function of its line in the table
-    // (graphicsMod::switches), then the main switch of the new look. --shaders: the shaders of the world also without
-    // a look package.
-    switches::applyAtStart(settings);
-    newLook::applyAtStart(settings);
+    applySwitches(settings, settings);
+    // --shaders: the shaders of the world also without a look package
     if(options.shaders)
         worldLook::setShadersWithoutPackage(true);
-    wallLight::setK(settings.wallLightK);
     return true;
 }
 

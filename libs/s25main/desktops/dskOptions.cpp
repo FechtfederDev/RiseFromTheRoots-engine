@@ -21,6 +21,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "dskMainMenu.h"
 #include "dskReturnToFuture.h"
+#include "graphicsMod/WithoutGraphics.h"
 #include "graphicsMod/ui/UiSettingsPage.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
@@ -391,9 +392,10 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
-    // The menu of the graphics mod with its options
-    groupGraphics->addTextButton(ID_btModOptions, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, _("Mod options"),
-                                 NormalFont);
+    // The menu of the graphics mod with its options, none without graphics
+    groupGraphics
+      ->addTextButton(ID_btModOptions, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, _("Mod options"), NormalFont)
+      ->setVisible(!graphicsMod::withoutGraphics::isOn());
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;

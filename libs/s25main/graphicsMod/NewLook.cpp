@@ -5,6 +5,7 @@
 #include "NewLook.h"
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
+#include "WithoutGraphics.h"
 #include "core/DevConfig.h"
 
 namespace graphicsMod { namespace newLook {
@@ -33,7 +34,7 @@ namespace graphicsMod { namespace newLook {
 
     bool hasPackage() { return hasGraphics() || switches::isAvailable(font()); }
 
-    bool isAvailable() { return hasPackage() || ui().isChosen(); }
+    bool isAvailable() { return !withoutGraphics::isOn() && (hasPackage() || ui().isChosen()); }
 
     bool isOn()
     {

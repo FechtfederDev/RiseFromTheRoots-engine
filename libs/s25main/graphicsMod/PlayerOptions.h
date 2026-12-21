@@ -43,10 +43,14 @@ const std::array<Option, NUM_OPTIONS>& getOptions();
 /// The option is on and shown: the all key may hide the interface and the font although they are chosen. With a partner
 /// it is on as long as one of the two switches is, so that switching it off always has something to do.
 bool isOn(const Option& option);
-/// Something is loaded the option acts on
+/// Something is loaded the option acts on, and the game does not run without graphics (graphicsMod::withoutGraphics)
 bool isAvailable(const Option& option);
 /// Sets the option with its partner in the settings and in the running game
 void set(const Option& option, GraphicsModSettings& settings, bool isOn);
+
+/// The settings as the running game applies them without graphics (graphicsMod::withoutGraphics): every option off
+/// but power saving, the rest as saved
+GraphicsModSettings getAppliedWithoutGraphics(const GraphicsModSettings& saved);
 
 /// Texts in the language of the game
 std::string getName(const Option& option);

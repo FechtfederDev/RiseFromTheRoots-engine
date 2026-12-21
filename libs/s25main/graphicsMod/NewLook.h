@@ -20,8 +20,8 @@ namespace graphicsMod {
 namespace newLook {
 
     /// True if there is something to switch: an HD package, a look or a shader, or an overlay font is loaded, or the
-    /// theme of the interface is chosen. Without them the game is the original and the options menu entry has no
-    /// effect.
+    /// theme of the interface is chosen. Without them, and always without graphics (graphicsMod::withoutGraphics), the
+    /// game is the original and the options menu entry has no effect.
     bool isAvailable();
     /// A package of the mod is loaded: HD graphics, a look (or its shaders) or an overlay font
     bool hasPackage();

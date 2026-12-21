@@ -69,11 +69,11 @@ BOOST_AUTO_TEST_CASE(NoticeOfMissingGraphicsInGerman)
       mygettext::readCatalog((RTTRCONFIG.expandPath(s25::folders::languages) / "rttr-de.mo").string(), "UTF-8");
     for(const char* text :
         {"Graphics not found",
-         "The graphics of %1% were not found. The game therefore runs with the original graphics, like Return to the "
-         "Roots.",
-         "The graphics of %1% are missing or incomplete. The game therefore runs with the original graphics, like "
-         "Return to the Roots.",
-         "They belong in this folder:",
+         "The new graphics of %1% were not found. %1% needs them: without them the game runs as Return to the Roots, "
+         "without the functions of the mod.",
+         "The new graphics of %1% are missing or incomplete. %1% needs them: without them the game runs as Return to "
+         "the Roots, without the functions of the mod.",
+         "The graphics are missing: please run the setup", "They belong in this folder:",
          "Please run the setup (%1%). It converts the graphics and puts them there. Then start the game again."})
         BOOST_TEST(catalog.count(text) == 1u, text);
 }

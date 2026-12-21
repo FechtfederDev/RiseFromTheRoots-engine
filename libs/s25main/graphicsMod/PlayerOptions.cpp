@@ -6,6 +6,7 @@
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
 #include "NewLook.h"
+#include "WithoutGraphics.h"
 #include <mygettext/mygettext.h>
 
 namespace graphicsMod::playerOptions {
@@ -41,6 +42,9 @@ namespace {
 
     const switches::Switch& getSwitch(const Key key) { return *switches::find(reg::entry(key).key); }
     bool isSwitchOn(const Key key) { return reg::value(key) != 0; }
+    /// Power saving only lowers the frame rate, it stays the choice of the player also without graphics
+    bool isKeptWithoutGraphics(const Option& option) { return option.key == Key::power_saving; }
+    bool isHeldOff(const Option& option) { return withoutGraphics::isOn() && !isKeptWithoutGraphics(option); }
 } // namespace
 
 const std::array<Option, NUM_OPTIONS>& getOptions()
@@ -61,11 +65,15 @@ bool isOn(const Option& option)
 
 bool isAvailable(const Option& option)
 {
+    if(isHeldOff(option))
+        return false;
     return option.key == Key::new_look ? newLook::hasGraphics() : switches::isAvailable(getSwitch(option.key));
 }
 
 void set(const Option& option, GraphicsModSettings& settings, const bool isOn)
 {
+    if(isHeldOff(option))
+        return;
     if(option.key == Key::new_look)
     {
         newLook::choose(settings, isOn);
@@ -79,6 +87,20 @@ void set(const Option& option, GraphicsModSettings& settings, const bool isOn)
         newLook::getInterfaceHooks().setShown(true);
 }
 
+GraphicsModSettings getAppliedWithoutGraphics(const GraphicsModSettings& saved)
+{
+    GraphicsModSettings applied = saved;
+    for(const Option& option : OPTIONS)
+    {
+        if(isKeptWithoutGraphics(option))
+            continue;
+        applied.set(option.key, 0);
+        if(option.partner)
+            applied.set(*option.partner, 0);
+    }
+    return applied;
+}
+
 std::string getName(const Option& option)
 {
     return _(option.name);
@@ -87,6 +109,8 @@ std::string getName(const Option& option)
 std::string getTooltip(const Option& option)
 {
     const std::string tooltip = _(option.tooltip);
+    if(isHeldOff(option))
+        return tooltip + "\n" + _("The graphics are missing: please run the setup");
     return isAvailable(option) ? tooltip : tooltip + "\n" + _("Nothing is installed it acts on");
 }
 
