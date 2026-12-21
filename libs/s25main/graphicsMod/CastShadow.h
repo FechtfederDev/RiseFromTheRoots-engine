@@ -1,0 +1,215 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "DrawPoint.h"
+#include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/frame/SpriteDraw.h"
+#include <glad/glad.h>
+
+/// Cast shadows of the objects in the world instead of the shadow bitmaps of the original (graphics mod).
+///
+/// The original draws a flat shadow bitmap (black, alpha 0x40) with every building, tree, figure and static object:
+/// either baked into the sprite (glSmartBitmap with a shadow layer) or drawn on its own (BobType::BitmapShadow with
+/// COLOR_SHADOW). While shown, these are left out. Instead every object casts a shadow made from its own silhouette
+/// (the opaque pixels of the sprite or its HD texture): the rows above the foot of the sprite are sheared along the
+/// direction of the sun of the original shadows, dark and sharp at the foot, lighter and softer towards the end.
+///
+/// The silhouettes of one frame are collected while the objects are drawn and rendered into a shadow buffer with the
+/// maximum blend (overlapping shadows do not darken twice). After the objects the buffer is blurred (the far end is
+/// softer) and multiplied once onto the pixels that are still ground: a snapshot of the frame taken after the terrain
+/// and roads tells which pixels the objects left untouched. So shadows lie on ground and roads, never on objects.
+/// Flat objects on the ground (fields, see Receiver) are drawn into the snapshot as well and receive shadows too.
+///
+/// Display only: no game state, nothing in the mask pass of the capture mode (the mask keeps the
+/// shadows of the original), only while the world look is shown and the switch (setting "cast_shadow") is on. Without
+/// it, everything is drawn as in the original.
+namespace graphicsMod::castShadow {
+
+/// Setting "cast_shadow": 0 the shadow bitmaps of the original, 1 subtle, 2 standard, 3 strong (presets)
+constexpr unsigned MAX_LEVEL = 3;
+/// Fine settings "cast_shadow_strength", "cast_shadow_length", "cast_shadow_soft": 0 the value of the preset,
+/// 1..MAX_FINE an own value (see getParams)
+constexpr unsigned MAX_FINE = 4;
+
+void setLevel(unsigned level);
+unsigned getLevel();
+void setStrength(unsigned value);
+unsigned getStrength();
+void setLength(unsigned value);
+unsigned getLength();
+void setSoftness(unsigned value);
+unsigned getSoftness();
+
+/// Direction of the sun (frame::SUN_X, SUN_Y): a point h pixels above the foot of a sprite casts its shadow to
+/// (SUN_X * h, -SUN_Y * h) from the foot, right and up (backwards) on the screen. The light comes from the front left.
+constexpr float SUN_X = frame::SUN_X;
+constexpr float SUN_Y = frame::SUN_Y;
+
+/// Effective parameters of the shadow
+struct Params
+{
+    /// Darkness at the foot (share of the light taken away). Above 1 the shadow is black from the foot up to where its
+    /// darkness falls below 1.
+    float strength;
+    /// Length relative to the shadows of the original
+    float length;
+    /// Share of the darkness lost towards the end of a tall shadow (0 even, 1 vanishes)
+    float fade;
+    /// Softness of the far end (0 sharp everywhere, 1 the full blur radius)
+    float softness;
+};
+/// Parameters of a level with the fine values (0: that of the preset)
+Params getParams(unsigned level, unsigned strength, unsigned length, unsigned softness);
+/// Parameters in effect now
+Params getParams();
+/// Blur radius of the far end at full softness, in pixels of the original sprites
+constexpr float BLUR_RADIUS = 7.f;
+
+/// True if cast shadows are drawn now: switched on, the world look applies, not in the mask pass
+bool isShown(const frame::FrameContext& context);
+/// True between beginObjects and endObjects while shown: shadow bitmaps are left out and silhouettes collected
+bool isActive();
+
+/// GameWorldView::Draw: after the terrain and the roads, before the objects (takes the snapshot of the ground)
+void beginObjects(const frame::FrameContext& context);
+/// GameWorldView::Draw: after the objects, before the world look is applied (draws the shadows of this frame)
+void endObjects();
+
+/// Where the sprites drawn under a Caster or an OwnShadowScope stand
+enum class Foot
+{
+    /// On the foot given (sprites with a baked shadow on their own origin): trees, figures, wares, signs
+    Origin,
+    /// Buildings: on the lower edge of their body above that foot (the median over the columns of their bitmap, higher
+    /// where a part ends higher). A deep building has its origin at the front edge of its yard, its wings stand further
+    /// back; standing on the origin they would cast their shadow in front of their walls. Nothing below that line is
+    /// shadowed in place (the gaps in the paving of the yard).
+    Body,
+    /// Ships (OwnShadowScope): the silhouette stands on its foot (as Origin). The sheared silhouette leaves the hull
+    /// without a shadow at its waterline (the shear moves the low rows up, behind the hull), the ship floats. So the
+    /// shadow bitmap of the original (or of the HD package) goes flat into the shadow buffer as well, its rows up to
+    /// HULL_PAD_HEIGHT above the foot, fading upwards (getHullPad): a soft pad on the water and the sand beside the
+    /// hull.
+    Hull
+};
+
+/// Rows (sprite pixels) above the foot of a ship that keep the shadow bitmap of the original (Foot::Hull); its rows
+/// above belong to the sails, which cast through the sheared silhouette
+constexpr float HULL_PAD_HEIGHT = 16.f;
+/// Darkness of the pad relative to the darkness at the foot (Params::strength)
+constexpr float HULL_PAD_DARKNESS = 0.8f;
+/// The shadow bitmaps have an alpha of at most 0x40: texels of the pad above this (soft edges of the HD shadows)
+constexpr float HULL_PAD_MIN_ALPHA = 0x10 / 255.f;
+/// Share of the shadow of the pad on the outermost pixels of an object next to the shadowed ground (soft edge of the
+/// hull, partly ground)
+constexpr float HULL_PAD_EDGE = 0.9f;
+/// Share of the darkness of the pad at heightAboveFoot sprite pixels above the foot (1 at and below the foot, 0 from
+/// HULL_PAD_HEIGHT on)
+float getHullPad(float heightAboveFoot);
+
+/// A share in [0, 1] as a byte of a color array, as std::lround(std::clamp(value, 0, 1) * 255) (rounding half away from
+/// zero, NaN as 0) without the call into the library: the sum in double is exact for every float up to 255
+inline GLubyte toByte(float value)
+{
+    const float clamped = value > 0.f ? (value < 1.f ? value : 1.f) : 0.f;
+    return static_cast<GLubyte>(static_cast<int>(static_cast<double>(clamped * 255.f) + 0.5));
+}
+
+/// Objects whose whole drawing casts with one foot (set by the object hook of the adapter around signs, static objects,
+/// building sites, ship yards, trees in the fog of war): while an instance exists and cast shadows are active, every
+/// sprite drawn casts a shadow standing on foot (sprites with a baked shadow on their own origin), the shadow bitmaps
+/// are left out (onSprite). Without cast shadows it does nothing.
+class Caster
+{
+public:
+    explicit Caster(const DrawPoint& foot, Foot stand = Foot::Origin);
+    ~Caster();
+    Caster(const Caster&) = delete;
+    Caster& operator=(const Caster&) = delete;
+
+private:
+    bool prevOn_;
+    DrawPoint prevFoot_;
+    Foot prevStand_;
+};
+
+/// Objects that draw the shadow bitmaps of the original on their own (COLOR_SHADOW) next to some of their sprites
+/// (figures, ships, the sails of a mill, pigs; set by the object hook of the adapter around them): while an instance
+/// exists and cast shadows are active, a single bitmap (not of the sprite caches) casts a shadow standing on its own
+/// foot if the object draws a shadow bitmap (or a bitmap with the colour COLOR_SHADOW) on that foot as well, before or
+/// after it. Everything else it draws casts as without the scope. Bitmaps of the type of a shadow are left out. stand:
+/// Foot::Origin, or Foot::Hull for ships. Without cast shadows it does nothing. Instances do not nest.
+class OwnShadowScope
+{
+public:
+    explicit OwnShadowScope(Foot stand = Foot::Origin);
+    ~OwnShadowScope();
+    OwnShadowScope(const OwnShadowScope&) = delete;
+    OwnShadowScope& operator=(const OwnShadowScope&) = delete;
+};
+
+/// Flat objects lying on the ground (grain and grape fields): while an instance exists and cast shadows are active,
+/// every sprite drawn is also drawn into the snapshot of the ground (in the order of drawing, before the shadows are
+/// put on), so the shadows of the objects around fall on it as on the terrain. It casts no shadow of its own (its
+/// silhouette would darken itself) and its shadow bitmap of the original is left out. Without cast shadows it does
+/// nothing.
+class Receiver
+{
+public:
+    Receiver();
+    ~Receiver();
+    Receiver(const Receiver&) = delete;
+    Receiver& operator=(const Receiver&) = delete;
+
+private:
+    bool prevOn_;
+};
+
+/// The image of a building at a node (noBaseBuilding::getBuildingImage, set by the object hook of the adapter around
+/// the building): while an instance exists and cast shadows are active, the sprites of this bitmap cast as under a
+/// Caster(foot, Foot::Body). Everything else the building draws (door, smoke, flags, animals) stays as it is, so the
+/// building needs no Caster of its own around its image.
+class BodyScope
+{
+public:
+    BodyScope(const glSmartBitmap& image, const DrawPoint& foot);
+    ~BodyScope();
+    BodyScope(const BodyScope&) = delete;
+    BodyScope& operator=(const BodyScope&) = delete;
+
+private:
+    const glSmartBitmap* prevImage_;
+    DrawPoint prevFoot_;
+};
+
+/// How spriteHook::draw goes on with a sprite
+enum class SpriteUse
+{
+    /// Draw it as always
+    Draw,
+    /// Do not draw it (a shadow bitmap of the original, or only collected as a silhouette)
+    Skip,
+    /// Draw it without the shadow baked into its texture (alpha test, see BODY_MIN_ALPHA)
+    DrawBody
+};
+/// Called by spriteHook::draw with the vertex arrays of the sprite set (first quad: the body, numVertices in all).
+/// shadow: the bitmap is a shadow of the original drawn on its own.
+SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
+                   const frame::SpriteArrays* arrays = nullptr);
+/// Alpha of the pixels of a body: the shadow baked into a glSmartBitmap has alpha 0x40 (at most, in HD)
+constexpr GLfloat BODY_MIN_ALPHA = 0x40 / 255.f + 0.02f;
+
+/// Statistics of the last frame with cast shadows (control channel)
+struct Stats
+{
+    unsigned casters = 0;
+    /// CPU time of drawing the shadows at the end of the objects. Collecting the sprites is not timed: a clock read
+    /// per sprite costs about a microsecond where the clock source is the HPET (TSC unstable).
+    double cpuMs = 0;
+};
+Stats getStats();
+
+} // namespace graphicsMod::castShadow
