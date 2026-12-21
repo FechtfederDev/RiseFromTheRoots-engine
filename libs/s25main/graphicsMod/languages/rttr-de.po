@@ -1,0 +1,643 @@
+# Copyright (C) 2005 - 2026 Settlers Freaks <sf-team at siedler25.org>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Texts of the graphics mod, German. Merged into the catalogs of external/languages at
+# configure time (Translations.cmake).
+msgid ""
+msgstr ""
+"Project-Id-Version: Return To The Roots\n"
+"Report-Msgid-Bugs-To: \n"
+"Language: de_DE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "%1% not available: %2%"
+msgstr "%1% nicht verfügbar: %2%"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "%1% off"
+msgstr "%1% inaktiv"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "%1% on"
+msgstr "%1% aktiv"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Acts at once, saved in [graphics_mod]"
+msgstr "Wirkt sofort, gespeichert in [graphics_mod]"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "All effects"
+msgstr "Alle Effekte"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "All saved switches to their default"
+msgstr "Alle gespeicherten Schalter auf ihren Standard"
+
+#: libs/s25main/graphicsMod/ColourWorld.cpp
+msgid "Autumnal"
+msgstr "Herbstlich"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bare patches without pattern"
+msgstr "Kahle Flecken ohne Muster"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Blades in the wind"
+msgstr "Halme im Wind"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Bolder waves on the beach"
+msgstr "Auflaufende Wellen kräftiger"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Brightness"
+msgstr "Helligkeit"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Bunch grass in the wasteland"
+msgstr "Horstgras im Ödland"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows (0 original)"
+msgstr "Schlagschatten (0 Original)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: darkness (0 preset)"
+msgstr "Schlagschatten: Dunkelheit (0 Stufe)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: length (0 preset, 3 original)"
+msgstr "Schlagschatten: Länge (0 Stufe, 3 Original)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: softness (0 preset)"
+msgstr "Schlagschatten: Weichheit (0 Stufe)"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "Coast"
+msgstr "Küste"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Cobble ground"
+msgstr "Kopfsteinboden"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Cobble ground at the lava"
+msgstr "Kopfsteinboden am Lava"
+
+#: libs/s25main/graphicsMod/ColourWorld.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour world"
+msgstr "Farbwelt"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour world (0 Europ., 1 autumnal, 2 orig., 3 autumn 1)"
+msgstr "Farbwelt (0 Europ., 1 Herbstl., 2 Orig., 3 Herbst 1)"
+
+#: libs/s25main/graphicsMod/ColourWorld.cpp
+msgid "Colours and light of the new look: as in the original game, cool European or warm autumnal"
+msgstr "Farben und Licht der neuen Optik: wie im Originalspiel, kühl europäisch oder warm herbstlich"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Defaults"
+msgstr "Standardwerte"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Density"
+msgstr "Dichte"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Depth"
+msgstr "Tiefe"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
+#: libs/s25main/graphicsMod/main/switches.inc
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Developer/diagnosis"
+msgstr "Entwickler/Diagnose"
+
+#: libs/s25main/graphicsMod/ColourWorld.cpp
+msgid "European"
+msgstr "Europäisch"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Figures"
+msgstr "Figuren"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Fire & smoke"
+msgstr "Feuer & Rauch"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Fire and smoke"
+msgstr "Feuer und Rauch"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Fish in the water"
+msgstr "Fische im Wasser"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Font"
+msgstr "Schrift"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "G-buffer"
+msgstr "G-Buffer"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "G-buffer in the mask pass"
+msgstr "G-Buffer im Maskenpass"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "GLSL from the source folder"
+msgstr "GLSL aus dem Quellordner"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "GLSL from the source folder (reload)"
+msgstr "GLSL aus dem Quellordner (neu laden)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Graphics mod (development)"
+msgstr "Grafik-Mod (Entwicklung)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland"
+msgstr "Grünland"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground decoration"
+msgstr "Boden-Streudetails"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground detail"
+msgstr "Bodendetail"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground detail: style"
+msgstr "Bodendetail: Stil"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground details"
+msgstr "Streudetails"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground details overall"
+msgstr "Streudetails gesamt"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground details: fine values"
+msgstr "Streudetails: Feinwerte"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground shader"
+msgstr "Boden-Shader"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "Ground structure"
+msgstr "Bodenstruktur"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD"
+msgstr "HD"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "HD graphics"
+msgstr "HD-Grafik"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "HD graphics (F6)"
+msgstr "HD-Grafik (F6)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD in the world"
+msgstr "HD in der Welt"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "HD in windows and menus"
+msgstr "HD in Fenstern und Menüs"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "HD textures interface"
+msgstr "HD-Texturen Oberfläche"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "HD textures off"
+msgstr "HD-Texturen inaktiv"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "HD textures on"
+msgstr "HD-Texturen aktiv"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "HD textures world"
+msgstr "HD-Texturen Welt"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Holes in the middle"
+msgstr "Löcher in der Wegmitte"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "In the greenland"
+msgstr "Im Grünland"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "In the wasteland"
+msgstr "Im Ödland"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "In the winter world"
+msgstr "Im Winter"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Large scale variation"
+msgstr "Großflächige Variation"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava"
+msgstr "Lava"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava rim"
+msgstr "Lavarand"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava shader"
+msgstr "Lava-Shader"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava: style and brightness"
+msgstr "Lava: Stil und Helligkeit"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light"
+msgstr "Licht"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
+#: libs/s25main/graphicsMod/main/switches.inc
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Light & shadow"
+msgstr "Licht & Schatten"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "Light and color"
+msgstr "Licht und Farbe"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Like the key, not saved"
+msgstr "Wie die Taste, nicht gespeichert"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Look passes"
+msgstr "Look-Passes"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Look passes (light and color)"
+msgstr "Look-Passes (Licht und Farbe)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Mountain meadow"
+msgstr "Bergwiese"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Mountain meadow: patch size"
+msgstr "Bergwiese: Fleckengröße"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Mountain meadow: patch size (0 large)"
+msgstr "Bergwiese: Fleckengröße (0 groß)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Mountains"
+msgstr "Berge"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud meets sand"
+msgstr "Übergang Schlamm/Strand"
+
+#: libs/s25main/graphicsMod/NewLook.cpp
+msgid "Needs the HD package"
+msgstr "Braucht das HD-Paket"
+
+#: libs/s25main/graphicsMod/ColourWorld.cpp
+msgid "Needs the HD package with colour worlds"
+msgstr "Braucht das HD-Paket mit Farbwelten"
+
+#: libs/s25main/graphicsMod/NewLook.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "New look"
+msgstr "Neue Optik"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "New look (F5)"
+msgstr "Neue Optik (F5)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Objects shade each other (0 off, G-buffer)"
+msgstr "Objekte beschatten einander (0 aus, G-Buffer)"
+
+#: libs/s25main/graphicsMod/ColourWorld.cpp
+msgid "Original"
+msgstr "Original"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Overgrown"
+msgstr "Verwilderung"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Overlay font"
+msgstr "Overlay-Schrift"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Reeds at the coast"
+msgstr "Schilf an der Küste"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Reflections"
+msgstr "Spiegelungen"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Reflections in the water"
+msgstr "Spiegelungen im Wasser"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Rendered fire"
+msgstr "Gerendertes Feuer"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Rendered smoke"
+msgstr "Gerenderter Rauch"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Rim"
+msgstr "Rand"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "River view"
+msgstr "Flussansicht"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Rivers: data view"
+msgstr "Flüsse: Datenansicht"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Rivers: flow"
+msgstr "Flüsse: Strömung"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Rivers: tilted lakes calm"
+msgstr "Flüsse: geneigte Bergseen ruhig"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Road detail"
+msgstr "Wegdetail"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Round the bends"
+msgstr "Kurven runden"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Shader look"
+msgstr "Shader-Look"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Shaders (F7)"
+msgstr "Shader (F7)"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "Shaders not available: %1%"
+msgstr "Shader nicht verfügbar: %1%"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "Shaders off"
+msgstr "Shader inaktiv"
+
+#: libs/s25main/graphicsMod/SwitchNotice.cpp
+msgid "Shaders on"
+msgstr "Shader aktiv"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Shaders without look package"
+msgstr "Shader ohne Look-Paket"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Shadow length"
+msgstr "Schattenlänge"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Shadow of the mountains on the ground (0 off)"
+msgstr "Bergschatten auf dem Boden (0 aus)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Shadow softness"
+msgstr "Schattenweichheit"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Shadows"
+msgstr "Schatten"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Shore and swamp plants"
+msgstr "Ufer- und Sumpfpflanzen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Simplify far zoom"
+msgstr "Weitzoom vereinfachen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Simplify far zoom (0 off, 1 subtle, 2 strong)"
+msgstr "Weitzoom vereinfachen (0 aus, 1 dezent, 2 kräftig)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Snow"
+msgstr "Schnee"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "Snow look"
+msgstr "Schnee-Look"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Soft desert border (1 narrow)"
+msgstr "Wüstenrand weich (1 schmal)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Soft player color"
+msgstr "Weiche Spielerfarbe"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Soft roads"
+msgstr "Weiche Wege"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+msgid "Soft transitions"
+msgstr "Weiche Übergänge"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Soft when zoomed in"
+msgstr "Weich beim Hineinzoomen"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Sprites"
+msgstr "Sprites"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Style (0 calm, 2 hot)"
+msgstr "Stil (0 ruhig, 2 heiß)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Style of the detail"
+msgstr "Stil des Bodendetails"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Subtle waterway line"
+msgstr "Schiffslinie dezenter"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Surf"
+msgstr "Brandung"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Surf and open sea"
+msgstr "Brandung und offene See"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Surf at rocky shores"
+msgstr "Brandung an Felsküsten"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Surf: water line without triangles"
+msgstr "Brandung: Wasserlinie ohne Dreiecke"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Swamp as water"
+msgstr "Sumpf als Wasser"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Swamp plants"
+msgstr "Sumpfpflanzen"
+
+#: libs/s25main/graphicsMod/NewLook.cpp
+msgid "Switch between the new and the original look (also on the F5 key)"
+msgstr "Zwischen neuer und originaler Optik umschalten (auch mit F5)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Tall grass"
+msgstr "Hohes Gras"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Tall grass at borders"
+msgstr "Hohes Gras an Grenzen"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Tall grass without large gaps"
+msgstr "Hohes Gras ohne große Lücken"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Terrain"
+msgstr "Terrain"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Terrain shader"
+msgstr "Terrain-Shader"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/GraphicsModMenu.h
+#: libs/s25main/graphicsMod/light/switches.inc
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Top level"
+msgstr "Oben"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Toxic mud"
+msgstr "Giftiger Schlamm"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Transitions (2: with coast)"
+msgstr "Übergänge (2: mit Küste)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Variation"
+msgstr "Variation"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Wake behind ships"
+msgstr "Fahrtwellen hinter Schiffen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light"
+msgstr "Wandlicht"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light (0 off, 4 flatter, 5 level 2.5)"
+msgstr "Wandlicht (0 aus, 4 flacher, 5 Stufe 2,5)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: buildings on a shaded slope (0 off)"
+msgstr "Wandlicht: Gebäude am Schatthang (0 aus)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: fine values"
+msgstr "Wandlicht: Feinwerte"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: objects in the mountain shadow by height (0 off, 1 soft, 2/3 steps)"
+msgstr "Wandlicht: Objekte im Bergschatten nach Höhe (0 aus, 1 weich, 2/3 Stufen)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: stones and decoration on a shaded slope (0 off)"
+msgstr "Wandlicht: Steine und Deko am Schatthang (0 aus)"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland look"
+msgstr "Ödland-Look"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Water & coast"
+msgstr "Wasser & Küste"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Water color"
+msgstr "Wasserfarbe"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Water color (0 bright)"
+msgstr "Wasserfarbe (0 hell)"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Water decoration"
+msgstr "Wasserdekoration"
+
+#: libs/s25main/graphicsMod/ModKeys.cpp
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Water shader"
+msgstr "Wasser-Shader"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Wave trains"
+msgstr "Wellenzüge"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Wet band at the coast"
+msgstr "Nasser Uferstreifen"

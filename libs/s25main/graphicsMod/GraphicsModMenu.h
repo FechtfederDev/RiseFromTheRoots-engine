@@ -1,0 +1,90 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Register.h"
+#include <functional>
+#include <iosfwd>
+#include <string>
+#include <utility>
+#include <vector>
+
+struct GraphicsModSettings;
+
+/// Menu of the graphics mod made from the register: one item per building block or group of them
+/// instead of one row per key. The rows of the register with the same group and menu item form an item:
+///  - an on/off item: its rows have art Switch. On, every row has its onValue. Off, the rows that do not depend on
+///    another row of the item (its leads) are 0, the others keep their onValue (they act only with their lead).
+///  - a stage item: one row has art Stages, its stages of the menu are those of the item (the colour world, the color
+///    of the water). If the item has leads besides it (the shadows), it also has the stage 0: the leads off.
+///  - a diagnosis: one row of art Diagnosis with its stages of the menu.
+/// Internal and fixed rows and prototypes have no item: the former keep their value (not saved, set only by the
+/// control channel), a prototype keeps its value of the settings file.
+/// Display only: nothing here touches game state, savegames, replays or network.
+namespace graphicsMod { namespace menu {
+
+    enum class Kind
+    {
+        OnOff,
+        Stages,
+        Diagnosis
+    };
+
+    struct Item
+    {
+        const char* group;
+        const char* subgroup;
+        const char* name;
+        Kind kind;
+        /// Rows of the item in the order of the register
+        std::vector<reg::Key> keys;
+        /// Rows switched off with the item (on/off item, stage item with the stage 0)
+        std::vector<reg::Key> leads;
+        /// Row whose stages the item shows (stage item, diagnosis)
+        reg::Key stageKey;
+    };
+
+    /// Groups of the menu in the order shown, in English: the first one ("Top level") stands above the others
+    const std::vector<std::string>& getGroups();
+    /// Index of a group in getGroups()
+    unsigned getGroupIndex(const std::string& group);
+    /// All items, by group and within a group in the order of their first row in the register
+    const std::vector<Item>& getItems();
+    /// Item of a row of the register, nullptr for an internal or fixed row and a prototype
+    const Item* findItem(reg::Key key);
+
+    /// Stages of the item: 0 and 1 for an on/off item; the stages of its stage key (and 0 for "off" if it has leads)
+    std::vector<unsigned> getStages(const Item& item);
+    /// Value of the item from the values of its rows (get: the value of a row). An on/off item is on if any lead is on;
+    /// a stage item is 0 if it has leads and all are off, else the value of its stage key (which may be a stage the
+    /// menu does not show, set by the control channel).
+    unsigned getValue(const Item& item, const std::function<int(reg::Key)>& get);
+    /// Value of the item in the running game
+    unsigned getCurrent(const Item& item);
+    /// Values of the rows for a value of the item: (row, value)
+    std::vector<std::pair<reg::Key, int>> getRowValues(const Item& item, unsigned value, int stageKeyValue);
+    /// Sets the item in the settings and in the running game (rows with something loaded they act on)
+    void set(const Item& item, GraphicsModSettings& settings, unsigned value);
+    /// Whether something is loaded every row of the item acts on
+    bool isAvailable(const Item& item);
+
+    /// Every item of the settings to one of its stages after loading the settings file (an old file with
+    /// single keys gets the values of the items, e.g. "shadows on" includes the shadows of the objects). A stage key
+    /// with a value the menu does not show gets its onValue. Rows without item keep their value.
+    void toItems(GraphicsModSettings& settings);
+    /// Values a row can get from the menu: those of its item, for a row without item its default (a prototype: every
+    /// stage). The tools of the harness set only these in the settings file (rttr/register.json "menuestufen").
+    std::vector<int> getMenuValues(reg::Key key);
+
+    /// Name of the item and of a group in the language of the game
+    std::string getLabel(const Item& item);
+    std::string getGroupName(const std::string& group);
+
+    /// The register as JSON (s25client --list-switches), with the values of the menu, without values of the running
+    /// game. otherKeys: the keys of [graphics_mod] that are no switches (packages, keys) with their default as in the
+    /// settings file
+    void writeJson(std::ostream& out, const std::vector<std::pair<std::string, std::string>>& otherKeys = {});
+
+}} // namespace graphicsMod::menu

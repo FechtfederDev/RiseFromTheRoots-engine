@@ -1,0 +1,74 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Register.h"
+#include "driver/KeyEvent.h"
+#include <array>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace libsiedler2 {
+class ArchivItem_Ini;
+} // namespace libsiedler2
+
+/// Settings of the graphics mod: the saved value of every switch of the register (graphicsMod::reg, loaded and saved
+/// from its table), the packages and the keys to switch between new and original look. Stored in their own section of
+/// the settings file, which clients without the mod ignore.
+struct GraphicsModSettings
+{
+    static constexpr const char* SECTION_NAME = "graphics_mod";
+
+    /// HD package folder (hd.json) loaded at start, empty: none. The command line option --hd takes precedence.
+    std::string hdPackage;
+    /// Look package folder (look.json) loaded at start, empty: none. The command line option --look takes precedence.
+    std::string lookPackage;
+    /// Font folder (overlay_font.txt and its atlases) for the texts over the buildings, empty: original font. The
+    /// command line option --overlay-font takes precedence.
+    std::string overlayFont;
+    /// Calibration of the wall light (graphicsMod::wallLight::setK), -100..100, no switch of the menu
+    int wallLightK = 0;
+    /// Keys of the graphics mod in game (graphicsMod::modKeys). Allowed are F1, F4, F5 and F6, F7 (the latter only used
+    /// by the cheat mode of RttR, the mod keys take them while the mod is active), KeyType::Invalid: no key.
+    /// Key switching all effects together (HD graphics and shaders)
+    KeyType allKey = KeyType::F5;
+    /// Key switching the HD graphics
+    KeyType hdKey = KeyType::F6;
+    /// Key switching the shaders (world look with water, terrain and coast)
+    KeyType shaderKey = KeyType::F7;
+    /// Key switching a single feature, see featureKeyTarget
+    KeyType featureKey = KeyType::F4;
+    /// Feature switched by featureKey, name as in graphicsMod::modKeys::getFeatureName ("shore", "terrain"...).
+    /// Unknown names: the key does nothing.
+    std::string featureKeyTarget = "shore";
+    /// Developer menu of the graphics mod (iwGraphicsMod: the single switches are for development only): the HD
+    /// key opens and closes a window with all switches of graphicsMod::switches instead of switching the HD graphics.
+    /// Off (default): the HD key as before.
+    bool devMenu = false;
+
+    /// Saved value of a switch of the register (its default if not set); a switch of the running game only has none
+    int get(graphicsMod::reg::Key key) const { return values_[static_cast<unsigned>(key)]; }
+    /// Sets the saved value, clamped to the stages of the switch
+    void set(graphicsMod::reg::Key key, int value)
+    {
+        values_[static_cast<unsigned>(key)] = graphicsMod::reg::entry(key).clamp(value);
+    }
+
+    /// Read from the section, missing values keep their defaults. Section may be nullptr (missing)
+    void load(const libsiedler2::ArchivItem_Ini* section);
+    void save(libsiedler2::ArchivItem_Ini& section) const;
+    /// Keys of the section that are no switches of the register (packages, keys) with their default as saved
+    static std::vector<std::pair<std::string, std::string>> getOtherDefaults();
+
+    /// Name of the key in the settings file ("F4", "none")
+    static std::string getKeyName(KeyType key);
+    /// Key from its name in the settings file, KeyType::Invalid for "none", unknown and used keys
+    static KeyType parseKeyName(const std::string& name);
+
+private:
+    static std::array<int, graphicsMod::reg::NUM_KEYS> getDefaults();
+    std::array<int, graphicsMod::reg::NUM_KEYS> values_ = getDefaults();
+};

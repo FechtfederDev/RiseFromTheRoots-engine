@@ -331,8 +331,11 @@ add_subdirectory(extras)
 
 find_package(Gettext REQUIRED)
 file(GLOB RTTR_PO_FILES CONFIGURE_DEPENDS external/languages/*.po)
+set(RTTR_POT_FILE external/languages/rttr.pot)
+include(libs/s25main/graphicsMod/languages/Translations.cmake)
+merge_graphics_mod_translations(RTTR_POT_FILE RTTR_PO_FILES)
 set(RTTR_TRANSLATION_OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gen/languages) # Used by copyDepsToBuildDir
-gettext_create_translations(external/languages/rttr.pot ALL
+gettext_create_translations(${RTTR_POT_FILE} ALL
     DESTINATION ${RTTR_TRANSLATION_OUTPUT}
     INSTALL_DESTINATION ${RTTR_DATADIR}/RTTR/languages
     FILES ${RTTR_PO_FILES}

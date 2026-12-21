@@ -13,10 +13,13 @@
 #include <cstdint>
 #include <gameData/const_gui_ids.h>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 
 #undef interface
+
+struct GraphicsModSettings;
 
 namespace validate {
 std::optional<uint16_t> checkPort(const std::string& port);
@@ -57,6 +60,7 @@ public:
     static constexpr unsigned Longevity = 18;
 
     Settings();
+    ~Settings();
 
     void load();
     void save();
@@ -150,11 +154,17 @@ public:
         std::map<unsigned, unsigned> configuration;
     } addons;
 
+    /// Graphics mod (own section, ignored by clients without it)
+    GraphicsModSettings& getGraphicsMod() { return *graphicsMod_; }
+    const GraphicsModSettings& getGraphicsMod() const { return *graphicsMod_; }
+
     static const std::array<short, 13> SCREEN_REFRESH_RATES;
 
 private:
     static const int VERSION;
     static const std::array<std::string, 10> SECTION_NAMES;
+
+    std::unique_ptr<GraphicsModSettings> graphicsMod_;
 };
 
 #define SETTINGS Settings::inst()

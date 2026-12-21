@@ -11,6 +11,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "enum_cast.hpp"
 #include "files.h"
+#include "graphicsMod/GraphicsModSettings.h"
 #include "helpers/MaxEnumValue.h"
 #include "helpers/strUtils.h"
 #include "languages.h"
@@ -76,12 +77,17 @@ bool checkPort(int port)
 } // namespace validate
 
 Settings::Settings() //-V730
+    : graphicsMod_(std::make_unique<GraphicsModSettings>())
 {
     loadDefaults();
 }
 
+Settings::~Settings() = default;
+
 void Settings::loadDefaults()
 {
+    *graphicsMod_ = GraphicsModSettings();
+
     // global
     // {
     global.submitDebugData = SubmitDebugData::AskAtStart;
@@ -361,6 +367,10 @@ void Settings::load()
                                                            s25util::fromStringClassic<unsigned>(item->getText())));
         }
 
+        // Optional section of the graphics mod
+        graphicsMod_->load(
+          dynamic_cast<const libsiedler2::ArchivItem_Ini*>(settings.find(GraphicsModSettings::SECTION_NAME)));
+
         loadIngame();
         // }
     } catch(const std::runtime_error& e)
@@ -523,6 +533,13 @@ void Settings::save()
     for(const auto& it : addons.configuration)
         iniAddons->setValue(s25util::toStringClassic(it.first), s25util::toStringClassic(it.second));
     // }
+
+    // graphics mod, after the sections of the original
+    {
+        auto iniGraphicsMod = std::make_unique<libsiedler2::ArchivItem_Ini>(GraphicsModSettings::SECTION_NAME);
+        graphicsMod_->save(*iniGraphicsMod);
+        settings.push(std::move(iniGraphicsMod));
+    }
 
     bfs::path settingsPath = RTTRCONFIG.expandPath(s25::resources::config);
     if(libsiedler2::write(settingsPath, settings) == 0)
