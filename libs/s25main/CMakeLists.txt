@@ -25,6 +25,10 @@ endif()
 
 
 
+# Terrain surface (graphicsMod/TerrainSurface): land, mountains and snow drawn with a GLSL shader (large scale variation,
+# soft transitions between terrains), shown together with the world look. Needs no library.
+# Off: terrain is always drawn with the original textures and edges.
+option(RTTR_TERRAIN_SHADER "Build the terrain surface shader (shown with the world look)" OFF)
 
 
 
@@ -125,6 +129,9 @@ target_link_libraries(s25Main PUBLIC
 
 if(RTTR_CAPTURE_MODE)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
+endif()
+if(RTTR_TERRAIN_SHADER)
+    target_compile_definitions(s25Main PRIVATE RTTR_TERRAIN_SHADER)
 endif()
 if(RTTR_HD_ASSETS)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
