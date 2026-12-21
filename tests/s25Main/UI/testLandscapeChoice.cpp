@@ -6,7 +6,10 @@
 #include "RttrConfig.h"
 #include "Settings.h"
 #include "controls/ctrlComboBox.h"
+#include "controls/ctrlGroup.h"
+#include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
+#include "desktops/dskModSettings.h"
 #include "driver/KeyEvent.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
@@ -593,6 +596,74 @@ BOOST_AUTO_TEST_CASE(MenuListHidesThePacksWithoutTheLandscapeOfTheGame)
     BOOST_TEST_REQUIRE(sets.getNumItems() == labels.size());
     for(unsigned i = 0; i < labels.size(); i++)
         BOOST_TEST(sets.getText(i) == labels[i]);
+}
+
+BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
+{
+    GraphicsModSettings& saved = SETTINGS.getGraphicsMod();
+    const GraphicsModSettings before = saved;
+    saved = GraphicsModSettings();
+    {
+        dskModSettings page;
+        Window& base = page;
+        const ctrlGroup* tab = nullptr;
+        for(const ctrlGroup* group : base.getCtrls<ctrlGroup>())
+        {
+            if(!dynamic_cast<const ctrlOptionGroup*>(group) && group->isVisible())
+                tab = group;
+        }
+        BOOST_TEST_REQUIRE(tab);
+        const auto lists = tab->getCtrls<ctrlComboBox>();
+        BOOST_TEST_REQUIRE(lists.size() == 5u);
+        const auto getLabels = [](const ctrlComboBox& list) {
+            std::vector<std::string> labels;
+            for(unsigned i = 0; i < list.getNumItems(); i++)
+                labels.push_back(list.getText(i));
+            return labels;
+        };
+        // The HD packages, the ground textures, then each landscape with the packs that have files for it
+        BOOST_TEST(getLabels(*lists[0]) == (std::vector<std::string>{"Set A", "Set B (experimental)"}),
+                   boost::test_tools::per_element());
+        BOOST_TEST(getLabels(*lists[1]) == (std::vector<std::string>{"Original", "ground"}),
+                   boost::test_tools::per_element());
+        BOOST_TEST(getLabels(*lists[2])
+                     == (std::vector<std::string>{"Graphics set above", "Original", "damaged", "good", "greenAndWinter",
+                                                  "zweite"}),
+                   boost::test_tools::per_element());
+        BOOST_TEST(getLabels(*lists[3]) == (std::vector<std::string>{"Graphics set above", "Original"}),
+                   boost::test_tools::per_element());
+        BOOST_TEST(getLabels(*lists[4])
+                     == (std::vector<std::string>{"Graphics set above", "Original", "greenAndWinter", "winterOnly"}),
+                   boost::test_tools::per_element());
+
+        // A pack only for its landscape, the others stay
+        base.msgGroupComboSelectItem(tab->getID(), lists[4]->getID(), 2);
+        BOOST_TEST(saved.texturePacks[WINTER] == "greenAndWinter");
+        BOOST_TEST(saved.texturePacks[GREENLAND].empty());
+        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 3);
+        BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
+        BOOST_TEST(lists[2]->getSelection().value_or(99u) == 3u);
+        // A damaged pack keeps the choice and is reported
+        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 2);
+        BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
+        BOOST_TEST(choice::getFailedPack() == "damaged");
+        base.msgGroupComboSelectItem(tab->getID(), lists[3]->getID(), 1);
+        BOOST_TEST(saved.texturePacks[WASTELAND] == "original");
+        BOOST_TEST(choice::getFailedPack().empty());
+        base.msgGroupComboSelectItem(tab->getID(), lists[2]->getID(), 0);
+        BOOST_TEST(saved.texturePacks[GREENLAND].empty());
+
+        // The HD package leaves the choices of the landscapes
+        base.msgGroupComboSelectItem(tab->getID(), lists[0]->getID(), 1);
+        BOOST_TEST(saved.hdPackageId == "b");
+        BOOST_TEST(saved.texturePacks[WASTELAND] == "original");
+        BOOST_TEST(saved.texturePacks[WINTER] == "greenAndWinter");
+        base.msgPaintBefore();
+        BOOST_TEST(lists[0]->getSelection().value_or(99u) == 1u);
+        BOOST_TEST(lists[3]->getSelection().value_or(99u) == 1u);
+        BOOST_TEST(lists[4]->getSelection().value_or(99u) == 2u);
+    }
+    saved = before;
 }
 
 BOOST_AUTO_TEST_SUITE_END()

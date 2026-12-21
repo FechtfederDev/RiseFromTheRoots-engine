@@ -47,6 +47,12 @@ bool select(const Entry& entry, GraphicsModSettings& settings);
 /// Make the texture pack the choice for its landscapes (not saved), like select. It need not have the landscape of the
 /// game, then that one stays as it is.
 bool selectPack(const std::string& name, GraphicsModSettings& settings);
+/// Names of the texture packs with files for the landscape (0 greenland, 1 wasteland, 2 winter), sorted by name
+std::vector<std::string> getPacks(unsigned landscape);
+/// Make the choice for one landscape (not saved): the name of a pack with files for it, ORIGINAL_NAME of texturePacks
+/// or empty for the HD package. Returns false and keeps the choice for a pack that cannot be read, its name is then
+/// getFailedPack.
+bool selectFor(unsigned landscape, const std::string& choice, GraphicsModSettings& settings);
 /// All landscapes follow the chosen HD package again (not saved)
 void useHdPackage(GraphicsModSettings& settings);
 /// Choose the HD package with the graphics of the buildings and the world. Returns false if it cannot be read.

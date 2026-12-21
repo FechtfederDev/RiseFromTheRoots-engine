@@ -6,7 +6,6 @@
 #include "Loader.h"
 #include "Settings.h"
 #include "WindowManager.h"
-#include "controls/ctrlButton.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
@@ -15,21 +14,20 @@
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
+#include "graphicsMod/MenuRows.h"
 #include "hd/HdPackages.h"
-#include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
-#include "helpers/toString.h"
 #include "ingameWindows/iwGraphicsModConsole.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
 #include <algorithm>
-#include <cstddef>
 #include <memory>
 #include <mygettext/mygettext.h>
 #include <vector>
 
 namespace landscapeChoice = graphicsMod::landscapeChoice;
 namespace menu = graphicsMod::menu;
+namespace menuRows = graphicsMod::menuRows;
 namespace switches = graphicsMod::switches;
 
 namespace {
@@ -46,21 +44,17 @@ enum
     ID_btConsole,
     ID_grpCategory = 10, // + group
     ID_txtRow = 100,     // + index of the item
-    ID_grpRow = 1000,    // + index of the item
-    ID_btRowValue0 = 0,  // + value: the buttons of a row
+    ID_grpRow = 1000,    // + index of the item, its buttons have the value of their stage as id
     ID_btGroup0 = 0      // + group: the buttons of the groups
 };
 
 constexpr unsigned rowHeight = 25;
-constexpr unsigned ctrlHeight = 22;
+constexpr unsigned ctrlHeight = menuRows::CTRL_HEIGHT;
 constexpr int left = 15;
 constexpr int top = 30;
 constexpr Extent groupButtonSize(125, ctrlHeight);
 constexpr int contentX = left + groupButtonSize.x + 12;
 constexpr int stagesX = contentX + 235;
-constexpr unsigned levelButtonWidth = 28;
-constexpr unsigned onOffButtonWidth = 46;
-constexpr unsigned buttonSpacing = 2;
 /// The window has room for at least this many numbered stage buttons in a row
 constexpr unsigned minStageButtons = 5;
 constexpr int right = left;
@@ -87,23 +81,6 @@ std::vector<unsigned> countRows()
     return rows;
 }
 
-std::string getStageName(const menu::Item& item, unsigned value, bool inLong = false)
-{
-    if(item.kind == menu::Kind::OnOff || (value == 0 && item.kind == menu::Kind::Stages && !item.leads.empty()))
-        return value ? _("On") : _("Off");
-    const graphicsMod::switches::Switch* sw = graphicsMod::switches::find(graphicsMod::reg::entry(item.stageKey).key);
-    if(sw && sw->stageName)
-        return sw->stageName(value, inLong);
-    return helpers::toString(value);
-}
-
-/// Width of the button of a stage: wide enough for its name
-unsigned getStageButtonWidth(const menu::Item& item, unsigned value)
-{
-    const bool onOff = item.kind == menu::Kind::OnOff;
-    return onOff || getStageName(item, value).size() > 2 ? onOffButtonWidth : levelButtonWidth;
-}
-
 Extent getWindowSize()
 {
     const auto rows = countRows();
@@ -117,38 +94,10 @@ Extent getWindowSize()
     const unsigned contentTop = top + (rows[topGroup] + numExtraTopRows) * rowHeight + 10;
     const unsigned bottom = contentTop + std::max(maxRows, numGroups) * rowHeight + 8;
     // Room for the widest row of stage buttons (at least 5 numbered stages)
-    unsigned stagesWidth = minStageButtons * (levelButtonWidth + buttonSpacing);
+    unsigned stagesWidth = minStageButtons * (menuRows::LEVEL_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
     for(const menu::Item& item : menu::getItems())
-    {
-        unsigned rowWidth = 0;
-        for(const unsigned value : menu::getStages(item))
-            rowWidth += getStageButtonWidth(item, value) + buttonSpacing;
-        stagesWidth = std::max(stagesWidth, rowWidth);
-    }
+        stagesWidth = std::max(stagesWidth, menuRows::getStagesWidth(item));
     return Extent(stagesX + stagesWidth + right, bottom + ctrlHeight + 12);
-}
-
-std::string getStageTooltip(const menu::Item& item, unsigned value)
-{
-    std::string tooltip = menu::getLabel(item) + ": " + getStageName(item, value, true);
-    // The keys of the settings file it sets (and the docs, the scenes and the control channel use)
-    const int stageKeyValue = graphicsMod::reg::entry(item.stageKey).onValue;
-    bool saved = false;
-    for(const auto& row : menu::getRowValues(item, value, stageKeyValue))
-    {
-        const graphicsMod::reg::Entry& e = graphicsMod::reg::entry(row.first);
-        tooltip += std::string("\n") + e.key + "=" + helpers::toString(row.second);
-        saved = saved || e.saved;
-    }
-    if(!saved)
-        tooltip += std::string("\n") + _("Like the key, not saved");
-    return tooltip;
-}
-
-/// Name of an HD package in the menu
-std::string getPackageLabel(const hdAssets::PackageInfo& package)
-{
-    return package.isExperimental ? helpers::format(_("%1% (experimental)"), package.title) : package.title;
 }
 
 /// Name of a graphics set in the menu
@@ -156,13 +105,7 @@ std::string getSetLabel(const landscapeChoice::Entry& entry)
 {
     if(entry.isOriginal())
         return _("Original");
-    return entry.hdPackage ? hdSetPrefix + getPackageLabel(*entry.hdPackage) : entry.packName;
-}
-
-/// Value of the item with the defaults of the register
-unsigned getDefault(const menu::Item& item)
-{
-    return menu::getValue(item, [](graphicsMod::reg::Key key) { return graphicsMod::reg::entry(key).defaultValue; });
+    return entry.hdPackage ? hdSetPrefix + menuRows::getPackageLabel(*entry.hdPackage) : entry.packName;
 }
 
 ctrlOptionGroup* getRowGroup(Window& wnd, unsigned index)
@@ -181,25 +124,6 @@ ctrlText* getRowText(Window& wnd, unsigned index)
     return wnd.getCtrl<ctrlGroup>(ID_grpCategory + getGroupOf(item))->getCtrl<ctrlText>(ID_txtRow + index);
 }
 
-/// Selects the item of a choice, none for a negative index
-void showChoice(ctrlComboBox& choice, const std::ptrdiff_t index)
-{
-    if(index >= 0 && choice.getSelection() != static_cast<unsigned>(index))
-        choice.setSelection(static_cast<unsigned>(index));
-}
-
-/// Checks the button of the stage
-void showStage(ctrlOptionGroup& stages, const unsigned value)
-{
-    // The control channel and the scenes may set a stage the menu does not show: then no button is checked
-    auto* button = stages.getCtrl<ctrlButton>(ID_btRowValue0 + value);
-    if(!button)
-    {
-        for(ctrlButton* other : stages.getCtrls<ctrlButton>())
-            other->setChecked(false);
-    } else if(!button->getCheck())
-        stages.setSelection(ID_btRowValue0 + value);
-}
 } // namespace
 
 iwGraphicsMod::iwGraphicsMod()
@@ -234,7 +158,7 @@ iwGraphicsMod::iwGraphicsMod()
                                         NormalFont, packageListHeight);
     grounds->addItem(_("Original"));
     for(const hdAssets::PackageInfo* package : hdAssets::getGroundPackages())
-        grounds->addItem(getPackageLabel(*package));
+        grounds->addItem(menuRows::getPackageLabel(*package));
     // Stands in for the list while the set of the landscape has no use for ground textures
     addTextDeepening(ID_txtGroundHeldBack, DrawPoint(contentX, pos.y), packageChoiceSize, TextureColor::Grey,
                      _("Original"), NormalFont, COLOR_GREY);
@@ -284,23 +208,7 @@ iwGraphicsMod::iwGraphicsMod()
 
 void iwGraphicsMod::addRow(Window& parent, unsigned index, const DrawPoint& pos)
 {
-    const menu::Item& item = menu::getItems()[index];
-    parent.addText(ID_txtRow + index, pos + DrawPoint(0, 4), menu::getLabel(item),
-                   menu::isAvailable(item) ? COLOR_YELLOW : COLOR_GREY, FontStyle{}, NormalFont);
-    ctrlOptionGroup* stages = parent.addOptionGroup(ID_grpRow + index, GroupSelectType::Check);
-    DrawPoint btPos(stagesX, pos.y);
-    const unsigned defaultValue = getDefault(item);
-    // The stages of the item, labelled with their value (the stage key in the settings, scenes and docs)
-    for(const unsigned value : menu::getStages(item))
-    {
-        const unsigned width = getStageButtonWidth(item, value);
-        // The default stage is green, so it is visible without a tooltip (touch screens)
-        stages->addTextButton(ID_btRowValue0 + value, btPos, Extent(width, ctrlHeight),
-                              value == defaultValue ? TextureColor::Green1 : TextureColor::Grey,
-                              getStageName(item, value), NormalFont, getStageTooltip(item, value));
-        btPos.x += width + buttonSpacing;
-    }
-    showStage(*stages, menu::getCurrent(item));
+    menuRows::addRow(parent, ID_txtRow + index, ID_grpRow + index, menu::getItems()[index], pos, stagesX);
 }
 
 void iwGraphicsMod::msgOptionGroupChange(const unsigned ctrl_id, const unsigned selection)
@@ -308,13 +216,13 @@ void iwGraphicsMod::msgOptionGroupChange(const unsigned ctrl_id, const unsigned 
     if(ctrl_id == ID_grpGroups)
         showGroup(selection - ID_btGroup0);
     else if(ctrl_id >= ID_grpRow && ctrl_id < ID_grpRow + menu::getItems().size())
-        setItem(ctrl_id - ID_grpRow, selection - ID_btRowValue0);
+        setItem(ctrl_id - ID_grpRow, selection);
 }
 
 void iwGraphicsMod::msgGroupOptionGroupChange(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned selection)
 {
     if(ctrl_id >= ID_grpRow && ctrl_id < ID_grpRow + menu::getItems().size())
-        setItem(ctrl_id - ID_grpRow, selection - ID_btRowValue0);
+        setItem(ctrl_id - ID_grpRow, selection);
 }
 
 void iwGraphicsMod::msgComboSelectItem(const unsigned ctrl_id, const unsigned selection)
@@ -347,11 +255,7 @@ void iwGraphicsMod::msgPaintBefore()
 
 void iwGraphicsMod::setItem(const unsigned index, const unsigned value)
 {
-    const menu::Item& item = menu::getItems()[index];
-    menu::set(item, SETTINGS.getGraphicsMod(), value);
-    if(std::any_of(item.keys.begin(), item.keys.end(),
-                   [](graphicsMod::reg::Key key) { return graphicsMod::reg::entry(key).saved; }))
-        SETTINGS.save();
+    menuRows::choose(menu::getItems()[index], value);
     updateRows();
 }
 
@@ -364,13 +268,8 @@ void iwGraphicsMod::selectSet(const unsigned index)
 
 void iwGraphicsMod::selectGround(const unsigned index)
 {
-    const auto groundPackages = hdAssets::getGroundPackages();
-    const std::string id = index > 0 && index <= groundPackages.size() ? groundPackages[index - 1]->id : std::string();
-    if(hdAssets::selectGroundPackage(id))
-    {
-        SETTINGS.getGraphicsMod().hdGroundPackageId = id;
+    if(menuRows::selectGround(index, SETTINGS.getGraphicsMod()))
         SETTINGS.save();
-    }
     updatePackageRows();
 }
 
@@ -392,8 +291,7 @@ void iwGraphicsMod::updateRows()
         const unsigned g = getGroupOf(items[i]);
         if(g != topGroup && g != shownGroup_)
             continue;
-        showStage(*getRowGroup(*this, i), menu::getCurrent(items[i]));
-        getRowText(*this, i)->setTextColor(menu::isAvailable(items[i]) ? COLOR_YELLOW : COLOR_GREY);
+        menuRows::updateRow(*getRowText(*this, i), *getRowGroup(*this, i), items[i]);
     }
     updatePackageRows();
 }
@@ -401,14 +299,13 @@ void iwGraphicsMod::updateRows()
 void iwGraphicsMod::updatePackageRows()
 {
     const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
-    showChoice(*getCtrl<ctrlComboBox>(ID_cbPackage), landscapeChoice::getCurrent(sets_, settings));
+    menuRows::showChoice(*getCtrl<ctrlComboBox>(ID_cbPackage), landscapeChoice::getCurrent(sets_, settings));
     // Something to choose from only with two sets or more
     getCtrl<ctrlText>(ID_txtPackage)->setTextColor(sets_.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
 
     const auto groundPackages = hdAssets::getGroundPackages();
-    const hdAssets::PackageInfo* ground = hdAssets::getGroundPackage();
     auto* grounds = getCtrl<ctrlComboBox>(ID_cbGround);
-    showChoice(*grounds, ground ? helpers::indexOf(groundPackages, ground) + 1 : 0);
+    menuRows::showChoice(*grounds, menuRows::getGroundIndex());
     const bool isGroundUsable = !landscapeChoice::isHeldBack(settings);
     grounds->setVisible(isGroundUsable);
     auto* groundHeldBack = getCtrl<ctrlTextDeepening>(ID_txtGroundHeldBack);

@@ -54,6 +54,10 @@ namespace graphicsMod { namespace menu {
     const std::vector<Item>& getItems();
     /// Item of a row of the register, nullptr for an internal or fixed row and a prototype
     const Item* findItem(reg::Key key);
+    /// Items of the extensions of the play beyond the original game (the zoom), each player chooses them; the look
+    /// itself is one switch for the players. One item per row, also for a prototype: on/off for a row with the stages 0
+    /// and 1, else its stages of the menu. Their rows may also be in an item of getItems().
+    const std::vector<Item>& getExtras();
 
     /// Stages of the item: 0 and 1 for an on/off item; the stages of its stage key (and 0 for "off" if it has leads)
     std::vector<unsigned> getStages(const Item& item);

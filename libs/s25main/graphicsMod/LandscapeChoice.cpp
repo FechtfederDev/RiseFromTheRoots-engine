@@ -5,6 +5,7 @@
 #include "LandscapeChoice.h"
 #include "GraphicsModSettings.h"
 #include "OverlayFont.h"
+#include "RTTR_Assert.h"
 #include "WorldLook.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
@@ -156,6 +157,42 @@ bool selectPack(const std::string& name, GraphicsModSettings& settings)
     }
     failedPack.clear();
     packKey = true;
+    return true;
+}
+
+std::vector<std::string> getPacks(const unsigned landscape)
+{
+    RTTR_Assert(landscape < texturePacks::NUM_LANDSCAPES);
+    if(!arePacksFound)
+        findPacks();
+    std::vector<std::string> names;
+    for(const texturePacks::Pack& pack : packs)
+    {
+        if(!pack.isHd && texturePacks::hasLandscape(pack, landscape))
+            names.push_back(pack.name);
+    }
+    return names;
+}
+
+bool selectFor(const unsigned landscape, const std::string& choice, GraphicsModSettings& settings)
+{
+    RTTR_Assert(landscape < texturePacks::NUM_LANDSCAPES);
+    const bool isPack = !choice.empty() && choice != texturePacks::ORIGINAL_NAME;
+    if(isPack)
+    {
+        const texturePacks::Pack* pack = findPack(choice);
+        if(!pack || !texturePacks::hasLandscape(*pack, landscape) || !texturePacks::canRead(*pack))
+        {
+            failedPack = choice;
+            return false;
+        }
+    }
+    settings.texturePacks[landscape] = choice;
+    failedPack.clear();
+    if(isPack)
+        packKey = true;
+    else
+        packKey.reset();
     return true;
 }
 

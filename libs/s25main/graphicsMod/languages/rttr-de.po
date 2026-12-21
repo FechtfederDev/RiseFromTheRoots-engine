@@ -1235,3 +1235,43 @@ msgstr "Tür"
 #: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "Standing still"
 msgstr "Stillstand"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+#: libs/s25main/desktops/dskReturnToFuture.cpp
+msgid "Graphics and extras"
+msgstr "Grafik und Extras"
+
+#. Tab of the extensions of the play (zoom) on the settings page
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Extras"
+msgstr "Extras"
+
+#. Above the tabs with the single switches, only with the developer menu
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Development"
+msgstr "Entwicklung"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Interface & look"
+msgstr "Oberfläche & Look"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Wasteland"
+msgstr "Ödland"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Winter world"
+msgstr "Winterwelt"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Texture packs"
+msgstr "Texturenpacks"
+
+#. Choice of a landscape: the graphics set chosen in the row above
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Graphics set above"
+msgstr "Grafikset von oben"
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "A pack or the original files show their landscape without the new look"
+msgstr "Ein Pack oder die Originaldateien zeigen ihre Landschaft ohne die neue Optik"

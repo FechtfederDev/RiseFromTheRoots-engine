@@ -1,0 +1,340 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "dskModSettings.h"
+#include "Loader.h"
+#include "RTTR_Assert.h"
+#include "Settings.h"
+#include "WindowManager.h"
+#include "controls/ctrlComboBox.h"
+#include "controls/ctrlGroup.h"
+#include "controls/ctrlOptionGroup.h"
+#include "controls/ctrlText.h"
+#include "controls/ctrlTextButton.h"
+#include "dskReturnToFuture.h"
+#include "graphicsMod/GraphicsModMenu.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/GraphicsModSwitches.h"
+#include "graphicsMod/LandscapeChoice.h"
+#include "graphicsMod/MenuRows.h"
+#include "graphicsMod/ui/UiTheme.h"
+#include "hd/HdPackages.h"
+#include "helpers/containerUtils.h"
+#include "helpers/format.hpp"
+#include "ingameWindows/iwGraphicsModConsole.h"
+#include "texturePacks/TexturePacks.h"
+#include "s25util/colors.h"
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <mygettext/mygettext.h>
+
+namespace choice = graphicsMod::landscapeChoice;
+namespace menu = graphicsMod::menu;
+namespace menuRows = graphicsMod::menuRows;
+namespace reg = graphicsMod::reg;
+
+namespace {
+enum
+{
+    ID_txtTitle,
+    ID_grpTabs,
+    ID_txtDevelopment,
+    ID_txtHint,
+    ID_btDefaults,
+    ID_btConsole,
+    ID_btBack,
+    ID_grpTab0 = 100 // + index of the tab
+};
+/// Controls inside the group of a tab
+enum
+{
+    ID_txtSet = 1,
+    ID_cbSet,
+    ID_txtGround,
+    ID_cbGround,
+    ID_txtPacks,
+    ID_txtPacksHint,
+    ID_txtLandscape0 = 10, // + landscape
+    ID_cbLandscape0 = 20,  // + landscape
+    ID_txtRow = 100,       // + index of the item in the tab
+    ID_grpRow = 1000       // + index of the item in the tab, its buttons have the value of their stage as id
+};
+
+/// Layout in the units of the menus (800 x 600): the tabs on the left, the rows of the shown tab on the right
+constexpr int TABS_LEFT = 20;
+constexpr Extent TAB_BUTTON_SIZE(160, menuRows::CTRL_HEIGHT);
+constexpr int CONTENT_TOP = 70;
+constexpr int ROW_HEIGHT = 26;
+constexpr int ROWS_LEFT = 200;
+constexpr int STAGES_LEFT = 420;
+constexpr int CONTENT_RIGHT = 780;
+constexpr Extent CHOICE_SIZE(CONTENT_RIGHT - STAGES_LEFT, menuRows::CTRL_HEIGHT);
+/// Height of the opened list of a choice
+constexpr unsigned short CHOICE_LIST_HEIGHT = 150;
+constexpr int TOOLS_TOP = 504;
+constexpr int HINT_TOP = 534;
+/// Choices of a landscape before its packs
+constexpr unsigned NUM_LANDSCAPE_SETS = 2;
+/// Names of the landscapes texture packs have files for, in the order of texturePacks
+constexpr std::array<const char*, texturePacks::NUM_LANDSCAPES> LANDSCAPE_NAMES{
+  {gettext_noop("Greenland"), gettext_noop("Wasteland"), gettext_noop("Winter world")}};
+
+std::string getHint()
+{
+    const std::string& failedPack = choice::getFailedPack();
+    return failedPack.empty() ? _("Acts at once, is saved") :
+                                helpers::format(_("Texture pack %1% is damaged"), failedPack);
+}
+
+bool hasExtraKey(const menu::Item& item)
+{
+    return std::any_of(item.keys.begin(), item.keys.end(), [](const reg::Key key) {
+        return helpers::containsIf(menu::getExtras(),
+                                    [key](const menu::Item& extra) { return helpers::contains(extra.keys, key); });
+    });
+}
+
+/// Index of the choice of the landscape in its list: the graphics set, the original files, the packs
+unsigned getLandscapeIndex(const std::string& name, const std::vector<std::string>& packs)
+{
+    if(name == texturePacks::ORIGINAL_NAME)
+        return 1;
+    const auto index = helpers::indexOf(packs, name);
+    // A pack that is gone leaves the graphics set
+    return index < 0 ? 0 : NUM_LANDSCAPE_SETS + static_cast<unsigned>(index);
+}
+} // namespace
+
+dskModSettings::dskModSettings() : Desktop(LOADER.getImageN("setup013", 0))
+{
+    choice::findPacks();
+    addText(ID_txtTitle, DrawPoint(400, 10), _("Graphics and extras"), COLOR_YELLOW, FontStyle::CENTER, LargeFont);
+    addTabs();
+
+    if(SETTINGS.getGraphicsMod().devMenu)
+    {
+        addTextButton(ID_btConsole, DrawPoint(TABS_LEFT, TOOLS_TOP), TAB_BUTTON_SIZE, TextureColor::Grey,
+                      _("Set switches..."), NormalFont,
+                      _("Type key=value, also for switches without an item here. Saved in [graphics_mod]"));
+        addTextButton(ID_btDefaults, DrawPoint(TABS_LEFT, HINT_TOP - 4), TAB_BUTTON_SIZE, TextureColor::Red1,
+                      _("Defaults"), NormalFont, _("All saved switches to their default"));
+    }
+    addText(ID_txtHint, DrawPoint(ROWS_LEFT, HINT_TOP), getHint(), COLOR_GREY, FontStyle{}, NormalFont);
+    addTextButton(ID_btBack, DrawPoint(300, 560), Extent(200, 22), TextureColor::Red1, _("Back"), NormalFont);
+
+    getCtrl<ctrlOptionGroup>(ID_grpTabs)->setSelection(0);
+    showTab(0);
+}
+
+bool dskModSettings::isOffered()
+{
+    return graphicsMod::uiTheme::isActive();
+}
+
+void dskModSettings::addTabs()
+{
+    const menu::Item* newLook = menu::findItem(reg::Key::new_look);
+    RTTR_Assert(newLook);
+    tabs_.push_back(Tab{_("Graphics"), {newLook}, true});
+    Tab extras{_("Extras"), {}, false};
+    for(const menu::Item& item : menu::getExtras())
+        extras.items.push_back(&item);
+    tabs_.push_back(std::move(extras));
+    const unsigned numPlayerTabs = tabs_.size();
+    if(SETTINGS.getGraphicsMod().devMenu)
+    {
+        // The single switches of the look are for development only, by the groups of the developer menu
+        const auto& groups = menu::getGroups();
+        for(unsigned g = 0; g < groups.size(); g++)
+        {
+            Tab tab{g == 0 ? _("Interface & look") : menu::getGroupName(groups[g]), {}, false};
+            for(const menu::Item& item : menu::getItems())
+            {
+                if(menu::getGroupIndex(item.group) == g && &item != newLook && !hasExtraKey(item))
+                    tab.items.push_back(&item);
+            }
+            if(!tab.items.empty())
+                tabs_.push_back(std::move(tab));
+        }
+    }
+
+    ctrlOptionGroup* buttons = addOptionGroup(ID_grpTabs, GroupSelectType::Check);
+    DrawPoint buttonPos(TABS_LEFT, CONTENT_TOP);
+    for(unsigned i = 0; i < tabs_.size(); i++)
+    {
+        if(i == numPlayerTabs)
+        {
+            addText(ID_txtDevelopment, buttonPos + DrawPoint(0, 8), _("Development"), COLOR_GREY, FontStyle{},
+                    NormalFont);
+            buttonPos.y += ROW_HEIGHT;
+        }
+        buttons->addTextButton(i, buttonPos, TAB_BUTTON_SIZE, TextureColor::Green2, tabs_[i].name, NormalFont);
+        buttonPos.y += ROW_HEIGHT;
+
+        ctrlGroup* group = addGroup(ID_grpTab0 + i);
+        DrawPoint rowPos(ROWS_LEFT, CONTENT_TOP);
+        for(unsigned row = 0; row < tabs_[i].items.size(); row++)
+        {
+            menuRows::addRow(*group, ID_txtRow + row, ID_grpRow + row, *tabs_[i].items[row], rowPos, STAGES_LEFT);
+            rowPos.y += ROW_HEIGHT;
+        }
+        if(tabs_[i].hasPackages)
+            addPackageRows(*group, rowPos.y);
+    }
+}
+
+void dskModSettings::addPackageRows(Window& tab, int top)
+{
+    const auto addChoice = [&tab, &top](unsigned textId, unsigned comboId, const std::string& label) {
+        tab.addText(textId, DrawPoint(ROWS_LEFT, top + 4), label, COLOR_YELLOW, FontStyle{}, NormalFont);
+        ctrlComboBox* combo = tab.addComboBox(comboId, DrawPoint(STAGES_LEFT, top), CHOICE_SIZE, TextureColor::Grey,
+                                              NormalFont, CHOICE_LIST_HEIGHT);
+        top += ROW_HEIGHT;
+        return combo;
+    };
+    ctrlComboBox* sets = addChoice(ID_txtSet, ID_cbSet, _("Graphics set"));
+    for(const hdAssets::PackageInfo* package : hdAssets::getTexturePacks())
+        sets->addItem(menuRows::getPackageLabel(*package));
+    if(sets->getNumItems() == 0)
+        sets->addItem(_("Original"));
+    ctrlComboBox* grounds = addChoice(ID_txtGround, ID_cbGround, _("Ground textures"));
+    grounds->addItem(_("Original"));
+    for(const hdAssets::PackageInfo* package : hdAssets::getGroundPackages())
+        grounds->addItem(menuRows::getPackageLabel(*package));
+
+    top += ROW_HEIGHT / 2;
+    tab.addText(ID_txtPacks, DrawPoint(ROWS_LEFT, top + 4), _("Texture packs"), COLOR_ORANGE, FontStyle{}, NormalFont);
+    top += ROW_HEIGHT;
+    for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; landscape++)
+    {
+        ctrlComboBox* packs =
+          addChoice(ID_txtLandscape0 + landscape, ID_cbLandscape0 + landscape, _(LANDSCAPE_NAMES[landscape]));
+        packs->addItem(_("Graphics set above"));
+        packs->addItem(_("Original"));
+        landscapePacks_.push_back(choice::getPacks(landscape));
+        for(const std::string& name : landscapePacks_.back())
+            packs->addItem(name);
+    }
+    tab.addText(ID_txtPacksHint, DrawPoint(ROWS_LEFT, top + 4),
+                _("A pack or the original files show their landscape without the new look"), COLOR_GREY, FontStyle{},
+                NormalFont);
+}
+
+void dskModSettings::msgButtonClick(const unsigned ctrl_id)
+{
+    switch(ctrl_id)
+    {
+        case ID_btBack: WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>()); break;
+        case ID_btConsole: WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsModConsole>()); break;
+        case ID_btDefaults:
+            graphicsMod::switches::restoreDefaults(SETTINGS.getGraphicsMod());
+            SETTINGS.save();
+            updateRows();
+            break;
+        default: break;
+    }
+}
+
+void dskModSettings::msgOptionGroupChange(const unsigned ctrl_id, const unsigned selection)
+{
+    if(ctrl_id == ID_grpTabs)
+        showTab(selection);
+}
+
+void dskModSettings::msgGroupOptionGroupChange(const unsigned group_id, const unsigned ctrl_id,
+                                               const unsigned selection)
+{
+    const unsigned tab = group_id - ID_grpTab0;
+    if(tab >= tabs_.size() || ctrl_id < ID_grpRow || ctrl_id >= ID_grpRow + tabs_[tab].items.size())
+        return;
+    menuRows::choose(*tabs_[tab].items[ctrl_id - ID_grpRow], selection);
+    updateRows();
+}
+
+void dskModSettings::msgGroupComboSelectItem(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned selection)
+{
+    if(ctrl_id == ID_cbSet)
+        selectSet(selection);
+    else if(ctrl_id == ID_cbGround)
+    {
+        if(menuRows::selectGround(selection, SETTINGS.getGraphicsMod()))
+            SETTINGS.save();
+    } else if(ctrl_id >= ID_cbLandscape0 && ctrl_id < ID_cbLandscape0 + texturePacks::NUM_LANDSCAPES)
+        selectLandscape(ctrl_id - ID_cbLandscape0, selection);
+    updateRows();
+}
+
+void dskModSettings::msgPaintBefore()
+{
+    Desktop::msgPaintBefore();
+    updateRows();
+}
+
+void dskModSettings::showTab(const unsigned index)
+{
+    RTTR_Assert(index < tabs_.size());
+    shownTab_ = index;
+    for(unsigned i = 0; i < tabs_.size(); i++)
+        getCtrl<ctrlGroup>(ID_grpTab0 + i)->setVisible(i == index);
+    updateRows();
+}
+
+void dskModSettings::selectSet(const unsigned index)
+{
+    const auto packages = hdAssets::getTexturePacks();
+    if(index < packages.size() && choice::selectHdPackage(packages[index]->id))
+    {
+        SETTINGS.getGraphicsMod().hdPackageId = packages[index]->id;
+        SETTINGS.save();
+    }
+}
+
+void dskModSettings::selectLandscape(const unsigned landscape, const unsigned index)
+{
+    RTTR_Assert(landscape < landscapePacks_.size());
+    const std::vector<std::string>& packs = landscapePacks_[landscape];
+    std::string name;
+    if(index == 1)
+        name = texturePacks::ORIGINAL_NAME;
+    else if(index >= NUM_LANDSCAPE_SETS && index - NUM_LANDSCAPE_SETS < packs.size())
+        name = packs[index - NUM_LANDSCAPE_SETS];
+    if(choice::selectFor(landscape, name, SETTINGS.getGraphicsMod()))
+        SETTINGS.save();
+}
+
+void dskModSettings::updateRows()
+{
+    auto& tab = *getCtrl<ctrlGroup>(ID_grpTab0 + shownTab_);
+    const auto& items = tabs_[shownTab_].items;
+    for(unsigned row = 0; row < items.size(); row++)
+    {
+        menuRows::updateRow(*tab.getCtrl<ctrlText>(ID_txtRow + row), *tab.getCtrl<ctrlOptionGroup>(ID_grpRow + row),
+                            *items[row]);
+    }
+    if(tabs_[shownTab_].hasPackages)
+        updatePackageRows(tab);
+    auto* hint = getCtrl<ctrlText>(ID_txtHint);
+    hint->setText(getHint());
+    hint->setTextColor(choice::getFailedPack().empty() ? COLOR_GREY : COLOR_RED);
+}
+
+void dskModSettings::updatePackageRows(Window& tab)
+{
+    const auto packages = hdAssets::getTexturePacks();
+    const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
+    menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbSet), active ? helpers::indexOf(packages, active) : 0);
+    tab.getCtrl<ctrlText>(ID_txtSet)->setTextColor(packages.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+    menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbGround), menuRows::getGroundIndex());
+    tab.getCtrl<ctrlText>(ID_txtGround)
+      ->setTextColor(hdAssets::getGroundPackages().empty() ? COLOR_GREY : COLOR_YELLOW);
+    const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+    for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; landscape++)
+    {
+        const std::vector<std::string>& packs = landscapePacks_[landscape];
+        menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbLandscape0 + landscape),
+                             getLandscapeIndex(settings.texturePacks[landscape], packs));
+        tab.getCtrl<ctrlText>(ID_txtLandscape0 + landscape)->setTextColor(packs.empty() ? COLOR_GREY : COLOR_YELLOW);
+    }
+}
