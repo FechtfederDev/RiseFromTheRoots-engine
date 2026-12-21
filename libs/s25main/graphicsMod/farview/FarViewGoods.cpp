@@ -28,6 +28,7 @@
 #include "gameData/GoodConsts.h"
 #include "gameData/MapConsts.h"
 #include "gameData/ShieldConsts.h"
+#include "gameData/ToolConsts.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <cmath>
@@ -96,6 +97,9 @@ namespace {
             return {};
         if(*made == GoodType::Sword)
             return {GoodType::Sword, GoodType::ShieldRomans};
+        // (the metalworks stands for all tools with the tongs, it makes whichever tool is ordered)
+        if(type == BuildingType::Metalworks)
+            return std::vector<GoodType>(TOOL_TO_GOOD.begin(), TOOL_TO_GOOD.end());
         return {*made};
     }
 
@@ -209,6 +213,26 @@ namespace {
         return {getGood()};
     }
 
+    /// The goods picked in the window in the order of the clicks, the last one last
+    std::vector<GoodType>& pickOrder()
+    {
+        static std::vector<GoodType> goods;
+        return goods;
+    }
+
+    /// The category picked as a whole last, while no good was clicked after it
+    std::optional<Category>& lastCategory()
+    {
+        static std::optional<Category> category;
+        return category;
+    }
+
+    void addToPickOrder(const GoodType good)
+    {
+        std::erase(pickOrder(), good);
+        pickOrder().push_back(good);
+    }
+
     /// Starts a pick of the window from what is shown, so a click adds to it
     std::vector<GoodType>& startPick()
     {
@@ -249,7 +273,7 @@ std::string getGoodName()
 
 void choose(const int step)
 {
-    picked().reset();
+    resetPicked();
     setCategoryValue(0);
     const auto num = static_cast<int>(CHOICES.size());
     const auto at = std::ranges::find(CHOICES, getGood()) - CHOICES.begin();
@@ -352,12 +376,16 @@ void toggleGood(const GoodType good)
     const GoodType general = convertShields(good);
     RTTR_Assert(std::ranges::find(GOODS, general) != GOODS.end());
     std::vector<GoodType>& goods = startPick();
+    lastCategory().reset();
     if(const auto it = std::ranges::find(goods, general); it != goods.end())
+    {
         goods.erase(it);
-    else
+        std::erase(pickOrder(), general);
+    } else
     {
         goods.push_back(general);
         sortGoods(goods);
+        addToPickOrder(general);
     }
 }
 
@@ -365,13 +393,25 @@ void toggleCategory(const Category category)
 {
     const bool isChosenBefore = isCategoryChosen(category);
     std::vector<GoodType>& goods = startPick();
+    if(isChosenBefore)
+    {
+        if(lastCategory() == category)
+            lastCategory().reset();
+    } else
+        lastCategory() = category;
     for(const GoodType good : getGoodsOf(category))
     {
         const auto it = std::ranges::find(goods, good);
         if(isChosenBefore)
+        {
             goods.erase(it);
-        else if(it == goods.end())
-            goods.push_back(good);
+            std::erase(pickOrder(), good);
+        } else
+        {
+            if(it == goods.end())
+                goods.push_back(good);
+            addToPickOrder(good);
+        }
     }
     sortGoods(goods);
 }
@@ -385,6 +425,28 @@ bool isCategoryChosen(const Category category)
 void resetPicked()
 {
     picked().reset();
+    pickOrder().clear();
+    lastCategory().reset();
+}
+
+std::optional<Category> getLastPickedCategory()
+{
+    if(!picked() || !lastCategory() || !isCategoryChosen(*lastCategory()))
+        return std::nullopt;
+    return lastCategory();
+}
+
+std::optional<GoodType> getLastPicked()
+{
+    if(!picked())
+        return std::nullopt;
+    const std::vector<GoodType>& order = pickOrder();
+    for(auto it = order.rbegin(); it != order.rend(); ++it)
+    {
+        if(helpers::contains(*picked(), *it))
+            return *it;
+    }
+    return std::nullopt;
 }
 
 std::vector<GoodType> getGoods()

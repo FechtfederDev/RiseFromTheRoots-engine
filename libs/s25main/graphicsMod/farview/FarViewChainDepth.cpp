@@ -14,6 +14,8 @@
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/EnumRange.h"
+#include "helpers/containerUtils.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
 #include "libsiedler2/ArchivItem_BitmapBase.h"
@@ -171,11 +173,73 @@ bool isChosen(const Stop& stop, const goods::Depth depth)
     return (stop.isUp ? depth.up : depth.down) == stop.links;
 }
 
-BuildingType getBaseBuilding(const std::vector<goods::ChainPlace>& types)
+std::optional<BuildingType> getLeadBuilding(const goods::Category category)
 {
-    const auto it =
-      std::ranges::find_if(types, [](const goods::ChainPlace& place) { return place.role == ChainRole::Producer; });
-    return it != types.end() ? it->type : BuildingType::Storehouse;
+    switch(category)
+    {
+        case goods::Category::BuildingMaterials: return BuildingType::Sawmill;
+        case goods::Category::Food: return BuildingType::Farm;
+        case goods::Category::Metal: return BuildingType::Ironsmelter;
+        case goods::Category::Tools: return BuildingType::Metalworks;
+        case goods::Category::Weapons: return BuildingType::Armory;
+        case goods::Category::Other: break;
+    }
+    return std::nullopt;
+}
+
+BuildingType getBaseBuilding(const Pick& pick, const std::function<bool(BuildingType)>& hasPicture)
+{
+    const std::vector<GoodType>& goods = pick.goods;
+    const auto isProducerOf = [](const GoodType good, const BuildingType type) {
+        return goods::getRole(good, type, goods::Depth{}) == ChainRole::Producer;
+    };
+    const auto getFirst = [&hasPicture](const auto& isWanted) -> std::optional<BuildingType> {
+        for(const BuildingType type : helpers::EnumRange<BuildingType>{})
+        {
+            if(isWanted(type) && hasPicture(type))
+                return type;
+        }
+        return std::nullopt;
+    };
+    const auto getLead = [&hasPicture](const goods::Category category) -> std::optional<BuildingType> {
+        const std::optional<BuildingType> lead = getLeadBuilding(category);
+        return lead && hasPicture(*lead) ? lead : std::nullopt;
+    };
+    if(goods.empty())
+        return BuildingType::Headquarters;
+    for(unsigned i = 0; i < goods::NUM_CATEGORIES; ++i)
+    {
+        const auto category = static_cast<goods::Category>(i);
+        if(goods == goods::getGoodsOf(category))
+        {
+            if(const std::optional<BuildingType> lead = getLead(category))
+                return *lead;
+        }
+    }
+    if(const auto common = getFirst([&](const BuildingType type) {
+           return std::ranges::all_of(goods, [&](const GoodType good) { return isProducerOf(good, type); });
+       }))
+        return *common;
+    if(pick.lastCategory)
+    {
+        if(const std::optional<BuildingType> lead = getLead(*pick.lastCategory))
+            return *lead;
+    }
+    std::vector<GoodType> byPick = goods;
+    if(pick.lastGood && helpers::contains(goods, *pick.lastGood))
+        byPick.insert(byPick.begin(), *pick.lastGood);
+    for(const GoodType good : byPick)
+    {
+        if(const auto producer = getFirst([&](const BuildingType type) { return isProducerOf(good, type); }))
+            return *producer;
+    }
+    return BuildingType::Headquarters;
+}
+
+bool hasPicture(const Nation nation, const BuildingType type)
+{
+    const auto* bitmap = dynamic_cast<const libsiedler2::ArchivItem_BitmapBase*>(LOADER.getBuildingTex(nation, type));
+    return bitmap && bitmap->getWidth() > 0 && bitmap->getHeight() > 0;
 }
 
 void draw(const Layout& layout, const Nation nation, const BuildingType base)

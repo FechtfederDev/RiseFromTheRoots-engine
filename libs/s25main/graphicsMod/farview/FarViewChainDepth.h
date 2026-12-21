@@ -8,8 +8,10 @@
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "gameTypes/BuildingType.h"
+#include "gameTypes/GoodTypes.h"
 #include "gameTypes/Nation.h"
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -48,8 +50,24 @@ bool isChosen(const Stop& stop, goods::Depth depth);
 /// The opacity of the engraving of a building in the middle for the opacity of its shape (chronicleGhosts::Picture):
 /// none in its dark parts, full in its bright ones
 uint8_t getEngravingAlpha(uint8_t shapeAlpha);
-/// The building in the middle: the first producer of the types of the chain, a storehouse where there is none
-BuildingType getBaseBuilding(const std::vector<goods::ChainPlace>& types);
+/// The building that leads a category of goods in the middle while just its goods are shown: the sawmill for the
+/// building materials, the farm for the food, the iron smelter for the metal, the metalworks for the tools and the
+/// armory for the weapons; none for the other goods, that have no building in common
+std::optional<BuildingType> getLeadBuilding(goods::Category category);
+/// What the window of the goods picked, for the building in the middle
+struct Pick
+{
+    std::vector<GoodType> goods;
+    std::optional<GoodType> lastGood;
+    std::optional<goods::Category> lastCategory;
+};
+/// The building in the middle for the goods shown, only one with a picture (hasPicture): the headquarters for none,
+/// the lead building while just the goods of a category are shown, else the first producer of all of them, else the
+/// lead building of the category picked last, else the first producer of the good picked last, else that of the first
+/// good that has one, else the headquarters
+BuildingType getBaseBuilding(const Pick& pick, const std::function<bool(BuildingType)>& hasPicture);
+/// The picture of the building of the nation is there (an addon may lack one)
+bool hasPicture(Nation nation, BuildingType type);
 
 /// Draws the control with the shape of the base building of the nation
 void draw(const Layout& layout, Nation nation, BuildingType base);

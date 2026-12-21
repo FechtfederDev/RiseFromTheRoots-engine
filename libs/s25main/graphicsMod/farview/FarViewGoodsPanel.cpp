@@ -342,7 +342,10 @@ void draw(const GamePlayer& player)
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
     drawFrame(layout.frame);
     drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
-    chainDepth::draw(layout.depth, player.nation, chainDepth::getBaseBuilding(getChainTypes()));
+    const chainDepth::Pick pick{goods::getGoods(), goods::getLastPicked(), goods::getLastPickedCategory()};
+    chainDepth::draw(layout.depth, player.nation, chainDepth::getBaseBuilding(pick, [&player](const BuildingType type) {
+                         return chainDepth::hasPicture(player.nation, type);
+                     }));
     for(const Heading& heading : layout.headings)
         drawHeading(heading);
     for(const Cell& cell : layout.cells)

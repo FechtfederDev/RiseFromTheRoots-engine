@@ -81,6 +81,11 @@ void toggleCategory(Category category);
 bool isCategoryChosen(Category category);
 /// Forgets the goods picked in the window, so the registers choose again (as at the start of a game)
 void resetPicked();
+/// The good shown that the window picked last, if it picked one that is still shown (a category picks its goods in
+/// their order)
+std::optional<GoodType> getLastPicked();
+/// The category the window picked as a whole last, if no good was clicked after it and all its goods are still shown
+std::optional<Category> getLastPickedCategory();
 /// The goods the view shows in the order of GOODS: those picked in the window (maybe none), else those of the category
 /// of the register, else the good of the register. A shield stands for the shields of all nations.
 std::vector<GoodType> getGoods();
