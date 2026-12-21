@@ -18,6 +18,12 @@ GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-
 GM_SWITCH(ui_theme, Main, true, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-07",
           gettext_noop("Top level"), "", gettext_noop("New interface"), "",
           gettext_noop("New interface (0 off, 1 Roman plan)"))
+GM_SWITCH(ui_menu_chronicle, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Settlement chronicle"), "ui_theme",
+          gettext_noop("Main menu: a recorded settlement grows after the temple (0 off, 1 on)"))
+GM_SWITCH(ui_menu_chronicle_at, Main, false, false, 0, 100, 0, 0, 0, Internal, Prototype, "2026-11-08",
+          gettext_noop("Top level"), "", gettext_noop("Settlement chronicle still"), "ui_menu_chronicle",
+          gettext_noop("Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"))
 GM_SWITCH(smooth_zoom, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Smooth wheel zoom"), "",
           gettext_noop("Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"))
