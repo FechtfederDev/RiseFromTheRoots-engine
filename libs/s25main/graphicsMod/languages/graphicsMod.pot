@@ -802,6 +802,14 @@ msgid "Main menu as a tree: a bronze engraving of a tree beside the buttons, its
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loading screen"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loading screen of a game in the style of the main menu as a tree: its picture in a frame and a bar of the progress (0 the screen of RttR, 1 new)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Main menu tree still"
 msgstr ""
 

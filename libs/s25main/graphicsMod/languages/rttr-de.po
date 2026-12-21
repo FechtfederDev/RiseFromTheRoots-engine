@@ -806,6 +806,14 @@ msgid "Main menu as a tree: a bronze engraving of a tree beside the buttons, its
 msgstr "Hauptmenü als Baum: ein Kupferstich eines Baums in Bronze neben den Knöpfen, seine Wurzeln am unteren Rand (0 aus, 1 an)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loading screen"
+msgstr "Ladebildschirm"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loading screen of a game in the style of the main menu as a tree: its picture in a frame and a bar of the progress (0 the screen of RttR, 1 new)"
+msgstr "Ladebildschirm eines Spiels im Stil des Hauptmenüs als Baum: sein Bild im Rahmen und ein Fortschrittsbalken (0 der Bildschirm von RttR, 1 neu)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Main menu tree still"
 msgstr "Standbild des Hauptmenü-Baums"
 
