@@ -1,0 +1,43 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include <array>
+#include <string>
+
+namespace graphicsMod::farView {
+
+/// The views of the far view (the map look), like the lenses of other strategy games. Display only: they change what
+/// is drawn over the map, nothing in game state, savegames, replays or network.
+enum class View : unsigned
+{
+    Off,      ///< only the map, no light of the roads
+    Transport, ///< the light of the roads (as the map look alone shows it)
+    Military, ///< strength of the own military buildings
+    Economy   ///< productivity of the own production buildings
+};
+
+constexpr unsigned NUM_VIEWS = 4;
+constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Transport, View::Military, View::Economy};
+
+/// The view after / before another one, in the order of ALL_VIEWS and round (after the last the first)
+View after(View view);
+View before(View view);
+
+/// Name of a view in English (the language of the register, not translated)
+const char* getKey(View view);
+
+/// The view shown now (register far_view_mode)
+View current();
+/// Makes a view the current one and remembers it (settings file). False if the register refuses (nothing changes).
+bool set(View view);
+/// The light of the roads is part of the view (only the transport view shows it)
+bool showsRoadLight();
+
+/// Switches to the next / previous view, returns the view shown after it
+View next();
+View previous();
+
+} // namespace graphicsMod::farView
