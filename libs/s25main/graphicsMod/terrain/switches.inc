@@ -93,3 +93,17 @@ GM_SWITCH(deco_grass_free, Deco, false, true, 0, 3, 0, 1, 1, Switch, Accepted, "
 GM_SWITCH(deco_wasteland_grass, Deco, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "",
           gettext_noop("Bunch grass in the wasteland"))
+GM_SWITCH(roads, Roads, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Soft roads"), "", gettext_noop("Soft roads"))
+GM_SWITCH(roads_round, Roads, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Soft roads"), "roads",
+          gettext_noop("Round the bends"))
+GM_SWITCH(roads_detail, Roads, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Soft roads"), "roads",
+          gettext_noop("Road detail"))
+GM_SWITCH(roads_wild, Roads, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Soft roads"), "roads",
+          gettext_noop("Overgrown"))
+GM_SWITCH(roads_holes, Roads, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Soft roads"), "roads",
+          gettext_noop("Holes in the middle"))

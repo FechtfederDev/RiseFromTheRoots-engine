@@ -40,6 +40,10 @@ option(RTTR_LAVA_SHADER "Build the lava surface shader (shown with the world loo
 # Off: the terrain is drawn without decoration.
 option(RTTR_GROUND_DECORATION "Build the ground decoration shader (shown with the world look)" OFF)
 
+# Soft roads (graphicsMod/SoftRoads): roads drawn by a GLSL shader with rounded bends, soft edges and a procedural
+# material from the colors of the original road textures, shown together with the world look. Needs no library.
+# Off: the roads are drawn with the original textures.
+option(RTTR_SOFT_ROADS "Build the soft roads shader (shown with the world look)" OFF)
 
 set(SOURCES_SUBDIRS )
 macro(AddDirectory dir)
@@ -146,6 +150,9 @@ if(RTTR_LAVA_SHADER)
 endif()
 if(RTTR_GROUND_DECORATION)
     target_compile_definitions(s25Main PRIVATE RTTR_GROUND_DECORATION)
+endif()
+if(RTTR_SOFT_ROADS)
+    target_compile_definitions(s25Main PRIVATE RTTR_SOFT_ROADS)
 endif()
 if(RTTR_HD_ASSETS)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
