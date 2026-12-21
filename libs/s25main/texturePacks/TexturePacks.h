@@ -14,7 +14,8 @@ class glArchivItem_Bitmap;
 class ResourceId;
 
 /// Texture packs: a folder textures/<name> with files in the format of the original game for some of the landscapes.
-/// While a pack is active the terrain is cut from its atlases. The palette animations of water and lava stay those of
+/// While a pack is active the terrain is cut from its atlases and the entries of its archive replace those of the map
+/// graphics one by one, what it does not have stays original. The palette animations of water and lava stay those of
 /// the original file and run over the colors of the pack. A landscape the pack has no file for stays original. A pack
 /// that cannot be read never becomes active. Display only: nothing here touches game state, savegames, replays or
 /// network.
@@ -66,6 +67,11 @@ bool activate(const Pack& pack);
 void deactivate();
 /// The active pack, nullptr: the original files
 const Pack* getActive();
+/// Bring the map graphics of the loader in line with the active pack and the landscape of the game. Call in the GL
+/// context. Returns true if they changed.
+bool syncObjects();
+/// Bring back the map graphics of the original files until the next call of syncObjects. Call in the GL context.
+void hideObjects();
 
 /// Image to cut the textures of this atlas from: the one of the active pack if it has one, else the original
 glArchivItem_Bitmap& getAtlas(const ResourceId& atlas, glArchivItem_Bitmap& original);

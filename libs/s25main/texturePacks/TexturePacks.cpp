@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "TexturePacks.h"
+#include "Loader.h"
+#include "ObjectOverride.h"
 #include "RttrConfig.h"
 #include "files.h"
 #include "helpers/containerUtils.h"
@@ -46,6 +48,8 @@ namespace {
 
     std::optional<Pack> activePack;
     std::array<std::unique_ptr<glArchivItem_Bitmap>, NUM_LANDSCAPES> activeAtlases;
+    /// Archives of the active pack by landscape, owned by the object override of the loader
+    std::array<libsiedler2::Archiv*, NUM_LANDSCAPES> activeObjects{};
 
     Pack readFolder(const bfs::path& dir)
     {
@@ -158,21 +162,28 @@ namespace {
         return image;
     }
 
-    void checkReadable(const bfs::path& file)
+    struct PackFiles
     {
-        boost::nowide::ifstream stream(file, std::ios::binary);
-        if(!stream || stream.peek() == boost::nowide::ifstream::traits_type::eof())
+        std::array<std::unique_ptr<glArchivItem_Bitmap>, NUM_LANDSCAPES> atlases;
+        std::array<libsiedler2::Archiv*, NUM_LANDSCAPES> objects{};
+    };
+
+    libsiedler2::Archiv& readObjects(const bfs::path& file)
+    {
+        libsiedler2::Archiv* archive = LOADER.getMapOverride().read(file, LOADER.getPaletteN("pal5"));
+        if(!archive)
             throw std::runtime_error("cannot be read");
+        return *archive;
     }
 
-    std::array<std::unique_ptr<glArchivItem_Bitmap>, NUM_LANDSCAPES> readFiles(const Pack& pack)
+    PackFiles readFiles(const Pack& pack)
     {
         if(pack.isHd)
             throw std::runtime_error("this is an HD package");
         const auto isSet = [](const bfs::path& file) { return !file.empty(); };
         if(!helpers::containsIf(pack.atlases, isSet) && !helpers::containsIf(pack.objects, isSet))
             throw std::runtime_error("no files of a texture pack");
-        std::array<std::unique_ptr<glArchivItem_Bitmap>, NUM_LANDSCAPES> atlases;
+        PackFiles files;
         const bfs::path* file = nullptr;
         try
         {
@@ -180,16 +191,16 @@ namespace {
             {
                 file = &pack.atlases[i];
                 if(!file->empty())
-                    atlases[i] = readAtlas(*file);
+                    files.atlases[i] = readAtlas(*file);
                 file = &pack.objects[i];
                 if(!file->empty())
-                    checkReadable(*file);
+                    files.objects[i] = &readObjects(*file);
             }
         } catch(const std::exception& e)
         {
             throw std::runtime_error(file->filename().string() + ": " + e.what());
         }
-        return atlases;
+        return files;
     }
 } // namespace
 
@@ -235,7 +246,9 @@ bool activate(const Pack& pack)
 {
     try
     {
-        activeAtlases = readFiles(pack);
+        PackFiles files = readFiles(pack);
+        activeAtlases = std::move(files.atlases);
+        activeObjects = files.objects;
         activePack = pack;
         return true;
     } catch(const std::exception& e)
@@ -250,11 +263,30 @@ void deactivate()
     activePack.reset();
     for(auto& atlas : activeAtlases)
         atlas.reset();
+    activeObjects.fill(nullptr);
 }
 
 const Pack* getActive()
 {
     return activePack ? &*activePack : nullptr;
+}
+
+bool syncObjects()
+{
+    static const std::array<ResourceId, NUM_LANDSCAPES> OBJECT_IDS{ResourceId("map_0_z"), ResourceId("map_1_z"),
+                                                                   ResourceId("map_2_z")};
+    libsiedler2::Archiv* entries = nullptr;
+    for(unsigned i = 0; i < NUM_LANDSCAPES; i++)
+    {
+        if(activeObjects[i] && LOADER.isMapFile(OBJECT_IDS[i]))
+            entries = activeObjects[i];
+    }
+    return LOADER.showMapEntries(entries);
+}
+
+void hideObjects()
+{
+    LOADER.showMapEntries(nullptr);
 }
 
 glArchivItem_Bitmap& getAtlas(const ResourceId& atlas, glArchivItem_Bitmap& original)

@@ -32,6 +32,7 @@
 #include "resources/ArchiveLoader.h"
 #include "resources/ArchiveLocator.h"
 #include "resources/ResolvedFile.h"
+#include "texturePacks/ObjectOverride.h"
 #include "gameTypes/Direction.h"
 #include "gameTypes/DirectionToImgDir.h"
 #include "gameData/JobConsts.h"
@@ -78,7 +79,7 @@ static T convertChecked(libsiedler2::ArchivItem* item)
 Loader::Loader(Log& logger, const RttrConfig& config)
     : logger_(logger), config_(config), archiveLocator_(std::make_unique<ArchiveLocator>(logger)),
       archiveLoader_(std::make_unique<ArchiveLoader>(logger)), isWinterGFX_(false), nation_gfx(), nationIcons_(),
-      map_gfx(nullptr), stp(nullptr)
+      map_gfx(nullptr), stp(nullptr), mapOverride_(std::make_unique<texturePacks::ObjectOverride>())
 {}
 
 Loader::~Loader() = default;
@@ -509,6 +510,10 @@ NationResourcesSource getNationResourcesSource(const Nation nation, bool isWinte
 bool Loader::loadFilesAtGame(const std::string& mapGfxPath, bool isWinterGFX, const std::vector<Nation>& nations,
                              const std::vector<AddonId>& enabledAddons)
 {
+    // The archive may be used again as it is loaded, or be replaced
+    mapOverride_->restore();
+    areCachesFilled_ = false;
+
     initResourceFolders(nations, enabledAddons);
 
     namespace res = s25::resources;
@@ -584,8 +589,24 @@ bool Loader::loadResources(const std::vector<ResourceId>& resources)
     return true;
 }
 
+bool Loader::showMapEntries(libsiedler2::Archiv* entries)
+{
+    if(!map_gfx || !mapOverride_->apply(*map_gfx, entries))
+        return false;
+    if(areCachesFilled_)
+        fillCaches();
+    return true;
+}
+
+bool Loader::isMapFile(const ResourceId& file) const
+{
+    const auto it = files_.find(file);
+    return it != files_.end() && map_gfx == &it->second.archive;
+}
+
 void Loader::fillCaches()
 {
+    areCachesFilled_ = true;
     stp = std::make_unique<glTexturePacker>();
 
     // Animals

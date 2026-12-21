@@ -38,6 +38,9 @@ class Log;
 class MusicItem;
 class RttrConfig;
 class SoundEffectItem;
+namespace texturePacks {
+class ObjectOverride;
+}
 enum class AddonId;
 
 namespace libsiedler2 {
@@ -98,6 +101,12 @@ public:
               const libsiedler2::ArchivItem_Palette* palette = nullptr);
 
     void fillCaches();
+    /// Texture packs: show the entries of the archive instead of the ones of the map graphics, nullptr for the original
+    /// ones. Returns true if that changed something, the caches are then filled again.
+    bool showMapEntries(libsiedler2::Archiv* entries);
+    texturePacks::ObjectOverride& getMapOverride() { return *mapOverride_; }
+    /// True if the map graphics in use come from this file
+    bool isMapFile(const ResourceId& file) const;
     static std::unique_ptr<glArchivItem_Bitmap> extractTexture(const glArchivItem_Bitmap& srcImg, const Rect& rect);
     static std::unique_ptr<libsiedler2::Archiv>
     extractAnimatedTexture(const glArchivItem_Bitmap& srcImg, const Rect& rect, uint8_t startIndex, uint8_t colorCount);
@@ -234,6 +243,8 @@ private:
     helpers::EnumArray<libsiedler2::Archiv*, Nation> nationIcons_;
     libsiedler2::Archiv* map_gfx;
     std::unique_ptr<glTexturePacker> stp;
+    std::unique_ptr<texturePacks::ObjectOverride> mapOverride_;
+    bool areCachesFilled_ = false;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
