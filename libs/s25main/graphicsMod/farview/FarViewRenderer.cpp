@@ -43,8 +43,7 @@ const Renderer* getRenderer(const View view)
                 break;
             goodsPlan = goods::GoodsRenderer(goods::getParams().tint);
             return &goodsPlan;
-        case View::Off:
-        case View::Blueprint: break;
+        case View::Off: break;
     }
     return nullptr;
 }

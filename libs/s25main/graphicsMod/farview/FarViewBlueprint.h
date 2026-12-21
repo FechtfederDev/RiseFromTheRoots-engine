@@ -17,28 +17,6 @@ struct ChainPlace;
 
 namespace graphicsMod::farView::blueprint {
 
-/// The goods whose buildings the blueprint view highlights (register far_view_blueprint_group)
-enum class Group : unsigned
-{
-    Wood,
-    Stone,
-    Food,
-    Metal,
-    Military
-};
-constexpr unsigned NUM_GROUPS = 5;
-
-/// The group chosen in the register, the first one for a value out of range
-Group getGroup();
-
-/// A building of this type belongs to the group (military buildings are not of the types of the register of usual
-/// buildings: they belong to the group Military as a whole)
-bool isInGroup(Group group, BuildingType type);
-
-/// The building is highlighted: it belongs to the viewer (owner and viewer are player numbers) and to the group. What
-/// others own is never highlighted.
-bool isHighlighted(unsigned viewerId, unsigned ownerId, Group group, BuildingType type);
-
 /// The values of the settings in their units
 struct Params
 {
@@ -54,14 +32,13 @@ Params getParams();
 /// The colour the highlighted buildings shimmer in and are outlined with
 enum class Accent
 {
-    Gold,  ///< the blueprint view and the goods and roads view, as their gold roads
+    Gold,  ///< the goods and roads view, as its gold roads
     Copper ///< the workshops view as a plan
 };
 Accent getAccent();
 
-/// The edges of the roads of the viewer that lie on the shortest ways between the flags of its highlighted
-/// buildings (of the group, or of the chain of the goods and roads view as a plan), found again once a second of the
-/// game
+/// The edges of the roads of the viewer that lie on the shortest ways between the flags of the links of the chain of
+/// the goods and roads view as a plan, found again once a second of the game
 class GoldRoads
 {
 public:

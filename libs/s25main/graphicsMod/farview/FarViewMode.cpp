@@ -35,7 +35,6 @@ const char* getKey(const View view)
         case View::Transport: return "Transport";
         case View::Military: return "Military";
         case View::Economy: return "Economy";
-        case View::Blueprint: return "Blueprint";
     }
     return "Off";
 }
@@ -89,11 +88,6 @@ bool showsRoadLight()
     return current() == View::Transport;
 }
 
-bool showsBlueprint()
-{
-    return isEnabled() && current() == View::Blueprint;
-}
-
 bool showsGoodsPlan()
 {
     // (with the views off the transport view is the light of the roads alone)
@@ -112,7 +106,7 @@ bool showsEconomyPlan()
 
 bool showsPlanLook()
 {
-    return showsBlueprint() || showsGoodsPlan() || showsMilitaryPlan() || showsEconomyPlan();
+    return showsGoodsPlan() || showsMilitaryPlan() || showsEconomyPlan();
 }
 
 bool isOwnLand(const unsigned viewerId, const unsigned nodeOwnerPlusOne)

@@ -248,10 +248,7 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
         const auto& building = static_cast<const nobUsual&>(object);
         return isOwnLand(viewerId, building.getPlayer() + 1u) && isHighlightedWorkshop(building.getBuildingType());
     }
-    if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
-        return false;
-    const auto& building = static_cast<const noBaseBuilding&>(object);
-    return blueprint::isHighlighted(viewerId, building.getPlayer(), blueprint::getGroup(), building.getBuildingType());
+    return false;
 }
 
 HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object, const MapPoint pt)

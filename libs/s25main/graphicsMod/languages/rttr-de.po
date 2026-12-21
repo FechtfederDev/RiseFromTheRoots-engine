@@ -2089,8 +2089,8 @@ msgid "Far view"
 msgstr "Weitzoom-Ansicht"
 
 #: libs/s25main/graphicsMod/farview
-msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"
-msgstr "Ansicht der Karte (0 Bauplätze, 1 Waren und Wege, 2 Militär, 3 Betriebe, 4 Bauplan)"
+msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"
+msgstr "Ansicht der Karte (0 Bauplätze, 1 Waren und Wege, 2 Militär, 3 Betriebe)"
 
 #: libs/s25main/graphicsMod/farview
 msgid "Far view military radius"
@@ -2265,16 +2265,8 @@ msgid "Merge (0 maximum, 100 sum)"
 msgstr "Verschmelzen (0 Maximum, 100 Summe)"
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint"
-msgstr "Bauplan"
-
-#: libs/s25main/graphicsMod/farview
 msgid "Far view blueprint"
 msgstr "Weitzoom Bauplan"
-
-#: libs/s25main/graphicsMod/farview
-msgid "Goods (0 wood, 1 stone, 2 food, 3 metal, 4 military)"
-msgstr "Waren (0 Holz, 1 Stein, 2 Nahrung, 3 Metall, 4 Militär)"
 
 #: libs/s25main/graphicsMod/farview
 msgid "Opacity of objects"
@@ -2293,44 +2285,36 @@ msgid "Gold"
 msgstr "Gold"
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint goods"
-msgstr "Bauplan Waren"
-
-#: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: the goods whose own buildings and roads between them are highlighted (0 wood, 1 stone, 2 food, 3 metal and tools, 4 military)"
-msgstr "Bauplan-Ansicht: die Waren, deren eigene Gebäude und Wege dazwischen hervorgehoben werden (0 Holz, 1 Stein, 2 Nahrung, 3 Metall und Werkzeug, 4 Militär)"
-
-#: libs/s25main/graphicsMod/farview
 msgid "Blueprint opacity"
 msgstr "Bauplan Deckkraft"
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: opacity of the toned objects over the ground in percent"
-msgstr "Bauplan-Ansicht: Deckkraft der getönten Objekte über dem Boden in Prozent"
+msgid "Plan look: opacity of the toned objects over the ground in percent"
+msgstr "Plan-Look: Deckkraft der getönten Objekte über dem Boden in Prozent"
 
 #: libs/s25main/graphicsMod/farview
 msgid "Blueprint outline"
 msgstr "Bauplan Kontur"
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: strength of the thin outline round the objects in percent"
-msgstr "Bauplan-Ansicht: Stärke der dünnen Kontur um die Objekte in Prozent"
+msgid "Plan look: strength of the thin outline round the objects in percent"
+msgstr "Plan-Look: Stärke der dünnen Kontur um die Objekte in Prozent"
 
 #: libs/s25main/graphicsMod/farview
 msgid "Blueprint outline width"
 msgstr "Bauplan Konturbreite"
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: width of the outline in pixels of the screen"
-msgstr "Bauplan-Ansicht: Breite der Kontur in Bildschirmpixeln"
+msgid "Plan look: width of the outline in pixels of the screen"
+msgstr "Plan-Look: Breite der Kontur in Bildschirmpixeln"
 
 #: libs/s25main/graphicsMod/farview
 msgid "Blueprint gold"
 msgstr "Bauplan Gold"
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold roads in percent"
-msgstr "Bauplan-Ansicht: Stärke des goldenen Schimmers um die hervorgehobenen Gebäude und der goldenen Wege in Prozent"
+msgid "Plan look: strength of the golden shimmer round the highlighted buildings and of the gold roads in percent"
+msgstr "Plan-Look: Stärke des goldenen Schimmers um die hervorgehobenen Gebäude und der goldenen Wege in Prozent"
 
 #: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
 msgid "More campaigns"
@@ -2520,8 +2504,8 @@ msgid "Blueprint outline of the highlighted"
 msgstr "Bauplan-Kontur der Hervorgehobenen"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Blueprint view: the highlighted buildings have a golden outline and the outline of the toned objects (0 off, 1 on)"
-msgstr "Bauplan-Ansicht: die hervorgehobenen Gebäude haben eine goldene Kontur und die Kontur der getönten Objekte (0 aus, 1 an)"
+msgid "Plan look: the highlighted buildings have a golden outline and the outline of the toned objects (0 off, 1 on)"
+msgstr "Plan-Look: die hervorgehobenen Gebäude haben eine goldene Kontur und die Kontur der getönten Objekte (0 aus, 1 an)"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Outline of the highlighted (0 off, 1 on)"

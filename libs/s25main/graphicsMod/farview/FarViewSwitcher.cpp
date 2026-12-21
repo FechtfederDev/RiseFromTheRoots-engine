@@ -44,7 +44,6 @@ namespace {
             case View::Transport: return _("Goods and roads");
             case View::Military: return _("Military");
             case View::Economy: return _("Workshops");
-            case View::Blueprint: return _("Blueprint");
         }
         return {};
     }

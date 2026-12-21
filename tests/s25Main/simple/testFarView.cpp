@@ -102,8 +102,7 @@ BOOST_AUTO_TEST_CASE(OnlyTheViewOfTheBuildingSitesShowsTheirSymbols)
     BOOST_TEST(farView::showsConstructionAid());
     farView::setSitesShown(true);
     BOOST_TEST(farView::showsConstructionAid());
-    for(const farView::View view :
-        {farView::View::Transport, farView::View::Military, farView::View::Economy, farView::View::Blueprint})
+    for(const farView::View view : {farView::View::Transport, farView::View::Military, farView::View::Economy})
     {
         choose(view);
         BOOST_TEST(!farView::showsConstructionAid());
@@ -115,9 +114,9 @@ BOOST_AUTO_TEST_CASE(OnlyTheViewOfTheBuildingSitesShowsTheirSymbols)
 
 BOOST_AUTO_TEST_CASE(ViewsFollowEachOtherInTheOrderOfTheSwitcher)
 {
-    // Building sites, military, goods and roads, workshops, blueprint, round
-    const std::array<farView::View, 5> order = {farView::View::Off, farView::View::Military, farView::View::Transport,
-                                                farView::View::Economy, farView::View::Blueprint};
+    // Building sites, military, goods and roads, workshops, round
+    const std::array<farView::View, 4> order = {farView::View::Off, farView::View::Military, farView::View::Transport,
+                                                farView::View::Economy};
     BOOST_TEST((farView::ALL_VIEWS == order));
     farView::View view = farView::View::Off;
     for(unsigned i = 0; i < farView::NUM_VIEWS; i++)
@@ -161,52 +160,18 @@ BOOST_AUTO_TEST_CASE(OnlyTheOwnLandShowsInformation)
     BOOST_TEST(!graphicsMod::farView::isOwnLand(0, 2));
 }
 
-BOOST_AUTO_TEST_CASE(OnlyTheBlueprintViewShowsTheBlueprint)
+BOOST_AUTO_TEST_CASE(ASavedViewBeyondTheLastFallsOnAView)
 {
-    for(const farView::View view : farView::ALL_VIEWS)
-    {
-        choose(view);
-        BOOST_TEST(farView::showsBlueprint() == (view == farView::View::Blueprint));
-    }
-    // Without the views there is no blueprint either
-    choose(farView::View::Blueprint);
-    reg::set(reg::Key::far_view, 0);
-    BOOST_TEST(!farView::showsBlueprint());
+    // A settings file may hold the number of a view the switcher does not have (any more): it loads as the last view
+    const reg::Entry& mode = reg::entry(reg::Key::far_view_mode);
+    BOOST_TEST(mode.maxValue == static_cast<int>(farView::NUM_VIEWS) - 1);
+    BOOST_TEST(mode.fromSaved(static_cast<int>(farView::NUM_VIEWS)) == static_cast<int>(farView::View::Economy));
+    BOOST_TEST(!graphicsMod::switches::setByKey(mode.key, static_cast<int>(farView::NUM_VIEWS)).empty());
+    reg::set(reg::Key::far_view, 1);
+    farView::setSitesShown(true);
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::NUM_VIEWS));
+    BOOST_TEST((farView::current() == farView::View::Economy));
     reset();
-}
-
-BOOST_AUTO_TEST_CASE(OnlyOwnBuildingsOfTheGroupAreHighlighted)
-{
-    // Viewer 2, owners are player numbers: only the own buildings of the group, never those of others or allies
-    for(unsigned owner = 0; owner < 4; owner++)
-    {
-        const bool isOwn = owner == 2;
-        BOOST_TEST(blueprint::isHighlighted(2, owner, blueprint::Group::Wood, BuildingType::Woodcutter) == isOwn);
-        BOOST_TEST(blueprint::isHighlighted(2, owner, blueprint::Group::Military, BuildingType::Fortress) == isOwn);
-        // (another group of the own land is not highlighted either)
-        BOOST_TEST(!blueprint::isHighlighted(2, owner, blueprint::Group::Stone, BuildingType::Woodcutter));
-    }
-}
-
-BOOST_AUTO_TEST_CASE(EveryGroupHasBuildingsAndNoBuildingIsInTwoGroups)
-{
-    for(unsigned g = 0; g < blueprint::NUM_GROUPS; g++)
-    {
-        const auto group = static_cast<blueprint::Group>(g);
-        unsigned count = 0;
-        for(const BuildingType type : helpers::EnumRange<BuildingType>{})
-        {
-            if(blueprint::isHighlighted(0, 0, group, type))
-                count++;
-            for(unsigned other = g + 1; other < blueprint::NUM_GROUPS; other++)
-            {
-                const auto otherGroup = static_cast<blueprint::Group>(other);
-                BOOST_TEST(
-                  !(blueprint::isHighlighted(0, 0, group, type) && blueprint::isHighlighted(0, 0, otherGroup, type)));
-            }
-        }
-        BOOST_TEST(count > 0u);
-    }
 }
 
 BOOST_AUTO_TEST_CASE(OnlyTheGoodsViewWithItsPlanShowsTheGoodsPlan)
@@ -215,9 +180,9 @@ BOOST_AUTO_TEST_CASE(OnlyTheGoodsViewWithItsPlanShowsTheGoodsPlan)
     {
         choose(view);
         BOOST_TEST(farView::showsGoodsPlan() == (view == farView::View::Transport));
-        BOOST_TEST(farView::showsPlanLook()
-                   == (view == farView::View::Transport || view == farView::View::Blueprint
-                       || view == farView::View::Military || view == farView::View::Economy));
+        BOOST_TEST(
+          farView::showsPlanLook()
+          == (view == farView::View::Transport || view == farView::View::Military || view == farView::View::Economy));
     }
     // Without its switch the goods view is the light of the roads, without the views there is no plan at all
     choose(farView::View::Transport);
@@ -556,7 +521,7 @@ BOOST_AUTO_TEST_CASE(TheDepthOfTheChainIsSetInTheWindowOfTheGoods)
 BOOST_AUTO_TEST_CASE(EachGameStartsWithoutAView)
 {
     reg::set(reg::Key::far_view, 1);
-    choose(farView::View::Blueprint);
+    choose(farView::View::Military);
     goods::toggleGood(GoodType::Ham);
     farView::chooseWorkshop(BuildingType::Farm);
     farView::switcher::startGame(true);

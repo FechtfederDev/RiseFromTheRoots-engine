@@ -132,9 +132,9 @@ GM_SWITCH(far_view_sites, Main, false, false, 0, 1, 0, 0, 0, Internal, Prototype
           gettext_noop("The building sites are shown (the building site button or the space key): the switcher of the "
                        "views stands at the top, the views work from there (0 no view, nothing of the far "
                        "view)"))
-GM_SWITCH(far_view_mode, Main, false, true, 0, 4, 0x1F, 0, 1, Stages, Prototype, "2026-11-22",
+GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x0F, 0, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
-          gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"))
+          gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"))
 GM_SWITCH(far_view_heat_radius, Main, false, true, 2, 12, 0x1FFC, 6, 6, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view military radius"), "far_view_mode",
           gettext_noop("Military view: reach of the strength of a building in nodes (2 to 12)"))
@@ -177,26 +177,22 @@ GM_SWITCH(far_view_military_troops_percent, Main, false, true, 0, 300, 0, 100, 1
           gettext_noop("Top level"), "", gettext_noop("Symbols of the troops"), "far_view_military_plan",
           gettext_noop("Military view as a plan: size of the symbols of the soldiers over a military building in "
                        "percent of their size in the window of the building (0 none)"))
-GM_SWITCH(far_view_blueprint_group, Main, false, true, 0, 4, 0, 0, 0, Switch, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Blueprint goods"), "far_view_mode",
-          gettext_noop("Blueprint view: the goods whose own buildings and roads between them are highlighted (0 wood, "
-                       "1 stone, 2 food, 3 metal and tools, 4 military)"))
 GM_SWITCH(far_view_blueprint_opacity_percent, Main, false, true, 10, 100, 0, 40, 40, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint opacity"), "far_view_mode",
-          gettext_noop("Blueprint view: opacity of the toned objects over the ground in percent"))
+          gettext_noop("Plan look: opacity of the toned objects over the ground in percent"))
 GM_SWITCH(far_view_blueprint_outline_percent, Main, false, true, 0, 100, 0, 25, 25, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint outline"), "far_view_mode",
-          gettext_noop("Blueprint view: strength of the thin outline round the objects in percent"))
+          gettext_noop("Plan look: strength of the thin outline round the objects in percent"))
 GM_SWITCH(far_view_blueprint_outline_px, Main, false, true, 1, 4, 0, 1, 1, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint outline width"), "far_view_mode",
-          gettext_noop("Blueprint view: width of the outline in pixels of the screen"))
+          gettext_noop("Plan look: width of the outline in pixels of the screen"))
 GM_SWITCH(far_view_blueprint_glow_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint gold"), "far_view_mode",
-          gettext_noop("Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold "
+          gettext_noop("Plan look: strength of the golden shimmer round the highlighted buildings and of the gold "
                        "roads in percent"))
 GM_SWITCH(far_view_blueprint_highlight_outline, Main, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Blueprint outline of the highlighted"), "far_view_mode",
-          gettext_noop("Blueprint view: the highlighted buildings have a golden outline and the outline of the toned "
+          gettext_noop("Plan look: the highlighted buildings have a golden outline and the outline of the toned "
                        "objects (0 off, 1 on)"))
 GM_SWITCH(far_view_goods_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Goods and roads as a plan"), "far_view_mode",

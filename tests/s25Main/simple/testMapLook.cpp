@@ -631,7 +631,8 @@ BOOST_AUTO_TEST_CASE(TheGoodsAndRoadsViewLeavesOutTheSignsOfTheGeologists)
     reg::set(reg::Key::far_view_goods_plan, 0);
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
     reg::set(reg::Key::far_view_goods_plan, 1);
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Blueprint));
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    BOOST_TEST_REQUIRE(farView::showsPlanLook());
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
     BOOST_TEST(farView::hidesObject(farAway, Layer::Nature, GO_Type::Granite));
 }

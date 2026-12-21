@@ -2089,7 +2089,7 @@ msgid "Far view"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"
+msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2263,15 +2263,7 @@ msgid "Merge (0 maximum, 100 sum)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
 msgid "Far view blueprint"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Goods (0 wood, 1 stone, 2 food, 3 metal, 4 military)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2291,19 +2283,11 @@ msgid "Gold"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint goods"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: the goods whose own buildings and roads between them are highlighted (0 wood, 1 stone, 2 food, 3 metal and tools, 4 military)"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
 msgid "Blueprint opacity"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: opacity of the toned objects over the ground in percent"
+msgid "Plan look: opacity of the toned objects over the ground in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2311,7 +2295,7 @@ msgid "Blueprint outline"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: strength of the thin outline round the objects in percent"
+msgid "Plan look: strength of the thin outline round the objects in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2319,7 +2303,7 @@ msgid "Blueprint outline width"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: width of the outline in pixels of the screen"
+msgid "Plan look: width of the outline in pixels of the screen"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2327,7 +2311,7 @@ msgid "Blueprint gold"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold roads in percent"
+msgid "Plan look: strength of the golden shimmer round the highlighted buildings and of the gold roads in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
@@ -2519,7 +2503,7 @@ msgid "Blueprint outline of the highlighted"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Blueprint view: the highlighted buildings have a golden outline and the outline of the toned objects (0 off, 1 on)"
+msgid "Plan look: the highlighted buildings have a golden outline and the outline of the toned objects (0 off, 1 on)"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp

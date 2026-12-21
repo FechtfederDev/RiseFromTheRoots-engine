@@ -7,8 +7,7 @@
 #include "EventManager.h"
 #include "GamePlayer.h"
 #include "RoadSegment.h"
-#include "buildings/nobMilitary.h"
-#include "buildings/nobUsual.h"
+#include "buildings/noBaseBuilding.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -34,8 +33,6 @@ namespace graphicsMod::farView::blueprint {
 namespace {
     /// Game frames between two searches of the ways (a second at the normal speed)
     constexpr unsigned SEARCH_PERIOD_GF = 20;
-    /// Most flags of buildings the ways are searched between (the pairs grow with the square)
-    constexpr size_t MAX_TERMINALS = 64;
     /// At most this many buildings of a chain of the goods and roads view are joined, the nearest links first (its ways
     /// are searched from each of them once a second)
     constexpr size_t MAX_CHAIN_MEMBERS = 128;
@@ -51,9 +48,6 @@ namespace {
     {
         const GameWorldBase* world = nullptr;
         unsigned period = 0, player = 0;
-        Group group = Group::Wood;
-        /// The goods and roads view: the chain of the good with links of suppliers instead of the group
-        bool isGoods = false;
         std::vector<GoodType> goods;
         goods::Depth depth;
         bool isValid = false;
@@ -92,32 +86,6 @@ namespace {
                 add(getEdgeKey(world.getWidth(), next, static_cast<RoadDir>(value)));
             pt = next;
         }
-    }
-
-    /// The flags in front of the buildings of the player that are highlighted
-    std::vector<const noFlag*> getTerminals(const GamePlayer& player, const Group group)
-    {
-        std::vector<const noFlag*> flags;
-        const auto add = [&flags](const noBaseBuilding& building) {
-            const noFlag* flag = building.getFlag();
-            if(flag && flags.size() < MAX_TERMINALS && std::ranges::find(flags, flag) == flags.end())
-                flags.push_back(flag);
-        };
-        const BuildingRegister& buildings = player.getBuildingRegister();
-        if(group == Group::Military)
-        {
-            for(const nobMilitary* building : buildings.getMilitaryBuildings())
-                add(*building);
-            return flags;
-        }
-        for(const BuildingType type : helpers::EnumRange<BuildingType>{})
-        {
-            if(!isInGroup(group, type))
-                continue;
-            for(const nobUsual* building : buildings.getBuildings(type))
-                add(*building);
-        }
-        return flags;
     }
 
     struct Way
@@ -176,50 +144,38 @@ namespace {
             for(auto it = ways.find(to); it != ways.end() && it->second.segment; it = ways.find(it->second.previous))
                 segments[it->second.segment] = std::max(segments[it->second.segment], share);
         };
-        if(c.isGoods)
+        // The goods and roads view: the ways of the links of the chain only, not between all of its buildings
+        const GamePlayer& player = world.getPlayer(c.player);
+        const BuildingCount count = player.getBuildingRegister().getBuildingNums();
+        const auto has = [&count](const BuildingType type) { return count.buildings[type] > 0; };
+        c.chainPlaces = goods::PlaceTable{};
+        // (the ways from a flag, once for all goods)
+        std::map<const noFlag*, std::map<const noFlag*, Way>> ways;
+        const auto waysFrom = [&](const noFlag* flag) -> const std::map<const noFlag*, Way>& {
+            auto it = ways.find(flag);
+            if(it == ways.end())
+                it = ways.emplace(flag, getWays(*flag)).first;
+            return it->second;
+        };
+        for(const GoodType good : c.goods)
         {
-            // The goods and roads view: the ways of the links of the chain only, not between all of its buildings
-            const GamePlayer& player = world.getPlayer(c.player);
-            const BuildingCount count = player.getBuildingRegister().getBuildingNums();
-            const auto has = [&count](const BuildingType type) { return count.buildings[type] > 0; };
-            c.chainPlaces = goods::PlaceTable{};
-            // (the ways from a flag, once for all goods)
-            std::map<const noFlag*, std::map<const noFlag*, Way>> ways;
-            const auto waysFrom = [&](const noFlag* flag) -> const std::map<const noFlag*, Way>& {
-                auto it = ways.find(flag);
-                if(it == ways.end())
-                    it = ways.emplace(flag, getWays(*flag)).first;
-                return it->second;
+            const goods::PlaceTable chainPlaces = goods::getChainPlaces(good, c.depth, has);
+            goods::mergePlaces(c.chainPlaces, chainPlaces);
+            const std::vector<goods::ChainMember> members =
+              goods::getChainMembers(player, good, chainPlaces, MAX_CHAIN_MEMBERS);
+            std::vector<goods::ChainPlace> places;
+            for(const goods::ChainMember& member : members)
+                places.push_back(member.place);
+            const auto distance = [&](const size_t from, const size_t to) -> std::optional<unsigned> {
+                const auto& found = waysFrom(members[from].building->getFlag());
+                const auto it = found.find(members[to].building->getFlag());
+                return it != found.end() ? std::optional<unsigned>(it->second.length) : std::nullopt;
             };
-            for(const GoodType good : c.goods)
+            for(const auto& [from, to] : goods::getLinks(good, places, distance))
             {
-                const goods::PlaceTable chainPlaces = goods::getChainPlaces(good, c.depth, has);
-                goods::mergePlaces(c.chainPlaces, chainPlaces);
-                const std::vector<goods::ChainMember> members =
-                  goods::getChainMembers(player, good, chainPlaces, MAX_CHAIN_MEMBERS);
-                std::vector<goods::ChainPlace> places;
-                for(const goods::ChainMember& member : members)
-                    places.push_back(member.place);
-                const auto distance = [&](const size_t from, const size_t to) -> std::optional<unsigned> {
-                    const auto& found = waysFrom(members[from].building->getFlag());
-                    const auto it = found.find(members[to].building->getFlag());
-                    return it != found.end() ? std::optional<unsigned>(it->second.length) : std::nullopt;
-                };
-                for(const auto& [from, to] : goods::getLinks(good, places, distance))
-                {
-                    const float share =
-                      std::min(goods::getLinkShare(places[from].stage), goods::getLinkShare(places[to].stage));
-                    addWay(waysFrom(members[from].building->getFlag()), members[to].building->getFlag(), share);
-                }
-            }
-        } else
-        {
-            const std::vector<const noFlag*> terminals = getTerminals(world.getPlayer(c.player), c.group);
-            for(size_t i = 0; i + 1 < terminals.size(); i++)
-            {
-                const auto ways = getWays(*terminals[i]);
-                for(size_t j = i + 1; j < terminals.size(); j++)
-                    addWay(ways, terminals[j], 1.f);
+                const float share =
+                  std::min(goods::getLinkShare(places[from].stage), goods::getLinkShare(places[to].stage));
+                addWay(waysFrom(members[from].building->getFlag()), members[to].building->getFlag(), share);
             }
         }
         for(const auto& [segment, share] : segments)
@@ -232,71 +188,6 @@ namespace {
         }
     }
 } // namespace
-
-Group getGroup()
-{
-    const int value = reg::value(reg::Key::far_view_blueprint_group);
-    return value >= 0 && value < static_cast<int>(NUM_GROUPS) ? static_cast<Group>(value) : Group::Wood;
-}
-
-bool isInGroup(const Group group, const BuildingType type)
-{
-    switch(group)
-    {
-        case Group::Wood:
-            return type == BuildingType::Woodcutter || type == BuildingType::Forester || type == BuildingType::Sawmill;
-        case Group::Stone: return type == BuildingType::Quarry || type == BuildingType::GraniteMine;
-        case Group::Food:
-            switch(type)
-            {
-                case BuildingType::Farm:
-                case BuildingType::Fishery:
-                case BuildingType::Hunter:
-                case BuildingType::Mill:
-                case BuildingType::Bakery:
-                case BuildingType::Brewery:
-                case BuildingType::Slaughterhouse:
-                case BuildingType::PigFarm:
-                case BuildingType::DonkeyBreeder:
-                case BuildingType::Well:
-                case BuildingType::Vineyard:
-                case BuildingType::Winery: return true;
-                default: return false;
-            }
-        case Group::Metal:
-            switch(type)
-            {
-                case BuildingType::CoalMine:
-                case BuildingType::IronMine:
-                case BuildingType::GoldMine:
-                case BuildingType::Ironsmelter:
-                case BuildingType::Metalworks:
-                case BuildingType::Armory:
-                case BuildingType::Mint:
-                case BuildingType::Charburner:
-                case BuildingType::Skinner:
-                case BuildingType::Tannery:
-                case BuildingType::LeatherWorks: return true;
-                default: return false;
-            }
-        case Group::Military: return false;
-    }
-    return false;
-}
-
-bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const Group group, const BuildingType type)
-{
-    if(!isOwnLand(viewerId, ownerId + 1u))
-        return false;
-    switch(type)
-    {
-        case BuildingType::Barracks:
-        case BuildingType::Guardhouse:
-        case BuildingType::Watchtower:
-        case BuildingType::Fortress: return group == Group::Military;
-        default: return isInGroup(group, type);
-    }
-}
 
 Params getParams()
 {
@@ -316,7 +207,7 @@ Accent getAccent()
 GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 {
     // (the military view as a plan has no gold roads: they would join all its buildings)
-    if(!showsBlueprint() && !showsGoodsPlan())
+    if(!showsGoodsPlan())
         return;
     isActive_ = true;
     if(showsEconomyPlan())
@@ -324,17 +215,13 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
     Cache& c = cache();
     const GameWorldBase& world = viewer.getWorld();
     const unsigned period = world.getEvMgr().getCurrentGF() / SEARCH_PERIOD_GF;
-    const Group group = getGroup();
-    const bool isGoods = showsGoodsPlan();
     const std::vector<GoodType> goods = goods::getGoods();
     const goods::Depth depth = goods::getParams().depth;
-    if(!c.isValid || c.world != &world || c.period != period || c.group != group || c.isGoods != isGoods
-       || (isGoods && (c.goods != goods || c.depth != depth)) || c.player != viewer.getPlayerId())
+    if(!c.isValid || c.world != &world || c.period != period || c.goods != goods || c.depth != depth
+       || c.player != viewer.getPlayerId())
     {
         c.world = &world;
         c.period = period;
-        c.group = group;
-        c.isGoods = isGoods;
         c.goods = goods;
         c.depth = depth;
         c.player = viewer.getPlayerId();
