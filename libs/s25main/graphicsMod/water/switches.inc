@@ -119,7 +119,7 @@ GM_SWITCH(water_fish, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026
 GM_SWITCH(water_route_alpha, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Subtle waterway line"))
-GM_SWITCH(water_natural, Water, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-12-11",
+GM_SWITCH(water_natural, Water, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-12-11",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water",
           gettext_noop("Natural coast: the ground shows through the shallow water at every coast, a fine ripple with "
                        "glitter and streaks of foam on the open sea, torn foam along the shore"))
@@ -145,7 +145,7 @@ GM_SWITCH(water_natural_level, Water, false, true, 0, 1, 0, 1, 1, Switch, Protot
           gettext_noop("Natural coast: the water lies level, the heights of the nodes under it shade it no longer"))
 GM_VALUE_PAGE(water_natural, 25, Listed, gettext_noop("Natural coast"))
 GM_SLIDER(water_natural_rim_percent, water_natural, gettext_noop("Waves at the rim of calm water"))
-GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
+GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 95, 95, Switch, Prototype, "2026-12-13",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: how much of the small waves of the open coast still run up the shore of "
                        "ponds and calm water, in percent"))
@@ -155,7 +155,7 @@ GM_SWITCH(water_natural_rim_period_s, Water, false, true, 4, 16, 0, 6, 6, Switch
           gettext_noop("Natural coast: seconds between two waves running up the shore of ponds and lakes below the "
                        "large ones (the sea: 4 s)"))
 GM_SLIDER(water_natural_lake_percent, water_natural, gettext_noop("Waves on large lakes"))
-GM_SWITCH(water_natural_lake_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
+GM_SWITCH(water_natural_lake_percent, Water, false, true, 0, 100, 0, 91, 91, Switch, Prototype, "2026-12-13",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: how open a large lake is for the wind, in percent of the open sea; the larger "
                        "the lake, the more of it, ponds keep calm"))

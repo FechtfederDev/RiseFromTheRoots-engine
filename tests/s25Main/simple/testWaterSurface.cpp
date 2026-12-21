@@ -1835,12 +1835,12 @@ BOOST_AUTO_TEST_CASE(FloePackFromItsSettings)
 
 BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
 {
-    // The natural coast is off without its switch (the default), whatever its parts say; on, each part follows its own
-    // switch
+    // The natural coast is on by default and off without its switch, whatever its parts say; on, each part follows its
+    // own switch
     namespace ws = graphicsMod::waterSurface;
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
-    BOOST_TEST(reg::entry(K::water_natural).defaultValue == 0);
+    BOOST_TEST(reg::entry(K::water_natural).defaultValue == 1);
     const std::array<K, 9> keys = {
       {K::water_natural, K::water_natural_shallows, K::water_natural_sea, K::water_natural_surf, K::water_natural_calm,
        K::water_natural_stones, K::water_natural_level, K::water_natural_rim_percent, K::water_natural_lake_percent}};
@@ -1872,11 +1872,11 @@ BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
     BOOST_TEST(on.level);
     BOOST_TEST(on.rim == 0.25f);
     BOOST_TEST(on.lake == 0.4f);
-    // (the waves at the rim of calm water: a little is left by default, in percent)
-    BOOST_TEST(reg::entry(K::water_natural_rim_percent).defaultValue == 70);
+    // (the waves at the rim of calm water: most of them are left by default, in percent)
+    BOOST_TEST(reg::entry(K::water_natural_rim_percent).defaultValue == 95);
     BOOST_TEST(reg::entry(K::water_natural_rim_percent).maxValue == 100);
     // (large lakes: open for the wind by default, below the sea)
-    BOOST_TEST(reg::entry(K::water_natural_lake_percent).defaultValue == 70);
+    BOOST_TEST(reg::entry(K::water_natural_lake_percent).defaultValue == 91);
     BOOST_TEST(reg::entry(K::water_natural_lake_percent).maxValue == 100);
     for(unsigned i = 0; i < keys.size(); i++)
         reg::set(keys[i], prev[i]);
