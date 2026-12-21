@@ -17,6 +17,7 @@
 #include "hd/HdPng.h"
 #include "ogl/FontStyle.h"
 #include "s25util/Log.h"
+#include "s25util/StringConversion.h"
 #include "s25util/colors.h"
 #include <glad/glad.h>
 #include <boost/nowide/fstream.hpp>
@@ -202,7 +203,8 @@ namespace {
         unsigned height = 0;
         while(std::getline(file, line))
         {
-            std::istringstream in(line);
+            // The numbers have a decimal point whatever the locale of the game (de_DE reads "6.86" as 6)
+            s25util::ClassicImbuedStream<std::istringstream> in(line);
             std::string kind;
             in >> kind;
             if(kind == "canvas")

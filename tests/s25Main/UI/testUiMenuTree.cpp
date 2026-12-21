@@ -14,6 +14,7 @@
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
 #include <cmath>
+#include <locale>
 #include <string>
 #include <vector>
 
@@ -75,6 +76,14 @@ struct MenuTreeFixture : uiHelper::Fixture
     }
 };
 
+/// Numbers like in German: a decimal comma and a point between thousands (as de_DE, which the test system may lack)
+struct CommaDecimal : std::numpunct<char>
+{
+    char do_decimal_point() const override { return ','; }
+    char do_thousands_sep() const override { return '.'; }
+    std::string do_grouping() const override { return "\3"; }
+};
+
 void checkRect(const RectF& actual, const RectF& expected)
 {
     BOOST_TEST(actual.left == expected.left, boost::test_tools::tolerance(TOLERANCE));
@@ -122,6 +131,26 @@ BOOST_AUTO_TEST_CASE(RootsSapAndMistAreRead)
     tree::reload();
     BOOST_TEST(!tree::isShown());
     RTTR_REQUIRE_LOG_CONTAINS("unreadable line", false);
+}
+
+BOOST_AUTO_TEST_CASE(DescriptionIsReadWithTheDecimalPointInAGermanLocale)
+{
+    // The game sets the locale of the user globally: a German one read "6.86" as 6, the root line failed and the main
+    // menu kept its title page (seen on a 4K screen)
+    const std::locale oldLocale = std::locale::global(std::locale(std::locale::classic(), new CommaDecimal));
+    writeDescription(std::string(DESCRIPTION)
+                     + "root root0 6.86 1 146.85 0 9 2.5 2 0 0 -0.36 7.38 0.12 -4.12 7 "
+                       "100.5 0 1 0 0 2 10\n");
+    const bool isShown = tree::isShown();
+    std::locale::global(oldLocale);
+    BOOST_TEST(isShown);
+    // The fraction counts: the column starts at 690 of the canvas, at half its height 345 units of the desktop
+    writeDescription(std::string(DESCRIPTION).replace(std::string(DESCRIPTION).find("690 1744"), 8, "690.5 1744"));
+    std::locale::global(std::locale(std::locale::classic(), new CommaDecimal));
+    tree::reload();
+    const RectF button = tree::getButtonRect(RectF(0.f, 0.f, 1920.f, 1080.f), 180);
+    std::locale::global(oldLocale);
+    BOOST_TEST(button.left == 345.25f, boost::test_tools::tolerance(TOLERANCE));
 }
 
 BOOST_AUTO_TEST_CASE(ButtonsKeepTheGapsOfRttRScaledToTheHeightOfTheScreen)
