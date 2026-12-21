@@ -359,6 +359,11 @@ bool VideoDriverWrapper::loadAllExtensions()
 
 unsigned VideoDriverWrapper::getTickCount()
 {
+    if(tickOverride_)
+    {
+        if(const auto ticks = tickOverride_())
+            return *ticks;
+    }
     if(!videodriver)
         return (unsigned)time(nullptr);
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GameServer.h"
+#include "CaptureControl.h"
 #include "Debug.h"
 #include "GameMessage.h"
 #include "GameMessage_GameCommand.h"
@@ -536,6 +537,8 @@ bool GameServer::startGame()
     unsigned random_init;
     if(mapinfo.type == MapType::Savegame)
         random_init = 0;
+    else if(capture::isActive())
+        random_init = capture::RANDOM_SEED;
     else
         random_init = static_cast<unsigned>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
 
@@ -677,7 +680,9 @@ void GameServer::executeGameFrame()
     const auto currentTime = FramesInfo::UsedClock::now();
     const auto passedTime = currentTime - framesinfo.lastTime;
 
-    const bool isSkipping = skiptogf > currentGF;
+    // In capture mode the server runs as fast as the player commands allow, the client holds the game (see
+    // GameClient::setCaptureHold)
+    const bool isSkipping = skiptogf > currentGF || capture::isActive();
     // Check if GF has passed
     if(passedTime >= framesinfo.gf_length || isSkipping)
     {

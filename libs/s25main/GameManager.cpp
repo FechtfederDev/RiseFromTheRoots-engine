@@ -8,6 +8,7 @@
 #include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "Settings.h"
+#include "CaptureControl.h"
 #include "WindowManager.h"
 #include "desktops/dskLobby.h"
 #include "desktops/dskMainMenu.h"
@@ -100,6 +101,7 @@ bool GameManager::run()
         GLOBALVARS.notdone = false;
 
     LOBBYCLIENT.run();
+    capture::poll();
 
     // Get this before the run so we know if we are currently skipping
     const unsigned targetSkipGF = GAMECLIENT.skiptogf;
@@ -143,10 +145,11 @@ bool GameManager::run()
                 log_.write(_("jump to gf %1% complete\n")) % targetSkipGF;
             }
         }
-    } else
+    } else if(!capture::skipDraw())
     {
         videoDriver_.clearScreen();
         windowManager_.draw();
+        capture::afterDraw();
         videoDriver_.swapBuffers();
     }
     gfCounter_.update();

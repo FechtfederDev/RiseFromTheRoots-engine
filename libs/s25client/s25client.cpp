@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "CaptureControl.h"
 #include "Debug.h"
 #include "GameManager.h"
 #include "QuickStartGame.h"
@@ -428,7 +429,8 @@ int runProgram(po::variables_map& options)
 
     // Zufallsgenerator initialisieren (Achtung: nur für Animations-Offsets interessant, für alles andere
     // (spielentscheidende) wird unser Generator verwendet)
-    srand(static_cast<unsigned>(std::time(nullptr)));
+    // Capture mode needs identical animation offsets on every start
+    srand(options.count("control") ? capture::RANDOM_SEED : static_cast<unsigned>(std::time(nullptr)));
 
     if(options.count("convert-sounds"))
     {
@@ -450,6 +452,9 @@ int runProgram(po::variables_map& options)
         if(!initGame(gameManager))
             return 2;
 
+        if(options.count("control") && !capture::start(options["control"].as<std::string>()))
+            return 1;
+
         if(options.count("map"))
         {
             std::vector<std::string> aiPlayers;
@@ -470,6 +475,7 @@ int runProgram(po::variables_map& options)
         }
 
         // Spiel beenden
+        capture::stop();
         gameManager.stop();
         libsiedler2::setAllocator(nullptr);
     } catch(const RTTR_AssertError& error)
@@ -508,6 +514,7 @@ int main(int argc, char** argv)
         ("map,m", po::value<std::string>(),"Map to load")
         ("ai", po::value<std::vector<std::string>>(),"AI player(s) to add")
         ("autostart", "Start the given map as single player game without lobby interaction")
+        ("control", po::value<std::string>(), "Capture mode: deterministic game controlled via this Unix socket")
         ("version", "Show version information and exit")
         ("convert-sounds", "Convert sounds and exit")
         ;

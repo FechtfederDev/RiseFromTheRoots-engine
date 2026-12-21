@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GameClient.h"
+#include "CaptureControl.h"
 #include "CreateServerInfo.h"
 #include "EventManager.h"
 #include "Game.h"
@@ -53,6 +54,7 @@
 #include "s25util/strFuncs.h"
 #include "s25util/utf8.h"
 #include <boost/filesystem.hpp>
+#include <cstdlib>
 #include <helpers/chronoIO.h>
 #include <memory>
 
@@ -250,6 +252,7 @@ void GameClient::stop()
 
     aiBattlePlayers_.clear();
     autoStart_ = false;
+    captureHoldGF_.reset();
 }
 
 std::shared_ptr<GameLobby> GameClient::getGameLobby()
@@ -1281,6 +1284,15 @@ void GameClient::executeGameFrame()
 
     FramesInfo::UsedClock::time_point currentTime = FramesInfo::UsedClock::now();
 
+    // Capture mode: stop exactly at the hold GF and show it without interpolation
+    const bool isCaptureHold = capture::isActive() && captureHoldGF_;
+    if(isCaptureHold && getGFNumber() >= *captureHoldGF_)
+    {
+        framesinfo.lastTime = currentTime;
+        framesinfo.frameTime = std::chrono::milliseconds::zero();
+        return;
+    }
+
     if(framesinfo.forcePauseLen.count())
     {
         if(currentTime - framesinfo.forcePauseStart > framesinfo.forcePauseLen)
@@ -1290,7 +1302,8 @@ void GameClient::executeGameFrame()
     }
 
     const unsigned curGF = getGFNumber();
-    const bool isSkipping = skiptogf > curGF;
+    // Stepping towards the capture hold GF works like skipping: one GF per call, independent of real time
+    const bool isSkipping = skiptogf > curGF || isCaptureHold;
     // Is it time for the next GF? If we are skipping, it is always time for the next GF
     if(isSkipping || (currentTime - framesinfo.lastTime) >= framesinfo.gf_length)
     {
@@ -1305,6 +1318,11 @@ void GameClient::executeGameFrame()
                 // Advance simulation time (lastTime) by 1 GF
                 framesinfo.lastTime += framesinfo.gf_length;
             }
+            // Capture mode: rand() is also called while drawing (e.g. nofBuilder, nofPigbreeder), and the number of
+            // frames drawn while held depends on the wall clock. Reseeding per GF keeps the rand() calls of the game
+            // logic (flag and carrier animations) independent of that.
+            if(capture::isActive())
+                std::srand(capture::RANDOM_SEED + curGF);
             if(replayMode)
             {
                 // In replay mode we have all commands in the file -> Execute them
@@ -1321,6 +1339,9 @@ void GameClient::executeGameFrame()
                     // -> Don't execute GF, don't autosave etc.
                     if(!nwfInfo->isReady())
                     {
+                        // Capture mode: simply retry in the next loop (no random wait, keeps rand() sequence intact)
+                        if(isCaptureHold)
+                            return;
                         // If a player is a few GFs behind, he will never catch up and always lag
                         // Hence, pause up to 4 GFs randomly before trying again to execute this NWF
                         // Do not reset frameTime or lastTime as this will mess up interpolation for drawing
@@ -1432,10 +1453,18 @@ void GameClient::writePlayerInfo(SavedFile& file)
         file.addPlayer(getPlayer(i));
 }
 
+unsigned GameClient::getGameTime() const
+{
+    return static_cast<unsigned>((getGFNumber() * framesinfo.gf_length + framesinfo.frameTime) / 1ms);
+}
+
 void GameClient::onGameStart()
 {
     if(state == ClientState::Loaded)
     {
+        // Capture mode starts held at the first GF, the controller decides when the game advances
+        if(capture::isActive())
+            captureHoldGF_ = getGFNumber();
         GAMEMANAGER.resetAverageGFPS();
         framesinfo.lastTime = FramesInfo::UsedClock::now();
         state = ClientState::Game;
@@ -1443,7 +1472,8 @@ void GameClient::onGameStart()
             ci->CI_GameStarted();
     } else if(state == ClientState::Game && !game->isStarted())
     {
-        framesinfo.isPaused = replayMode;
+        // Replays start paused, in capture mode the hold does that instead (a pause would block every step)
+        framesinfo.isPaused = replayMode && !capture::isActive();
         game->start(!!mapinfo.savegame);
     }
 }
@@ -1572,8 +1602,11 @@ unsigned GameClient::getGlobalAnimation(const unsigned short max, const unsigned
     // every frame of an 8-part animation anymore.
     // An animation runs fully in (factor_numerator / factor_denumerator) multiples of 630ms
     const unsigned unit = 630 /*ms*/ * factor_numerator / factor_denumerator;
+    // In capture mode the animation phase is derived from the GF instead of the wall clock
     const auto currenttime =
-      static_cast<unsigned>((framesinfo.lastTime + framesinfo.frameTime).time_since_epoch() / 1ms);
+      capture::isActive() ?
+        getGameTime() :
+        static_cast<unsigned>((framesinfo.lastTime + framesinfo.frameTime).time_since_epoch() / 1ms);
     return ((currenttime % unit) * max / unit + offset) % max;
 }
 
@@ -1751,6 +1784,11 @@ bool GameClient::isReplayFOWDisabled() const
 unsigned GameClient::getLastReplayGF() const
 {
     return replayinfo ? replayinfo->replay.getLastGF() : 0u;
+}
+
+std::optional<unsigned> GameClient::getReplayDesyncGF() const
+{
+    return replayinfo ? replayinfo->desyncGF : std::nullopt;
 }
 
 bool GameClient::addGC(gc::GameCommandPtr gc)

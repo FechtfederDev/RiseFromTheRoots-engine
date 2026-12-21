@@ -11,7 +11,9 @@
 #include "driver/VideoInterface.h"
 #include "driver/VideoMode.h"
 #include "s25util/Singleton.h"
+#include <functional>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -102,6 +104,11 @@ public:
     void showErrorMessage(const std::string& title, const std::string& message);
 
     unsigned getTickCount();
+    /// Replace the time source of GetTickCount while the function returns a value (capture mode, see CaptureControl)
+    void setTickCountOverride(std::function<std::optional<unsigned>()> tickOverride)
+    {
+        tickOverride_ = std::move(tickOverride);
+    }
     /// Set framerate target (FPS)
     /// negative for unlimited, 0 for hardware VSync
     void setTargetFramerate(int target);
@@ -136,6 +143,7 @@ private:
 
     std::vector<unsigned> texture_list;
     unsigned texture_current;
+    std::function<std::optional<unsigned>()> tickOverride_;
 };
 
 #define VIDEODRIVER VideoDriverWrapper::inst()

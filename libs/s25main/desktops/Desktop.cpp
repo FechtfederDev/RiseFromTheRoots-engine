@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Desktop.h"
+#include "CaptureControl.h"
 #include "Loader.h"
 #include "Settings.h"
 #include "controls/ctrlText.h"
@@ -22,7 +23,8 @@ Desktop::Desktop(glArchivItem_Bitmap* background)
     : Window(nullptr, 0, DrawPoint::all(0), VIDEODRIVER.getRenderSize()), background(background), lastFPS_(0)
 {
     setScale(true);
-    setFpsDisplay(true);
+    // The frame rate depends on the wall clock, the capture mode needs identical frames
+    setFpsDisplay(!capture::isActive());
     // By default limit the maximum frame rate to 60 FPS - used for main menu
     if(SETTINGS.video.framerate < 0)
         VIDEODRIVER.setTargetFramerate(60);

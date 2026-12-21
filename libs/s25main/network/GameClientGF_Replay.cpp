@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "CaptureControl.h"
 #include "GameManager.h"
 #include "ReplayInfo.h"
 #include "ReplayPlayback.h"
@@ -37,8 +38,9 @@ void GameClient::executeGameFrameReplay()
           % desync.actual.randChecksum % desync.expected.objCt % desync.actual.objCt % desync.expected.objIdCt
           % desync.actual.objIdCt;
 
-        // and pause the game for further investigation
-        framesinfo.isPaused = true;
+        // and pause the game for further investigation. Not in capture mode: the replay stays
+        // deterministic from run to run, it just deviates from the original match
+        framesinfo.isPaused = !capture::isActive();
         if(skiptogf)
             skiptogf = 0;
     }

@@ -21,6 +21,7 @@
 #include "gameTypes/VisualSettings.h"
 #include "s25util/Singleton.h"
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace AI {
@@ -112,6 +113,8 @@ public:
     std::chrono::milliseconds getGFLength() const { return framesinfo.gf_length; }
     unsigned getNWFLength() const { return framesinfo.nwf_length; }
     std::chrono::milliseconds getFrameTime() const { return framesinfo.frameTime; }
+    /// Game time in ms derived from GF and frame time (independent of the wall clock)
+    unsigned getGameTime() const;
     unsigned getGlobalAnimation(unsigned short max, unsigned char factor_numerator, unsigned char factor_denumerator,
                                 unsigned offset);
     unsigned interpolate(unsigned maxVal, const GameEvent* ev) const;
@@ -145,6 +148,11 @@ public:
     void setAutoStart(bool autoStart) { autoStart_ = autoStart; }
     bool isAutoStartOn() const { return autoStart_; }
 
+    /// Capture mode (see CaptureControl): GFs are only executed up to this GF, without real-time pacing.
+    /// No value: the game runs in real time.
+    void setCaptureHold(std::optional<unsigned> gf) { captureHoldGF_ = gf; }
+    std::optional<unsigned> getCaptureHold() const { return captureHoldGF_; }
+
     void setPause(bool pause);
     void togglePause() { setPause(!framesinfo.isPaused); }
     /// Hide or show the fog-of-war. Only in replay mode
@@ -153,6 +161,8 @@ public:
     bool isReplayFOWDisabled() const;
     /// Gibt Replay-Ende (GF) zurück
     unsigned getLastReplayGF() const;
+    /// First GF in which the replay was not in sync with the original match, if any
+    std::optional<unsigned> getReplayDesyncGF() const;
     /// Wandelt eine GF-Angabe in eine Zeitangabe um (HH:MM:SS oder MM:SS wenn Stunden = 0)
     std::string formatGFTime(unsigned gf) const override;
 
@@ -327,6 +337,7 @@ private:
     /// Configured players for an AI battle.
     std::vector<AI::Info> aiBattlePlayers_;
     bool autoStart_ = false;
+    std::optional<unsigned> captureHoldGF_;
 };
 
 ///////////////////////////////////////////////////////////////////////////////

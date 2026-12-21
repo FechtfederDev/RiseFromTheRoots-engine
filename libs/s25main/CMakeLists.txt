@@ -5,6 +5,17 @@
 find_package(BZip2 1.0.6 REQUIRED)
 gather_dll(BZIP2)
 
+# Capture mode (--control): an external harness drives the game deterministically via a Unix socket.
+# Needs zlib (PNG output) and the header-only Boost.JSON (Boost >= 1.75).
+# Off: CaptureControlDisabled.cpp is built instead and --control reports that the mode is not available.
+option(RTTR_CAPTURE_MODE "Build the capture mode (--control <socket>)" OFF)
+if(RTTR_CAPTURE_MODE)
+    if(Boost_VERSION_MAJOR EQUAL 1 AND Boost_VERSION_MINOR LESS 75)
+        message(FATAL_ERROR "RTTR_CAPTURE_MODE requires Boost >= 1.75 (Boost.JSON)")
+    endif()
+    find_package(ZLIB REQUIRED)
+endif()
+
 set(SOURCES_SUBDIRS )
 macro(AddDirectory dir)
     file(GLOB SUB_FILES CONFIGURE_DEPENDS ${dir}/*.cpp ${dir}/*.h ${dir}/*.hpp ${dir}/*.tpp)
@@ -38,6 +49,11 @@ AddDirectory(random)
 AddDirectory(resources)
 AddDirectory(world)
 file(GLOB SOURCES_OTHER CONFIGURE_DEPENDS *.cpp *.h)
+if(RTTR_CAPTURE_MODE)
+    list(REMOVE_ITEM SOURCES_OTHER ${CMAKE_CURRENT_SOURCE_DIR}/CaptureControlDisabled.cpp)
+else()
+    list(REMOVE_ITEM SOURCES_OTHER ${CMAKE_CURRENT_SOURCE_DIR}/CaptureControl.cpp)
+endif()
 source_group(other FILES ${SOURCES_OTHER})
 
 set(s25Main_SRCS
@@ -64,6 +80,10 @@ target_link_libraries(s25Main PUBLIC
     Boost::filesystem Boost::disable_autolinking
     PRIVATE BZip2::BZip2 Boost::iostreams Boost::locale Boost::nowide samplerate_cpp
 )
+
+if(RTTR_CAPTURE_MODE)
+    target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
+endif()
 
 if(WIN32 OR CYGWIN)
     include(CheckIncludeFiles)

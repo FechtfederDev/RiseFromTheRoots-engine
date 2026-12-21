@@ -51,6 +51,8 @@ public:
     void LC_Status_Error(const std::string& error) override;
 
     RoadBuildMode getRoadMode() const { return road.mode; }
+    /// Used by the capture mode (CaptureControl) to set camera and zoom
+    GameWorldView& getWorldView() { return gwv; }
 
     void CI_PlayerLeft(unsigned playerId) override;
     void CI_GGSChanged(const GlobalGameSettings& ggs) override;
