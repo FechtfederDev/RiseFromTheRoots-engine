@@ -14,6 +14,7 @@
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "helpers/EnumRange.h"
@@ -38,6 +39,7 @@ namespace economyPanel = graphicsMod::farView::economyPanel;
 namespace transportOrder = graphicsMod::farView::transportOrder;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
 namespace militaryPanel = graphicsMod::farView::militaryPanel;
+namespace sidePanel = graphicsMod::farView::sidePanel;
 using graphicsMod::farView::ChainRole;
 
 BOOST_AUTO_TEST_SUITE(FarViewSuite)
@@ -722,35 +724,43 @@ BOOST_AUTO_TEST_CASE(AMovedEntryGoesIntoTheGapAndTheOthersKeepTheirOrder)
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsBesideTheWindowOfTheGoods)
+BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsInTheWindowAtTheRight)
 {
     for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
     {
         const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
-        const Position lineCentre = panel.orderLine.getOrigin() + Position(panel.orderLine.getSize() / 2u);
-        BOOST_TEST(goodsPanel::getHit(panel, lineCentre).isOrderLine);
-        BOOST_TEST(panel.orderLine.bottom < panel.frame.bottom);
-
         for(const unsigned numEntries : {14u, 15u})
         {
-            const transportOrder::Layout layout = transportOrder::getLayout(panel.frame, numEntries);
+            const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(numEntries));
+            // Floating off the right edge as the window of the goods floats off the left one, centred in the height
+            BOOST_TEST(side.frame.left > panel.frame.right);
+            BOOST_TEST(static_cast<int>(screen.x) - side.frame.right == panel.frame.left);
+            BOOST_TEST(side.frame.top >= panel.frame.left);
+            BOOST_TEST(std::abs(side.frame.top - (static_cast<int>(screen.y) - side.frame.bottom)) <= 1);
+            BOOST_TEST_REQUIRE(side.tabs.size() == sidePanel::NUM_TABS);
+            for(const sidePanel::TabBox& box : side.tabs)
+            {
+                const Position centre = box.rect.getOrigin() + Position(box.rect.getSize() / 2u);
+                BOOST_TEST((sidePanel::getTabAt(side, centre) == box.tab));
+                BOOST_TEST(box.rect.bottom <= side.content.top);
+            }
+            BOOST_TEST(!sidePanel::getTabAt(side, side.content.getOrigin()));
+
+            const transportOrder::Layout layout = transportOrder::getLayout(side.content, numEntries);
             BOOST_TEST_REQUIRE(layout.rows.size() == numEntries);
-            BOOST_TEST(layout.frame.left > panel.frame.right);
-            BOOST_TEST(layout.frame.top == panel.frame.top);
-            BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
-            BOOST_TEST(layout.frame.right < static_cast<int>(screen.x) / 2);
             for(unsigned i = 0; i < numEntries; i++)
             {
                 const Rect& row = layout.rows[i];
-                BOOST_TEST(row.top >= layout.heading.bottom);
-                BOOST_TEST(row.bottom < layout.frame.bottom);
+                BOOST_TEST(row.top >= side.content.top);
+                BOOST_TEST(row.bottom <= side.content.bottom);
+                BOOST_TEST(row.bottom < side.frame.bottom);
                 const Position centre = row.getOrigin() + Position(row.getSize() / 2u);
                 BOOST_TEST((transportOrder::getRowAt(layout, centre) == i));
                 // The upper half of an entry points to the gap above it, the lower to the one below
                 BOOST_TEST(transportOrder::getSlotAt(layout, Position(centre.x, row.top + 1)) == i);
                 BOOST_TEST(transportOrder::getSlotAt(layout, Position(centre.x, row.bottom - 1)) == i + 1);
             }
-            BOOST_TEST(!transportOrder::getRowAt(layout, layout.heading.getOrigin()));
+            BOOST_TEST(!transportOrder::getRowAt(layout, side.frame.getOrigin()));
             BOOST_TEST(transportOrder::getSlotAt(layout, Position(0, -1000)) == 0u);
             BOOST_TEST(transportOrder::getSlotAt(layout, Position(0, 10000)) == numEntries);
         }

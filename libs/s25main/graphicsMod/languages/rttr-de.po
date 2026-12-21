@@ -2504,10 +2504,6 @@ msgid "Category (window of the goods)"
 msgstr "Kategorie (Warenfenster)"
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Transport order"
-msgstr "Transportreihenfolge"
-
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Before"
 msgstr "Davor"
 

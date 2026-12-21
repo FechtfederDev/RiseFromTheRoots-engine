@@ -12,6 +12,7 @@
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -151,6 +152,7 @@ void draw(const GamePlayer& player)
     drawArrow(layout.previous, -1);
     drawArrow(layout.next, 1);
     goodsPanel::draw(player);
+    sidePanel::draw(player);
     militaryPanel::draw(player);
     economyPanel::draw(player);
 }
@@ -159,7 +161,7 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
-    if(goodsPanel::onClick(pos, viewer.getPlayer()) || militaryPanel::onClick(pos, viewer)
+    if(sidePanel::onLeftDown(pos, viewer.getPlayer()) || goodsPanel::onClick(pos) || militaryPanel::onClick(pos, viewer)
        || economyPanel::onClick(pos, viewer.getPlayer()))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
@@ -173,12 +175,12 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
 
 bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
-    return isShown() && goodsPanel::onMouseMove(pos, player);
+    return isShown() && sidePanel::onMouseMove(pos, player);
 }
 
 bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
-    return isShown() && goodsPanel::onLeftUp(pos, player);
+    return isShown() && sidePanel::onLeftUp(pos, player);
 }
 
 bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)

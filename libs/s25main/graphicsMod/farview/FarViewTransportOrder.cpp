@@ -10,6 +10,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/containerUtils.h"
@@ -55,14 +56,6 @@ namespace {
        {GoodType::Hammer, 0, gettext_noop("Tools")},
        {GoodType::Boat, 0, nullptr}}};
 
-    /// Width of the list beside the window of the goods: the longest name of a group in German fits
-    constexpr int WIDTH = 220;
-    /// Space between the window of the goods and the list
-    constexpr int GAP = 8;
-    constexpr int PAD = 10;
-    constexpr int HEADING_HEIGHT = 22;
-    /// Space under the heading, so the marker of the first gap stands free of its line
-    constexpr int HEADING_GAP = 4;
     /// An entry: the picture as large as in the window of the goods and a little air around it
     constexpr int ROW_HEIGHT = 28;
     constexpr int PICTURE_SIZE = 26;
@@ -72,32 +65,24 @@ namespace {
     constexpr int NUMBER_GAP = 6;
     constexpr int PICTURE_GAP = 8;
     constexpr int NAME_OFFSET = NUMBER_WIDTH + PICTURE_SIZE + PICTURE_GAP;
-    constexpr float TEXT_SIZE = 13.f;
     /// The dragged entry stands a little to the right of the list, so the free place under it stays in sight
     constexpr int LIFT_SHIFT = 12;
     /// The frame of the free place, as thick as two lines of the frame
     constexpr float FREE_PLACE_LINE_WIDTH = 2.f;
 
-    /// The entry dragged now and whether the list is open: shown state of the interface, nothing of the game
+    /// The entry dragged now: shown state of the interface, nothing of the game
     Drag drag_;
-    bool isOpen_ = false;
 
     bool hasLeather(const GamePlayer& player) { return leatheraddon::isAddonActive(player.getGameWorld()); }
-
-    /// The order can change for the own player outside a replay, as in the transport window
-    bool canChange(const GamePlayer& player)
-    {
-        return !GAMECLIENT.isReplayModeOn() && player.getPlayerId() == GAMECLIENT.getPlayerId();
-    }
 
     Order getCurrentShownOrder(const GamePlayer& player)
     {
         return getShownOrder(GAMECLIENT.visual_settings.transport_order, hasLeather(player));
     }
 
-    Layout getLayoutFor(const GamePlayer& player, const Rect& panelFrame)
+    Layout getLayoutFor(const GamePlayer& player, const Rect& content)
     {
-        return getLayout(panelFrame, static_cast<unsigned>(getCurrentShownOrder(player).size()));
+        return getLayout(content, getNumEntries(player));
     }
 
     ITexture* getPicture(const Group& group)
@@ -109,12 +94,13 @@ namespace {
 
     std::string getName(const Group& group) { return group.name ? _(group.name) : _(WARE_NAMES[*group.good]); }
 
-    int getCentreY(const Rect& rect) { return rect.top + static_cast<int>(rect.getSize().y) / 2; }
+    using goodsPanel::getCentreY;
+    using goodsPanel::ROW_TEXT_SIZE;
 
     /// The number of the place, counted from 1 as in the transport window
     void drawNumber(const Rect& rect, const unsigned place, const tok::Rgba color)
     {
-        goodsPanel::drawText(uiFont::Face::Text, TEXT_SIZE,
+        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE,
                              DrawPoint(rect.left + NUMBER_WIDTH - NUMBER_GAP, getCentreY(rect)),
                              std::to_string(place + 1), FontStyle::RIGHT | FontStyle::VCENTER, color);
     }
@@ -128,7 +114,7 @@ namespace {
                                     Rect(Position(rect.left + NUMBER_WIDTH, getCentreY(rect) - PICTURE_SIZE / 2),
                                          Extent(PICTURE_SIZE, PICTURE_SIZE)));
         }
-        goodsPanel::drawText(uiFont::Face::Text, TEXT_SIZE, DrawPoint(rect.left + NAME_OFFSET, getCentreY(rect)),
+        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(rect.left + NAME_OFFSET, getCentreY(rect)),
                              getName(group), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
     }
 
@@ -194,16 +180,17 @@ unsigned getDropPlace(const unsigned from, const unsigned slot)
     return slot > from ? slot - 1 : slot;
 }
 
-Layout getLayout(const Rect& panelFrame, const unsigned numEntries)
+unsigned getHeight(const unsigned numEntries)
+{
+    return numEntries * ROW_HEIGHT;
+}
+
+Layout getLayout(const Rect& content, const unsigned numEntries)
 {
     Layout layout;
-    const int left = panelFrame.right + GAP;
-    const int top = panelFrame.top;
-    layout.heading = Rect(Position(left + PAD, top + PAD), Extent(WIDTH - 2 * PAD, HEADING_HEIGHT));
-    int y = layout.heading.bottom + HEADING_GAP;
+    int y = content.top;
     for(unsigned i = 0; i < numEntries; ++i, y += ROW_HEIGHT)
-        layout.rows.emplace_back(Position(left + PAD, y), Extent(WIDTH - 2 * PAD, ROW_HEIGHT));
-    layout.frame = Rect(Position(left, top), Extent(WIDTH, y + PAD - top));
+        layout.rows.push_back(Rect(Position(content.left, y), Extent(content.getSize().x, ROW_HEIGHT)));
     return layout;
 }
 
@@ -259,33 +246,28 @@ bool drop(Drag& drag, const unsigned slot, GameCommandFactory& factory, Transpor
     return true;
 }
 
-bool isOpen()
+unsigned getNumEntries(const GamePlayer& player)
 {
-    return isOpen_;
+    return static_cast<unsigned>(getCurrentShownOrder(player).size());
 }
 
-void toggle()
+void cancelDrag()
 {
-    isOpen_ = !isOpen_;
     drag_.cancel();
 }
 
-void draw(const GamePlayer& player, const Rect& panelFrame)
+void draw(const GamePlayer& player, const Rect& content)
 {
-    if(!isOpen())
-        return;
     Drag& drag = drag_;
     // The release may have gone to another window
     if(drag.isActive() && !VIDEODRIVER.isLeftDown())
         drag.cancel();
     const Order order = getCurrentShownOrder(player);
-    const Layout layout = getLayout(panelFrame, static_cast<unsigned>(order.size()));
-    goodsPanel::drawFrame(layout.frame);
-    goodsPanel::drawHeadingLine(layout.heading, _("Transport order"), drag.isActive());
+    const Layout layout = getLayout(content, static_cast<unsigned>(order.size()));
     if(!drag.isActive())
     {
         const std::optional<unsigned> hovered =
-          canChange(player) ? getRowAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
+          sidePanel::canChange(player) ? getRowAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
         for(unsigned i = 0; i < order.size(); ++i)
         {
             if(hovered == i)
@@ -308,39 +290,36 @@ void draw(const GamePlayer& player, const Rect& panelFrame)
     drawLifted(layout, place, GROUPS[preview[place]], VIDEODRIVER.getMousePos());
 }
 
-bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& panelFrame)
+bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& content)
 {
-    if(!isOpen())
-        return false;
-    const Layout layout = getLayoutFor(player, panelFrame);
-    if(!isPointInRect(pos, layout.frame))
-        return false;
+    const Layout layout = getLayoutFor(player, content);
     const std::optional<unsigned> row = getRowAt(layout, pos);
-    if(row && canChange(player))
-        drag_.begin(*row, getSlotAt(layout, pos));
+    if(!row || !sidePanel::canChange(player))
+        return false;
+    drag_.begin(*row, getSlotAt(layout, pos));
     return true;
 }
 
-bool onMouseMove(const Position& pos, const GamePlayer& player, const Rect& panelFrame)
+bool onMouseMove(const Position& pos, const GamePlayer& player, const Rect& content)
 {
     Drag& drag = drag_;
-    if(!isOpen() || !drag.isActive())
+    if(!drag.isActive())
         return false;
-    drag.moveTo(getSlotAt(getLayoutFor(player, panelFrame), pos));
+    drag.moveTo(getSlotAt(getLayoutFor(player, content), pos));
     return true;
 }
 
-bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& panelFrame)
+bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& content)
 {
     Drag& drag = drag_;
-    if(!isOpen() || !drag.isActive())
+    if(!drag.isActive())
         return false;
-    if(!canChange(player))
+    if(!sidePanel::canChange(player))
     {
         drag.cancel();
         return true;
     }
-    drop(drag, getSlotAt(getLayoutFor(player, panelFrame), pos), GAMECLIENT, GAMECLIENT.visual_settings.transport_order,
+    drop(drag, getSlotAt(getLayoutFor(player, content), pos), GAMECLIENT, GAMECLIENT.visual_settings.transport_order,
          hasLeather(player));
     return true;
 }

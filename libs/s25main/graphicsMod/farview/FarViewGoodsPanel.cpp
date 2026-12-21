@@ -12,7 +12,6 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMode.h"
-#include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -48,10 +47,8 @@ namespace {
     constexpr int SCREEN_MARGIN = 28;
     constexpr float HEADING_TEXT_SIZE = 14.f;
     constexpr float FRAME_RADIUS = 4.f;
-    /// Space between the last goods and the line of the transport order
-    constexpr int ORDER_LINE_GAP = 4;
-    /// Half the size of the arrow at the end of the line of the transport order
-    constexpr float ORDER_ARROW_SIZE = 4.f;
+    /// Space between the last goods and the controls of the depth, and above the buildings of the chain
+    constexpr int SECTION_GAP = 4;
     /// A field of a control of the depth: wide enough for its number
     constexpr int DEPTH_BOX_WIDTH = 16;
     /// Free space between the fields of the first control and the name of the second
@@ -77,21 +74,6 @@ namespace {
     {
         drawHeadingLine(heading.rect, goods::getCategoryName(heading.category),
                         goods::isCategoryChosen(heading.category));
-    }
-
-    /// The line of the transport order with an arrow at its end that points to the list: out while it is closed, back
-    /// while it is open
-    void drawOrderLine(const Rect& rect)
-    {
-        const bool isOpen = transportOrder::isOpen();
-        drawHeadingLine(rect, _("Transport order"), isOpen);
-        const uiPainter::RectF r = toRect(rect);
-        const float centreY = (r.top + r.bottom) / 2.f;
-        const float tipX = r.right - (isOpen ? 2.f * ORDER_ARROW_SIZE : 0.f);
-        const float backX = r.right - (isOpen ? 0.f : 2.f * ORDER_ARROW_SIZE);
-        const tok::Rgba color = isOpen ? tok::ORNAMENT : tok::TEXT_TITLE;
-        uiPainter::line(backX, centreY - ORDER_ARROW_SIZE, tipX, centreY, tok::LINE_WIDTH * 2.f, color);
-        uiPainter::line(tipX, centreY, backX, centreY + ORDER_ARROW_SIZE, tok::LINE_WIDTH * 2.f, color);
     }
 
     void drawCell(const Cell& cell, const GamePlayer& player)
@@ -220,6 +202,11 @@ void drawHeadingLine(const Rect& rect, const std::string& name, const bool isCho
                     isChosen ? tok::ORNAMENT : tok::LINE);
 }
 
+int getCentreY(const Rect& rect)
+{
+    return rect.top + static_cast<int>(rect.getSize().y) / 2;
+}
+
 Layout getLayout(const Extent& screenSize)
 {
     Layout layout;
@@ -247,8 +234,7 @@ Layout getLayout(const Extent& screenSize)
         y += static_cast<int>(CELL_SIZE.y);
     }
     const int innerWidth = width - 2 * PAD;
-    layout.orderLine = Rect(Position(left + PAD, y + ORDER_LINE_GAP), Extent(innerWidth, HEADING_HEIGHT));
-    y += ORDER_LINE_GAP + HEADING_HEIGHT;
+    y += SECTION_GAP;
     // (both controls in one row, each in its half: the name at the left, the fields at the right)
     const int halfWidth = innerWidth / 2;
     for(const bool isUp : {true, false})
@@ -266,14 +252,13 @@ Layout getLayout(const Extent& screenSize)
     }
     y += HEADING_HEIGHT;
     // (as many rows of the buildings of the chain as the screen has room for below the rest, none on a low screen)
-    const int roomRows =
-      (static_cast<int>(screenSize.y) - 2 * SCREEN_MARGIN - (y + ORDER_LINE_GAP + HEADING_HEIGHT + PAD))
-      / CHAIN_ROW_HEIGHT;
+    const int roomRows = (static_cast<int>(screenSize.y) - 2 * SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + PAD))
+                         / CHAIN_ROW_HEIGHT;
     const int rows = std::clamp(roomRows, 0, CHAIN_MOST_ROWS);
     if(rows > 0)
     {
-        layout.chainHeading = Rect(Position(left + PAD, y + ORDER_LINE_GAP), Extent(innerWidth, HEADING_HEIGHT));
-        y += ORDER_LINE_GAP + HEADING_HEIGHT;
+        layout.chainHeading = Rect(Position(left + PAD, y + SECTION_GAP), Extent(innerWidth, HEADING_HEIGHT));
+        y += SECTION_GAP + HEADING_HEIGHT;
     }
     const int cellWidth = innerWidth / CHAIN_COLUMNS;
     for(int row = 0; row < rows; ++row)
@@ -295,7 +280,7 @@ Layout getLayout(const Extent& screenSize)
         box.rect.move(down);
     for(ChainCell& cell : layout.chainCells)
         cell.rect.move(down);
-    for(Rect* rect : {&layout.orderLine, &layout.upLine, &layout.downLine, &layout.chainHeading})
+    for(Rect* rect : {&layout.upLine, &layout.downLine, &layout.chainHeading})
         rect->move(down);
     return layout;
 }
@@ -307,21 +292,19 @@ Hit getHit(const Layout& layout, const Position& pos)
     for(const Heading& heading : layout.headings)
     {
         if(isPointInRect(pos, heading.rect))
-            return Hit{true, std::nullopt, heading.category};
+            return Hit{true, std::nullopt, heading.category, std::nullopt};
     }
     for(const Cell& cell : layout.cells)
     {
         if(isPointInRect(pos, cell.rect))
-            return Hit{true, cell.good, std::nullopt};
+            return Hit{true, cell.good, std::nullopt, std::nullopt};
     }
-    if(isPointInRect(pos, layout.orderLine))
-        return Hit{true, std::nullopt, std::nullopt, true};
     for(const DepthBox& box : layout.depthBoxes)
     {
         if(isPointInRect(pos, box.rect))
-            return Hit{true, std::nullopt, std::nullopt, false, box};
+            return Hit{true, std::nullopt, std::nullopt, box};
     }
-    return Hit{true, std::nullopt, std::nullopt};
+    return Hit{true, std::nullopt, std::nullopt, std::nullopt};
 }
 
 bool isShown()
@@ -356,45 +339,29 @@ void draw(const GamePlayer& player)
         drawHeading(heading);
     for(const Cell& cell : layout.cells)
         drawCell(cell, player);
-    drawOrderLine(layout.orderLine);
     drawDepthLine(layout.upLine, _("Before"));
     drawDepthLine(layout.downLine, _("After"));
     for(const DepthBox& box : layout.depthBoxes)
         drawDepthBox(box);
     drawChain(layout, player);
-    transportOrder::draw(player, layout.frame);
 }
 
-bool onClick(const Position& pos, const GamePlayer& player)
+bool onClick(const Position& pos)
 {
     if(!isShown())
         return false;
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
-    if(transportOrder::onLeftDown(pos, player, layout.frame))
-        return true;
     const Hit hit = getHit(layout, pos);
     if(hit.good)
         goods::toggleGood(*hit.good);
     else if(hit.category)
         goods::toggleCategory(*hit.category);
-    else if(hit.isOrderLine)
-        transportOrder::toggle();
     else if(hit.depth)
     {
         const reg::Key key = hit.depth->isUp ? reg::Key::far_view_goods_up : reg::Key::far_view_goods_down;
         switches::setByKey(reg::entry(key).key, static_cast<int>(hit.depth->links));
     }
     return hit.isInside;
-}
-
-bool onMouseMove(const Position& pos, const GamePlayer& player)
-{
-    return isShown() && transportOrder::onMouseMove(pos, player, getLayout(VIDEODRIVER.getRenderSize()).frame);
-}
-
-bool onLeftUp(const Position& pos, const GamePlayer& player)
-{
-    return isShown() && transportOrder::onLeftUp(pos, player, getLayout(VIDEODRIVER.getRenderSize()).frame);
 }
 
 } // namespace graphicsMod::farView::goodsPanel

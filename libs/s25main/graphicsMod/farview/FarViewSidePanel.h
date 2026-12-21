@@ -1,0 +1,65 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "Rect.h"
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+class GamePlayer;
+
+/// The window at the right of the goods and roads view as a plan, floating off the right edge of the screen as the
+/// window of the goods (FarViewGoodsPanel) floats off the left one. Its tabs show the settings of the economy that go
+/// with the view: the transport order (FarViewTransportOrder). Other views may add their own tabs to it.
+namespace graphicsMod::farView::sidePanel {
+
+/// The tabs of the window
+enum class Tab : uint8_t
+{
+    Transport
+};
+constexpr unsigned NUM_TABS = 1;
+
+/// A tab with its name at the top of the window
+struct TabBox
+{
+    Rect rect;
+    Tab tab;
+};
+/// Where the parts of the window stand on the screen, in pixels of the interface
+struct Layout
+{
+    Rect frame;
+    std::vector<TabBox> tabs;
+    /// The room for the content of the chosen tab
+    Rect content;
+};
+/// The window with room for content of this height for a screen of this size, floating a little off its right edge
+/// and centred in its height
+Layout getLayout(const Extent& screenSize, unsigned contentHeight);
+/// The tab whose name is at pos, if any
+std::optional<Tab> getTabAt(const Layout& layout, const Position& pos);
+
+/// The tab shown now: shown state of the interface, nothing of the game
+Tab getTab();
+/// Shows the tab and lets go of what the tab shown before dragged
+void setTab(Tab tab);
+
+/// True while the window is shown: together with the window of the goods
+bool isShown();
+/// The settings can change for the own player outside a replay, as in the windows of the game
+bool canChange(const GamePlayer& player);
+/// Draws the window for player, if it is shown
+void draw(const GamePlayer& player);
+/// Chooses the tab or hands the press to the chosen tab; true if it is inside the window (the press is used up)
+bool onLeftDown(const Position& pos, const GamePlayer& player);
+/// Hands the move to the chosen tab; true while it drags something
+bool onMouseMove(const Position& pos, const GamePlayer& player);
+/// Hands the release to the chosen tab; true if it dragged something
+bool onLeftUp(const Position& pos, const GamePlayer& player);
+
+} // namespace graphicsMod::farView::sidePanel

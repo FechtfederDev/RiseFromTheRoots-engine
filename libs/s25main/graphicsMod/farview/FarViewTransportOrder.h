@@ -14,7 +14,7 @@
 class GameCommandFactory;
 class GamePlayer;
 
-/// The transport order as a list beside the window of the goods (FarViewGoodsPanel): the groups of goods with their
+/// The transport order as a list in a tab of the window at the right (FarViewSidePanel): the groups of goods with their
 /// pictures in the order the carriers take them, as the transport window shows them. An entry is dragged with the
 /// mouse to its new place; dropping it sends the new order with the same game command as the transport window
 /// (GameCommandFactory::ChangeTransport), so the game, the network and the replay see nothing else.
@@ -37,13 +37,13 @@ unsigned getDropPlace(unsigned from, unsigned slot);
 /// Where the parts of the list stand on the screen, in pixels of the interface
 struct Layout
 {
-    Rect frame;
-    Rect heading;
     /// One per entry, from the first place down
     std::vector<Rect> rows;
 };
-/// The list of numEntries beside the window of the goods with this frame, at its right and as high as its top
-Layout getLayout(const Rect& panelFrame, unsigned numEntries);
+/// The height of the list of numEntries
+unsigned getHeight(unsigned numEntries);
+/// The list of numEntries in the room for the content of the window at the right, from its top down
+Layout getLayout(const Rect& content, unsigned numEntries);
 /// The place of the entry at pos, if pos is on one
 std::optional<unsigned> getRowAt(const Layout& layout, const Position& pos);
 /// The gap between the entries nearest to pos in the height, 0 before the first, rows.size() after the last
@@ -71,17 +71,17 @@ private:
 /// when the command is taken. True if a command was sent. Without an active drag nothing is sent.
 bool drop(Drag& drag, unsigned slot, GameCommandFactory& factory, TransportOrders& current, bool hasLeather);
 
-/// True while the list is open beside the shown window of the goods
-bool isOpen();
-/// Opens or closes the list
-void toggle();
-/// Draws the list beside the window of the goods with this frame, if it is open
-void draw(const GamePlayer& player, const Rect& panelFrame);
-/// Begins to drag the entry the press hits; true if it is inside the open list (the press is used up)
-bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& panelFrame);
+/// The number of entries of the list for player: one less without the leather addon
+unsigned getNumEntries(const GamePlayer& player);
+/// Lets go of the dragged entry without moving it
+void cancelDrag();
+/// Draws the list in the room for the content of the window at the right
+void draw(const GamePlayer& player, const Rect& content);
+/// Begins to drag the entry the press hits; true if it hits one
+bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& content);
 /// Moves the dragged entry; true while one is dragged
-bool onMouseMove(const Position& pos, const GamePlayer& player, const Rect& panelFrame);
+bool onMouseMove(const Position& pos, const GamePlayer& player, const Rect& content);
 /// Drops the dragged entry and sends the new order for the own player (not in a replay); true if one was dragged
-bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& panelFrame);
+bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& content);
 
 } // namespace graphicsMod::farView::transportOrder
