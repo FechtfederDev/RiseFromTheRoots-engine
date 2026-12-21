@@ -722,9 +722,14 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     const WaterProfile& profile = getProfile(landscape);
     // Swamp: only where the shore distance was built with it (the caller shows the swamp as water)
     const bool swamp = shore.hasSwamp() && getSwamp() > 0 && !profile.mud;
-    // Surf and open sea: greenland only (winter and wasteland keep their water)
-    const unsigned surfStage = landscape == Landscape::Greenland && !profile.mud && !floes ? getSurf() : 0;
-    const SurfStage& surf = SURF_STAGES[surfStage];
+    // Surf and open sea: greenland; winter with water_surf_winter (1: the surf on the colors of the winter water,
+    // 2: also the shallows and the deep sea of the open sea); the wasteland keeps its water
+    const int surfWinter = reg::value(reg::Key::water_surf_winter);
+    const bool hasSurf = landscape == Landscape::Greenland || (landscape == Landscape::Winter && surfWinter > 0);
+    const unsigned surfStage = hasSurf && !profile.mud && !floes ? getSurf() : 0;
+    SurfStage surf = SURF_STAGES[surfStage];
+    if(landscape == Landscape::Winter && surfWinter < 2)
+        surf.color = 0.f;
     // Flow of the rivers (water_river, its data view): needs the position on the ground plane of the surf arrays
     const graphicsMod::riverFlow::Field* river = graphicsMod::riverFlow::isWanted() ? shore.getRiver() : nullptr;
     if(river && (river->getWidth() != shore.getWidth() || river->getHeight() != shore.getHeight()))

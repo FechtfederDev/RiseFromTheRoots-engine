@@ -151,9 +151,9 @@ unsigned getRouteAlpha();
 /// surge of the water line, break at SURF_BREAK_NODES and run out as foam; only at shores with open water in front of
 /// them (ShoreDistance::getNodeSurf: no surf in ponds and narrow channels), weaker at grass shores than at beaches;
 /// nothing far out (motion only close to the shore). The open water gets fine ripples with glints, from stage 2 also
-/// lighter turquoise shallows and a bluer deep sea. Winter and wasteland keep their water (no surf there). Stage
-/// SURF_LACE_STAGE (prototype: a foam with a grain, not a comic pattern) is stage 3 with its foam as a lace
-/// (SURF_LACE_CELL_PX).
+/// lighter turquoise shallows and a bluer deep sea. The wasteland keeps its water (no surf there), winter only with
+/// water_surf_winter. Stage SURF_LACE_STAGE (prototype: a foam with a grain, not a comic pattern) is stage 3 with its
+/// foam as a lace (SURF_LACE_CELL_PX).
 constexpr unsigned MAX_SURF = 4;
 struct SurfStage
 {
