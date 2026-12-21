@@ -190,6 +190,16 @@ namespace graphicsMod { namespace switches {
             set(*find(reg::entry(r.key).key), settings, static_cast<unsigned>(r.value));
     }
 
+    void applyRecommendedToUnchanged(GraphicsModSettings& settings)
+    {
+        for(const reg::Recommendation& r : reg::RECOMMENDED)
+        {
+            const reg::Entry& entry = reg::entry(r.key);
+            if(settings.get(r.key) == entry.defaultValue)
+                set(*find(entry.key), settings, static_cast<unsigned>(r.value));
+        }
+    }
+
     void applyAtStart(const GraphicsModSettings& settings)
     {
         if(gpuPreference::isRequested())

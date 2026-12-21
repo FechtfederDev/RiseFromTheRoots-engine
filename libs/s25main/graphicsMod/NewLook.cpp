@@ -93,8 +93,17 @@ namespace graphicsMod { namespace newLook {
 
     void applyAtStart(GraphicsModSettings& settings)
     {
-        if(!settings.hasSavedSwitches() && hasPackage())
-            switches::applyRecommended(settings);
+        const bool isFirstStart = !settings.hasSavedSwitches();
+        if(!hasPackage())
+            settings.isRecommendedLookDue |= isFirstStart;
+        else
+        {
+            if(isFirstStart)
+                switches::applyRecommended(settings);
+            else if(settings.isRecommendedLookDue)
+                switches::applyRecommendedToUnchanged(settings);
+            settings.isRecommendedLookDue = false;
+        }
         // (a driver of the game shows the colour world its scene wants)
         if(hasPackage() && !settings.devMenu && !devConfig::isReproducible())
         {

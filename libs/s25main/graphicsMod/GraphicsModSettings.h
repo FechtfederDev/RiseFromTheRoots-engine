@@ -63,6 +63,10 @@ struct GraphicsModSettings
     /// key opens and closes a window with all switches of graphicsMod::switches instead of switching the HD graphics.
     /// Off (default): the HD key as before.
     bool devMenu = false;
+    /// The switches are still those of the original because no start with a package of the mod has set them: the next
+    /// one gives the recommended look (newLook::applyAtStart). Loading settings without a switch sets it, as the game
+    /// saves new settings before it knows its packages. In the settings file only while true.
+    bool isRecommendedLookDue = false;
 
     /// Saved value of a switch of the register (its default if not set); a switch of the running game only has none
     int get(graphicsMod::reg::Key key) const { return values_[static_cast<unsigned>(key)]; }

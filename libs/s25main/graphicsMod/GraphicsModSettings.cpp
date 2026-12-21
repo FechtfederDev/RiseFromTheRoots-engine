@@ -15,6 +15,7 @@ namespace {
 /// and F6, F7 of the cheat mode, which the keys of the mod take while the mod is active
 const std::array<std::pair<KeyType, const char*>, 5> TOGGLE_KEYS = {
   {{KeyType::F1, "F1"}, {KeyType::F4, "F4"}, {KeyType::F5, "F5"}, {KeyType::F6, "F6"}, {KeyType::F7, "F7"}}};
+constexpr const char* RECOMMENDED_LOOK_DUE_KEY = "recommended_look_due";
 } // namespace
 
 std::string GraphicsModSettings::getKeyName(KeyType key)
@@ -48,6 +49,7 @@ std::array<int, graphicsMod::reg::NUM_KEYS> GraphicsModSettings::getDefaults()
 void GraphicsModSettings::load(const libsiedler2::ArchivItem_Ini* section)
 {
     *this = GraphicsModSettings();
+    isRecommendedLookDue = true;
     if(!section)
         return;
     hdPackage = section->getValue("hd_package", hdPackage);
@@ -83,6 +85,7 @@ void GraphicsModSettings::load(const libsiedler2::ArchivItem_Ini* section)
     featureKey = parseKeyName(section->getValue("feature_key", getKeyName(featureKey)));
     featureKeyTarget = section->getValue("feature_key_target", featureKeyTarget);
     devMenu = section->getValue("dev_menu", devMenu) != 0;
+    isRecommendedLookDue = !hasSavedSwitches_ || section->getValue(RECOMMENDED_LOOK_DUE_KEY, 0) != 0;
 }
 
 void GraphicsModSettings::save(libsiedler2::ArchivItem_Ini& section) const
@@ -108,6 +111,8 @@ void GraphicsModSettings::save(libsiedler2::ArchivItem_Ini& section) const
     section.setValue("feature_key", getKeyName(featureKey));
     section.setValue("feature_key_target", featureKeyTarget);
     section.setValue("dev_menu", devMenu);
+    if(isRecommendedLookDue)
+        section.setValue(RECOMMENDED_LOOK_DUE_KEY, isRecommendedLookDue);
 }
 
 std::vector<std::pair<std::string, std::string>> GraphicsModSettings::getOtherDefaults()

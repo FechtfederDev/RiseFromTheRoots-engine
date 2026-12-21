@@ -87,7 +87,7 @@ Settings::~Settings() = default;
 
 void Settings::loadDefaults()
 {
-    *graphicsMod_ = GraphicsModSettings();
+    graphicsMod_->load(nullptr);
 
     // global
     // {

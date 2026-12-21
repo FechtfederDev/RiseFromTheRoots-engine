@@ -70,6 +70,26 @@ BOOST_AUTO_TEST_CASE(FirstStartHasNoSavedSwitches)
     BOOST_TEST(!settings.hasSavedSwitches());
 }
 
+// New settings are saved before the packages are known: the recommended look stays due in the file until it was given.
+// A file with switches that never had the key (an older version) does not get it.
+BOOST_AUTO_TEST_CASE(RecommendedLookIsDueUntilGiven)
+{
+    BOOST_TEST(!GraphicsModSettings().isRecommendedLookDue);
+    GraphicsModSettings settings;
+    settings.load(nullptr);
+    BOOST_TEST(settings.isRecommendedLookDue);
+    libsiedler2::ArchivItem_Ini newFile(GraphicsModSettings::SECTION_NAME);
+    settings.save(newFile);
+    const GraphicsModSettings secondStart = loadSection(newFile);
+    BOOST_TEST(secondStart.hasSavedSwitches());
+    BOOST_TEST(secondStart.isRecommendedLookDue);
+
+    settings.isRecommendedLookDue = false;
+    libsiedler2::ArchivItem_Ini given(GraphicsModSettings::SECTION_NAME);
+    settings.save(given);
+    BOOST_TEST(!loadSection(given).isRecommendedLookDue);
+}
+
 // Every saved switch of the register, generic: every stage is saved under its key and loaded as it was. A switch of
 // the running game only is not saved.
 BOOST_AUTO_TEST_CASE(SaveAndLoadEverySwitch)

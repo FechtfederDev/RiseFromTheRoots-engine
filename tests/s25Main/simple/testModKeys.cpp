@@ -224,6 +224,60 @@ BOOST_AUTO_TEST_CASE(RecommendedLookNeedsAPackage)
     }
 }
 
+// A first start without a package saves the switches of the original, the first one with a package still gives the
+// recommended look, but for what the player changed in between. Later starts leave the settings alone.
+BOOST_FIXTURE_TEST_CASE(RecommendedLookComesWithTheFirstPackage, LookFixture)
+{
+    if(!loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    namespace nl = graphicsMod::newLook;
+    namespace reg = graphicsMod::reg;
+    const auto saveAndLoad = [](const GraphicsModSettings& settings) {
+        libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+        settings.save(section);
+        GraphicsModSettings loadedSettings;
+        loadedSettings.load(&section);
+        return loadedSettings;
+    };
+    const reg::Recommendation* changed = nullptr;
+    for(const reg::Recommendation& r : reg::RECOMMENDED)
+    {
+        const reg::Entry& entry = reg::entry(r.key);
+        // (the colour world is always the one of the recommended look)
+        if(!changed && r.key != K::look_mood && entry.maxValue - entry.minValue >= 2 && r.value != entry.defaultValue)
+            changed = &r;
+    }
+    BOOST_TEST_REQUIRE(changed);
+    const reg::Entry& changedEntry = reg::entry(changed->key);
+    int chosen = changedEntry.minValue;
+    while(chosen == changed->value || chosen == changedEntry.defaultValue)
+        chosen++;
+
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    GraphicsModSettings settings;
+    nl::applyAtStart(settings);
+    BOOST_TEST(settings.isRecommendedLookDue);
+    settings = saveAndLoad(settings);
+    BOOST_TEST(settings.hasSavedSwitches());
+    nl::applyAtStart(settings);
+    BOOST_TEST(settings.isRecommendedLookDue);
+    BOOST_TEST(settings.get(K::ui_theme) == reg::entry(K::ui_theme).defaultValue);
+    settings.set(changed->key, chosen);
+
+    BOOST_TEST_REQUIRE(graphicsMod::worldLook::load(dir.get().string()));
+    settings = saveAndLoad(settings);
+    nl::applyAtStart(settings);
+    BOOST_TEST(!settings.isRecommendedLookDue);
+    for(const reg::Recommendation& r : reg::RECOMMENDED)
+        BOOST_TEST(settings.get(r.key) == (&r == changed ? chosen : r.value), reg::entry(r.key).key);
+
+    settings.set(K::ui_theme, 0);
+    settings = saveAndLoad(settings);
+    nl::applyAtStart(settings);
+    BOOST_TEST(settings.get(K::ui_theme) == 0);
+}
+
 // With a package the first start and the defaults of the menu give the recommended look; saved switches stay
 BOOST_FIXTURE_TEST_CASE(RecommendedLookWithAPackage, LookFixture)
 {

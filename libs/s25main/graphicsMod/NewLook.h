@@ -42,6 +42,7 @@ namespace newLook {
     void choose(GraphicsModSettings& settings, bool on);
     /// At start: with new_look 0 the graphics are hidden (the single switches are kept for switching on again). On the
     /// first start (no switch in the settings) with a package of the mod loaded the settings get the recommended look.
+    /// After a first start without one they get it on the next start with a package, but for what the player changed.
     /// The colour world is always the one of the recommended look, it has no entry in a menu of the players (another
     /// one only with the developer menu).
     void applyAtStart(GraphicsModSettings& settings);

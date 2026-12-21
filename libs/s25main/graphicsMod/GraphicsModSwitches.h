@@ -111,6 +111,8 @@ namespace graphicsMod { namespace switches {
     /// The switches of the recommended look (reg::RECOMMENDED) to their value there, in the settings and in the running
     /// game. The others stay.
     void applyRecommended(GraphicsModSettings& settings);
+    /// As applyRecommended, but a switch the player set to another value than its default stays as it is
+    void applyRecommendedToUnchanged(GraphicsModSettings& settings);
 
     /// Applies every saved switch to the running game at the start of the program, with the function of its line in the
     /// table or in the register (also for a package that is not loaded, as the start always did), every internal or
