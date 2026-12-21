@@ -5,6 +5,7 @@
 #include "GraphicsModMenu.h"
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
+#include "helpers/toString.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -530,6 +531,29 @@ namespace graphicsMod { namespace menu {
         // With the values of the register added where a page takes them
         static const std::vector<ValuePage> pages = addDependents(listed);
         return pages;
+    }
+
+    std::string getValueText(const Key key, const int value)
+    {
+        const std::string name = reg::entry(key).key;
+        const auto endsWith = [&name](const std::string& unit) {
+            return name.size() > unit.size() && name.compare(name.size() - unit.size(), unit.size(), unit) == 0;
+        };
+        if(endsWith("_px"))
+            return helpers::toString(value) + " px";
+        if(endsWith("_deg"))
+            return helpers::toString(value) + " \u00b0";
+        if(endsWith("_nodes_s"))
+            return helpers::toString(value) + " " + _("nodes") + "/s";
+        if(endsWith("_ms"))
+            return helpers::toString(value) + " ms";
+        if(endsWith("_percent"))
+            return helpers::toString(value) + " %";
+        if(endsWith("_s"))
+            return helpers::toString(value) + " s";
+        if(endsWith("_nodes"))
+            return helpers::toString(value) + " " + _("nodes");
+        return helpers::toString(value);
     }
 
     std::vector<unsigned> getStages(const Item& item)

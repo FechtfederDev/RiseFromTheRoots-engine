@@ -25,7 +25,6 @@
 #include "graphicsMod/colourbalance/ColourBalanceSlotRows.h"
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
-#include "helpers/toString.h"
 #include "ingameWindows/iwGraphicsModConsole.h"
 #include "ogl/glFont.h"
 #include "gameData/const_gui_ids.h"
@@ -319,31 +318,6 @@ int getSliderMin(const graphicsMod::reg::Key key)
     return graphicsMod::reg::entry(key).minValue;
 }
 
-/// The value of a slider in the unit of its row of the register (its key ends in it, the units read the same in every
-/// language)
-std::string getSliderText(const graphicsMod::reg::Key key, const int value)
-{
-    const std::string name = graphicsMod::reg::entry(key).key;
-    const auto endsWith = [&name](const std::string& unit) {
-        return name.size() > unit.size() && name.compare(name.size() - unit.size(), unit.size(), unit) == 0;
-    };
-    if(endsWith("_px"))
-        return helpers::toString(value) + " px";
-    if(endsWith("_deg"))
-        return helpers::toString(value) + " \u00b0";
-    if(endsWith("_nodes_s"))
-        return helpers::toString(value) + " " + _("nodes") + "/s";
-    if(endsWith("_ms"))
-        return helpers::toString(value) + " ms";
-    if(endsWith("_percent"))
-        return helpers::toString(value) + " %";
-    if(endsWith("_s"))
-        return helpers::toString(value) + " s";
-    if(endsWith("_nodes"))
-        return helpers::toString(value) + " " + _("nodes");
-    return helpers::toString(value);
-}
-
 ctrlGroup& getPage(Window& wnd, unsigned group)
 {
     return *wnd.getCtrl<ctrlGroup>(ID_grpCategory + group);
@@ -585,7 +559,7 @@ void iwGraphicsMod::updateSliderPages()
             page.getCtrl<ctrlProgress>(ID_pgSlider + sliderIdStride * p + v)
               ->setPosition(static_cast<unsigned short>(value - getSliderMin(sp.values[v])));
             auto* text = page.getCtrl<ctrlText>(ID_txtSliderValue + sliderIdStride * p + v);
-            text->setText(getSliderText(sp.values[v], value));
+            text->setText(menu::getValueText(sp.values[v], value));
             text->setTextColor(isOn ? COLOR_YELLOW : COLOR_GREY);
         }
     }

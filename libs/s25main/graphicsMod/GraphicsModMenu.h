@@ -89,6 +89,9 @@ namespace graphicsMod { namespace menu {
     };
     /// The pages of values, shown in the developer menu below "All settings"
     const std::vector<ValuePage>& getValuePages();
+    /// Text of a value of a slider in the unit of its row of the register: the key of the row ends in the unit, the
+    /// units read the same in every language but the nodes
+    std::string getValueText(reg::Key key, int value);
 
     /// Stages of the item: 0 and 1 for an on/off item; the stages of its stage key (and 0 for "off" if it has leads)
     std::vector<unsigned> getStages(const Item& item);
