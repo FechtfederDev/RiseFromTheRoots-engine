@@ -159,9 +159,10 @@ private:
     bool fish_ = false;
 };
 
-/// Ground (TerrainHookGround.cpp): the terrain surface shader for land, mountains and snow (variation, materials, fine
-/// detail and its calm zone), the soft transitions between the terrains and the coast (soft beaches, the water layer on
-/// the land and its swash over the roads)
+/// Ground (TerrainHookGround.cpp, its HD ground TerrainHookGroundHd.cpp, built per map by terrain/GroundSurface): the
+/// terrain surface shader for land, mountains and snow (variation, materials, fine detail and its calm zone), the soft
+/// transitions between the terrains and the coast (soft beaches, the water layer on the land and its swash over the
+/// roads)
 class TerrainHook::Ground final : public Layer, public GroundState
 {
 public:
@@ -208,7 +209,6 @@ public:
 
 private:
     const waterSurface::ShoreDistance* shore() const { return water_ ? water_->shore() : nullptr; }
-    void buildSurface(const MapView& desc, unsigned numTriangles);
     /// Calm of a node for the calm zone of the fine detail in this frame (terrainDetail::getNodeCalm)
     float getNodeCalm(unsigned x, unsigned y);
     /// The overlays of the soft transitions of a triangle per terrain into overlays and the water layer of the coast
@@ -220,6 +220,8 @@ private:
     void prepareCaches();
     /// This frame: the water layer of the coast has vertices
     bool hasShoreVertices();
+    /// This frame: the terrain is drawn with the terrain surface shader (it has a material)
+    bool hasMaterial(MapIdx<MapTerrain> t) const;
     /// Look of a terrain in this frame (the mean color of the snow; below 0 while the snow look is off)
     terrainMountain::Look getMountainLook(MapIdx<MapTerrain> t) const;
     void drawTransitions();
