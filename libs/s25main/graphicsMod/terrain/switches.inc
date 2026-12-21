@@ -124,6 +124,25 @@ GM_SWITCH(deco_swamp, Deco, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-
 GM_SWITCH(deco_coast, Deco, false, true, 0, 4, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco",
           gettext_noop("Reeds at the coast"))
+GM_SWITCH(deco_clusters, Deco, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-30",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco",
+          gettext_noop("Shore and swamp plants in a few small groups with free ground between them instead of evenly "
+                       "spread"))
+GM_SWITCH(deco_clusters_amount_percent, Deco, false, true, 5, 100, 0, 50, 50, Switch, Prototype, "2026-11-30",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
+          gettext_noop("Plants in groups: amount in percent of the plants spread evenly"))
+GM_SWITCH(deco_clusters_single_percent, Deco, false, true, 0, 60, 0, 15, 15, Switch, Prototype, "2026-11-30",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
+          gettext_noop("Plants in groups: share of the amount standing alone between the groups, in percent"))
+GM_SWITCH(deco_clusters_radius_nodes, Deco, false, true, 1, 6, 0, 3, 3, Switch, Prototype, "2026-11-30",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
+          gettext_noop("Plants in groups: radius of a group in nodes"))
+GM_SWITCH(deco_clusters_spacing_nodes, Deco, false, true, 3, 30, 0, 6, 6, Switch, Prototype, "2026-11-30",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
+          gettext_noop("Plants in groups: distance between the groups in nodes"))
+GM_SWITCH(deco_clusters_keep_off, Deco, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-30",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
+          gettext_noop("Plants in groups: none next to the bushes, reeds and stones placed on the map (0 off, 1 on)"))
 GM_SWITCH(deco_grass, Deco, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-11-01",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "", gettext_noop("Tall grass"))
 GM_SWITCH(deco_grass_fill, Deco, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-11-01",

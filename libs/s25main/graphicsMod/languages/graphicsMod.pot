@@ -3384,3 +3384,51 @@ msgstr ""
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Rigid trunk"
 msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Shore and swamp plants in a few small groups with free ground between them instead of evenly spread"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: amount in percent of the plants spread evenly"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: share of the amount standing alone between the groups, in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: radius of a group in nodes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: distance between the groups in nodes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: none next to the bushes, reeds and stones placed on the map (0 off, 1 on)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Plants in groups"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Amount (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Standing alone (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Radius of a group (nodes)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Distance of the groups (nodes)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Free next to map decoration (0 off, 1 on)"
+msgstr ""

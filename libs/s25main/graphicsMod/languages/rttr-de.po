@@ -3385,3 +3385,51 @@ msgstr "Wind in den Wäldern: Anteil der Baumhöhe ab dem Fuß, der starr bleibt
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Rigid trunk"
 msgstr "Starrer Stamm"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Shore and swamp plants in a few small groups with free ground between them instead of evenly spread"
+msgstr "Ufer- und Sumpfpflanzen in wenigen kleinen Gruppen mit freiem Boden dazwischen statt gleichmäßig verteilt"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: amount in percent of the plants spread evenly"
+msgstr "Pflanzen in Gruppen: Menge in Prozent der gleichmäßig verteilten Pflanzen"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: share of the amount standing alone between the groups, in percent"
+msgstr "Pflanzen in Gruppen: Anteil der Menge, der einzeln zwischen den Gruppen steht, in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: radius of a group in nodes"
+msgstr "Pflanzen in Gruppen: Radius einer Gruppe in Knoten"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: distance between the groups in nodes"
+msgstr "Pflanzen in Gruppen: Abstand der Gruppen in Knoten"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Plants in groups: none next to the bushes, reeds and stones placed on the map (0 off, 1 on)"
+msgstr "Pflanzen in Gruppen: keine neben den auf der Karte gesetzten Sträuchern, Schilf und Steinen (0 aus, 1 an)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Plants in groups"
+msgstr "Pflanzen in Gruppen"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Amount (percent)"
+msgstr "Menge (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Standing alone (percent)"
+msgstr "Einzeln (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Radius of a group (nodes)"
+msgstr "Radius einer Gruppe (Knoten)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Distance of the groups (nodes)"
+msgstr "Abstand der Gruppen (Knoten)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Free next to map decoration (0 off, 1 on)"
+msgstr "Frei neben Kartendeko (0 aus, 1 an)"
