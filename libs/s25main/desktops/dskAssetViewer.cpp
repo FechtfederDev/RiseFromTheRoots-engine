@@ -56,6 +56,7 @@ enum
     ID_btPrevious,
     ID_txtImage,
     ID_btNext,
+    ID_dpInfo,
     ID_mlInfo,
     ID_btBack
 };
@@ -86,6 +87,8 @@ constexpr int PICTURE_INSET = 6;
 constexpr int NAVIGATION_TOP = PICTURE_TOP + PICTURE_HEIGHT + 6;
 constexpr Extent NAVIGATION_BUTTON_SIZE(30, 20);
 constexpr int INFO_TOP = NAVIGATION_TOP + 28;
+/// Free space between the frame of the information and its text
+constexpr int INFO_INSET = 5;
 /// Columns of the table: the mark of an entry with parts, its name and status, and hidden the index of the entry in
 /// entries_ and of the part in it (empty for the entry itself), as the table may sort its rows
 enum
@@ -266,8 +269,14 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
             FontStyle::CENTER, NormalFont);
     addTextButton(ID_btNext, DrawPoint(VIEW_RIGHT - NAVIGATION_BUTTON_SIZE.x, NAVIGATION_TOP), NAVIGATION_BUTTON_SIZE,
                   TextureColor::Grey, ">", NormalFont);
-    addMultiline(ID_mlInfo, DrawPoint(VIEW_LEFT, INFO_TOP), Extent(VIEW_RIGHT - VIEW_LEFT, CONTENT_BOTTOM - INFO_TOP),
-                 TextureColor::Grey, NormalFont);
+    // The text has its own margin inside the frame: the one of the multiline is in pixels and thinner than the frame
+    // when the interface is scaled up
+    const Extent infoSize(VIEW_RIGHT - VIEW_LEFT, CONTENT_BOTTOM - INFO_TOP);
+    addTextDeepening(ID_dpInfo, DrawPoint(VIEW_LEFT, INFO_TOP), infoSize, TextureColor::Grey, "", NormalFont,
+                     COLOR_YELLOW);
+    addMultiline(ID_mlInfo, DrawPoint(VIEW_LEFT + INFO_INSET, INFO_TOP + INFO_INSET),
+                 infoSize - Extent::all(2 * INFO_INSET), TextureColor::Grey, NormalFont)
+      ->showBackground(false);
     addTextButton(ID_btBack, DrawPoint(300, 560), Extent(200, 22), TextureColor::Red1, _("Back"), NormalFont);
 
     const std::string& folder = hdAssets::getFolder();
