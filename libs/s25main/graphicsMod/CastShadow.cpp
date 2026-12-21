@@ -259,7 +259,7 @@ namespace {
         std::vector<ReceiveRun> receiveRuns;
         /// getReceivedTexture holds the shadow on the objects of this frame
         bool hasReceived = false;
-        /// Its alpha takes on the effects of this frame (getEffectCover), cleared when the objects began
+        /// The alpha of the snapshot of the ground takes on the effects of this frame (getEffectCover)
         bool hasCover = false;
         GLint coverPrevFbo = 0;
         Gl gl;
@@ -538,12 +538,12 @@ namespace {
 
     unsigned fine(unsigned value) { return std::min(value, MAX_FINE); }
 
-    // getEffectCover: the alpha of the effects into that of the buffer of the shadow on the objects
+    // getEffectCover: the alpha of the effects into that of the snapshot of the ground (cleared when the objects began)
     void bindCover()
     {
         State& s = state();
         glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &s.coverPrevFbo);
-        s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, s.gl.receivedShadowFbo.get());
+        s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, s.gl.groundFbo.get());
         glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
     }
     void blendCover() { glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); }
@@ -884,6 +884,8 @@ namespace {
         GLint prevFbo = 0;
         glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
         gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.groundFbo.get());
+        // (its alpha keeps the cover of the effects)
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
         glEnableClientState(GL_COLOR_ARRAY);
         glVertexPointer(2, GL_FLOAT, 0, s.receiverPos.data());
         glTexCoordPointer(2, GL_FLOAT, 0, s.receiverTexCoords.data());
@@ -913,6 +915,7 @@ namespace {
         }
         glAlphaFunc(GL_GREATER, 0.f);
         glDisableClientState(GL_COLOR_ARRAY);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
         glBindTexture(GL_TEXTURE_2D, 0);
         VIDEODRIVER.bindTexture(0);
@@ -1405,9 +1408,23 @@ namespace {
     {
         Gl& gl = s.gl;
         buildReceiveVertices(s, p);
-        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.receivedShadowFbo.get());
-        if(!s.hasCover)
+        if(s.hasCover)
+        {
+            // The cover of the effects from the snapshot of the ground into the alpha, the colour cleared
+            gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.groundFbo.get());
+            glBindTexture(GL_TEXTURE_2D, gl.receivedShadow.get());
+            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, gl.width, gl.height);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            VIDEODRIVER.bindTexture(0);
+            gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.receivedShadowFbo.get());
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
             clearBuffer(GL_COLOR_BUFFER_BIT);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        } else
+        {
+            gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.receivedShadowFbo.get());
+            clearBuffer(GL_COLOR_BUFFER_BIT);
+        }
         s.hasReceived = true;
         if(s.receiveVertices.empty())
             return;
@@ -1776,15 +1793,15 @@ void beginObjects(const frame::FrameContext& context)
     glBindTexture(GL_TEXTURE_2D, 0);
     VIDEODRIVER.bindTexture(0);
     s.active = true;
-    s.hasCover = s.receiving && !captureMask::isActive() && ensureReceive(s.gl);
-    if(s.hasCover)
-    {
-        GLint prevFbo = 0;
-        glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
-        s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, s.gl.receivedShadowFbo.get());
-        clearBuffer(GL_COLOR_BUFFER_BIT);
-        s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
-    }
+    s.hasCover = !captureMask::isActive();
+    // No cover of the effects yet (the composite reads it from the alpha)
+    GLint prevFbo = 0;
+    glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
+    s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, s.gl.groundFbo.get());
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+    clearBuffer(GL_COLOR_BUFFER_BIT);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 }
 
 void endObjects()

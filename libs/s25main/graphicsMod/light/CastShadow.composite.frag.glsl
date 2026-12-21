@@ -4,6 +4,7 @@
 
 #version 120
 uniform sampler2D uFrame;
+// The frame before the objects; a: cover of the effects (smoke, fire) drawn over it later
 uniform sampler2D uGround;
 uniform sampler2D uSharp;
 uniform sampler2D uSoft;
@@ -19,6 +20,8 @@ uniform sampler2D uBuildingSoft;
 uniform float uReceivedOn;
 uniform sampler2D uReceived;
 varying vec2 vUv;
+// Rounding of the frame and of the cover to 8 bits
+const float EFFECT_TOLERANCE = 1.5 / 255.0;
 float isGround(vec2 uv)
 {
     vec3 d = abs(texture2D(uFrame, uv).rgb - texture2D(uGround, uv).rgb);
@@ -40,11 +43,23 @@ float shadowOfBuildings(vec3 sharp, vec3 soft)
                                       : (soft.r > 0.5 / 255.0 ? clamp(soft.g / soft.r, 0.0, 1.0) : 1.0);
     return mix(sharp.r, soft.r, smoothstep(0.0, BUILDING_BLURRED_FROM, far));
 }
+// 1 if the frame is only effects with the given cover over the ground: then frame - (1 - cover) * ground is their
+// colour times their alpha, between 0 and the cover
+float isGroundUnderEffects(vec3 frame, vec3 groundColor, float cover)
+{
+    vec3 effects = frame - (1.0 - cover) * groundColor;
+    return step(-EFFECT_TOLERANCE, min(effects.r, min(effects.g, effects.b)))
+           * step(max(effects.r, max(effects.g, effects.b)), cover + EFFECT_TOLERANCE);
+}
 void main()
 {
     vec4 frame = texture2D(uFrame, vUv);
-    vec3 d = abs(frame.rgb - texture2D(uGround, vUv).rgb);
+    vec4 groundTexel = texture2D(uGround, vUv);
+    vec3 d = abs(frame.rgb - groundTexel.rgb);
     float ground = 1.0 - step(0.5 / 255.0, max(d.r, max(d.g, d.b)));
+    float cover = groundTexel.a;
+    if(cover > 0.0 && ground < 0.5)
+        ground = isGroundUnderEffects(frame.rgb, groundTexel.rgb, cover);
     vec3 sharp = texture2D(uSharp, vUv).rgb;
     vec3 soft = texture2D(uSoft, vUv).rgb;
     float shadow = shadowOf(sharp, soft, uSoftOn);
@@ -63,5 +78,9 @@ void main()
         vec4 received = texture2D(uReceived, vUv);
         dark = max(dark, received.r * (1.0 - received.a));
     }
-    gl_FragColor = vec4(frame.rgb * (1.0 - dark), frame.a);
+    // Under the effects only the ground behind them takes the shadow
+    if(cover > 0.0 && ground > 0.5)
+        gl_FragColor = vec4(frame.rgb - dark * (1.0 - cover) * groundTexel.rgb, frame.a);
+    else
+        gl_FragColor = vec4(frame.rgb * (1.0 - dark), frame.a);
 }
