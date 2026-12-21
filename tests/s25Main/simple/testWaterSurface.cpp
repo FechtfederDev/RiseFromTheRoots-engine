@@ -1821,6 +1821,69 @@ BOOST_AUTO_TEST_CASE(MudBankFromItsSettings)
     BOOST_TEST(fs.uniforms.count("uSurfTexture") == 1u);
 }
 
+BOOST_AUTO_TEST_CASE(StonesAtTheShore)
+{
+    // Off by default; on, the values in world pixels become what the program takes: the line of the foot of a stone
+    // in the disc of its node (1 at the node, 0 one node spacing away), the reach of the spray in node spacings. Not
+    // without the surf
+    namespace ws = graphicsMod::waterSurface;
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    BOOST_TEST(reg::entry(K::water_surf_stone).defaultValue == 0);
+    const std::array<K, 5> keys = {{K::water_surf_stone, K::water_surf_stone_percent, K::water_surf_stone_reach_px,
+                                    K::water_surf_stone_spray_px, K::water_surf_stone_grain_percent}};
+    std::array<int, 5> prev{};
+    for(unsigned i = 0; i < keys.size(); i++)
+        prev[i] = reg::value(keys[i]);
+    const int surf = reg::value(K::water_surf);
+    reg::set(K::water_surf, 2);
+    reg::set(K::water_surf_stone, 0);
+    BOOST_TEST(!ws::getStoneShore().on);
+    BOOST_TEST(ws::getStoneShore().strength == 0.f);
+    reg::set(K::water_surf_stone, 1);
+    reg::set(K::water_surf_stone_percent, 50);
+    reg::set(K::water_surf_stone_reach_px, 26);
+    reg::set(K::water_surf_stone_spray_px, 13);
+    reg::set(K::water_surf_stone_grain_percent, 80);
+    BOOST_TEST(ws::getStoneShore().on);
+    BOOST_TEST(ws::getStoneShore().strength == 0.5f);
+    BOOST_TEST(ws::getStoneShore().reachPx == 26.f);
+    BOOST_TEST(ws::getStoneShore().sprayPx == 13.f);
+    BOOST_TEST(ws::getStoneShore().density == 0.8f);
+    reg::set(K::water_surf, 0);
+    BOOST_TEST(!ws::getStoneShore().on);
+    reg::set(K::water_surf, surf);
+    for(unsigned i = 0; i < keys.size(); i++)
+        reg::set(keys[i], prev[i]);
+    const glslTest::Interface fs = glslTest::parse(ws::getFragmentShader(ws::PART_SURF));
+    BOOST_TEST_REQUIRE(fs.uniforms.count("uStone") == 1u);
+    BOOST_TEST((fs.uniforms.at("uStone") == glslTest::Variable{"vec4", 0}));
+
+    // The disc of a stone in the texture of the surf distance: 255 at its node, 0 beyond one node spacing, nothing
+    // without stones
+    const unsigned w = 8, h = 8;
+    ws::ShoreDistance shore;
+    shore.build(w, h, triangleFlags(w, h, true));
+    shore.setStoneNodes(std::vector<uint8_t>(w * h, 0));
+    BOOST_TEST(shore.getSurfStoneTexture().empty());
+    std::vector<uint8_t> stones(w * h, 0);
+    stones[3 * w + 4] = 1; // odd row: shifted by half a node spacing
+    shore.setStoneNodes(stones);
+    const auto size = shore.getSurfTextureSize();
+    const std::vector<uint8_t>& tex = shore.getSurfStoneTexture();
+    BOOST_TEST_REQUIRE(tex.size() == size_t(size[0]) * size[1]);
+    unsigned lit = 0;
+    uint8_t peak = 0;
+    for(const uint8_t v : tex)
+    {
+        lit += v ? 1u : 0u;
+        peak = std::max(peak, v);
+    }
+    BOOST_TEST(lit > 4u);
+    BOOST_TEST(lit < 40u); // a disc of one node spacing: about pi * 4 texels, not the map
+    BOOST_TEST(peak > 160);
+}
+
 BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
 {
     using namespace graphicsMod::waterSurface;

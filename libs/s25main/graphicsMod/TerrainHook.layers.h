@@ -116,7 +116,7 @@ public:
     ~Water() override;
     void build() override;
     void beginFrame(const frame::FrameContext& context) override;
-    bool wantsNodes() const override { return fish_; }
+    bool wantsNodes() const override { return fish_ || stones_; }
     void addNode(unsigned firstTriangle, const MapPos& posOffset) override;
     bool hasOverlays() const override { return fish_; }
     void draw(Stage stage) override;
@@ -157,6 +157,12 @@ private:
     std::unique_ptr<riverFlow::Field> waterRiver_;
     /// This frame: the fish under the water surface are drawn (graphicsMod::waterFish)
     bool fish_ = false;
+    /// This frame: the stones near the shore of the visible nodes are noted (water_surf_stone, see addNode)
+    bool stones_ = false;
+    /// Per node: a stone stands there (as the visible nodes showed it, the fog of war keeps the last state), and
+    /// whether the shores have to take the set anew
+    std::vector<uint8_t> stoneNodes_;
+    bool stonesDirty_ = false;
 };
 
 /// Ground (TerrainHookGround.cpp): the terrain surface shader for land, mountains and snow (variation, materials, fine

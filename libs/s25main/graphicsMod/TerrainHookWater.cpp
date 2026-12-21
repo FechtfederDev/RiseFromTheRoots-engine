@@ -5,6 +5,10 @@
 #include "RttrForeachPt.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/WaterFish.h"
+#include "CaptureMask.h"
+#include "world/GameWorldViewer.h"
+#include "world/GameWorldBase.h"
+#include "nodeObjs/noBase.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
@@ -21,6 +25,9 @@ using terrainKinds::isFloeTerrain;
 using terrainKinds::isIceTerrain;
 using terrainKinds::isRockTerrain;
 using terrainKinds::isSwampTerrain;
+
+/// Steps from the shore up to which a stone counts for the waves (the swash runs less than a node onto the land)
+constexpr unsigned STONE_SHORE_STEPS = 3;
 
 TerrainHook::Water::~Water()
 {
@@ -40,6 +47,23 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
     // Fish under the water surface on the visible water nodes
     fish_ = viewer_ && waterFish::beginFrame(context);
     beginRiverFrame();
+    // Stones at the shore: the nodes with a stone (granite, decoration) of the visible nodes; the shores take the set
+    // anew when it changed (display only, the world is only read)
+    stones_ = viewer_ && waterSurface::getStoneShore().on && context.isLookActive() && !captureMask::isActive();
+    if(stones_ && stoneNodes_.size() != view_.numNodes())
+    {
+        stoneNodes_.assign(view_.numNodes(), 0);
+        stonesDirty_ = true;
+    }
+    if(stones_ && stonesDirty_)
+    {
+        for(waterSurface::ShoreDistance* shore : {waterShore_.get(), swampShore_.get(), floeShore_.get()})
+        {
+            if(shore)
+                shore->setStoneNodes(stoneNodes_);
+        }
+        stonesDirty_ = false;
+    }
 }
 
 void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset)
@@ -47,6 +71,22 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
     const MapView& r = view_;
     const unsigned node = firstTriangle / 2;
     const MapPt pt(static_cast<uint16_t>(node % r.size.x), static_cast<uint16_t>(node / r.size.x));
+    if(stones_ && viewer_->getVisibility(MapPoint(pt.x, pt.y)) == Visibility::Visible)
+    {
+        // (only near the water: within three steps of the shore, which is all the swash reaches)
+        const waterSurface::ShoreDistance* const shoreNear = shore();
+        const noBase* const obj = viewer_->getWorld().getNO(MapPoint(pt.x, pt.y));
+        const uint8_t stone =
+          shoreNear && shoreNear->getNodeDistance(pt.x, pt.y) <= STONE_SHORE_STEPS
+              && captureMask::layerOf(*obj) == captureMask::Layer::Nature ? 1 : 0;
+        if(stoneNodes_[node] != stone)
+        {
+            stoneNodes_[node] = stone;
+            stonesDirty_ = true;
+        }
+    }
+    if(!fish_)
+        return;
     const MapPosF pos = r.vertexPos(pt) + MapPosF(posOffset);
     waterFish::addNode(*viewer_, MapPoint(pt.x, pt.y), PointF(pos.x, pos.y));
 }

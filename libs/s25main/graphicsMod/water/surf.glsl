@@ -69,6 +69,15 @@ const float SWASH_ROCK_TO = 0.5;
 const float SWASH_MAX_COVER = 0.8;
 const vec3 SWASH_BLUE_THIN = vec3(0.3, 0.56, 0.62);
 const vec3 SWASH_BLUE_THICK = vec3(0.11, 0.35, 0.48);
+// Breakers at the stones of the shore (waterSurface::STONE_*): like the rock, share of the cycle the burst
+// rises and falls over, reach of the swash onto the land in nodes within which a stone is hit, size of the grains
+// of the spray in world pixels
+const float STONE_LEAD = 0.04;
+const float STONE_RISE = 0.08;
+const float STONE_FALL = 0.5;
+const float STONE_LAND_FROM = 0.35;
+const float STONE_LAND_TO = 0.8;
+const float STONE_GRAIN_PX = 3.0;
 // Breakers at a rocky shore (waterSurface::ROCK_LEAD, ROCK_RISE, ROCK_FALL, ROCK_OPEN): share of the cycle the burst
 // starts before the crest reaches the water line, rises and has fallen back; least strength of the surf at rock
 const float ROCK_LEAD = 0.04;
@@ -85,6 +94,19 @@ const float SURF_HEIGHT_PX = 1.6;
 float surfHeight(float q)
 {
     return mix(pow(1.0 - q, 2.0), 1.0, smoothstep(0.7, 1.0, q));
+}
+// Stones at the shore (water_surf_stone): the alpha channel of the surf texture, a disc per stone, linear between the
+// texels (1 at the node of the stone, 0 one node spacing away)
+float surfStone(vec2 pos)
+{
+    vec2 t = vec2(pos.x, pos.y / SURF_ROW) * SURF_TEXELS - 0.5;
+    vec2 i = floor(t);
+    vec2 f = t - i;
+    float a = texture2D(uSurfTexture, (i + 0.5) / uSurfTextureSize).a;
+    float b = texture2D(uSurfTexture, (i + vec2(1.5, 0.5)) / uSurfTextureSize).a;
+    float c = texture2D(uSurfTexture, (i + vec2(0.5, 1.5)) / uSurfTextureSize).a;
+    float d = texture2D(uSurfTexture, (i + 1.5) / uSurfTextureSize).a;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 // Rock of the nearest shore (water_surf_rock): the blue channel of the surf texture, linear between the texels
 float surfRock(vec2 pos)
@@ -140,6 +162,30 @@ const float SURF_LACE_WAVES = 16.0;
             float line = 1.0 - smoothstep(0.0, 0.15 + 0.3 * uSurfRock.z * rise, abs(surfD));
             // (dense when it hits, thinning out while it rises and falls)
             rockBurst = rock * rise * fall * max(column, line) * (1.0 - 0.65 * smoothstep(ROCK_RISE, ROCK_FALL, rockHit));
+        }
+    }
+    // Stones at the shore (water_surf_stone): the swash ends at the foot of a stone instead of running under it, and
+    // the wave breaks there: once per cycle with the surge, dense white water along the foot and spray thrown
+    // outwards, the farther the later in the burst and thinning out, grains fixed to the world (nothing flickers)
+    if(uStone.x > 0.0 && uSurf.x > 0.0)
+    {
+        float disc = surfStone(vSurf.zw);
+        if(disc > 0.0)
+        {
+            float outPx = (uStone.y - disc) * NODE_PX;
+            stoneCut = uStone.x * (1.0 - smoothstep(-3.0, 1.0, outPx));
+            float tauS = fract(uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE);
+            float hitS = fract(tauS + STONE_LEAD);
+            float pulse = smoothstep(0.0, STONE_RISE, hitS) * (1.0 - smoothstep(STONE_RISE, STONE_FALL, hitS));
+            // (waves reach it: on the water side always, on the land only as far as the swash runs)
+            float present = surfOpen * (1.0 - smoothstep(STONE_LAND_FROM, STONE_LAND_TO, -surfD));
+            float throwPx = uStone.z * NODE_PX * (0.3 + 0.7 * smoothstep(0.0, 0.4 * STONE_FALL, hitS));
+            float contact = smoothstep(-2.0, 0.5, outPx) * (1.0 - smoothstep(1.5, 3.0 + 0.25 * throwPx, outPx));
+            float reachShare = clamp(outPx / max(throwPx, 1.0), 0.0, 1.0);
+            float drop = hashUnit(floor(vGround / STONE_GRAIN_PX));
+            float spray = step(0.0, outPx) * (1.0 - step(1.0, reachShare))
+                          * smoothstep(0.0, 0.25, uStone.w * (1.0 - reachShare) * (1.0 - reachShare) - 0.6 * drop);
+            stoneBurst = uStone.x * pulse * present * max(contact, spray);
         }
     }
 #endif
@@ -254,7 +300,7 @@ const float SURF_LACE_WAVES = 16.0;
             // (none on rock: the rock of the land at the fragment, also where the surf at rocky shores is off)
             float landRock = uSurfRock.x > 0.0 ? rock : surfRock(vSurf.zw);
             float s = clamp(swashAmount, 0.0, 1.0) * layerEnd
-                      * (1.0 - smoothstep(SWASH_ROCK_FROM, SWASH_ROCK_TO, landRock));
+                      * (1.0 - smoothstep(SWASH_ROCK_FROM, SWASH_ROCK_TO, landRock)) * (1.0 - stoneCut);
             // The sheet: thicker behind, thin at the front, thinning out while it runs back
             float depth = clamp(inFront / max(0.5 * reach, 1e-3), 0.0, 1.0);
             swashA = s * smoothstep(0.0, soft, inFront) * (0.08 + 0.2 * depth) * (1.0 - 0.6 * back);
@@ -304,6 +350,12 @@ const float SURF_LACE_WAVES = 16.0;
                 }
             }
             swashWet = s * (1.0 - pow(clamp(since / SWASH_DRY, 0.0, 1.0), 0.7)) * (1.0 - smoothstep(0.85, 1.0, hr));
+            // (water_surf_stone: white water at the foot of a stone, wet ground there until it dries)
+            if(stoneBurst > 0.0)
+            {
+                swashFoam = max(swashFoam, stoneBurst * layerEnd);
+                swashWet = max(swashWet, min(2.0 * stoneBurst, 1.0) * layerEnd);
+            }
             // (water_surf_rock: the burst at the foot of the rock, white, and the rock it hit stays wet until it dries)
             if(rockBurst > 0.0)
             {
@@ -472,6 +524,10 @@ const float SURF_LACE_WAVES = 16.0;
                         min(uSurfRock.y * rockBurst * rockOpen * (1.0 - swamp) * (1.0 - ice)
                             * smoothstep(0.3, 0.48, 0.55 + 0.5 * lace + 0.3 * detail + 0.25 * grain), 1.0) * 0.9);
     }
+    // (water_surf_stone: white water and spray at the foot of a stone, over the water)
+    if(stoneBurst > 0.0)
+        color = mix(color, vec3(0.9, 0.94, 0.93) * (0.92 + 0.08 * grain),
+                    min(stoneBurst * (1.0 - swamp) * (1.0 - ice), 1.0) * 0.9);
 #endif
 #if WATER_AT == WATER_AT_EDGE_FOAM
         // Surf: a lace of foam where the water runs up the beach (water_surf)

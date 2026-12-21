@@ -148,6 +148,22 @@ struct MudBank
     float vary;
 };
 MudBank getMudBank();
+/// Waves at the stones of the shore (setting "water_surf_stone": the swash does not run under a stone, it breaks at
+/// its foot and throws spray). strength: share of the effect ("water_surf_stone_percent" as a share); reachPx: radius
+/// of the foot of a stone in world pixels ("water_surf_stone_reach_px"), where the swash ends; sprayPx: how far the
+/// spray is thrown beyond that in world pixels ("water_surf_stone_spray_px"); density: share of the spray that
+/// shows ("water_surf_stone_grain_percent"). Off: on = false, the rest 0. Only with the surf (water_surf)
+struct StoneShore
+{
+    bool on;
+    float strength;
+    float reachPx;
+    float sprayPx;
+    float density;
+};
+StoneShore getStoneShore();
+/// World pixels per node spacing as the shader reckons them (NODE_PX in WaterSurface.frag.glsl)
+constexpr float SURF_NODE_PX = 52.f;
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a
 /// small fountain of gas appears, rare, random, fixed to the world, no noise in a still image, no effect on the game.
 /// 0 as before (bit identical), 1 subtle, 2 clear, 3 strong. Events: the ground is divided into cells
@@ -458,6 +474,12 @@ public:
     /// The same per texel of the surf distance (getSurfTextureSize, interpolated between the nodes), 0..255: the
     /// shader reads it from the blue channel of that texture
     const std::vector<uint8_t>& getSurfRockTexture() const { return surfRock_; }
+    /// Stones at the shore (water_surf_stone): the nodes with a stone (granite, decoration) as a soft disc per node on
+    /// the grid of the surf texture, 0..255 (the shader reads it from the alpha channel of that texture: 255 at the
+    /// node, 0 one node spacing away). Empty without stones. Changes of the set bump getStoneSerial.
+    void setStoneNodes(const std::vector<uint8_t>& nodeStone);
+    const std::vector<uint8_t>& getSurfStoneTexture() const { return surfStone_; }
+    unsigned getStoneSerial() const { return stoneSerial_; }
     /// Exact signed distance at a point of the ground plane (node spacings, x across, y down from node (0, 0))
     float getSurfDistanceAt(const std::vector<bool>& isWater, float px, float py) const;
     /// The distance as the shader samples it from the texture at a point of the ground plane
@@ -536,6 +558,8 @@ private:
     std::vector<uint16_t> surfTexture_;
     std::vector<float> rockNodes_;
     std::vector<uint8_t> surfRock_;
+    std::vector<uint8_t> surfStone_;
+    unsigned stoneSerial_ = 0;
     std::array<unsigned, 2> surfTextureSize_ = {{0, 0}};
     unsigned surfSerial_ = 0;
     void buildSurfDistance(const std::vector<bool>& isWater);

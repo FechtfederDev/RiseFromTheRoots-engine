@@ -82,6 +82,9 @@ uniform vec4 uSurf;
 uniform vec3 uSeaColor[3];
 varying vec4 vSurf;
 uniform sampler2D uSurfTexture;
+// Stones at the shore (water_surf_stone, waterSurface::getStoneShore): strength, the value of the disc of a stone at
+// its foot (1 at the node, 0 one node spacing away), reach of the spray in node spacings, share of the spray shown
+uniform vec4 uStone;
 uniform vec2 uSurfTextureSize;
 // Flow of the rivers (graphicsMod::riverFlow): (no surf where the water flows, data view), 0 = as before. The field is
 // the texture uRiverTexture (riverFlow::Field::getTexture: direction times strength on red and green, the strength on
@@ -216,6 +219,9 @@ void main()
     float rock = 0.0;
     float rockHit = 0.0;
     float rockBurst = 0.0;
+    // (water_surf_stone: the cut of the swash at the foot of a stone, the burst of the waves there)
+    float stoneCut = 0.0;
+    float stoneBurst = 0.0;
     // (rocks break the waves even in a sheltered bay: the strength of the surf there at least ROCK_OPEN)
     // (water_river: no surf where the water flows, the more the stronger)
     float surfOpen = vSurf.y;
