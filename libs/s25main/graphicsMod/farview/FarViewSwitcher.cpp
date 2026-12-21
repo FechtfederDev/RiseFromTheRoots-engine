@@ -6,6 +6,8 @@
 #include "CollisionDetection.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewEconomy.h"
+#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
@@ -150,13 +152,15 @@ void draw(const GamePlayer& player)
     drawArrow(layout.next, 1);
     goodsPanel::draw(player);
     militaryPanel::draw(player);
+    economyPanel::draw(player);
 }
 
 bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
-    if(goodsPanel::onClick(pos, viewer.getPlayer()) || militaryPanel::onClick(pos, viewer))
+    if(goodsPanel::onClick(pos, viewer.getPlayer()) || militaryPanel::onClick(pos, viewer)
+       || economyPanel::onClick(pos, viewer.getPlayer()))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
     {
@@ -211,6 +215,7 @@ void startGame(const bool sitesShown)
     set(View::Off);
     setSitesShown(sitesShown);
     goods::resetPicked();
+    clearChosenWorkshops();
 }
 
 } // namespace graphicsMod::farView::switcher

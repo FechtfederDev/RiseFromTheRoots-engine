@@ -1,0 +1,175 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/farview/FarViewEconomyPanel.h"
+#include "AddonHelperFunctions.h"
+#include "BuildingRegister.h"
+#include "CollisionDetection.h"
+#include "GamePlayer.h"
+#include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewEconomy.h"
+#include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/ui/UiFont.h"
+#include "graphicsMod/ui/UiPainter.h"
+#include "graphicsMod/ui/UiTheme.h"
+#include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
+#include "ingameWindows/iwBuildingProductivities.h"
+#include "mygettext/mygettext.h"
+#include "ogl/FontStyle.h"
+#include "ogl/ITexture.h"
+#include "world/GameWorld.h"
+#include "gameTypes/BuildingCount.h"
+#include "gameData/BuildingConsts.h"
+#include <algorithm>
+#include <string>
+
+namespace graphicsMod::farView::economyPanel {
+
+namespace {
+    namespace tok = uiTokens;
+    /// Two types side by side as in the window of the productivities: its 30 types in 15 rows fit a screen of 600
+    /// pixels
+    constexpr int COLUMNS = 2;
+    /// A field: the picture of the type beside its number over the bar of its productivity
+    constexpr Extent CELL_SIZE(124, 32);
+    constexpr int PICTURE_SIZE = 28;
+    /// Where the number, the per cent and the bar begin right of the picture
+    constexpr int FIGURES_LEFT = PICTURE_SIZE + 8;
+    constexpr int FIGURES_RIGHT_PAD = 6;
+    /// Middle of the line of the number and the per cent from the top of a field
+    constexpr int TEXT_LINE_Y = 10;
+    constexpr int BAR_TOP = 20;
+    constexpr int BAR_HEIGHT = 6;
+    constexpr int HEADING_HEIGHT = 22;
+    /// Free space inside the frame
+    constexpr int PAD = 10;
+    /// At least between the window and each edge of the screen, as for the window of the goods at the left
+    constexpr int SCREEN_MARGIN = 28;
+    constexpr float FIGURES_TEXT_SIZE = 13.f;
+    constexpr unsigned MAX_PER_CENT = 100;
+    /// Opacity of the empty part of the bar of the productivity
+    constexpr float BAR_EMPTY_ALPHA = 0.7f;
+
+    uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
+
+    void drawCell(const Cell& cell, const Figures& figures, const GamePlayer& player)
+    {
+        const uiPainter::RectF r = toRect(cell.rect).grown(-1.f);
+        if(isChosenWorkshop(cell.type))
+        {
+            uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
+            uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
+        }
+        const int pictureTop = cell.rect.top + (static_cast<int>(CELL_SIZE.y) - PICTURE_SIZE) / 2;
+        const Rect pictureBox(Position(cell.rect.left + 2, pictureTop), Extent(PICTURE_SIZE, PICTURE_SIZE));
+        if(ITexture* texture = uiTheme::getBuildingPicture(player.nation, cell.type))
+            goodsPanel::drawPicture(*texture, pictureBox);
+
+        const int left = cell.rect.left + FIGURES_LEFT;
+        const int right = cell.rect.left + static_cast<int>(CELL_SIZE.x) - FIGURES_RIGHT_PAD;
+        const int textY = cell.rect.top + TEXT_LINE_Y;
+        const bool hasAny = figures.count > 0;
+        goodsPanel::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(left, textY),
+                             std::to_string(figures.count), FontStyle::LEFT | FontStyle::VCENTER,
+                             hasAny ? tok::TEXT : tok::TEXT_QUIET);
+        if(!hasAny)
+            return;
+        const unsigned productivity = std::min(figures.productivity, MAX_PER_CENT);
+        goodsPanel::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(right, textY),
+                             std::to_string(productivity) + " %", FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
+        const uiPainter::RectF bar(static_cast<float>(left), static_cast<float>(cell.rect.top + BAR_TOP),
+                                   static_cast<float>(right), static_cast<float>(cell.rect.top + BAR_TOP + BAR_HEIGHT));
+        uiPainter::fillRect(bar, tok::withAlpha(tok::INK, BAR_EMPTY_ALPHA));
+        const float filled = bar.left + bar.getWidth() * static_cast<float>(productivity) / MAX_PER_CENT;
+        if(filled > bar.left)
+            uiPainter::fillRect(uiPainter::RectF(bar.left, bar.top, filled, bar.bottom),
+                                tok::fromArgb(getProductivityColor(productivity)));
+    }
+} // namespace
+
+Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types)
+{
+    Layout layout;
+    const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
+    const int rows = (static_cast<int>(types.size()) + COLUMNS - 1) / COLUMNS;
+    const int height = 2 * PAD + HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y);
+    const int left = std::max(SCREEN_MARGIN, static_cast<int>(screenSize.x) - SCREEN_MARGIN - width);
+    const int top = std::max(SCREEN_MARGIN, (static_cast<int>(screenSize.y) - height) / 2);
+    layout.frame = Rect(Position(left, top), Extent(width, height));
+    layout.heading = Rect(Position(left + PAD, top + PAD), Extent(width - 2 * PAD, HEADING_HEIGHT));
+    const int cellsTop = top + PAD + HEADING_HEIGHT;
+    for(unsigned i = 0; i < types.size(); ++i)
+    {
+        const int column = static_cast<int>(i) % COLUMNS;
+        const int row = static_cast<int>(i) / COLUMNS;
+        layout.cells.push_back(Cell{Rect(Position(left + PAD + column * static_cast<int>(CELL_SIZE.x),
+                                                  cellsTop + row * static_cast<int>(CELL_SIZE.y)),
+                                         CELL_SIZE),
+                                    types[i]});
+    }
+    return layout;
+}
+
+Hit getHit(const Layout& layout, const Position& pos)
+{
+    if(!isPointInRect(pos, layout.frame))
+        return Hit{};
+    if(isPointInRect(pos, layout.heading))
+        return Hit{true, std::nullopt, true};
+    for(const Cell& cell : layout.cells)
+    {
+        if(isPointInRect(pos, cell.rect))
+            return Hit{true, cell.type};
+    }
+    return Hit{true};
+}
+
+std::vector<BuildingType> getTypes(const GamePlayer& player)
+{
+    const auto& all = iwBuildingProductivities::allIcons;
+    std::vector<BuildingType> types(all.begin(), all.end());
+    helpers::eraseIf(types, makeIsUnusedBuilding(player.getGameWorld().getGGS()));
+    return types;
+}
+
+Figures getFigures(const GamePlayer& player, const BuildingType type)
+{
+    const BuildingRegister& buildings = player.getBuildingRegister();
+    return Figures{buildings.getBuildingNums().buildings[type], buildings.calcAverageProductivity(type)};
+}
+
+bool isShown()
+{
+    return isEnabled() && sitesShown() && showsEconomyPlan();
+}
+
+void draw(const GamePlayer& player)
+{
+    if(!isShown())
+        return;
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player));
+    goodsPanel::drawFrame(layout.frame);
+    // (the pictures are small: the heading names the type under the mouse)
+    const Hit hovered = getHit(layout, VIDEODRIVER.getMousePos());
+    goodsPanel::drawHeadingLine(layout.heading, hovered.type ? _(BUILDING_NAMES[*hovered.type]) : _("Workshops"),
+                                !hasChosenWorkshops());
+    for(const Cell& cell : layout.cells)
+        drawCell(cell, getFigures(player, cell.type), player);
+}
+
+bool onClick(const Position& pos, const GamePlayer& player)
+{
+    if(!isShown())
+        return false;
+    const Hit hit = getHit(getLayout(VIDEODRIVER.getRenderSize(), getTypes(player)), pos);
+    if(hit.type)
+        chooseWorkshop(*hit.type);
+    else if(hit.isHeading)
+        clearChosenWorkshops();
+    return hit.isInside;
+}
+
+} // namespace graphicsMod::farView::economyPanel

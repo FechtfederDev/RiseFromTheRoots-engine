@@ -1,0 +1,66 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "Rect.h"
+#include "gameTypes/BuildingType.h"
+#include <optional>
+#include <vector>
+
+class GamePlayer;
+
+/// The window of the workshops at the right of the workshops view as a plan: the types of the window of the
+/// productivities of the game, each with the number of the own buildings and their average productivity as that window
+/// shows it. A click on a type adds it to the highlighted ones or takes it out again (farView::chooseWorkshop), a click
+/// on the heading highlights all again, the heading names the type under the mouse. Display only: it reads the
+/// buildings of the own player and nothing else.
+namespace graphicsMod::farView::economyPanel {
+
+/// The field of a type with its picture, its number and its productivity
+struct Cell
+{
+    Rect rect;
+    BuildingType type;
+};
+/// Where the parts of the window stand on the screen, in pixels of the interface
+struct Layout
+{
+    Rect frame;
+    Rect heading;
+    std::vector<Cell> cells;
+};
+/// The window with the types for a screen of this size, floating a little off its right edge and centred in its height
+Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types);
+
+/// What a click hits: a type, the heading, the window elsewhere or nothing of it
+struct Hit
+{
+    bool isInside = false;
+    std::optional<BuildingType> type = std::nullopt;
+    bool isHeading = false;
+};
+Hit getHit(const Layout& layout, const Position& pos);
+
+/// The types the window lists for player: the workshops in the order of the window of the productivities, without
+/// those the addons of the game leave out
+std::vector<BuildingType> getTypes(const GamePlayer& player);
+
+/// What the window shows of a type: the finished buildings of player and their average productivity in per cent
+struct Figures
+{
+    unsigned count;
+    unsigned productivity;
+};
+Figures getFigures(const GamePlayer& player, BuildingType type);
+
+/// True while the window is shown: with the workshops view as a plan
+bool isShown();
+/// Draws the window with the buildings of player, if it is shown
+void draw(const GamePlayer& player);
+/// Chooses what a click hits; true if it is inside the window (the click is used up)
+bool onClick(const Position& pos, const GamePlayer& player);
+
+} // namespace graphicsMod::farView::economyPanel

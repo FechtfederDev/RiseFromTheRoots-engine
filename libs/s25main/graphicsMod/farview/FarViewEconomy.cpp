@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/farview/FarViewEconomy.h"
+#include "RTTR_Assert.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
+#include "helpers/containerUtils.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include <algorithm>
 #include <cmath>
@@ -30,9 +32,48 @@ bool isWorkshop(const BuildingType type)
     return std::find(types.begin(), types.end(), type) != types.end();
 }
 
+namespace {
+    std::vector<BuildingType>& chosenWorkshops()
+    {
+        static std::vector<BuildingType> chosen;
+        return chosen;
+    }
+} // namespace
+
+const std::vector<BuildingType>& getChosenWorkshops()
+{
+    return chosenWorkshops();
+}
+
+bool hasChosenWorkshops()
+{
+    return !chosenWorkshops().empty();
+}
+
+bool isChosenWorkshop(const BuildingType type)
+{
+    return helpers::contains(chosenWorkshops(), type);
+}
+
+void chooseWorkshop(const BuildingType type)
+{
+    RTTR_Assert(isWorkshop(type));
+    std::vector<BuildingType>& chosen = chosenWorkshops();
+    const auto it = std::find(chosen.begin(), chosen.end(), type);
+    if(it == chosen.end())
+        chosen.push_back(type);
+    else
+        chosen.erase(it);
+}
+
+void clearChosenWorkshops()
+{
+    chosenWorkshops().clear();
+}
+
 bool isHighlightedWorkshop(const BuildingType type)
 {
-    return isWorkshop(type);
+    return isWorkshop(type) && (!hasChosenWorkshops() || isChosenWorkshop(type));
 }
 
 std::vector<Spot> EconomyRenderer::getSpots(const BuildingFacts& building) const

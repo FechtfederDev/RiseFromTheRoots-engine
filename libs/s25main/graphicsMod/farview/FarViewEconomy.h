@@ -6,6 +6,7 @@
 
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "gameTypes/BuildingType.h"
+#include <vector>
 
 namespace graphicsMod::farView {
 
@@ -21,7 +22,17 @@ unsigned getProductivityColor(unsigned productivity);
 /// catapult, the lookout tower, the military buildings and the stores are none)
 bool isWorkshop(BuildingType type);
 
-/// The workshops view as a plan highlights the own buildings of this type
+/// The types of workshops chosen in the window of the workshops view (economyPanel), in the order they were chosen.
+/// The choice lasts while the game runs, it is not saved.
+const std::vector<BuildingType>& getChosenWorkshops();
+bool hasChosenWorkshops();
+bool isChosenWorkshop(BuildingType type);
+/// Adds a type of workshop to the chosen ones, or takes it out if it was chosen
+void chooseWorkshop(BuildingType type);
+/// No type is chosen any more: all workshops are highlighted again
+void clearChosenWorkshops();
+
+/// The workshops view as a plan highlights the own buildings of this type: the chosen workshops, all with none chosen
 bool isHighlightedWorkshop(BuildingType type);
 
 /// The economy view: a spot under every production building, red where it runs badly, green where it runs well
