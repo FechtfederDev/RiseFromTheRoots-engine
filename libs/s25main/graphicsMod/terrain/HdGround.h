@@ -32,6 +32,10 @@
 /// against its mean height; the materials within "kante" of the highest value are blended by their distance to it
 /// (the grass grows over the soil along its own relief). The texture "datei" stays the fallback (Source::Texture).
 ///
+/// Lava with stones: the optional block "boden_lava" lists textures of the stones per lava terrain like "boden"
+/// ("terrain", "datei", "px_pro_knoten"): the color of the stones in RGB, their cover in A (1 stone, 0 lava). The lava
+/// surface samples it in world coordinates instead of the stones of the original texture.
+///
 /// Display only: nothing in game state, savegames, replays or network changes. Game independent: the caller gives the
 /// folder of the package chosen for the ground (hdAssets::selectGroundPackage) and a decoder for its images, the shader
 /// gets the texture of a terrain by its name. Without a package the ground is as before (bit identical).
@@ -75,6 +79,10 @@ struct Spec
 /// Elements of the block "boden" of a package description (empty without it). Throws std::runtime_error for an element
 /// without terrain or file, a second element of the same terrain or a value out of range.
 std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description);
+
+/// Elements of the block "boden_lava" (empty without it); of an element only terrain, file and pxPerNode. Throws
+/// std::runtime_error as parseSpecs.
+std::vector<Spec> parseLavaSpecs(const boost::property_tree::ptree& description);
 
 /// One element of the block "boden_materialien"
 struct MaterialSpec
@@ -138,14 +146,17 @@ enum class Source
 
 /// Makes the textures of the package in folder dir the current ones for the terrains of the map with these names (dir
 /// empty: none). Reads the description and the images only when dir, terrains or source differ from the current ones,
-/// and only for these terrains, each image once however many terrains and materials use it; a terrain is blended if
-/// source is Materials, it has a mix and all of its materials could be read, else it shows its texture; an image that
-/// cannot be used leaves its terrain original. Needs the GL context. Returns lines for the log (empty when nothing
-/// was read).
+/// and only for these terrains (with the stones of their lava), each image once however many terrains and materials
+/// use it; a terrain is blended if source is Materials, it has a mix and all of its materials could be read, else it
+/// shows its texture; an image that cannot be used leaves its terrain original. Needs the GL context. Returns lines
+/// for the log (empty when nothing was read).
 std::vector<std::string> sync(const std::string& dir, const Decoder& decode, const std::vector<std::string>& terrains,
                               Source source = Source::Materials);
 /// Texture of the terrain with this name in the current package, nullptr if it has none
 const Tile* find(const std::string& terrain);
+/// Texture of the stones of the lava terrain with this name in the current package (block "boden_lava"), nullptr if
+/// it has none
+const Tile* findLava(const std::string& terrain);
 
 /// Factor per channel on the texture: its mean color moved by tile.colorMatch towards the mean color of the original
 /// texture (1 without one)

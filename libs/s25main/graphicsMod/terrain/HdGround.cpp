@@ -17,6 +17,7 @@
 #include <boost/property_tree/ptree.hpp>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <unordered_map>
@@ -56,6 +57,8 @@ namespace {
         std::unordered_map<std::string, std::unique_ptr<LoadedImage>> images;
         std::unordered_map<std::string, std::unique_ptr<Material>> materials;
         std::unordered_map<std::string, std::unique_ptr<Tile>> tiles;
+        /// The stones of the lava terrains (block "boden_lava")
+        std::unordered_map<std::string, std::unique_ptr<Tile>> lavaTiles;
         /// The weight map of the map with this period
         gl::Texture weights;
         std::array<float, 2> weightPeriod = {};
@@ -74,6 +77,7 @@ namespace {
     {
         State& s = state();
         s.tiles.clear();
+        s.lavaTiles.clear();
         s.materials.clear();
         s.images.clear();
         s.weights.reset();
@@ -306,24 +310,48 @@ namespace {
                               * static_cast<float>(multiple);
         return repeats / periodPx;
     }
+
+    using Tiles = std::unordered_map<std::string, std::unique_ptr<Tile>>;
+    const Tile* findTile(const Tiles& tiles, const std::string& terrain)
+    {
+        const auto it = tiles.find(terrain);
+        return it == tiles.end() ? nullptr : it->second.get();
+    }
+
+    /// Elements of a block with terrain, file and texture pixels per node, each terrain once; readMore reads the other
+    /// values of an element
+    std::vector<Spec> parseTerrainBlock(const boost::property_tree::ptree& description, const std::string& block,
+                                        const std::function<void(const boost::property_tree::ptree&, Spec&)>& readMore)
+    {
+        std::vector<Spec> specs;
+        const auto elements = description.get_child_optional(block);
+        if(!elements)
+            return specs;
+        for(const auto& child : *elements)
+        {
+            const boost::property_tree::ptree& element = child.second;
+            Spec spec;
+            spec.terrain = element.get<std::string>("terrain", "");
+            spec.file = element.get<std::string>("datei", "");
+            if(spec.terrain.empty() || spec.file.empty())
+                throw std::runtime_error("every element of '" + block + "' needs 'terrain' and 'datei'");
+            spec.pxPerNode = readValue(element, "px_pro_knoten", DEFAULT_PX_PER_NODE, 1.f,
+                                       static_cast<float>(MAX_TEXTURE_SIZE), spec.terrain);
+            if(readMore)
+                readMore(element, spec);
+            const bool twice =
+              helpers::containsIf(specs, [&](const Spec& other) { return other.terrain == spec.terrain; });
+            if(twice)
+                throw std::runtime_error("terrain " + spec.terrain + " is twice in '" + block + "'");
+            specs.push_back(spec);
+        }
+        return specs;
+    }
 } // namespace
 
 std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description)
 {
-    std::vector<Spec> specs;
-    const auto ground = description.get_child_optional("boden");
-    if(!ground)
-        return specs;
-    for(const auto& child : *ground)
-    {
-        const boost::property_tree::ptree& element = child.second;
-        Spec spec;
-        spec.terrain = element.get<std::string>("terrain", "");
-        spec.file = element.get<std::string>("datei", "");
-        if(spec.terrain.empty() || spec.file.empty())
-            throw std::runtime_error("every element of 'boden' needs 'terrain' and 'datei'");
-        spec.pxPerNode = readValue(element, "px_pro_knoten", DEFAULT_PX_PER_NODE, 1.f,
-                                   static_cast<float>(MAX_TEXTURE_SIZE), spec.terrain);
+    return parseTerrainBlock(description, "boden", [](const boost::property_tree::ptree& element, Spec& spec) {
         spec.colorMatch = readValue(element, "farbangleich", 0.f, 0.f, 1.f, spec.terrain);
         if(const auto mix = element.get_child_optional("mischung"))
         {
@@ -342,13 +370,12 @@ std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description)
             spec.edge = readValue(element, "kante", spec.edge, 1e-3f, MAX_BLEND_VALUE, spec.terrain);
             spec.heightBlend = readValue(element, "hoehenblende", spec.heightBlend, 0.f, MAX_BLEND_VALUE, spec.terrain);
         }
-        const bool twice =
-          helpers::containsIf(specs, [&](const Spec& other) { return other.terrain == spec.terrain; });
-        if(twice)
-            throw std::runtime_error("terrain " + spec.terrain + " is twice in 'boden'");
-        specs.push_back(spec);
-    }
-    return specs;
+    });
+}
+
+std::vector<Spec> parseLavaSpecs(const boost::property_tree::ptree& description)
+{
+    return parseTerrainBlock(description, "boden_lava", nullptr);
 }
 
 std::vector<MaterialSpec> parseMaterialSpecs(const boost::property_tree::ptree& description)
@@ -399,6 +426,7 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, con
     if(s.dir == dir && s.source == source && s.terrains == terrains)
         return messages;
     s.tiles.clear();
+    s.lavaTiles.clear();
     s.materials.clear();
     s.images.clear();
     s.dir = dir;
@@ -409,15 +437,19 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, con
     const boost::filesystem::path dirPath(dir);
     const std::string descPath = (dirPath / "hd.json").string();
     std::vector<Spec> specs;
+    std::vector<Spec> lavaSpecs;
     std::vector<MaterialSpec> materialSpecs;
     try
     {
         boost::property_tree::ptree tree;
         boost::property_tree::read_json(descPath, tree);
         specs = parseSpecs(tree);
+        lavaSpecs = parseLavaSpecs(tree);
         materialSpecs = parseMaterialSpecs(tree);
         // (only the terrains of the map)
-        helpers::eraseIf(specs, [&](const Spec& spec) { return !helpers::contains(terrains, spec.terrain); });
+        const auto notOnMap = [&](const Spec& spec) { return !helpers::contains(terrains, spec.terrain); };
+        helpers::eraseIf(specs, notOnMap);
+        helpers::eraseIf(lavaSpecs, notOnMap);
     } catch(const std::exception& e)
     {
         messages.push_back("cannot read " + descPath + ": " + e.what());
@@ -472,14 +504,33 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, con
                            + std::to_string(s.materials.size()) + " materials, " + std::to_string(s.images.size())
                            + " images) from " + descPath);
     }
+    for(const Spec& spec : lavaSpecs)
+    {
+        try
+        {
+            s.lavaTiles[spec.terrain] = loadTile(s, spec, dirPath, decode);
+        } catch(const std::exception& e)
+        {
+            messages.push_back(spec.terrain + " keeps the stones of its original texture, " + spec.file + ": "
+                               + e.what());
+        }
+    }
+    if(!lavaSpecs.empty())
+    {
+        messages.push_back(std::to_string(s.lavaTiles.size()) + " of " + std::to_string(lavaSpecs.size())
+                           + " lava terrains of the map with HD stones from " + descPath);
+    }
     return messages;
 }
 
 const Tile* find(const std::string& terrain)
 {
-    const State& s = state();
-    const auto it = s.tiles.find(terrain);
-    return it == s.tiles.end() ? nullptr : it->second.get();
+    return findTile(state().tiles, terrain);
+}
+
+const Tile* findLava(const std::string& terrain)
+{
+    return findTile(state().lavaTiles, terrain);
 }
 
 std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean)

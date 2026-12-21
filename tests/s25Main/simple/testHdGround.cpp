@@ -193,6 +193,29 @@ BOOST_AUTO_TEST_CASE(BrokenGroundBlocksAreRejected)
     }
 }
 
+BOOST_AUTO_TEST_CASE(StonesOfTheLavaBlock)
+{
+    BOOST_TEST(
+      hdg::parseLavaSpecs(parseJson(R"({"version": 1, "boden": [{"terrain": "a", "datei": "a.png"}]})")).empty());
+    const auto specs = hdg::parseLavaSpecs(parseJson(R"({"version": 1, "boden_lava": [
+        {"terrain": "wl_lavaManyStone", "datei": "lava/many.png", "px_pro_knoten": 168, "farbangleich": 0.5},
+        {"terrain": "wl_lavaFewStone", "datei": "lava/few.png"}]})"));
+    BOOST_TEST_REQUIRE(specs.size() == 2u);
+    BOOST_TEST(specs[0].terrain == "wl_lavaManyStone");
+    BOOST_TEST(specs[0].file == "lava/many.png");
+    BOOST_TEST(specs[0].pxPerNode == 168.f);
+    // (only terrain, file and texture pixels per node)
+    BOOST_TEST(specs[0].colorMatch == 0.f);
+    BOOST_TEST(specs[1].pxPerNode == hdg::DEFAULT_PX_PER_NODE);
+    for(const char* text :
+        {R"({"boden_lava": [{"datei": "a.png"}]})",
+         R"({"boden_lava": [{"terrain": "a", "datei": "a.png", "px_pro_knoten": 0}]})",
+         R"({"boden_lava": [{"terrain": "a", "datei": "a.png"}, {"terrain": "a", "datei": "b.png"}]})"})
+    {
+        BOOST_CHECK_THROW(hdg::parseLavaSpecs(parseJson(text)), std::runtime_error);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(OnlySquarePowerOfTwoTextures)
 {
     BOOST_TEST(hdg::isValidSize(512, 512));
@@ -532,6 +555,39 @@ BOOST_FIXTURE_TEST_CASE(OnlyTheTerrainsOfTheMapAndEachImageOnce, FakeTextureGlFi
     BOOST_TEST(!hdg::find("gl_desert1"));
     BOOST_TEST_REQUIRE(hdg::find("wi_snow"));
     BOOST_TEST(hdg::find("wi_snow")->numMaterials == 1u);
+}
+
+BOOST_FIXTURE_TEST_CASE(LavaTerrainsGetTheirHdStones, FakeTextureGlFixture)
+{
+    const rttr::test::TmpFolder tmp;
+    const bfs::path dir = tmp.get() / "a";
+    bfs::create_directories(dir);
+    bnw::ofstream(dir / "hd.json") << R"({"version": 1, "eintraege": [],
+        "boden": [{"terrain": "wl_alpPasture", "datei": "512.png"}],
+        "boden_lava": [{"terrain": "wl_lavaManyStone", "datei": "512.png", "px_pro_knoten": 168},
+                       {"terrain": "wl_lavaFewStone", "datei": "broken.png"},
+                       {"terrain": "wl_lava", "datei": "256.png"}]})";
+    const std::vector<std::string> terrains = {"wl_alpPasture", "wl_lavaManyStone", "wl_lavaFewStone"};
+
+    const GLuint before = FakeTextureGl::nextName;
+    BOOST_TEST(!hdg::sync(dir.string(), decode, terrains).empty());
+    const hdg::Tile* stones = hdg::findLava("wl_lavaManyStone");
+    BOOST_TEST_REQUIRE(stones);
+    BOOST_TEST(stones->size == 512u);
+    BOOST_TEST(stones->pxPerNode == 168.f);
+    // The stones are no ground of their terrain, and the image of the ground is read once
+    BOOST_TEST(!hdg::find("wl_lavaManyStone"));
+    BOOST_TEST(!hdg::findLava("wl_alpPasture"));
+    BOOST_TEST_REQUIRE(hdg::find("wl_alpPasture"));
+    BOOST_TEST(hdg::find("wl_alpPasture")->texture == stones->texture);
+    BOOST_TEST(FakeTextureGl::nextName - before == 1u);
+    // A broken image keeps the original stones, a terrain not on the map is not read
+    BOOST_TEST(!hdg::findLava("wl_lavaFewStone"));
+    BOOST_TEST(!hdg::findLava("wl_lava"));
+
+    // No package: the original stones
+    hdg::sync("", decode, terrains);
+    BOOST_TEST(!hdg::findLava("wl_lavaManyStone"));
 }
 
 BOOST_FIXTURE_TEST_CASE(TexturesAreFilteredAnisotropicallyWhereTheDriverCan, FakeTextureGlFixture)

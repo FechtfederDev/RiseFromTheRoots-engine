@@ -64,7 +64,7 @@ namespace {
         GLint period = -1, base = -1, rot = -1, shift = -1, shadeScale = -1, groundY = -1, texture = -1, texel = -1;
         GLint stones = -1, seam = -1, profile = -1, flow = -1, pulse = -1, crustCells = -1, rim = -1, rimBreaks = -1;
         GLint seamWidth = -1, rimReach = -1, cells = -1, random = -1, ash = -1, rimLook = -1, bright = -1;
-        GLint rimSoft = -1, sear = -1, stoneTone = -1;
+        GLint rimSoft = -1, sear = -1, stoneTone = -1, stoneHdUv = -1;
     };
     /// Texture units of the random values of the plates and of the table of random values (breaks of the rim, embers)
     constexpr GLenum CELL_UNIT = GL_TEXTURE3;
@@ -122,6 +122,7 @@ namespace {
             p.texel = glGetUniformLocation(program, "uTexel");
             p.stones = glGetUniformLocation(program, "uStones");
             p.stoneTone = glGetUniformLocation(program, "uStoneTone");
+            p.stoneHdUv = glGetUniformLocation(program, "uStoneHdUv");
             p.seam = glGetUniformLocation(program, "uSeam");
             p.profile = glGetUniformLocation(program, "uProfile");
             p.flow = glGetUniformLocation(program, "uFlow");
@@ -777,8 +778,7 @@ Info getInfo()
 }
 
 DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const LavaField& field,
-                     const std::array<float, 2>& periodPx, float shadeScale, Landscape landscape, unsigned stoneTexture,
-                     const std::array<float, 3>& stoneTone)
+                     const std::array<float, 2>& periodPx, float shadeScale, Landscape landscape, const Stones& stones)
     : active_(false)
 {
     if(!isShown(context) || field.empty() || periodPx[0] <= 0 || periodPx[1] <= 0)
@@ -790,16 +790,17 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Lava
     prevCells_ =
       bindOnUnit(CELL_UNIT, getCellTexture(getCrustCells({{periodPx[0], periodPx[1] * frame::GROUND_Y_SCALE}})));
     prevRandom_ = bindOnUnit(RANDOM_UNIT, getRandomTexture());
-    if(stoneTexture)
+    if(stones.texture)
     {
-        const std::array<float, 2> texel = getTexel(stoneTexture);
+        const std::array<float, 2> texel = getTexel(stones.texture);
         GLint prev = 0;
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
         prevTexture_ = prev;
-        glBindTexture(GL_TEXTURE_2D, stoneTexture);
+        glBindTexture(GL_TEXTURE_2D, stones.texture);
         glUniform2f(prog->texel, texel[0], texel[1]);
         glUniform1f(prog->stones, 1.f);
-        glUniform3fv(prog->stoneTone, 1, stoneTone.data());
+        glUniform3fv(prog->stoneTone, 1, stones.tone.data());
+        glUniform4fv(prog->stoneHdUv, 1, stones.hdUv.data());
     }
     // Attributes per vertex on texture units 1 and 2, a client array (the terrain may use buffer objects for its other
     // arrays: their pointers are already set, so unbinding the buffer does not change them)

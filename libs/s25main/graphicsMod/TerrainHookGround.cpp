@@ -408,6 +408,7 @@ void TerrainHook::Ground::updateHdPaints()
     const unsigned numTerrains = view_.getNumTerrains();
     hdPaints_.assign(numTerrains, hdGround::Paint{});
     hdTones_.clear();
+    hdLavaStones_.clear();
     if(!surface_)
         return;
     const hdAssets::PackageInfo* const package = hdAssets::getGroundPackage();
@@ -431,6 +432,11 @@ void TerrainHook::Ground::updateHdPaints()
     }
     for(const auto t : view_.terrainIndices())
     {
+        if(const hdGround::Tile* stones = hdGround::findLava(view_.get(t).name))
+        {
+            hdLavaStones_.resize(numTerrains, nullptr);
+            hdLavaStones_[t.value] = stones;
+        }
         const hdGround::Tile* tile = hdGround::find(view_.get(t).name);
         if(!tile || !surface_->materials[t.value])
             continue;
@@ -451,6 +457,11 @@ void TerrainHook::Ground::updateHdPaints()
 std::array<float, 9> TerrainHook::Ground::getTone(unsigned terrain) const
 {
     return terrain < hdTones_.size() ? hdTones_[terrain] : colorMatrix::IDENTITY;
+}
+
+const hdGround::Tile* TerrainHook::Ground::getHdLavaStones(unsigned terrain) const
+{
+    return terrain < hdLavaStones_.size() ? hdLavaStones_[terrain] : nullptr;
 }
 
 const hdGround::Paint* TerrainHook::Ground::getHdPaint(MapIdx<MapTerrain> t) const

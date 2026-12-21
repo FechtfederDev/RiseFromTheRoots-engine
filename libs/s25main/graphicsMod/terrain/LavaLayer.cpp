@@ -4,6 +4,8 @@
 
 #include "graphicsMod/terrain/LavaLayer.h"
 #include "graphicsMod/TerrainLavaGround.h"
+#include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/terrain/HdGround.h"
 #include "graphicsMod/terrain/MapGame.h"
 #include "graphicsMod/terrain/TerrainKinds.h"
 
@@ -93,14 +95,27 @@ const std::vector<bool>* LavaLayer::getReplacedEdges(unsigned& firstEdge) const
 
 void LavaLayer::openScope(std::optional<lavaSurface::DrawScope>& scope, MapIdx<MapTerrain> t) const
 {
-    // Lava surface shader (lava with stones keeps the stones of its first animation frame)
+    // Lava surface shader (lava with stones keeps the stones of its first animation frame or takes those of the HD
+    // ground)
     const MapView& desc = view_;
-    if(const LavaSurfaceData* lava = lava_; lava && desc.get(t).kind == MapTerrainKind::Lava)
-        scope.emplace(frame(), lava->field, period_, textureColorDivisor_, getLavaLandscape(desc, t),
-                      lava->stones[t.value] ? game_.getTexture(t) : 0u,
-                      getLavaLandscape(desc, t) == lavaSurface::Landscape::Wasteland ?
-                        terrainLavaGround::getStoneTone(terrainLavaGround::getLevel()) :
-                        std::array<float, 3>{{1.f, 1.f, 1.f}});
+    const LavaSurfaceData* lava = lava_;
+    if(!lava || desc.get(t).kind != MapTerrainKind::Lava)
+        return;
+    const lavaSurface::Landscape landscape = getLavaLandscape(desc, t);
+    lavaSurface::Stones stones;
+    if(lava->stones[t.value])
+    {
+        const hdGround::Tile* hd = ground_ ? ground_->getHdLavaStones(t.value) : nullptr;
+        stones.texture = hd ? hd->texture : game_.getTexture(t);
+        if(hd)
+        {
+            const std::array<float, 2> groundPeriod = {{period_[0], period_[1] * frame::GROUND_Y_SCALE}};
+            stones.hdUv = hdGround::getLattice(hd->pxPerNode, hd->size, groundPeriod).uv;
+        }
+    }
+    if(landscape == lavaSurface::Landscape::Wasteland)
+        stones.tone = terrainLavaGround::getStoneTone(terrainLavaGround::getLevel());
+    scope.emplace(frame(), lava->field, period_, textureColorDivisor_, landscape, stones);
 }
 
 void LavaLayer::buildLava(const MapView& desc, unsigned numTriangles)

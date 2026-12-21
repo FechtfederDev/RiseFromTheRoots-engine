@@ -179,6 +179,7 @@ public:
     /// The terrain is the cobble ground at the lava (terrainLavaGround)
     bool isLavaGround(unsigned terrain) const override;
     std::array<float, 9> getTone(unsigned terrain) const override;
+    const hdGround::Tile* getHdLavaStones(unsigned terrain) const override;
     /// This frame: the coast is shown, with the swamp as water
     bool isCoast() const { return coast_; }
     bool isSwamp() const { return swamp_; }
@@ -237,6 +238,8 @@ private:
     std::vector<hdGround::Paint> hdPaints_;
     /// This frame: getTone per terrain (empty: all the identity)
     std::vector<std::array<float, 9>> hdTones_;
+    /// This frame: getHdLavaStones per terrain (empty: all original)
+    std::vector<const hdGround::Tile*> hdLavaStones_;
     /// Names of the terrains of the map (the HD ground reads only theirs)
     std::vector<std::string> terrainNames_;
     /// Mean color of the original texture per terrain, read once for an HD ground texture (color match, tone)

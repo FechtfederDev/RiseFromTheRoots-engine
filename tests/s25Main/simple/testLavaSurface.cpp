@@ -342,6 +342,8 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheLava)
                boost::test_tools::per_element());
     // The breaks of the rim as the code uploads them
     BOOST_TEST((fs.uniforms.at("uRimBreaks") == glslTest::Variable{"vec2", ls::NUM_RIM_BREAKS}));
+    // The HD stones as the lattice of the HD ground maps the ground position (hdGround::Lattice::uv, row major 2 x 2)
+    BOOST_TEST((fs.uniforms.at("uStoneHdUv") == glslTest::Variable{"vec4"}));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

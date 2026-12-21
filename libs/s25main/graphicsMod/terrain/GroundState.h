@@ -9,9 +9,12 @@
 #include <vector>
 
 namespace graphicsMod {
+namespace hdGround {
+    struct Tile;
+}
 
 /// What the layers of the terrain read of the ground layer (the terrain surface with its coast, in the terrain hook):
-/// the snow its looks per terrain, the lava the cobble ground at it
+/// the snow its looks per terrain, the lava the cobble ground at it and its HD stones
 class GroundState
 {
 public:
@@ -29,6 +32,8 @@ public:
     /// This frame: color matrix from the original color of the terrain to the color its ground is drawn in (the HD
     /// ground, hdGround::getTone; the identity: the original)
     virtual std::array<float, 9> getTone(unsigned terrain) const = 0;
+    /// This frame: the HD texture of the stones of a lava terrain (hdGround::findLava), nullptr: its original stones
+    virtual const hdGround::Tile* getHdLavaStones(unsigned terrain) const = 0;
 };
 
 } // namespace graphicsMod

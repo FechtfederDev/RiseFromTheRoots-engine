@@ -13,6 +13,9 @@ uniform vec2 uTexel;
 uniform float uStones;
 // Factor on the color of the stones (cobbles of the ground at the lava, terrainLavaGround)
 uniform vec3 uStoneTone;
+// HD stones (hdGround::findLava, color in RGB, cover in A): ground position -> uv of the texture (row major 2 x 2); 0:
+// the stones of the texture of the terrain
+uniform vec4 uStoneHdUv;
 uniform float uSeam;
 uniform vec4 uProfile;
 uniform vec2 uFlow;
@@ -268,17 +271,28 @@ void main()
     vec3 stoneColor = vec3(0.0);
     if(uStones > 0.5)
     {
-        vec2 tc2 = vTex / uTexel - 0.5;
-        vec2 ti = floor(tc2);
-        vec2 tf = tc2 - ti;
-        vec3 c00 = texture2D(uTexture, (ti + vec2(0.5, 0.5)) * uTexel).rgb;
-        vec3 c10 = texture2D(uTexture, (ti + vec2(1.5, 0.5)) * uTexel).rgb;
-        vec3 c01 = texture2D(uTexture, (ti + vec2(0.5, 1.5)) * uTexel).rgb;
-        vec3 c11 = texture2D(uTexture, (ti + vec2(1.5, 1.5)) * uTexel).rgb;
-        vec4 st4 = vec4(c00.r - max(c00.g, c00.b), c10.r - max(c10.g, c10.b), c01.r - max(c01.g, c01.b),
-                        c11.r - max(c11.g, c11.b));
-        st4 = 1.0 - smoothstep(0.06, 0.2, st4);
-        stone = mix(mix(st4.x, st4.y, tf.x), mix(st4.z, st4.w, tf.x), tf.y);
+        vec3 texColor;
+        if(uStoneHdUv.x > 0.0)
+        {
+            // (fixed to the world like the HD ground, filtered by the mipmaps of the texture)
+            vec4 hd = texture2D(uTexture, vec2(dot(uStoneHdUv.xy, vGround), dot(uStoneHdUv.zw, vGround)));
+            stone = hd.a;
+            texColor = hd.rgb;
+        } else
+        {
+            vec2 tc2 = vTex / uTexel - 0.5;
+            vec2 ti = floor(tc2);
+            vec2 tf = tc2 - ti;
+            vec3 c00 = texture2D(uTexture, (ti + vec2(0.5, 0.5)) * uTexel).rgb;
+            vec3 c10 = texture2D(uTexture, (ti + vec2(1.5, 0.5)) * uTexel).rgb;
+            vec3 c01 = texture2D(uTexture, (ti + vec2(0.5, 1.5)) * uTexel).rgb;
+            vec3 c11 = texture2D(uTexture, (ti + vec2(1.5, 1.5)) * uTexel).rgb;
+            vec4 st4 = vec4(c00.r - max(c00.g, c00.b), c10.r - max(c10.g, c10.b), c01.r - max(c01.g, c01.b),
+                            c11.r - max(c11.g, c11.b));
+            st4 = 1.0 - smoothstep(0.06, 0.2, st4);
+            stone = mix(mix(st4.x, st4.y, tf.x), mix(st4.z, st4.w, tf.x), tf.y);
+            texColor = mix(texture2D(uTexture, vTex).rgb, (c00 + c10 + c01 + c11) * 0.25, 0.4);
+        }
         // Towards plain lava the stones get fewer (share of lava with stones around the corners), no straight cut
         stoneTh = 0.5 + 0.6 * (1.0 - smoothstep(0.55, 0.95, vGeom.w));
         float saa = max(fwidth(stone), 0.02);
@@ -286,7 +300,6 @@ void main()
         // (next to the ground the texture itself goes on: no rim, no seam, the edges of the terrain stay as in the
         // original; the nodes on the border keep their stones)
         cover = max(cover, 1.0 - smoothstep(-foot, foot, s));
-        vec3 texColor = mix(texture2D(uTexture, vTex).rgb, (c00 + c10 + c01 + c11) * 0.25, 0.4);
         stoneColor = texColor * shade * uStoneTone;
     }
     // (the plates are left out only where the pixel is all stone)

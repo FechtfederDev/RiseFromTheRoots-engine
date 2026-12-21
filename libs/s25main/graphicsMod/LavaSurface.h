@@ -280,6 +280,20 @@ struct Info
 };
 Info getInfo();
 
+/// The stones of lava with stones for DrawScope
+struct Stones
+{
+    /// Texture of the stones, 0 plain lava: the texture of the terrain (first animation frame: the stones do not move,
+    /// the lava in it is told by its red color) or an HD texture (hdGround::findLava: color in RGB, cover in A)
+    unsigned texture = 0;
+    /// HD texture: ground position -> uv (row major 2 x 2, hdGround::Lattice::uv); all 0: the texture of the terrain,
+    /// read with its texture coordinates
+    std::array<float, 4> hdUv = {};
+    /// Factor on the color of the stones (terrainLavaGround: the cobbles of the ground at the lava get the same tone
+    /// as the ground), 1 unchanged
+    std::array<float, 3> tone = {{1.f, 1.f, 1.f}};
+};
+
 /// While it exists, drawing lava terrain uses the shader (inactive when not shown, see above).
 /// Needs the vertex arrays of the terrain bound (position, texture coordinates, color). Binds its own program, the
 /// arrays of texture units 1 and 2, its textures on units 3 and 4 and, for lava with stones, the texture on unit 0, and
@@ -288,14 +302,9 @@ class DrawScope
 {
 public:
     /// periodPx: size of the map in world pixels (it wraps around), shadeScale: factor of the vertex colors as in the
-    /// fixed function path (GL_RGB_SCALE), landscape: chooses the profile. stoneTexture: lava with stones, the texture
-    /// of the terrain (first animation frame: the stones do not move, the lava in it is told by its red color), 0 plain
-    /// lava
-    /// stoneTone: factor on the color of the stones (terrainLavaGround: the cobbles of the ground at the lava get the
-    /// same tone as the ground), 1 unchanged
+    /// fixed function path (GL_RGB_SCALE), landscape: chooses the profile, stones: of lava with stones
     DrawScope(const graphicsMod::frame::FrameContext& context, const LavaField& field,
-              const std::array<float, 2>& periodPx, float shadeScale, Landscape landscape, unsigned stoneTexture = 0,
-              const std::array<float, 3>& stoneTone = {{1.f, 1.f, 1.f}});
+              const std::array<float, 2>& periodPx, float shadeScale, Landscape landscape, const Stones& stones = {});
     ~DrawScope();
     DrawScope(const DrawScope&) = delete;
     DrawScope& operator=(const DrawScope&) = delete;
