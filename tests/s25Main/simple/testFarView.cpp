@@ -55,4 +55,14 @@ BOOST_AUTO_TEST_CASE(WithoutTheViewsTheFarMapIsAsBefore)
     reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
 }
 
+BOOST_AUTO_TEST_CASE(OnlyTheOwnLandShowsInformation)
+{
+    // Nodes: owner is the player number plus one (0 nobody). Others, allies and nobody's land show nothing.
+    BOOST_TEST(graphicsMod::farView::isOwnLand(2, 3));
+    BOOST_TEST(!graphicsMod::farView::isOwnLand(2, 1));
+    BOOST_TEST(!graphicsMod::farView::isOwnLand(2, 0));
+    BOOST_TEST(graphicsMod::farView::isOwnLand(0, 1));
+    BOOST_TEST(!graphicsMod::farView::isOwnLand(0, 2));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

@@ -62,7 +62,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
         default: return;
     }
     // Only what the viewer owns: the strength and the productivity of others are no business of the viewer
-    if(owner != context.world.viewer->getPlayerId())
+    if(!isOwnLand(context.world.viewer->getPlayerId(), owner + 1u))
         return;
     facts.x = static_cast<float>(pos.x);
     facts.y = static_cast<float>(pos.y);

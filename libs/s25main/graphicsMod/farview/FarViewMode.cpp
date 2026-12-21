@@ -55,6 +55,11 @@ bool showsRoadLight()
     return current() == View::Transport;
 }
 
+bool isOwnLand(const unsigned viewerId, const unsigned nodeOwnerPlusOne)
+{
+    return nodeOwnerPlusOne == viewerId + 1u;
+}
+
 View next()
 {
     set(after(current()));

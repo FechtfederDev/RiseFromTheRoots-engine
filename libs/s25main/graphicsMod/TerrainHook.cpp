@@ -391,7 +391,8 @@ void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
             for(const auto& road : roads_[i])
                 mapLook::addRoad(static_cast<float>(road.pos.x), static_cast<float>(road.pos.y),
                                  static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y),
-                                 traffic.getShare(road.pt, road.dir));
+                                 // (the traffic of the roads of others is not shown: only the own land)
+                                 gwv_.isOwner(road.pt) ? traffic.getShare(road.pt, road.dir) : 0.f);
         }
     }
     if(hook_)

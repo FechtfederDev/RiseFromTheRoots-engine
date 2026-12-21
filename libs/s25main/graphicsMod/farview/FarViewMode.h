@@ -39,6 +39,11 @@ bool set(View view);
 /// The light of the roads is part of the view (only the transport view shows it)
 bool showsRoadLight();
 
+/// What a view shows is shown for the own land only, never for that of others (allies count as others for now): true
+/// if the owner of a node or building (a player number, or one more than it for nodes: nodeOwner 0 is nobody's) is the
+/// local player. Every view asks this, the strength, productivity and traffic of others stay unseen.
+bool isOwnLand(unsigned viewerId, unsigned nodeOwnerPlusOne);
+
 /// Switches to the next / previous view, returns the view shown after it
 View next();
 View previous();
