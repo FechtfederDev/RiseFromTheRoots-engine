@@ -79,10 +79,10 @@ BOOST_AUTO_TEST_CASE(GreenlandAndWastelandAreBalancedByDefault)
         BOOST_TEST(cb::isWanted() == (static_cast<cb::Landscape>(l) != cb::Landscape::Winter));
     }
     BOOST_TEST(reg::entry(reg::Key::colour_balance_building_shadow_percent).defaultValue == 9);
-    BOOST_TEST(reg::entry(reg::Key::colour_balance_foliage_saturation_percent).defaultValue == -5);
+    BOOST_TEST(reg::entry(reg::Key::colour_balance_foliage_saturation_percent).defaultValue == 1);
     BOOST_TEST(reg::entry(reg::Key::colour_balance_ground_contrast_percent_wasteland).defaultValue == 9);
     // Only the greenland is brightened: it was measured darker than the original, the wasteland stays as it is
-    BOOST_TEST(reg::entry(MIDTONE_KEYS[0]).defaultValue == 12);
+    BOOST_TEST(reg::entry(MIDTONE_KEYS[0]).defaultValue == 10);
     BOOST_TEST(reg::entry(MIDTONE_KEYS[1]).defaultValue == 0);
     BOOST_TEST(reg::entry(MIDTONE_KEYS[2]).defaultValue == 0);
     for(const auto key : MIDTONE_KEYS)

@@ -67,7 +67,7 @@ GM_SWITCH(construction_aid_phase_percent, Hd, false, true, 0, 100, 0, 0, 0, Swit
           "construction_aid_float",
           gettext_noop("Floating construction aid: spread of the pulses of the building sites over a period in "
                        "percent (0 all in step)"))
-GM_SWITCH(construction_aid_shadow_opacity_percent, Hd, false, true, 0, 100, 0, 62, 62, Switch, Prototype,
+GM_SWITCH(construction_aid_shadow_opacity_percent, Hd, false, true, 0, 100, 0, 65, 65, Switch, Prototype,
           "2026-12-14", gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
           "construction_aid_float",
           gettext_noop("Floating construction aid: opacity of the shadow on the ground in percent (the package gives "

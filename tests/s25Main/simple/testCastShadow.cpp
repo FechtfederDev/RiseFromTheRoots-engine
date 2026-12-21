@@ -216,7 +216,7 @@ BOOST_FIXTURE_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows, Shado
 BOOST_FIXTURE_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysWithoutCastShadows, ShadowsFixture)
 {
     namespace reg = graphicsMod::reg;
-    BOOST_TEST(reg::entry(reg::Key::cast_shadow_rock_length).defaultValue == 200);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_rock_length).defaultValue == 153);
     const int before = reg::value(reg::Key::cast_shadow_rock_length);
     reg::set(reg::Key::cast_shadow_rock_length, 250);
     BOOST_TEST(cs::getRockLength() == 2.5f);
@@ -288,9 +288,10 @@ BOOST_AUTO_TEST_CASE(CompositeTellsTheEdgeOfNatureFromTheShadowOfShips)
 BOOST_AUTO_TEST_CASE(ShadowOfLowDecorationLongerBySwitchOnlyAndNotOfTallOnes)
 {
     namespace reg = graphicsMod::reg;
-    BOOST_TEST(reg::entry(reg::Key::cast_shadow_deco_length).defaultValue == 100);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_deco_length).defaultValue == 232);
     const int before = reg::value(reg::Key::cast_shadow_deco_length);
-    // Default: no change for any height
+    // At 100 %: no change for any height
+    reg::set(reg::Key::cast_shadow_deco_length, 100);
     BOOST_TEST(cs::getDecoLength() == 1.f);
     BOOST_TEST(cs::getDecoBoost(0.f) == 1.f);
     reg::set(reg::Key::cast_shadow_deco_length, 300);
@@ -326,8 +327,8 @@ BOOST_FIXTURE_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixel
     for(const reg::Key key : keys)
         reg::set(key, reg::entry(key).defaultValue);
     BOOST_TEST(cs::getBuildingLength() == 1.5f);
-    BOOST_TEST(cs::getBuildingStrength() == 1.1f);
-    BOOST_TEST(cs::getBuildingBlurRadius() == 16.f);
+    BOOST_TEST(cs::getBuildingStrength() == 1.02f);
+    BOOST_TEST(cs::getBuildingBlurRadius() == 6.f);
     // At 100 % and without a radius of their own as other objects
     reg::set(reg::Key::cast_shadow_building_length, 100);
     reg::set(reg::Key::cast_shadow_building_strength, 100);
@@ -348,18 +349,18 @@ BOOST_FIXTURE_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixel
     BOOST_TEST(cs::getBuildingLength() == 4.f);
     BOOST_TEST(cs::getBuildingStrength() == 0.25f);
     BOOST_TEST(cs::getBuildingBlurRadius() == 32.f);
-    // The softness at the foot: sharp by default, in percent of the blurred shadow, clamped
+    // The softness at the foot: mostly soft by default, in percent of the blurred shadow, clamped
     const int footBefore = reg::value(reg::Key::cast_shadow_building_foot_soft_percent);
-    BOOST_TEST(reg::entry(reg::Key::cast_shadow_building_foot_soft_percent).defaultValue == 0);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_building_foot_soft_percent).defaultValue == 85);
     reg::set(reg::Key::cast_shadow_building_foot_soft_percent, 60);
     BOOST_TEST(cs::getBuildingFootSoftness() == 0.6f);
     reg::set(reg::Key::cast_shadow_building_foot_soft_percent, 150);
     BOOST_TEST(cs::getBuildingFootSoftness() == 1.f);
     reg::set(reg::Key::cast_shadow_building_foot_soft_percent, footBefore);
-    // The other objects: the blur radius of the stage by default, in world pixels once set; the softness at the foot
-    // sharp by default
-    BOOST_TEST(reg::entry(reg::Key::cast_shadow_object_soft).defaultValue == 0);
-    BOOST_TEST(reg::entry(reg::Key::cast_shadow_object_foot_soft_percent).defaultValue == 0);
+    // The other objects: at 0 the blur radius of the stage, in world pixels once set; by default 5 world pixels
+    // and mostly soft at the foot
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_object_soft).defaultValue == 5);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_object_foot_soft_percent).defaultValue == 85);
     const int objectBefore = reg::value(reg::Key::cast_shadow_object_soft);
     const int objectFootBefore = reg::value(reg::Key::cast_shadow_object_foot_soft_percent);
     reg::set(reg::Key::cast_shadow_object_soft, 0);

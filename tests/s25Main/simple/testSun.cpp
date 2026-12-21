@@ -75,11 +75,11 @@ BOOST_AUTO_TEST_CASE(DefaultIsALowerSunFurtherRound)
 {
     reg::resetToDefaults();
     const frame::Sun sun = frame::getSun(), measured;
-    BOOST_TEST((sun == frame::getSun(220, 47)));
-    // A little more from the front than the sun of the original, about a fifth longer shadows
+    BOOST_TEST((sun == frame::getSun(215, 45)));
+    // A little more from the front than the sun of the original, shadows longer by about a quarter
     const float azimuth = std::atan2(-sun.x, -sun.y * frame::GROUND_Y_SCALE) * 180.f / graphicsMod::math::PI + 360.f;
-    BOOST_TEST(std::abs(azimuth - 220.f) < 0.5f);
-    BOOST_TEST(groundLength(sun) == 1.194f * groundLength(measured), boost::test_tools::tolerance(0.01f));
+    BOOST_TEST(std::abs(azimuth - 215.f) < 0.5f);
+    BOOST_TEST(groundLength(sun) == 1.28f * groundLength(measured), boost::test_tools::tolerance(0.01f));
     // The shaders take it over at the first frame
     frame::detail::followSun();
     BOOST_TEST(getGlslSun().x == sun.x, boost::test_tools::tolerance(1e-5f));

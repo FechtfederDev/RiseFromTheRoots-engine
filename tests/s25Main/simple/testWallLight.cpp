@@ -289,7 +289,7 @@ BOOST_AUTO_TEST_CASE(FootOnAShadedSlope)
 {
     // Height of its setting in world pixels; off for a height of 0, flat ground and sunny slopes stay as they are
     namespace reg = graphicsMod::reg;
-    BOOST_TEST(reg::entry(reg::Key::wall_light_slope_foot).defaultValue == 24);
+    BOOST_TEST(reg::entry(reg::Key::wall_light_slope_foot).defaultValue == 10);
     const int height = reg::value(reg::Key::wall_light_slope_foot);
     for(const int px : {0, 24})
     {

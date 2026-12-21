@@ -330,7 +330,7 @@ BOOST_FIXTURE_TEST_CASE(LookMoodGrassCloser, LookFixture)
         BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
     wl::setMood(wl::MOOD_GRASS_CLOSER);
     for(const char* terrain : grass)
-        BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.66f);
+        BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.64f);
     for(const char* terrain : others)
         BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
     // The steppe and the savannah show the grass of the meadow on sand, the flower meadow with flowers: only that grass
@@ -374,7 +374,7 @@ BOOST_FIXTURE_TEST_CASE(LookGrassMatch, LookFixture)
     wl::setMood(wl::MOOD_GRASS_CLOSER);
     const reg::Key key = reg::Key::look_grass_match;
     const int prev = reg::value(key);
-    BOOST_TEST(reg::entry(key).defaultValue == 66);
+    BOOST_TEST(reg::entry(key).defaultValue == 64);
     // The ground drawn: HD texture with this mean color, the original texture with that one
     graphicsMod::hdGround::Tile tile;
     tile.meanColor = {{0.3f, 0.6f, 0.2f}};

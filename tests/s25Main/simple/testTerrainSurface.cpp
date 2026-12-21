@@ -455,7 +455,7 @@ BOOST_AUTO_TEST_CASE(HdGroundMipBiasInLevels)
     namespace ts = graphicsMod::terrainSurface;
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
-    BOOST_TEST(reg::entry(K::terrain_hd_mip_bias_percent).defaultValue == 0);
+    BOOST_TEST(reg::entry(K::terrain_hd_mip_bias_percent).defaultValue == -50);
     const int prev = reg::value(K::terrain_hd_mip_bias_percent);
     reg::set(K::terrain_hd_mip_bias_percent, 0);
     BOOST_TEST(ts::getHdMipBias() == 0.f);

@@ -339,11 +339,11 @@ BOOST_AUTO_TEST_CASE(AcceptedValuesInUnitsKeepTheirValue)
 BOOST_AUTO_TEST_CASE(ShadowsOfTheObjectsOnTheirPageOfValues)
 {
     checkPageOfValues("Shadows of rocks, buildings and decoration", K::cast_shadow,
-                      {{K::cast_shadow_rock_length, 200},
+                      {{K::cast_shadow_rock_length, 153},
                        {K::cast_shadow_building_length, 150},
-                       {K::cast_shadow_deco_length, 100},
-                       {K::cast_shadow_building_strength, 110},
-                       {K::cast_shadow_building_soft, 16}});
+                       {K::cast_shadow_deco_length, 232},
+                       {K::cast_shadow_building_strength, 102},
+                       {K::cast_shadow_building_soft, 6}});
 }
 
 // The width and the darkness of the shade along the bank of the ice are accepted values with the values of the player

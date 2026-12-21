@@ -38,7 +38,7 @@ BOOST_AUTO_TEST_CASE(PrototypeOnWithItsValues)
     BOOST_TEST(params.heightPx == 4.f);
     BOOST_TEST(params.shadowAnswer == 0.5f, boost::test_tools::tolerance(TOLERANCE));
     BOOST_TEST(params.phaseSpread == 0.f);
-    BOOST_TEST(params.shadowOpacity == 0.62f, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(params.shadowOpacity == 0.65f, boost::test_tools::tolerance(TOLERANCE));
 }
 
 BOOST_AUTO_TEST_CASE(SymbolPulsesWithinItsSizeAndRepeatsAfterAPeriod)
