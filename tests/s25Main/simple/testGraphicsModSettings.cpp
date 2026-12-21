@@ -106,7 +106,7 @@ BOOST_AUTO_TEST_CASE(SaveAndLoadPackagesAndKeys)
     settings.hdPackage = "/data/hd/test";
     settings.hdPackageId = "oshd";
     settings.hdGroundPackageId = "boden-a";
-    settings.texturePack = "tropical";
+    settings.texturePacks = {"tropical", "original", ""};
     settings.lookPackage = "/data/look/farbe";
     settings.overlayFont = "/data/font.ttf";
     settings.wallLightK = -35;
@@ -126,7 +126,12 @@ BOOST_AUTO_TEST_CASE(SaveAndLoadPackagesAndKeys)
     BOOST_TEST(loaded.hdPackage == "/data/hd/test");
     BOOST_TEST(loaded.hdPackageId == "oshd");
     BOOST_TEST(loaded.hdGroundPackageId == "boden-a");
-    BOOST_TEST(loaded.texturePack == "tropical");
+    BOOST_TEST(section.getValue("texture_pack_green") == "tropical");
+    BOOST_TEST(section.getValue("texture_pack_waste") == "original");
+    BOOST_TEST(section.getValue("texture_pack_winter") == "");
+    BOOST_TEST(loaded.texturePacks[0] == "tropical");
+    BOOST_TEST(loaded.texturePacks[1] == "original");
+    BOOST_TEST(loaded.texturePacks[2].empty());
     BOOST_TEST(loaded.lookPackage == "/data/look/farbe");
     BOOST_TEST(loaded.overlayFont == "/data/font.ttf");
     BOOST_TEST(loaded.wallLightK == -35);

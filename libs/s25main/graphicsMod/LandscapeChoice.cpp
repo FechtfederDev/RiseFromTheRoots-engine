@@ -15,6 +15,8 @@
 
 namespace graphicsMod::landscapeChoice {
 
+static_assert(GraphicsModSettings::NUM_TEXTURE_PACK_KEYS == texturePacks::NUM_LANDSCAPES);
+
 namespace {
     std::vector<texturePacks::Pack> packs;
     bool arePacksFound = false;
@@ -23,6 +25,7 @@ namespace {
     std::string terrainPack;
     /// State of the all key while a pack is chosen, not set: as the setting of the main switch says
     std::optional<bool> packKey;
+    std::optional<unsigned> gameLandscape;
 
     const texturePacks::Pack* findPack(const std::string& name)
     {
@@ -33,16 +36,29 @@ namespace {
         return it == packs.end() ? nullptr : &*it;
     }
 
-    bool activate(const std::string& name)
+    /// The pack the choice for the landscape of the game means, nullptr if it is none, it is gone or has no files for
+    /// it
+    const texturePacks::Pack* findChosenPack(const GraphicsModSettings& settings)
     {
-        const texturePacks::Pack* pack = findPack(name);
-        if(pack && texturePacks::activate(*pack))
-        {
-            failedPack.clear();
-            return true;
-        }
-        failedPack = name;
-        return false;
+        if(!gameLandscape)
+            return nullptr;
+        const std::string& choice = settings.texturePacks[*gameLandscape];
+        if(choice.empty() || choice == failedPack)
+            return nullptr;
+        const texturePacks::Pack* pack = findPack(choice);
+        return pack && texturePacks::hasLandscape(*pack, *gameLandscape) ? pack : nullptr;
+    }
+
+    bool isOriginalChosen(const GraphicsModSettings& settings)
+    {
+        return gameLandscape && settings.texturePacks[*gameLandscape] == texturePacks::ORIGINAL_NAME;
+    }
+
+    bool isListed(const texturePacks::Pack& pack)
+    {
+        if(pack.isHd)
+            return false;
+        return !texturePacks::hasFiles(pack) || !gameLandscape || texturePacks::hasLandscape(pack, *gameLandscape);
     }
 
     std::string getActiveName()
@@ -73,55 +89,81 @@ void findPacks()
 std::vector<Entry> getEntries()
 {
     std::vector<Entry> entries(1);
-    for(const hdAssets::PackageInfo* package : hdAssets::getGroundPackages())
-    {
-        Entry entry;
-        entry.groundPackage = package;
-        entries.push_back(std::move(entry));
-    }
     if(!arePacksFound)
         findPacks();
     for(const texturePacks::Pack& pack : packs)
     {
-        if(!pack.isHd)
+        if(isListed(pack))
         {
             Entry entry;
             entry.packName = pack.name;
             entries.push_back(std::move(entry));
         }
     }
+    for(const hdAssets::PackageInfo* package : hdAssets::getTexturePacks())
+    {
+        Entry entry;
+        entry.hdPackage = package;
+        entries.push_back(std::move(entry));
+    }
     return entries;
 }
 
 unsigned getCurrent(const std::vector<Entry>& entries, const GraphicsModSettings& settings)
 {
-    const hdAssets::PackageInfo* ground = hdAssets::getGroundPackage();
-    const bool isPackShown = !settings.texturePack.empty() && settings.texturePack != failedPack;
+    const texturePacks::Pack* pack = findChosenPack(settings);
+    const bool isOriginal = isOriginalChosen(settings);
+    const hdAssets::PackageInfo* hdPackage = hdAssets::getActivePackage();
     const int index = helpers::indexOfIf(entries, [&](const Entry& entry) {
-        return isPackShown ? entry.packName == settings.texturePack :
-                             entry.groundPackage == ground && entry.packName.empty();
+        if(pack)
+            return entry.packName == pack->name;
+        return isOriginal ? entry.isOriginal() : entry.hdPackage && entry.hdPackage == hdPackage;
     });
     return index < 0 ? 0u : static_cast<unsigned>(index);
 }
 
 bool select(const Entry& entry, GraphicsModSettings& settings)
 {
-    if(entry.packName.empty())
+    if(!entry.packName.empty())
+        return selectPack(entry.packName, settings);
+    if(entry.hdPackage)
     {
-        const std::string groundId = entry.groundPackage ? entry.groundPackage->id : std::string();
-        if(!hdAssets::selectGroundPackage(groundId))
+        if(!selectHdPackage(entry.hdPackage->id))
             return false;
-        settings.hdGroundPackageId = groundId;
-        failedPack.clear();
-        packKey.reset();
+        settings.hdPackageId = entry.hdPackage->id;
+        useHdPackage(settings);
     } else
     {
-        if(!activate(entry.packName))
-            return false;
-        packKey = true;
+        settings.texturePacks.fill(texturePacks::ORIGINAL_NAME);
+        failedPack.clear();
+        packKey.reset();
     }
-    settings.texturePack = entry.packName;
     return true;
+}
+
+bool selectPack(const std::string& name, GraphicsModSettings& settings)
+{
+    const texturePacks::Pack* pack = findPack(name);
+    if(!pack || !texturePacks::canRead(*pack))
+    {
+        failedPack = name;
+        return false;
+    }
+    for(unsigned i = 0; i < texturePacks::NUM_LANDSCAPES; i++)
+    {
+        if(texturePacks::hasLandscape(*pack, i))
+            settings.texturePacks[i] = name;
+    }
+    failedPack.clear();
+    packKey = true;
+    return true;
+}
+
+void useHdPackage(GraphicsModSettings& settings)
+{
+    settings.texturePacks.fill(std::string());
+    failedPack.clear();
+    packKey.reset();
 }
 
 bool selectHdPackage(const std::string& id)
@@ -133,19 +175,32 @@ bool selectHdPackage(const std::string& id)
     return isSelected;
 }
 
+void enterGame(const unsigned landscape)
+{
+    gameLandscape =
+      landscape < texturePacks::NUM_LANDSCAPES ? std::optional<unsigned>(landscape) : std::optional<unsigned>();
+}
+
+std::optional<unsigned> getLandscape()
+{
+    return gameLandscape;
+}
+
 bool sync(const GraphicsModSettings& settings)
 {
-    const std::string& wanted = settings.texturePack;
-    bool isChosen = isPackChosen(settings);
-    if(!isChosen)
+    const texturePacks::Pack* pack = findChosenPack(settings);
+    if(!pack)
         packKey.reset();
-    const bool isWanted = isChosen && isPackKeyOn(settings);
-    if(isWanted && wanted != getActiveName() && !activate(wanted))
-        isChosen = false;
-    if(!isChosen || !isWanted)
+    const bool isWanted = pack && isPackKeyOn(settings);
+    if(isWanted && pack->name != getActiveName() && !texturePacks::activate(*pack))
+    {
+        failedPack = pack->name;
+        pack = nullptr;
+    }
+    if(!pack || !isWanted)
         texturePacks::deactivate();
     // First the new look: filling the caches makes the HD textures only if it is not held back
-    holdBackNewLook(isChosen);
+    holdBackNewLook(pack || isOriginalChosen(settings));
     texturePacks::syncObjects();
     std::string active = getActiveName();
     if(active == terrainPack)
@@ -157,11 +212,20 @@ bool sync(const GraphicsModSettings& settings)
 void leaveGame()
 {
     holdBackNewLook(false);
+    gameLandscape.reset();
+    arePacksFound = false;
+    failedPack.clear();
+    packKey.reset();
 }
 
 bool isPackChosen(const GraphicsModSettings& settings)
 {
-    return !settings.texturePack.empty() && settings.texturePack != failedPack;
+    return findChosenPack(settings) != nullptr;
+}
+
+bool isHeldBack(const GraphicsModSettings& settings)
+{
+    return isPackChosen(settings) || isOriginalChosen(settings);
 }
 
 bool togglePack(const GraphicsModSettings& settings)

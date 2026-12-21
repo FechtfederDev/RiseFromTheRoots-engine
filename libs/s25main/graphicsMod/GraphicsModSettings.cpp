@@ -53,7 +53,8 @@ void GraphicsModSettings::load(const libsiedler2::ArchivItem_Ini* section)
     hdPackage = section->getValue("hd_package", hdPackage);
     hdPackageId = section->getValue("hd_package_id", hdPackageId);
     hdGroundPackageId = section->getValue("hd_ground_package_id", hdGroundPackageId);
-    texturePack = section->getValue("texture_pack", texturePack);
+    for(unsigned i = 0; i < NUM_TEXTURE_PACK_KEYS; i++)
+        texturePacks[i] = section->getValue(TEXTURE_PACK_KEYS[i], texturePacks[i]);
     lookPackage = section->getValue("look_package", lookPackage);
     overlayFont = section->getValue("overlay_font", overlayFont);
     // Every saved switch of the register: on/off switches are on for every value other than 0, stages are clamped
@@ -80,7 +81,8 @@ void GraphicsModSettings::save(libsiedler2::ArchivItem_Ini& section) const
     section.setValue("hd_package", hdPackage);
     section.setValue("hd_package_id", hdPackageId);
     section.setValue("hd_ground_package_id", hdGroundPackageId);
-    section.setValue("texture_pack", texturePack);
+    for(unsigned i = 0; i < NUM_TEXTURE_PACK_KEYS; i++)
+        section.setValue(TEXTURE_PACK_KEYS[i], texturePacks[i]);
     section.setValue("look_package", lookPackage);
     section.setValue("overlay_font", overlayFont);
     for(unsigned i = 0; i < graphicsMod::reg::NUM_KEYS; i++)

@@ -764,7 +764,22 @@ namespace {
                                      "fow",   "set",        "get",         "water",  "terrain",     "frame",  "world",
                                      "quit",  "wall_light", "glsl_reload", "hd",     "texture_pack"};
 
-    /// State of the texture packs of the list Landscape
+    /// The graphics set chosen for each landscape and what applies to the landscape of the game
+    json::object texturePackChoiceInfo()
+    {
+        const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+        json::object chosen;
+        for(unsigned i = 0; i < GraphicsModSettings::NUM_TEXTURE_PACK_KEYS; i++)
+            chosen[GraphicsModSettings::TEXTURE_PACK_KEYS[i]] = settings.texturePacks[i];
+        const auto landscape = graphicsMod::landscapeChoice::getLandscape();
+        const texturePacks::Pack* active = texturePacks::getActive();
+        return json::object{{"chosen", std::move(chosen)},
+                            {"landscape", landscape ? json::value(*landscape) : json::value(nullptr)},
+                            {"held_back", graphicsMod::landscapeChoice::isHeldBack(settings)},
+                            {"active", active ? json::value(active->name) : json::value(nullptr)}};
+    }
+
+    /// State of the texture packs of the list of graphics sets
     json::object texturePackInfo()
     {
         const auto hasFile = [](const auto& files) {
@@ -782,13 +797,12 @@ namespace {
                                          {"atlases", hasFile(pack.atlases)},
                                          {"objects", hasFile(pack.objects)}});
         }
-        const texturePacks::Pack* active = texturePacks::getActive();
         const std::string& failed = graphicsMod::landscapeChoice::getFailedPack();
-        return json::object{{"chosen", SETTINGS.getGraphicsMod().texturePack},
-                            {"active", active ? json::value(active->name) : json::value(nullptr)},
-                            {"objects_shown", static_cast<uint64_t>(LOADER.getMapOverride().getNumShown())},
-                            {"failed", failed.empty() ? json::value(nullptr) : json::value(failed)},
-                            {"packs", std::move(packs)}};
+        json::object info = texturePackChoiceInfo();
+        info["objects_shown"] = static_cast<uint64_t>(LOADER.getMapOverride().getNumShown());
+        info["failed"] = failed.empty() ? json::value(nullptr) : json::value(failed);
+        info["packs"] = std::move(packs);
+        return info;
     }
 
     /// State of the main switch of the new look
@@ -1000,6 +1014,7 @@ namespace {
             res["window"] = toArray(windowSize.width, windowSize.height);
             res["new_look"] = newLookInfo();
             res["hd"] = hdInfo();
+            res["texture_pack"] = texturePackChoiceInfo();
             res["look"] = lookInfo();
             res["water"] = waterInfo();
             res["terrain"] = terrainInfo();
@@ -1275,9 +1290,9 @@ namespace {
             res["hd"] = hdInfo();
         } else if(cmd == "texture_pack")
         {
-            // Texture pack of the list Landscape ("": no pack, the ground chosen before it is back). The terrain and
-            // the objects follow with the next frame. A damaged pack changes nothing and shows in "failed". Display
-            // only, not saved in the settings file.
+            // Graphics set like in the menu: a texture pack for the landscapes it has files for, "original" for all
+            // of them, "": all of them follow the HD package again. The terrain and the objects follow with the next
+            // frame. A damaged pack changes nothing and shows in "failed". Not written to the settings file.
             requireOnly(req, {"name"});
             if(const json::value* name = req.if_contains("name"))
             {
@@ -1286,14 +1301,20 @@ namespace {
                 namespace choice = graphicsMod::landscapeChoice;
                 choice::findPacks();
                 const std::string wanted(name->as_string());
-                const auto entries = choice::getEntries();
-                const hdAssets::PackageInfo* const ground = wanted.empty() ? hdAssets::getGroundPackage() : nullptr;
-                const auto entry = helpers::findIf(entries, [&](const choice::Entry& cur) {
-                    return cur.groundPackage == ground && cur.packName == wanted;
-                });
-                if(entry == entries.end())
+                GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+                const auto isKnownPack = [&wanted]() {
+                    return helpers::containsIf(
+                      texturePacks::findPacks(texturePacks::getDefaultRoots()),
+                      [&wanted](const texturePacks::Pack& pack) { return pack.name == wanted && !pack.isHd; });
+                };
+                if(wanted.empty())
+                    choice::useHdPackage(settings);
+                else if(wanted == texturePacks::ORIGINAL_NAME)
+                    choice::select(choice::Entry{}, settings);
+                else if(isKnownPack())
+                    choice::selectPack(wanted, settings);
+                else
                     throw CommandError("unknown texture pack '" + wanted + "'");
-                choice::select(*entry, SETTINGS.getGraphicsMod());
             }
             res["texture_pack"] = texturePackInfo();
         } else if(cmd == "frame")

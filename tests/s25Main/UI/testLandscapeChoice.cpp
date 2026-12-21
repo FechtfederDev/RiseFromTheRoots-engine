@@ -51,6 +51,10 @@ std::unique_ptr<glArchivItem_Bitmap_Raw> makeImage()
     return image;
 }
 
+constexpr unsigned GREENLAND = 0;
+constexpr unsigned WASTELAND = 1;
+constexpr unsigned WINTER = 2;
+
 struct LandscapeFixture : uiHelper::Fixture
 {
     rttr::test::TmpFolder dir;
@@ -64,28 +68,40 @@ struct LandscapeFixture : uiHelper::Fixture
     {
         RTTRCONFIG.overridePathMapping("USERDATA", dir / "user");
         RTTRCONFIG.overridePathMapping("GAME", dir / "game");
-        addPack("good");
-        addPack("zweite");
+        addPack("good", "TEX5.LBM");
+        addPack("zweite", "TEX5.LBM");
+        addPack("winterOnly", "TEX7.LBM");
+        addPack("greenAndWinter", "TEX5.LBM");
+        addPack("greenAndWinter", "TEX7.LBM");
         bfs::create_directories(dir / "user/textures/damaged");
         writeFile(dir / "user/textures/damaged/TEX5.LBM", "not an image");
+        bfs::create_directories(dir / "user/textures/noFiles");
         bfs::create_directories(dir / "user/textures/hdpack");
         writeFile(dir / "user/textures/hdpack/hd.json", "{}");
+        addPack("Original", "TEX5.LBM");
 
         const bfs::path hdDir = dir / "hd";
         bfs::create_directories(hdDir / "ground");
         writeFile(hdDir / "ground/hd.json", "{\"version\": 1, \"id\": \"ground\", \"eintraege\": [], "
                                             "\"boden\": [{\"terrain\": \"gl_meadow1\", \"datei\": \"ground.png\"}]}");
+        bfs::create_directories(hdDir / "a");
+        writeFile(hdDir / "a/hd.json", "{\"version\": 1, \"id\": \"a\", \"titel\": \"Set A\", \"eintraege\": []}");
+        bfs::create_directories(hdDir / "b");
+        writeFile(hdDir / "b/hd.json", "{\"version\": 1, \"id\": \"b\", \"titel\": \"Set B\", \"experimentell\": true, "
+                                       "\"eintraege\": []}");
         BOOST_TEST_REQUIRE(hdAssets::loadPackages(hdDir.string(), "", ""));
         hdAssets::setShown(true);
         choice::findPacks();
+        choice::enterGame(GREENLAND);
         choice::sync(settings);
     }
     ~LandscapeFixture()
     {
         settings = GraphicsModSettings();
         hdAssets::setShown(true);
-        choice::select(choice::Entry{}, settings);
+        choice::useHdPackage(settings);
         choice::sync(settings);
+        choice::leaveGame();
         hdAssets::unload();
         RTTRCONFIG.overridePathMapping("USERDATA", oldUser);
         RTTRCONFIG.overridePathMapping("GAME", oldGame);
@@ -97,90 +113,175 @@ struct LandscapeFixture : uiHelper::Fixture
         boost::nowide::ofstream stream(file, std::ios::binary);
         stream << text;
     }
-    void addPack(const std::string& name) const
+    void addPack(const std::string& name, const std::string& fileName) const
     {
         const bfs::path packDir = dir / "user/textures" / name;
         bfs::create_directories(packDir);
         libsiedler2::Archiv archive;
         archive.push(makeImage());
-        BOOST_TEST_REQUIRE(libsiedler2::write(packDir / "TEX5.LBM", archive) == 0);
+        BOOST_TEST_REQUIRE(libsiedler2::write(packDir / fileName, archive) == 0);
+    }
+    static std::string getName(const choice::Entry& entry)
+    {
+        if(entry.hdPackage)
+            return entry.hdPackage->id;
+        return entry.isOriginal() ? "<original>" : entry.packName;
+    }
+    static std::vector<std::string> getNames()
+    {
+        std::vector<std::string> names;
+        for(const choice::Entry& entry : choice::getEntries())
+            names.push_back(getName(entry));
+        return names;
     }
     static choice::Entry findEntry(const std::string& name)
     {
         const auto entries = choice::getEntries();
-        const auto it = std::find_if(entries.begin(), entries.end(), [&name](const choice::Entry& entry) {
-            return entry.packName == name || (entry.groundPackage && entry.groundPackage->id == name);
-        });
+        const auto it = std::find_if(entries.begin(), entries.end(),
+                                     [&name](const choice::Entry& entry) { return getName(entry) == name; });
         BOOST_TEST_REQUIRE((it != entries.end()));
         return *it;
     }
+    void selectEntry(const std::string& name) { BOOST_TEST_REQUIRE(choice::select(findEntry(name), settings)); }
+    /// Choice for the game on the landscape: as after a restart on a map of it
+    void startGameOn(const unsigned landscape)
+    {
+        choice::leaveGame();
+        choice::enterGame(landscape);
+        choice::sync(settings);
+    }
     bool isPackAtlasShown() const { return &texturePacks::getAtlas(ResourceId("tex5"), *original) != original.get(); }
-    unsigned getCurrent() const { return choice::getCurrent(choice::getEntries(), settings); }
+    std::string getCurrent() const
+    {
+        const auto entries = choice::getEntries();
+        return getName(entries[choice::getCurrent(entries, settings)]);
+    }
+    std::string getChoices() const
+    {
+        return settings.texturePacks[GREENLAND] + "|" + settings.texturePacks[WASTELAND] + "|"
+               + settings.texturePacks[WINTER];
+    }
 };
 } // namespace
 
 BOOST_FIXTURE_TEST_SUITE(LandscapeChoice, LandscapeFixture)
 
-BOOST_AUTO_TEST_CASE(EntriesAreOriginalThenGroundThenClassicPacks)
+BOOST_AUTO_TEST_CASE(EntriesAreOriginalThenPacksOfTheLandscapeThenHdPackages)
 {
-    const auto entries = choice::getEntries();
-    BOOST_TEST_REQUIRE(entries.size() == 5u);
-    BOOST_TEST(entries[0].isOriginal());
-    BOOST_TEST_REQUIRE(entries[1].groundPackage);
-    BOOST_TEST(entries[1].groundPackage->id == "ground");
-    // The folder with the description of an HD package is not listed
-    BOOST_TEST(entries[2].packName == "damaged");
-    BOOST_TEST(entries[3].packName == "good");
-    BOOST_TEST(entries[4].packName == "zweite");
-    BOOST_TEST(getCurrent() == 0u);
+    // The folder with the description of an HD package is not listed, the one called like the original files neither,
+    // the one without any file is damaged and stays, and the package with nothing but ground textures is no set
+    const std::vector<std::string> onGreenland{"<original>", "damaged", "good", "greenAndWinter",
+                                               "noFiles",    "zweite",  "a",    "b"};
+    BOOST_TEST(getNames() == onGreenland, boost::test_tools::per_element());
+    BOOST_TEST(getCurrent() == "a");
+
+    startGameOn(WINTER);
+    const std::vector<std::string> onWinter{"<original>", "greenAndWinter", "noFiles", "winterOnly", "a", "b"};
+    BOOST_TEST(getNames() == onWinter, boost::test_tools::per_element());
+
+    startGameOn(WASTELAND);
+    const std::vector<std::string> onWasteland{"<original>", "noFiles", "a", "b"};
+    BOOST_TEST(getNames() == onWasteland, boost::test_tools::per_element());
+}
+
+BOOST_AUTO_TEST_CASE(HdSetsAllLandscapesPackOnlyItsOwnOriginalAll)
+{
+    selectEntry("good");
+    BOOST_TEST(getChoices() == "good||");
+    selectEntry("greenAndWinter");
+    BOOST_TEST(getChoices() == "greenAndWinter||greenAndWinter");
+    selectEntry("good");
+    BOOST_TEST(getChoices() == "good||greenAndWinter");
+
+    selectEntry("<original>");
+    BOOST_TEST(getChoices() == "original|original|original");
+    BOOST_TEST(settings.hdPackageId.empty());
+    selectEntry("good");
+    BOOST_TEST(getChoices() == "good|original|original");
+
+    selectEntry("b");
+    BOOST_TEST(getChoices() == "||");
+    BOOST_TEST(settings.hdPackageId == "b");
+    BOOST_TEST(hdAssets::getActivePackage()->id == "b");
+}
+
+BOOST_AUTO_TEST_CASE(EachLandscapeShowsItsChoiceAtTheStartOfAGame)
+{
+    selectEntry("a");
+    selectEntry("good");
+    choice::sync(settings);
+    BOOST_TEST(texturePacks::getActive()->name == "good");
+    BOOST_TEST(getCurrent() == "good");
+    BOOST_TEST(!hdAssets::isShown());
+
+    startGameOn(WINTER);
+    BOOST_TEST(!texturePacks::getActive());
+    BOOST_TEST(getCurrent() == "a");
+    BOOST_TEST(hdAssets::isShown());
+    BOOST_TEST(!choice::isHeldBack(settings));
+
+    startGameOn(GREENLAND);
+    BOOST_TEST(texturePacks::getActive()->name == "good");
+    BOOST_TEST(choice::isHeldBack(settings));
+    BOOST_TEST(getChoices() == "good||");
+}
+
+BOOST_AUTO_TEST_CASE(PackForAnotherLandscapeLeavesTheGameAsItIs)
+{
+    selectEntry("a");
+    BOOST_TEST_REQUIRE(choice::selectPack("winterOnly", settings));
+    BOOST_TEST(getChoices() == "||winterOnly");
+    choice::sync(settings);
+    BOOST_TEST(!texturePacks::getActive());
+    BOOST_TEST(getCurrent() == "a");
+    BOOST_TEST(hdAssets::isShown());
+}
+
+BOOST_AUTO_TEST_CASE(OriginalShowsNothingOfTheNewLookAndKeepsTheValues)
+{
+    selectEntry("a");
+    BOOST_TEST_REQUIRE(hdAssets::selectGroundPackage("ground"));
+    settings.hdGroundPackageId = "ground";
+    selectEntry("<original>");
+    BOOST_TEST(!choice::sync(settings));
+    BOOST_TEST(getCurrent() == "<original>");
+    BOOST_TEST(choice::isHeldBack(settings));
+    BOOST_TEST(!choice::isPackChosen(settings));
+    BOOST_TEST(!texturePacks::getActive());
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(!newLook::isOn());
+    BOOST_TEST(settings.hdPackageId == "a");
+    BOOST_TEST(settings.hdGroundPackageId == "ground");
+
+    choice::useHdPackage(settings);
+    choice::sync(settings);
+    BOOST_TEST(getCurrent() == "a");
+    BOOST_TEST(hdAssets::isShown());
+    BOOST_TEST(hdAssets::getGroundPackage());
 }
 
 BOOST_AUTO_TEST_CASE(PackHoldsTheHdGroundBackAndTheTerrainIsMadeAgainOnce)
 {
-    BOOST_TEST_REQUIRE(choice::select(findEntry("ground"), settings));
-    BOOST_TEST(settings.hdGroundPackageId == "ground");
-    BOOST_TEST(hdAssets::getGroundPackage());
-    BOOST_TEST(getCurrent() == 1u);
+    BOOST_TEST_REQUIRE(hdAssets::selectGroundPackage("ground"));
     BOOST_TEST(!choice::sync(settings));
 
-    BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
-    BOOST_TEST(settings.texturePack == "good");
-    BOOST_TEST(getCurrent() == 3u);
+    selectEntry("good");
+    BOOST_TEST(getCurrent() == "good");
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(!choice::sync(settings));
     BOOST_TEST(isPackAtlasShown());
     BOOST_TEST(!hdAssets::isShown());
     // The choice of the ground stays for the time after the pack
-    BOOST_TEST(settings.hdGroundPackageId == "ground");
     BOOST_TEST(hdAssets::getGroundPackage());
 
-    BOOST_TEST_REQUIRE(choice::select(findEntry("zweite"), settings));
+    selectEntry("zweite");
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(texturePacks::getActive()->name == "zweite");
 
-    BOOST_TEST_REQUIRE(choice::select(findEntry("ground"), settings));
-    BOOST_TEST(settings.texturePack.empty());
+    selectEntry("a");
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(!isPackAtlasShown());
     BOOST_TEST(hdAssets::isShown());
-    BOOST_TEST(hdAssets::getGroundPackage());
-
-    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
-    BOOST_TEST(settings.hdGroundPackageId.empty());
-    BOOST_TEST(!hdAssets::getGroundPackage());
-    BOOST_TEST(getCurrent() == 0u);
-    BOOST_TEST(!choice::sync(settings));
-}
-
-BOOST_AUTO_TEST_CASE(SavedPackIsShownAndHoldsTheNewLookBack)
-{
-    settings.texturePack = "good";
-    BOOST_TEST_REQUIRE(hdAssets::selectGroundPackage("ground"));
-    BOOST_TEST(choice::sync(settings));
-    BOOST_TEST(isPackAtlasShown());
-    BOOST_TEST(!hdAssets::isShown());
-    BOOST_TEST(!hdAssets::isActive());
-    BOOST_TEST(!newLook::isOn());
     BOOST_TEST(hdAssets::getGroundPackage());
 }
 
@@ -189,23 +290,21 @@ BOOST_DATA_TEST_CASE(SwitchesOfTheNewLookKeepTheirValuesWhileHeldBack, boost::un
 {
     hdAssets::setShown(shownBefore);
     graphicsMod::worldLook::setShown(shownBefore);
-    const GraphicsModSettings settingsBefore = settings;
 
-    BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
+    selectEntry("good");
     choice::sync(settings);
     BOOST_TEST(!hdAssets::isShown());
     BOOST_TEST(!graphicsMod::worldLook::isShown());
 
-    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
+    choice::useHdPackage(settings);
     choice::sync(settings);
     BOOST_TEST(hdAssets::isShown() == shownBefore);
-    BOOST_TEST(settings.hdGroundPackageId == settingsBefore.hdGroundPackageId);
     graphicsMod::worldLook::setShown(false);
 }
 
 BOOST_AUTO_TEST_CASE(AllKeySwitchesBetweenPackAndOriginalWithoutTheNewLook)
 {
-    BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
+    selectEntry("good");
     BOOST_TEST(choice::sync(settings));
 
     BOOST_TEST(!choice::togglePack(settings));
@@ -214,8 +313,8 @@ BOOST_AUTO_TEST_CASE(AllKeySwitchesBetweenPackAndOriginalWithoutTheNewLook)
     BOOST_TEST(!choice::sync(settings));
     BOOST_TEST(!hdAssets::isShown());
     // The choice stays
-    BOOST_TEST(settings.texturePack == "good");
-    BOOST_TEST(getCurrent() == 3u);
+    BOOST_TEST(getChoices() == "good||");
+    BOOST_TEST(getCurrent() == "good");
 
     BOOST_TEST(choice::togglePack(settings));
     BOOST_TEST(choice::sync(settings));
@@ -226,64 +325,104 @@ BOOST_AUTO_TEST_CASE(AllKeySwitchesBetweenPackAndOriginalWithoutTheNewLook)
 BOOST_AUTO_TEST_CASE(MainSwitchOffShowsTheOriginalUntilTheKeyOrTheMenuSaysOtherwise)
 {
     settings.set(graphicsMod::reg::Key::new_look, 0);
-    settings.texturePack = "good";
+    settings.texturePacks[GREENLAND] = "good";
     choice::sync(settings);
     BOOST_TEST(!isPackAtlasShown());
     BOOST_TEST(choice::togglePack(settings));
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(isPackAtlasShown());
 
-    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
+    choice::useHdPackage(settings);
     choice::sync(settings);
-    BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
+    selectEntry("good");
     choice::sync(settings);
     BOOST_TEST(isPackAtlasShown());
 }
 
-BOOST_AUTO_TEST_CASE(LeavingTheGameEndsTheHoldUntilTheNextSync)
+BOOST_AUTO_TEST_CASE(SavedPackIsShownAndHoldsTheNewLookBack)
 {
-    settings.texturePack = "good";
+    settings.texturePacks[GREENLAND] = "good";
+    BOOST_TEST_REQUIRE(hdAssets::selectGroundPackage("ground"));
+    BOOST_TEST(choice::sync(settings));
+    BOOST_TEST(isPackAtlasShown());
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(!hdAssets::isActive());
+    BOOST_TEST(!newLook::isOn());
+    BOOST_TEST(hdAssets::getGroundPackage());
+}
+
+BOOST_AUTO_TEST_CASE(LeavingTheGameEndsTheHoldUntilTheNextGame)
+{
+    settings.texturePacks[GREENLAND] = "good";
     choice::sync(settings);
     BOOST_TEST(!hdAssets::isShown());
     choice::leaveGame();
     BOOST_TEST(hdAssets::isShown());
+    BOOST_TEST(!choice::getLandscape());
+    choice::enterGame(GREENLAND);
     choice::sync(settings);
     BOOST_TEST(!hdAssets::isShown());
 }
 
 BOOST_AUTO_TEST_CASE(DamagedPackKeepsTheChoiceAndIsReported)
 {
-    BOOST_TEST_REQUIRE(choice::select(findEntry("ground"), settings));
+    selectEntry("a");
+    selectEntry("zweite");
     BOOST_TEST(!choice::select(findEntry("damaged"), settings));
     BOOST_TEST(choice::getFailedPack() == "damaged");
-    BOOST_TEST(settings.texturePack.empty());
-    BOOST_TEST(settings.hdGroundPackageId == "ground");
-    BOOST_TEST(hdAssets::getGroundPackage());
-    BOOST_TEST(getCurrent() == 1u);
-    BOOST_TEST(!choice::sync(settings));
-    BOOST_TEST(!isPackAtlasShown());
+    BOOST_TEST(getChoices() == "zweite||");
+    BOOST_TEST(getCurrent() == "zweite");
 
     BOOST_TEST(choice::select(findEntry("good"), settings));
     BOOST_TEST(choice::getFailedPack().empty());
+
+    BOOST_TEST(!choice::select(findEntry("noFiles"), settings));
+    BOOST_TEST(choice::getFailedPack() == "noFiles");
+    BOOST_TEST(getChoices() == "good||");
 }
 
-BOOST_AUTO_TEST_CASE(SavedDamagedOrMissingPackStaysOriginal)
+BOOST_AUTO_TEST_CASE(SavedDamagedPackIsTriedOnceAndTheHdPackageApplies)
 {
-    for(const std::string name : {"damaged", "gone", "hdpack"})
+    settings.texturePacks[GREENLAND] = "damaged";
+    BOOST_TEST(!choice::sync(settings));
+    BOOST_TEST(choice::getFailedPack() == "damaged");
+    BOOST_TEST(!isPackAtlasShown());
+    BOOST_TEST(getCurrent() == "a");
+    BOOST_TEST(hdAssets::isShown());
+    logAcc.clearLog();
+    BOOST_TEST(!choice::sync(settings));
+    BOOST_TEST(logAcc.getLog(false).empty());
+    BOOST_TEST(getChoices() == "damaged||");
+}
+
+BOOST_AUTO_TEST_CASE(ChosenPackThatIsGoneOrHasNoFilesForTheLandscapeLeavesTheHdPackageAndStaysSaved)
+{
+    for(const std::string name : {"gone", "hdpack", "winterOnly"})
     {
         BOOST_TEST_CONTEXT(name)
         {
-            settings.texturePack = name;
+            settings.texturePacks[GREENLAND] = name;
             BOOST_TEST(!choice::sync(settings));
-            BOOST_TEST(choice::getFailedPack() == name);
-            BOOST_TEST(!isPackAtlasShown());
-            BOOST_TEST(getCurrent() == 0u);
-            // One try, not one per frame
-            logAcc.clearLog();
-            BOOST_TEST(!choice::sync(settings));
-            BOOST_TEST(logAcc.getLog(false).empty());
+            BOOST_TEST(choice::getFailedPack().empty());
+            BOOST_TEST(!texturePacks::getActive());
+            BOOST_TEST(getCurrent() == "a");
+            BOOST_TEST(hdAssets::isShown());
+            BOOST_TEST(settings.texturePacks[GREENLAND] == name);
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(FolderDeletedBetweenGamesLeavesTheHdPackage)
+{
+    selectEntry("good");
+    choice::sync(settings);
+    BOOST_TEST_REQUIRE(texturePacks::getActive());
+    bfs::remove_all(dir / "user/textures/good");
+    startGameOn(GREENLAND);
+    BOOST_TEST(!texturePacks::getActive());
+    BOOST_TEST(choice::getFailedPack().empty());
+    BOOST_TEST(getCurrent() == "a");
+    BOOST_TEST(settings.texturePacks[GREENLAND] == "good");
 }
 
 BOOST_AUTO_TEST_CASE(HdPackageChosenWhilePackIsShownBindsToTheOriginalGraphics)
@@ -321,7 +460,7 @@ BOOST_AUTO_TEST_CASE(HdPackageChosenWhilePackIsShownBindsToTheOriginalGraphics)
     hdAssets::setShown(true);
     BOOST_TEST_REQUIRE(hdAssets::getNumResolved() == 1u);
 
-    BOOST_TEST_REQUIRE(choice::select(findEntry("objects"), settings));
+    selectEntry("objects");
     choice::sync(settings);
     const glArchivItem_Bitmap* const shownBmp = LOADER.getMapImage(mapIndex);
     BOOST_TEST(shownBmp != originalBmp);
@@ -333,24 +472,34 @@ BOOST_AUTO_TEST_CASE(HdPackageChosenWhilePackIsShownBindsToTheOriginalGraphics)
     BOOST_TEST(LOADER.getMapImage(mapIndex) == shownBmp);
     BOOST_TEST(!hdAssets::isShown());
 
-    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
+    choice::useHdPackage(settings);
     choice::sync(settings);
     BOOST_TEST(LOADER.getMapImage(mapIndex) == originalBmp);
     BOOST_TEST(hdAssets::isShown());
 }
 
-BOOST_AUTO_TEST_CASE(MenuListsThePacksAndSavesTheChoice)
+BOOST_AUTO_TEST_CASE(MenuListsTheSetsAndSavesTheChoice)
 {
     GraphicsModSettings& saved = SETTINGS.getGraphicsMod();
     const GraphicsModSettings before = saved;
+    saved = GraphicsModSettings();
     {
         iwGraphicsMod window;
         const auto lists = window.getCtrls<ctrlComboBox>();
         BOOST_TEST_REQUIRE(lists.size() == 2u);
-        const ctrlComboBox& landscape = *lists[1];
-        BOOST_TEST_REQUIRE(landscape.getNumItems() == 5u);
-        BOOST_TEST(landscape.getText(3) == "good");
-        BOOST_TEST(landscape.getSelection().value_or(99u) == 0u);
+        const ctrlComboBox& sets = *lists[0];
+        const ctrlComboBox& grounds = *lists[1];
+        const std::vector<std::string> labels{"Original", "damaged", "good",       "greenAndWinter",
+                                              "noFiles",  "zweite",  "(HD) Set A", "(HD) Set B (experimental)"};
+        BOOST_TEST_REQUIRE(sets.getNumItems() == labels.size());
+        for(unsigned i = 0; i < labels.size(); i++)
+            BOOST_TEST(sets.getText(i) == labels[i]);
+        BOOST_TEST(sets.getSelection().value_or(99u) == 6u);
+        // Only the original and the packages with ground textures
+        BOOST_TEST_REQUIRE(grounds.getNumItems() == 2u);
+        BOOST_TEST(grounds.getText(0) == "Original");
+        BOOST_TEST(grounds.getText(1) == "ground");
+        BOOST_TEST(grounds.isVisible());
 
         const auto hasHint = [&window]() {
             const auto texts = window.getCtrls<ctrlText>();
@@ -359,17 +508,42 @@ BOOST_AUTO_TEST_CASE(MenuListsThePacksAndSavesTheChoice)
             });
         };
         BOOST_TEST(!hasHint());
-        window.msgComboSelectItem(landscape.getID(), 2);
+        window.msgComboSelectItem(sets.getID(), 1);
         BOOST_TEST(hasHint());
-        BOOST_TEST(saved.texturePack.empty());
-        BOOST_TEST(landscape.getSelection().value_or(99u) == 0u);
+        BOOST_TEST(saved.texturePacks[GREENLAND].empty());
+        BOOST_TEST(sets.getSelection().value_or(99u) == 6u);
 
-        window.msgComboSelectItem(landscape.getID(), 3);
+        window.msgComboSelectItem(sets.getID(), 2);
         BOOST_TEST(!hasHint());
-        BOOST_TEST(saved.texturePack == "good");
-        BOOST_TEST(landscape.getSelection().value_or(99u) == 3u);
+        BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
+        BOOST_TEST(sets.getSelection().value_or(99u) == 2u);
+        // The set has no use for ground textures: the list is greyed out
+        BOOST_TEST(!grounds.isVisible());
+
+        window.msgComboSelectItem(sets.getID(), 0);
+        BOOST_TEST(saved.texturePacks[WINTER] == "original");
+        BOOST_TEST(sets.getSelection().value_or(99u) == 0u);
+        BOOST_TEST(!grounds.isVisible());
+
+        window.msgComboSelectItem(sets.getID(), 7);
+        BOOST_TEST(saved.hdPackageId == "b");
+        BOOST_TEST(saved.texturePacks[GREENLAND].empty());
+        BOOST_TEST(sets.getSelection().value_or(99u) == 7u);
+        BOOST_TEST(grounds.isVisible());
     }
     saved = before;
+}
+
+BOOST_AUTO_TEST_CASE(MenuListHidesThePacksWithoutTheLandscapeOfTheGame)
+{
+    startGameOn(WINTER);
+    iwGraphicsMod window;
+    const ctrlComboBox& sets = *window.getCtrls<ctrlComboBox>()[0];
+    const std::vector<std::string> labels{"Original",   "greenAndWinter", "noFiles",
+                                          "winterOnly", "(HD) Set A",     "(HD) Set B (experimental)"};
+    BOOST_TEST_REQUIRE(sets.getNumItems() == labels.size());
+    for(unsigned i = 0; i < labels.size(); i++)
+        BOOST_TEST(sets.getText(i) == labels[i]);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

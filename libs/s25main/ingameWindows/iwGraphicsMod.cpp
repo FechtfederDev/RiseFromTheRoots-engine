@@ -11,6 +11,7 @@
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
+#include "controls/ctrlTextDeepening.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
@@ -41,6 +42,7 @@ enum
     ID_cbPackage,
     ID_txtGround,
     ID_cbGround,
+    ID_txtGroundHeldBack,
     ID_btConsole,
     ID_grpCategory = 10, // + group
     ID_txtRow = 100,     // + index of the item
@@ -62,10 +64,12 @@ constexpr unsigned buttonSpacing = 2;
 constexpr int right = left;
 /// Group shown above the others (Neue Optik, Farbwelt)
 constexpr unsigned topGroup = 0;
-/// Rows of the top group besides the items of the menu: the HD packages for the graphics and the landscape
+/// Rows of the top group besides the items of the menu: the graphics set and the ground textures
 constexpr unsigned numExtraTopRows = 2;
 /// Height of the opened list of a package choice
 constexpr unsigned short packageListHeight = 150;
+/// In front of the name of an HD package in the list of graphics sets, the same in every language
+constexpr const char* hdSetPrefix = "(HD) ";
 
 unsigned getGroupOf(const menu::Item& item)
 {
@@ -131,6 +135,14 @@ std::string getPackageLabel(const hdAssets::PackageInfo& package)
     return package.isExperimental ? helpers::format(_("%1% (experimental)"), package.title) : package.title;
 }
 
+/// Name of a graphics set in the menu
+std::string getSetLabel(const landscapeChoice::Entry& entry)
+{
+    if(entry.isOriginal())
+        return _("Original");
+    return entry.hdPackage ? hdSetPrefix + getPackageLabel(*entry.hdPackage) : entry.packName;
+}
+
 /// Value of the item with the defaults of the register
 unsigned getDefault(const menu::Item& item)
 {
@@ -179,8 +191,8 @@ iwGraphicsMod::iwGraphicsMod()
                    LOADER.getImageN("resource", 41)),
       shownGroup_(0)
 {
-    graphicsMod::landscapeChoice::findPacks();
-    landscapes_ = graphicsMod::landscapeChoice::getEntries();
+    landscapeChoice::findPacks();
+    sets_ = landscapeChoice::getEntries();
     const auto& items = menu::getItems();
     const auto& groupNames = menu::getGroups();
     const auto rows = countRows();
@@ -195,24 +207,21 @@ iwGraphicsMod::iwGraphicsMod()
         pos.y += rowHeight;
     }
     const Extent packageChoiceSize(getSize().x - right - contentX, ctrlHeight);
-    addText(ID_txtPackage, pos + DrawPoint(0, 4), _("Texture pack"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    addText(ID_txtPackage, pos + DrawPoint(0, 4), _("Graphics set"), COLOR_YELLOW, FontStyle{}, NormalFont);
     ctrlComboBox* packages = addComboBox(ID_cbPackage, DrawPoint(contentX, pos.y), packageChoiceSize,
                                          TextureColor::Grey, NormalFont, packageListHeight);
-    for(const hdAssets::PackageInfo* package : hdAssets::getTexturePacks())
-        packages->addItem(getPackageLabel(*package));
-    if(packages->getNumItems() == 0)
-        packages->addItem(_("No texture pack"));
+    for(const landscapeChoice::Entry& entry : sets_)
+        packages->addItem(getSetLabel(entry));
     pos.y += rowHeight;
-    addText(ID_txtGround, pos + DrawPoint(0, 4), _("Landscape"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    addText(ID_txtGround, pos + DrawPoint(0, 4), _("Ground textures"), COLOR_YELLOW, FontStyle{}, NormalFont);
     ctrlComboBox* grounds = addComboBox(ID_cbGround, DrawPoint(contentX, pos.y), packageChoiceSize, TextureColor::Grey,
                                         NormalFont, packageListHeight);
-    for(const landscapeChoice::Entry& entry : landscapes_)
-    {
-        if(entry.isOriginal())
-            grounds->addItem(_("Original"));
-        else
-            grounds->addItem(entry.groundPackage ? getPackageLabel(*entry.groundPackage) : entry.packName);
-    }
+    grounds->addItem(_("Original"));
+    for(const hdAssets::PackageInfo* package : hdAssets::getGroundPackages())
+        grounds->addItem(getPackageLabel(*package));
+    // Stands in for the list while the set of the landscape has no use for ground textures
+    addTextDeepening(ID_txtGroundHeldBack, DrawPoint(contentX, pos.y), packageChoiceSize, TextureColor::Grey,
+                     _("Original"), NormalFont, COLOR_GREY);
     pos.y += rowHeight;
     const int contentTop = pos.y + 10;
 
@@ -296,9 +305,9 @@ void iwGraphicsMod::msgGroupOptionGroupChange(unsigned /*group_id*/, const unsig
 void iwGraphicsMod::msgComboSelectItem(const unsigned ctrl_id, const unsigned selection)
 {
     if(ctrl_id == ID_cbPackage)
-        selectPackage(selection);
+        selectSet(selection);
     else if(ctrl_id == ID_cbGround)
-        selectLandscape(selection);
+        selectGround(selection);
 }
 
 void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
@@ -331,21 +340,22 @@ void iwGraphicsMod::setItem(const unsigned index, const unsigned value)
     updateRows();
 }
 
-void iwGraphicsMod::selectPackage(const unsigned index)
+void iwGraphicsMod::selectSet(const unsigned index)
 {
-    const auto texturePacks = hdAssets::getTexturePacks();
-    if(index < texturePacks.size() && landscapeChoice::selectHdPackage(texturePacks[index]->id))
-    {
-        SETTINGS.getGraphicsMod().hdPackageId = texturePacks[index]->id;
+    if(index < sets_.size() && landscapeChoice::select(sets_[index], SETTINGS.getGraphicsMod()))
         SETTINGS.save();
-    }
     updatePackageRows();
 }
 
-void iwGraphicsMod::selectLandscape(const unsigned index)
+void iwGraphicsMod::selectGround(const unsigned index)
 {
-    if(index < landscapes_.size() && landscapeChoice::select(landscapes_[index], SETTINGS.getGraphicsMod()))
+    const auto groundPackages = hdAssets::getGroundPackages();
+    const std::string id = index > 0 && index <= groundPackages.size() ? groundPackages[index - 1]->id : std::string();
+    if(hdAssets::selectGroundPackage(id))
+    {
+        SETTINGS.getGraphicsMod().hdGroundPackageId = id;
         SETTINGS.save();
+    }
     updatePackageRows();
 }
 
@@ -375,13 +385,22 @@ void iwGraphicsMod::updateRows()
 
 void iwGraphicsMod::updatePackageRows()
 {
-    const auto texturePacks = hdAssets::getTexturePacks();
-    showChoice(*getCtrl<ctrlComboBox>(ID_cbPackage), helpers::indexOf(texturePacks, hdAssets::getActivePackage()));
-    // Something to choose from only with two texture packs or more
-    getCtrl<ctrlText>(ID_txtPackage)->setTextColor(texturePacks.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
-    showChoice(*getCtrl<ctrlComboBox>(ID_cbGround),
-               landscapeChoice::getCurrent(landscapes_, SETTINGS.getGraphicsMod()));
-    getCtrl<ctrlText>(ID_txtGround)->setTextColor(landscapes_.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+    const GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+    showChoice(*getCtrl<ctrlComboBox>(ID_cbPackage), landscapeChoice::getCurrent(sets_, settings));
+    // Something to choose from only with two sets or more
+    getCtrl<ctrlText>(ID_txtPackage)->setTextColor(sets_.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+
+    const auto groundPackages = hdAssets::getGroundPackages();
+    const hdAssets::PackageInfo* ground = hdAssets::getGroundPackage();
+    auto* grounds = getCtrl<ctrlComboBox>(ID_cbGround);
+    showChoice(*grounds, ground ? helpers::indexOf(groundPackages, ground) + 1 : 0);
+    const bool isGroundUsable = !landscapeChoice::isHeldBack(settings);
+    grounds->setVisible(isGroundUsable);
+    auto* groundHeldBack = getCtrl<ctrlTextDeepening>(ID_txtGroundHeldBack);
+    groundHeldBack->setVisible(!isGroundUsable);
+    groundHeldBack->setText(grounds->getSelectedText().value_or(""));
+    getCtrl<ctrlText>(ID_txtGround)
+      ->setTextColor(isGroundUsable && !groundPackages.empty() ? COLOR_YELLOW : COLOR_GREY);
     auto* hint = getCtrl<ctrlText>(ID_txtHint);
     const std::string& failedPack = landscapeChoice::getFailedPack();
     hint->setText(failedPack.empty() ? _("Acts at once, is saved") :

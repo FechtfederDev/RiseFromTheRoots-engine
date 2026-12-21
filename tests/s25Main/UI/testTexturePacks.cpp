@@ -182,6 +182,34 @@ BOOST_AUTO_TEST_CASE(PacksAreFoundWithTheirFilesByLandscape)
     BOOST_TEST(!packs[1].isHd);
 }
 
+BOOST_AUTO_TEST_CASE(PackTellsItsLandscapes)
+{
+    writeFile(dir / "packs/a/TEX6.LBM", {1});
+    writeFile(dir / "packs/a/MAP_2_Z.LST", {1});
+    const auto packs = texturePacks::findPacks({dir / "packs"});
+    BOOST_TEST_REQUIRE(packs.size() == 1u);
+    BOOST_TEST(!texturePacks::hasLandscape(packs[0], 0));
+    BOOST_TEST(texturePacks::hasLandscape(packs[0], 1));
+    BOOST_TEST(texturePacks::hasLandscape(packs[0], 2));
+}
+
+BOOST_AUTO_TEST_CASE(FolderCalledLikeTheOriginalFilesIsNoPack)
+{
+    for(const std::string name : {"original", "Original", "ORIGINAL"})
+    {
+        BOOST_TEST_CONTEXT(name)
+        {
+            rttr::test::TmpFolder root;
+            writeFile(root / name / "TEX5.LBM", {1});
+            writeFile(root / "originals/TEX5.LBM", {1});
+            const auto packs = texturePacks::findPacks({root});
+            BOOST_TEST_REQUIRE(packs.size() == 1u);
+            BOOST_TEST(packs[0].name == "originals");
+            RTTR_REQUIRE_LOG_CONTAINS_SOME("ignored", false);
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(PacksOfTheUserComeFirst)
 {
     const bfs::path oldUser = RTTRCONFIG.expandPath("<RTTR_USERDATA>");

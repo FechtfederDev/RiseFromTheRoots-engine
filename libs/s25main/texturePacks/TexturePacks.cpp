@@ -5,15 +5,16 @@
 #include "TexturePacks.h"
 #include "Loader.h"
 #include "ObjectOverride.h"
+#include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "files.h"
-#include "helpers/containerUtils.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "resources/ResourceId.h"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ErrorCodes.h"
 #include "libsiedler2/libsiedler2.h"
 #include "s25util/Log.h"
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/filesystem/directory.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
@@ -180,8 +181,7 @@ namespace {
     {
         if(pack.isHd)
             throw std::runtime_error("this is an HD package");
-        const auto isSet = [](const bfs::path& file) { return !file.empty(); };
-        if(!helpers::containsIf(pack.atlases, isSet) && !helpers::containsIf(pack.objects, isSet))
+        if(!hasFiles(pack))
             throw std::runtime_error("no files of a texture pack");
         PackFiles files;
         const bfs::path* file = nullptr;
@@ -202,7 +202,36 @@ namespace {
         }
         return files;
     }
+
+    /// The files of the pack, nullopt with a log line if they cannot be used
+    std::optional<PackFiles> tryReadFiles(const Pack& pack)
+    {
+        try
+        {
+            return readFiles(pack);
+        } catch(const std::exception& e)
+        {
+            LOG.write("Texture pack %1%: %2%\n") % pack.name % e.what();
+            return std::nullopt;
+        }
+    }
 } // namespace
+
+bool hasLandscape(const Pack& pack, const unsigned landscape)
+{
+    RTTR_Assert(landscape < NUM_LANDSCAPES);
+    return !pack.atlases[landscape].empty() || !pack.objects[landscape].empty();
+}
+
+bool hasFiles(const Pack& pack)
+{
+    for(unsigned i = 0; i < NUM_LANDSCAPES; i++)
+    {
+        if(hasLandscape(pack, i))
+            return true;
+    }
+    return false;
+}
 
 std::optional<PackFile> parseFileName(const std::string& fileName)
 {
@@ -231,8 +260,13 @@ std::vector<Pack> findPacks(const std::vector<bfs::path>& roots)
         for(bfs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
         {
             boost::system::error_code statusError;
-            if(bfs::is_directory(it->path(), statusError))
-                packs.emplace(it->path().filename().string(), readFolder(it->path()));
+            if(!bfs::is_directory(it->path(), statusError))
+                continue;
+            const std::string name = it->path().filename().string();
+            if(boost::algorithm::iequals(name, ORIGINAL_NAME))
+                LOG.write("Texture pack %1%: the name stands for the original files, the folder is ignored\n") % name;
+            else
+                packs.emplace(name, readFolder(it->path()));
         }
     }
     std::vector<Pack> result;
@@ -242,20 +276,20 @@ std::vector<Pack> findPacks(const std::vector<bfs::path>& roots)
     return result;
 }
 
+bool canRead(const Pack& pack)
+{
+    return tryReadFiles(pack).has_value();
+}
+
 bool activate(const Pack& pack)
 {
-    try
-    {
-        PackFiles files = readFiles(pack);
-        activeAtlases = std::move(files.atlases);
-        activeObjects = files.objects;
-        activePack = pack;
-        return true;
-    } catch(const std::exception& e)
-    {
-        LOG.write("Texture pack %1%: %2%\n") % pack.name % e.what();
+    std::optional<PackFiles> files = tryReadFiles(pack);
+    if(!files)
         return false;
-    }
+    activeAtlases = std::move(files->atlases);
+    activeObjects = files->objects;
+    activePack = pack;
+    return true;
 }
 
 void deactivate()

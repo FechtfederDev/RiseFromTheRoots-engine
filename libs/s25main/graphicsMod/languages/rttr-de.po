@@ -203,8 +203,8 @@ msgid "Ground details"
 msgstr "Streudetails"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Landscape"
-msgstr "Landschaft"
+msgid "Ground textures"
+msgstr "Bodentexturen"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Texture pack %1% is damaged"
@@ -630,12 +630,8 @@ msgid "Terrain shader"
 msgstr "Terrain-Shader"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "No texture pack"
-msgstr "Kein Texturpaket"
-
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Texture pack"
-msgstr "Texturpaket"
+msgid "Graphics set"
+msgstr "Grafikset"
 
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 #: libs/s25main/graphicsMod/GraphicsModMenu.h

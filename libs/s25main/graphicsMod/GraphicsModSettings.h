@@ -21,6 +21,9 @@ class ArchivItem_Ini;
 struct GraphicsModSettings
 {
     static constexpr const char* SECTION_NAME = "graphics_mod";
+    /// Keys of the graphics set chosen for each landscape, in the order of the landscapes
+    static constexpr std::array TEXTURE_PACK_KEYS = {"texture_pack_green", "texture_pack_waste", "texture_pack_winter"};
+    static constexpr unsigned NUM_TEXTURE_PACK_KEYS = TEXTURE_PACK_KEYS.size();
 
     /// HD package folder loaded at start: one package (hd.json) or one in each sub folder (hdAssets::loadPackages),
     /// empty: none. The command line option --hd takes precedence.
@@ -29,8 +32,9 @@ struct GraphicsModSettings
     std::string hdPackageId;
     /// Id of the HD package the ground textures are from (hdAssets::selectGroundPackage), empty: the original ground
     std::string hdGroundPackageId;
-    /// Name of the texture pack chosen in the menu (graphicsMod::landscapeChoice), empty: none
-    std::string texturePack;
+    /// Graphics set chosen for each landscape (greenland, wasteland, winter; graphicsMod::landscapeChoice): the name of
+    /// a texture pack, "original" or empty for the HD package hdPackageId
+    std::array<std::string, NUM_TEXTURE_PACK_KEYS> texturePacks;
     /// Look package folder (look.json) loaded at start, empty: none. The command line option --look takes precedence.
     std::string lookPackage;
     /// Font folder (overlay_font.txt and its atlases) for the texts over the buildings, empty: original font. The

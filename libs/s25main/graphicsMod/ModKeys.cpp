@@ -106,10 +106,10 @@ namespace graphicsMod { namespace modKeys {
 
         std::string perform(Action action, const GraphicsModSettings& settings)
         {
-            // A texture pack holds the new look back, its parts have nothing to switch
-            if(landscapeChoice::isPackChosen(settings))
+            // A texture pack or the original files hold the new look back, its parts have nothing to switch
+            if(landscapeChoice::isHeldBack(settings))
             {
-                if(action == Action::All)
+                if(action == Action::All && landscapeChoice::isPackChosen(settings))
                     return switchNotice::allText(landscapeChoice::togglePack(settings), "");
                 return {};
             }

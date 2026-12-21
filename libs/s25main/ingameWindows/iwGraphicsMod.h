@@ -28,14 +28,14 @@ private:
     void addRow(Window& parent, unsigned index, const DrawPoint& pos);
     void setItem(unsigned index, unsigned value);
     void showGroup(unsigned group);
-    /// Loads the texture pack with this index in hdAssets::getTexturePacks and saves the choice in the settings
-    void selectPackage(unsigned index);
-    /// Draws the terrain from the entry with this index of landscapes_ and saves the choice in the settings
-    void selectLandscape(unsigned index);
+    /// Chooses the graphics set with this index of sets_ and saves the choice in the settings
+    void selectSet(unsigned index);
+    /// Chooses the ground textures with this index in the list and saves the choice in the settings
+    void selectGround(unsigned index);
     /// Selection of every row from the value in the running game (keys and control channel change it too)
     void updateRows();
     void updatePackageRows();
 
     unsigned shownGroup_;
-    std::vector<graphicsMod::landscapeChoice::Entry> landscapes_;
+    std::vector<graphicsMod::landscapeChoice::Entry> sets_;
 };

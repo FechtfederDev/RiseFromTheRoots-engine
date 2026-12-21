@@ -23,6 +23,8 @@ namespace texturePacks {
 
 /// Landscapes a pack can have files for: greenland, wasteland, winter
 constexpr unsigned NUM_LANDSCAPES = 3;
+/// Stands for the files of the original game wherever a pack is chosen by name, so no folder can be a pack of that name
+constexpr const char* ORIGINAL_NAME = "original";
 
 enum class FileKind
 {
@@ -50,6 +52,11 @@ struct Pack
     std::array<boost::filesystem::path, NUM_LANDSCAPES> objects;
 };
 
+/// True if the pack has files for the landscape
+bool hasLandscape(const Pack& pack, unsigned landscape);
+/// True if the pack has files for any landscape
+bool hasFiles(const Pack& pack);
+
 /// Meaning of a file in a pack, nullopt for a file to ignore. Case does not matter, a name in brackets may precede the
 /// extension: TEX5(Tropical).LBM, tex7.lbm, MAP_2_Z(x).lst
 std::optional<PackFile> parseFileName(const std::string& fileName);
@@ -57,9 +64,13 @@ std::optional<PackFile> parseFileName(const std::string& fileName);
 /// Folders with the packs, the ones of the user first
 std::vector<boost::filesystem::path> getDefaultRoots();
 /// Packs in the folders sorted by name. Of packs with the same name the one in the first folder counts. A missing
-/// folder has no packs. The files are not read.
+/// folder has no packs and a folder called like ORIGINAL_NAME (in any case) is left out with a log line. The files are
+/// not read.
 std::vector<Pack> findPacks(const std::vector<boost::filesystem::path>& roots);
 
+/// Read the files of the pack and tell if they can be used, nothing becomes active. Returns false with a log line if
+/// not.
+bool canRead(const Pack& pack);
 /// Read the files of the pack and make it the active one. Returns false (with a log line) and changes nothing if a
 /// file cannot be read or an atlas does not have the format of the original.
 bool activate(const Pack& pack);

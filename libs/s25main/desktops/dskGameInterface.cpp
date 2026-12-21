@@ -170,6 +170,7 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
     initPlayer();
     if(initOGL)
     {
+        graphicsMod::landscapeChoice::enterGame(worldViewer.getWorld().getLandscapeType().value);
         graphicsMod::landscapeChoice::sync(SETTINGS.getGraphicsMod());
         worldViewer.initTerrainRenderer();
     }
