@@ -36,6 +36,8 @@ namespace {
     constexpr float SOLDIER_RADIUS_NODES = 0.7f;
     constexpr float SOLDIER_SHARE = 0.9f;
     constexpr unsigned SOLDIER_COLOR = 0xFFF4F6FF;
+    /// On the map table its light is fainter: a spot as bright as on the plan would read as the light of a building
+    constexpr float SOLDIER_TABLE_SHARE = 0.55f;
     constexpr float SOLDIER_UP = 10.f;
     /// The first of the bitmaps of the ranks in the map textures (as the window of a military building draws them)
     constexpr unsigned RANK_TEXTURE = 2321;
@@ -157,8 +159,10 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
     return {};
 }
 
-Spot getSoldierSpot(const float x, const float y)
+Spot getSoldierSpot(const Params& params, const float x, const float y)
 {
+    if(params.hasRuneCircle)
+        return Spot{x, y - SOLDIER_UP, SOLDIER_RADIUS_NODES * NODE_WIDTH, SOLDIER_TABLE_SHARE, RUNE_COLOR};
     return Spot{x, y - SOLDIER_UP, SOLDIER_RADIUS_NODES * NODE_WIDTH, SOLDIER_SHARE, SOLDIER_COLOR};
 }
 

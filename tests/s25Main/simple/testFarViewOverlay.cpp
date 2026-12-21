@@ -295,6 +295,21 @@ BOOST_AUTO_TEST_CASE(TheReachOfACatapultIsARimWithTheSwitch)
     BOOST_TEST(rim[0].strength == band[0].strength);
 }
 
+BOOST_AUTO_TEST_CASE(OnTheMapTableASoldierWalkingHasAFainterLightThanOnThePlan)
+{
+    militaryPlan::Params plan{1.f, 0.2f, 1.f};
+    militaryPlan::Params table = plan;
+    table.hasRuneCircle = true;
+    const farView::Spot onPlan = militaryPlan::getSoldierSpot(plan, 10.f, 20.f);
+    const farView::Spot onTable = militaryPlan::getSoldierSpot(table, 10.f, 20.f);
+    // The same place and size, a fainter light of another colour than the white of the plan
+    BOOST_TEST(onTable.x == onPlan.x);
+    BOOST_TEST(onTable.y == onPlan.y);
+    BOOST_TEST(onTable.radius == onPlan.radius);
+    BOOST_TEST(onTable.strength < onPlan.strength);
+    BOOST_TEST(onTable.color != onPlan.color);
+}
+
 BOOST_AUTO_TEST_CASE(AnEnemyIsHighlightedOnlyWhereTheViewerSeesItNow)
 {
     mapTable::Params params{true, 1.f, 5.f, 2.5f};

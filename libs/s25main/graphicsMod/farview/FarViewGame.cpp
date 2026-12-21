@@ -461,7 +461,8 @@ SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& fig
         return;
     mapLook::setHighlight(true);
     const DrawPoint drawn = getDrawnPos(soldier, pos, isSoldierStanding(soldier));
-    overlay::add(militaryPlan::getSoldierSpot(static_cast<float>(drawn.x), static_cast<float>(drawn.y)));
+    overlay::add(militaryPlan::getSoldierSpot(militaryPlan::getParams(), static_cast<float>(drawn.x),
+                                              static_cast<float>(drawn.y)));
 }
 
 SoldierScope::~SoldierScope()

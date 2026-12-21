@@ -92,8 +92,9 @@ private:
     Params params_;
 };
 
-/// The light of an own soldier walking at (x, y), its foot as drawn
-Spot getSoldierSpot(float x, float y);
+/// The light of an own soldier walking at (x, y), its foot as drawn: white on the plan, on the map table (a circle
+/// under the buildings) fainter and of the bronze of the circles
+Spot getSoldierSpot(const Params& params, float x, float y);
 
 /// A symbol of a soldier over a building: the rank and the middle of its bitmap, in pixels of the world
 struct SymbolPlace
