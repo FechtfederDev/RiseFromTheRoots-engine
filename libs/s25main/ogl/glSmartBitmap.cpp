@@ -250,7 +250,8 @@ void glSmartBitmap::draw(Rect dstArea, Rect srcArea, unsigned color /*= 0xFFFFFF
 
 void glSmartBitmap::draw(DrawPoint drawPt, unsigned color, unsigned player_color)
 {
-    drawPercent(drawPt, 100, color, player_color);
+    // Graphics mod: another frame of the animation where it has its own pace
+    graphicsMod::spriteHook::getFrame(*this, color).drawPercent(drawPt, 100, color, player_color);
 }
 
 void glSmartBitmap::drawPercent(DrawPoint drawPt, unsigned percent, unsigned color, unsigned player_color)

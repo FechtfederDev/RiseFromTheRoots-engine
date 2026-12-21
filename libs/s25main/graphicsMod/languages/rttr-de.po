@@ -299,6 +299,14 @@ msgstr "Weiche Mühlenflügel"
 msgid "Mill sails with HD in-between images (0 original, 1 same speed, 2 slower, 3 half speed)"
 msgstr "Mühlenflügel mit HD-Zwischenbildern (0 Original, 1 gleich schnell, 2 langsamer, 3 halb so schnell)"
 
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Faster flags"
+msgstr "Schnellere Fahnen"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Road flags with HD images wave a little faster (0 pace of the original)"
+msgstr "Straßenflaggen mit HD-Bild wehen etwas schneller (0 Takt des Originals)"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Holes in the middle"
 msgstr "Löcher in der Wegmitte"

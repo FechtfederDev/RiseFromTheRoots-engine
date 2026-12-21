@@ -299,6 +299,14 @@ msgstr ""
 msgid "Mill sails with HD in-between images (0 original, 1 same speed, 2 slower, 3 half speed)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Faster flags"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Road flags with HD images wave a little faster (0 pace of the original)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Holes in the middle"
 msgstr ""

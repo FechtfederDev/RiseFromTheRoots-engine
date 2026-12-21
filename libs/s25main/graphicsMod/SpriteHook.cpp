@@ -12,6 +12,7 @@
 #include "graphicsMod/ObjectList.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/WallLight.h"
+#include "graphicsMod/flagpace/FlagPace.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "hd/HdAssets.h"
@@ -98,6 +99,11 @@ void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, R
     hdAssets::extendToMargin(texture.margin, size, dstArea, srcArea);
     // The texture starts margin pixels before the bitmap
     srcArea.move(Position::all(texture.margin));
+}
+
+glSmartBitmap& getFrame(glSmartBitmap& bmp, const unsigned color)
+{
+    return flagPace::getFrame(bmp, color);
 }
 
 Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<PointF, 8>& texCoords,
