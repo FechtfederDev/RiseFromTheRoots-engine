@@ -8,6 +8,7 @@
 #include "RTTR_Assert.h"
 #include "WindowManager.h"
 #include "controls/ctrlIngameMinimap.h"
+#include "graphicsMod/overview/OverviewFrame.h"
 #include "graphicsMod/overview/OverviewMap.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "ingameWindows/IngameWindow.h"
@@ -63,6 +64,7 @@ void syncWindow(std::shared_ptr<OverviewMap>& map, const IngameMinimap& minimap,
     RTTR_Assert(original != nullptr);
     if(!window->getCtrl<PictureLayer>(toId(WindowCtrl::Picture)))
         window->addCtrl(std::make_unique<PictureLayer>(*window, map, minimap, view, *original));
+    syncFrame(*window, toId(WindowCtrl::Frame), *original, minimap.getMapSize());
 }
 
 } // namespace graphicsMod::overview

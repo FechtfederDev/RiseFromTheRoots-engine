@@ -87,6 +87,15 @@ GM_SWITCH(ui_minimap_picture, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accep
           gettext_noop("Maps in the game and in the menus: the ground from above with its HD textures, relief, shores, "
                        "trees, borders and roads, unknown land stays black (0 the original maps, also without HD "
                        "ground, 1 the pictures)"))
+GM_SWITCH(ui_minimap_resize, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-20",
+          gettext_noop("Top level"), "", gettext_noop("Size of the outline map"), "",
+          gettext_noop("The window of the outline map is drawn larger or smaller at its frame and keeps its size"))
+GM_VALUE_PAGE(ui_minimap_resize, 176, Listed, gettext_noop("Size of the outline map"))
+GM_SLIDER(ui_minimap_edge_px, ui_minimap_resize, gettext_noop("Edge of the map (px)"))
+GM_SWITCH(ui_minimap_edge_px, Main, false, true, 0, 2160, 0, 0, 0, Switch, Accepted, "2026-12-20",
+          gettext_noop("Top level"), "", gettext_noop("Edge of the outline map"), "ui_minimap_resize",
+          gettext_noop("Window of the outline map: edge of the square the map is fitted into in pixels, as it was "
+                       "drawn last (0 the two sizes of the original)"))
 GM_SWITCH(ui_post_cards_s, Main, false, true, 2, 60, 0, 8, 8, Switch, Accepted, "2026-12-19",
           gettext_noop("Top level"), "", gettext_noop("A card stays"), "ui_post_cards",
           gettext_noop("Messages as cards: seconds a card stays"))

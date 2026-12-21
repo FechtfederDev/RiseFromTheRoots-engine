@@ -4408,3 +4408,22 @@ msgstr "Alle Nachrichten des Spiels stehen in diesem Fenster, die neueste oben, 
 msgid "General messages"
 msgstr "Allgemein"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Size of the outline map"
+msgstr "Größe der Übersichtskarte"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "The window of the outline map is drawn larger or smaller at its frame and keeps its size"
+msgstr "Das Fenster der Übersichtskarte lässt sich am Rahmen größer und kleiner ziehen und behält seine Größe"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Edge of the map (px)"
+msgstr "Kante der Karte (px)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Edge of the outline map"
+msgstr "Kante der Übersichtskarte"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Window of the outline map: edge of the square the map is fitted into in pixels, as it was drawn last (0 the two sizes of the original)"
+msgstr "Fenster der Übersichtskarte: Kante des Quadrats, in das die Karte passt, in Pixeln, wie zuletzt gezogen (0 die beiden Größen des Originals)"

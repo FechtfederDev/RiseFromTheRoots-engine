@@ -20,7 +20,8 @@ namespace graphicsMod::overview {
 /// Ids of the controls added, higher than all of the original
 enum class WindowCtrl : unsigned
 {
-    Picture = 5
+    Picture = 5,
+    Frame
 };
 
 /// The detailed picture over the original map, with the mark of the part of the map shown

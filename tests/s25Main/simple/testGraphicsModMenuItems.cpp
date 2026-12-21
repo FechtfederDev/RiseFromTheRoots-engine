@@ -78,6 +78,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Map gallery"},
                             {"Top level", "Messages as cards"},
                             {"Top level", "Maps as pictures"},
+                            {"Top level", "Size of the outline map"},
                             {"Top level", "Window of the messages"},
                             {"Top level", "Smooth wheel zoom"},
                             {"Top level", "Wheel zoom step"},

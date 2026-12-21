@@ -281,6 +281,11 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
          {"ui_post_cards_s", "A card stays", "2 s", "60 s"},
          {"ui_post_cards_attack_s", "A card of an attack stays", "2 s", "60 s"},
        }},
+      {"Size of the outline map",
+       "ui_minimap_resize",
+       {
+         {"ui_minimap_edge_px", "Edge of the map (px)", "0 px", "2160 px"},
+       }},
       {"Overlay font",
        "overlay_font_shown",
        {

@@ -4372,3 +4372,22 @@ msgstr ""
 msgid "General messages"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Size of the outline map"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "The window of the outline map is drawn larger or smaller at its frame and keeps its size"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Edge of the map (px)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Edge of the outline map"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Window of the outline map: edge of the square the map is fitted into in pixels, as it was drawn last (0 the two sizes of the original)"
+msgstr ""
