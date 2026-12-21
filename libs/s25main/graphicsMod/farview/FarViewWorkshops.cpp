@@ -46,22 +46,26 @@ namespace {
     /// The fraction of the golden ratio: the start phases of the ids spread evenly over the cycle
     constexpr double GOLDEN_FRACTION = 0.6180339887498949;
 
-    PulseClock& clock()
+    /// The clocks of the view, kept from frame to frame
+    struct Clocks
     {
-        static PulseClock pulses;
-        return pulses;
+        PulseClock pulses;
+        Rest mouse;
+    };
+
+    Clocks& clocks()
+    {
+        static Clocks c;
+        return c;
     }
+
+    PulseClock& clock() { return clocks().pulses; }
 
     std::vector<WorkArea>& frameAreas()
     {
         static std::vector<WorkArea> areas;
         return areas;
     }
-
-    /// The copper of the shimmer of the plan (MapLook.blueprint.glsl, COPPER): the edge and the fill of the work areas
-    constexpr unsigned AREA_COLOR = 0xFFC97B48;
-    /// The band of an area ends halfway between the farthest node in its radius and the first beyond
-    constexpr float AREA_EDGE_BEYOND_NODES = 0.5f;
 
     /// Where the world view draws a node, of all the places of the node on the map that wraps round: the one nearest
     /// to the middle of the drawn nodes (as GameWorldView::Draw places it, its offset subtracted)
@@ -209,6 +213,27 @@ void PulseClock::forget(const double seconds)
         else
             ++it;
     }
+}
+
+double Rest::update(const unsigned objId, const double seconds)
+{
+    if(objId != objId_)
+    {
+        objId_ = objId;
+        since_ = seconds;
+    }
+    // (the time of the overlay may start anew with a game: no rest from before it)
+    if(objId_ == 0 || seconds < since_)
+    {
+        since_ = seconds;
+        return 0.;
+    }
+    return seconds - since_;
+}
+
+Rest& getMouseRest()
+{
+    return clocks().mouse;
 }
 
 void beginFrame(const frame::FrameContext& context, const GameWorldView& view, const HoveredType getHovered)

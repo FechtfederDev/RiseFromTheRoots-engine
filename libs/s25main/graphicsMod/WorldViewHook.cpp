@@ -6,6 +6,7 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "WindowManager.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/FrameStats.h"
 #include "graphicsMod/NewLook.h"
@@ -16,6 +17,7 @@
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewReachHover.h"
 #include "graphicsMod/farview/FarViewThreads.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
 #include "graphicsMod/farview/FarViewWorkshopChain.h"
@@ -23,6 +25,7 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/ui/UiRadiusPreview.h"
+#include "ingameWindows/iwAction.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 #include "world/GameWorldBase.h"
@@ -38,6 +41,14 @@ namespace {
     /// The lines of the atlas of the overlay font leave room above and below the glyphs: the lines of a name and its
     /// productivity or soldiers stand closer, at this part of the height of a line
     constexpr double OVERLAY_LINE_SPACING = 0.78;
+
+    /// The reach shown is that of a building to build in the action window under the mouse (iwAction, its icons),
+    /// not that of the building under the mouse the game shows (GameWorldView::updateRadiusPreviewForMousePos)
+    bool isReachToBuild(const MapPoint center)
+    {
+        const auto* action = dynamic_cast<const iwAction*>(WINDOWMANAGER.findWindowAtPos(VIDEODRIVER.getMousePos()));
+        return action && action->getSelectedPt() == center;
+    }
 } // namespace
 
 DrawScope::DrawScope(GameWorldView& view)
@@ -81,6 +92,7 @@ bool DrawScope::beginObjects()
     farView::militaryPlan::beginFrame();
     farView::workshops::beginFrame(frame::current(), view_, farView::economyPanel::getHovered);
     farView::workshopCauses::beginFrame();
+    farView::reachHover::beginFrame(frame::current(), view_);
     farView::observeGround(view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
@@ -146,6 +158,9 @@ bool drawRadiusPreview(const GameWorldView& view)
     const auto& preview = view.getRadiusPreview();
     if(!preview)
         return false;
+    // (the reach under the mouse: none, the workshops view shows its own, farView::reachHover)
+    if(!uiRadiusPreview::showsOutlineUnderMouse() && !isReachToBuild(preview->center))
+        return true;
     const GameWorldBase& world = view.getWorld();
     const Extent mapPx = world.getSize() * Extent(TR_W, TR_H);
     const DrawPoint middle = view.getOffset() + DrawPoint(view.getSize() / 2u);

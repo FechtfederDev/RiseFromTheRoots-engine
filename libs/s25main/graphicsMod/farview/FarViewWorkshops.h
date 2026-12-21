@@ -26,6 +26,11 @@ struct FrameContext;
 /// viewer sees, nothing of other players.
 namespace graphicsMod::farView::workshops {
 
+/// The copper of the shimmer of the plan (MapLook.blueprint.glsl, COPPER): the edge and the fill of the work areas
+constexpr unsigned AREA_COLOR = 0xFFC97B48;
+/// The band of an area ends halfway between the farthest node in its radius and the first beyond
+constexpr float AREA_EDGE_BEYOND_NODES = 0.5f;
+
 /// What the workers of a workshop use in its work area
 enum class Resource
 {
@@ -105,6 +110,22 @@ private:
     };
     std::map<unsigned, Phase> phases_;
 };
+
+/// How long the mouse has rested on one thing
+class Rest
+{
+public:
+    /// The thing under the mouse now (an object id, 0 for none) at seconds: the seconds it has been under the mouse
+    /// without a break (0 for none, and when it has just come)
+    double update(unsigned objId, double seconds);
+
+private:
+    unsigned objId_ = 0;
+    double since_ = 0.;
+};
+
+/// The rest of the mouse on a workshop, kept from frame to frame beside the clock of the pulses (farView::reachHover)
+Rest& getMouseRest();
 
 /// The type of workshop under the mouse in the window of the workshops for the player, none elsewhere
 using HoveredType = std::optional<BuildingType> (*)(const GamePlayer& player);

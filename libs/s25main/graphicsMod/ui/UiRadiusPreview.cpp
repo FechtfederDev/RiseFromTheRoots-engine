@@ -35,6 +35,16 @@ std::vector<DrawPoint> getRing(const DrawPoint& centre, std::vector<DrawPoint> e
     return edge;
 }
 
+bool showsOutlineUnderMouse(const bool newLookOn, const int setting)
+{
+    return !newLookOn || setting == 0;
+}
+
+bool showsOutlineUnderMouse()
+{
+    return showsOutlineUnderMouse(newLook::isOn(), reg::value(reg::Key::radius_preview));
+}
+
 bool draw(const frame::FrameContext& context, const DrawPoint& centre, const std::vector<DrawPoint>& edge)
 {
     if(!newLook::isOn() || reg::value(reg::Key::radius_preview) == 0)

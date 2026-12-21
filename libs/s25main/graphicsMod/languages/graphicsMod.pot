@@ -3568,7 +3568,7 @@ msgid "Reach of buildings"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original (0 original, 1 line)"
+msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original, the reach under the mouse only in the workshops view as a pulse (0 original, 1 line)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/sprites/switches.inc

@@ -3573,8 +3573,8 @@ msgid "Reach of buildings"
 msgstr "Reichweite der Gebäude"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original (0 original, 1 line)"
-msgstr "Reichweite eines Gebäudes auf der Karte (Spiel-Addon „Show building radius“): eine Bronzelinie mit dunklem Saum statt der roten Quadrate des Originals (0 Original, 1 Linie)"
+msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original, the reach under the mouse only in the workshops view as a pulse (0 original, 1 line)"
+msgstr "Reichweite eines Gebäudes auf der Karte (Spiel-Addon „Show building radius“): eine Bronzelinie mit dunklem Saum statt der roten Quadrate des Originals, die Reichweite unter der Maus nur noch in der Ansicht Betriebe als Puls (0 Original, 1 Linie)"
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Wind in the forests: share of the height of a tree from its foot that stays rigid in percent, the crown above it bends"

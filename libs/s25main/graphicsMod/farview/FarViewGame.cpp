@@ -26,6 +26,7 @@
 #include "graphicsMod/farview/FarViewMilitaryZones.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewReachHover.h"
 #include "graphicsMod/farview/FarViewReachPulse.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/farview/FarViewThreads.h"
@@ -729,6 +730,9 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
             workshopCauses::add(world, context.world.viewer->getPlayerId(), building,
                                 PointF(static_cast<float>(pos.x),
                                        static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())));
+        if(const std::optional<Spot> reach =
+             reachHover::getSpot(building.getPos(), static_cast<float>(pos.x), static_cast<float>(pos.y)))
+            overlay::add(*reach);
     }
     facts.x = static_cast<float>(pos.x);
     facts.y = static_cast<float>(pos.y);
