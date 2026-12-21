@@ -470,7 +470,7 @@ float getZoom(const chronicle::Chronicle& chronicle, float gf, const RectF& room
     return (isGrowing ? getGrowingFit(chronicle, gf, room) : getFit(chronicle, room)).size;
 }
 
-bool draw(const RectF& desktop, float alpha)
+bool draw(const RectF& room, float alpha)
 {
     if(!isShown())
         return false;
@@ -506,8 +506,7 @@ bool draw(const RectF& desktop, float alpha)
     {
         const Chronicle& c = s.chronicles[s.current];
         uiPainter::lines(makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
-                                      getRoom(desktop), phase.chronicleAlpha * alpha, uiPainter::getScale(),
-                                      getLayout() == 2));
+                                      room, phase.chronicleAlpha * alpha, uiPainter::getScale(), getLayout() == 2));
     }
     return true;
 }

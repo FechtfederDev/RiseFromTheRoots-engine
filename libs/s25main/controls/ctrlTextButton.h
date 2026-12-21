@@ -18,6 +18,11 @@ public:
     void resizeForMaxChars(unsigned numChars);
 
 protected:
+    /// Offset of text to origin of the button
+    static constexpr unsigned contentOffset = 2;
+
     /// Draw actual content (text here)
     void drawContent() const override;
+    /// Color of the text in the current state of the button
+    unsigned GetCurrentTextColor() const;
 };

@@ -25,6 +25,7 @@ namespace folders {
     constexpr auto languages = "<RTTR_RTTR>/languages"; // translation files
     constexpr auto fonts = "<RTTR_RTTR>/fonts";         // TrueType fonts of the interface theme
     constexpr auto chronicles = "<RTTR_RTTR>/chronicles"; // settlements drawn on the title page
+    constexpr auto menuTree = "<RTTR_RTTR>/menutree";     // pictures of the main menu as a tree
     constexpr auto loadScreens = "<RTTR_GAME>/GFX/PICS";
     constexpr auto loadScreensMissions = "<RTTR_GAME>/GFX/PICS/MISSION";
     constexpr auto logs = "<RTTR_USERDATA>/LOGS";

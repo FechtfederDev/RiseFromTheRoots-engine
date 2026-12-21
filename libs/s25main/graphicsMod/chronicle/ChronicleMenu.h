@@ -47,8 +47,8 @@ std::vector<uiPainter::Segment> getSegments(const chronicle::Chronicle& chronicl
 /// the growth of the border
 float getZoom(const chronicle::Chronicle& chronicle, float gf, const uiPainter::RectF& room, bool isGrowing);
 
-/// Draws the title page as a chronicle into its room on the desktop; false if it is not shown (the plan is drawn as
-/// before)
-bool draw(const uiPainter::RectF& desktop, float alpha);
+/// Draws the title page as a chronicle into the room (getRoom of the desktop or another one); false if it is not shown
+/// (the plan is drawn as before)
+bool draw(const uiPainter::RectF& room, float alpha);
 
 } // namespace graphicsMod::chronicleMenu

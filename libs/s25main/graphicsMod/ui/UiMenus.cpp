@@ -429,7 +429,7 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
     if(!planStart)
         planStart = Clock::now();
     const uiPainter::RectF desktop = uiPainter::toRectF(Rect(Position(0, 0), VIDEODRIVER.getRenderSize()));
-    if(!chronicleMenu::draw(desktop, getEntranceAlpha()))
+    if(!chronicleMenu::draw(chronicleMenu::getRoom(desktop), getEntranceAlpha()))
         uiMenus::drawPlan(uiMenus::getPlanRoom(desktop), easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)),
                           getEntranceAlpha());
     return true;

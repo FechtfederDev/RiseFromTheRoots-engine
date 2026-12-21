@@ -6,9 +6,6 @@
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 
-/// Offset of text to origin of the button
-static constexpr unsigned contentOffset = 2;
-
 ctrlTextButton::ctrlTextButton(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size,
                                const TextureColor tc, const std::string& text, const glFont* font,
                                const std::string& tooltip)
@@ -21,16 +18,20 @@ void ctrlTextButton::resizeForMaxChars(unsigned numChars)
     resize(Extent(maxTextWidth + contentOffset * 2, getSize().y));
 }
 
+unsigned ctrlTextButton::GetCurrentTextColor() const
+{
+    const bool isPressed = state == ButtonState::Pressed || isChecked;
+    if(this->color_ == COLOR_YELLOW && isPressed)
+        return 0xFFFFAA00;
+    if(!isEnabled)
+        return 0xFF818993;
+    return this->color_;
+}
+
 void ctrlTextButton::drawContent() const
 {
     const bool isPressed = state == ButtonState::Pressed || isChecked;
-    unsigned color;
-    if(this->color_ == COLOR_YELLOW && isPressed)
-        color = 0xFFFFAA00;
-    else if(!isEnabled)
-        color = 0xFF818993;
-    else
-        color = this->color_;
+    const unsigned color = GetCurrentTextColor();
 
     const unsigned short maxTextWidth = getSize().x - contentOffset * 2; // reduced by border
 
