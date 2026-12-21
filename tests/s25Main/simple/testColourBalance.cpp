@@ -76,7 +76,8 @@ BOOST_AUTO_TEST_CASE(ValuesAreInTheirUnitsAndClamped)
     BOOST_TEST(cb::getValue(cb::Class::Ground, cb::Param::Contrast) == -30);
     BOOST_TEST(cb::getValueText(cb::Param::Saturation, -36) == "-36 %");
     BOOST_TEST(cb::getValueText(cb::Param::Shadow, 52) == "+52 %");
-    BOOST_TEST(cb::getValueText(cb::Param::Hue, -15) == "-15\xC2\xB0");
+    // No degree sign: the fonts of the game do not have it
+    BOOST_TEST(cb::getValueText(cb::Param::Hue, -15) == "-15 deg");
 }
 
 BOOST_AUTO_TEST_CASE(SuggestionSetsTheMeasuredValuesOfItsClassOnly)

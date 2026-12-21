@@ -77,6 +77,8 @@ constexpr Extent balanceSliderSize(190, menuRows::CTRL_HEIGHT);
 constexpr Extent balanceButtonSize(110, menuRows::CTRL_HEIGHT);
 constexpr unsigned balanceValueWidth = 70;
 constexpr unsigned balanceResetWidth = 30;
+/// The names of the values of a class are indented by this
+constexpr unsigned balanceNameIndent = 12;
 constexpr unsigned ctrlHeight = menuRows::CTRL_HEIGHT;
 constexpr int left = 15;
 constexpr int top = 30;
@@ -187,6 +189,15 @@ int getLabelWidth(const unsigned group)
     {
         for(const char* name : sliderPages[group - getSliderGroup(0)].names)
             width = std::max(width, NormalFont->getWidth(_(name)) + 24);
+    }
+    // The names of the values of the colour balance are indented below their class
+    if(group == getBalanceGroup())
+    {
+        for(unsigned p = 0; p < colourBalance::NUM_PARAMS; p++)
+        {
+            const std::string name = colourBalance::getParamName(static_cast<colourBalance::Param>(p));
+            width = std::max(width, balanceNameIndent + NormalFont->getWidth(name) + 12);
+        }
     }
     return static_cast<int>(width);
 }
@@ -492,7 +503,8 @@ void iwGraphicsMod::layoutBalance()
         for(unsigned p = 0; p < colourBalance::NUM_PARAMS; p++)
         {
             const unsigned index = c * colourBalance::NUM_PARAMS + p;
-            page.getCtrl<Window>(ID_txtBalanceName + 10 * c + 1 + p)->setPos(DrawPoint(contentX + 12, y + 4));
+            page.getCtrl<Window>(ID_txtBalanceName + 10 * c + 1 + p)
+              ->setPos(DrawPoint(contentX + static_cast<int>(balanceNameIndent), y + 4));
             page.getCtrl<Window>(ID_pgBalance + index)->setPos(DrawPoint(stagesX, y));
             page.getCtrl<Window>(ID_txtBalanceValue + index)
               ->setPos(DrawPoint(stagesX + balanceSliderSize.x + 10, y + 4));

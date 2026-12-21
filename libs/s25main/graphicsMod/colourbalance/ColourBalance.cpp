@@ -239,8 +239,9 @@ std::string getParamName(Param param)
 
 std::string getValueText(Param param, int value)
 {
-    const char* const unit = param == Param::Hue ? "\xC2\xB0" : " %";
-    return helpers::format("%1$+d%2%", value, unit);
+    // The fonts of the game have no degree sign, so the unit is a word
+    const std::string unit = param == Param::Hue ? _("deg") : "%";
+    return helpers::format("%1$+d %2%", value, unit);
 }
 
 bool isWanted()

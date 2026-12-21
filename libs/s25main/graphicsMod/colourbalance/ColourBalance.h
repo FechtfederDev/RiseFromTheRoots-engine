@@ -68,7 +68,8 @@ void setSuggestion(GraphicsModSettings& settings, Class cls);
 /// Sets all values of a class to 0
 void reset(GraphicsModSettings& settings, Class cls);
 
-/// Name of a class and a parameter for the menu, and a value with its unit
+/// Name of a class and a parameter for the menu, and a value with its unit ("%" or a word for degrees: the fonts of
+/// the game have no degree sign)
 std::string getClassName(Class cls);
 std::string getParamName(Param param);
 std::string getValueText(Param param, int value);

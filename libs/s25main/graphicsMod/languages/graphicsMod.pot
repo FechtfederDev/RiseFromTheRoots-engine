@@ -1980,6 +1980,10 @@ msgstr ""
 msgid "Colour balance"
 msgstr ""
 
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "deg"
+msgstr ""
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Values of the landscape: %1%"
 msgstr ""
