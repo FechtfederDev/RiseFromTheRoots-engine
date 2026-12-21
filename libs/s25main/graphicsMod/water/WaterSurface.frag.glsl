@@ -19,6 +19,7 @@
 #define WATER_WAKE 1
 #define WATER_FLOES 1
 #define WATER_SNOW 1
+#define WATER_NATURAL 1
 #endif
 // Docking points of the parts: while the core includes their files, WATER_AT names the point (the order
 // is the core's, a part cannot change it)
@@ -43,6 +44,7 @@
 #define WATER_AT_FOAM 19
 #define WATER_AT_EDGE_FOAM 20
 #define WATER_AT_EDGE_SWASH_PASS 21
+#define WATER_AT_SHADE 22
 uniform vec2 uPeriod;
 uniform vec2 uBase[6];
 uniform vec2 uRot[6];
@@ -134,6 +136,12 @@ const float ICE_CALM_FADE = 0.08;
 
 
 
+#if WATER_NATURAL
+// water_natural (water/natural.glsl): slope of the large wave layers and of the fine chop added to the fine ones (sea),
+// share of the large and of the fine layers left on calm water (calm), set before the layers are computed; (1, 0, 1, 1)
+// as before
+vec4 naturalSlope = vec4(1.0, 0.0, 1.0, 1.0);
+#endif
 // Wave layers at p, drifting with the sea (drift 1) or not (0), weighted by w into grad, swell and detail; waves of the
 // given height, drifting as the water (swampSet 0) or as the swamp (1)
 void waveLayers(vec2 p, float drift, float footprint, float w, float height, float swampSet, inout vec2 grad,
@@ -149,7 +157,15 @@ void waveLayers(vec2 p, float drift, float footprint, float w, float height, flo
             continue;
         vec2 shift = swampSet > 0.5 ? uSwampShift[k] : uShift[k];
         vec3 n = worldNoise(p * perPx + drift * shift, uBase[k], uRot[k]);
-        grad += w * height * STEEPNESS * (1.0 + 0.2 * float(k)) * cellPx * fade * n.yz * perPx;
+        float steep = 1.0 + 0.2 * float(k);
+#if WATER_NATURAL
+        // (the large folds weaker, the fine layers steeper by the chop: as an own layer of the same size would add)
+        if(swampSet < 0.5)
+            steep = k < 3 ? steep * naturalSlope.x * naturalSlope.z
+                          : sqrt(steep * steep * naturalSlope.x * naturalSlope.x + naturalSlope.y * naturalSlope.y)
+                              * naturalSlope.w;
+#endif
+        grad += w * height * STEEPNESS * steep * cellPx * fade * n.yz * perPx;
         if(k == 1)
             swell += w * n.x;
         if(k == 3)
@@ -175,6 +191,7 @@ void waveLayers(vec2 p, float drift, float footprint, float w, float height, flo
 #include "water/wake.glsl"
 #include "water/floes.glsl"
 #include "water/snowShore.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
 
 void main()
@@ -224,6 +241,7 @@ void main()
     float riverCalm = 0.0;
 #define WATER_AT WATER_AT_OPEN
 #include "water/surf.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
 #define WATER_AT WATER_AT_FIELD
 #include "water/river.glsl"
@@ -326,6 +344,7 @@ void main()
         // (at least what a screen pixel covers: a hard edge stays smooth, no steps)
         float soft = max(coastA.w, 0.7 * fwidth(edgeV));
 #define WATER_AT WATER_AT_EDGE_LINE
+#include "water/natural.glsl"
 #include "water/surf.glsl"
 #undef WATER_AT
         alpha = smoothstep(-soft, soft, edgeD);
@@ -334,6 +353,7 @@ void main()
 #undef WATER_AT
 #define WATER_AT WATER_AT_EDGE_SWASH
 #include "water/surf.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
         // Flat beach: thin, clear water at the front over the sand, its width broken up (flat spots); wider and
         // clearer with the swash (no hard edge where the water meets the sand)
@@ -397,6 +417,7 @@ void main()
     // Flowing water (water_river 2, 3): the water runs down the river instead of surging towards its banks
     float flowing = 0.0;
 #define WATER_AT WATER_AT_FLOW
+#include "water/natural.glsl"
 #include "water/river.glsl"
 #include "water/floes.glsl"
 #undef WATER_AT
@@ -411,6 +432,7 @@ void main()
 #define WATER_AT WATER_AT_FLOW_SHIFT
 #include "water/river.glsl"
 #include "water/floes.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
     if(swamp < 1.0)
     {
@@ -438,6 +460,7 @@ void main()
 #include "water/surf.glsl"
 #include "water/river.glsl"
 #include "water/wake.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
     vec3 normal = normalize(vec3(-grad, 1.0));
     vec3 light = normalize(SUN_LIGHT);
@@ -474,6 +497,7 @@ void main()
 #include "water/sea.glsl"
 #include "water/surf.glsl"
 #include "water/floes.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
     body *= 0.84 + 0.32 * dot(normal, light) + lift;
 
@@ -489,6 +513,7 @@ void main()
 #define WATER_AT WATER_AT_LIGHT
 #include "water/surf.glsl"
 #include "water/swamp.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
 
     // Foam on the crests of the wave trains, broken up by the small waves
@@ -512,6 +537,10 @@ void main()
         float line = 1.0 - smoothstep(0.6, 0.6 + max(footprint, 1.0), px);
         float pieces = smoothstep(0.05, 0.35, detail + 0.35 * swell);
         float foam = line * band * pieces;
+#if WATER_NATURAL
+        // (water_natural surf: no lines of equal shore distance, the torn surf follows the water line instead)
+        foam *= 1.0 - uNatural.z;
+#endif
         color = mix(color, foamColor, foam * 0.5 * uFoam * (1.0 - 0.3 * uDark));
     }
 #define WATER_AT WATER_AT_FOAM
@@ -519,6 +548,7 @@ void main()
 #include "water/surf.glsl"
 #include "water/wake.glsl"
 #include "water/floes.glsl"
+#include "water/natural.glsl"
 #undef WATER_AT
     // Ice floes: kept from the texture where it is light (the water between them is dark there), a soft edge over one
     // step of the texture colors; fixed to the world with the texture coordinates
@@ -528,6 +558,9 @@ void main()
         float floe = smoothstep(0.24, 0.34, dot(floeTex, vec3(0.3, 0.55, 0.15)));
         color = mix(color, floeTex, floe);
     }
+#define WATER_AT WATER_AT_SHADE
+#include "water/natural.glsl"
+#undef WATER_AT
 
     if(uEdge > 0.5)
     {

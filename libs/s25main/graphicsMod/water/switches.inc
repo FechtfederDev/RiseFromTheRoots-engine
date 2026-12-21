@@ -143,6 +143,8 @@ GM_SWITCH(water_natural_stones, Water, false, true, 0, 1, 0, 1, 1, Switch, Proto
 GM_SWITCH(water_natural_level, Water, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-12-13",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: the water lies level, the heights of the nodes under it shade it no longer"))
+GM_VALUE_PAGE(water_natural, 25, Listed, gettext_noop("Natural coast"))
+GM_SLIDER(water_natural_rim_percent, water_natural, gettext_noop("Waves at the rim of calm water"))
 GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: what is left at least of the waves at the rim of ponds and calm water, in "

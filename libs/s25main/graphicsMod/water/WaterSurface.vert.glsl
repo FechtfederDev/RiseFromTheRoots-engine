@@ -16,6 +16,9 @@ varying vec4 vEdge;
 varying vec4 vKeep;
 varying vec4 vGeom;
 varying vec4 vSurf;
+// Level water (water_natural level): the shade of the node relative to level ground and how level the water lies there
+// (ShoreDistance::setLevelShade), on unit 2 with the share of swamp, in the water layer of the coast on green and blue
+varying vec2 vLevel;
 void main()
 {
     gl_Position = ftransform();
@@ -32,4 +35,5 @@ void main()
     // Share of swamp: the water layer of the coast carries it with its other values on unit 0, the triangles of the
     // terrain on unit 2
     vSwamp = uEdge > 0.5 ? gl_MultiTexCoord0.w : gl_MultiTexCoord2.x;
+    vLevel = uEdge > 0.5 ? gl_Color.gb : gl_MultiTexCoord2.yz;
 }

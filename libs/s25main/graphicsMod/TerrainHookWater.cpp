@@ -2,10 +2,17 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "Loader.h"
 #include "RttrForeachPt.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/WaterFish.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "ogl/glSmartBitmap.h"
+#include "world/GameWorldBase.h"
+#include "world/GameWorldViewer.h"
+#include "nodeObjs/noBase.h"
+#include "nodeObjs/noGranite.h"
+#include "nodeObjs/noStaticObject.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
 #include <chrono>
@@ -33,6 +40,8 @@ TerrainHook::Water::~Water()
 void TerrainHook::Water::build()
 {
     buildShore(view_, view_.numTriangles);
+    // (the new shores have no stones yet)
+    stoneNodes_.clear();
 }
 
 void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
@@ -40,6 +49,94 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
     // Fish under the water surface on the visible water nodes
     fish_ = viewer_ && waterFish::beginFrame(context);
     beginRiverFrame();
+    // Stones at the water: the feet of the stones seen on the nodes at the water, given to the shores when they changed
+    // (display only, the world is only read)
+    stones_ = viewer_ && context.isLookActive() && waterSurface::getNaturalCoast().stones && shore();
+    if(!stones_)
+        return;
+    if(stoneNodes_.size() != view_.numNodes())
+    {
+        stoneNodes_.assign(view_.numNodes(), waterSurface::StoneFoot{});
+        stonesDirty_ = true;
+    }
+    if(!stonesDirty_)
+        return;
+    std::vector<waterSurface::StoneFoot> stones;
+    for(const waterSurface::StoneFoot& foot : stoneNodes_)
+    {
+        if(foot.left > 0.f)
+            stones.push_back(foot);
+    }
+    for(waterSurface::ShoreDistance* shore : {waterShore_.get(), swampShore_.get(), floeShore_.get()})
+    {
+        if(shore)
+            shore->setStones(stones);
+    }
+    stonesDirty_ = false;
+}
+
+namespace {
+    /// Least half width of the foot of a stone in world pixels (the smallest pebbles)
+    constexpr float STONE_FOOT_MIN_PX = 5.f;
+    /// Extent of the sprite of a stone from its node in world pixels: to the left, to the right, above and below it,
+    /// all 0 if not loaded. Granite: the widest of its types at its size
+    std::array<float, 4> getStoneSprite(const noBase& object)
+    {
+        std::array<float, 4> extent = {{0.f, 0.f, 0.f, 0.f}};
+        const auto add = [&extent](const ITexture* bmp) {
+            if(!bmp)
+                return;
+            const Position origin = bmp->getOrigin();
+            const Extent size = bmp->getSize();
+            extent[0] = std::max(extent[0], static_cast<float>(std::max(origin.x, 0)));
+            extent[1] = std::max(extent[1], static_cast<float>(std::max(static_cast<int>(size.x) - origin.x, 0)));
+            extent[2] = std::max(extent[2], static_cast<float>(std::max(origin.y, 0)));
+            extent[3] = std::max(extent[3], static_cast<float>(std::max(static_cast<int>(size.y) - origin.y, 0)));
+        };
+        if(object.getGOT() == GO_Type::Granite)
+        {
+            const unsigned size = static_cast<const noGranite&>(object).getSize();
+            for(const auto& sizes : LOADER.granite_cache)
+                add(&sizes[size]);
+            return extent;
+        }
+        const auto& decoration = static_cast<const noStaticObject&>(object);
+        add(noStaticObject::getTextures(decoration.getItemFile(), decoration.getItemID()).bmp);
+        return extent;
+    }
+} // namespace
+
+void TerrainHook::Water::addStone(const MapPt& pt)
+{
+    const waterSurface::ShoreDistance* const shoreNear = shore();
+    // (only nodes at the water, and only what the player sees now: in the fog of war the stones last seen stay)
+    if(!shoreNear->isNearWater(pt.x, pt.y))
+        return;
+    const MapPoint mp(pt.x, pt.y);
+    if(viewer_->getVisibility(mp) != Visibility::Visible)
+        return;
+    const unsigned node = static_cast<unsigned>(pt.y) * view_.size.x + pt.x;
+    RTTR_Assert(node < stoneNodes_.size());
+    const noBase& object = *viewer_->getWorld().getNO(mp);
+    const GO_Type got = object.getGOT();
+    bool isStone = got == GO_Type::Granite;
+    if(got == GO_Type::Envobject || got == GO_Type::Staticobject)
+    {
+        const auto& decoration = static_cast<const noStaticObject&>(object);
+        isStone = waterSurface::isStoneDecoration(decoration.getItemFile(), decoration.getItemID());
+    }
+    waterSurface::StoneFoot foot;
+    if(isStone)
+    {
+        const std::array<float, 4> sprite = getStoneSprite(object);
+        foot = waterSurface::getStoneFoot(node, sprite[0], sprite[1], sprite[2], sprite[3], STONE_FOOT_MIN_PX);
+    }
+    const waterSurface::StoneFoot& was = stoneNodes_[node];
+    if(was.left != foot.left || was.right != foot.right || was.front != foot.front || was.back != foot.back)
+    {
+        stoneNodes_[node] = foot;
+        stonesDirty_ = true;
+    }
 }
 
 void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset)
@@ -47,6 +144,10 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
     const MapView& r = view_;
     const unsigned node = firstTriangle / 2;
     const MapPt pt(static_cast<uint16_t>(node % r.size.x), static_cast<uint16_t>(node / r.size.x));
+    if(stones_)
+        addStone(pt);
+    if(!fish_)
+        return;
     const MapPosF pos = r.vertexPos(pt) + MapPosF(posOffset);
     waterFish::addNode(*viewer_, MapPoint(pt.x, pt.y), PointF(pos.x, pos.y));
 }
@@ -179,6 +280,10 @@ void TerrainHook::Water::buildShore(const MapView& desc, unsigned numTriangles)
         }
         return sand;
     };
+    // Heights of the nodes for the level water (water_natural level)
+    static_assert(waterSurface::ShoreDistance::ALTITUDE_PX == static_cast<float>(MapView::HEIGHT_FACTOR),
+                  "the level water reads the heights as the terrain");
+    const std::vector<float> heights = getNodeHeights();
     const auto build = [&](const std::vector<bool>& water, const std::vector<bool>& swamp) {
         auto shore = std::make_unique<waterSurface::ShoreDistance>();
         shore->build(size.x, size.y, water, isIce, swamp, nodeSand(water), nodeShare(water, rocky));
@@ -232,6 +337,7 @@ void TerrainHook::Water::buildShore(const MapView& desc, unsigned numTriangles)
             markEdges(b.top_down, b.top_down_offset, w1 && w4, r.neighbour(pt, MapDir::SouthWest), se);
         }
         shore->appendTriangles(edgeShore, edgeLand, edgeSwamp, edgeSurf);
+        shore->setLevelShade(heights);
         return shore;
     };
     waterShore_ = build(isWater, std::vector<bool>());

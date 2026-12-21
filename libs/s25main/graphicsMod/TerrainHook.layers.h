@@ -116,7 +116,7 @@ public:
     ~Water() override;
     void build() override;
     void beginFrame(const frame::FrameContext& context) override;
-    bool wantsNodes() const override { return fish_; }
+    bool wantsNodes() const override { return fish_ || stones_; }
     void addNode(unsigned firstTriangle, const MapPos& posOffset) override;
     bool hasOverlays() const override { return fish_; }
     void draw(Stage stage) override;
@@ -157,6 +157,12 @@ private:
     std::unique_ptr<riverFlow::Field> waterRiver_;
     /// This frame: the fish under the water surface are drawn (graphicsMod::waterFish)
     bool fish_ = false;
+    /// This frame: the waves respect the stones at the water (water_natural stones). Per node the foot of its stone
+    /// as last seen (all 0: none), given to the shores when it changed
+    void addStone(const MapPt& pt);
+    bool stones_ = false;
+    bool stonesDirty_ = false;
+    std::vector<waterSurface::StoneFoot> stoneNodes_;
 };
 
 /// Ground (TerrainHookGround.cpp, its HD ground TerrainHookGroundHd.cpp, built per map by terrain/GroundSurface): the

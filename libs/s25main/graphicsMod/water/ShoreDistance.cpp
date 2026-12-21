@@ -5,26 +5,246 @@
 // Core of the family water: distance to the shore per node and corner, the smooth surf distance and the water layer
 // of the coast (waterSurface::ShoreDistance, appendShoreEdge). No GL.
 
+#include "RTTR_Assert.h"
 #include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <deque>
+#include <limits>
+#include <queue>
 #include <stdexcept>
 #include <vector>
 
 namespace graphicsMod::waterSurface {
 
 namespace {
-    /// A new serial for a build of a shore distance, unique among all of them
-    unsigned nextSerial()
+    /// Fetch of the wind a water passes on through a strait per edge between two nodes at its shores (step distance 0,
+    /// a water triangle at the edge): a bay behind a narrow strait belongs to the sea, a pond at the end of a brook of
+    /// several nodes stays a pond
+    constexpr float STRAIT_FETCH_PER_EDGE = 3.f;
+
+    /// Fetch of the wind of the whole water per node: the largest fetch of the connected water nodes (step distance 1
+    /// and more), reaching through straits less by STRAIT_FETCH_PER_EDGE per edge along the shore; a land node that of
+    /// the water nearest to it (the larger on a tie, 0 on a map without water)
+    std::vector<float> measureBodyFetch(const std::vector<bool>& isWater, const std::vector<unsigned char>& steps,
+                                        const std::vector<float>& fetch, unsigned width, unsigned height)
     {
-        static unsigned serial = 0;
-        return ++serial;
+        const unsigned numNodes = width * height;
+        const auto neighbour = [&](unsigned node, unsigned dir) {
+            return math::neighbourIndex(node % width, node / width, dir, width, height);
+        };
+        std::vector<float> body(numNodes, 0.f);
+        std::vector<unsigned> component(numNodes, 0);
+        std::vector<unsigned> members;
+        std::vector<unsigned> stack;
+        unsigned count = 0;
+        for(unsigned start = 0; start < numNodes; start++)
+        {
+            if(steps[start] == 0 || component[start] != 0)
+                continue;
+            count++;
+            members.clear();
+            stack.assign(1, start);
+            component[start] = count;
+            float largest = 0.f;
+            while(!stack.empty())
+            {
+                const unsigned node = stack.back();
+                stack.pop_back();
+                members.push_back(node);
+                largest = std::max(largest, fetch[node]);
+                for(unsigned dir = 0; dir < 6; dir++)
+                {
+                    const unsigned nb = neighbour(node, dir);
+                    if(steps[nb] == 0 || component[nb] != 0)
+                        continue;
+                    component[nb] = count;
+                    stack.push_back(nb);
+                }
+            }
+            for(const unsigned node : members)
+                body[node] = largest;
+        }
+        // Through the straits: along the edges with water at them (node i: triangle 0 = (i, SW, SE), 1 = (i, SE, E)),
+        // the largest fetch first
+        const auto isWaterEdge = [&](unsigned node, unsigned dir) {
+            if(dir < 3)
+            {
+                node = neighbour(node, dir);
+                dir += 3;
+            }
+            if(dir == 3)
+                return isWater[node * 2 + 1] || isWater[neighbour(node, 2) * 2];
+            if(dir == 4)
+                return isWater[node * 2] || isWater[node * 2 + 1];
+            return isWater[node * 2] || isWater[neighbour(node, 0) * 2 + 1];
+        };
+        std::priority_queue<std::pair<float, unsigned>> open;
+        for(unsigned node = 0; node < numNodes; node++)
+        {
+            if(steps[node] != 0)
+                open.emplace(body[node], node);
+        }
+        std::vector<float> reached(numNodes, -1.f);
+        while(!open.empty())
+        {
+            const auto [value, node] = open.top();
+            open.pop();
+            if(value < reached[node])
+                continue;
+            reached[node] = value;
+            for(unsigned dir = 0; dir < 6; dir++)
+            {
+                if(!isWaterEdge(node, dir))
+                    continue;
+                const unsigned nb = neighbour(node, dir);
+                const float passed = (steps[node] == 0 && steps[nb] == 0) ? value - STRAIT_FETCH_PER_EDGE : value;
+                if(passed > reached[nb] && passed > 0.f)
+                {
+                    reached[nb] = passed;
+                    open.emplace(passed, nb);
+                }
+            }
+        }
+        for(unsigned node = 0; node < numNodes; node++)
+        {
+            if(steps[node] != 0)
+                body[node] = std::max(body[node], reached[node]);
+        }
+        // (the land takes the water nearest to it, ring by ring, the larger on a tie: the wet sand and the swash up
+        // the beach of the sea must not count as a pond)
+        constexpr unsigned UNREACHED = std::numeric_limits<unsigned>::max();
+        std::vector<unsigned> ring(numNodes, UNREACHED);
+        std::vector<unsigned> frontier;
+        std::vector<unsigned> next;
+        for(unsigned node = 0; node < numNodes; node++)
+        {
+            if(steps[node] == 0)
+                continue;
+            ring[node] = 0;
+            frontier.push_back(node);
+        }
+        for(unsigned current = 1; !frontier.empty(); current++)
+        {
+            next.clear();
+            for(const unsigned node : frontier)
+            {
+                for(unsigned dir = 0; dir < 6; dir++)
+                {
+                    const unsigned nb = neighbour(node, dir);
+                    if(ring[nb] == UNREACHED)
+                    {
+                        ring[nb] = current;
+                        next.push_back(nb);
+                    }
+                    if(ring[nb] == current)
+                        body[nb] = std::max(body[nb], body[node]);
+                }
+            }
+            frontier.swap(next);
+        }
+        return body;
+    }
+
+    /// Fetch of the wind at each node in steps: the radius of the largest disc of water that contains the node, a disc
+    /// being the nodes within the step distance of its middle to the shore. A river gets about half its width, a lake
+    /// about half its size, the open sea ShoreDistance::MAX_DISTANCE. Then smoothed over the water (the waves change
+    /// gradually where a river opens into the sea); nodes without water take the mean of their wet neighbours, so
+    /// the texture blends no zero into the water line
+    std::vector<float> measureFetch(const std::vector<unsigned char>& steps, unsigned width, unsigned height)
+    {
+        const unsigned numNodes = width * height;
+        const auto neighbour = [&](unsigned node, unsigned dir) {
+            return math::neighbourIndex(node % width, node / width, dir, width, height);
+        };
+        std::vector<unsigned char> fetch(numNodes, 0);
+        // (the discs of one radius at once, the largest first: a breadth-first search from all their middles)
+        std::vector<unsigned> visitedAt(numNodes, 0);
+        std::vector<unsigned> frontier;
+        std::vector<unsigned> next;
+        for(unsigned radius = ShoreDistance::MAX_DISTANCE; radius > 0; radius--)
+        {
+            frontier.clear();
+            for(unsigned node = 0; node < numNodes; node++)
+            {
+                if(steps[node] != radius)
+                    continue;
+                visitedAt[node] = radius;
+                fetch[node] = std::max(fetch[node], static_cast<unsigned char>(radius));
+                frontier.push_back(node);
+            }
+            for(unsigned step = 0; step < radius && !frontier.empty(); step++)
+            {
+                next.clear();
+                for(const unsigned node : frontier)
+                {
+                    for(unsigned dir = 0; dir < 6; dir++)
+                    {
+                        const unsigned nb = neighbour(node, dir);
+                        if(visitedAt[nb] == radius)
+                            continue;
+                        visitedAt[nb] = radius;
+                        fetch[nb] = std::max(fetch[nb], static_cast<unsigned char>(radius));
+                        next.push_back(nb);
+                    }
+                }
+                frontier.swap(next);
+            }
+        }
+        std::vector<float> value(fetch.begin(), fetch.end());
+        std::vector<float> smoothed(numNodes);
+        for(unsigned round = 0; round < ShoreDistance::FETCH_SMOOTHING; round++)
+        {
+            for(unsigned node = 0; node < numNodes; node++)
+            {
+                if(fetch[node] == 0)
+                {
+                    smoothed[node] = 0.f;
+                    continue;
+                }
+                float sum = 0.5f * value[node];
+                float weight = 0.5f;
+                for(unsigned dir = 0; dir < 6; dir++)
+                {
+                    const unsigned nb = neighbour(node, dir);
+                    if(fetch[nb] == 0)
+                        continue;
+                    sum += value[nb] / 12.f;
+                    weight += 1.f / 12.f;
+                }
+                smoothed[node] = sum / weight;
+            }
+            value.swap(smoothed);
+        }
+        for(unsigned node = 0; node < numNodes; node++)
+        {
+            if(fetch[node] != 0)
+                continue;
+            float sum = 0.f;
+            unsigned wet = 0;
+            for(unsigned dir = 0; dir < 6; dir++)
+            {
+                const unsigned nb = neighbour(node, dir);
+                if(fetch[nb] == 0)
+                    continue;
+                sum += value[nb];
+                wet++;
+            }
+            value[node] = wet ? sum / static_cast<float>(wet) : 0.f;
+        }
+        return value;
     }
 } // namespace
+
+unsigned ShoreDistance::nextSerial()
+{
+    static unsigned serial = 0;
+    return ++serial;
+}
 
 void ShoreDistance::build(unsigned width, unsigned height, const std::vector<bool>& isWater,
                           const std::vector<bool>& isIce, const std::vector<bool>& isSwamp,
@@ -253,6 +473,34 @@ void ShoreDistance::build(unsigned width, unsigned height, const std::vector<boo
         return value;
     };
     rockNodes_ = nodeRock.empty() ? std::vector<float>(numNodes, 0.f) : spreadFromShore(nodeRock);
+    fetchNodes_ = measureFetch(nodeDistance_, width, height);
+    bodyFetchNodes_ = measureBodyFetch(isWater, nodeDistance_, fetchNodes_, width, height);
+    bodyFetch_.assign(static_cast<size_t>(numNodes) * 4u, 0);
+    for(unsigned node = 0; node < numNodes; node++)
+    {
+        bodyFetch_[node * 4u] = static_cast<uint8_t>(
+          std::lround(std::clamp(bodyFetchNodes_[node] / static_cast<float>(MAX_DISTANCE), 0.f, 1.f) * 255.f));
+        bodyFetch_[node * 4u + 3u] = 255;
+    }
+    // (a node with a water triangle around it, and its neighbours: where a stone can stand at the water)
+    nearWater_.assign(numNodes, 0);
+    for(unsigned node = 0; node < numNodes; node++)
+    {
+        for(unsigned tri = 0; tri < 2; tri++)
+        {
+            if(!isWater[node * 2 + tri])
+                continue;
+            for(const unsigned c : corners(node, tri))
+            {
+                nearWater_[c] = 1;
+                for(unsigned dir = 0; dir < 6; dir++)
+                    nearWater_[math::neighbourIndex(c % width, c / width, dir, width, height)] = 1;
+            }
+        }
+    }
+    stones_.clear();
+    stoneTexture_.clear();
+    stoneSerial_ = nextSerial();
     {
         std::vector<float> sand(numNodes, 0.f);
         std::vector<unsigned char> reach(nodeDistance_);
@@ -336,6 +584,12 @@ void ShoreDistance::appendTriangles(const std::vector<float>& cornerValues, cons
         else
             swampCorners_.insert(swampCorners_.end(), swampValues.begin(), swampValues.end());
     }
+    // (the appended triangles lie at the shore: the shade of the land)
+    for(size_t i = 0; !levelCorners_.empty() && i < cornerValues.size(); i++)
+    {
+        levelCorners_.push_back(1.f);
+        levelCorners_.push_back(0.f);
+    }
     for(size_t i = 0; i < cornerValues.size(); i++)
     {
         attributes_.push_back(cornerValues[i]);
@@ -389,6 +643,7 @@ void ShoreDistance::buildSurfDistance(const std::vector<bool>& isWater)
     surfTextureSize_ = {{width * SURF_TEXELS, height * SURF_TEXELS}};
     surfTexture_.assign(static_cast<size_t>(surfTextureSize_[0]) * surfTextureSize_[1], 0);
     surfRock_.assign(surfTexture_.size(), 0);
+    surfFetch_.assign(surfTexture_.size(), 0);
     for(unsigned j = 0; j < surfTextureSize_[1]; j++)
     {
         for(unsigned i = 0; i < surfTextureSize_[0]; i++)
@@ -408,28 +663,33 @@ void ShoreDistance::buildSurfDistance(const std::vector<bool>& isWater)
             const float v = std::clamp(0.5f + 0.5f * d / static_cast<float>(R), 0.f, 1.f);
             surfTexture_[static_cast<size_t>(j) * surfTextureSize_[0] + i] =
               static_cast<uint16_t>(std::lround(v * 65535.f));
-            // Rock of the nearest shore: linear between the nodes of the two rows around the texel (odd rows are
-            // shifted by half a node spacing)
+            // Rock of the nearest shore and the fetch of the wind: linear between the nodes of the two rows around the
+            // texel (odd rows are shifted by half a node spacing)
             const float fy = py / SURF_ROW;
             const int y0 = static_cast<int>(std::floor(fy));
             const float ty = fy - static_cast<float>(y0);
             float rock = 0.f;
+            float fetch = 0.f;
             for(int k = 0; k < 2; k++)
             {
                 const int yy = y0 + k;
-                const unsigned ry = static_cast<unsigned>((yy % static_cast<int>(height) + static_cast<int>(height))
-                                                          % static_cast<int>(height));
+                const auto ry = static_cast<unsigned>((yy % static_cast<int>(height) + static_cast<int>(height))
+                                                      % static_cast<int>(height));
                 const float fx = px - 0.5f * static_cast<float>(ry & 1u);
                 const int x0 = static_cast<int>(std::floor(fx));
                 const float tx = fx - static_cast<float>(x0);
-                const auto at = [&](int xx) {
+                const auto at = [&](const std::vector<float>& field, int xx) {
                     const int w = static_cast<int>(width);
-                    return rockNodes_[ry * width + static_cast<unsigned>((xx % w + w) % w)];
+                    return field[ry * width + static_cast<unsigned>((xx % w + w) % w)];
                 };
-                rock += (k ? ty : 1.f - ty) * ((1.f - tx) * at(x0) + tx * at(x0 + 1));
+                const float wy = k ? ty : 1.f - ty;
+                rock += wy * ((1.f - tx) * at(rockNodes_, x0) + tx * at(rockNodes_, x0 + 1));
+                fetch += wy * ((1.f - tx) * at(fetchNodes_, x0) + tx * at(fetchNodes_, x0 + 1));
             }
             surfRock_[static_cast<size_t>(j) * surfTextureSize_[0] + i] =
               static_cast<uint8_t>(std::lround(std::clamp(rock, 0.f, 1.f) * 255.f));
+            surfFetch_[static_cast<size_t>(j) * surfTextureSize_[0] + i] =
+              static_cast<uint8_t>(std::lround(std::clamp(fetch / static_cast<float>(MAX_DISTANCE), 0.f, 1.f) * 255.f));
         }
     }
     surfSerial_ = nextSerial();
@@ -543,6 +803,14 @@ void appendShoreEdge(std::vector<ShoreEdgeVertex>& out, const ShoreDistance& sho
         v.sand = layer.sand[i];
         v.swamp = shore.hasSwamp() ? shore.getCornerSwamp()[static_cast<size_t>(triangle) * 3 + i] : 0.f;
         v.r = v.g = v.b = shade[i];
+        // (level water, water_natural level: the shade of the node relative to level ground and how level the water
+        // lies there on the free green and blue, ShoreDistance::setLevelShade)
+        const std::vector<float>& level = shore.getCornerLevel();
+        if(!level.empty())
+        {
+            v.g = level[(static_cast<size_t>(triangle) * 3 + i) * ShoreDistance::LEVEL_FLOATS];
+            v.b = level[(static_cast<size_t>(triangle) * 3 + i) * ShoreDistance::LEVEL_FLOATS + 1];
+        }
         v.keep = 0.5f + 0.5f * layer.keep;
         v.shore = attr[i * 4];
         v.flowX = attr[i * 4 + 1];

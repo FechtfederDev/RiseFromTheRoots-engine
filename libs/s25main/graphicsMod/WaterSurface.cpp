@@ -86,12 +86,15 @@ namespace {
         GLint trainBase = -1, trainRot = -1, trainShift = -1, trainK = -1, trainPhase = -1, waves = -1;
         GLint swell = -1, swellK = -1, swellPhase = -1, swellDrift = -1, swellCapShift = -1;
         GLint sea = -1, seaBase = -1, seaRot = -1, seaShift = -1;
+        GLint natural = -1, naturalCalm = -1, naturalStones = -1, stoneTexture = -1, stoneTextureSize = -1;
+        GLint naturalRim = -1, naturalLevel = -1;
+        GLint bodyFetchTexture = -1, bodyFetchTextureSize = -1;
         GLint wake = -1, wakePts = -1;
     };
 
     /// Where the arrays per triangle corner of a shore distance lie in the buffer object of bindCornerArrays: the
-    /// attributes (ShoreDistance::getCornerAttributes) from its start, then the share of swamp and the surf (offsets
-    /// in bytes, CORNER_STRIDE per corner each; 0: not there)
+    /// attributes (ShoreDistance::getCornerAttributes) from its start, then the share of swamp with the level water and
+    /// the surf (offsets in bytes, CORNER_STRIDE per corner each; 0: not there)
     struct CornerLayout
     {
         std::size_t swamp = 0, surf = 0;
@@ -115,6 +118,11 @@ namespace {
         /// Texture of the flow of the rivers (graphicsMod::riverFlow) and the build it was uploaded for
         gl::Texture riverTexture;
         unsigned riverSerial = 0;
+        gl::Texture stoneTexture;
+        unsigned stoneSerial = 0;
+        /// Fetch of the wind of the whole water per node (water_natural calm) and the build of the surf it is for
+        gl::Texture bodyFetchTexture;
+        unsigned bodyFetchSerial = 0;
         /// Baked noise of the layers 1 and 2 for the streaks of the living mud (water_toxic 4, 5) and what it was baked
         /// for
         gl::Texture mudNoiseTexture;
@@ -144,6 +152,10 @@ namespace {
         s.cornerSerial = 0;
         s.surfTexture.reset();
         s.riverTexture.reset();
+        s.stoneTexture.reset();
+        s.stoneSerial = 0;
+        s.bodyFetchTexture.reset();
+        s.bodyFetchSerial = 0;
         s.mudNoiseTexture.reset();
         s.mudNoiseKey = {{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
         s.textureUnits = -1;
@@ -247,6 +259,15 @@ namespace {
             p.seaBase = glGetUniformLocation(program, "uSeaBase");
             p.seaRot = glGetUniformLocation(program, "uSeaRot");
             p.seaShift = glGetUniformLocation(program, "uSeaShift");
+            p.natural = glGetUniformLocation(program, "uNatural");
+            p.naturalCalm = glGetUniformLocation(program, "uNaturalCalm");
+            p.naturalRim = glGetUniformLocation(program, "uNaturalRim");
+            p.naturalLevel = glGetUniformLocation(program, "uNaturalLevel");
+            p.naturalStones = glGetUniformLocation(program, "uNaturalStones");
+            p.stoneTexture = glGetUniformLocation(program, "uStoneTexture");
+            p.stoneTextureSize = glGetUniformLocation(program, "uStoneTextureSize");
+            p.bodyFetchTexture = glGetUniformLocation(program, "uBodyFetchTexture");
+            p.bodyFetchTextureSize = glGetUniformLocation(program, "uBodyFetchTextureSize");
             s.progs[parts] = std::move(p);
             if(s.progs.size() == 1)
                 LOG.write("Water surface shader ready\n");
@@ -367,6 +388,19 @@ MudBank getMudBank()
             static_cast<float>(reg::value(reg::Key::water_mud_bank_lip_percent)) / 100.f,
             static_cast<float>(reg::value(reg::Key::water_mud_bank_soft_px)),
             static_cast<float>(reg::value(reg::Key::water_mud_bank_vary_percent)) / 100.f};
+}
+
+NaturalCoast getNaturalCoast()
+{
+    if(reg::value(reg::Key::water_natural) == 0)
+        return {false, false, false, false, false, false, 0.f};
+    return {reg::value(reg::Key::water_natural_shallows) != 0,
+            reg::value(reg::Key::water_natural_sea) != 0,
+            reg::value(reg::Key::water_natural_surf) != 0,
+            reg::value(reg::Key::water_natural_calm) != 0,
+            reg::value(reg::Key::water_natural_stones) != 0,
+            reg::value(reg::Key::water_natural_level) != 0,
+            static_cast<float>(reg::value(reg::Key::water_natural_rim_percent)) / 100.f};
 }
 
 FloePack getFloePack()
@@ -606,9 +640,9 @@ const char* getVertexShader()
 
 const char* getPartDefine(unsigned i)
 {
-    static constexpr std::array<const char*, NUM_PARTS> DEFINES = {{"WATER_WAVES", "WATER_SEA", "WATER_SURF",
-                                                                    "WATER_SWAMP", "WATER_MUD", "WATER_RIVER",
-                                                                    "WATER_WAKE", "WATER_FLOES", "WATER_SNOW"}};
+    static constexpr std::array<const char*, NUM_PARTS> DEFINES = {
+      {"WATER_WAVES", "WATER_SEA", "WATER_SURF", "WATER_SWAMP", "WATER_MUD", "WATER_RIVER", "WATER_WAKE", "WATER_FLOES",
+       "WATER_SNOW", "WATER_NATURAL"}};
     return i < NUM_PARTS ? DEFINES[i] : "";
 }
 
@@ -686,13 +720,15 @@ namespace {
             return s.cornerLayout;
         const std::vector<float>& attributes = shore.getCornerAttributes();
         const std::vector<float>& swamp = shore.getCornerSwamp();
+        const std::vector<float>& level = shore.getCornerLevel();
         const std::vector<float>& surf = shore.getCornerSurf();
         const std::size_t numCorners = attributes.size() / CORNER_FLOATS;
         const std::size_t arrayBytes = numCorners * CORNER_FLOATS * sizeof(float);
         RTTR_Assert(swamp.empty() || swamp.size() == numCorners);
+        RTTR_Assert(level.empty() || level.size() == numCorners * ShoreDistance::LEVEL_FLOATS);
         CornerLayout layout;
         std::size_t bytes = arrayBytes;
-        if(!swamp.empty())
+        if(!swamp.empty() || !level.empty())
         {
             layout.swamp = bytes;
             bytes += arrayBytes;
@@ -706,11 +742,14 @@ namespace {
         graphicsMod::streamArrays::bufferSubData(GL_ARRAY_BUFFER, 0, arrayBytes, attributes.data());
         if(layout.swamp)
         {
-            // (share, 0, 0, 1): what a single float per corner gives the shader
+            // (share, shade of the node, level, 1): the share of swamp as a single float per corner would give it the
+            // shader, the level water (water_natural level, ShoreDistance::setLevelShade) on the free floats
             std::vector<float> swampCorners(numCorners * CORNER_FLOATS, 0.f);
             for(std::size_t i = 0; i < numCorners; i++)
             {
-                swampCorners[i * CORNER_FLOATS] = swamp[i];
+                swampCorners[i * CORNER_FLOATS] = swamp.empty() ? 0.f : swamp[i];
+                swampCorners[i * CORNER_FLOATS + 1] = level.empty() ? 1.f : level[i * ShoreDistance::LEVEL_FLOATS];
+                swampCorners[i * CORNER_FLOATS + 2] = level.empty() ? 0.f : level[i * ShoreDistance::LEVEL_FLOATS + 1];
                 swampCorners[i * CORNER_FLOATS + 3] = 1.f;
             }
             graphicsMod::streamArrays::bufferSubData(GL_ARRAY_BUFFER, layout.swamp, arrayBytes, swampCorners.data());
@@ -742,13 +781,15 @@ namespace {
         const std::vector<uint16_t>& values = shore.getSurfTexture();
         // (blue: the rock of the nearest shore, water_surf_rock)
         const std::vector<uint8_t>& rock = shore.getSurfRockTexture();
+        // (alpha: the fetch of the wind, water_natural calm)
+        const std::vector<uint8_t>& fetch = shore.getSurfFetchTexture();
         std::vector<uint8_t> texels(values.size() * 4u);
         for(size_t i = 0; i < values.size(); i++)
         {
             texels[i * 4] = static_cast<uint8_t>(values[i] >> 8);
             texels[i * 4 + 1] = static_cast<uint8_t>(values[i] & 0xFFu);
             texels[i * 4 + 2] = i < rock.size() ? rock[i] : 0;
-            texels[i * 4 + 3] = 255;
+            texels[i * 4 + 3] = i < fetch.size() ? fetch[i] : 255;
         }
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
@@ -787,6 +828,10 @@ namespace {
     constexpr GLenum MUD_NOISE_UNIT = GL_TEXTURE7;
     /// Texture unit of the ice of the floes
     constexpr GLenum FLOE_TEXTURE_UNIT = GL_TEXTURE8;
+    /// Texture unit of the field of the stones at the water (water_natural stones)
+    constexpr GLenum STONE_TEXTURE_UNIT = GL_TEXTURE9;
+    /// Texture unit of the fetch of the wind of the whole water (water_natural calm: ponds)
+    constexpr GLenum BODY_FETCH_TEXTURE_UNIT = GL_TEXTURE10;
     /// The driver has this texture unit
     bool hasTextureUnit(GLenum unit)
     {
@@ -797,6 +842,52 @@ namespace {
             glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &s.textureUnits);
         }
         return s.textureUnits > static_cast<GLint>(unit - GL_TEXTURE0);
+    }
+    /// The field of the stones at the water (ShoreDistance::getStoneTexture), uploaded again when the stones changed,
+    /// filtered linearly by the hardware (8 bit channels each, no split values)
+    GLuint getStoneTexture(const ShoreDistance& shore)
+    {
+        State& s = state();
+        if(s.stoneTexture.isValid() && s.stoneSerial == shore.getStoneSerial())
+            return s.stoneTexture.get();
+        if(!s.stoneTexture.isValid())
+            s.stoneTexture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, s.stoneTexture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        const auto size = shore.getStoneTextureSize();
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, shore.getStoneTexture().data());
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+        s.stoneSerial = shore.getStoneSerial();
+        return s.stoneTexture.get();
+    }
+    /// The fetch of the wind of the whole water per node (ShoreDistance::getBodyFetchTexture), uploaded again with the
+    /// surf, filtered linearly by the hardware
+    GLuint getBodyFetchTexture(const ShoreDistance& shore)
+    {
+        State& s = state();
+        if(s.bodyFetchTexture.isValid() && s.bodyFetchSerial == shore.getSurfSerial())
+            return s.bodyFetchTexture.get();
+        if(!s.bodyFetchTexture.isValid())
+            s.bodyFetchTexture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, s.bodyFetchTexture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        const auto size = shore.getBodyFetchTextureSize();
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, shore.getBodyFetchTexture().data());
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
+        s.bodyFetchSerial = shore.getSurfSerial();
+        return s.bodyFetchTexture.get();
     }
     /// Texels of the baked noise per lattice cell of the finer layer (the cells are smoothed, 8 keep the filtering
     /// error of the linear lookup below a gray level), and the most texels per axis
@@ -903,6 +994,11 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
       landscape == Landscape::Winter && surfWinter >= static_cast<int>(SNOW_SHORE_STAGE) && surf.surf > 0.f;
     if(snowShore)
         parts |= PART_SNOW;
+    // (the mud of the wasteland is opaque: no ground through it, no ripple of open water)
+    const NaturalCoast natural =
+      profile.mud ? NaturalCoast{false, false, false, false, false, false, 0.f} : getNaturalCoast();
+    if(natural.shallows || natural.sea || natural.surf || natural.calm || natural.stones || natural.level)
+        parts |= PART_NATURAL;
     const Program* prog = getProgram(parts);
     if(!prog)
         return;
@@ -1119,12 +1215,56 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
             seaShifts[2 * k] = sh[0];
             seaShifts[2 * k + 1] = sh[1];
         }
-        glUniform4f(prog->sea, 1.f, 1.f, 1.f, 0.f);
+        // (the ground through the shallows of the natural coast replaces the sand in front of beaches)
+        glUniform4f(prog->sea, 1.f, natural.shallows ? 0.f : 1.f, 1.f, 0.f);
         glUniform2fv(prog->seaBase, NUM_SEA_LAYERS, seaCells.data());
         glUniform2fv(prog->seaRot, NUM_SEA_LAYERS, seaRots.data());
         glUniform2fv(prog->seaShift, NUM_SEA_LAYERS, seaShifts.data());
     } else
         glUniform4f(prog->sea, 0.f, 0.f, 0.f, 0.f);
+    if(parts & PART_NATURAL)
+    {
+        glUniform4f(prog->natural, natural.shallows ? 1.f : 0.f, natural.sea ? 1.f : 0.f, natural.surf ? 1.f : 0.f,
+                    landscape == Landscape::Winter ? 1.f : 0.f);
+        // (calm: ponds by the fetch of the whole water, only when the driver has a unit for it; without it no pond)
+        const bool body =
+          natural.calm && !shore.getBodyFetchTexture().empty() && hasTextureUnit(BODY_FETCH_TEXTURE_UNIT);
+        glUniform1f(prog->naturalCalm, natural.calm ? 1.f : 0.f);
+        glUniform1f(prog->naturalRim, natural.calm ? natural.rim : 0.f);
+        glUniform1f(prog->naturalLevel, natural.level && !shore.getCornerLevel().empty() ? 1.f : 0.f);
+        if(body)
+        {
+            bodyFetchBound_ = true;
+            const GLuint texture = getBodyFetchTexture(shore);
+            GLint unit = GL_TEXTURE0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+            glActiveTexture(BODY_FETCH_TEXTURE_UNIT);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevBodyFetchTexture_);
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glActiveTexture(static_cast<GLenum>(unit));
+            glUniform1i(prog->bodyFetchTexture, static_cast<GLint>(BODY_FETCH_TEXTURE_UNIT - GL_TEXTURE0));
+            const auto size = shore.getBodyFetchTextureSize();
+            glUniform2f(prog->bodyFetchTextureSize, static_cast<float>(size[0]), static_cast<float>(size[1]));
+        } else
+            glUniform2f(prog->bodyFetchTextureSize, 0.f, 0.f);
+        // (the field of the stones, only when there are stones in it and the driver has a unit for it)
+        const bool stones = natural.stones && !shore.getStones().empty() && hasTextureUnit(STONE_TEXTURE_UNIT);
+        glUniform1f(prog->naturalStones, stones ? 1.f : 0.f);
+        if(stones)
+        {
+            stonesBound_ = true;
+            const GLuint texture = getStoneTexture(shore);
+            GLint unit = GL_TEXTURE0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+            glActiveTexture(STONE_TEXTURE_UNIT);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevStoneTexture_);
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glActiveTexture(static_cast<GLenum>(unit));
+            glUniform1i(prog->stoneTexture, static_cast<GLint>(STONE_TEXTURE_UNIT - GL_TEXTURE0));
+            const auto size = shore.getStoneTextureSize();
+            glUniform2f(prog->stoneTextureSize, static_cast<float>(size[0]), static_cast<float>(size[1]));
+        }
+    }
 
     // Shore distance per triangle corner on texture unit 1 from the buffer object of bindCornerArrays (the terrain
     // may use buffer objects for its other arrays: their pointers are already set, binding another buffer does not
@@ -1135,8 +1275,9 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glClientActiveTexture(GL_TEXTURE1);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glTexCoordPointer(CORNER_SIZE, GL_FLOAT, CORNER_STRIDE, bufferOffset(0));
-    // Share of swamp (or of the ice floes) per corner on unit 2 (without them a constant 0)
-    swampArray_ = swamp || floeShare;
+    // Share of swamp (or of the ice floes) per corner on unit 2 with the level water (without them a constant 0)
+    const bool level = (parts & PART_NATURAL) != 0 && natural.level && !shore.getCornerLevel().empty();
+    swampArray_ = swamp || floeShare || level;
     if(swampArray_)
     {
         RTTR_Assert(corners.swamp > 0);
@@ -1256,6 +1397,22 @@ DrawScope::~DrawScope()
         glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
         glActiveTexture(RIVER_TEXTURE_UNIT);
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevRiverTexture_));
+        glActiveTexture(static_cast<GLenum>(unit));
+    }
+    if(stonesBound_)
+    {
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(STONE_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevStoneTexture_));
+        glActiveTexture(static_cast<GLenum>(unit));
+    }
+    if(bodyFetchBound_)
+    {
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(BODY_FETCH_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevBodyFetchTexture_));
         glActiveTexture(static_cast<GLenum>(unit));
     }
     if(mudNoiseBound_)

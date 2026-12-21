@@ -82,6 +82,11 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
          {"water_mud_bank_soft_px", "Softness", "0 px", "6 px"},
          {"water_mud_bank_vary_percent", "Variation", "0 %", "100 %"},
        }},
+      {"Natural coast",
+       "water_natural",
+       {
+         {"water_natural_rim_percent", "Waves at the rim of calm water", "0 %", "100 %"},
+       }},
       {"Sun, wall light and grass",
        "wall_light",
        {

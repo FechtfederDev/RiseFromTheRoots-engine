@@ -86,17 +86,22 @@ float surfHeight(float q)
 {
     return mix(pow(1.0 - q, 2.0), 1.0, smoothstep(0.7, 1.0, q));
 }
-// Rock of the nearest shore (water_surf_rock): the blue channel of the surf texture, linear between the texels
-float surfRock(vec2 pos)
+// The surf texture linear between the texels (its blue and alpha channel: rock and fetch of the wind)
+vec4 surfLinear(vec2 pos)
 {
     vec2 t = vec2(pos.x, pos.y / SURF_ROW) * SURF_TEXELS - 0.5;
     vec2 i = floor(t);
     vec2 f = t - i;
-    float a = texture2D(uSurfTexture, (i + 0.5) / uSurfTextureSize).b;
-    float b = texture2D(uSurfTexture, (i + vec2(1.5, 0.5)) / uSurfTextureSize).b;
-    float c = texture2D(uSurfTexture, (i + vec2(0.5, 1.5)) / uSurfTextureSize).b;
-    float d = texture2D(uSurfTexture, (i + 1.5) / uSurfTextureSize).b;
+    vec4 a = texture2D(uSurfTexture, (i + 0.5) / uSurfTextureSize);
+    vec4 b = texture2D(uSurfTexture, (i + vec2(1.5, 0.5)) / uSurfTextureSize);
+    vec4 c = texture2D(uSurfTexture, (i + vec2(0.5, 1.5)) / uSurfTextureSize);
+    vec4 d = texture2D(uSurfTexture, (i + 1.5) / uSurfTextureSize);
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+// Rock of the nearest shore (water_surf_rock): the blue channel of the surf texture, linear between the texels
+float surfRock(vec2 pos)
+{
+    return surfLinear(pos).b;
 }
 // Single waves (waterSurface::SURF_LACE_FROM_NODES, SURF_LACE_OPEN_FROM, SURF_LACE_GATE): reach of the surf in nodes,
 // from which openness of the water the surf shows (ponds, small lakes: none), the share of the shore a wave breaks on
@@ -128,6 +133,10 @@ const float SURF_LACE_WAVES = 16.0;
         {
             // (the phase of the swash: 0 when the crest of the surf reaches the water line)
             float tauR = fract(uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE);
+#if WATER_NATURAL
+            // (a pond, water_natural calm: at other times along the shore)
+            tauR = fract(tauR + naturalSurge.z);
+#endif
             rockHit = fract(tauR + ROCK_LEAD);
             float rise = smoothstep(0.0, ROCK_RISE, rockHit);
             float fall = 1.0 - smoothstep(ROCK_RISE, ROCK_FALL, rockHit);
@@ -206,6 +215,9 @@ const float SURF_LACE_WAVES = 16.0;
             float lineHere = (coastA.x - 0.5 * coastA.y - 0.5 - coastA.z * lineMeander) / SWASH_SHARE_PER_NODE;
             swashX = SURGE_SPREAD * (lineA + 0.5 * lobeB) + (0.12 * lineA + 0.06 * lobeB + lineHere) / SURF_WAVE;
         }
+#if WATER_NATURAL
+        swashX += naturalSurge.z;
+#endif
         float swashXRate = length(vec2(dFdx(swashX), dFdy(swashX)))
                            / max(length(vec2(dFdx(vGround.x), dFdy(vGround.x))), 1e-4);
         // (fades out before the end of the water layer, by the smooth distance into the land: no cut along the
@@ -349,6 +361,9 @@ const float SURF_LACE_WAVES = 16.0;
         if(surfAmount > 0.0 && sd < surfFrom)
         {
             float u = sd / SURF_WAVE + SURF_PER_CYCLE * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB));
+#if WATER_NATURAL
+            u += SURF_PER_CYCLE * naturalSurge.z;
+#endif
             float q = fract(u);
             // (on the beach under the sheet of the swash that follows the crest: the foam it carries, see above)
             if(swashCrestQ >= 0.0)

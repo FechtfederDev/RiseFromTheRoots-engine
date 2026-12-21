@@ -1598,6 +1598,8 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uWake", "uWakePts"},
   {"uFloeLook", "uFloeMean", "uFloePack", "uFloeTexture", "uFloeTint", "uFloeUv"},
   {"uCoastSnow", "uSnowShore"},
+  {"uBodyFetchTexture", "uBodyFetchTextureSize", "uNatural", "uNaturalCalm", "uNaturalLevel", "uNaturalRim",
+   "uNaturalStones", "uStoneTexture", "uStoneTextureSize"},
 }};
 /// vec4 per kind of shore in uCoast and in uCoastSwamp, uCoastSnow (the profile of the coast)
 constexpr unsigned VEC4_PER_COAST_PROFILE = 3;
@@ -1830,6 +1832,257 @@ BOOST_AUTO_TEST_CASE(FloePackFromItsSettings)
     BOOST_TEST((fs.uniforms.at("uFloePack") == glslTest::Variable{"vec4", 0}));
 }
 
+BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
+{
+    // The natural coast is off without its switch (the default), whatever its parts say; on, each part follows its own
+    // switch
+    namespace ws = graphicsMod::waterSurface;
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    BOOST_TEST(reg::entry(K::water_natural).defaultValue == 0);
+    const std::array<K, 8> keys = {{K::water_natural, K::water_natural_shallows, K::water_natural_sea,
+                                    K::water_natural_surf, K::water_natural_calm, K::water_natural_stones,
+                                    K::water_natural_level, K::water_natural_rim_percent}};
+    std::array<int, 8> prev{};
+    for(unsigned i = 0; i < keys.size(); i++)
+        prev[i] = reg::value(keys[i]);
+    reg::set(K::water_natural, 0);
+    for(unsigned i = 1; i < keys.size(); i++)
+        reg::set(keys[i], 1);
+    const ws::NaturalCoast off = ws::getNaturalCoast();
+    BOOST_TEST(!off.shallows);
+    BOOST_TEST(!off.sea);
+    BOOST_TEST(!off.surf);
+    BOOST_TEST(!off.calm);
+    BOOST_TEST(!off.stones);
+    BOOST_TEST(!off.level);
+    BOOST_TEST(off.rim == 0.f);
+    reg::set(K::water_natural, 1);
+    reg::set(K::water_natural_sea, 0);
+    reg::set(K::water_natural_rim_percent, 25);
+    const ws::NaturalCoast on = ws::getNaturalCoast();
+    BOOST_TEST(on.shallows);
+    BOOST_TEST(!on.sea);
+    BOOST_TEST(on.surf);
+    BOOST_TEST(on.calm);
+    BOOST_TEST(on.stones);
+    BOOST_TEST(on.level);
+    BOOST_TEST(on.rim == 0.25f);
+    // (the waves at the rim of calm water: a little is left by default, in percent)
+    BOOST_TEST(reg::entry(K::water_natural_rim_percent).defaultValue == 70);
+    BOOST_TEST(reg::entry(K::water_natural_rim_percent).maxValue == 100);
+    for(unsigned i = 0; i < keys.size(); i++)
+        reg::set(keys[i], prev[i]);
+}
+
+BOOST_AUTO_TEST_CASE(FetchOfTheWindGrowsWithTheWater)
+{
+    // A wide sea (rows 0..29) and a river of three rows of nodes in the land below (rows 40..42): the river gets about
+    // half its width, the sea the most; the beach of the sea as open as the sea; the texture carries it on alpha
+    using graphicsMod::waterSurface::ShoreDistance;
+    const unsigned w = 64, h = 64;
+    std::vector<bool> isWater = triangleFlags(w, h, false);
+    setRows(isWater, 0, 30, w, true);
+    setRows(isWater, 40, 43, w, true);
+    ShoreDistance shore;
+    shore.build(w, h, isWater);
+    const float sea = shore.getNodeFetch(20, 14);
+    const float beach = shore.getNodeFetch(20, 29);
+    const float river = shore.getNodeFetch(20, 41);
+    BOOST_TEST(sea > 10.f);
+    BOOST_TEST(beach > 0.9f * sea);
+    BOOST_TEST(river > 0.5f);
+    BOOST_TEST(river < 3.f);
+    // Smooth: neighbours along the river and the sea differ little
+    BOOST_TEST(std::abs(shore.getNodeFetch(21, 41) - river) < 0.2f);
+    const std::vector<uint8_t>& texture = shore.getSurfFetchTexture();
+    const auto size = shore.getSurfTextureSize();
+    BOOST_TEST_REQUIRE(texture.size() == static_cast<size_t>(size[0]) * size[1]);
+    const auto texel = [&](unsigned x, unsigned y) {
+        // (the texel at the node: SURF_TEXELS per node spacing and per row)
+        return texture[static_cast<size_t>(y * ShoreDistance::SURF_TEXELS) * size[0] + x * ShoreDistance::SURF_TEXELS];
+    };
+    BOOST_TEST(texel(20, 14) > texel(20, 41));
+    BOOST_TEST(texel(20, 41) < 40u);
+}
+
+BOOST_AUTO_TEST_CASE(APondIsSmallWaterABayIsPartOfTheSea)
+{
+    // A wide sea (rows 0..29) with a bay of five columns reaching down into the land (rows 30..44) and a pond of five
+    // by five nodes beside it: the bay is narrow as the pond, but its water belongs to the sea
+    using graphicsMod::waterSurface::ShoreDistance;
+    const unsigned w = 64, h = 64;
+    std::vector<bool> isWater = triangleFlags(w, h, false);
+    setRows(isWater, 0, 30, w, true);
+    for(unsigned y = 30; y < 45; y++)
+    {
+        for(unsigned x = 10; x < 15; x++)
+            setNode(isWater, x, y, w, true);
+    }
+    for(unsigned y = 38; y < 43; y++)
+    {
+        for(unsigned x = 40; x < 45; x++)
+            setNode(isWater, x, y, w, true);
+    }
+    ShoreDistance shore;
+    shore.build(w, h, isWater);
+    const float sea = shore.getNodeBodyFetch(20, 14);
+    BOOST_TEST(sea > 10.f);
+    // (the end of the bay: its own fetch is small, the fetch of its water the sea's)
+    BOOST_TEST(shore.getNodeFetch(12, 42) < 3.f);
+    BOOST_TEST(shore.getNodeBodyFetch(12, 42) == sea);
+    BOOST_TEST(shore.getNodeBodyFetch(42, 40) < 3.f);
+    BOOST_TEST(shore.getNodeBodyFetch(42, 40) == shore.getNodeBodyFetch(41, 39));
+    // (land takes the water nearest to it: the beach up from the sea is no pond, the land around the pond is)
+    BOOST_TEST(shore.getNodeBodyFetch(30, 33) == sea);
+    BOOST_TEST(shore.getNodeBodyFetch(42, 46) == shore.getNodeBodyFetch(42, 40));
+    // The texture: one RGBA texel per node, the fetch on red
+    const std::vector<uint8_t>& texture = shore.getBodyFetchTexture();
+    const auto size = shore.getBodyFetchTextureSize();
+    BOOST_TEST_REQUIRE(texture.size() == static_cast<size_t>(size[0]) * size[1] * 4u);
+    BOOST_TEST(texture[(42u * w + 12u) * 4u] > 100u);
+    BOOST_TEST(texture[(40u * w + 42u) * 4u] < 32u);
+}
+
+BOOST_AUTO_TEST_CASE(LevelWaterTakesTheShadeOfLevelGround)
+{
+    // A lake of nine by nine nodes in land whose heights rise by a step of altitude per column to the east: the terrain
+    // shades every node by the slope (World::recalcShadow), the level water takes the shade of level ground inside the
+    // lake (relative shade over the shade of the node, level 1) and keeps that of the land at its shore (level 0)
+    using graphicsMod::waterSurface::ShoreDistance;
+    const unsigned w = 32, h = 32;
+    std::vector<bool> isWater = triangleFlags(w, h, false);
+    for(unsigned y = 10; y < 19; y++)
+    {
+        for(unsigned x = 10; x < 19; x++)
+            setNode(isWater, x, y, w, true);
+    }
+    std::vector<float> heights(w * h);
+    for(unsigned i = 0; i < heights.size(); i++)
+        heights[i] = ShoreDistance::ALTITUDE_PX * static_cast<float>(i % w);
+    // (level ground: shadow 64 and the shade of level ground; a step up to the east: 64 + 9 a - 3 * (-2) - 6 * (-1)
+    // - 9 d from the neighbours north east (a: 0 in an even row, 1 in an odd one), two west, west, south west of west
+    // (d: -2 in an even row, -1 in an odd one))
+    const std::vector<float> flat(w * h, 30.f);
+    BOOST_TEST(ShoreDistance::getShadowOf(flat, w, h, 14 * w + 14) == 64u);
+    BOOST_TEST(ShoreDistance::getRelativeShade(64) == 1.f);
+    BOOST_TEST(ShoreDistance::getShadowOf(heights, w, h, 14 * w + 14) == 64u + 6u + 6u + 18u);
+    BOOST_TEST(ShoreDistance::getShadowOf(heights, w, h, 15 * w + 14) == 64u + 9u + 6u + 6u + 9u);
+    BOOST_TEST(ShoreDistance::getRelativeShade(94) > 1.2f);
+    BOOST_TEST(ShoreDistance::getRelativeShade(10) < 0.6f);
+    ShoreDistance shore;
+    shore.build(w, h, isWater);
+    std::vector<float> edges(6, 0.5f);
+    shore.appendTriangles(edges);
+    shore.setLevelShade(heights);
+    const std::vector<float>& level = shore.getCornerLevel();
+    BOOST_TEST_REQUIRE(level.size() == shore.getCornerValues().size() * ShoreDistance::LEVEL_FLOATS);
+    // (first corner of the first triangle of a node: the node itself)
+    const auto at = [&](unsigned x, unsigned y) { return &level[(y * w + x) * 2 * 3 * ShoreDistance::LEVEL_FLOATS]; };
+    BOOST_TEST(at(14, 14)[0] == ShoreDistance::getRelativeShade(94));
+    BOOST_TEST(at(14, 14)[1] == 1.f);
+    BOOST_TEST_REQUIRE(shore.getNodeDistance(10, 14) == 0u);
+    BOOST_TEST(at(10, 14)[1] == 0.f);
+    BOOST_TEST(at(2, 2)[1] == 0.f);
+    // (the appended triangles lie at the shore)
+    BOOST_TEST(level[level.size() - 2] == 1.f);
+    BOOST_TEST(level.back() == 0.f);
+    BOOST_CHECK_THROW(shore.setLevelShade(std::vector<float>(3)), std::invalid_argument);
+}
+
+BOOST_AUTO_TEST_CASE(ABayBehindANarrowStraitIsPartOfTheSea)
+{
+    // A sea (rows 0..29) with two waters of seven by seven nodes below it: a bay behind a strait one node wide and two
+    // rows long, a pond at the end of a brook one node wide and twelve rows long. Without a node of open water between
+    // their shores both are waters of their own, the fetch of the sea reaches through the short strait only
+    using graphicsMod::waterSurface::ShoreDistance;
+    const unsigned w = 64, h = 64;
+    std::vector<bool> isWater = triangleFlags(w, h, false);
+    setRows(isWater, 0, 30, w, true);
+    const auto setBlock = [&](unsigned x0, unsigned y0, unsigned size) {
+        for(unsigned y = y0; y < y0 + size; y++)
+        {
+            for(unsigned x = x0; x < x0 + size; x++)
+                setNode(isWater, x, y, w, true);
+        }
+    };
+    for(unsigned y = 30; y < 32; y++)
+        setNode(isWater, 10, y, w, true);
+    setBlock(7, 32, 7);
+    for(unsigned y = 30; y < 42; y++)
+        setNode(isWater, 40, y, w, true);
+    setBlock(37, 42, 7);
+    ShoreDistance shore;
+    shore.build(w, h, isWater);
+    BOOST_TEST_REQUIRE(shore.getNodeDistance(10, 31) == 0u);
+    BOOST_TEST_REQUIRE(shore.getNodeDistance(40, 36) == 0u);
+    const float sea = shore.getNodeBodyFetch(20, 14);
+    BOOST_TEST(sea > 10.f);
+    // (the bay is narrow as a pond, the fetch of its water nearly the sea's)
+    BOOST_TEST(shore.getNodeFetch(10, 35) < 4.f);
+    BOOST_TEST(shore.getNodeBodyFetch(10, 35) > sea - 10.f);
+    BOOST_TEST(shore.getNodeBodyFetch(10, 35) > 4.5f);
+    // (the pond keeps its own)
+    BOOST_TEST(shore.getNodeBodyFetch(40, 45) < 4.5f);
+    BOOST_TEST(shore.getNodeBodyFetch(40, 45) == shore.getNodeBodyFetch(38, 47));
+}
+
+BOOST_AUTO_TEST_CASE(WavesRespectTheStonesAtTheWater)
+{
+    namespace ws = graphicsMod::waterSurface;
+    using ws::ShoreDistance;
+    // Stones are granite (not here) and the stones among the decorations of the map, never cacti, bushes or grass
+    for(const unsigned id : {502u, 504u, 511u, 551u, 555u})
+        BOOST_TEST(ws::isStoneDecoration(0xFFFF, id));
+    for(const unsigned id : {500u, 503u, 510u, 512u, 513u, 514u, 542u, 556u})
+        BOOST_TEST(!ws::isStoneDecoration(0xFFFF, id));
+    BOOST_TEST(!ws::isStoneDecoration(1, 504));
+    // The foot: a little narrower than the sprite, never below the least size, in front and behind at most as deep as
+    // wide; a flat pebble reaches not far back
+    const ws::StoneFoot small = ws::getStoneFoot(3, 2.f, 2.f, 2.f, 1.f, 5.f);
+    BOOST_TEST(small.left == 5.f);
+    BOOST_TEST(small.front == 5.f);
+    BOOST_TEST(small.back == 5.f);
+    const ws::StoneFoot wide = ws::getStoneFoot(3, 40.f, 30.f, 80.f, 60.f, 5.f);
+    BOOST_TEST(wide.left < 40.f);
+    BOOST_TEST(wide.left > wide.right);
+    BOOST_TEST(wide.front == wide.back);
+    const ws::StoneFoot flat = ws::getStoneFoot(3, 20.f, 20.f, 6.f, 2.f, 5.f);
+    BOOST_TEST(flat.back < flat.left);
+
+    // A sea in the upper half, a beach below; a stone on the shore node (10, 16): under its foot the distance is
+    // negative, beside it the water is far from any foot, behind it (towards the land) the lee, its sea side faces
+    // the sea
+    const unsigned w = 32, h = 32;
+    std::vector<bool> isWater = triangleFlags(w, h, false);
+    setRows(isWater, 0, 16, w, true);
+    ShoreDistance shore;
+    shore.build(w, h, isWater);
+    BOOST_TEST(shore.isNearWater(10, 16));
+    BOOST_TEST(shore.isNearWater(10, 17));
+    BOOST_TEST(!shore.isNearWater(10, 24));
+    const unsigned serial = shore.getStoneSerial();
+    shore.setStones({ws::getStoneFoot(16 * w + 10, 30.f, 30.f, 40.f, 20.f, 5.f)});
+    BOOST_TEST(shore.getStoneSerial() != serial);
+    const auto size = shore.getStoneTextureSize();
+    BOOST_TEST_REQUIRE(shore.getStoneTexture().size() == static_cast<size_t>(size[0]) * size[1] * 4);
+    // (the texel at a point of the map in node spacings: x across, y in rows)
+    const auto texel = [&](float x, float row, unsigned channel) {
+        const unsigned tx = static_cast<unsigned>(x * ShoreDistance::STONE_TEXELS);
+        const unsigned ty = static_cast<unsigned>(row * ShoreDistance::STONE_TEXELS);
+        return shore.getStoneTexture()[(static_cast<size_t>(ty) * size[0] + tx) * 4 + channel];
+    };
+    BOOST_TEST(texel(10.f, 16.f, 0) < 128u);
+    BOOST_TEST(texel(4.f, 16.f, 0) == 255u);
+    BOOST_TEST(texel(10.f, 15.3f, 2) > texel(10.f, 16.7f, 2));
+    BOOST_TEST(texel(10.f, 17.5f, 1) > 0u);
+    BOOST_TEST(texel(10.f, 13.f, 1) == 0u);
+    // The same set again changes nothing (no new upload)
+    const unsigned withStone = shore.getStoneSerial();
+    shore.setStones({ws::getStoneFoot(16 * w + 10, 30.f, 30.f, 40.f, 20.f, 5.f)});
+    BOOST_TEST(shore.getStoneSerial() == withStone);
+}
+
 BOOST_AUTO_TEST_CASE(MudBankFromItsSettings)
 {
     // The sunken mud is on by default and off with its switch; on, the width of the bank and the spacing of the lines
@@ -1907,6 +2160,9 @@ BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
       {"SURF_LACE_GATE", SURF_LACE_GATE},
       {"SURF_LACE_WAVES", static_cast<float>(SURF_LACE_WAVES)},
       {"SURF_ROW", ShoreDistance::SURF_ROW},
+      {"NATURAL_FETCH_MAX", static_cast<float>(ShoreDistance::MAX_DISTANCE)},
+      {"NATURAL_STONE_TEXELS", static_cast<float>(ShoreDistance::STONE_TEXELS)},
+      {"NATURAL_STONE_RANGE_PX", ShoreDistance::STONE_RANGE_PX},
       {"SURF_TEXELS", static_cast<float>(ShoreDistance::SURF_TEXELS)},
       {"SURF_RADIUS", static_cast<float>(ShoreDistance::SURF_DISTANCE_RADIUS)},
       {"SWASH_RUN", SWASH_RUN},

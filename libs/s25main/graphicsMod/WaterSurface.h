@@ -148,6 +148,31 @@ struct MudBank
     float vary;
 };
 MudBank getMudBank();
+/// Natural coast (setting "water_natural" with its parts "water_natural_shallows", "water_natural_sea",
+/// "water_natural_surf"): shallows: the ground shows through the shallow water at every kind of shore (sand, rock,
+/// grass, swamp, the gravel of the winter), how far out and how clearly by the openness of the water (the sea fully,
+/// lakes and rivers less, ponds keep their water color); sea: a fine ripple with glitter and whitecaps as narrow
+/// streaks along the crests instead of patches; surf: the foam of the surf torn along the water line instead of even
+/// lines of equal shore distance; calm ("water_natural_calm"): the waves, whitecaps and the surf grow with the fetch
+/// of the wind (ShoreDistance::getNodeFetch), rivers and small lakes get a fine ripple, the open sea stays as it is;
+/// stones ("water_natural_stones"): the waves respect the stones at the water (ShoreDistance::setStones), they end at
+/// their foot with a seam of white water, run through the gaps and are calmer behind them; level
+/// ("water_natural_level"): the water lies level, the light and dark the heights of the nodes under it give the terrain
+/// (World::recalcShadow) leave the water inside, its rim keeps the shade of the land (ShoreDistance::setLevelShade);
+/// rim ("water_natural_rim_percent"): what is left at least of the waves at the rim of ponds and calm water (share of
+/// the open coast, 0..1), so a calm shore still laps a little. The mud of the wasteland stays opaque. Off: all false,
+/// rim 0
+struct NaturalCoast
+{
+    bool shallows;
+    bool sea;
+    bool surf;
+    bool calm;
+    bool stones;
+    bool level;
+    float rim;
+};
+NaturalCoast getNaturalCoast();
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a
 /// small fountain of gas appears, rare, random, fixed to the world, no noise in a still image, no effect on the game.
 /// 0 as before (bit identical), 1 subtle, 2 clear, 3 strong. Events: the ground is divided into cells
@@ -399,6 +424,24 @@ bool isShown(const graphicsMod::frame::FrameContext& context);
 /// textures may get the same GL names)
 void forgetTextureColors();
 
+/// A stone at the water (water_natural stones): its node and the ground it stands on, an ellipse around the node in
+/// ground pixels (x as drawn, y unfolded: rows times frame::GROUND_Y_SCALE) with a semi-axis per side (front: towards
+/// the viewer)
+struct StoneFoot
+{
+    unsigned node = 0;
+    float left = 0.f, right = 0.f, front = 0.f, back = 0.f;
+};
+/// True for the objects that count as stones for the waves (water_natural stones): granite, and of the decorations the
+/// stones of the map (file 0xFFFF: pebbles 502, rock 504, rock formation 511, heaps of stones 551 to 555); never cacti,
+/// bushes, grass or other decorations
+bool isStoneDecoration(unsigned file, unsigned id);
+/// The foot of a stone from the extent of its sprite around the node in world pixels (to the left, to the right,
+/// above and below it): a little narrower than the sprite to the sides, in front at most to the bottom of the sprite,
+/// behind as deep as the sprite is high (a flat pebble reaches not far back), never deeper than wide; at least minPx
+/// to each side
+StoneFoot getStoneFoot(unsigned node, float leftPx, float rightPx, float abovePx, float belowPx, float minPx);
+
 /// Distance of each water triangle corner to the shore, as vertex attribute for the shader.
 /// Map nodes are laid out as in RttR: rows of width nodes, odd rows shifted half a node to the right.
 /// Triangle 2*i of node i has the corners (node, south west, south east), triangle 2*i+1 (node, south east, east).
@@ -458,6 +501,40 @@ public:
     /// The same per texel of the surf distance (getSurfTextureSize, interpolated between the nodes), 0..255: the
     /// shader reads it from the blue channel of that texture
     const std::vector<uint8_t>& getSurfRockTexture() const { return surfRock_; }
+    /// Fetch of the wind at a node (water_natural calm) in steps: the radius of the largest disc of water around it (a
+    /// river about half its width, a lake about half its size, the open sea MAX_DISTANCE), smoothed over the water
+    float getNodeFetch(unsigned x, unsigned y) const { return fetchNodes_[y * width_ + x]; }
+    /// Rounds of smoothing the fetch over the water nodes (each spreads it by about 0.7 node spacings)
+    static constexpr unsigned FETCH_SMOOTHING = 6;
+    /// The fetch per texel of the surf distance as getSurfRockTexture, 0..255 for 0..MAX_DISTANCE: the shader reads
+    /// it from the alpha channel of that texture
+    const std::vector<uint8_t>& getSurfFetchTexture() const { return surfFetch_; }
+    /// Fetch of the wind of the whole water a node belongs to (water_natural calm): the largest fetch of its connected
+    /// water nodes (a pond small, a bay of the sea MAX_DISTANCE like the sea), a land node that of the water nearest
+    /// to it. Water nodes are those off the shore (step distance 1 and more): a strait of a single row of
+    /// triangles parts two waters
+    float getNodeBodyFetch(unsigned x, unsigned y) const { return bodyFetchNodes_[y * width_ + x]; }
+    /// The same per node as an RGBA texture (getBodyFetchTextureSize), red 0..255 for 0..MAX_DISTANCE; built with the
+    /// surf (getSurfSerial)
+    const std::vector<uint8_t>& getBodyFetchTexture() const { return bodyFetch_; }
+    std::array<unsigned, 2> getBodyFetchTextureSize() const { return {{width_, height_}}; }
+    /// True if a node is water or a neighbour of a node with water (a stone there can stand at the water)
+    bool isNearWater(unsigned x, unsigned y) const { return nearWater_[y * width_ + x] != 0; }
+    /// The stones at the water (water_natural stones) as a field the shader reads, STONE_TEXELS per node spacing and
+    /// per row, RGBA: signed distance to the nearest foot (0.5 on its border, STONE_RANGE_PX ground pixels to 0 and 1),
+    /// how calm the water is in the lee of the stones (behind them, seen from the open water), how much the nearest
+    /// foot faces the open water. Empty without stones; built anew only when the set changes
+    void setStones(const std::vector<StoneFoot>& stones);
+    const std::vector<StoneFoot>& getStones() const { return stones_; }
+    const std::vector<uint8_t>& getStoneTexture() const { return stoneTexture_; }
+    std::array<unsigned, 2> getStoneTextureSize() const { return {{width_ * STONE_TEXELS, height_ * STONE_TEXELS}}; }
+    /// Changes with every new set of stones (the shader uploads the field again)
+    unsigned getStoneSerial() const { return stoneSerial_; }
+    /// Texels of the stone field per node spacing; ground pixels of its signed distance to each side of a foot; length
+    /// of the lee behind a stone in ground pixels
+    static constexpr unsigned STONE_TEXELS = 4;
+    static constexpr float STONE_RANGE_PX = 40.f;
+    static constexpr float STONE_LEE_PX = 90.f;
     /// Exact signed distance at a point of the ground plane (node spacings, x across, y down from node (0, 0))
     float getSurfDistanceAt(const std::vector<bool>& isWater, float px, float py) const;
     /// The distance as the shader samples it from the texture at a point of the ground plane
@@ -479,6 +556,21 @@ public:
     float getNodeSwamp(unsigned x, unsigned y) const { return swampNodes_.empty() ? 0.f : swampNodes_[y * width_ + x]; }
     /// Share of swamp per triangle corner (as getCornerValues, 1 float per corner), empty without swamp
     const std::vector<float>& getCornerSwamp() const { return swampCorners_; }
+    /// Level water (water_natural level): from the heights of the nodes (world pixels, as TerrainHook::getNodeHeights)
+    /// per triangle corner the shade the terrain gives its node relative to level ground (getRelativeShade of
+    /// getShadowOf) and how level the water lies there: 1 at the nodes with water all around, 0 at the shore, so the
+    /// rim keeps the shade of the land; LEVEL_FLOATS per corner as getCornerValues, the appended triangles (1, 0).
+    /// Taken at the build: a node levelled later (a building site at the shore) keeps it
+    void setLevelShade(const std::vector<float>& heights);
+    static constexpr unsigned LEVEL_FLOATS = 2;
+    const std::vector<float>& getCornerLevel() const { return levelCorners_; }
+    /// World pixels of height per step of altitude (HEIGHT_FACTOR of the game)
+    static constexpr float ALTITUDE_PX = 5.f;
+    /// The shadow the terrain gives a node from the heights around it (World::recalcShadow: 0..128, 64 level), heights
+    /// in world pixels
+    static unsigned getShadowOf(const std::vector<float>& heights, unsigned width, unsigned height, unsigned node);
+    /// Shade of a node with this shadow relative to level ground (TerrainRenderer::updateVertexColor)
+    static float getRelativeShade(unsigned shadow);
     /// Distance of a node to the nearest node touching a non-water triangle in steps, 0..MAX_DISTANCE
     unsigned getNodeDistance(unsigned x, unsigned y) const { return nodeDistance_[y * width_ + x]; }
     /// Smoothed distance in nodes (0 at the shore, at most MAX_DISTANCE), what the corners get
@@ -522,6 +614,9 @@ public:
     const graphicsMod::riverFlow::Field* getRiver() const { return river_; }
 
 private:
+    /// A new serial for a build of a shore distance, unique among all of them
+    static unsigned nextSerial();
+
     unsigned width_ = 0, height_ = 0;
     const graphicsMod::riverFlow::Field* river_ = nullptr;
     std::vector<unsigned char> nodeDistance_;
@@ -532,12 +627,21 @@ private:
     std::vector<float> attributes_;
     std::vector<float> swampNodes_;
     std::vector<float> swampCorners_;
+    std::vector<float> levelCorners_;
     bool floeShare_ = false;
     std::vector<float> surfNodes_;
     std::vector<float> surfCorners_;
     std::vector<uint16_t> surfTexture_;
     std::vector<float> rockNodes_;
     std::vector<uint8_t> surfRock_;
+    std::vector<float> fetchNodes_;
+    std::vector<uint8_t> surfFetch_;
+    std::vector<float> bodyFetchNodes_;
+    std::vector<uint8_t> bodyFetch_;
+    std::vector<uint8_t> nearWater_;
+    std::vector<StoneFoot> stones_;
+    std::vector<uint8_t> stoneTexture_;
+    unsigned stoneSerial_ = 0;
     std::array<unsigned, 2> surfTextureSize_ = {{0, 0}};
     unsigned surfSerial_ = 0;
     unsigned serial_ = 0;
@@ -824,17 +928,18 @@ double getTime();
 /// from the switches and the landscape, not from what the frame shows, so a map keeps its variant.
 enum Part : unsigned
 {
-    PART_WAVES = 1u << 0, ///< wave trains and swell with whitecaps (water_waves)
-    PART_SEA = 1u << 1,   ///< colors and caustics of the natural sea (water_style 3 with the colors of water_surf)
-    PART_SURF = 1u << 2,  ///< surf, swash, rocky shores (water_surf, water_swash, water_surf_rock, water_swash_edge)
-    PART_SWAMP = 1u << 3, ///< swamp as water (water_swamp)
-    PART_MUD = 1u << 4,   ///< mud of the wasteland with its shore and the toxic mud (water_mud_shore, water_toxic)
-    PART_RIVER = 1u << 5, ///< flow of the rivers and its data view (water_river, water_river_view)
-    PART_WAKE = 1u << 6,  ///< wake of the ships (water_wake)
-    PART_FLOES = 1u << 7, ///< a few swaying ice floes (water_floes)
-    PART_SNOW = 1u << 8,  ///< snow shores of the winter (water_surf_winter SNOW_SHORE_STAGE)
+    PART_WAVES = 1u << 0,   ///< wave trains and swell with whitecaps (water_waves)
+    PART_SEA = 1u << 1,     ///< colors and caustics of the natural sea (water_style 3 with the colors of water_surf)
+    PART_SURF = 1u << 2,    ///< surf, swash, rocky shores (water_surf, water_swash, water_surf_rock, water_swash_edge)
+    PART_SWAMP = 1u << 3,   ///< swamp as water (water_swamp)
+    PART_MUD = 1u << 4,     ///< mud of the wasteland with its shore and the toxic mud (water_mud_shore, water_toxic)
+    PART_RIVER = 1u << 5,   ///< flow of the rivers and its data view (water_river, water_river_view)
+    PART_WAKE = 1u << 6,    ///< wake of the ships (water_wake)
+    PART_FLOES = 1u << 7,   ///< a few swaying ice floes (water_floes)
+    PART_SNOW = 1u << 8,    ///< snow shores of the winter (water_surf_winter SNOW_SHORE_STAGE)
+    PART_NATURAL = 1u << 9, ///< natural coast: ground through the shallows, ripple, torn foam (water_natural)
 };
-constexpr unsigned NUM_PARTS = 9;
+constexpr unsigned NUM_PARTS = 10;
 constexpr unsigned ALL_PARTS = (1u << NUM_PARTS) - 1u;
 /// Name of the #define of part i (bit 1 << i), e.g. "WATER_SURF"
 const char* getPartDefine(unsigned i);
@@ -938,6 +1043,12 @@ private:
     /// The texture of the flow of the rivers is bound on its unit (the texture bound there before is restored)
     bool riverBound_ = false;
     int prevRiverTexture_ = 0;
+    /// The field of the stones at the water is bound on its unit (water_natural stones, the texture before is restored)
+    bool stonesBound_ = false;
+    int prevStoneTexture_ = 0;
+    /// The fetch of the whole water is bound on its unit (water_natural calm, the texture before is restored)
+    bool bodyFetchBound_ = false;
+    int prevBodyFetchTexture_ = 0;
     bool mudNoiseBound_ = false;
     int prevMudNoiseTexture_ = 0;
     /// The texture of the ice of the floes is bound on its unit (the texture bound there before is restored)
