@@ -187,6 +187,9 @@ GM_SWITCH(ground_apron, Deco, false, true, 0, 3, 0x0f, 1, 1, Stages, Accepted, "
 GM_SWITCH(ground_apron_nature, Deco, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-27",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Seam at rocks"), "ground_apron",
           gettext_noop("Narrow seam of calm ground at the foot of rocks and plants (with the ground apron)"))
+GM_SWITCH(ground_apron_walls_only, Deco, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-12-11",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Seam only at walls"), "ground_apron",
+          gettext_noop("Ground apron only at the walls of a building, not around the ground drawn with it"))
 GM_SWITCH(roads, Roads, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Soft roads"), "", gettext_noop("Soft roads"))
 GM_SWITCH(roads_round, Roads, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",

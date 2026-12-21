@@ -93,6 +93,14 @@ msgstr "Saum an Felsen"
 msgid "Narrow seam of calm ground at the foot of rocks and plants (with the ground apron)"
 msgstr "Schmaler Saum aus ruhigem Boden am Fuß von Felsen und Pflanzen (mit dem Bodensaum)"
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Seam only at walls"
+msgstr "Saum nur an Mauern"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Ground apron only at the walls of a building, not around the ground drawn with it"
+msgstr "Bodensaum nur an den Mauern eines Gebäudes, nicht um den mitgezeichneten Boden"
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows (0 original)"
 msgstr "Schlagschatten (0 Original)"
