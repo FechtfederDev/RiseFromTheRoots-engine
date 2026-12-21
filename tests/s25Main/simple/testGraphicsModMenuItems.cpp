@@ -236,7 +236,8 @@ BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)
     BOOST_TEST((menu::getMenuValues(K::cast_shadow_strength) == (std::vector<int>{2, 3, 4})));
     BOOST_TEST((menu::getMenuValues(K::object_shadow) == (std::vector<int>{0, 3})));
     BOOST_TEST((menu::getMenuValues(K::water_style) == (std::vector<int>{0, 2, 3})));
-    BOOST_TEST((menu::getMenuValues(K::water_wet) == (std::vector<int>{3})));
+    // A prototype without a menu item: every value of its range
+    BOOST_TEST((menu::getMenuValues(K::water_wet) == (std::vector<int>{0, 1, 2, 3, 4})));
     BOOST_TEST((menu::getMenuValues(K::hd_player_smooth) == (std::vector<int>{2})));
     BOOST_TEST((menu::getMenuValues(K::cast_shadow_soft) == (std::vector<int>{0, 1, 2, 3, 4})));
     // The register for external tools carries them for every row, with the value of "on"

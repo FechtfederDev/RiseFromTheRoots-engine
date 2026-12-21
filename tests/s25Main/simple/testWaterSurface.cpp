@@ -976,10 +976,12 @@ BOOST_AUTO_TEST_CASE(WetBandWider)
 {
     using namespace graphicsMod::waterSurface;
     // At stage 3 the wet grass is as wide as the narrow beach, the beach about twice as wide. Stage 0 is the narrow
-    // band, the others only change the width of the wet band of the greenland
+    // band, the others only change the width of the wet band of the greenland; the narrow beach keeps the grass of 3
     BOOST_TEST(COAST_WET_STAGES[0].grass == COAST_GRASS.wet);
     BOOST_TEST(COAST_WET_STAGES[0].sand == COAST_SAND.wet);
-    for(unsigned s = 1; s <= MAX_WET; s++)
+    BOOST_TEST(COAST_WET_STAGES[WET_NARROW_BEACH].grass == COAST_WET_STAGES[3].grass);
+    BOOST_TEST(COAST_WET_STAGES[WET_NARROW_BEACH].sand == COAST_WET_STAGES[0].sand);
+    for(unsigned s = 1; s < WET_NARROW_BEACH; s++)
     {
         BOOST_TEST(COAST_WET_STAGES[s].grass > COAST_WET_STAGES[s - 1].grass);
         BOOST_TEST(COAST_WET_STAGES[s].sand > COAST_WET_STAGES[s - 1].sand);

@@ -21,7 +21,7 @@ GM_SWITCH(water_depth, Water, false, true, 1, 2, 0, 2, 2, Switch, Accepted, "202
 GM_SWITCH(water_swamp, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Swamp as water"))
-GM_SWITCH(water_wet, Water, false, false, 0, 3, 0, 3, 3, Fixed, Accepted, "2026-10-24",
+GM_SWITCH(water_wet, Water, false, true, 0, 4, 0, 3, 3, Switch, Prototype, "2026-11-02",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Wet band at the coast"))
 GM_SWITCH(water_mud_shore, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",

@@ -66,9 +66,10 @@ constexpr unsigned MAX_SWAMP = 3;
 void setSwamp(unsigned swamp);
 unsigned getSwamp();
 /// Width of the wet band on the land at the coast (setting "water_wet"): 0 narrow, 1 to 3 wider (COAST_WET_STAGES), at
-/// stage 3 the grass shore as wide as the narrow beach and the beach about twice as wide. Fixed at the value of the
-/// register (3), set only over the control channel.
-constexpr unsigned MAX_WET = 3;
+/// stage 3 the grass shore as wide as the narrow beach and the beach about twice as wide; WET_NARROW_BEACH the grass
+/// shore as at 3 and the beach as narrow as at 0. A key of the settings file without a menu item (default 3).
+constexpr unsigned MAX_WET = 4;
+constexpr unsigned WET_NARROW_BEACH = 4;
 void setWet(unsigned wet);
 unsigned getWet();
 /// Coast profile of the mud shore of the wasteland (CoastProfile::wet, wetDark). The mud shader draws no wet band.
@@ -708,9 +709,17 @@ struct WetStage
 {
     float grass, sand;
 };
+/// Stage WET_NARROW_BEACH: the wet grass of stage 3, the beach as narrow as at stage 0
+constexpr WetStage narrowBeachStage()
+{
+    WetStage stage{};
+    stage.grass = 0.34f;
+    stage.sand = 0.13f;
+    return stage;
+}
 // BEGIN WET STAGES (parsed by external benchmarks)
 constexpr std::array<WetStage, MAX_WET + 1> COAST_WET_STAGES = {
-  {{0.2f, 0.13f}, {0.24f, 0.22f}, {0.28f, 0.28f}, {0.34f, 0.35f}}};
+  {{0.2f, 0.13f}, {0.24f, 0.22f}, {0.28f, 0.28f}, {0.34f, 0.35f}, narrowBeachStage()}};
 // END WET STAGES
 /// The coast profile as drawn with the current stage of water_wet
 CoastProfile getDrawnCoastProfile(Landscape landscape, ShoreKind kind);

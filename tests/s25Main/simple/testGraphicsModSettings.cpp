@@ -267,7 +267,6 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"water_waves", 3, 3},
                                                                                  {"water_depth", 2, 2},
                                                                                  {"water_swamp", 3, 3},
-                                                                                 {"water_wet", 3, 3},
                                                                                  {"water_mud_shore", 2, 2},
                                                                                  {"water_surf", 4, 4},
                                                                                  {"water_swash", 2, 2},
@@ -424,24 +423,22 @@ BOOST_AUTO_TEST_CASE(RemovedSwitchesAreIgnored)
 
 BOOST_AUTO_TEST_CASE(FixedAndInternalValuesAreNotRead)
 {
-    // Lava rim (only the soft border 1, fixed), length of the shadows, style of the ground detail and wet band: every
-    // old value of the settings file loads as the fixed one, and saving drops the key
+    // Lava rim (only the soft border 1, fixed), length of the shadows and style of the ground detail: every old value
+    // of the settings file loads as the fixed one, and saving drops the key
     for(const int old : {0, 1, 2, 3, 4})
     {
         libsiedler2::ArchivItem_Ini ini(GraphicsModSettings::SECTION_NAME);
-        for(const char* key : {"lava_rim", "cast_shadow_length", "terrain_detail_style", "water_wet", "deco_density"})
+        for(const char* key : {"lava_rim", "cast_shadow_length", "terrain_detail_style", "deco_density"})
             ini.setValue(key, old);
         GraphicsModSettings loaded;
         loaded.load(&ini);
         BOOST_TEST(loaded.get(K::lava_rim) == 1, old);
         BOOST_TEST(loaded.get(K::cast_shadow_length) == 2, old);
         BOOST_TEST(loaded.get(K::terrain_detail_style) == 1, old);
-        BOOST_TEST(loaded.get(K::water_wet) == 3, old);
         BOOST_TEST(loaded.get(K::deco_density) == reg::entry(K::deco_density).defaultValue, old);
         libsiedler2::ArchivItem_Ini saved(GraphicsModSettings::SECTION_NAME);
         loaded.save(saved);
         BOOST_TEST(saved.getValue("lava_rim", std::string("missing")) == "missing");
-        BOOST_TEST(saved.getValue("water_wet", std::string("missing")) == "missing");
     }
     for(const reg::Entry& e : reg::ENTRIES)
     {
@@ -450,6 +447,29 @@ BOOST_AUTO_TEST_CASE(FixedAndInternalValuesAreNotRead)
             BOOST_TEST(!e.saved, e.key);
             BOOST_TEST(e.onValue == e.defaultValue, e.key);
         }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(WetBandIsReadFromTheSettings)
+{
+    // Width of the wet band at the coast: default 3 without the key, a stage of the file is kept and saved, too high
+    // values are clamped
+    GraphicsModSettings missing;
+    libsiedler2::ArchivItem_Ini empty(GraphicsModSettings::SECTION_NAME);
+    missing.load(&empty);
+    BOOST_TEST(missing.get(K::water_wet) == 3);
+    for(const int stage : {0, 1, 3, 4, 7})
+    {
+        libsiedler2::ArchivItem_Ini ini(GraphicsModSettings::SECTION_NAME);
+        ini.setValue("water_wet", stage);
+        GraphicsModSettings loaded;
+        loaded.load(&ini);
+        BOOST_TEST(loaded.get(K::water_wet) == std::min(stage, 4), stage);
+        graphicsMod::menu::toItems(loaded);
+        BOOST_TEST(loaded.get(K::water_wet) == std::min(stage, 4), stage);
+        libsiedler2::ArchivItem_Ini saved(GraphicsModSettings::SECTION_NAME);
+        loaded.save(saved);
+        BOOST_TEST(saved.getValue("water_wet", -1) == std::min(stage, 4), stage);
     }
 }
 
