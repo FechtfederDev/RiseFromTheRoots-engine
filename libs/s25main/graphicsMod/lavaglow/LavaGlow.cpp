@@ -143,8 +143,8 @@ float getGlow(float distanceNodes, float reachNodes)
 {
     if(reachNodes <= 0.f)
         return 0.f;
-    const float near = std::clamp(1.f - distanceNodes / reachNodes, 0.f, 1.f);
-    return near * near;
+    const float nearness = std::clamp(1.f - distanceNodes / reachNodes, 0.f, 1.f);
+    return nearness * nearness;
 }
 
 float getFlicker(double seconds, float phase, float depth, float periodSec)

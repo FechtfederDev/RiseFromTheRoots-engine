@@ -149,8 +149,8 @@ std::vector<float> getFootCloseness(const MapView& view, const std::vector<bool>
     const MapPt size = view.size;
     const std::vector<bool> foot = getFootNodes(view, rock);
     // Distance in nodes from the foot over the nodes with land around them (breadth first)
-    constexpr unsigned FAR = FOOT_NODES + 1;
-    std::vector<unsigned> dist(foot.size(), FAR);
+    constexpr unsigned UNREACHED = FOOT_NODES + 1;
+    std::vector<unsigned> dist(foot.size(), UNREACHED);
     std::vector<MapPt> front;
     GRAPHICS_MOD_FOREACH_NODE(size)
     {
@@ -160,7 +160,7 @@ std::vector<float> getFootCloseness(const MapView& view, const std::vector<bool>
             front.push_back(pt);
         }
     }
-    for(unsigned d = 1; d < FAR && !front.empty(); d++)
+    for(unsigned d = 1; d < UNREACHED && !front.empty(); d++)
     {
         std::vector<MapPt> next;
         for(const MapPt pt : front)
@@ -185,7 +185,7 @@ std::vector<float> getFootCloseness(const MapView& view, const std::vector<bool>
     }
     std::vector<float> closeness(foot.size(), 0.f);
     for(unsigned i = 0; i < closeness.size(); i++)
-        closeness[i] = 1.f - (static_cast<float>(dist[i]) / static_cast<float>(FAR));
+        closeness[i] = 1.f - (static_cast<float>(dist[i]) / static_cast<float>(UNREACHED));
     return closeness;
 }
 
@@ -196,10 +196,10 @@ std::vector<float> getBorder(const MapView& view, const std::vector<bool>& rock)
     std::vector<float> border(foot.size(), 0.f);
     GRAPHICS_MOD_FOREACH_NODE(size)
     {
-        bool near = foot[view.vertexIdx(pt)];
+        bool nearFoot = foot[view.vertexIdx(pt)];
         for(const MapDir dir : MAP_DIRS)
-            near = near || foot[view.vertexIdx(view.neighbour(pt, dir))];
-        border[view.vertexIdx(pt)] = near ? 1.f : 0.f;
+            nearFoot = nearFoot || foot[view.vertexIdx(view.neighbour(pt, dir))];
+        border[view.vertexIdx(pt)] = nearFoot ? 1.f : 0.f;
     }
     return border;
 }

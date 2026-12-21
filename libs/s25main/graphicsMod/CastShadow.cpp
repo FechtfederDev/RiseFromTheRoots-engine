@@ -866,21 +866,21 @@ namespace {
             const float texV = vTop + (vBottom - vTop) * (y - top) / height;
             float h = q.footY - y;
             float darkness;
-            float far;
+            float farShare;
             if(q.flat)
             {
                 h = 0.f;
                 darkness = q.lying ? p.strength * q.strengthScale * LYING_DARKNESS : q.darkness;
-                far = q.lying ? LYING_SOFTNESS : 0.f;
+                farShare = q.lying ? LYING_SOFTNESS : 0.f;
             } else
             {
                 h = std::max(h, 0.f);
-                far = std::min(h / fadeHeight, 1.f);
-                darkness = p.strength * q.strengthScale * (1.f - p.fade * far);
+                farShare = std::min(h / fadeHeight, 1.f);
+                darkness = p.strength * q.strengthScale * (1.f - p.fade * farShare);
             }
             const float yOut = q.flat || y >= q.footY ? y : q.footY - shearY * h;
             const float dx = q.flat ? 0.f : shearX * h;
-            const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * far / COLOR_SCALE);
+            const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * farShare / COLOR_SCALE);
             const GLubyte a = lengthByte(h * p.length * q.lengthScale);
             // left, right
             corners[row == 0 ? 0 : 1] = Vertex{left + dx, yOut, u0, texV, r, g, 0, a};
@@ -908,9 +908,9 @@ namespace {
             const float footY = std::min(q.originY - foot.raises[point], bottom);
             const float y = upper ? std::min(top, footY) : footY;
             const float h = footY - y;
-            const float far = std::min(h / fadeHeight, 1.f);
-            const float darkness = p.strength * q.strengthScale * (1.f - p.fade * far);
-            const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * far / COLOR_SCALE);
+            const float farShare = std::min(h / fadeHeight, 1.f);
+            const float darkness = p.strength * q.strengthScale * (1.f - p.fade * farShare);
+            const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * farShare / COLOR_SCALE);
             return Vertex{left + (right - left) * t + shearX * h,
                           footY - shearY * h,
                           u0 + (u1 - u0) * t,
