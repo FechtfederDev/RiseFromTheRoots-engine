@@ -5,8 +5,10 @@
 #include "graphicsMod/farview/FarViewStatistics.h"
 #include "CollisionDetection.h"
 #include "GamePlayer.h"
+#include "GlobalGameSettings.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "addons/const_addons.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoods.h"
@@ -17,7 +19,10 @@
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
+#include "network/GameClient.h"
 #include "ogl/FontStyle.h"
+#include "world/GameWorld.h"
+#include "gameData/GoodConsts.h"
 #include <algorithm>
 #include <string>
 
@@ -36,25 +41,28 @@ namespace {
     constexpr int HEADING_GAP = 6;
     constexpr int TIME_BUTTON_HEIGHT = 22;
     constexpr int TIME_BUTTON_GAP = 4;
-    constexpr int TIME_GAP = 10;
-    /// The picture, the name and the value over a chart: the picture as large as in the window of the goods
-    constexpr int CHART_HEADING_HEIGHT = 26;
-    constexpr int PICTURE_SIZE = 22;
-    constexpr int HEADING_INDENT = 28;
-    /// Room for the value now at the right of the heading ("100%" and up to six digits)
-    constexpr int VALUE_WIDTH = 64;
-    /// The pictures of the groups under the heading of the goods produced, each with a stroke in the colour of its
-    /// curve at its right
-    constexpr int LEGEND_HEIGHT = 22;
-    constexpr int LEGEND_PICTURE_SIZE = 20;
+    constexpr int TIME_GAP = 8;
+    /// The button of all graphs and the buttons of the categories with the pictures of the statistics window
+    constexpr int CATEGORY_BUTTON_HEIGHT = 26;
+    constexpr int ALL_BUTTON_WIDTH = 48;
+    constexpr int CATEGORY_BUTTON_WIDTH = 32;
+    constexpr int CATEGORY_GAP = 8;
+    /// The picture of a category inside its button, as the buttons of the statistics window leave a margin
+    constexpr Extent PICTURE_INSET(4, 3);
+    /// The sheet of the chart: high enough for several curves, the window still fits beside the window of the goods
+    /// on a screen 600 high
+    constexpr int SHEET_HEIGHT = 140;
+    /// The legend under the sheet: a row per curve with a stroke in its colour, a picture, the name and the value
+    constexpr int LEGEND_GAP = 6;
+    constexpr int LEGEND_ROW_HEIGHT = 18;
     constexpr int LEGEND_STROKE_LENGTH = 14;
-    constexpr int LEGEND_GAP = 8;
-    /// The sheet of a chart: low, so three charts fit with the window of the goods on a screen 600 high
-    constexpr int SHEET_HEIGHT = 60;
-    constexpr int SHEET_TOP_GAP = 4;
-    constexpr int CHART_GAP = 10;
-    /// The values of the top and of the bottom of the scale, small at the left of the sheet, the curves right of them
-    /// and a little off the top and the bottom of the sheet
+    constexpr int LEGEND_PICTURE_SIZE = 16;
+    constexpr int LEGEND_SPACE = 4;
+    /// Room for the value at the right of a row ("100%" and up to six digits)
+    constexpr int VALUE_WIDTH = 64;
+    constexpr int NOTE_HEIGHT = 16;
+    /// The values of the top and of the bottom of the scale, small at the left of the sheet (the note under the legend
+    /// as small), the curves right of them and a little off the top and the bottom of the sheet
     constexpr float SCALE_TEXT_SIZE = 11.f;
     constexpr int SCALE_TEXT_INSET = 3;
     constexpr int SCALE_WIDTH = 44;
@@ -66,16 +74,18 @@ namespace {
     /// The dot on the newest value
     constexpr float DOT_RADIUS = 3.f;
 
-    /// Bronze for a single curve and the first of several, then verdigris, copper, ivory and pale gold: the metals of
-    /// the plan look, told apart on the dark sheet
-    constexpr std::array<tok::Rgba, MAX_CURVES> CURVE_COLORS = {tok::ORNAMENT, tok::Rgba(0x4e, 0x9e, 0x86, 0xff),
-                                                                tok::Rgba(0xc8, 0x64, 0x2e, 0xff), tok::TEXT_TITLE,
-                                                                tok::Rgba(0xe2, 0xc8, 0x7a, 0xff)};
+    /// The curves of the own player: bronze for the first, then verdigris, copper, ivory, pale gold and pewter, the
+    /// metals of the plan look, told apart on the dark sheet. The other players have their colours, as in the
+    /// statistics window and on the map table, the own player keeps the bronze.
+    constexpr std::array<tok::Rgba, MAX_CURVES + 1> CURVE_COLORS = {
+      tok::ORNAMENT,   tok::Rgba(0x4e, 0x9e, 0x86, 0xff), tok::Rgba(0xc8, 0x64, 0x2e, 0xff),
+      tok::TEXT_TITLE, tok::Rgba(0xe2, 0xc8, 0x7a, 0xff), tok::Rgba(0x8f, 0xa3, 0xb0, 0xff)};
     /// Verdigris under a single curve
     constexpr tok::Rgba AREA_COLOR(0x4e, 0x9e, 0x86, 0xff);
 
     StatisticTime time_ = StatisticTime::T15Minutes;
     bool isOpen_ = false;
+    std::array<std::optional<StatisticType>, NUM_VIEWS> focus_{};
     /// The button drawn in this frame, for its tooltip over the other windows: shown state of the interface
     std::optional<Rect> buttonDrawn_;
 
@@ -146,36 +156,75 @@ namespace {
         return {};
     }
 
-    std::vector<std::vector<unsigned>> getSeries(const GamePlayer& player, const Chart& chart)
+    std::string getGroupName(const MerchandiseGroup group)
     {
-        if(chart.category)
-            return {getValues(player, time_, *chart.category)};
-        std::vector<std::vector<unsigned>> series;
-        for(const MerchandiseGroup group : chart.produced)
-            series.push_back(getProduced(player, time_, group));
-        return series;
+        switch(group)
+        {
+            case MerchandiseGroup::Wood: return _(WARE_NAMES[GoodType::Wood]);
+            case MerchandiseGroup::Boards: return _(WARE_NAMES[GoodType::Boards]);
+            case MerchandiseGroup::Stones: return _(WARE_NAMES[GoodType::Stones]);
+            case MerchandiseGroup::Food: return _("Foodstuff");
+            case MerchandiseGroup::Water: return _(WARE_NAMES[GoodType::Water]);
+            case MerchandiseGroup::Beer: return _(WARE_NAMES[GoodType::Beer]);
+            case MerchandiseGroup::Coal: return _(WARE_NAMES[GoodType::Coal]);
+            case MerchandiseGroup::IronOre: return _(WARE_NAMES[GoodType::IronOre]);
+            case MerchandiseGroup::Gold: return _(WARE_NAMES[GoodType::Gold]);
+            case MerchandiseGroup::Iron: return _(WARE_NAMES[GoodType::Iron]);
+            case MerchandiseGroup::Coins: return _(WARE_NAMES[GoodType::Coins]);
+            case MerchandiseGroup::Tools: return _("Tools");
+            case MerchandiseGroup::Weapons: return _("Weapons");
+            case MerchandiseGroup::Boats: return _(WARE_NAMES[GoodType::Boat]);
+        }
+        return {};
     }
 
-    std::vector<Chart> getChartsFor() { return getCharts(current(), goods::getGoods()); }
+    std::vector<unsigned> getSeries(const GameWorldBase& world, const Curve& curve)
+    {
+        const GamePlayer& player = world.getPlayer(curve.player);
+        return curve.category ? getValues(player, time_, *curve.category) : getProduced(player, time_, curve.group);
+    }
 
-    Layout getLayoutFor(const std::vector<Chart>& charts)
+    /// The focus of the view if the view still has that category (the gold goes with the coins)
+    std::optional<StatisticType> getFocusOf(const View view, const std::vector<StatisticType>& categories)
+    {
+        const std::optional<StatisticType> focus = getFocus(view);
+        return focus && std::ranges::find(categories, *focus) != categories.end() ? focus : std::nullopt;
+    }
+
+    /// What the window shows now for the player of the view
+    struct Content
+    {
+        std::vector<StatisticType> categories;
+        Chart chart;
+    };
+    Content getContent(const GamePlayer& player)
+    {
+        const View view = current();
+        const std::vector<GoodType> goods = goods::getGoods();
+        Content content{getCategories(view, goods), {}};
+        const std::vector<unsigned char> shown =
+          getShownPlayers(player.getGameWorld(), player.getPlayerId(), GAMECLIENT.isReplayModeOn());
+        content.chart = getChart(view, goods, getFocusOf(view, content.categories), player.getPlayerId(), shown);
+        return content;
+    }
+
+    Layout getLayoutFor(const Content& content)
     {
         const Extent screenSize = VIDEODRIVER.getRenderSize();
-        return getLayout(screenSize, charts, panels::getLeftWindowRight(screenSize));
+        return getLayout(screenSize, content.categories, content.chart, panels::getLeftWindowRight(screenSize));
     }
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
-    void drawTimeButton(const Rect& button, const StatisticTime time)
+    void drawTextButton(const Rect& button, const std::string& text, const bool isChosen)
     {
-        const bool isChosen = time == time_;
         const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
         const uiPainter::RectF r = toRect(button);
         uiPainter::fillRoundRect(r, tok::RADIUS,
                                  isChosen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isChosen || isHovered ? tok::ORNAMENT : tok::LINE);
         const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, goodsPanel::getCentreY(button));
-        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, getTimeName(time),
+        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, text,
                              FontStyle::CENTER | FontStyle::VCENTER, isChosen ? tok::TEXT_SELECTED : tok::TEXT);
     }
 
@@ -187,8 +236,8 @@ namespace {
     }
 
     /// The sheet with its grid at the top, the middle and the bottom of the scale and the marks of the time a quarter
-    /// apart, as the statistics window marks its time axis, and the values of the scale at its left
-    void drawSheet(const Rect& sheet, const Scale& scale)
+    /// apart, as the statistics window marks its time axis, and the values of a shared scale at its left
+    void drawSheet(const Rect& sheet, const std::optional<Scale>& scale)
     {
         const uiPainter::RectF r = toRect(sheet);
         const uiPainter::RectF area = toRect(getCurveArea(sheet));
@@ -207,11 +256,13 @@ namespace {
             uiPainter::line(x, r.top, x, r.bottom, hairline, tok::CHART_GRID);
         }
         uiPainter::line(r.left, r.bottom, r.right, r.bottom, tok::LINE_WIDTH, tok::CHART_AXIS);
+        if(!scale)
+            return;
         const int textRight = sheet.left + SCALE_WIDTH - SCALE_TEXT_INSET - 1;
         goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(textRight, sheet.top + SCALE_TEXT_INSET),
-                             std::to_string(scale.high), FontStyle::RIGHT | FontStyle::TOP, tok::TEXT_QUIET);
+                             std::to_string(scale->high), FontStyle::RIGHT | FontStyle::TOP, tok::TEXT_QUIET);
         goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(textRight, sheet.bottom - SCALE_TEXT_INSET),
-                             std::to_string(scale.low), FontStyle::RIGHT | FontStyle::BOTTOM, tok::TEXT_QUIET);
+                             std::to_string(scale->low), FontStyle::RIGHT | FontStyle::BOTTOM, tok::TEXT_QUIET);
     }
 
     /// The area under the curve from its colour at the curve to nothing at the bottom of the sheet
@@ -228,50 +279,102 @@ namespace {
         }
     }
 
-    std::string getValueText(const StatisticType category, const unsigned value)
+    std::string getValueText(const Curve& curve, const unsigned value)
     {
-        return category == StatisticType::Productivity ? std::to_string(value) + "%" : std::to_string(value);
+        return curve.category == StatisticType::Productivity ? std::to_string(value) + "%" : std::to_string(value);
     }
 
-    void drawChart(const ChartBox& box, const GamePlayer& player)
+    /// The curves of other players than the own one compare a category between the players
+    bool comparesPlayers(const Chart& chart, const unsigned char ownPlayer)
     {
-        const std::vector<std::vector<unsigned>> series = getSeries(player, box.chart);
-        const Scale scale = getScale(series);
-        if(box.chart.category)
+        return std::ranges::any_of(chart.curves, [ownPlayer](const Curve& curve) { return curve.player != ownPlayer; });
+    }
+
+    tok::Rgba getColor(const GameWorldBase& world, const Chart& chart, const size_t index,
+                       const unsigned char ownPlayer)
+    {
+        const Curve& curve = chart.curves[index];
+        if(comparesPlayers(chart, ownPlayer))
         {
-            const StatisticType category = *box.chart.category;
-            if(ITexture* picture = getCategoryPicture(category))
-                goodsPanel::drawPicture(*picture, box.picture);
-            goodsPanel::drawHeadingLine(box.heading, getCategoryName(category), false);
-            goodsPanel::drawText(uiFont::Face::Text, goodsPanel::ROW_TEXT_SIZE,
-                                 DrawPoint(box.value.right, goodsPanel::getCentreY(box.value)),
-                                 getValueText(category, player.getStatisticCurrentValue(category)),
-                                 FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
-        } else
-        {
-            goodsPanel::drawHeadingLine(box.heading, _("Goods produced"), false);
-            for(size_t i = 0; i < box.legend.size(); ++i)
-            {
-                const Rect& entry = box.legend[i];
-                const Rect picture(entry.getOrigin(), Extent(LEGEND_PICTURE_SIZE, LEGEND_PICTURE_SIZE));
-                if(ITexture* texture = getGroupPicture(box.chart.produced[i]))
-                    goodsPanel::drawPicture(*texture, picture);
-                const auto y = static_cast<float>(goodsPanel::getCentreY(entry));
-                const auto left = static_cast<float>(picture.right + 2);
-                uiPainter::line(left, y, left + LEGEND_STROKE_LENGTH, y, CURVE_WIDTH, CURVE_COLORS[i]);
-            }
+            if(curve.player == ownPlayer)
+                return CURVE_COLORS[0];
+            const tok::Rgba color = tok::fromArgb(world.getPlayer(curve.player).color);
+            return tok::Rgba(color.r, color.g, color.b, 0xff);
         }
-        drawSheet(box.sheet, scale);
-        const Rect area = getCurveArea(box.sheet);
-        const float pixel = uiPainter::getScale();
-        for(size_t i = 0; i < series.size(); ++i)
+        return CURVE_COLORS[index % CURVE_COLORS.size()];
+    }
+
+    /// A row of the legend: the stroke in the colour of the curve, the picture of the category or the group (the name
+    /// of the player when the players are compared) and the value now: the own one as the game counts it now, those
+    /// of the other players the newest of their curve, as the statistics window draws it
+    void drawLegendRow(const Rect& row, const Curve& curve, const tok::Rgba& color, const std::string& name,
+                       const unsigned value, const bool withPicture)
+    {
+        const auto y = static_cast<float>(goodsPanel::getCentreY(row));
+        const auto left = static_cast<float>(row.left);
+        uiPainter::line(left, y, left + LEGEND_STROKE_LENGTH, y, CURVE_WIDTH, color);
+        int textLeft = row.left + LEGEND_STROKE_LENGTH + LEGEND_SPACE;
+        if(withPicture)
         {
-            const std::vector<DrawPoint> curve = getCurve(series[i], area, scale);
+            const Rect picture(Position(textLeft, goodsPanel::getCentreY(row) - LEGEND_PICTURE_SIZE / 2),
+                               Extent(LEGEND_PICTURE_SIZE, LEGEND_PICTURE_SIZE));
+            if(ITexture* texture = curve.category ? getCategoryPicture(*curve.category) : getGroupPicture(curve.group))
+                panels::drawFittedPicture(*texture, picture);
+            textLeft = picture.right + LEGEND_SPACE;
+        }
+        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), row) && withPicture && curve.category;
+        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::ROW_TEXT_SIZE,
+                             DrawPoint(textLeft, goodsPanel::getCentreY(row)), name,
+                             FontStyle::LEFT | FontStyle::VCENTER, isHovered ? tok::TEXT_SELECTED : tok::TEXT);
+        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::ROW_TEXT_SIZE,
+                             DrawPoint(row.right, goodsPanel::getCentreY(row)), getValueText(curve, value),
+                             FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
+    }
+
+    void drawChart(const Layout& layout, const GamePlayer& player)
+    {
+        const Chart& chart = layout.chart;
+        const GameWorldBase& world = player.getGameWorld();
+        const unsigned char own = player.getPlayerId();
+        std::vector<std::vector<unsigned>> series;
+        for(const Curve& curve : chart.curves)
+            series.push_back(getSeries(world, curve));
+        const std::optional<Scale> shared = chart.isShared ? std::optional<Scale>(getScale(series)) : std::nullopt;
+        drawSheet(layout.sheet, shared);
+        const Rect area = getCurveArea(layout.sheet);
+        const float pixel = uiPainter::getScale();
+        const bool isComparison = comparesPlayers(chart, own);
+        // The own curve last, so it lies over those of the other players
+        for(size_t n = series.size(); n-- > 0;)
+        {
+            const size_t i = isComparison ? (n + 1) % series.size() : n;
+            const std::vector<DrawPoint> curve = getCurve(series[i], area, shared ? *shared : getScale({series[i]}));
             if(series.size() == 1u)
                 drawArea(curve, area);
-            uiPainter::polyline(curve, CURVE_WIDTH, CURVE_COLORS[i], pixel);
+            const tok::Rgba color = getColor(world, chart, i, own);
+            uiPainter::polyline(curve, CURVE_WIDTH, color, pixel);
             if(!curve.empty())
-                uiPainter::glow(PointF(curve.back()), DOT_RADIUS, CURVE_COLORS[i]);
+                uiPainter::glow(PointF(curve.back()), DOT_RADIUS, color);
+        }
+        for(size_t i = 0; i < layout.legend.size() && i < chart.curves.size(); ++i)
+        {
+            const Curve& curve = chart.curves[i];
+            const bool isOwnNow = curve.player == own && curve.category;
+            const unsigned value =
+              isOwnNow ? player.getStatisticCurrentValue(*curve.category) : (series[i].empty() ? 0u : series[i].back());
+            std::string name;
+            if(isComparison)
+                name = world.getPlayer(curve.player).name;
+            else
+                name = curve.category ? getCategoryName(*curve.category) : getGroupName(curve.group);
+            drawLegendRow(layout.legend[i], curve, getColor(world, chart, i, own), name, value, !isComparison);
+        }
+        if(layout.note)
+        {
+            goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
+                                 DrawPoint(layout.note->left, goodsPanel::getCentreY(*layout.note)),
+                                 _("Some goods chosen are counted by no statistics"),
+                                 FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
         }
     }
 } // namespace
@@ -332,31 +435,80 @@ std::vector<MerchandiseGroup> getMerchandiseGroups(const std::vector<GoodType>& 
     return groups;
 }
 
-std::vector<Chart> getCharts(const View view, const std::vector<GoodType>& goods)
+std::vector<StatisticType> getCategories(const View view, const std::vector<GoodType>& goods)
 {
-    const auto category = [](const StatisticType type) { return Chart{type, {}}; };
     switch(view)
     {
         // (the building sites have no window at the left, so no button of the statistics)
         case View::Off: return {};
-        case View::Military:
-            return {category(StatisticType::Country), category(StatisticType::Military),
-                    category(StatisticType::Vanquished)};
+        case View::Military: return {StatisticType::Country, StatisticType::Military, StatisticType::Vanquished};
         case View::Transport:
-        {
-            std::vector<Chart> charts{category(StatisticType::Merchandise), category(StatisticType::Gold)};
-            std::vector<MerchandiseGroup> groups = getMerchandiseGroups(goods);
-            if(groups.size() > MAX_CURVES)
-                groups.resize(MAX_CURVES);
-            if(!groups.empty())
-                charts.push_back(Chart{std::nullopt, std::move(groups)});
-            return charts;
-        }
-        case View::Economy:
-            return {category(StatisticType::Productivity), category(StatisticType::Buildings),
-                    category(StatisticType::Inhabitants)};
+            // The gold only with the coins chosen, so it does not stay with every good
+            if(std::ranges::find(goods, GoodType::Coins) != goods.end())
+                return {StatisticType::Merchandise, StatisticType::Gold};
+            return {StatisticType::Merchandise};
+        case View::Economy: return {StatisticType::Productivity, StatisticType::Buildings, StatisticType::Inhabitants};
     }
     return {};
+}
+
+std::vector<unsigned char> getShownPlayers(const GameWorldBase& world, const unsigned char viewer, const bool isReplay)
+{
+    // (as the statistics window chooses the players it shows)
+    const unsigned visibility = isReplay ? 0u : world.getGGS().getSelection(AddonId::STATISTICS_VISIBILITY);
+    std::vector<unsigned char> players;
+    for(unsigned i = 0; i < world.getNumPlayers(); ++i)
+    {
+        if(!world.getPlayer(i).isUsed())
+            continue;
+        const auto id = static_cast<unsigned char>(i);
+        bool isShown = false;
+        switch(visibility)
+        {
+            case 0: isShown = true; break;
+            case 1: isShown = world.getPlayer(viewer).isAlly(id); break;
+            case 2: isShown = id == viewer; break;
+            default: break;
+        }
+        if(isShown)
+            players.push_back(id);
+    }
+    return players;
+}
+
+Chart getChart(const View view, const std::vector<GoodType>& goods, const std::optional<StatisticType> focus,
+               const unsigned char ownPlayer, const std::vector<unsigned char>& shownPlayers)
+{
+    Chart chart;
+    const std::vector<StatisticType> categories = getCategories(view, goods);
+    if(focus && std::ranges::find(categories, *focus) != categories.end())
+    {
+        chart.curves.push_back(Curve{focus, {}, ownPlayer});
+        for(const unsigned char player : shownPlayers)
+        {
+            if(player != ownPlayer)
+                chart.curves.push_back(Curve{focus, {}, player});
+        }
+        return chart;
+    }
+    if(view == View::Transport)
+    {
+        // The goods produced count the same for each group: one scale
+        std::vector<MerchandiseGroup> groups = getMerchandiseGroups(goods);
+        if(groups.size() > MAX_CURVES)
+            groups.resize(MAX_CURVES);
+        for(const MerchandiseGroup group : groups)
+            chart.curves.push_back(Curve{std::nullopt, group, ownPlayer});
+        chart.hasUncountedGoods =
+          std::ranges::any_of(goods, [](const GoodType good) { return !getMerchandiseGroup(good); });
+        if(chart.curves.empty())
+            chart.curves.push_back(Curve{StatisticType::Merchandise, {}, ownPlayer});
+        return chart;
+    }
+    for(const StatisticType category : categories)
+        chart.curves.push_back(Curve{category, {}, ownPlayer});
+    chart.isShared = chart.curves.size() <= 1u;
+    return chart;
 }
 
 std::array<unsigned, NUM_STAT_STEPS> getStepIndices(const unsigned currentIndex)
@@ -430,16 +582,16 @@ std::vector<DrawPoint> getCurve(const std::vector<unsigned>& values, const Rect&
     return curve;
 }
 
-Layout getLayout(const Extent& screenSize, const std::vector<Chart>& charts, const std::optional<int> leftWindowRight)
+Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
+                 const std::optional<int> leftWindowRight)
 {
     const int innerWidth = WIDTH - 2 * PAD;
+    const auto numCurves = static_cast<int>(chart.curves.size());
     int height = PAD + panels::CLOSE_SIZE + HEADING_GAP + TIME_BUTTON_HEIGHT + TIME_GAP;
-    for(const Chart& chart : charts)
-    {
-        height += CHART_HEADING_HEIGHT + (chart.category ? 0 : LEGEND_HEIGHT) + SHEET_TOP_GAP + SHEET_HEIGHT;
-        height += CHART_GAP;
-    }
-    height += PAD - CHART_GAP;
+    if(!categories.empty())
+        height += CATEGORY_BUTTON_HEIGHT + TIME_GAP;
+    height += SHEET_HEIGHT + LEGEND_GAP + numCurves * LEGEND_ROW_HEIGHT + (chart.hasUncountedGoods ? NOTE_HEIGHT : 0);
+    height += PAD;
     const Extent size(WIDTH, height);
     Layout layout;
     layout.frame = panels::getFrame(screenSize, size);
@@ -463,31 +615,40 @@ Layout getLayout(const Extent& screenSize, const std::vector<Chart>& charts, con
                                      Extent(buttonWidth, TIME_BUTTON_HEIGHT));
     }
     y += TIME_BUTTON_HEIGHT + TIME_GAP;
-    for(const Chart& chart : charts)
+    layout.categories = categories;
+    if(!categories.empty())
     {
-        ChartBox& box = layout.charts.emplace_back();
-        box.chart = chart;
-        const int headingCentre = y + CHART_HEADING_HEIGHT / 2;
-        box.picture = Rect(Position(left, headingCentre - PICTURE_SIZE / 2), Extent(PICTURE_SIZE, PICTURE_SIZE));
-        const int headingLeft = chart.category ? left + HEADING_INDENT : left;
-        box.heading = Rect(Position(headingLeft, y), Extent(left + innerWidth - headingLeft, CHART_HEADING_HEIGHT));
-        box.value = Rect(Position(left + innerWidth - VALUE_WIDTH, y), Extent(VALUE_WIDTH, CHART_HEADING_HEIGHT));
-        y += CHART_HEADING_HEIGHT;
-        if(!chart.category)
+        layout.allButton = Rect(Position(left, y), Extent(ALL_BUTTON_WIDTH, CATEGORY_BUTTON_HEIGHT));
+        int x = layout.allButton.right + CATEGORY_GAP;
+        for(size_t i = 0; i < categories.size(); ++i)
         {
-            const int entryWidth = LEGEND_PICTURE_SIZE + 2 + LEGEND_STROKE_LENGTH + LEGEND_GAP;
-            for(size_t i = 0; i < chart.produced.size(); ++i)
-            {
-                box.legend.push_back(Rect(Position(left + static_cast<int>(i) * entryWidth, y + 1),
-                                          Extent(entryWidth - LEGEND_GAP, LEGEND_PICTURE_SIZE)));
-            }
-            y += LEGEND_HEIGHT;
+            layout.categoryButtons.push_back(
+              Rect(Position(x, y), Extent(CATEGORY_BUTTON_WIDTH, CATEGORY_BUTTON_HEIGHT)));
+            x += CATEGORY_BUTTON_WIDTH + TIME_BUTTON_GAP;
         }
-        y += SHEET_TOP_GAP;
-        box.sheet = Rect(Position(left, y), Extent(innerWidth, SHEET_HEIGHT));
-        y += SHEET_HEIGHT + CHART_GAP;
+        y += CATEGORY_BUTTON_HEIGHT + TIME_GAP;
     }
+    layout.chart = chart;
+    layout.sheet = Rect(Position(left, y), Extent(innerWidth, SHEET_HEIGHT));
+    y += SHEET_HEIGHT + LEGEND_GAP;
+    for(int i = 0; i < numCurves; ++i)
+    {
+        layout.legend.push_back(Rect(Position(left, y), Extent(innerWidth, LEGEND_ROW_HEIGHT)));
+        y += LEGEND_ROW_HEIGHT;
+    }
+    if(chart.hasUncountedGoods)
+        layout.note = Rect(Position(left, y), Extent(innerWidth, NOTE_HEIGHT));
     return layout;
+}
+
+std::optional<StatisticType> getFocus(const View view)
+{
+    return focus_[static_cast<size_t>(view)];
+}
+
+void setFocus(const View view, const std::optional<StatisticType> focus)
+{
+    focus_[static_cast<size_t>(view)] = focus;
 }
 
 StatisticTime getTime()
@@ -524,21 +685,48 @@ void draw(const GamePlayer& player)
 {
     if(!isShown())
         return;
-    const Layout layout = getLayoutFor(getChartsFor());
+    const Layout layout = getLayoutFor(getContent(player));
     goodsPanel::drawFrame(layout.frame);
     goodsPanel::drawHeadingLine(layout.heading, _("Statistics"), true);
     panels::drawCloseButton(layout.closeButton);
     for(size_t i = 0; i < TIMES.size(); ++i)
-        drawTimeButton(layout.timeButtons[i], TIMES[i]);
-    for(const ChartBox& box : layout.charts)
-        drawChart(box, player);
+        drawTextButton(layout.timeButtons[i], getTimeName(TIMES[i]), TIMES[i] == time_);
+    const std::optional<StatisticType> focus = getFocusOf(current(), layout.categories);
+    std::optional<std::string> tooltip;
+    if(!layout.categories.empty())
+    {
+        drawTextButton(layout.allButton, _("All"), !focus);
+        if(isPointInRect(VIDEODRIVER.getMousePos(), layout.allButton))
+            tooltip = _("All graphs of the own player");
+    }
+    for(size_t i = 0; i < layout.categories.size(); ++i)
+    {
+        const StatisticType category = layout.categories[i];
+        const Rect& button = layout.categoryButtons[i];
+        const bool isChosen = focus == category;
+        const uiPainter::RectF r = toRect(button);
+        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+        uiPainter::fillRoundRect(r, tok::RADIUS,
+                                 isChosen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isChosen || isHovered ? tok::ORNAMENT : tok::LINE);
+        if(ITexture* picture = getCategoryPicture(category))
+        {
+            const Rect inner(button.getOrigin() + Position(PICTURE_INSET), button.getSize() - PICTURE_INSET * 2u);
+            panels::drawFittedPicture(*picture, inner);
+        }
+        if(isHovered)
+            tooltip = getCategoryName(category) + ": " + _("all players");
+    }
+    drawChart(layout, player);
+    if(tooltip)
+        panels::drawTooltip(*tooltip);
 }
 
-bool onLeftDown(const Position& pos)
+bool onLeftDown(const Position& pos, const GamePlayer& player)
 {
     if(!isShown())
         return false;
-    const Layout layout = getLayoutFor(getChartsFor());
+    const Layout layout = getLayoutFor(getContent(player));
     if(!isPointInRect(pos, layout.frame))
         return false;
     if(isPointInRect(pos, layout.closeButton))
@@ -550,6 +738,25 @@ bool onLeftDown(const Position& pos)
     {
         if(isPointInRect(pos, layout.timeButtons[i]))
             setTime(TIMES[i]);
+    }
+    const View view = current();
+    if(!layout.categories.empty() && isPointInRect(pos, layout.allButton))
+        setFocus(view, std::nullopt);
+    for(size_t i = 0; i < layout.categories.size(); ++i)
+    {
+        if(isPointInRect(pos, layout.categoryButtons[i]))
+            setFocus(view, layout.categories[i]);
+    }
+    // A row of a category in the legend of all graphs shows that category for all players
+    if(!comparesPlayers(layout.chart, player.getPlayerId()))
+    {
+        for(size_t i = 0; i < layout.legend.size(); ++i)
+        {
+            const std::optional<StatisticType> category = layout.chart.curves[i].category;
+            if(category && isPointInRect(pos, layout.legend[i])
+               && std::ranges::find(layout.categories, *category) != layout.categories.end())
+                setFocus(view, category);
+        }
     }
     return true;
 }

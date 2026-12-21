@@ -2960,7 +2960,19 @@ msgid "Period of the chain (s)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
-msgid "Goods produced"
+msgid "All"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "All graphs of the own player"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "all players"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Some goods chosen are counted by no statistics"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp

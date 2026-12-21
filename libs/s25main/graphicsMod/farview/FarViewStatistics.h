@@ -16,14 +16,15 @@
 #include <vector>
 
 class GamePlayer;
+class GameWorldBase;
 
-/// The statistics of the own player as one window of the far view, opened by a small button in the first heading of
-/// the window at the left of each view (goods, military, workshops; the building sites alone have none). Each view
-/// shows its own charts out of the statistics the game keeps for the statistics window (iwStatistics) and the
-/// merchandise statistics (iwMerchandiseStatistics): the military the size of the country, the military strength and
-/// the enemies vanquished, the goods and roads the goods in stock, the gold and the goods produced of the goods chosen
-/// in the window of the goods, the workshops the productivity, the buildings and the inhabitants. Only the figures of
-/// the player of the view, read through the const getters of the player: the window changes nothing of the game.
+/// The statistics as one window of the far view, opened by a small button in the first heading of the window at the
+/// left of each view (goods, military, workshops; the building sites alone have none). Each view draws all its graphs
+/// into one chart out of the statistics the game keeps for the statistics window (iwStatistics) and the merchandise
+/// statistics (iwMerchandiseStatistics): the military the size of the country, the military strength and the enemies
+/// vanquished, the goods and roads the goods produced of the goods chosen in the window of the goods, the workshops the
+/// productivity, the buildings and the inhabitants. A button per category shows that category for each player the
+/// statistics window shows too. Read through the const getters of the players: the window changes nothing of the game.
 namespace graphicsMod::farView::statistics {
 
 /// The groups of goods the merchandise statistics of the game counts, in its order
@@ -53,21 +54,44 @@ std::optional<MerchandiseGroup> getMerchandiseGroup(GoodType good);
 /// The groups of the goods, each once, in the order of the groups
 std::vector<MerchandiseGroup> getMerchandiseGroups(const std::vector<GoodType>& goods);
 
-/// Most curves in the chart of the goods produced (as many as the goods of a category of the window of the goods have
+/// Most curves of the goods produced in the chart (as many as the goods of a category of the window of the goods have
 /// groups: the metals)
 constexpr unsigned MAX_CURVES = 5;
 
-/// A chart of the window: a category of the statistics of the player, or the goods produced of groups of goods with a
-/// curve each
-struct Chart
+/// A curve of the chart: a category of the statistics window (iwStatistics) for a player, or the goods of a group the
+/// player produced (the merchandise statistics, iwMerchandiseStatistics, which the game shows only to the own player)
+struct Curve
 {
     std::optional<StatisticType> category;
-    std::vector<MerchandiseGroup> produced;
+    MerchandiseGroup group = MerchandiseGroup::Wood;
+    unsigned char player = 0;
+    bool operator==(const Curve&) const = default;
+};
+/// The one chart of a view with all its curves
+struct Chart
+{
+    std::vector<Curve> curves;
+    /// All curves count the same thing and share one scale; else each curve runs over its own range, so their forms
+    /// can be compared, and the values stand in the legend
+    bool isShared = true;
+    /// Some goods chosen are counted by no statistics of the game (flour, grain, ham, ...)
+    bool hasUncountedGoods = false;
     bool operator==(const Chart&) const = default;
 };
-/// The charts of a view, top down; for the goods and roads the goods produced of the groups of goods (at most
-/// MAX_CURVES, none if no good counts); none for the building sites, which have no window at the left
-std::vector<Chart> getCharts(View view, const std::vector<GoodType>& goods);
+/// The categories of the statistics window a view compares between the players, each with a button over the chart:
+/// the military the size of the country, the military strength and the enemies vanquished, the workshops the
+/// productivity, the buildings and the inhabitants, the goods and roads the goods in stock and, with the coins among
+/// the goods chosen, the gold; none for the building sites, which have no window at the left
+std::vector<StatisticType> getCategories(View view, const std::vector<GoodType>& goods);
+/// The players whose statistics the statistics window shows to the player viewer, in their order: all players in a
+/// replay, else as the addon of the visibility of the statistics says (all, the allies, the own player alone)
+std::vector<unsigned char> getShownPlayers(const GameWorldBase& world, unsigned char viewer, bool isReplay);
+/// The chart of a view. Without a focus all graphs of the view of the own player in one chart: the categories of the
+/// view, for the goods and roads the goods produced of the groups of the goods chosen (at most MAX_CURVES; the goods in
+/// stock if none of them counts) and the gold if the coins are chosen. With the focus on a category of the view its
+/// curve for each of the players shown, the own player first, on one scale.
+Chart getChart(View view, const std::vector<GoodType>& goods, std::optional<StatisticType> focus,
+               unsigned char ownPlayer, const std::vector<unsigned char>& shownPlayers);
 
 /// The places of the steps of a series of the statistics from the oldest to the newest, the newest at currentIndex as
 /// the statistics window reads them
@@ -93,17 +117,6 @@ std::vector<DrawPoint> getCurve(const std::vector<unsigned>& values, const Rect&
 constexpr std::array<StatisticTime, 4> TIMES = {StatisticTime::T15Minutes, StatisticTime::T1Hour,
                                                 StatisticTime::T4Hours, StatisticTime::T16Hours};
 
-/// A chart in the window: its picture, its name and the value now over the sheet with the curves; the chart of the
-/// goods produced shows the picture of each group with the colour of its curve instead of a value
-struct ChartBox
-{
-    Chart chart;
-    Rect picture;
-    Rect heading;
-    Rect value;
-    std::vector<Rect> legend;
-    Rect sheet;
-};
 /// Where the parts of the window stand on the screen, in pixels of the interface
 struct Layout
 {
@@ -112,11 +125,27 @@ struct Layout
     Rect closeButton;
     Rect heading;
     std::array<Rect, TIMES.size()> timeButtons;
-    std::vector<ChartBox> charts;
+    /// The button of all graphs of the view and one per category of the view, with the picture of the statistics
+    /// window; a category shows its curve for each player shown
+    Rect allButton;
+    std::vector<StatisticType> categories;
+    std::vector<Rect> categoryButtons;
+    Chart chart;
+    /// The sheet with the curves
+    Rect sheet;
+    /// A row under the sheet for each curve: the stroke in its colour, its picture or player, its name and its value
+    std::vector<Rect> legend;
+    /// The note under the legend that some goods chosen have no statistics
+    std::optional<Rect> note;
 };
-/// The window for the charts on a screen of this size, right of a window of the views whose right edge is at
-/// leftWindowRight (none: at the left edge of the screen), in the middle of the height
-Layout getLayout(const Extent& screenSize, const std::vector<Chart>& charts, std::optional<int> leftWindowRight);
+/// The window for the chart and the categories on a screen of this size, right of a window of the views whose right
+/// edge is at leftWindowRight (none: at the left edge of the screen), in the middle of the height
+Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
+                 std::optional<int> leftWindowRight);
+/// The category the chart of a view shows for each player, none for all graphs of the view: shown state of the
+/// interface for the session, none at first
+std::optional<StatisticType> getFocus(View view);
+void setFocus(View view, std::optional<StatisticType> focus);
 
 /// The time the window shows: shown state of the interface for the session, nothing of the game; 15 minutes at first
 StatisticTime getTime();
@@ -131,9 +160,9 @@ void setOpen(bool open);
 bool isShown();
 /// Draws the window with the figures of player, if it is shown
 void draw(const GamePlayer& player);
-/// Closes the window (its cross) or chooses the time of a button; true if the press is inside the window (it is used
-/// up)
-bool onLeftDown(const Position& pos);
+/// Closes the window (its cross), chooses the time or the category of a button or of a row of the legend; true if the
+/// press is inside the window (it is used up)
+bool onLeftDown(const Position& pos, const GamePlayer& player);
 
 /// The small button that opens and closes the window: at the right end of the first heading of the window at the left
 /// of each view, as high as that heading

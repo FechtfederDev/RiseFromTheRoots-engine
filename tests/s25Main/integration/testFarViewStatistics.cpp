@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GamePlayer.h"
+#include "addons/const_addons.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
 #include "helpers/EnumRange.h"
 #include "worldFixtures/CreateEmptyWorld.h"
@@ -15,6 +16,7 @@ namespace statistics = graphicsMod::farView::statistics;
 
 namespace {
 using StatisticsFixture = WorldFixture<CreateEmptyWorld, 2>;
+using PlayersFixture = WorldFixture<CreateEmptyWorld, 4>;
 } // namespace
 
 BOOST_AUTO_TEST_SUITE(FarViewStatisticsWorldSuite)
@@ -64,6 +66,39 @@ BOOST_FIXTURE_TEST_CASE(TheGoodsProducedAreCountedInTheGroupsOfTheMerchandiseSta
             }
         }
     }
+}
+
+BOOST_FIXTURE_TEST_CASE(TheChartComparesThePlayersTheStatisticsWindowShowsAndNoMore, PlayersFixture)
+{
+    // Players 0 and 1 allied, 2 alone, 3 not in the game
+    world.getPlayer(0).team = Team::Team1;
+    world.getPlayer(1).team = Team::Team1;
+    world.getPlayer(2).team = Team::Team2;
+    world.getPlayer(3).ps = PlayerState::Free;
+    for(unsigned i = 0; i < 3; ++i)
+        world.getPlayer(i).makeStartPacts();
+    using Players = std::vector<unsigned char>;
+    // As the addon of the visibility of the statistics says: all, the allies, the own player alone
+    ggs.setSelection(AddonId::STATISTICS_VISIBILITY, 0);
+    BOOST_TEST((statistics::getShownPlayers(world, 0, false) == Players{0, 1, 2}));
+    ggs.setSelection(AddonId::STATISTICS_VISIBILITY, 1);
+    BOOST_TEST((statistics::getShownPlayers(world, 0, false) == Players{0, 1}));
+    BOOST_TEST((statistics::getShownPlayers(world, 2, false) == Players{2}));
+    ggs.setSelection(AddonId::STATISTICS_VISIBILITY, 2);
+    BOOST_TEST((statistics::getShownPlayers(world, 1, false) == Players{1}));
+    // A replay shows all, as the statistics window does
+    BOOST_TEST((statistics::getShownPlayers(world, 1, true) == Players{0, 1, 2}));
+
+    // The focus on a category: its curve for each player shown, the own one first, on one scale
+    const statistics::Chart chart =
+      statistics::getChart(graphicsMod::farView::View::Military, {}, StatisticType::Country, 1, Players{0, 1, 2});
+    BOOST_TEST(chart.isShared);
+    BOOST_TEST_REQUIRE(chart.curves.size() == 3u);
+    BOOST_TEST(chart.curves[0].player == 1u);
+    BOOST_TEST(chart.curves[1].player == 0u);
+    BOOST_TEST(chart.curves[2].player == 2u);
+    for(const statistics::Curve& curve : chart.curves)
+        BOOST_TEST((curve.category == StatisticType::Country));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

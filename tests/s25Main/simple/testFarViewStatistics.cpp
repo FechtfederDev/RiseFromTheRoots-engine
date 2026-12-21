@@ -28,10 +28,16 @@ using statistics::MerchandiseGroup;
 BOOST_AUTO_TEST_SUITE(FarViewStatisticsSuite)
 
 namespace {
-Chart category(const StatisticType type)
+using statistics::Curve;
+Curve own(const StatisticType type)
 {
-    return Chart{type, {}};
+    return Curve{type, {}, 0};
 }
+Curve produced(const MerchandiseGroup group)
+{
+    return Curve{std::nullopt, group, 0};
+}
+using Categories = std::vector<StatisticType>;
 
 /// The screens the windows of the views must fit on: the smallest of the game, the Steam Deck and 4K with the
 /// interface at 210 %, in pixels of the interface
@@ -54,42 +60,75 @@ void resetViews()
 }
 } // namespace
 
-BOOST_AUTO_TEST_CASE(EachViewShowsItsOwnCharts)
+BOOST_AUTO_TEST_CASE(EachViewDrawsAllItsGraphsIntoOneChart)
 {
     const std::vector<GoodType> noGoods;
+    const std::vector<unsigned char> players{0, 1, 2};
     // The building sites have no window at the left with the button of the statistics
-    BOOST_TEST(statistics::getCharts(farView::View::Off, noGoods).empty());
-    BOOST_TEST((statistics::getCharts(farView::View::Military, noGoods)
-                == std::vector<Chart>{category(StatisticType::Country), category(StatisticType::Military),
-                                      category(StatisticType::Vanquished)}));
-    BOOST_TEST((statistics::getCharts(farView::View::Economy, noGoods)
-                == std::vector<Chart>{category(StatisticType::Productivity), category(StatisticType::Buildings),
-                                      category(StatisticType::Inhabitants)}));
-    // Without a good the merchandise statistics counts, the goods and roads show the goods in stock and the gold
-    BOOST_TEST((statistics::getCharts(farView::View::Transport, {GoodType::Flour})
-                == std::vector<Chart>{category(StatisticType::Merchandise), category(StatisticType::Gold)}));
+    BOOST_TEST(statistics::getCategories(farView::View::Off, noGoods).empty());
+    BOOST_TEST(statistics::getChart(farView::View::Off, noGoods, std::nullopt, 0, players).curves.empty());
+    // All graphs of the own player in one chart, each over its own range as they count different things
+    const Chart military = statistics::getChart(farView::View::Military, noGoods, std::nullopt, 0, players);
+    BOOST_TEST((military.curves
+                == std::vector<Curve>{own(StatisticType::Country), own(StatisticType::Military),
+                                      own(StatisticType::Vanquished)}));
+    BOOST_TEST(!military.isShared);
+    BOOST_TEST((statistics::getChart(farView::View::Economy, noGoods, std::nullopt, 0, players).curves
+                == std::vector<Curve>{own(StatisticType::Productivity), own(StatisticType::Buildings),
+                                      own(StatisticType::Inhabitants)}));
+    // The categories each view compares between the players
+    BOOST_TEST((statistics::getCategories(farView::View::Military, noGoods)
+                == Categories{StatisticType::Country, StatisticType::Military, StatisticType::Vanquished}));
+    BOOST_TEST((statistics::getCategories(farView::View::Economy, noGoods)
+                == Categories{StatisticType::Productivity, StatisticType::Buildings, StatisticType::Inhabitants}));
+    // A focus the view does not have shows all graphs
+    BOOST_TEST((statistics::getChart(farView::View::Economy, noGoods, StatisticType::Country, 0, players)
+                == statistics::getChart(farView::View::Economy, noGoods, std::nullopt, 0, players)));
 }
 
-BOOST_AUTO_TEST_CASE(TheGoodsProducedFollowTheGoodsChosenInTheWindowOfTheGoods)
+BOOST_AUTO_TEST_CASE(TheChartOfTheGoodsFollowsTheGoodsChosenAndTheGoldOnlyTheCoins)
 {
-    // Bread and fish are counted as food, once
-    const std::vector<Chart> food =
-      statistics::getCharts(farView::View::Transport, {GoodType::Grain, GoodType::Bread, GoodType::Fish});
-    BOOST_TEST_REQUIRE(food.size() == 3u);
-    BOOST_TEST(!food[2].category);
-    BOOST_TEST((food[2].produced == std::vector<MerchandiseGroup>{MerchandiseGroup::Food}));
+    const std::vector<unsigned char> players{0, 1};
+    const auto chartOf = [&](const std::vector<GoodType>& goods) {
+        return statistics::getChart(farView::View::Transport, goods, std::nullopt, 0, players);
+    };
+    // Bread and fish are counted as food, once; the goods produced share one scale
+    const Chart food = chartOf({GoodType::Bread, GoodType::Fish});
+    BOOST_TEST((food.curves == std::vector<Curve>{produced(MerchandiseGroup::Food)}));
+    BOOST_TEST(food.isShared);
+    BOOST_TEST(!food.hasUncountedGoods);
+    // Another good chosen: another curve, nothing else stays
+    BOOST_TEST((chartOf({GoodType::Boards}).curves == std::vector<Curve>{produced(MerchandiseGroup::Boards)}));
+    // A good no statistics counts: the goods in stock, with a note
+    const Chart flour = chartOf({GoodType::Flour});
+    BOOST_TEST((flour.curves == std::vector<Curve>{own(StatisticType::Merchandise)}));
+    BOOST_TEST(flour.hasUncountedGoods);
+    BOOST_TEST(chartOf({GoodType::Grain, GoodType::Bread}).hasUncountedGoods);
     // All the metals have a curve each, in the order of the merchandise statistics
     const std::vector<GoodType> metals = farView::goods::getGoodsOf(farView::goods::Category::Metal);
-    BOOST_TEST(
-      (statistics::getCharts(farView::View::Transport, metals)[2].produced
-       == std::vector<MerchandiseGroup>{MerchandiseGroup::Coal, MerchandiseGroup::IronOre, MerchandiseGroup::Gold,
-                                        MerchandiseGroup::Iron, MerchandiseGroup::Coins}));
+    BOOST_TEST((chartOf(metals).curves
+                == std::vector<Curve>{produced(MerchandiseGroup::Coal), produced(MerchandiseGroup::IronOre),
+                                      produced(MerchandiseGroup::Gold), produced(MerchandiseGroup::Iron),
+                                      produced(MerchandiseGroup::Coins)}));
     // More groups than curves: the first ones
     std::vector<GoodType> many = metals;
     many.push_back(GoodType::Wood);
-    const std::vector<Chart> charts = statistics::getCharts(farView::View::Transport, many);
-    BOOST_TEST(charts[2].produced.size() == statistics::MAX_CURVES);
-    BOOST_TEST((charts[2].produced.front() == MerchandiseGroup::Wood));
+    const Chart charts = chartOf(many);
+    BOOST_TEST(charts.curves.size() == statistics::MAX_CURVES);
+    BOOST_TEST((charts.curves.front() == produced(MerchandiseGroup::Wood)));
+    // The gold of the statistics window only with the coins chosen
+    BOOST_TEST((statistics::getCategories(farView::View::Transport, {GoodType::Boards})
+                == Categories{StatisticType::Merchandise}));
+    BOOST_TEST((statistics::getCategories(farView::View::Transport, {GoodType::Coins})
+                == Categories{StatisticType::Merchandise, StatisticType::Gold}));
+    BOOST_TEST((
+      statistics::getChart(farView::View::Transport, {GoodType::Boards}, StatisticType::Gold, 0, players).curves.front()
+      == produced(MerchandiseGroup::Boards)));
+    // The goods in stock of all players shown, the own player first
+    const Chart stock =
+      statistics::getChart(farView::View::Transport, {GoodType::Boards}, StatisticType::Merchandise, 1, players);
+    BOOST_TEST(
+      (stock.curves == std::vector<Curve>{Curve{StatisticType::Merchandise, {}, 1}, own(StatisticType::Merchandise)}));
     // The tools and the weapons of all nations count as one group each
     BOOST_TEST((statistics::getMerchandiseGroups({GoodType::Axe, GoodType::Saw, GoodType::Bow})
                 == std::vector<MerchandiseGroup>{MerchandiseGroup::Tools}));
@@ -139,49 +178,63 @@ BOOST_AUTO_TEST_CASE(ACurveRunsFromTheOldestValueAtTheLeftToTheNewestAtTheRight)
 BOOST_AUTO_TEST_CASE(TheWindowFitsBesideTheWindowOfEachViewOnEveryScreen)
 {
     const std::vector<GoodType> metals = farView::goods::getGoodsOf(farView::goods::Category::Metal);
+    // The most players of a game, each with a row in the legend
+    std::vector<unsigned char> players;
+    for(unsigned char i = 0; i < 8; ++i)
+        players.push_back(i);
     for(const Extent& screen : SCREENS)
     {
         for(const farView::View view : farView::ALL_VIEWS)
         {
-            const std::vector<Chart> charts = statistics::getCharts(view, metals);
-            // The window of the goods is the widest and highest at the left
-            const std::optional<int> leftRight =
-              view == farView::View::Off ? std::nullopt :
-                                           std::optional<int>(farView::goodsPanel::getLayout(screen).frame.right);
-            const statistics::Layout layout = statistics::getLayout(screen, charts, leftRight);
-            BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " view " << static_cast<unsigned>(view))
+            const Categories categories = statistics::getCategories(view, metals);
+            std::vector<std::optional<StatisticType>> focuses{std::nullopt};
+            focuses.insert(focuses.end(), categories.begin(), categories.end());
+            for(const std::optional<StatisticType>& focus : focuses)
             {
-                BOOST_TEST(isInside(layout.frame, Rect(Position(0, 0), screen)));
-                BOOST_TEST(layout.frame.right <= static_cast<int>(screen.x) - farView::panels::SCREEN_MARGIN);
-                BOOST_TEST(layout.frame.bottom <= static_cast<int>(screen.y));
-                if(leftRight)
-                    BOOST_TEST(layout.frame.left >= *leftRight);
-                else
-                    BOOST_TEST(layout.frame.left == farView::panels::SCREEN_MARGIN);
-                BOOST_TEST(layout.charts.size() == charts.size());
-                BOOST_TEST(isInside(layout.closeButton, layout.frame));
-                for(size_t i = 0; i < layout.timeButtons.size(); ++i)
+                Chart chart = statistics::getChart(view, metals, focus, 0, players);
+                chart.hasUncountedGoods = true;
+                // The window of the goods is the widest and highest at the left
+                const std::optional<int> leftRight =
+                  view == farView::View::Off ? std::nullopt :
+                                               std::optional<int>(farView::goodsPanel::getLayout(screen).frame.right);
+                const statistics::Layout layout = statistics::getLayout(screen, categories, chart, leftRight);
+                BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " view " << static_cast<unsigned>(view)
+                                             << " curves " << chart.curves.size())
                 {
-                    BOOST_TEST(isInside(layout.timeButtons[i], layout.frame));
-                    BOOST_TEST(isApart(layout.timeButtons[i], layout.closeButton));
-                    if(i > 0)
-                        BOOST_TEST(isApart(layout.timeButtons[i], layout.timeButtons[i - 1]));
-                }
-                for(size_t c = 0; c < layout.charts.size(); ++c)
-                {
-                    const statistics::ChartBox& box = layout.charts[c];
-                    BOOST_TEST(isInside(box.sheet, layout.frame));
-                    BOOST_TEST(isApart(box.sheet, box.heading));
-                    BOOST_TEST(box.legend.size() == box.chart.produced.size());
-                    for(const Rect& entry : box.legend)
+                    BOOST_TEST(isInside(layout.frame, Rect(Position(0, 0), screen)));
+                    BOOST_TEST(layout.frame.right <= static_cast<int>(screen.x) - farView::panels::SCREEN_MARGIN);
+                    if(leftRight)
+                        BOOST_TEST(layout.frame.left >= *leftRight);
+                    else
+                        BOOST_TEST(layout.frame.left == farView::panels::SCREEN_MARGIN);
+                    BOOST_TEST(isInside(layout.closeButton, layout.frame));
+                    for(size_t i = 0; i < layout.timeButtons.size(); ++i)
                     {
-                        BOOST_TEST(isInside(entry, layout.frame));
-                        BOOST_TEST(isApart(entry, box.sheet));
-                        BOOST_TEST(isApart(entry, box.heading));
+                        BOOST_TEST(isInside(layout.timeButtons[i], layout.frame));
+                        BOOST_TEST(isApart(layout.timeButtons[i], layout.closeButton));
+                        if(i > 0)
+                            BOOST_TEST(isApart(layout.timeButtons[i], layout.timeButtons[i - 1]));
                     }
-                    if(c > 0)
-                        BOOST_TEST(box.heading.top >= layout.charts[c - 1].sheet.bottom);
-                    BOOST_TEST(box.heading.top >= layout.timeButtons.front().bottom);
+                    BOOST_TEST(layout.categoryButtons.size() == categories.size());
+                    for(const Rect& button : layout.categoryButtons)
+                    {
+                        BOOST_TEST(isInside(button, layout.frame));
+                        BOOST_TEST(isApart(button, layout.allButton));
+                        BOOST_TEST(button.top >= layout.timeButtons.front().bottom);
+                        BOOST_TEST(button.bottom <= layout.sheet.top);
+                    }
+                    BOOST_TEST(isInside(layout.sheet, layout.frame));
+                    BOOST_TEST(layout.sheet.top >= layout.timeButtons.front().bottom);
+                    BOOST_TEST(layout.legend.size() == chart.curves.size());
+                    for(size_t i = 0; i < layout.legend.size(); ++i)
+                    {
+                        BOOST_TEST(isInside(layout.legend[i], layout.frame));
+                        BOOST_TEST(isApart(layout.legend[i], layout.sheet));
+                        if(i > 0)
+                            BOOST_TEST(isApart(layout.legend[i], layout.legend[i - 1]));
+                    }
+                    BOOST_TEST_REQUIRE(layout.note.has_value());
+                    BOOST_TEST(isInside(*layout.note, layout.frame));
                 }
             }
         }

@@ -166,7 +166,7 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
     if(!isShown())
         return false;
     // (the windows of the distribution and of the statistics lie over the others)
-    if(distribution::onLeftDown(pos, viewer.getPlayer()) || statistics::onLeftDown(pos)
+    if(distribution::onLeftDown(pos, viewer.getPlayer()) || statistics::onLeftDown(pos, viewer.getPlayer())
        || sidePanel::onLeftDown(pos, viewer.getPlayer()) || goodsPanel::onClick(pos)
        || militaryPanel::onClick(pos, viewer) || economyPanel::onClick(pos, viewer.getPlayer()))
         return true;
