@@ -81,6 +81,9 @@ public:
     explicit FrameLights(const GameWorldViewer& gwv);
     /// Share of the light of the roads for the piece from pt in direction dir (1 while map_look_traffic is 0)
     float getShare(MapPoint pt, RoadDir dir);
+    /// Weight of the traffic of the road of the piece from pt in direction dir smoothed over the game time, from 0
+    /// (quiet, in the fog of war or no road) to 1 (busy), whatever the stage of map_look_traffic
+    float getWeight(MapPoint pt, RoadDir dir);
 
 private:
     const GameWorldViewer& gwv_;

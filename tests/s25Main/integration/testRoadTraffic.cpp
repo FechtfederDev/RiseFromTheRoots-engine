@@ -4,6 +4,9 @@
 
 #include "RoadSegment.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewRoadLooks.h"
 #include "graphicsMod/roadtraffic/RoadTraffic.h"
 #include "worldFixtures/WorldWithGCExecution.h"
 #include "world/GameWorldViewer.h"
@@ -13,6 +16,7 @@
 
 namespace reg = graphicsMod::reg;
 namespace roadTraffic = graphicsMod::roadTraffic;
+namespace farView = graphicsMod::farView;
 
 namespace {
 /// A road with a bend from a flag near the headquarters, its route and the nodes it passes
@@ -40,6 +44,11 @@ struct RoadWorld : WorldWithGCExecution2P
     }
     ~RoadWorld() { reg::resetToDefaults(); }
 };
+
+/// Game frames after which the smoothed weight of a road is that of its traffic (many times the time constant of the
+/// smoothing)
+constexpr unsigned SETTLED_GFS = 3000;
+const auto WEIGHT_TOLERANCE = boost::test_tools::tolerance(1e-3f);
 
 RoadDir roadDirOf(const Direction dir)
 {
@@ -85,6 +94,72 @@ BOOST_FIXTURE_TEST_CASE(OffLightsEveryPieceFully, RoadWorld)
     const float quiet = roadTraffic::getLightShare(2, 0.f);
     for(unsigned i = 0; i < route.size(); i++)
         BOOST_TEST(lights.getShare(nodes[i], roadDirOf(route[i])) == quiet);
+}
+
+BOOST_FIXTURE_TEST_CASE(TheWeightOfARoadIsKnownWhateverTheStage, RoadWorld)
+{
+    const GameWorldViewer viewer(0, world);
+    reg::set(reg::Key::map_look_traffic, 0);
+    road->upgradeDonkeyRoad();
+    // (long after, the smoothed weight is that of the traffic now)
+    RTTR_SKIP_GFS(SETTLED_GFS);
+    roadTraffic::FrameLights lights(viewer);
+    const float weight = roadTraffic::getWeight(roadTraffic::getLoad(viewer, *road));
+    BOOST_TEST(weight > 0.f);
+    BOOST_TEST(lights.getWeight(flagPt, roadDirOf(route.front())) == weight, WEIGHT_TOLERANCE);
+    // All pieces of the road have its weight, the light of the stage stays the full one
+    for(unsigned i = 0; i < route.size(); i++)
+    {
+        BOOST_TEST(lights.getWeight(nodes[i], roadDirOf(route[i])) == lights.getWeight(flagPt, roadDirOf(route[0])));
+        BOOST_TEST(lights.getShare(nodes[i], roadDirOf(route[i])) == 1.f);
+    }
+    BOOST_TEST(lights.getWeight(flagPt + MapPoint(0, 4), RoadDir::East) == 0.f);
+}
+
+BOOST_FIXTURE_TEST_CASE(TheWholeNetworkShowsTheUseOfItsRoads, RoadWorld)
+{
+    const GameWorldViewer viewer(0, world);
+    reg::set(reg::Key::far_view, 1);
+    farView::setSitesShown(true);
+    farView::set(farView::View::Transport);
+    farView::goods::resetChoice();
+    BOOST_TEST_REQUIRE(farView::showsGoodsPlan());
+    const farView::roads::Params params = farView::roads::getParams();
+    const RoadDir firstDir = roadDirOf(route.front());
+    const auto lookNow = [&] {
+        farView::roads::FrameLooks looks(viewer);
+        return looks.getLook(flagPt, firstDir);
+    };
+    const auto expectedNow = [&] {
+        return farView::roads::getNetworkLook(params, roadTraffic::getWeight(roadTraffic::getLoad(viewer, *road)));
+    };
+    // (the smoothed weights are kept by the id of the road, also those weighed in the test before)
+    RTTR_SKIP_GFS(2 * SETTLED_GFS);
+    const farView::roads::Look plain = lookNow();
+    BOOST_TEST(plain.light == expectedNow().light, WEIGHT_TOLERANCE);
+    BOOST_TEST(plain.width == expectedNow().width, WEIGHT_TOLERANCE);
+    BOOST_TEST(plain.light >= params.quietLight);
+    // A donkey makes the road busier: brighter and wider
+    road->upgradeDonkeyRoad();
+    RTTR_SKIP_GFS(SETTLED_GFS);
+    const farView::roads::Look busier = lookNow();
+    BOOST_TEST(busier.light == expectedNow().light, WEIGHT_TOLERANCE);
+    BOOST_TEST(busier.light > plain.light);
+    BOOST_TEST(busier.width > plain.width);
+    // A chosen good shows the gold of its chain only, every gold road alike: the new road is in none
+    reg::set(reg::Key::far_view_goods, 5);
+    const farView::roads::Look chain = lookNow();
+    BOOST_TEST(chain.light == 0.f);
+    BOOST_TEST(chain.width == 1.f);
+    // Beyond the own land no road is lit
+    farView::goods::resetChoice();
+    {
+        const GameWorldViewer other(1, world);
+        farView::roads::FrameLooks looks(other);
+        BOOST_TEST(looks.getLook(flagPt, firstDir).light == 0.f);
+    }
+    farView::setSitesShown(false);
+    farView::set(farView::View::Off);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

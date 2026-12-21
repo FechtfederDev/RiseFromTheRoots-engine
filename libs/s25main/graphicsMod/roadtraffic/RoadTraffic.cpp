@@ -61,8 +61,8 @@ namespace {
         unsigned gf = 0;
         unsigned forgottenGF = 0;
         SmoothedWeights weights;
-        /// Share of the light of each piece of road weighed in this frame, by the index of its node and its direction
-        std::unordered_map<unsigned, float> pieceShares;
+        /// Weight of each piece of road weighed in this frame, by the index of its node and its direction
+        std::unordered_map<unsigned, float> pieceWeights;
     };
 
     State& state()
@@ -191,10 +191,8 @@ FrameLights::FrameLights(const GameWorldViewer& gwv)
     : gwv_(gwv), stage_(static_cast<unsigned>(reg::value(reg::Key::map_look_traffic))),
       gf_(gwv.getWorld().getEvMgr().getCurrentGF())
 {
-    if(stage_ == 0)
-        return;
     State& s = state();
-    s.pieceShares.clear();
+    s.pieceWeights.clear();
     const GameWorldBase& world = gwv.getWorld();
     if(s.world != &world || gf_ < s.gf)
     {
@@ -214,29 +212,33 @@ float FrameLights::getShare(const MapPoint pt, const RoadDir dir)
 {
     if(stage_ == 0)
         return 1.f;
+    return getLightShare(stage_, getWeight(pt, dir));
+}
+
+float FrameLights::getWeight(const MapPoint pt, const RoadDir dir)
+{
     // Pieces in the fog of war show the road as last seen: nothing of its traffic now
     if(gwv_.getVisibility(pt) != Visibility::Visible)
-        return getLightShare(stage_, 0.f);
+        return 0.f;
     State& s = state();
     const GameWorldBase& world = gwv_.getWorld();
     const unsigned key = pieceKey(world, pt, toDirection(dir));
-    if(const auto it = s.pieceShares.find(key); it != s.pieceShares.end())
+    if(const auto it = s.pieceWeights.find(key); it != s.pieceWeights.end())
         return it->second;
     const RoadSegment* road = findRoad(world, pt, dir);
     if(!road)
-        return s.pieceShares[key] = getLightShare(stage_, 0.f);
-    const float weight = s.weights.update(road->getObjId(), getWeight(getLoad(gwv_, *road)), gf_);
-    const float share = getLightShare(stage_, weight);
-    // All pieces of the road get its light
+        return s.pieceWeights[key] = 0.f;
+    const float weight = s.weights.update(road->getObjId(), roadTraffic::getWeight(getLoad(gwv_, *road)), gf_);
+    // All pieces of the road get its weight
     MapPoint cur = road->getF1()->getPos();
     for(unsigned i = 0; i < road->getLength(); i++)
     {
         const Direction step = road->getRoute(i);
-        s.pieceShares[pieceKey(world, cur, step)] = share;
+        s.pieceWeights[pieceKey(world, cur, step)] = weight;
         cur = world.getNeighbour(cur, step);
     }
-    s.pieceShares[key] = share;
-    return share;
+    s.pieceWeights[key] = weight;
+    return weight;
 }
 
 } // namespace graphicsMod::roadTraffic

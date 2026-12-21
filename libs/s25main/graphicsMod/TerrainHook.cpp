@@ -8,10 +8,9 @@
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/core/DevConfig.h"
-#include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewRoadLooks.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
-#include "graphicsMod/roadtraffic/RoadTraffic.h"
 #include "helpers/MaxEnumValue.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "world/GameWorldViewer.h"
@@ -384,19 +383,18 @@ void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
     // The roads keep most of their colours in the map look of the far view, their light follows their traffic
     if(mapLook::beginRoads(frame::current()))
     {
-        roadTraffic::FrameLights traffic(gwv_);
-        const farView::blueprint::GoldRoads gold(gwv_);
+        farView::roads::FrameLooks looks(gwv_);
         for(unsigned i = 0; i < roads_.size(); i++)
         {
             if(WaysScope::isWaterway(i))
                 continue;
             for(const auto& road : roads_[i])
+            {
+                const farView::roads::Look look = looks.getLook(road.pt, road.dir);
                 mapLook::addRoad(static_cast<float>(road.pos.x), static_cast<float>(road.pos.y),
-                                 static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y),
-                                 // (the traffic of the roads of others is not shown: only the own land)
-                                 !gwv_.isOwner(road.pt) ? 0.f :
-                                                          gold.isActive() ? gold.getShare(road.pt, road.dir) :
-                                                                            traffic.getShare(road.pt, road.dir));
+                                 static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y), look.light,
+                                 look.width);
+            }
         }
     }
     if(hook_)

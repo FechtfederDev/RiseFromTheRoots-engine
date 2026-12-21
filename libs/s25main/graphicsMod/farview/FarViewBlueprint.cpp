@@ -264,6 +264,7 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
     }
     width_ = world.getWidth();
     hasGold_ = true;
+    isNetwork_ = goods.empty();
 }
 
 float GoldRoads::getShare(const MapPoint pt, const RoadDir dir) const

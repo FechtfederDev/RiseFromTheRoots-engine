@@ -109,11 +109,12 @@ namespace {
         size_t count;
     };
 
-    /// A piece of road from (x1, y1) to (x2, y2) and the share of the light of the roads it gets
+    /// A piece of road from (x1, y1) to (x2, y2), the share of the light of the roads it gets and of its width
     struct RoadPiece
     {
         float x1, y1, x2, y2;
         float lightShare;
+        float widthShare;
     };
 
     struct State
@@ -463,6 +464,7 @@ namespace {
     {
         std::vector<std::array<roadGlow::Vec2, 2>> ends;
         std::vector<float> lightShares;
+        std::vector<float> widthShares;
     };
 
     RoadPieces getRoadPieces(const State& s)
@@ -471,12 +473,14 @@ namespace {
         RoadPieces pieces;
         pieces.ends.reserve(s.roads.size());
         pieces.lightShares.reserve(s.roads.size());
+        pieces.widthShares.reserve(s.roads.size());
         for(const RoadPiece& road : s.roads)
         {
             if(road.x1 == road.x2 && road.y1 == road.y2)
                 continue;
             pieces.ends.push_back({{{road.x1 - offsetX, road.y1 - offsetY}, {road.x2 - offsetX, road.y2 - offsetY}}});
             pieces.lightShares.push_back(road.lightShare);
+            pieces.widthShares.push_back(road.widthShare);
         }
         return pieces;
     }
@@ -538,7 +542,8 @@ namespace {
         for(size_t i = 0; i < lines.ends.size(); i++)
         {
             const auto light = toBytes(0.f, 0.f, pieces.lightShares[i] / s.roadLightScale);
-            addLineLight(s, &lines.points[first], lines.ends[i] - first, s.roadLightRadius, light);
+            addLineLight(s, &lines.points[first], lines.ends[i] - first, s.roadLightRadius * pieces.widthShares[i],
+                         light);
             first = lines.ends[i];
         }
     }
@@ -568,7 +573,7 @@ namespace {
                 s.texCoords[k] = LIGHT_MIDDLE;
             if(isRounded)
                 continue;
-            piece.radius = s.roadLightRadius;
+            piece.radius = s.roadLightRadius * road.widthShare;
             const auto light = toBytes(0.f, 0.f, road.lightShare / s.roadLightScale);
             addLightQuad(s, piece, light);
             // Round ends: where pieces meet at an angle the light goes on around the corner
@@ -1073,12 +1078,15 @@ bool beginRoads(const frame::FrameContext& context)
     return s.roadsCollected;
 }
 
-void addRoad(const float x1, const float y1, const float x2, const float y2, const float lightShare)
+void addRoad(const float x1, const float y1, const float x2, const float y2, const float lightShare,
+             const float widthShare)
 {
     State& s = state();
     RTTR_Assert(s.roadsCollected);
     RTTR_Assert(lightShare >= 0.f && lightShare <= s.roadLightScale);
-    s.roads.push_back(RoadPiece{.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2, .lightShare = lightShare});
+    RTTR_Assert(widthShare > 0.f);
+    s.roads.push_back(
+      RoadPiece{.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2, .lightShare = lightShare, .widthShare = widthShare});
 }
 
 size_t getNumRoads()

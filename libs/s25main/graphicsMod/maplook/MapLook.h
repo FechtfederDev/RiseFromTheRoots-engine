@@ -166,8 +166,9 @@ const std::vector<Light>& getLights();
 bool beginRoads(const frame::FrameContext& context);
 /// A piece of road from (x1, y1) to (x2, y2) in pixels of the map as the terrain draws it, after beginRoads returned
 /// true, with the share of the light of the roads it gets (1: the light of the stage of map_look_roads; at most
-/// roadTraffic::getLightScale of the stage of map_look_traffic)
-void addRoad(float x1, float y1, float x2, float y2, float lightShare);
+/// roadTraffic::getLightScale of the stage of map_look_traffic) and the share of the width of that light (1: the
+/// width of the frame, above 0)
+void addRoad(float x1, float y1, float x2, float y2, float lightShare, float widthShare = 1.f);
 /// Number of pieces of road collected in this frame
 size_t getNumRoads();
 /// Radius of the light of the roads of roadStage in world pixels at screenPerWorld screen pixels per world pixel (zoom

@@ -53,9 +53,12 @@ public:
     bool isActive() const { return isActive_; }
     /// 1 for an edge of a road from pt in direction dir that is gold, else 0
     float getShare(MapPoint pt, RoadDir dir) const;
+    /// No good is chosen: the gold roads are the whole network of the viewer
+    bool isNetwork() const { return isNetwork_; }
 
 private:
     bool isActive_ = false;
+    bool isNetwork_ = false;
     /// The view has gold roads (those of the workshops view only with a chain)
     bool hasGold_ = false;
     /// The roads are those of the chain of the workshops view
