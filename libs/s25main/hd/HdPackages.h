@@ -24,7 +24,7 @@ constexpr const char* DEFAULT_PACKAGE_ID = "oshd";
 /// Id of the package of crafted graphics loaded if there are several
 constexpr const char* DEFAULT_CRAFTED_PACKAGE_ID = "eigenbau";
 /// Id of the package the ground textures are from without a choice: the ground of the new look
-constexpr const char* DEFAULT_GROUND_PACKAGE_ID = "boden14c";
+constexpr const char* DEFAULT_GROUND_PACKAGE_ID = "boden15c";
 /// Choice of the ground for the original ground
 constexpr const char* ORIGINAL_GROUND_ID = "original";
 
