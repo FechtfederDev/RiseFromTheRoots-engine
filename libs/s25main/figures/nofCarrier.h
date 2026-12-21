@@ -117,6 +117,8 @@ public:
     CarrierState getCarrierState() const { return state; }
     /// Gibt Träger-Produktivität in % zurück
     unsigned getProductivity() const { return productivity; }
+    /// The ware the carrier carries now, nullptr if none
+    const Ware* getCarriedWare() const { return carried_ware.get(); }
 
     void draw(DrawPoint drawPt) override;
 
