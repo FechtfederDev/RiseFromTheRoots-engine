@@ -27,35 +27,54 @@ namespace {
         Key hue;
         Key saturation;
         Key brightness;
+        Key contrast;
     };
     /// Rows of the register per landscape: greenland, wasteland, winter world
     constexpr std::array<Keys, 3> KEYS = {{
-      {Key::mountain_colour_hue_deg, Key::mountain_colour_saturation_percent, Key::mountain_colour_brightness_percent},
+      {Key::mountain_colour_hue_deg, Key::mountain_colour_saturation_percent, Key::mountain_colour_brightness_percent,
+       Key::mountain_colour_contrast_percent},
       {Key::mountain_colour_wasteland_hue_deg, Key::mountain_colour_wasteland_saturation_percent,
-       Key::mountain_colour_wasteland_brightness_percent},
+       Key::mountain_colour_wasteland_brightness_percent, Key::mountain_colour_wasteland_contrast_percent},
       {Key::mountain_colour_winter_hue_deg, Key::mountain_colour_winter_saturation_percent,
-       Key::mountain_colour_winter_brightness_percent},
+       Key::mountain_colour_winter_brightness_percent, Key::mountain_colour_winter_contrast_percent},
     }};
+    /// Pivot of the contrast per landscape (greenland, wasteland, winter world): the mean L* of the rock as the terrain
+    /// shader draws it (before the passes after it), measured on a mountain with its surroundings at zoom 2 with the
+    /// mountain look by landscape and all values of the colour 0
+    constexpr std::array<float, 3> CONTRAST_PIVOTS = {{52.f, 33.f, 62.f}};
+
+    unsigned toIndex(const unsigned landscape) { return landscape < KEYS.size() ? landscape : 0u; }
+
+    unsigned getCurrentLandscape() { return landscapeChoice::getLandscape().value_or(0u); }
 } // namespace
 
 Change getChange(const unsigned landscape)
 {
-    const Keys& keys = KEYS[landscape < KEYS.size() ? landscape : 0u];
-    return {reg::value(keys.hue), reg::value(keys.saturation), reg::value(keys.brightness)};
+    const Keys& keys = KEYS[toIndex(landscape)];
+    return {reg::value(keys.hue), reg::value(keys.saturation), reg::value(keys.brightness), reg::value(keys.contrast)};
+}
+
+float getContrastPivot(const unsigned landscape)
+{
+    return CONTRAST_PIVOTS[toIndex(landscape)];
 }
 
 Change getChange()
 {
     if(!mountainLook::hasSeam())
         return {};
-    return getChange(landscapeChoice::getLandscape().value_or(0u));
+    return getChange(getCurrentLandscape());
 }
 
-Uniforms getUniforms(const Change& change)
+Uniforms getUniforms(const Change& change, const float contrastPivot)
 {
     const float hue = static_cast<float>(change.hueDeg) * RADIANS_PER_DEGREE;
-    return {std::cos(hue), std::sin(hue), 1.f + static_cast<float>(change.saturationPercent) * PER_PERCENT,
-            1.f + static_cast<float>(change.brightnessPercent) * PER_PERCENT};
+    return {std::cos(hue),
+            std::sin(hue),
+            1.f + static_cast<float>(change.saturationPercent) * PER_PERCENT,
+            1.f + static_cast<float>(change.brightnessPercent) * PER_PERCENT,
+            1.f + static_cast<float>(change.contrastPercent) * PER_PERCENT,
+            contrastPivot};
 }
 
 const char* getGlsl()
@@ -66,16 +85,19 @@ const char* getGlsl()
 void apply(unsigned program, bool rock)
 {
     static unsigned cachedProgram = 0;
-    static GLint location = -1;
+    static GLint colourLocation = -1;
+    static GLint contrastLocation = -1;
     if(cachedProgram != program)
     {
         cachedProgram = program;
-        location = glGetUniformLocation(program, "uMountainColour");
+        colourLocation = glGetUniformLocation(program, "uMountainColour");
+        contrastLocation = glGetUniformLocation(program, "uMountainContrast");
     }
-    if(location < 0)
+    if(colourLocation < 0 || contrastLocation < 0)
         return;
-    const Uniforms u = getUniforms(rock ? getChange() : Change{});
-    glUniform4f(location, u.hueCos, u.hueSin, u.chroma, u.lightness);
+    const Uniforms u = getUniforms(rock ? getChange() : Change{}, getContrastPivot(getCurrentLandscape()));
+    glUniform4f(colourLocation, u.hueCos, u.hueSin, u.chroma, u.lightness);
+    glUniform2f(contrastLocation, u.contrast, u.contrastPivot);
 }
 
 } // namespace graphicsMod::mountainColour
