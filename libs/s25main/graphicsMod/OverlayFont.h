@@ -41,6 +41,10 @@ namespace graphicsMod { namespace overlayFont {
     /// and less than the sprites with the zoom; zoomed out below overlay_font_min_zoom_percent it keeps its size there
     double getTextPixels(unsigned renderHeight, double zoom);
 
+    /// Pixel size of the text on the screen: getTextPixels is in units of the interface, a GUI scale (screen pixels
+    /// per unit) enlarges it as all the interface, the atlas is picked for the pixels really drawn
+    double getScreenTextPixels(unsigned renderHeight, double guiScale, double zoom);
+
     /// Draw text (one line, alignment as glFont::Draw, outline always on) in the pixel size that fits the render size.
     /// Returns false without drawing if the font is off or lacks a glyph of the text: draw with the original font then.
     bool draw(DrawPoint pos, const std::string& text, FontStyle format, unsigned color);

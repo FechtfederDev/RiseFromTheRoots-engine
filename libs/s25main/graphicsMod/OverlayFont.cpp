@@ -99,6 +99,10 @@ namespace graphicsMod { namespace overlayFont {
             return state().zoom;
         }
 
+        /// Screen pixels of one unit of the interface: the projection maps the render size (in units of the
+        /// interface) onto the window, so with a GUI scale above 100 % a unit covers more than one pixel
+        double getGuiScale() { return VIDEODRIVER.getGuiScale().scaleFactor(); }
+
         /// The text grows with zoom^ZOOM_EXPONENT (less than the sprites, the original font grows with them),
         /// but the atlas is chosen for the size really drawn on the screen, so the glyphs are drawn 1:1 and stay sharp.
         const Size* pickSize()
@@ -106,7 +110,7 @@ namespace graphicsMod { namespace overlayFont {
             State& s = state();
             if(s.sizes.empty())
                 return nullptr;
-            const double want = getTextPixels(VIDEODRIVER.getRenderSize().y, currentZoom());
+            const double want = getScreenTextPixels(VIDEODRIVER.getRenderSize().y, getGuiScale(), currentZoom());
             const Size* best = &s.sizes.front();
             for(const Size& sz : s.sizes)
             {
@@ -225,6 +229,11 @@ namespace graphicsMod { namespace overlayFont {
         return BASE_PIXELS * std::sqrt(renderHeight / BASE_ROWS) * std::pow(std::max(zoom, minZoom), ZOOM_EXPONENT);
     }
 
+    double getScreenTextPixels(const unsigned renderHeight, const double guiScale, const double zoom)
+    {
+        return getTextPixels(renderHeight, zoom) * guiScale;
+    }
+
     void setWorldZoom(double zoom, double diffX, double diffY)
     {
         State& s = state();
@@ -237,7 +246,7 @@ namespace graphicsMod { namespace overlayFont {
     {
         const Size* sz = isActive() ? pickSize() : nullptr;
         // in the units of the current drawing (the atlas pixels are screen pixels)
-        return sz ? static_cast<unsigned>(std::lround(sz->line / currentZoom())) : 0;
+        return sz ? static_cast<unsigned>(std::lround(sz->line / (currentZoom() * getGuiScale()))) : 0;
     }
 
     bool draw(DrawPoint pos, const std::string& text, FontStyle format, unsigned color)
@@ -250,18 +259,18 @@ namespace graphicsMod { namespace overlayFont {
         if(!collect(sz, text, glyphs, width) || !ensureTexture(sz))
             return false;
 
-        // Glyphs are laid out in screen pixels from the origin; the matrix undoes the zoom and puts the origin on a
-        // whole screen pixel (sharp, no resampling)
+        // Glyphs are laid out in screen pixels from the origin; the matrix undoes the zoom and the GUI scale and puts
+        // the origin on a whole screen pixel (sharp, no resampling)
         GLfloat m[16];
-        const double zoom = currentZoom(m);
+        const double scale = currentZoom(m) * getGuiScale();
         const State& st = state();
-        // device pixel of the origin = zoom * (modelview position - shift of the view)
-        const double devX = std::round(zoom * (pos.x + m[12] - st.diffX));
-        const double devY = std::round(zoom * (pos.y + m[13] - st.diffY));
+        // device pixel of the origin = scale * (modelview position - shift of the view)
+        const double devX = std::round(scale * (pos.x + m[12] - st.diffX));
+        const double devY = std::round(scale * (pos.y + m[13] - st.diffY));
         glPushMatrix();
-        glTranslatef(static_cast<GLfloat>(devX / zoom + st.diffX - m[12]),
-                     static_cast<GLfloat>(devY / zoom + st.diffY - m[13]), 0.f);
-        glScalef(static_cast<GLfloat>(1.0 / zoom), static_cast<GLfloat>(1.0 / zoom), 1.f);
+        glTranslatef(static_cast<GLfloat>(devX / scale + st.diffX - m[12]),
+                     static_cast<GLfloat>(devY / scale + st.diffY - m[13]), 0.f);
+        glScalef(static_cast<GLfloat>(1.0 / scale), static_cast<GLfloat>(1.0 / scale), 1.f);
         pos = DrawPoint(0, 0);
         if(format.is(FontStyle::BOTTOM))
             pos.y -= sz.line;
