@@ -7,6 +7,7 @@
 #include "Loader.h"
 #include "RttrConfig.h"
 #include "WindowManager.h"
+#include "commonDefines.h"
 #include "controls/ctrlButton.h"
 #include "controls/ctrlMapSelection.h"
 #include "controls/ctrlMultiline.h"
@@ -16,6 +17,7 @@
 #include "dskCampaignMissionSelection.h"
 #include "dskSinglePlayer.h"
 #include "files.h"
+#include "graphicsMod/ui/UiCampaignPage.h"
 #include "helpers/Range.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwMsgbox.h"
@@ -23,9 +25,12 @@
 #include "ogl/glFont.h"
 #include "gameData/CampaignDescription.h"
 #include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Map.h"
+#include "libsiedler2/ArchivItem_Map_Header.h"
 #include "libsiedler2/ErrorCodes.h"
 #include "libsiedler2/prototypen.h"
 #include "s25util/Log.h"
+#include "s25util/utf8.h"
 #include <boost/filesystem/operations.hpp>
 #include <chrono>
 #include <set>
@@ -43,7 +48,9 @@ enum
     ID_btBack,
     ID_Next,
     ID_TimerFillCampaignTable,
-    ID_MapSelection
+    ID_MapSelection,
+    ID_rootDecoration,
+    ID_modPage
 };
 
 constexpr int startOffsetY = 20;
@@ -62,7 +69,7 @@ int getColumnOffsetY()
 } // namespace
 
 dskCampaignSelection::dskCampaignSelection(CreateServerInfo csi)
-    : Desktop(LOADER.getImageN("setup015", 0)), csi_(std::move(csi))
+    : Desktop(LOADER.getImageN("setup015", 0)), csi_(csi), starter_(std::move(csi))
 {
     addText(ID_Label, DrawPoint(250, startOffsetY), _("Campaigns"), COLOR_YELLOW, FontStyle::CENTER, LargeFont);
 
@@ -93,6 +100,7 @@ dskCampaignSelection::dskCampaignSelection(CreateServerInfo csi)
 
     // Delay loading until screen is shown such that possible error message boxes are shown after switching to this
     addTimer(ID_TimerFillCampaignTable, 1ms);
+    AddModPage();
 }
 
 dskCampaignSelection::~dskCampaignSelection() noexcept = default;
@@ -162,7 +170,16 @@ void dskCampaignSelection::msgButtonClick(unsigned ctrl_id)
     if(ctrl_id == ID_btBack)
         WINDOWMANAGER.switchTo(std::make_unique<dskSinglePlayer>());
     else if(ctrl_id == ID_Next)
-        showCampaignMissionSelectionScreen();
+    {
+        // The compact layout chooses the mission on the same page and starts it from there
+        const auto* modPage = getCtrl<graphicsMod::uiCampaignPage::Page>(ID_modPage);
+        if(modPage && modPage->isPlaced())
+        {
+            if(const auto mission = modPage->getChosenMission())
+                starter_.start(*this, campaigns_.at(getCtrl<ctrlTable>(ID_Table)->getSelection().value()), *mission);
+        } else
+            showCampaignMissionSelectionScreen();
+    }
 }
 
 void dskCampaignSelection::msgTimer(unsigned ctrl_id)
@@ -177,6 +194,10 @@ void dskCampaignSelection::msgTimer(unsigned ctrl_id)
     }
     LOADER.loadFiles({resourcesToLoad.begin(), resourcesToLoad.end()});
     fillCampaignsTable();
+    // The compact layout shows a campaign with its missions right away
+    auto& table = *getCtrl<ctrlTable>(ID_Table);
+    if(graphicsMod::uiCampaignPage::isShown() && table.getNumRows() > 0)
+        table.setSelection(0u);
 }
 
 void dskCampaignSelection::fillCampaignsTable()
@@ -194,7 +215,8 @@ void dskCampaignSelection::drawImpl()
     Desktop::drawImpl();
 
     // replace this by addImageButton as soon as it can handle this scenario correctly
-    if(campaignImage_)
+    const auto* modPage = getCtrl<graphicsMod::uiCampaignPage::Page>(ID_modPage);
+    if(campaignImage_ && !(modPage && modPage->isPlaced()))
     {
         campaignImage_->drawFull(Rect(scaleIf(DrawPoint(secondColumnOffsetX, getColumnOffsetY())),
                                       scaleIf(Extent(secondColumnExtentX, campaignImageExtentY))));
@@ -259,4 +281,63 @@ void dskCampaignSelection::loadCampaigns()
         WINDOWMANAGER.show(
           std::make_unique<iwMsgbox>(_("Error"), errorTxt, this, MsgboxButton::Ok, MsgboxIcon::ExclamationRed, 1));
     }
+}
+
+void dskCampaignSelection::msgPaintBefore()
+{
+    Desktop::msgPaintBefore();
+    if(auto* modPage = getCtrl<graphicsMod::uiCampaignPage::Page>(ID_modPage))
+        modPage->place();
+}
+
+void dskCampaignSelection::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    // The desktop scales the places of RttR, the compact layout is made anew for the new size
+    if(auto* modPage = getCtrl<graphicsMod::uiCampaignPage::Page>(ID_modPage))
+        modPage->restore();
+    Desktop::msgScreenResize(sr);
+}
+
+void dskCampaignSelection::AddModPage()
+{
+    namespace page = graphicsMod::uiCampaignPage;
+    page::Controls controls{};
+    controls.title = getCtrl<ctrlText>(ID_Label);
+    controls.campaignName = getCtrl<ctrlText>(ID_PreviewTitle);
+    controls.table = getCtrl<ctrlTable>(ID_Table);
+    controls.description = getCtrl<ctrlMultiline>(ID_PreviewDescription);
+    controls.buttons[page::Button::Back] = getCtrl<Window>(ID_btBack);
+    controls.buttons[page::Button::Start] = getCtrl<Window>(ID_Next);
+    controls.getImage = [this](unsigned index) -> const glArchivItem_Bitmap* {
+        if(index >= campaigns_.size() || !campaigns_[index].image)
+            return nullptr;
+        return LOADER.getImageN(ResourceId::fromPath(*campaigns_[index].image), 0);
+    };
+    controls.getMissions = [this]() {
+        std::vector<page::Mission> missions;
+        const auto selection = getCtrl<ctrlTable>(ID_Table)->getSelection();
+        if(!selection)
+            return missions;
+        const CampaignDescription& campaign = campaigns_.at(*selection);
+        for(const auto i : helpers::range(campaign.getNumMaps()))
+        {
+            const bfs::path file = campaign.getMapFilePath(i);
+            page::Mission mission{file.filename().string(), file.filename().string()};
+            libsiedler2::Archiv map;
+            if(!libsiedler2::loader::loadMAP(file, map, true))
+                mission.name =
+                  s25util::ansiToUTF8(checkedCast<const libsiedler2::ArchivItem_Map*>(map[0])->getHeader().getName());
+            missions.push_back(std::move(mission));
+        }
+        return missions;
+    };
+    controls.getMapSelection = [this]() -> Window* { return getCtrl<Window>(ID_MapSelection); };
+    controls.startMission = [this](unsigned mission) {
+        const auto selection = getCtrl<ctrlTable>(ID_Table)->getSelection();
+        if(selection)
+            starter_.start(*this, campaigns_.at(*selection), mission);
+    };
+    auto* modPage = addCtrl(std::make_unique<page::Page>(this, ID_modPage, std::move(controls)));
+    if(background)
+        modPage->addDecoration(ID_rootDecoration, *background);
 }

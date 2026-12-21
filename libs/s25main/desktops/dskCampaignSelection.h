@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "CampaignMissionStarter.h"
 #include "desktops/Desktop.h"
 #include "network/CreateServerInfo.h"
 #include <boost/filesystem/path.hpp>
@@ -27,12 +28,16 @@ private:
     void msgTableSelectItem(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
     void msgButtonClick(unsigned ctrl_id) override;
     void msgTimer(unsigned ctrl_id) override;
+    void msgPaintBefore() override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
+    void AddModPage();
     void fillCampaignsTable();
     void showCampaignInfo(bool show);
     void showCampaignMissionSelectionScreen();
     void loadCampaigns();
 
     CreateServerInfo csi_;
+    CampaignMissionStarter starter_;
     glArchivItem_Bitmap* campaignImage_ = nullptr;
     std::vector<CampaignDescription> campaigns_;
 };

@@ -2315,3 +2315,27 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview
 msgid "Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold roads in percent"
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
+msgid "More campaigns"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
+msgid "Folder with campaign.lua in"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
+msgid "user data/campaigns"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
+msgid "Start mission"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
+msgid "Missions"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiCampaignPage.cpp
+msgid "%1% maps"
+msgstr ""
