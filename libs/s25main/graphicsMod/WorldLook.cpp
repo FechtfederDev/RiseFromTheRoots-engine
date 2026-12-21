@@ -374,6 +374,11 @@ bool isShadersWithoutPackage()
     return (reg::value(reg::Key::shaders) != 0);
 }
 
+void setNeeded(bool (*isThere)())
+{
+    context().isLookNeedThere = isThere;
+}
+
 bool isAvailable()
 {
     return context().isLookAvailable();

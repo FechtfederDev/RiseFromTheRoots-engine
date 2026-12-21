@@ -688,6 +688,44 @@ BOOST_AUTO_TEST_CASE(MenuListsTheSetsAndSavesTheChoice)
     saved = before;
 }
 
+BOOST_AUTO_TEST_CASE(MenusWithoutASetKeepTheSavedChoice)
+{
+    hdAssets::unload();
+    BOOST_TEST_REQUIRE(!hdAssets::loadPackages((dir / "missing").string(), "b", "ground"));
+    GraphicsModSettings& saved = SETTINGS.getGraphicsMod();
+    const GraphicsModSettings before = saved;
+    saved = GraphicsModSettings();
+    saved.hdPackage = "missing";
+    saved.hdPackageId = "b";
+    saved.hdGroundPackageId = "ground";
+    {
+        // The only set is the original one, shown as chosen
+        dskModSettings page;
+        const ctrlGroup* tab = findGroup(page, true);
+        BOOST_TEST_REQUIRE(tab);
+        const ctrlComboBox& sets = *tab->getCtrls<ctrlComboBox>().front();
+        BOOST_TEST_REQUIRE(sets.getNumItems() == 1u);
+        BOOST_TEST(sets.getText(0) == "Original");
+        BOOST_TEST(sets.getSelection().value_or(99u) == 0u);
+        static_cast<Window&>(page).msgPaintBefore();
+        static_cast<Window&>(page).draw();
+    }
+    {
+        iwGraphicsMod window;
+        const auto lists = window.getCtrl<ctrlGroup>(getOverviewPage())->getCtrls<ctrlComboBox>();
+        BOOST_TEST_REQUIRE(lists.size() == 2u);
+        BOOST_TEST(lists[0]->getSelection().value_or(99u) == 0u);
+        BOOST_TEST(lists[1]->getNumItems() == 1u);
+        static_cast<Window&>(window).draw();
+    }
+    BOOST_TEST(saved.hdPackage == "missing");
+    BOOST_TEST(saved.hdPackageId == "b");
+    BOOST_TEST(saved.hdGroundPackageId == "ground");
+    BOOST_TEST(saved.get(graphicsMod::reg::Key::new_look) == 1);
+    saved = before;
+    logAcc.clearLog();
+}
+
 BOOST_AUTO_TEST_CASE(MenuListHidesThePacksWithoutTheLandscapeOfTheGame)
 {
     startGameOn(WINTER);

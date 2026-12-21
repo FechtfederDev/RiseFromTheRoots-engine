@@ -40,7 +40,10 @@ bool isLoaded();
 /// "shaders", command line --shaders). A package loaded later takes precedence.
 void setShadersWithoutPackage(bool enabled);
 bool isShadersWithoutPackage();
-/// True if the look can be shown: a package is loaded or the shaders are switched on without one
+/// The look and the shaders of the world are available only while this function returns true (nullptr: always)
+void setNeeded(bool (*isThere)());
+/// True if the look can be shown: a package is loaded or the shaders are switched on without one, and what it needs is
+/// there (setNeeded)
 bool isAvailable();
 /// Main switch: true if the look is available and switched on
 bool isShown();

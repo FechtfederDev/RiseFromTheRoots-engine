@@ -18,14 +18,7 @@
 #include "files.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
-#include "graphicsMod/GraphicsModSwitches.h"
-#include "graphicsMod/NewLook.h"
-#include "graphicsMod/OverlayFont.h"
-#include "graphicsMod/Register.h"
-#include "graphicsMod/WallLight.h"
-#include "graphicsMod/WorldLook.h"
-#include "hd/HdAssets.h"
-#include "hd/HdPackages.h"
+#include "graphicsMod/StartOptions.h"
 #include "helpers/format.hpp"
 #include "mygettext/mygettext.h"
 #include "ogl/glAllocator.h"
@@ -44,6 +37,7 @@
 #include <ctime>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <vector>
 #if RTTR_HAS_VLD
 #    include <vld.h>
@@ -465,43 +459,13 @@ int runProgram(po::variables_map& options)
         if(options.count("control") && !capture::start(options["control"].as<std::string>()))
             return 1;
 
-        // HD graphics: --hd or the package folder from the settings of the graphics mod, with the packages chosen in
-        // the settings for the graphics and the ground. The soft player color is part of the textures made from it.
-        const std::string hdPackage =
-          options.count("hd") ? options["hd"].as<std::string>() : SETTINGS.getGraphicsMod().hdPackage;
-        hdAssets::setPlayerSmooth(
-          static_cast<unsigned>(SETTINGS.getGraphicsMod().get(graphicsMod::reg::Key::hd_player_smooth)));
-        if(!hdPackage.empty()
-           && !hdAssets::loadPackages(hdPackage, SETTINGS.getGraphicsMod().hdPackageId,
-                                      SETTINGS.getGraphicsMod().hdGroundPackageId))
+        const auto folder = [&options](const char* name) -> std::optional<std::string> {
+            return options.count(name) ? std::optional(options[name].as<std::string>()) : std::nullopt;
+        };
+        if(!graphicsMod::startOptions::apply({folder("hd"), folder("look"), folder("overlay-font"),
+                                              options.count("look-needs-hd") > 0, options.count("shaders") > 0},
+                                             SETTINGS.getGraphicsMod()))
             return 1;
-
-        // Font of the texts over the buildings: --overlay-font or the folder from the settings; without a usable
-        // folder the original font stays (only an explicit option that cannot be loaded is an error)
-        if(options.count("overlay-font"))
-        {
-            if(!graphicsMod::overlayFont::load(options["overlay-font"].as<std::string>()))
-                return 1;
-        } else if(!SETTINGS.getGraphicsMod().overlayFont.empty())
-            graphicsMod::overlayFont::load(SETTINGS.getGraphicsMod().overlayFont);
-
-        // World look: --look or the package from the settings of the graphics mod. Without a usable package the
-        // world is drawn as before; only an explicit --look that cannot be loaded is an error.
-        if(options.count("look"))
-        {
-            if(!graphicsMod::worldLook::load(options["look"].as<std::string>()))
-                return 1;
-        } else if(!SETTINGS.getGraphicsMod().lookPackage.empty())
-            graphicsMod::worldLook::load(SETTINGS.getGraphicsMod().lookPackage);
-
-        // Every switch of the graphics mod from the settings, each with the function of its line in the table
-        // (graphicsMod::switches), then the main switch of the new look. --shaders: the shaders of the world also
-        // without a look package.
-        graphicsMod::switches::applyAtStart(SETTINGS.getGraphicsMod());
-        graphicsMod::newLook::applyAtStart(SETTINGS.getGraphicsMod());
-        if(options.count("shaders"))
-            graphicsMod::worldLook::setShadersWithoutPackage(true);
-        graphicsMod::wallLight::setK(SETTINGS.getGraphicsMod().wallLightK);
 
         if(options.count("map"))
         {
@@ -565,6 +529,7 @@ int main(int argc, char** argv)
         ("control", po::value<std::string>(), "Capture mode: deterministic game controlled via this Unix socket")
         ("hd", po::value<std::string>(), "HD graphics: package folder (hd.json) or folder of packages, toggled with F6")
         ("look", po::value<std::string>(), "Shade the game world with this look package (look.json)")
+        ("look-needs-hd", "Original graphics without look and shaders as long as no HD graphics set can be loaded")
         ("overlay-font", po::value<std::string>(), "Free font for the texts over the buildings (font folder)")
         ("shaders", "Shaders of the world (water, terrain, coast, lava) also without a look package, F7 switches them")
         ("version", "Show version information and exit")

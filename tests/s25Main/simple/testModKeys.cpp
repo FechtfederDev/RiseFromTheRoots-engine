@@ -285,6 +285,37 @@ BOOST_FIXTURE_TEST_CASE(NewLookSwitchSharesTheAllKey, LookFixture)
     BOOST_TEST(!nl::isOn());
 }
 
+// No light and no shaders on the original graphics: without the HD graphics the look needs nothing can switch it on
+BOOST_FIXTURE_TEST_CASE(LookNeedsTheHdGraphics, LookFixture)
+{
+    namespace nl = graphicsMod::newLook;
+    namespace look = graphicsMod::worldLook;
+    static bool areHdGraphicsThere;
+    areHdGraphicsThere = false;
+    look::setNeeded([] { return areHdGraphicsThere; });
+    // The shaders without a look package are on as in the recommended look
+    look::setShadersWithoutPackage(true);
+    look::setShown(true);
+    const GraphicsModSettings settings;
+    BOOST_TEST(!look::isAvailable());
+    BOOST_TEST(!look::isShown());
+    BOOST_TEST(!nl::hasGraphics());
+    for(const KeyType kt : {KeyType::F4, KeyType::F5, KeyType::F7})
+        BOOST_TEST(mk::onKey(key(kt), settings).empty());
+    nl::setOn(true);
+    BOOST_TEST(!nl::areGraphicsOn());
+    BOOST_TEST(!look::toggle());
+
+    // A set loaded later brings it back
+    areHdGraphicsThere = true;
+    BOOST_TEST(look::isShown());
+    look::setNeeded(nullptr);
+    areHdGraphicsThere = false;
+    BOOST_TEST(look::isShown());
+    look::setShadersWithoutPackage(false);
+    look::setShown(false);
+}
+
 BOOST_FIXTURE_TEST_CASE(LookMoods, LookFixture)
 {
     if(!loaded)

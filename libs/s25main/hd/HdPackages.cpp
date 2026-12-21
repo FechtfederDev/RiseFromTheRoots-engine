@@ -198,7 +198,8 @@ std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& pac
     return static_cast<unsigned>(it - packages.begin());
 }
 
-bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId)
+bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId,
+                  const bool isTexturePackNeeded)
 {
     folder = dir;
     packages = findPackages(dir);
@@ -212,6 +213,11 @@ bool loadPackages(const std::string& dir, const std::string& wantedId, const std
     for(const PackageInfo& info : packages)
         logPackage(info);
     const PackageInfo* texturePack = chosen ? &packages[*chosen] : nullptr;
+    if(isTexturePackNeeded && (!texturePack || !isTexturePack(*texturePack)))
+    {
+        LOG.write("HD assets: no texture pack in %1%\n") % dir;
+        return false;
+    }
     if(!wantedId.empty() && (!texturePack || texturePack->id != wantedId))
         LOG.write("HD assets: no package %1%, using %2%\n") % wantedId % (texturePack ? texturePack->id : "none");
     if(wantedGroundId.empty())
@@ -221,7 +227,11 @@ bool loadPackages(const std::string& dir, const std::string& wantedId, const std
             selectGroundPackage(DEFAULT_GROUND_PACKAGE_ID);
     } else if(wantedGroundId != ORIGINAL_GROUND_ID && !selectGroundPackage(wantedGroundId))
         LOG.write("HD assets: the ground stays original\n");
-    return load(getDirsToLoad(texturePack));
+    if(load(getDirsToLoad(texturePack)))
+        return true;
+    // Nothing of the folder is shown, also not its ground
+    groundPackageId.clear();
+    return false;
 }
 
 const std::vector<PackageInfo>& getPackages()

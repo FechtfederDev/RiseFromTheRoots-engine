@@ -66,8 +66,10 @@ std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& pac
 /// Find the packages of the folder, load the chosen one (choosePackage) with the crafted one (chooseCraftedPackage)
 /// and choose the ground package with the id wantedGroundId: empty for DEFAULT_GROUND_PACKAGE_ID if the folder has it,
 /// none for ORIGINAL_GROUND_ID, an unknown id or without the default one. Returns false if the folder has no package
-/// or the chosen ones cannot be loaded.
-bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId = "");
+/// or the chosen ones cannot be loaded; then the ground is the original one. isTexturePackNeeded: the same without a
+/// texture pack (isTexturePack), neither the crafted package nor ground textures are shown alone.
+bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId = "",
+                  bool isTexturePackNeeded = false);
 /// Packages found by the last loadPackages
 const std::vector<PackageInfo>& getPackages();
 /// Folder given to the last loadPackages, empty before

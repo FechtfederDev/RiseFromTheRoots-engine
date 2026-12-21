@@ -141,7 +141,7 @@ double getWindSeconds()
 
 bool FrameContext::isLookAvailable() const
 {
-    return lookLoaded || (reg::value(reg::Key::shaders) != 0);
+    return (lookLoaded || reg::value(reg::Key::shaders) != 0) && (!isLookNeedThere || isLookNeedThere());
 }
 
 float getFarViewExponent(const int stage)

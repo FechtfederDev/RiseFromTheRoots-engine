@@ -220,6 +220,8 @@ struct FrameContext
     bool lookOn = false;
     /// Nothing of the look is shown, lookOn keeps its value (worldLook::setHeldBack)
     bool lookHeldBack = false;
+    /// Tells whether what the look needs is there, nullptr: it needs nothing (worldLook::setNeeded)
+    bool (*isLookNeedThere)() = nullptr;
     /// Number of worldLook::Suppress instances: the world is drawn without the look
     unsigned lookSuppressed = 0;
     /// A worldLook::DrawScope is active (the world is drawn with the look, the mask pass draws it a second time)
@@ -236,7 +238,8 @@ struct FrameContext
     /// is drawn; nullptr before
     SpriteTextureOf spriteTexture = nullptr;
 
-    /// The look can be shown: a package is loaded or the shaders are switched on without one (setting "shaders")
+    /// The look can be shown: a package is loaded or the shaders are switched on without one (setting "shaders"), and
+    /// what it needs is there
     bool isLookAvailable() const;
     /// Main switch: the look is available and switched on
     bool isLookShown() const { return lookOn && !lookHeldBack && isLookAvailable(); }

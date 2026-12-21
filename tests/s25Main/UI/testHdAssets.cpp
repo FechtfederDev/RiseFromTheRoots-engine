@@ -1868,6 +1868,38 @@ BOOST_AUTO_TEST_CASE(NoPackageInTheFolder)
     BOOST_TEST(!hdAssets::getActivePackage());
     BOOST_TEST(hdAssets::getTexturePacks().empty());
     BOOST_TEST(!hdAssets::getGroundPackage());
+    BOOST_TEST(!hdAssets::loadPackages((dir / "missing").string(), "oshd", "boden-a"));
+    BOOST_TEST(!hdAssets::isLoaded());
+    BOOST_TEST(!hdAssets::getGroundPackage());
+    // The only package has a description that cannot be read
+    boost::nowide::ofstream((dir / "empty" / "hd.json").string()) << "{";
+    BOOST_TEST(!hdAssets::loadPackages(dir.get().string(), "empty"));
+    BOOST_TEST(!hdAssets::isLoaded());
+    BOOST_TEST(hdAssets::getPackages().empty());
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(NothingStaysOfAPackageThatCannotBeLoaded)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // The head can be read, an entry cannot
+    addPackageWith("broken", "{\"archiv\": \"testarch\"}", head("broken", "Broken", false));
+    addPackage("good", "testarch", head("good", "Good", true));
+    addGroundPackage("boden-a", head("boden-a", "Ground A", false));
+    BOOST_TEST(!hdAssets::loadPackages(dir.get().string(), "broken", "boden-a"));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("cannot load", false);
+    BOOST_TEST(!hdAssets::isLoaded());
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(hdAssets::getNumEntries() == 0u);
+    BOOST_TEST(!hdAssets::getActivePackage());
+    BOOST_TEST(!hdAssets::getGroundPackage());
+    // The other package can still be chosen
+    BOOST_TEST(hdAssets::selectPackage("good"));
+    BOOST_TEST(hdAssets::isLoaded());
+    BOOST_TEST_REQUIRE(hdAssets::getActivePackage());
+    BOOST_TEST(hdAssets::getActivePackage()->id == "good");
+    logAcc.clearLog();
 }
 
 BOOST_AUTO_TEST_CASE(GroundIsChosenApartFromTheTexturePack)
@@ -2001,6 +2033,36 @@ BOOST_AUTO_TEST_CASE(FolderWithCraftedPackageOnly)
     BOOST_TEST_REQUIRE(hdAssets::getCraftedPackage());
     BOOST_TEST(hdAssets::getCraftedPackage()->id == "models");
     BOOST_TEST(hdAssets::getNumEntries() == 1u);
+}
+
+BOOST_AUTO_TEST_CASE(NothingIsShownWithoutTheNeededTexturePack)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    const auto load = [this] { return hdAssets::loadPackages(dir.get().string(), "broken", "boden-a", true); };
+    const auto isNothingShown = [] {
+        return !hdAssets::isLoaded() && !hdAssets::getCraftedPackage() && !hdAssets::getGroundPackage();
+    };
+    addPackage("models", "testarch", head("models", "Crafted", false) + craftedField());
+    BOOST_TEST(!load());
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("no texture pack in", false);
+    BOOST_TEST(isNothingShown());
+    // Ground textures are no texture pack
+    addGroundPackage("boden-a", head("boden-a", "Ground A", false));
+    BOOST_TEST(!load());
+    BOOST_TEST(isNothingShown());
+
+    // A texture pack that cannot be loaded; another one chosen later brings the crafted graphics with it
+    addPackageWith("broken", "{\"archiv\": \"testarch\"}", head("broken", "Broken", false));
+    addPackage("good", "otherarch", head("good", "Good", true));
+    BOOST_TEST(!load());
+    BOOST_TEST(isNothingShown());
+    BOOST_TEST(hdAssets::selectPackage("good"));
+    BOOST_TEST_REQUIRE(hdAssets::getActivePackage());
+    BOOST_TEST(hdAssets::getActivePackage()->id == "good");
+    BOOST_TEST(hdAssets::getCraftedPackage());
+    BOOST_TEST(hdAssets::getNumEntries() == 2u);
+    logAcc.clearLog();
 }
 
 BOOST_AUTO_TEST_CASE(CraftedPackageTakesAllVariantsOfItsGraphics)
