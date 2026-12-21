@@ -6,3 +6,4 @@
 // of the keys; within a tab of the developer menu it is the order of the rows.
 #include "graphicsMod/main/switches.inc"
 #include "graphicsMod/sprites/switches.inc"
+#include "graphicsMod/terrain/switches.inc"
