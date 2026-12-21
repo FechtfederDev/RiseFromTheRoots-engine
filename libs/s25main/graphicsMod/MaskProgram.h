@@ -76,11 +76,21 @@ using LightAttribute = std::array<GLfloat, 3>;
 DrawAttribute drawAttribute(const Values& v);
 LightAttribute lightAttribute(const Values& v);
 
+/// Variants of the program with the same output
+enum class Variant
+{
+    /// The output into the target (draw buffer 0, nothing into draw buffer 1), the draw sets write mask and blending
+    Single,
+    /// The output and its write mask as source of dual source blending (GL 3.3): a batch draws all its runs with one
+    /// write mask and blend function (captureMask), the vertices carry the channels written (DRAW_ATTRIBUTE w)
+    Batch
+};
+
 /// The program, linked on first use in this GL context; 0 without GLSL or if it fails (logged once)
-GLuint get();
-/// Sets the uniforms of the mode of v (light and sun: map scale, steps, full shadow) that differ from those set last.
-/// The program must be bound.
-void setUniforms(const Values& v);
+GLuint get(Variant variant = Variant::Single);
+/// Sets the uniforms of the mode of v (light and sun: map scale, steps, full shadow) that differ from those set last
+/// in the variant. Its program must be bound.
+void setUniforms(const Values& v, Variant variant = Variant::Single);
 /// Sets the attributes of a draw without attribute arrays (glVertexAttrib), if they differ from those set last
 void setAttributes(const Values& v);
 /// The values of the attributes in GL are unknown: after a draw with arrays for them (GL leaves them undefined)

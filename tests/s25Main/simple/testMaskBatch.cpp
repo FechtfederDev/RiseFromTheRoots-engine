@@ -302,6 +302,15 @@ BOOST_AUTO_TEST_CASE(ManyKeys)
     }
 }
 
+BOOST_AUTO_TEST_CASE(WriteBitsOfMasks)
+{
+    BOOST_TEST(mb::writeBits(BODY) == 7.f);
+    BOOST_TEST(mb::writeBits(SHADOW) == 4.f);
+    BOOST_TEST(mb::writeBits(PLAYER) == 2.f);
+    BOOST_TEST(mb::writeBits({GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE}) == 15.f);
+    BOOST_TEST(mb::writeBits({GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE}) == 0.f);
+}
+
 BOOST_AUTO_TEST_CASE(Vertices)
 {
     mb::Batch batch;
@@ -316,19 +325,19 @@ BOOST_AUTO_TEST_CASE(Vertices)
     sun.shadow = {3.f, 4.f};
     batch.add(mb::makeKey(mb::Kind::Body, 1, 9, BODY, sun), sun, s.vertices.data(), s.texCoords.data(), 0, 8);
     BOOST_TEST(batch.getNumDraws() == 2u);
-    // Position, texture coordinate, draw values, light values, in the order added
+    // Position, texture coordinate, draw values, write bits, light values, in the order added
     const std::vector<GLfloat>& v = batch.getVertices();
     BOOST_TEST_REQUIRE(v.size() == 12u * mb::FLOATS_PER_VERTEX);
     const std::vector<GLfloat> first(v.begin(), v.begin() + mb::FLOATS_PER_VERTEX);
     BOOST_TEST(first
                  == (std::vector<GLfloat>{s.vertices[8], s.vertices[9], s.texCoords[8], s.texCoords[9], 0.f, 0.5f,
-                                          512.f, 0.f, 0.f, 0.f}),
+                                          512.f, 2.f, 0.f, 0.f, 0.f}),
                boost::test_tools::per_element());
     const size_t lit = 4u * mb::FLOATS_PER_VERTEX;
     const std::vector<GLfloat> second(v.begin() + lit, v.begin() + lit + mb::FLOATS_PER_VERTEX);
     BOOST_TEST(second
                  == (std::vector<GLfloat>{s.vertices[0], s.vertices[1], s.texCoords[0], s.texCoords[1], 3.f, 0.25f, 5.f,
-                                          12.f, 3.f, 4.f}),
+                                          7.f, 12.f, 3.f, 4.f}),
                boost::test_tools::per_element());
     BOOST_TEST(v[11u * mb::FLOATS_PER_VERTEX + 1] == s.vertices[15]);
     // A draw of 8 vertices

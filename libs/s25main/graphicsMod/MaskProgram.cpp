@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/MaskProgram.h"
+#include "RTTR_Assert.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -20,6 +21,10 @@ namespace {
 
     // All sprite draws of the mask pass, the mode selects the output
     const graphicsMod::glsl::Source FRAGMENT_SHADER("frame/MaskProgram.frag.glsl");
+    // The same output with its write mask as second output (dual source blending)
+    const graphicsMod::glsl::Source BATCH_FRAGMENT_SHADER("frame/MaskProgram.batch.frag.glsl");
+
+    using BindFragDataLocationIndexed = void(APIENTRY*)(GLuint, GLuint, GLuint, const GLchar*);
 
     enum Uniform
     {
@@ -30,7 +35,8 @@ namespace {
     };
     constexpr std::array<const char*, NUM_UNIFORMS> UNIFORM_NAMES = {"lightScale", "steps", "full"};
 
-    struct State
+    /// A variant of the program with its uniforms
+    struct Linked
     {
         bool tried = false;
         gl::Program program;
@@ -38,6 +44,12 @@ namespace {
         /// Values set last (the program keeps them): a uniform is set again only when it changes
         std::array<std::array<GLfloat, 4>, NUM_UNIFORMS> value{};
         std::array<bool, NUM_UNIFORMS> known{};
+    };
+    constexpr unsigned NUM_VARIANTS = 2;
+
+    struct State
+    {
+        std::array<Linked, NUM_VARIANTS> linked;
         /// Attributes set last without arrays (glVertexAttrib), valid only if known
         DrawAttribute draw{};
         LightAttribute light{};
@@ -55,11 +67,19 @@ namespace {
         s = State();
     }
 
-    /// Name of the mask pass in the fallback (it has no switch of its own)
-    constexpr const char* FALLBACK_NAME = "mask_pass";
+    /// Names of the variants in the fallback (the mask pass has no switch of its own). Without the batch variant the
+    /// batches change the write mask and blending from run to run.
+    constexpr std::array<const char*, NUM_VARIANTS> FALLBACK_NAMES = {"mask_pass", "mask_pass_batch"};
+
+    Linked& linkedOf(State& s, Variant variant)
+    {
+        const auto i = static_cast<unsigned>(variant);
+        RTTR_Assert(i < NUM_VARIANTS);
+        return s.linked[i];
+    }
 
     /// Sets uniform u to the n values of v if they differ from the last ones
-    void set(State& s, Uniform u, const GLfloat* v, unsigned n)
+    void set(Linked& s, Uniform u, const GLfloat* v, unsigned n)
     {
         std::array<GLfloat, 4>& last = s.value[u];
         bool same = s.known[u];
@@ -82,45 +102,66 @@ namespace {
     }
 } // namespace
 
-GLuint get()
+GLuint get(const Variant variant)
 {
     State& s = state();
-    if(s.tried || fallback::isFailed(FALLBACK_NAME))
-        return s.program.get();
-    s.tried = true;
+    Linked& l = linkedOf(s, variant);
+    const char* const fallbackName = FALLBACK_NAMES[static_cast<unsigned>(variant)];
+    if(l.tried || fallback::isFailed(fallbackName))
+        return l.program.get();
+    l.tried = true;
     // It belongs to a GL context: a new one creates it again
     static const bool registered = (glContext::addReleaser(release), true);
     (void)registered;
     if(!glCreateShader || !glCreateProgram || !glUseProgram || !glActiveTexture || !glBlendEquation
        || !glBindAttribLocation || !glVertexAttrib3fv)
     {
-        fallback::fail(FALLBACK_NAME, "no GLSL");
+        fallback::fail(fallbackName, "no GLSL");
         LOG.write("Mask pass: no GLSL, sprites are masked with the fixed function\n");
         return 0;
     }
+    BindFragDataLocationIndexed bindOutput = nullptr;
+    if(variant == Variant::Batch)
+    {
+        const auto& loader = glContext::getProcLoader();
+        if(loader)
+            bindOutput = reinterpret_cast<BindFragDataLocationIndexed>(loader("glBindFragDataLocationIndexed"));
+        if(!bindOutput)
+        {
+            fallback::fail(fallbackName, "no dual source blending");
+            LOG.write("Mask pass: no dual source blending, batches change the write mask from run to run\n");
+            return 0;
+        }
+    }
     try
     {
-        s.program = glProgram::build(VERTEX_SHADER, FRAGMENT_SHADER, "mask shader (vertex)", "mask shader (fragment)",
-                                     "link", [](GLuint program) {
-                                         glBindAttribLocation(program, DRAW_ATTRIBUTE, "drawValues");
-                                         glBindAttribLocation(program, LIGHT_ATTRIBUTE, "lightValues");
-                                     });
+        l.program =
+          glProgram::build(VERTEX_SHADER, variant == Variant::Batch ? BATCH_FRAGMENT_SHADER : FRAGMENT_SHADER,
+                           "mask shader (vertex)", "mask shader (fragment)", "link", [bindOutput](GLuint program) {
+                               glBindAttribLocation(program, DRAW_ATTRIBUTE, "drawValues");
+                               glBindAttribLocation(program, LIGHT_ATTRIBUTE, "lightValues");
+                               if(bindOutput)
+                               {
+                                   bindOutput(program, 0, 0, "maskColor");
+                                   bindOutput(program, 0, 1, "maskWrite");
+                               }
+                           });
     } catch(const std::exception& e)
     {
-        fallback::fail(FALLBACK_NAME, e.what());
+        fallback::fail(fallbackName, e.what());
         LOG.write("Mask pass: no GLSL program (%1%), sprites are masked with the fixed function\n") % e.what();
         return 0;
     }
     GLint current = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &current);
-    glUseProgram(s.program.get());
-    glUniform1i(glGetUniformLocation(s.program.get(), "tex"), 0);
-    glUniform1i(glGetUniformLocation(s.program.get(), "light"), 1);
+    glUseProgram(l.program.get());
+    glUniform1i(glGetUniformLocation(l.program.get(), "tex"), 0);
+    glUniform1i(glGetUniformLocation(l.program.get(), "light"), 1);
     // Asked once: a query per draw waits for the GL thread of the driver
     for(unsigned i = 0; i < NUM_UNIFORMS; i++)
-        s.location[i] = glGetUniformLocation(s.program.get(), UNIFORM_NAMES[i]);
+        l.location[i] = glGetUniformLocation(l.program.get(), UNIFORM_NAMES[i]);
     glUseProgram(static_cast<GLuint>(current));
-    return s.program.get();
+    return l.program.get();
 }
 
 DrawAttribute drawAttribute(const Values& v)
@@ -150,9 +191,9 @@ LightAttribute lightAttribute(const Values& v)
     return {};
 }
 
-void setUniforms(const Values& v)
+void setUniforms(const Values& v, const Variant variant)
 {
-    State& s = state();
+    Linked& s = linkedOf(state(), variant);
     if(v.mode == Mode::Light || v.mode == Mode::Sun)
         set(s, U_LIGHT_SCALE, v.lightScale.data(), 2);
     if(v.mode == Mode::Sun)

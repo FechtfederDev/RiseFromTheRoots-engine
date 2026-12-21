@@ -200,7 +200,21 @@ namespace {
         bindLight(0);
     }
 
-    /// Draws the batch: run by run, each with one call (graphicsMod::maskBatch)
+    /// Blend factors of dual source blending (GL 3.3, not in the GL 2.0 header of glad)
+    constexpr GLenum SRC1_COLOR = 0x88F9;
+    constexpr GLenum ONE_MINUS_SRC1_COLOR = 0x88FA;
+
+    /// With one blend state for all runs (maskProgram::Variant::Batch): run b draws with the state that run a set
+    bool drawsWithStateOf(const graphicsMod::maskBatch::Key& a, const graphicsMod::maskBatch::Key& b)
+    {
+        using graphicsMod::maskBatch::Kind;
+        return (a.kind == Kind::Shadow) == (b.kind == Kind::Shadow) && a.texture == b.texture && a.light == b.light
+               && a.lit == b.lit && (!a.lit || a.uniforms == b.uniforms); //-V550
+    }
+
+    /// Draws the batch: run by run, each with one call (graphicsMod::maskBatch). With dual source blending all runs
+    /// write through one write mask and blend function, the program writes the mask of each draw as blend factor:
+    /// only the shadow marks change the blend equation (MAX), and runs of the same texture and map share a call.
     void drawBatch()
     {
         Batching& b = batching();
@@ -225,34 +239,59 @@ namespace {
         glVertexPointer(2, GL_FLOAT, stride, at(0));
         glTexCoordPointer(2, GL_FLOAT, stride, at(2));
         glEnableVertexAttribArray(graphicsMod::maskProgram::DRAW_ATTRIBUTE);
-        glVertexAttribPointer(graphicsMod::maskProgram::DRAW_ATTRIBUTE, 3, GL_FLOAT, GL_FALSE, stride, at(4));
+        using graphicsMod::maskProgram::Variant;
+        const GLuint oneBlendProgram = graphicsMod::maskProgram::get(Variant::Batch);
+        const Variant variant = oneBlendProgram ? Variant::Batch : Variant::Single;
+        // (with one blend state the write bits are the fourth value)
+        glVertexAttribPointer(graphicsMod::maskProgram::DRAW_ATTRIBUTE, oneBlendProgram ? 4 : 3, GL_FLOAT, GL_FALSE,
+                              stride, at(graphicsMod::maskBatch::DRAW_OFFSET));
         glEnableVertexAttribArray(graphicsMod::maskProgram::LIGHT_ATTRIBUTE);
-        glVertexAttribPointer(graphicsMod::maskProgram::LIGHT_ATTRIBUTE, 3, GL_FLOAT, GL_FALSE, stride, at(7));
-        useProgram(graphicsMod::maskProgram::get());
+        glVertexAttribPointer(graphicsMod::maskProgram::LIGHT_ATTRIBUTE, 3, GL_FLOAT, GL_FALSE, stride,
+                              at(graphicsMod::maskBatch::LIGHT_OFFSET));
+        useProgram(oneBlendProgram ? oneBlendProgram : graphicsMod::maskProgram::get());
         applyAlpha(GL_ALWAYS, 0.f);
+        if(oneBlendProgram)
+        {
+            applyMask(ALL_CHANNELS);
+            applyBlend(true);
+            glBlendFunc(SRC1_COLOR, ONE_MINUS_SRC1_COLOR);
+        }
         const std::vector<GLint>& firsts = b.batch.getFirsts();
         const std::vector<GLsizei>& counts = b.batch.getCounts();
-        for(const graphicsMod::maskBatch::Run& run : runs)
+        for(size_t i = 0; i < runs.size();)
         {
-            const graphicsMod::maskBatch::Key& key = run.key;
+            const graphicsMod::maskBatch::Key& key = runs[i].key;
             // As drawProgram: shadow marks with blend MAX (a flat mark of full strength is the same then)
             const bool shadow = key.kind == graphicsMod::maskBatch::Kind::Shadow;
-            applyMask(key.mask);
-            applyBlend(shadow);
-            if(shadow)
-                applyEquation(true);
+            if(oneBlendProgram)
+                applyEquation(shadow);
+            else
+            {
+                applyMask(key.mask);
+                applyBlend(shadow);
+                if(shadow)
+                    applyEquation(true);
+            }
             VIDEODRIVER.bindTexture(key.texture);
             if(key.light)
                 bindLight(key.light);
             if(key.lit)
-                graphicsMod::maskProgram::setUniforms(graphicsMod::maskBatch::uniformsOf(key));
+                graphicsMod::maskProgram::setUniforms(graphicsMod::maskBatch::uniformsOf(key), variant);
+            size_t end = i + 1;
+            while(oneBlendProgram && end < runs.size() && drawsWithStateOf(key, runs[end].key))
+                end++;
             // A call of several draws, each the draw it was (llvmpipe rasterizes a draw of several quads other than
-            // the same quads drawn one by one, see gbuffer::flushBodies)
-            if(run.size == 1)
-                glDrawArrays(GL_QUADS, firsts[run.begin], counts[run.begin]);
+            // the same quads drawn one by one, see gbuffer::flushBodies). The draws of the runs follow each other.
+            const size_t begin = runs[i].begin;
+            const size_t numDraws = runs[end - 1].begin + runs[end - 1].size - begin;
+            if(numDraws == 1)
+                glDrawArrays(GL_QUADS, firsts[begin], counts[begin]);
             else
-                multiDrawArrays(GL_QUADS, &firsts[run.begin], &counts[run.begin], static_cast<GLsizei>(run.size));
+                multiDrawArrays(GL_QUADS, &firsts[begin], &counts[begin], static_cast<GLsizei>(numDraws));
+            i = end;
         }
+        if(oneBlendProgram)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDisableVertexAttribArray(graphicsMod::maskProgram::DRAW_ATTRIBUTE);
         glDisableVertexAttribArray(graphicsMod::maskProgram::LIGHT_ATTRIBUTE);
         glBindBuffer(GL_ARRAY_BUFFER, 0);

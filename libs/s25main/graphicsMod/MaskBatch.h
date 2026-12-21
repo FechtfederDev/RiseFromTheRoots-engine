@@ -70,8 +70,14 @@ Key makeKey(Kind kind, unsigned texture, unsigned light, const std::array<GLbool
 /// The uniforms of a lit key as values of the mask program (all of them set, mode Sun)
 maskProgram::Values uniformsOf(const Key& key);
 
-/// Vertex: position (2), texture coordinate (2), maskProgram::DrawAttribute (3), maskProgram::LightAttribute (3)
-constexpr unsigned FLOATS_PER_VERTEX = 10;
+/// Vertex: position (2), texture coordinate (2), maskProgram::DrawAttribute (3), writeBits of the write mask (1),
+/// maskProgram::LightAttribute (3). Draw attribute and write bits are the 4 values of maskProgram::DRAW_ATTRIBUTE.
+constexpr unsigned FLOATS_PER_VERTEX = 11;
+/// Offsets of the draw attribute and the light attribute in a vertex (floats)
+constexpr unsigned DRAW_OFFSET = 4;
+constexpr unsigned LIGHT_OFFSET = 8;
+/// The channels of a write mask as in MaskProgram.batch.frag.glsl: red 1, green 2, blue 4, alpha 8
+GLfloat writeBits(const std::array<GLboolean, 4>& mask);
 /// Edge of a cell of the grid in units of the drawing space, and cells per side (wrapping around)
 constexpr float CELL_SIZE = 32.f;
 constexpr unsigned GRID_SIZE = 128;
@@ -135,6 +141,23 @@ private:
     void growSlots();
     std::vector<Cell> grid_;
     uint32_t epoch_ = 1;
+    /// The cells of the last draw. The draws of a sprite (shadow, body, player color) cover the same cells: their marks
+    /// wait here until a draw covers other cells, and the latest runs there are known without visiting the cells.
+    struct Box
+    {
+        bool isValid = false;
+        int64_t x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+        /// Per kind the latest run in the cells, the waiting marks included (valid only if hasLatest)
+        bool hasLatest = false;
+        std::array<uint32_t, NUM_KINDS> latest{};
+        /// Per kind the latest run of the draws whose marks wait (0: none)
+        std::array<uint32_t, NUM_KINDS> waiting{};
+    };
+    Box box_;
+    /// Makes the cells [x0, x1] x [y0, y1] the box, writing the waiting marks of another box into its cells first
+    void setBox(int64_t x0, int64_t x1, int64_t y0, int64_t y1);
+    /// The latest run of each kind in the cells of the box, the waiting marks included
+    const std::array<uint32_t, NUM_KINDS>& latestInBox();
     std::vector<GLint> firsts_;
     std::vector<GLsizei> counts_;
     std::vector<size_t> cursor_;

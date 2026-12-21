@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/MaskBatch.h"
+#include "RTTR_Assert.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,6 +12,9 @@
 namespace graphicsMod::maskBatch {
 namespace {
     static_assert((GRID_SIZE & (GRID_SIZE - 1)) == 0, "the grid wraps around with a mask");
+    static_assert(DRAW_OFFSET + std::tuple_size_v<maskProgram::DrawAttribute> + 1 == LIGHT_OFFSET
+                    && LIGHT_OFFSET + std::tuple_size_v<maskProgram::LightAttribute> == FLOATS_PER_VERTEX,
+                  "draw attribute, write bits and light attribute fill the vertex");
 
     /// static_cast<int64_t>(std::floor(v)) without the call into the library where v fits (truncated towards zero
     /// exactly, one less if that was rounding up)
@@ -74,6 +78,14 @@ Key makeKey(const Kind kind, const unsigned texture, const unsigned light, const
     return key;
 }
 
+GLfloat writeBits(const std::array<GLboolean, 4>& mask)
+{
+    unsigned bits = 0;
+    for(unsigned i = 0; i < mask.size(); i++)
+        bits |= (mask[i] ? 1u : 0u) << i;
+    return static_cast<GLfloat>(bits);
+}
+
 maskProgram::Values uniformsOf(const Key& key)
 {
     maskProgram::Values values;
@@ -108,6 +120,54 @@ void Batch::growSlots()
     }
 }
 
+void Batch::setBox(const int64_t x0, const int64_t x1, const int64_t y0, const int64_t y1)
+{
+    if(box_.isValid && box_.x0 == x0 && box_.x1 == x1 && box_.y0 == y0 && box_.y1 == y1)
+        return;
+    if(box_.isValid && box_.waiting != std::array<uint32_t, NUM_KINDS>{})
+    {
+        for(int64_t y = box_.y0; y <= box_.y1; y++)
+        {
+            Cell* row = &grid_[wrap(y) * GRID_SIZE];
+            for(int64_t x = box_.x0; x <= box_.x1; x++)
+            {
+                Cell& c = row[wrap(x)];
+                if(c.epoch != epoch_)
+                {
+                    c.epoch = epoch_;
+                    c.last = {};
+                }
+                for(unsigned k = 0; k < NUM_KINDS; k++)
+                    c.last[k] = std::max(c.last[k], box_.waiting[k]);
+            }
+        }
+    }
+    box_ = Box{true, x0, x1, y0, y1};
+}
+
+const std::array<uint32_t, NUM_KINDS>& Batch::latestInBox()
+{
+    RTTR_Assert(box_.isValid);
+    if(box_.hasLatest)
+        return box_.latest;
+    std::array<uint32_t, NUM_KINDS> latest = box_.waiting;
+    for(int64_t y = box_.y0; y <= box_.y1; y++)
+    {
+        const Cell* row = &grid_[wrap(y) * GRID_SIZE];
+        for(int64_t x = box_.x0; x <= box_.x1; x++)
+        {
+            const Cell& c = row[wrap(x)];
+            if(c.epoch != epoch_)
+                continue;
+            for(unsigned k = 0; k < NUM_KINDS; k++)
+                latest[k] = std::max(latest[k], c.last[k]);
+        }
+    }
+    box_.latest = latest;
+    box_.hasLatest = true;
+    return box_.latest;
+}
+
 void Batch::add(const Key& key, const maskProgram::Values& values, const GLfloat* vertices, const GLfloat* texCoords,
                 const GLint first, const GLsizei count)
 {
@@ -126,6 +186,7 @@ void Batch::add(const Key& key, const maskProgram::Values& values, const GLfloat
     cellRange(minX, maxX, x0, x1);
     cellRange(minY, maxY, y0, y1);
     const auto kind = static_cast<unsigned>(key.kind);
+    setBox(x0, x1, y0, y1);
 
     // The run to join: the last one of the key, if no later run has a draw in the cells where the order matters
     size_t slot = findSlot(key);
@@ -133,33 +194,18 @@ void Batch::add(const Key& key, const maskProgram::Values& values, const GLfloat
     unsigned run = known ? slots_[slot].run : 0u;
     if(run && run != runs_.size())
     {
-        // Stops at the first cell with a later run
-        for(int64_t y = y0; y <= y1 && run; y++)
+        const auto& last = latestInBox();
+        uint32_t later = 0;
+        switch(key.kind)
         {
-            const Cell* row = &grid_[wrap(y) * GRID_SIZE];
-            for(int64_t x = x0; x <= x1; x++)
-            {
-                const Cell& c = row[wrap(x)];
-                if(c.epoch != epoch_)
-                    continue;
-                const auto& last = c.last;
-                uint32_t later = 0;
-                switch(key.kind)
-                {
-                    case Kind::Body: later = std::max({last[0], last[1], last[2]}); break;
-                    case Kind::Shadow: later = last[static_cast<unsigned>(Kind::Body)]; break;
-                    case Kind::Player:
-                        later =
-                          std::max(last[static_cast<unsigned>(Kind::Body)], last[static_cast<unsigned>(Kind::Player)]);
-                        break;
-                }
-                if(later > run)
-                {
-                    run = 0;
-                    break;
-                }
-            }
+            case Kind::Body: later = std::max({last[0], last[1], last[2]}); break;
+            case Kind::Shadow: later = last[static_cast<unsigned>(Kind::Body)]; break;
+            case Kind::Player:
+                later = std::max(last[static_cast<unsigned>(Kind::Body)], last[static_cast<unsigned>(Kind::Player)]);
+                break;
         }
+        if(later > run)
+            run = 0;
     }
     if(!run)
     {
@@ -178,24 +224,14 @@ void Batch::add(const Key& key, const maskProgram::Values& values, const GLfloat
             slots_[slot].run = run;
     }
     runs_[run - 1].size++;
-    for(int64_t y = y0; y <= y1; y++)
-    {
-        Cell* row = &grid_[wrap(y) * GRID_SIZE];
-        for(int64_t x = x0; x <= x1; x++)
-        {
-            Cell& c = row[wrap(x)];
-            if(c.epoch != epoch_)
-            {
-                c.epoch = epoch_;
-                c.last = {};
-            }
-            c.last[kind] = std::max(c.last[kind], run);
-        }
-    }
+    box_.waiting[kind] = std::max(box_.waiting[kind], run);
+    if(box_.hasLatest)
+        box_.latest[kind] = std::max(box_.latest[kind], run);
 
     draws_.push_back(Draw{run, static_cast<GLint>(vertices_.size() / FLOATS_PER_VERTEX), count});
     const maskProgram::DrawAttribute draw = maskProgram::drawAttribute(values);
     const maskProgram::LightAttribute light = maskProgram::lightAttribute(values);
+    const GLfloat bits = writeBits(key.mask);
     // In pieces through a buffer (resizing the vertices would clear them first)
     constexpr GLint PIECE = 8;
     std::array<GLfloat, PIECE * FLOATS_PER_VERTEX> piece;
@@ -209,12 +245,9 @@ void Batch::add(const Key& key, const maskProgram::Values& values, const GLfloat
             out[1] = vertices[2 * v + 1];
             out[2] = texCoords[2 * v];
             out[3] = texCoords[2 * v + 1];
-            out[4] = draw[0];
-            out[5] = draw[1];
-            out[6] = draw[2];
-            out[7] = light[0];
-            out[8] = light[1];
-            out[9] = light[2];
+            std::copy(draw.begin(), draw.end(), out + DRAW_OFFSET);
+            out[DRAW_OFFSET + draw.size()] = bits;
+            std::copy(light.begin(), light.end(), out + LIGHT_OFFSET);
         }
         vertices_.insert(vertices_.end(), piece.data(), out);
     }
@@ -251,6 +284,7 @@ void Batch::clear()
     numKeys_ = 0;
     firsts_.clear();
     counts_.clear();
+    box_ = Box();
     if(++epoch_ == 0)
     {
         std::fill(grid_.begin(), grid_.end(), Cell());

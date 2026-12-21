@@ -329,3 +329,26 @@ BOOST_AUTO_TEST_CASE(GroundMaskOfTheBodies)
 }
 
 BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(MaskProgramSuite)
+
+BOOST_AUTO_TEST_CASE(BothVariantsLinkWithTheVertexStage)
+{
+    const glslTest::Interface vertex = glslTest::parse(glsl::Source("frame/MaskProgram.vert.glsl").text());
+    const glslTest::Interface single = glslTest::parse(glsl::Source("frame/MaskProgram.frag.glsl").text());
+    const glslTest::Interface batch = glslTest::parse(glsl::Source("frame/MaskProgram.batch.frag.glsl").text());
+    BOOST_TEST(glslTest::getLinkErrors(vertex, single).empty());
+    BOOST_TEST(glslTest::getLinkErrors(vertex, batch).empty());
+    // Both variants take the uniforms of maskProgram::setUniforms and the two texture units
+    BOOST_TEST(single.getUniformNames() == (std::set<std::string>{"full", "light", "lightScale", "steps", "tex"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(batch.getUniformNames() == single.getUniformNames(), boost::test_tools::per_element());
+    // The batch reads the write bits from the fourth value of the draw attribute (dual source outputs need GLSL 1.30)
+    BOOST_TEST_REQUIRE(vertex.attributes.count("drawValues") == 1u);
+    BOOST_TEST(vertex.attributes.at("drawValues").type == "vec4");
+    BOOST_TEST(batch.varyings.count("writeBits") == 1u);
+    BOOST_TEST(single.version == 120u);
+    BOOST_TEST(batch.version == 130u);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
