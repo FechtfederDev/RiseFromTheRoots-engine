@@ -406,6 +406,10 @@ msgstr ""
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "On sand and desert (0 off)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/ColourWorld.cpp
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Original"

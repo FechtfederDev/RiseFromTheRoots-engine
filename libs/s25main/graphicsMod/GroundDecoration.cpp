@@ -451,8 +451,18 @@ bool isShown(const graphicsMod::frame::FrameContext& context)
            && context.isLookActive() && !captureMask::isActive();
 }
 
+bool hasSandDecoration()
+{
+    // The switch is looked up by its key, without it the sand is decorated
+    static const reg::Entry* const entry = reg::find("deco_sand");
+    return !entry || reg::value(reg::keyOf(*entry)) != 0;
+}
+
 std::optional<Profile> getProfile(Landscape landscape, unsigned s2Id)
 {
+    // (the deserts and beaches of the greenland and the sand of the wasteland: S2 terrains 4 and 7)
+    if((s2Id == 0x04 || s2Id == 0x07) && landscape != Landscape::Winter && !hasSandDecoration())
+        return std::nullopt;
     const auto find = [s2Id](const auto& table) -> std::optional<Profile> {
         for(const ProfileEntry& e : table)
         {

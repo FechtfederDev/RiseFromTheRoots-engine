@@ -122,9 +122,10 @@ DecorationLayer::~DecorationLayer() = default;
 
 unsigned DecorationLayer::getKey() const
 {
-    // (built again when deco_bare switched the profile of the second desert of the greenland or the seam of the rock
-    // its stones at the foot)
-    return (groundDecoration::getBare() > 0 ? 1u : 0u) | (mountainLook::hasSeam() ? 2u : 0u);
+    // (built again when deco_bare switched the profile of the second desert of the greenland, deco_sand that of the
+    // sand or the seam of the rock its stones at the foot)
+    return (groundDecoration::getBare() > 0 ? 1u : 0u) | (mountainLook::hasSeam() ? 2u : 0u)
+           | (groundDecoration::hasSandDecoration() ? 0u : 4u);
 }
 
 void DecorationLayer::build()

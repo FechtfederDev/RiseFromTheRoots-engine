@@ -406,6 +406,10 @@ msgstr "Neue Optik (F5)"
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr "Objekte beschatten einander (0 aus, G-Buffer)"
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "On sand and desert (0 off)"
+msgstr "Auf Sand und Wüste (0 aus)"
+
 #: libs/s25main/graphicsMod/ColourWorld.cpp
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Original"

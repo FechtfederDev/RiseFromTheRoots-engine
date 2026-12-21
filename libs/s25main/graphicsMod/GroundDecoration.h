@@ -88,8 +88,12 @@ void setLandscapeEnabled(Landscape landscape, bool enabled);
 bool isLandscapeEnabled(Landscape landscape);
 /// Profile of a terrain by landscape and the terrain number of the original game (s2Id), nullopt: no decoration
 /// (water, lava, swamp, snow, mountains and the winter world). With deco_bare > 0 the second desert of the
-/// greenland (7) is decorated like the first (4)
+/// greenland (7) is decorated like the first (4). With deco_sand 0 the sand (4 and 7 of the greenland and the
+/// wasteland) has none
 std::optional<Profile> getProfile(Landscape landscape, unsigned s2Id);
+/// Setting "deco_sand", looked up by its key (1 without it): 0 no decoration on the sand of the greenland and the
+/// wasteland, 1 decorated by its profile
+bool hasSandDecoration();
 
 /// Floats per vertex of the profile (texture units 1 and 2): grass, stones, cracks, dust | height, dry, flowers, size
 constexpr unsigned PROFILE_FLOATS = 8;

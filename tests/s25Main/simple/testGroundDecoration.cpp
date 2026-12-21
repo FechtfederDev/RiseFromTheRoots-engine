@@ -4,6 +4,7 @@
 
 #include "GlslInterface.h"
 #include "graphicsMod/GroundDecoration.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
@@ -229,6 +230,44 @@ BOOST_AUTO_TEST_CASE(BarePatchesFromWorldNoise)
     BOOST_TEST(!gd::getProfile(gd::Landscape::Winter, 0x07).has_value());
     gd::setBare(0);
     BOOST_TEST(!gd::getProfile(gd::Landscape::Greenland, 0x07).has_value());
+}
+
+BOOST_AUTO_TEST_CASE(SandWithoutProfileWithDecoSandOff)
+{
+    // Sand decorated by default; with deco_sand 0 the sand of the greenland and the wasteland has no profile, the
+    // meadows, the steppe and the flat mountain keep theirs
+    namespace reg = graphicsMod::reg;
+    const reg::Entry* const sandEntry = reg::find("deco_sand");
+    BOOST_TEST((!sandEntry || sandEntry->defaultValue == 1));
+    const int prevSand = sandEntry ? reg::value(reg::keyOf(*sandEntry)) : 1;
+    BOOST_TEST(gd::hasSandDecoration() == (prevSand != 0));
+    const unsigned prevBare = gd::getBare();
+    gd::setBare(1);
+    const std::vector<int> levels = sandEntry ? std::vector<int>{1, 0} : std::vector<int>{1};
+    for(const int sand : levels)
+    {
+        if(sandEntry)
+            reg::set(reg::keyOf(*sandEntry), sand);
+        BOOST_TEST(gd::hasSandDecoration() == (sand != 0));
+        for(const unsigned s2Id : {0x04u, 0x07u})
+        {
+            BOOST_TEST(gd::getProfile(gd::Landscape::Greenland, s2Id).has_value() == (sand != 0), s2Id);
+            BOOST_TEST(gd::getProfile(gd::Landscape::Wasteland, s2Id).has_value() == (sand != 0), s2Id);
+        }
+        for(const unsigned s2Id : {0x08u, 0x09u, 0x0Au, 0x0Fu, 0x00u, 0x0Eu, 0x12u, 0x22u})
+            BOOST_TEST(gd::getProfile(gd::Landscape::Greenland, s2Id).has_value(), s2Id);
+        BOOST_TEST(gd::getProfile(gd::Landscape::Wasteland, 0x08u).has_value());
+        // A node at the beach: the grass of the meadow next to it stays, faded by the share of decorated triangles
+        const gd::Profile meadow = *gd::getProfile(gd::Landscape::Greenland, 0x08);
+        const std::optional<gd::Profile> beach = gd::getProfile(gd::Landscape::Greenland, 0x04);
+        const auto node = gd::getNodeProfile({{meadow, meadow, meadow, beach, beach, beach}});
+        BOOST_TEST(node[0] > 0.f);
+        if(sand == 0)
+            BOOST_TEST(node[0] == meadow.grass * 0.25f, boost::test_tools::tolerance(1e-5f));
+    }
+    gd::setBare(prevBare);
+    if(sandEntry)
+        reg::set(reg::keyOf(*sandEntry), prevSand);
 }
 
 BOOST_AUTO_TEST_CASE(VariationFieldIsSmoothFixedAndWraps)
