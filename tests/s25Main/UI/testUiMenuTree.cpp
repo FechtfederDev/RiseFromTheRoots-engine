@@ -127,6 +127,18 @@ BOOST_AUTO_TEST_CASE(TreeIsShownOnlyWithTheSwitchAndThePictures)
     BOOST_TEST(!tree::isShown());
 }
 
+BOOST_AUTO_TEST_CASE(TreeIsOnByDefaultWithTheNewInterfaceOnly)
+{
+    BOOST_TEST(reg::entry(reg::Key::ui_menu_tree).defaultValue == 1);
+    writeDescription(DESCRIPTION);
+    tree::reload();
+    set("ui_menu_tree", -1);
+    BOOST_TEST(tree::isShown());
+    // Without the new interface the title page stays the original
+    set("ui_theme", 0);
+    BOOST_TEST(!tree::isShown());
+}
+
 BOOST_AUTO_TEST_CASE(DescriptionWithAnUnreadableLineKeepsTheTitlePage)
 {
     writeDescription(std::string(DESCRIPTION) + "buttons 690 wide\n");

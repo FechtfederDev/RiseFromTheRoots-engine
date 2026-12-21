@@ -273,6 +273,8 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"ui_menu_chronicle_full", 1, 1},
                                                                                  {"ui_menu_chronicle_nr", 0, 0},
                                                                                  {"ui_menu_chronicle_fx", 1, 1},
+                                                                                 {"ui_menu_tree", 1, 1},
+                                                                                 {"ui_menu_tree_at", 0, 0},
                                                                                  {"look", 1, 1},
                                                                                  {"shaders", 0, 0},
                                                                                  {"water", 1, 1},

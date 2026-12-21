@@ -68,6 +68,9 @@ namespace {
     /// Soft shapes (sap, mist) use a Gaussian reaching this many deviations from its centre to the edge of its texture
     constexpr float SOFT_EXTENT = 3.f;
     constexpr unsigned SOFT_TEXTURE_SIZE = 64;
+    /// Bytes of a pixel of the soft texture (RGBA) and the place of its alpha, the colour stays white
+    constexpr unsigned SOFT_TEXTURE_BYTES = 4;
+    constexpr unsigned SOFT_TEXTURE_ALPHA = 3;
     /// Full width at half the height of a Gaussian in deviations: the core of a line of sap is as wide as the line
     constexpr float GAUSSIAN_FWHM = 2.3548f;
 
@@ -339,7 +342,7 @@ namespace {
         if(s.softTexture.get())
             return s.softTexture.get();
         constexpr float deviation = SOFT_TEXTURE_SIZE / (2.f * SOFT_EXTENT);
-        std::vector<unsigned char> pixels(SOFT_TEXTURE_SIZE * SOFT_TEXTURE_SIZE * 4, 0xff);
+        std::vector<unsigned char> pixels(SOFT_TEXTURE_SIZE * SOFT_TEXTURE_SIZE * SOFT_TEXTURE_BYTES, 0xff);
         for(unsigned y = 0; y < SOFT_TEXTURE_SIZE; ++y)
         {
             for(unsigned x = 0; x < SOFT_TEXTURE_SIZE; ++x)
@@ -347,7 +350,8 @@ namespace {
                 const float dx = (static_cast<float>(x) + 0.5f) - (SOFT_TEXTURE_SIZE / 2.f);
                 const float dy = (static_cast<float>(y) + 0.5f) - (SOFT_TEXTURE_SIZE / 2.f);
                 const float a = std::exp(-((dx * dx) + (dy * dy)) / (2.f * deviation * deviation));
-                pixels[((y * SOFT_TEXTURE_SIZE + x) * 4) + 3] = static_cast<unsigned char>(std::lround(a * 255.f));
+                pixels[((y * SOFT_TEXTURE_SIZE + x) * SOFT_TEXTURE_BYTES) + SOFT_TEXTURE_ALPHA] =
+                  static_cast<unsigned char>(std::lround(a * 255.f));
             }
         }
         s.softTexture.create();
@@ -439,8 +443,7 @@ namespace {
     /// phase 0, no sap and no mist)
     std::optional<float> getSeconds()
     {
-        static const reg::Entry* const still = reg::find("ui_menu_tree_at");
-        const int frame = still ? reg::value(reg::keyOf(*still)) : 0;
+        const int frame = reg::value(reg::Key::ui_menu_tree_at);
         if(frame > 0)
             return static_cast<float>(frame) / STILL_FRAMES_PER_SECOND;
         if(devConfig::isReproducible())
@@ -606,8 +609,7 @@ namespace {
 
 bool isEnabled()
 {
-    static const reg::Entry* const entry = reg::find("ui_menu_tree");
-    return entry && reg::value(reg::keyOf(*entry)) != 0;
+    return reg::value(reg::Key::ui_menu_tree) != 0;
 }
 
 bool isShown()
