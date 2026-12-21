@@ -23,6 +23,8 @@ uniform vec3 uBare;
 uniform float uBareNoise;
 uniform vec4 uBareBase;
 uniform vec2 uBareToneBase;
+// Factor on the opacity of the bare patches (deco_bare_patch_percent, 1: all of it)
+uniform float uBareOpacity;
 #ifdef CALM
 // Wasteland, weaker: factors of the density (x) and of the opacity (y) of the stones, cracks,
 // dust and bare patches
@@ -150,13 +152,13 @@ void main()
                            + 0.17 * fine;
             float bare = smoothstep(0.3, 0.7, vShadeFree.z + uBareNoise * wobble + 0.12 * fine)
                          * smoothstep(0.15, 0.5, vShadeFree.y);
-            over(uBare * shade * (0.9 + 0.2 * fine), bare * 0.42 * CALM_ALPHA * CALM_FREE);
+            over(uBare * shade * (0.9 + 0.2 * fine), bare * 0.42 * uBareOpacity * CALM_ALPHA * CALM_FREE);
         } else
         {
         float wobble = sin(p.x * 0.23 + 1.7 * sin(p.y * 0.31)) * sin(p.y * 0.19 - 1.3 * sin(p.x * 0.17));
         float fine = sin(p.x * 0.9 + 2.1 * sin(p.y * 1.3)) * sin(p.y * 1.1 - 1.7 * sin(p.x * 0.7));
         float bare = smoothstep(0.3, 0.7, vShadeFree.z + 0.3 * wobble + 0.12 * fine) * smoothstep(0.15, 0.5, vShadeFree.y);
-        over(uBare * shade * (0.9 + 0.2 * fine), bare * 0.42 * CALM_ALPHA * CALM_FREE);
+        over(uBare * shade * (0.9 + 0.2 * fine), bare * 0.42 * uBareOpacity * CALM_ALPHA * CALM_FREE);
         }
     }
 

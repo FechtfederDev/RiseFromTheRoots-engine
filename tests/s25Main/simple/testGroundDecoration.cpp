@@ -4,6 +4,7 @@
 
 #include "GlslInterface.h"
 #include "graphicsMod/GroundDecoration.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
@@ -222,6 +223,30 @@ BOOST_AUTO_TEST_CASE(BarePatchesFromWorldNoise)
     gd::setBare(prevBare);
 }
 
+BOOST_AUTO_TEST_CASE(BarePatchOpacityFromItsSetting)
+{
+    // The bare patches cover as before by default; the setting in percent as a factor on their opacity, in the
+    // programs of the greenland and of the wasteland
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    BOOST_TEST(reg::entry(K::deco_bare_patch_percent).defaultValue == 100);
+    const int prev = reg::value(K::deco_bare_patch_percent);
+    reg::set(K::deco_bare_patch_percent, 100);
+    BOOST_TEST(gd::getBarePatchOpacity() == 1.f);
+    reg::set(K::deco_bare_patch_percent, 40);
+    BOOST_TEST(gd::getBarePatchOpacity() == 0.4f);
+    reg::set(K::deco_bare_patch_percent, 0);
+    BOOST_TEST(gd::getBarePatchOpacity() == 0.f);
+    reg::set(K::deco_bare_patch_percent, prev);
+    const std::array<std::string, 2> sources = {{gd::getFragmentShader(), gd::getCalmWastelandFragmentShader()}};
+    for(const std::string& source : sources)
+    {
+        const glslTest::Interface fs = glslTest::parse(source);
+        BOOST_TEST_REQUIRE(fs.uniforms.count("uBareOpacity") == 1u);
+        BOOST_TEST((fs.uniforms.at("uBareOpacity") == glslTest::Variable{"float", 0}));
+    }
+}
+
 BOOST_AUTO_TEST_CASE(MeadowAtTheBeachFadesItsGrass)
 {
     // A node at the beach: the grass of the meadow next to it stays, faded by the share of decorated triangles
@@ -365,12 +390,13 @@ BOOST_AUTO_TEST_CASE(ShaderSourcesAreGlsl120)
     BOOST_TEST(vs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
-    // Random textures per kind, the wind, the noise of the bare ground and the colors of the landscape
+    // Random textures per kind, the wind, the noise and the opacity of the bare ground and the colors of the landscape
     BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{"uBare",       "uBareBase",    "uBareNoise",    "uBareToneBase", "uCrack",
-                                           "uCrackCells", "uCrackRandom", "uDensityScale", "uDry",          "uDust",
-                                           "uFade",       "uGrassCells",  "uGrassRandom",  "uLush",         "uPeriod",
-                                           "uShadeScale", "uStone",       "uStoneCells",   "uStoneRandom",  "uWind"}),
+                 == (std::set<std::string>{"uBare",   "uBareBase",   "uBareNoise",   "uBareOpacity",  "uBareToneBase",
+                                           "uCrack",  "uCrackCells", "uCrackRandom", "uDensityScale", "uDry",
+                                           "uDust",   "uFade",       "uGrassCells",  "uGrassRandom",  "uLush",
+                                           "uPeriod", "uShadeScale", "uStone",       "uStoneCells",   "uStoneRandom",
+                                           "uWind"}),
                boost::test_tools::per_element());
     for(const char* name : {"uGrassRandom", "uStoneRandom", "uCrackRandom"})
         BOOST_TEST((fs.uniforms.at(name) == glslTest::Variable{"sampler2D"}), name);

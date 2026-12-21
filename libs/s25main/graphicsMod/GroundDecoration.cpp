@@ -87,7 +87,7 @@ namespace {
         GLint wind = -1, lush = -1, dry = -1, stone = -1, crack = -1, dust = -1, bare = -1;
         std::array<GLint, 3> random = {{-1, -1, -1}};
         GLint calm = -1;
-        GLint bareNoise = -1, bareBase = -1, bareToneBase = -1;
+        GLint bareNoise = -1, bareBase = -1, bareToneBase = -1, bareOpacity = -1;
     };
     /// Programs: greenland (and winter), wasteland in the calm look (CALM)
     enum ProgramKind : unsigned
@@ -225,6 +225,7 @@ namespace {
             p.bareNoise = glGetUniformLocation(program, "uBareNoise");
             p.bareBase = glGetUniformLocation(program, "uBareBase");
             p.bareToneBase = glGetUniformLocation(program, "uBareToneBase");
+            p.bareOpacity = glGetUniformLocation(program, "uBareOpacity");
             LOG.write(kind == PROGRAM_CALM ? "Ground decoration shader (wasteland) ready\n" :
                                              "Ground decoration shader ready\n");
         } catch(const std::exception& e)
@@ -332,6 +333,11 @@ void setBare(unsigned level)
 unsigned getBare()
 {
     return static_cast<unsigned>(reg::value(reg::Key::deco_bare));
+}
+
+float getBarePatchOpacity()
+{
+    return static_cast<float>(reg::value(reg::Key::deco_bare_patch_percent)) / 100.f;
 }
 
 float getBareAmplitude(unsigned level)
@@ -667,6 +673,7 @@ void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Ver
         glUniform1f(prog->bareNoise, getBareAmplitude(getBare()));
         glUniform4f(prog->bareBase, b0[0], b0[1], b1[0], b1[1]);
         glUniform2f(prog->bareToneBase, b2[0], b2[1]);
+        glUniform1f(prog->bareOpacity, getBarePatchOpacity());
     }
     const auto setCells = [&](GLint location, const std::array<float, 2>& cellPx) {
         const std::array<float, 2> n = getCellCount(cellPx, periodPx);

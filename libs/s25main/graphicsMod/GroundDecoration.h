@@ -126,6 +126,9 @@ float getVariationStrength(unsigned variation);
 constexpr unsigned MAX_BARE = 3;
 void setBare(unsigned level);
 unsigned getBare();
+/// Factor on the opacity of the bare patches (setting "deco_bare_patch_percent" as 0..1; 1 the default, 0 none drawn;
+/// the grass stays as sparse there)
+float getBarePatchOpacity();
 /// Amplitude of the noise of the border at a level (0: the sine patterns as before)
 float getBareAmplitude(unsigned level);
 /// Cell sizes in ground pixels of the layers of the noise of the bare patches: coarse and fine border, tone
