@@ -7,7 +7,6 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/core/Glsl.h"
-#include "hd/HdAssets.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
@@ -273,27 +272,12 @@ BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
     hd.groundBody = 3;
     {
         const cs::Caster building(DrawPoint(10, 20), cs::Foot::Body);
-        BOOST_TEST((cs::onSprite(hd, 4, false, nullptr, true) == cs::SpriteUse::Draw));
+        BOOST_TEST((cs::onSprite(hd, 4, false) == cs::SpriteUse::Draw));
     }
     cs::endObjects();
     BOOST_TEST(!cs::isActive());
     for(size_t i = 0; i < keys.size(); ++i)
         reg::set(keys[i], before[i]);
-}
-
-BOOST_AUTO_TEST_CASE(ShaderOfTheGroundOfBuildings)
-{
-    namespace glsl = graphicsMod::glsl;
-    // The ground of a body drawn into the snapshot: the uniforms drawReceivers sets, the threshold of the loader
-    const glslTest::Interface vertex = glslTest::parse(glsl::Source("light/CastShadow.receiver.vert.glsl").text());
-    const glslTest::Interface fragment = glslTest::parse(glsl::Source("light/CastShadow.receiver.frag.glsl").text());
-    BOOST_TEST(glslTest::getLinkErrors(vertex, fragment).empty(), boost::test_tools::per_element());
-    BOOST_TEST(fragment.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uGround", "uGroundScale", "uTex"}),
-               boost::test_tools::per_element());
-    BOOST_TEST(fragment.uniforms.at("uGroundScale").type == "vec2");
-    BOOST_TEST_REQUIRE(fragment.constants.count("GROUND_MIN") == 1u);
-    BOOST_TEST(fragment.constants.at("GROUND_MIN") * 255. == static_cast<double>(hdAssets::GBUFFER_GROUND_MIN),
-               boost::test_tools::tolerance(1e-9));
 }
 
 BOOST_AUTO_TEST_CASE(CompositeReadsTheBufferOfTheBuildings)
@@ -363,7 +347,7 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
     const glslTest::Interface heightVertex = glslTest::parse(glsl::Source("light/CastShadow.height.vert.glsl").text());
     const glslTest::Interface height = glslTest::parse(glsl::Source("light/CastShadow.height.frag.glsl").text());
     BOOST_TEST(glslTest::getLinkErrors(heightVertex, height).empty(), boost::test_tools::per_element());
-    BOOST_TEST(height.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uGround", "uGroundOn", "uTex"}),
+    BOOST_TEST(height.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uTex"}),
                boost::test_tools::per_element());
     // The visible sprites: the uniforms drawReceived sets, the casters read from the height buffer only
     const glslTest::Interface vertex = glslTest::parse(glsl::Source("light/CastShadow.receive.vert.glsl").text());
@@ -373,30 +357,6 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
                  == (std::set<std::string>{"uAlphaMin", "uDarknessScale", "uHeight", "uHeightScale", "uMargin", "uRamp",
                                            "uTex"}),
                boost::test_tools::per_element());
-}
-
-BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)
-{
-    namespace reg = graphicsMod::reg;
-    const reg::Entry* const entry = reg::find("cast_shadow_ground");
-    if(!entry)
-    {
-        BOOST_TEST(!cs::isGroundLeftOut());
-        return;
-    }
-    const reg::Key key = reg::keyOf(*entry);
-    BOOST_TEST(entry->defaultValue == 0);
-    const int before = reg::value(key);
-    reg::set(key, 0);
-    BOOST_TEST(!cs::isGroundLeftOut());
-    BOOST_TEST(!cs::isGroundFootLine());
-    reg::set(key, 1);
-    BOOST_TEST(cs::isGroundLeftOut());
-    BOOST_TEST(!cs::isGroundFootLine());
-    reg::set(key, 2);
-    BOOST_TEST(cs::isGroundLeftOut());
-    BOOST_TEST(cs::isGroundFootLine());
-    reg::set(key, before);
 }
 
 BOOST_AUTO_TEST_CASE(LowerEdgesOfABodyWithoutItsGround)

@@ -153,10 +153,6 @@ msgstr ""
 msgid "Cast shadows: softness (0 preset)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/light/switches.inc
-msgid "Cast shadows: the ground parts of the HD graphics cast none (0 off, 2 walls on own foot)"
-msgstr ""
-
 #: libs/s25main/graphicsMod/ModKeys.cpp
 msgid "Coast"
 msgstr ""
@@ -308,10 +304,6 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/ModKeys.cpp
 msgid "Ground structure"
-msgstr ""
-
-#: libs/s25main/graphicsMod/light/switches.inc
-msgid "Ground without shadow"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

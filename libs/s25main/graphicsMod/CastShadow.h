@@ -71,19 +71,6 @@ Params getParams();
 /// Blur radius of the far end at full softness, in pixels of the original sprites
 constexpr float BLUR_RADIUS = 7.f;
 
-/// Setting "cast_shadow_ground", looked up by its key (0 without it): 0 every opaque texel of a sprite casts, 1 the
-/// texels of the ground mask of its HD graphic (hdAssets::Texture::groundTexture: the yard of a farm, the mound of
-/// a fortress) cast none. Else the texels of a yard just above its front edge cast a dark shadow at no height, which
-/// shows through the gaps of its frayed HD edge. They are ground: the ground of a building (Foot::Body) receives the
-/// shadows around as the terrain does, also where it is drawn in the colour of the HD ground under it (groundShade).
-/// Else a yard covers the shadows that fall on it, those of its own walls too.
-bool isGroundLeftOut();
-/// Level 2 of the setting: a body (Foot::Body) whose HD graphic asks for it (hdAssets::Texture::groundFootMap: the
-/// farm with its yard and hay in front of the walls) stands on the lower edge of its parts that are not ground. Else
-/// its foot line lies on the front edge of the yard, and the walls behind cast as if high above it: a dark wedge on
-/// the ground right in front of them.
-bool isGroundFootLine();
-
 /// Lower edge of each column of the image of a body (Foot::Body, width x height texels, its origin in row originY): the
 /// number of rows the row below the lowest texel of the column that belongs to the body (isBody(x, y), y from the
 /// top) lies above the origin, NO_EDGE for a column without such a texel
@@ -312,10 +299,9 @@ enum class SpriteUse
     DrawBody
 };
 /// Called by spriteHook::draw with the vertex arrays of the sprite set (first quad: the body, numVertices in all).
-/// shadow: the bitmap is a shadow of the original drawn on its own. groundShaded: its ground parts are drawn as a shade
-/// of the ground under them (frame::SpriteTexture::groundShade), then the body without them (groundBody).
+/// shadow: the bitmap is a shadow of the original drawn on its own.
 SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
-                   const frame::SpriteArrays* arrays = nullptr, bool groundShaded = false);
+                   const frame::SpriteArrays* arrays = nullptr);
 /// Alpha of the pixels of a body: the shadow baked into a glSmartBitmap has alpha 0x40 (at most, in HD)
 constexpr GLfloat BODY_MIN_ALPHA = 0x40 / 255.f + 0.02f;
 

@@ -204,7 +204,6 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
             result.height = hdTex->heightTexture;
             result.ground = hdTex->groundTexture;
             result.geometryScale = hdTex->geometryScale;
-            result.groundFootMap = hdTex->groundFootMap.get();
             result.groundBody = hdTex->groundBodyTexture;
             result.groundShade = hdTex->groundShadeTexture;
             hdAssets::extendToMargin(*hdTex, size, dstArea, srcArea);
@@ -265,7 +264,7 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
         objectList::addSprite(texture, numVertices, playerColor, shadow, &arrays);
     const bool groundShaded =
       !shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade();
-    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays, groundShaded);
+    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays);
     if(use == castShadow::SpriteUse::Skip)
         return true;
     // (outside of the mask pass the sprite draws its quads as they are, shadows as bodies)

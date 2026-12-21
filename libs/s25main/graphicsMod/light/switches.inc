@@ -52,9 +52,6 @@ GM_SWITCH(cast_shadow_deco_length, Light, false, true, 100, 400, 0, 100, 100, Sw
 GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Shadow softness"), "cast_shadow",
           gettext_noop("Cast shadows: softness (0 preset)"))
-GM_SWITCH(cast_shadow_ground, Light, false, true, 0, 2, 0x07, 0, 1, Stages, Prototype, "2026-11-02",
-          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Ground without shadow"), "cast_shadow",
-          gettext_noop("Cast shadows: the ground parts of the HD graphics cast none (0 off, 2 walls on own foot)"))
 GM_SWITCH(sun_azimuth, Light, false, true, 0, 359, 0, 215, 215, Switch, Prototype, "2026-11-15",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
           gettext_noop("Sun: where the light comes from in degrees (90 right, 180 front, 270 left, 215 original)"))
