@@ -87,7 +87,7 @@ namespace {
         GLint swell = -1, swellK = -1, swellPhase = -1, swellDrift = -1, swellCapShift = -1;
         GLint sea = -1, seaBase = -1, seaRot = -1, seaShift = -1;
         GLint natural = -1, naturalCalm = -1, naturalStones = -1, stoneTexture = -1, stoneTextureSize = -1;
-        GLint naturalRim = -1, naturalLevel = -1;
+        GLint naturalRim = -1, naturalLake = -1, naturalLevel = -1;
         GLint bodyFetchTexture = -1, bodyFetchTextureSize = -1;
         GLint wake = -1, wakePts = -1;
     };
@@ -262,6 +262,7 @@ namespace {
             p.natural = glGetUniformLocation(program, "uNatural");
             p.naturalCalm = glGetUniformLocation(program, "uNaturalCalm");
             p.naturalRim = glGetUniformLocation(program, "uNaturalRim");
+            p.naturalLake = glGetUniformLocation(program, "uNaturalLake");
             p.naturalLevel = glGetUniformLocation(program, "uNaturalLevel");
             p.naturalStones = glGetUniformLocation(program, "uNaturalStones");
             p.stoneTexture = glGetUniformLocation(program, "uStoneTexture");
@@ -393,14 +394,15 @@ MudBank getMudBank()
 NaturalCoast getNaturalCoast()
 {
     if(reg::value(reg::Key::water_natural) == 0)
-        return {false, false, false, false, false, false, 0.f};
+        return {false, false, false, false, false, false, 0.f, 0.f};
     return {reg::value(reg::Key::water_natural_shallows) != 0,
             reg::value(reg::Key::water_natural_sea) != 0,
             reg::value(reg::Key::water_natural_surf) != 0,
             reg::value(reg::Key::water_natural_calm) != 0,
             reg::value(reg::Key::water_natural_stones) != 0,
             reg::value(reg::Key::water_natural_level) != 0,
-            static_cast<float>(reg::value(reg::Key::water_natural_rim_percent)) / 100.f};
+            static_cast<float>(reg::value(reg::Key::water_natural_rim_percent)) / 100.f,
+            static_cast<float>(reg::value(reg::Key::water_natural_lake_percent)) / 100.f};
 }
 
 FloePack getFloePack()
@@ -996,7 +998,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         parts |= PART_SNOW;
     // (the mud of the wasteland is opaque: no ground through it, no ripple of open water)
     const NaturalCoast natural =
-      profile.mud ? NaturalCoast{false, false, false, false, false, false, 0.f} : getNaturalCoast();
+      profile.mud ? NaturalCoast{false, false, false, false, false, false, 0.f, 0.f} : getNaturalCoast();
     if(natural.shallows || natural.sea || natural.surf || natural.calm || natural.stones || natural.level)
         parts |= PART_NATURAL;
     const Program* prog = getProgram(parts);
@@ -1231,6 +1233,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
           natural.calm && !shore.getBodyFetchTexture().empty() && hasTextureUnit(BODY_FETCH_TEXTURE_UNIT);
         glUniform1f(prog->naturalCalm, natural.calm ? 1.f : 0.f);
         glUniform1f(prog->naturalRim, natural.calm ? natural.rim : 0.f);
+        glUniform1f(prog->naturalLake, body ? natural.lake : 0.f);
         glUniform1f(prog->naturalLevel, natural.level && !shore.getCornerLevel().empty() ? 1.f : 0.f);
         if(body)
         {

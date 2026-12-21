@@ -17,6 +17,7 @@
 #include <limits>
 #include <queue>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace graphicsMod::waterSurface {
@@ -27,17 +28,27 @@ namespace {
     /// several nodes stays a pond
     constexpr float STRAIT_FETCH_PER_EDGE = 3.f;
 
-    /// Fetch of the wind of the whole water per node: the largest fetch of the connected water nodes (step distance 1
-    /// and more), reaching through straits less by STRAIT_FETCH_PER_EDGE per edge along the shore; a land node that of
-    /// the water nearest to it (the larger on a tie, 0 on a map without water)
-    std::vector<float> measureBodyFetch(const std::vector<bool>& isWater, const std::vector<unsigned char>& steps,
-                                        const std::vector<float>& fetch, unsigned width, unsigned height)
+    /// The whole water per node
+    struct BodyMeasure
+    {
+        /// The largest fetch of the connected water nodes (step distance 1 and more), reaching through straits less by
+        /// STRAIT_FETCH_PER_EDGE per edge along the shore
+        std::vector<float> fetch;
+        /// The number of the connected water nodes (not through straits)
+        std::vector<float> area;
+    };
+
+    /// Fetch of the wind and size of the whole water per node; a land node takes those of the water nearest to it (the
+    /// larger on a tie, 0 on a map without water)
+    BodyMeasure measureBody(const std::vector<bool>& isWater, const std::vector<unsigned char>& steps,
+                            const std::vector<float>& fetch, unsigned width, unsigned height)
     {
         const unsigned numNodes = width * height;
         const auto neighbour = [&](unsigned node, unsigned dir) {
             return math::neighbourIndex(node % width, node / width, dir, width, height);
         };
         std::vector<float> body(numNodes, 0.f);
+        std::vector<float> area(numNodes, 0.f);
         std::vector<unsigned> component(numNodes, 0);
         std::vector<unsigned> members;
         std::vector<unsigned> stack;
@@ -67,7 +78,10 @@ namespace {
                 }
             }
             for(const unsigned node : members)
+            {
                 body[node] = largest;
+                area[node] = static_cast<float>(members.size());
+            }
         }
         // Through the straits: along the edges with water at them (node i: triangle 0 = (i, SW, SE), 1 = (i, SE, E)),
         // the largest fetch first
@@ -142,12 +156,15 @@ namespace {
                         next.push_back(nb);
                     }
                     if(ring[nb] == current)
+                    {
                         body[nb] = std::max(body[nb], body[node]);
+                        area[nb] = std::max(area[nb], area[node]);
+                    }
                 }
             }
             frontier.swap(next);
         }
-        return body;
+        return {std::move(body), std::move(area)};
     }
 
     /// Fetch of the wind at each node in steps: the radius of the largest disc of water that contains the node, a disc
@@ -474,12 +491,17 @@ void ShoreDistance::build(unsigned width, unsigned height, const std::vector<boo
     };
     rockNodes_ = nodeRock.empty() ? std::vector<float>(numNodes, 0.f) : spreadFromShore(nodeRock);
     fetchNodes_ = measureFetch(nodeDistance_, width, height);
-    bodyFetchNodes_ = measureBodyFetch(isWater, nodeDistance_, fetchNodes_, width, height);
+    BodyMeasure bodies = measureBody(isWater, nodeDistance_, fetchNodes_, width, height);
+    bodyFetchNodes_ = std::move(bodies.fetch);
+    bodyAreaNodes_ = std::move(bodies.area);
     bodyFetch_.assign(static_cast<size_t>(numNodes) * 4u, 0);
     for(unsigned node = 0; node < numNodes; node++)
     {
         bodyFetch_[node * 4u] = static_cast<uint8_t>(
           std::lround(std::clamp(bodyFetchNodes_[node] / static_cast<float>(MAX_DISTANCE), 0.f, 1.f) * 255.f));
+        const float areaLog2 = std::log2(std::max(bodyAreaNodes_[node], 1.f));
+        bodyFetch_[node * 4u + 1u] =
+          static_cast<uint8_t>(std::lround(std::clamp(areaLog2 / BODY_AREA_LOG2_MAX, 0.f, 1.f) * 255.f));
         bodyFetch_[node * 4u + 3u] = 255;
     }
     // (a node with a water triangle around it, and its neighbours: where a stone can stand at the water)

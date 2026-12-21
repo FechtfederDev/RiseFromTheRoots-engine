@@ -86,6 +86,25 @@ float surfHeight(float q)
 {
     return mix(pow(1.0 - q, 2.0), 1.0, smoothstep(0.7, 1.0, q));
 }
+// Slope of a breaking wave at its phase q (surfHeight over a small step, kept within the wave)
+float surfSlope(float q)
+{
+    const float DQ = 0.05;
+    return (surfHeight(min(q + DQ, 1.0)) - surfHeight(max(q - DQ, 0.0))) / (min(q + DQ, 1.0) - max(q - DQ, 0.0));
+}
+// Line along the crest of a wave at its phase q: 1 on the crest, gone a tenth of a wave away
+float surfCrestLine(float q)
+{
+    float c = min(q, 1.0 - q) / 0.09;
+    return exp(-c * c);
+}
+// The crests break in pieces along the shore: share of their strength left at the ground position g (0.45..1), the
+// pieces fixed to the world and bent by the still noise
+float surfPieces(vec2 g, float still)
+{
+    float pieces = worldNoise(g * uBase[2] / uPeriod + vec2(9.0, 4.0), uBase[2], uRot[2].yx).x;
+    return 0.45 + 0.55 * smoothstep(-0.45, 0.35, pieces + 0.4 * still);
+}
 // The surf texture linear between the texels (its blue and alpha channel: rock and fetch of the wind)
 vec4 surfLinear(vec2 pos)
 {
@@ -377,16 +396,14 @@ const float SURF_LACE_WAVES = 16.0;
             // (the wave grows towards the break and collapses into foam behind it)
             float grow = env * (0.45 + 0.55 * smoothstep(surfFrom - 0.3, SURF_BREAK + 0.05, sd))
                          * smoothstep(SURF_BREAK - 0.4, SURF_BREAK + 0.05, sd);
-            float dq = 0.05;
-            float slope = (surfHeight(min(q + dq, 1.0)) - surfHeight(max(q - dq, 0.0))) / (min(q + dq, 1.0) - max(q - dq, 0.0));
+            float slope = surfSlope(q);
             vec2 seaward = surfGrad / max(length(surfGrad), 0.3);
             grad += SURF_HEIGHT_PX * surfAmount * strength * grow * slope * seaward / (SURF_WAVE * NODE_PX);
             // Lacy foam: a fine noise carried with the surge
             lace = 0.65 * worldNoise(p * uBase[4] / uPeriod + uShift[4] + vec2(3.0, 7.0), uBase[4], uRot[4]).x
                    + 0.35 * worldNoise(p * uBase[5] / uPeriod + uShift[5] + vec2(5.0, 1.0), uBase[5], uRot[5]).x;
             // (the crests break in pieces along the shore, not as one long line)
-            float pieces = worldNoise(warped * uBase[2] / uPeriod + vec2(9.0, 4.0), uBase[2], uRot[2].yx).x;
-            strength *= 0.45 + 0.55 * smoothstep(-0.45, 0.35, pieces + 0.4 * stillB);
+            strength *= surfPieces(warped, stillB);
             // (water_surf 4: single waves, each one breaks only on stretches of the shore, others on other stretches)
             if(uSurfLace > 0.0)
             {
@@ -401,8 +418,7 @@ const float SURF_LACE_WAVES = 16.0;
             }
             // White crest where a wave breaks, whitewater with a trail of foam on its back (seaward, q small) running
             // in from the break line, a few white caps on the crests just before it
-            float c = min(q, 1.0 - q) / 0.09;
-            float crestLine = exp(-c * c);
+            float crestLine = surfCrestLine(q);
             float breakZone = smoothstep(SURF_BREAK + 0.45, SURF_BREAK - 0.05, sd);
             float caps = 0.3 * crestLine * smoothstep(SURF_BREAK + 1.0, SURF_BREAK + 0.45, sd) * (1.0 - breakZone);
             // (close to the water line the foam of the last waves stays: a lacy band the swash runs over)

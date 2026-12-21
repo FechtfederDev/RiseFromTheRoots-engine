@@ -1598,8 +1598,8 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uWake", "uWakePts"},
   {"uFloeLook", "uFloeMean", "uFloePack", "uFloeTexture", "uFloeTint", "uFloeUv"},
   {"uCoastSnow", "uSnowShore"},
-  {"uBodyFetchTexture", "uBodyFetchTextureSize", "uNatural", "uNaturalCalm", "uNaturalLevel", "uNaturalRim",
-   "uNaturalStones", "uStoneTexture", "uStoneTextureSize"},
+  {"uBodyFetchTexture", "uBodyFetchTextureSize", "uNatural", "uNaturalCalm", "uNaturalLake", "uNaturalLevel",
+   "uNaturalRim", "uNaturalStones", "uStoneTexture", "uStoneTextureSize"},
 }};
 /// vec4 per kind of shore in uCoast and in uCoastSwamp, uCoastSnow (the profile of the coast)
 constexpr unsigned VEC4_PER_COAST_PROFILE = 3;
@@ -1840,10 +1840,10 @@ BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
     BOOST_TEST(reg::entry(K::water_natural).defaultValue == 0);
-    const std::array<K, 8> keys = {{K::water_natural, K::water_natural_shallows, K::water_natural_sea,
-                                    K::water_natural_surf, K::water_natural_calm, K::water_natural_stones,
-                                    K::water_natural_level, K::water_natural_rim_percent}};
-    std::array<int, 8> prev{};
+    const std::array<K, 9> keys = {
+      {K::water_natural, K::water_natural_shallows, K::water_natural_sea, K::water_natural_surf, K::water_natural_calm,
+       K::water_natural_stones, K::water_natural_level, K::water_natural_rim_percent, K::water_natural_lake_percent}};
+    std::array<int, 9> prev{};
     for(unsigned i = 0; i < keys.size(); i++)
         prev[i] = reg::value(keys[i]);
     reg::set(K::water_natural, 0);
@@ -1857,9 +1857,11 @@ BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
     BOOST_TEST(!off.stones);
     BOOST_TEST(!off.level);
     BOOST_TEST(off.rim == 0.f);
+    BOOST_TEST(off.lake == 0.f);
     reg::set(K::water_natural, 1);
     reg::set(K::water_natural_sea, 0);
     reg::set(K::water_natural_rim_percent, 25);
+    reg::set(K::water_natural_lake_percent, 40);
     const ws::NaturalCoast on = ws::getNaturalCoast();
     BOOST_TEST(on.shallows);
     BOOST_TEST(!on.sea);
@@ -1868,9 +1870,13 @@ BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
     BOOST_TEST(on.stones);
     BOOST_TEST(on.level);
     BOOST_TEST(on.rim == 0.25f);
+    BOOST_TEST(on.lake == 0.4f);
     // (the waves at the rim of calm water: a little is left by default, in percent)
     BOOST_TEST(reg::entry(K::water_natural_rim_percent).defaultValue == 70);
     BOOST_TEST(reg::entry(K::water_natural_rim_percent).maxValue == 100);
+    // (large lakes: open for the wind by default, below the sea)
+    BOOST_TEST(reg::entry(K::water_natural_lake_percent).defaultValue == 70);
+    BOOST_TEST(reg::entry(K::water_natural_lake_percent).maxValue == 100);
     for(unsigned i = 0; i < keys.size(); i++)
         reg::set(keys[i], prev[i]);
 }
@@ -1942,6 +1948,24 @@ BOOST_AUTO_TEST_CASE(APondIsSmallWaterABayIsPartOfTheSea)
     BOOST_TEST_REQUIRE(texture.size() == static_cast<size_t>(size[0]) * size[1] * 4u);
     BOOST_TEST(texture[(42u * w + 12u) * 4u] > 100u);
     BOOST_TEST(texture[(40u * w + 42u) * 4u] < 32u);
+    // The size of the water: the pond its nodes off the shore (step distance 1 and more), the bay is no strait and
+    // counts with the sea, the land around the pond takes the pond's; on green the base 2 logarithm
+    unsigned pondNodes = 0;
+    for(unsigned y = 34; y < 48; y++)
+    {
+        for(unsigned x = 36; x < 50; x++)
+            pondNodes += shore.getNodeDistance(x, y) > 0 ? 1u : 0u;
+    }
+    BOOST_TEST_REQUIRE(pondNodes > 4u);
+    BOOST_TEST(shore.getNodeBodyArea(42, 40) == static_cast<float>(pondNodes));
+    BOOST_TEST(shore.getNodeBodyArea(42, 46) == static_cast<float>(pondNodes));
+    BOOST_TEST(shore.getNodeBodyArea(12, 42) == shore.getNodeBodyArea(20, 14));
+    BOOST_TEST(shore.getNodeBodyArea(20, 14) > 1000.f);
+    const auto areaTexel = [&](unsigned x, unsigned y) {
+        return static_cast<float>(texture[(y * w + x) * 4u + 1u]) / 255.f * ShoreDistance::BODY_AREA_LOG2_MAX;
+    };
+    BOOST_TEST(std::abs(areaTexel(42, 40) - std::log2(static_cast<float>(pondNodes))) < 0.05f);
+    BOOST_TEST(areaTexel(20, 14) > 10.f);
 }
 
 BOOST_AUTO_TEST_CASE(LevelWaterTakesTheShadeOfLevelGround)
@@ -2161,6 +2185,7 @@ BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
       {"SURF_LACE_WAVES", static_cast<float>(SURF_LACE_WAVES)},
       {"SURF_ROW", ShoreDistance::SURF_ROW},
       {"NATURAL_FETCH_MAX", static_cast<float>(ShoreDistance::MAX_DISTANCE)},
+      {"NATURAL_AREA_LOG2_MAX", ShoreDistance::BODY_AREA_LOG2_MAX},
       {"NATURAL_STONE_TEXELS", static_cast<float>(ShoreDistance::STONE_TEXELS)},
       {"NATURAL_STONE_RANGE_PX", ShoreDistance::STONE_RANGE_PX},
       {"SURF_TEXELS", static_cast<float>(ShoreDistance::SURF_TEXELS)},

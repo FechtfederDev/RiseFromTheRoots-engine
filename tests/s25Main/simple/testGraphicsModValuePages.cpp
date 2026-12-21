@@ -86,6 +86,7 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
        "water_natural",
        {
          {"water_natural_rim_percent", "Waves at the rim of calm water", "0 %", "100 %"},
+         {"water_natural_lake_percent", "Waves on large lakes", "0 %", "100 %"},
        }},
       {"Sun, wall light and grass",
        "wall_light",

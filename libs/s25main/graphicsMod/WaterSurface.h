@@ -160,8 +160,9 @@ MudBank getMudBank();
 /// ("water_natural_level"): the water lies level, the light and dark the heights of the nodes under it give the terrain
 /// (World::recalcShadow) leave the water inside, its rim keeps the shade of the land (ShoreDistance::setLevelShade);
 /// rim ("water_natural_rim_percent"): what is left at least of the waves at the rim of ponds and calm water (share of
-/// the open coast, 0..1), so a calm shore still laps a little. The mud of the wasteland stays opaque. Off: all false,
-/// rim 0
+/// the open coast, 0..1), so a calm shore still laps a little; lake ("water_natural_lake_percent"): how open a large
+/// lake is for the wind (share of the open sea, 0..1; ShoreDistance::getNodeBodyArea), the larger the lake the more of
+/// it. The mud of the wasteland stays opaque. Off: all false, rim and lake 0
 struct NaturalCoast
 {
     bool shallows;
@@ -171,6 +172,7 @@ struct NaturalCoast
     bool stones;
     bool level;
     float rim;
+    float lake;
 };
 NaturalCoast getNaturalCoast();
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a
@@ -514,8 +516,13 @@ public:
     /// to it. Water nodes are those off the shore (step distance 1 and more): a strait of a single row of
     /// triangles parts two waters
     float getNodeBodyFetch(unsigned x, unsigned y) const { return bodyFetchNodes_[y * width_ + x]; }
-    /// The same per node as an RGBA texture (getBodyFetchTextureSize), red 0..255 for 0..MAX_DISTANCE; built with the
-    /// surf (getSurfSerial)
+    /// Size of the whole water a node belongs to (water_natural lake): the number of its connected water nodes (not
+    /// through straits, a lake and the sea behind a strait stay apart), a land node that of the water nearest to it
+    float getNodeBodyArea(unsigned x, unsigned y) const { return bodyAreaNodes_[y * width_ + x]; }
+    /// Base 2 logarithm of the size of a water in nodes that is 1 in the texture (getBodyFetchTexture)
+    static constexpr float BODY_AREA_LOG2_MAX = 16.f;
+    /// The same per node as an RGBA texture (getBodyFetchTextureSize), red 0..255 for 0..MAX_DISTANCE, green 0..255
+    /// for the base 2 logarithm of the size 0..BODY_AREA_LOG2_MAX; built with the surf (getSurfSerial)
     const std::vector<uint8_t>& getBodyFetchTexture() const { return bodyFetch_; }
     std::array<unsigned, 2> getBodyFetchTextureSize() const { return {{width_, height_}}; }
     /// True if a node is water or a neighbour of a node with water (a stone there can stand at the water)
@@ -637,6 +644,7 @@ private:
     std::vector<float> fetchNodes_;
     std::vector<uint8_t> surfFetch_;
     std::vector<float> bodyFetchNodes_;
+    std::vector<float> bodyAreaNodes_;
     std::vector<uint8_t> bodyFetch_;
     std::vector<uint8_t> nearWater_;
     std::vector<StoneFoot> stones_;
