@@ -411,6 +411,9 @@ bool beginObjects(const GameWorldView& view)
             spriteBatch::begin();
         return true;
     }
+    // (the ground only: neither the list nor the objects of the world)
+    if(frameContext().maskGroundOnly)
+        return false;
     if(!objectList::isUsable(key))
         return true;
     // In a batch the sprites are collected from the CPU copy of the list, else drawn from its buffer object

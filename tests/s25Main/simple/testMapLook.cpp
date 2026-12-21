@@ -415,6 +415,33 @@ BOOST_AUTO_TEST_CASE(ObjectsAreKeptWithTheirLayersAtEveryStageOfTheFarView)
     BOOST_TEST(mapLook::getNumSprites() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(GroundKeepsTheLayersOfTheTerrainWhereTheWorldKeepsItsColours)
+{
+    // Without the far view the mask pass draws the world as it is: nothing to keep
+    BOOST_TEST(!mapLook::keepsGroundLayers(contextAt(0.5f)));
+    // Where only the features fade out, far out the water, lava and ways stay what they are for the look
+    reg::set(reg::Key::map_look, 1);
+    BOOST_TEST(mapLook::keepsGroundLayers(contextAt(0.5f)));
+    BOOST_TEST(!mapLook::keepsGroundLayers(contextAt(2.f)));
+    // A map colours the world itself
+    reg::set(reg::Key::map_look, 2);
+    BOOST_TEST(!mapLook::keepsGroundLayers(contextAt(0.5f)));
+    // With the views on and none chosen far out only the effects are left out, in a view the world is a map
+    reg::set(reg::Key::far_view, 1);
+    reg::set(reg::Key::map_look, 3);
+    BOOST_TEST(mapLook::keepsGroundLayers(contextAt(0.5f)));
+    BOOST_TEST(mapLook::keepsGroundLayers(contextAt(0.7f)));
+    BOOST_TEST(!mapLook::keepsGroundLayers(contextAt(frame::FAR_ZOOM_FADE)));
+    reg::set(reg::Key::far_view_sites, 1);
+    reg::set(reg::Key::far_view_mode, 2);
+    BOOST_TEST(!mapLook::keepsGroundLayers(contextAt(0.5f)));
+    // Without the look nothing of the far view is shown
+    frame::FrameContext withoutLook = contextAt(0.5f);
+    withoutLook.lookOn = false;
+    reg::set(reg::Key::far_view_sites, 0);
+    BOOST_TEST(!mapLook::keepsGroundLayers(withoutLook));
+}
+
 BOOST_AUTO_TEST_CASE(NoSpritesAreCollectedAfterTheObjectsOfTheWorld)
 {
     const std::array<float, 8> quad = {0.f, 0.f, 0.f, 1.f, 1.f, 1.f, 1.f, 0.f};

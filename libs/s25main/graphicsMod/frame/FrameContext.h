@@ -191,6 +191,8 @@ struct FrameContext
     bool lookDrawing = false;
     /// The mask of the capture mode or of the look is drawn (worldLook::MaskScope)
     bool maskActive = false;
+    /// The mask drawn now is the ground only, the objects are left out (worldLook::MaskContent::GroundOnly)
+    bool maskGroundOnly = false;
     /// Mood of the light shown and the number of moods of the package (worldLook::setMood)
     unsigned mood = 0;
     unsigned numMoods = 0;

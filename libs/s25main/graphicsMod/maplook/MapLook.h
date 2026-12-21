@@ -144,6 +144,9 @@ bool isGlowing(const frame::FrameContext& context);
 /// The colours of the far view are shown in this frame: the roads and the objects that keep their colours are
 /// collected
 bool isColouring(const frame::FrameContext& context);
+/// The far view is shown in this frame and keeps the colours of the world (below the stages of the map): its neutral
+/// ground in the mask of the look keeps the layers of the terrain (water, lava, ways), so the look treats them as near
+bool keepsGroundLayers(const frame::FrameContext& context);
 /// How the glow of a border runs: a solid band, or dashes, one in the middle of each step between two nodes
 enum class BorderLine
 {

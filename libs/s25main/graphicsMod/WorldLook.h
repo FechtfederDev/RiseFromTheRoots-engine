@@ -127,13 +127,18 @@ private:
         bool wallLight, gbuffer, objectShadow, waterReflection;
         float screenPerWorld;
         /// Share of the far view (frame::FrameContext::farViewShare): that share of the pixels of the mask is neutral
-        /// ground; at 1 the world is not drawn again
+        /// ground; at 1 the objects of the world are not drawn again
         float farShare;
+        /// The neutral ground keeps the layers of the terrain (water, lava, ways): drawGroundMask
+        bool groundLayers;
         unsigned width, height;
         /// Matrices of the frame before GameWorldView::Draw changes them (the mask pass draws the world again)
         std::array<float, 16> projection, modelview;
     };
     void drawMask(const Mask& mask);
+    /// Draws the ground of the world without its objects into the mask bound now, below full share of the far view
+    /// into its share of the pixels only
+    void drawGroundMask(const Mask& mask);
     /// Ends the scope without applying the look
     void abandon();
 
@@ -143,6 +148,8 @@ private:
     /// View of the frame context before this scope (graphicsMod::frame::World): restored by the destructor
     float prevZoom_, prevScreenArea_, prevScreenPerView_;
     std::optional<Mask> mask_;
+    /// The mask pass left the share of the far view for the neutral ground with the layers of the terrain (finish)
+    std::optional<Mask> ditheredGround_;
     UnwindCheck unwind_;
 };
 
@@ -158,12 +165,19 @@ bool isMaskPass();
 /// what the image prepared for the same view, e.g. the sorted roads)
 bool isImageBeforeMaskPass();
 
+/// What a mask pass draws of the world
+enum class MaskContent
+{
+    World,     ///< the ground and the objects on it
+    GroundOnly ///< the ground only: terrain and ways
+};
+
 /// While an instance exists, the mask is drawn (captureMask::begin .. end, the mask pass of the look and the masks of
 /// the capture mode): nothing drawn gets the new look (graphicsMod::frame::FrameContext::maskActive)
 class MaskScope
 {
 public:
-    explicit MaskScope(std::vector<unsigned> playerColors);
+    explicit MaskScope(std::vector<unsigned> playerColors, MaskContent content = MaskContent::World);
     ~MaskScope();
     MaskScope(const MaskScope&) = delete;
     MaskScope& operator=(const MaskScope&) = delete;

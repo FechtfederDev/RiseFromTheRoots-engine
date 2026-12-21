@@ -1041,6 +1041,11 @@ bool isColouring(const frame::FrameContext& context)
     return isMapStage(context) && context.farViewShare() > 0.f;
 }
 
+bool keepsGroundLayers(const frame::FrameContext& context)
+{
+    return isFarView(context) && context.farViewStage() < FIRST_MAP_STAGE;
+}
+
 const std::vector<Light>& getLights()
 {
     return state().lights;
