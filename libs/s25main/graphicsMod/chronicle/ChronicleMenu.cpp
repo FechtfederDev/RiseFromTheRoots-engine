@@ -9,6 +9,7 @@
 #include "enum_cast.hpp"
 #include "files.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/chronicle/ChronicleEffects.h"
 #include "graphicsMod/chronicle/ChronicleOutline.h"
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/ui/UiMenus.h"
@@ -66,6 +67,11 @@ namespace {
     constexpr float GROW = 0.02f;
     constexpr float TRACE = 0.03f;
     constexpr float FADE = 0.02f;
+    /// Parts of the course a new border needs to grow out and the light on a finished building to fade
+    constexpr float BORDER_GROW = 0.012f;
+    constexpr float LIGHT = 0.03f;
+    /// Opacity of the threads between the flags away from their wandering light
+    constexpr float THREAD_ALPHA = 0.3f;
     /// Opacities as in the plan of the temple: finished buildings like its outline, sites like its construction lines
     constexpr float BUILDING_ALPHA = 0.6f;
     constexpr float SITE_ALPHA = 0.3f;
@@ -144,7 +150,7 @@ namespace {
         float left = 0.f, top = 0.f, size = 1.f;
         RectF world{0.f, 0.f, 0.f, 0.f};
 
-        PointF operator()(PointF pt) const
+        PointF operator()(PointF pt) const noexcept
         {
             return PointF(left + ((pt.x - world.left) * size), top + ((pt.y - world.top) * size));
         }
@@ -339,13 +345,25 @@ namespace {
         return entry ? reg::value(reg::keyOf(*entry)) : 0;
     }
 
+    /// The effects of the chronicle are on: borders growing out, lights and threads
+    bool hasEffects()
+    {
+        static const reg::Entry* const entry = reg::find("ui_menu_chronicle_fx");
+        return entry && reg::value(reg::keyOf(*entry)) != 0;
+    }
+
+    Fit chooseFit(const Chronicle& c, float gf, const RectF& room, bool isGrowing)
+    {
+        return isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
+    }
+
     std::vector<Segment> makeSegments(const Chronicle& c, const Outlines& outlines, float gf, const RectF& room,
                                       float alpha, float scale, bool isGrowing = false)
     {
         std::vector<Segment> out;
         if(alpha <= 0.f)
             return out;
-        const Fit fit = isGrowing ? getGrowingFit(c, gf, room) : getFit(c, room);
+        const Fit fit = chooseFit(c, gf, room, isGrowing);
         const float pixel = std::max(1.f, std::round(tok::LINE_WIDTH * scale)) / scale;
         const float course = std::max(1.f, static_cast<float>(c.endGf));
         // Part of the course since a game frame (0 before it)
@@ -360,15 +378,12 @@ namespace {
             return gone < 0.f ? 1.f : 1.f - clamp01(gone / FADE);
         };
 
-        // The border, dotted
-        if(const chronicle::Sample* border = chronicle::findSample(c.borders, static_cast<unsigned>(gf)))
+        // The border, dotted, growing out of a new military building
+        for(const chronicleEffects::BorderDot& dot :
+            chronicleEffects::getGrowingBorder(c, gf, hasEffects() ? BORDER_GROW * course : 0.f))
         {
-            const tok::Rgba color = tok::withAlpha(tok::ACCENT, BORDER_ALPHA * alpha);
-            for(const MapPoint pt : border->points)
-            {
-                const PointF p = fit(chronicle::getWorldPos(pt));
-                out.push_back(Segment{p, p, pixel * 2.f, color});
-            }
+            const PointF p = fit(chronicle::getWorldPos(dot.pt));
+            out.push_back(Segment{p, p, pixel * 2.f, tok::withAlpha(tok::ACCENT, BORDER_ALPHA * dot.alpha * alpha)});
         }
 
         // Roads grow from their start flag
@@ -505,8 +520,21 @@ bool draw(const RectF& room, float alpha)
     if(phase.chronicleAlpha > 0.f)
     {
         const Chronicle& c = s.chronicles[s.current];
-        uiPainter::lines(makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
-                                      room, phase.chronicleAlpha * alpha, uiPainter::getScale(), getLayout() == 2));
+        const float gf = phase.chronicleProgress * static_cast<float>(c.endGf);
+        const bool isGrowing = getLayout() == 2;
+        const float shown = phase.chronicleAlpha * alpha;
+        const float scale = uiPainter::getScale();
+        const Fit fit = chooseFit(c, gf, room, isGrowing);
+        // Threads behind the drawing, the lights of finished buildings over it
+        if(hasEffects())
+        {
+            chronicleEffects::drawThreads(c, gf, seconds, fit, fit.size,
+                                          tok::withAlpha(tok::ORNAMENT, THREAD_ALPHA * shown), scale);
+        }
+        uiPainter::lines(makeSegments(c, s.outlines[s.current], gf, room, shown, scale, isGrowing));
+        if(hasEffects())
+            chronicleEffects::drawLights(c, gf, LIGHT * std::max(1.f, static_cast<float>(c.endGf)), fit, fit.size,
+                                         shown);
     }
     return true;
 }
