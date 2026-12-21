@@ -13,6 +13,9 @@ GM_SWITCH(hd_world, Hd, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24
 GM_SWITCH(hd_ui, Hd, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("HD in windows and menus"), "hd",
           gettext_noop("HD in windows and menus"))
+GM_SWITCH(hd_variants, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-10-31", gettext_noop("Sprites"),
+          gettext_noop("HD"), gettext_noop("HD variants"), "hd",
+          gettext_noop("HD variants by position (0 variant 0 everywhere)"))
 GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Figures"), gettext_noop("Soft player color"), "",
           gettext_noop("Soft player color"))
