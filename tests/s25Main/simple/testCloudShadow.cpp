@@ -6,10 +6,12 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/clouds/CloudShadow.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
 #include <cmath>
 
 namespace cs = graphicsMod::cloudShadow;
+namespace frame = graphicsMod::frame;
 namespace reg = graphicsMod::reg;
 
 namespace {
@@ -55,8 +57,8 @@ BOOST_AUTO_TEST_CASE(PatternRepeatsWithTheMap)
 
 BOOST_AUTO_TEST_CASE(DriftWrapsIntoTheMap)
 {
-    const PointF wind = cs::WIND_DIRECTION * cs::WIND_SPEED_PX;
-    BOOST_TEST(std::abs(std::hypot(cs::WIND_DIRECTION.x, cs::WIND_DIRECTION.y) - 1.f) < 1e-5f);
+    const PointF wind = frame::WIND_DIRECTION * cs::WIND_SPEED_PX;
+    BOOST_TEST(std::abs(std::hypot(frame::WIND_DIRECTION.x, frame::WIND_DIRECTION.y) - 1.f) < 1e-5f);
     // Against the right and the front: the shift wraps into [0, size)
     for(const double seconds : {0., 1., 10., 1000., 1e6})
     {
@@ -80,7 +82,7 @@ BOOST_AUTO_TEST_CASE(DriftWrapsIntoTheMap)
 BOOST_AUTO_TEST_CASE(StillCloudsHaveTimeZero)
 {
     reg::set(reg::Key::cloud_shadow_still, 1);
-    BOOST_TEST(cs::getSeconds() == 0.);
+    BOOST_TEST(frame::getWindSeconds() == 0.);
 }
 
 BOOST_AUTO_TEST_CASE(ShaderTakesTheValuesOfTheCode)

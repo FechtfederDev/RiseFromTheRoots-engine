@@ -5,7 +5,6 @@
 #include "graphicsMod/wind/ForestWind.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
-#include "graphicsMod/clouds/CloudShadow.h"
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "gameData/MapConsts.h"
@@ -38,7 +37,7 @@ namespace {
     {
         // (wave numbers in whole turns over the map: no seam where the map wraps)
         const float lengthPx = 2.f * params.widthNodes * static_cast<float>(TR_W);
-        const PointF wind = cloudShadow::WIND_DIRECTION;
+        const PointF wind = frame::WIND_DIRECTION;
         float sum = 0.f, weights = 0.f;
         for(const Wave& wave : WAVES)
         {
@@ -249,7 +248,7 @@ TreeScope::TreeScope(const int nodeX, const int nodeY, const unsigned mapWidth, 
     if(!isOn() || mapWidth == 0 || mapHeight == 0)
         return;
     current =
-      getSway(getGroundPos(nodeX, nodeY), getGroundSize(mapWidth, mapHeight), cloudShadow::getSeconds(), getParams());
+      getSway(getGroundPos(nodeX, nodeY), getGroundSize(mapWidth, mapHeight), frame::getWindSeconds(), getParams());
 }
 
 TreeScope::~TreeScope()
@@ -270,8 +269,8 @@ bool shear(const frame::SpriteArrays& in, const GLsizei numVertices, Strips& out
     const Params params = getParams();
     if(std::abs(current->lean) * params.tiltDeg < 0.02f && params.brighten * current->gust < MIN_BRIGHT)
         return false;
-    // The wind blows towards the left on the screen (cloudShadow::WIND_DIRECTION)
-    return makeStrips(in, *current, params, cloudShadow::WIND_DIRECTION.x < 0.f ? -1.f : 1.f, out);
+    // The wind blows towards the left on the screen (frame::WIND_DIRECTION)
+    return makeStrips(in, *current, params, std::copysign(1.f, frame::WIND_DIRECTION.x), out);
 }
 
 } // namespace graphicsMod::forestWind

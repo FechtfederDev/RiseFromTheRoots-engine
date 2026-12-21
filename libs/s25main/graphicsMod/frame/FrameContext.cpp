@@ -4,12 +4,15 @@
 
 #include "graphicsMod/frame/FrameContext.h"
 #include "RTTR_Assert.h"
+#include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "gameData/GuiConsts.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <locale>
@@ -125,6 +128,18 @@ std::array<float, 3> getSunLight(const float yScale) noexcept
     const std::array<float, 3> v = {{-sun.x, yScale * sun.y, 1.f}};
     const float k = 1.f / std::sqrt((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
     return {{v[0] * k, v[1] * k, v[2] * k}};
+}
+
+double getWindSeconds()
+{
+    if(reg::value(reg::Key::cloud_shadow_still) != 0)
+        return 0.;
+    if(devConfig::isReproducible())
+        return gameTime::getSeconds();
+    // Seconds of the wall clock since the wind is first asked for
+    using Clock = std::chrono::steady_clock;
+    static const Clock::time_point start = Clock::now();
+    return std::chrono::duration<double>(Clock::now() - start).count();
 }
 
 bool FrameContext::isLookAvailable() const

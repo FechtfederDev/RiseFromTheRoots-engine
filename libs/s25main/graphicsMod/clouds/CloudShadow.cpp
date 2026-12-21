@@ -4,9 +4,7 @@
 
 #include "graphicsMod/clouds/CloudShadow.h"
 #include "RTTR_Assert.h"
-#include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
-#include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -17,7 +15,6 @@
 #include "s25util/Log.h"
 #include <glad/glad.h>
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <stdexcept>
 
@@ -84,14 +81,6 @@ namespace {
 
     unsigned getLevel() { return static_cast<unsigned>(reg::value(reg::Key::cloud_shadow)); }
 
-    /// Seconds of the wall clock since the first frame with clouds
-    double getRealSeconds()
-    {
-        using Clock = std::chrono::steady_clock;
-        static const Clock::time_point start = Clock::now();
-        return std::chrono::duration<double>(Clock::now() - start).count();
-    }
-
     PointF rotate(const PointF& v, float angle)
     {
         const float c = std::cos(angle), s = std::sin(angle);
@@ -121,13 +110,6 @@ PointF getDrift(double seconds, const PointF& velocity, const PointF& mapSize)
                   static_cast<float>(math::wrapPeriod(seconds * velocity.y, static_cast<double>(mapSize.y))));
 }
 
-double getSeconds()
-{
-    if(reg::value(reg::Key::cloud_shadow_still) != 0)
-        return 0.;
-    return devConfig::isReproducible() ? gameTime::getSeconds() : getRealSeconds();
-}
-
 bool isWanted()
 {
     return getLevel() > 0 && !reg::isFailed(reg::Key::cloud_shadow);
@@ -140,8 +122,8 @@ void apply(const View& view, unsigned width, unsigned height)
     Gl& g = gl();
     if(!ensureProgram(g))
         return;
-    const double seconds = getSeconds();
-    const PointF wind = WIND_DIRECTION * WIND_SPEED_PX;
+    const double seconds = frame::getWindSeconds();
+    const PointF wind = frame::WIND_DIRECTION * WIND_SPEED_PX;
     const PointF driftLarge = getDrift(seconds, wind, view.mapSize);
     const PointF driftSmall = getDrift(seconds, rotate(wind, SMALL_TURN_RAD) * SMALL_SPEED_SHARE, view.mapSize);
     glPushAttrib(GL_COLOR_BUFFER_BIT | GL_ENABLE_BIT | GL_VIEWPORT_BIT);

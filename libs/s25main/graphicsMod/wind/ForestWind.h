@@ -11,7 +11,7 @@
 #include <vector>
 
 /// Gusts running through the forests (graphics mod, prototype): a wide field of gusts moves over the map with the wind
-/// of the clouds (cloudShadow::WIND_DIRECTION); the crowns of the trees lean with the wind while a gust passes, swing
+/// of the frame (frame::WIND_DIRECTION); the crowns of the trees lean with the wind while a gust passes, swing
 /// back a little after it, and the leaves show their lighter underside in it. The trunks stay where they are: a
 /// sprite is cut into strips across and each strip moves the more the higher it is (the move grows with the square of
 /// the height above the foot).
@@ -19,7 +19,7 @@
 /// The field is a pure function of the position of the node on the ground plane (x, y * frame::GROUND_Y_SCALE) and the
 /// time, a sum of three travelling waves whose wave numbers fit the map a whole number of times, so the gusts run on
 /// over the border of the map without a seam, and no tree has a phase of its own: one sees a wave go through the
-/// forest. Time as the clouds (cloudShadow::getSeconds: real time, with reproducible frames the time of the game).
+/// forest. Time of the wind (frame::getWindSeconds: real time, with reproducible frames the time of the game).
 ///
 /// The gusts come now and then, not all the time: in the time between them the forests are calm (no lean, no
 /// brightening). Time is cut into slots as long as the gap set (wind_forest_gust_gap_s); in each slot one front of
