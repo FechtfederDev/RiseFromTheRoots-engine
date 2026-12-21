@@ -225,3 +225,7 @@ GM_SWITCH(far_view_goods_tint_percent, Main, false, true, 0, 200, 0, 100, 100, S
           gettext_noop("Top level"), "", gettext_noop("Tint of the roles"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: strength of the light on the ground that tells suppliers, producers, "
                        "consumers and stores apart in percent"))
+GM_SWITCH(far_view_economy_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Workshops as a plan"), "far_view_mode",
+          gettext_noop("Workshops view on the slate blue plan: the own workshops highlighted, a window at the right "
+                       "lists their types with number and productivity (0 the spots on the map only)"))
