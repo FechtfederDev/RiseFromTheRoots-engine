@@ -117,16 +117,21 @@ namespace {
         Pictures pictures;
     };
 
-    /// The opaque pixels of the buildings of the nation in the local S2 files (only the original nations)
+    /// The opaque pixels of the buildings of the nation: the original nations from the local S2 files, the others
+    /// (Babylonians) from the archive shipped with RttR
     Graphics loadGraphics(Nation nation)
     {
         Graphics graphics;
         Outlines& outlines = graphics.outlines;
-        if(rttr::enumCast(nation) >= NUM_NATIVE_NATIONS)
-            return graphics;
-        const auto fileName = s25util::toUpper(std::string(NationNames[nation], 0, 3) + "_Z.LST");
+        const std::string shortName(NationNames[nation], 0, 3);
+        // Same places and spelling as Loader::getNationResourcesSource
+        const bool isNative = rttr::enumCast(nation) < NUM_NATIVE_NATIONS;
+        const auto path = isNative ?
+                            RTTRCONFIG.expandPath(s25::folders::mbob) / s25util::toUpper(shortName + "_Z.LST") :
+                            RTTRCONFIG.expandPath(s25::folders::assetsNations) / NationNames[nation]
+                              / s25util::toLower(shortName + "_Z.LST");
         libsiedler2::Archiv archive;
-        if(!LOADER.load(archive, RTTRCONFIG.expandPath(s25::folders::mbob) / fileName, LOADER.getPaletteN("pal5")))
+        if(!LOADER.load(archive, path, LOADER.getPaletteN("pal5")))
             return graphics;
         for(const auto type : helpers::enumRange<BuildingType>())
         {
