@@ -181,12 +181,15 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
 
 bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
-    return isShown() && (distribution::onMouseMove(pos, player) || sidePanel::onMouseMove(pos, player));
+    return isShown()
+           && (distribution::onMouseMove(pos, player) || sidePanel::onMouseMove(pos, player)
+               || statistics::onMouseMove(pos));
 }
 
 bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
-    return isShown() && (distribution::onLeftUp(pos, player) || sidePanel::onLeftUp(pos, player));
+    return isShown()
+           && (distribution::onLeftUp(pos, player) || sidePanel::onLeftUp(pos, player) || statistics::onLeftUp());
 }
 
 bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)

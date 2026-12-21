@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include "Rect.h"
+#include "graphicsMod/farview/FarViewWindowPlace.h"
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/SettingsTypes.h"
@@ -70,8 +71,10 @@ struct Layout
     Rect standardButton;
 };
 /// The window for the groups on a screen of this size, right of a window of the views whose right edge is at
-/// leftWindowRight (none: at the left edge of the screen), in the middle of the height
-Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, std::optional<int> leftWindowRight);
+/// leftWindowRight (none: at the left edge of the screen), in the middle of the height, unless the player moved it to
+/// place
+Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, std::optional<int> leftWindowRight,
+                 const WindowPlace& place = WindowPlace());
 
 /// The bar at a place of the window: the building in distributionMap and the bar as drawn
 struct BarHit
@@ -103,12 +106,13 @@ void setOpen(bool open);
 bool isShown();
 /// Draws the window for player, if it is shown
 void draw(const GamePlayer& player);
-/// Closes the window (its cross), sets the standard distribution (the button under the groups) or begins to drag the
-/// bar the press hits; true if it is inside the window (the press is used up)
+/// Closes the window (its cross), begins to move it by its title bar, sets the standard distribution (the button under
+/// the groups) or begins to drag the bar the press hits; true if it is inside the window (the press is used up)
 bool onLeftDown(const Position& pos, const GamePlayer& player);
-/// Moves the dragged bar; true while one is dragged
+/// Moves the window dragged by its title bar or the dragged bar; true while one is dragged
 bool onMouseMove(const Position& pos, const GamePlayer& player);
-/// Sets the dragged bar and sends the new distribution for the own player (not in a replay); true if one was dragged
+/// Lets go of the window or sets the dragged bar and sends the new distribution for the own player (not in a replay);
+/// true if one was dragged
 bool onLeftUp(const Position& pos, const GamePlayer& player);
 
 } // namespace graphicsMod::farView::distribution

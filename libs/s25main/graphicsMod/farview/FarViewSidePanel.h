@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include "Rect.h"
+#include "graphicsMod/farview/FarViewWindowPlace.h"
 
 class GamePlayer;
 
@@ -28,8 +29,9 @@ struct Layout
     /// The cross in the top left corner that closes the window, as in the windows of the game
     Rect closeButton;
 };
-/// The window with room for content of this height for a screen of this size, beside the window of the goods
-Layout getLayout(const Extent& screenSize, unsigned contentHeight);
+/// The window with room for content of this height for a screen of this size, beside the window of the goods unless
+/// the player moved it to place
+Layout getLayout(const Extent& screenSize, unsigned contentHeight, const WindowPlace& place = WindowPlace());
 
 /// The window is open: shown state of the interface for the session, nothing of the game; closed at first
 bool isOpen();
@@ -40,12 +42,12 @@ void setOpen(bool open);
 bool isShown();
 /// Draws the window for player, if it is shown
 void draw(const GamePlayer& player);
-/// Closes the window (its cross), sets the standard values (the button under the content) or hands the press to the
-/// transport order; true if it is inside the window (the press is used up)
+/// Closes the window (its cross), begins to move it by its title bar, sets the standard values (the button under the
+/// content) or hands the press to the transport order; true if it is inside the window (the press is used up)
 bool onLeftDown(const Position& pos, const GamePlayer& player);
-/// Hands the move to the transport order; true while it drags something
+/// Moves the window dragged by its title bar or hands the move to the transport order; true while one drags something
 bool onMouseMove(const Position& pos, const GamePlayer& player);
-/// Hands the release to the transport order; true if it dragged something
+/// Lets go of the window or hands the release to the transport order; true if one dragged something
 bool onLeftUp(const Position& pos, const GamePlayer& player);
 
 } // namespace graphicsMod::farView::sidePanel

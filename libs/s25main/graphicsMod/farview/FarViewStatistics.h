@@ -8,6 +8,7 @@
 #include "Point.h"
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewWindowPlace.h"
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/StatisticTypes.h"
 #include <array>
@@ -139,9 +140,10 @@ struct Layout
     std::optional<Rect> note;
 };
 /// The window for the chart and the categories on a screen of this size, right of a window of the views whose right
-/// edge is at leftWindowRight (none: at the left edge of the screen), in the middle of the height
+/// edge is at leftWindowRight (none: at the left edge of the screen), in the middle of the height, unless the player
+/// moved it to place
 Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
-                 std::optional<int> leftWindowRight);
+                 std::optional<int> leftWindowRight, const WindowPlace& place = WindowPlace());
 /// The category the chart of a view shows for each player, none for all graphs of the view: shown state of the
 /// interface for the session, none at first
 std::optional<StatisticType> getFocus(View view);
@@ -160,9 +162,13 @@ void setOpen(bool open);
 bool isShown();
 /// Draws the window with the figures of player, if it is shown
 void draw(const GamePlayer& player);
-/// Closes the window (its cross), chooses the time or the category of a button or of a row of the legend; true if the
-/// press is inside the window (it is used up)
+/// Closes the window (its cross), begins to move it by its title bar, chooses the time or the category of a button or
+/// of a row of the legend; true if the press is inside the window (it is used up)
 bool onLeftDown(const Position& pos, const GamePlayer& player);
+/// Moves the window with the mouse while it is dragged by its title bar; true while it is
+bool onMouseMove(const Position& pos);
+/// Lets go of the window; true if it was dragged
+bool onLeftUp();
 
 /// The small button that opens and closes the window: at the right end of the first heading of the window at the left
 /// of each view, as high as that heading

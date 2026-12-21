@@ -62,6 +62,7 @@ namespace {
     bool isOpen_ = false;
     std::optional<unsigned> dragEntry_;
     uint8_t dragValue_ = 0;
+    WindowPlace place_;
 
     int getGroupHeight(const Group& group)
     {
@@ -76,7 +77,7 @@ namespace {
     Layout getLayoutFor(const std::vector<Group>& groups)
     {
         const Extent screenSize = VIDEODRIVER.getRenderSize();
-        return getLayout(screenSize, groups, panels::getLeftWindowRight(screenSize));
+        return getLayout(screenSize, groups, panels::getLeftWindowRight(screenSize), place_);
     }
 
     void cancelDrag() { dragEntry_.reset(); }
@@ -221,7 +222,8 @@ std::vector<unsigned> getColumnStarts(const std::vector<int>& heights, const uns
     return starts;
 }
 
-Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, const std::optional<int> leftWindowRight)
+Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, const std::optional<int> leftWindowRight,
+                 const WindowPlace& place)
 {
     std::vector<int> heights;
     for(const Group& group : groups)
@@ -253,6 +255,7 @@ Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, con
     const int rightmost = static_cast<int>(screenSize.x) - panels::SCREEN_MARGIN;
     if(layout.frame.right > rightmost)
         layout.frame.move(Position(std::max(panels::SCREEN_MARGIN, rightmost - width) - layout.frame.left, 0));
+    layout.frame = place.getFrame(screenSize, layout.frame);
 
     const int left = layout.frame.left;
     const int top = layout.frame.top;
@@ -352,6 +355,7 @@ void setOpen(const bool open)
 {
     isOpen_ = open;
     cancelDrag();
+    place_.stopDrag();
     if(open)
     {
         sidePanel::setOpen(false);
@@ -397,6 +401,8 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         setOpen(false);
         return true;
     }
+    if(place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.heading), pos))
+        return true;
     if(!panels::canChangeSettings(player))
         return true;
     if(isPointInRect(pos, layout.standardButton))
@@ -413,6 +419,8 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
 
 bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
+    if(followMouse(place_, pos, isShown()))
+        return true;
     if(!isShown() || !dragEntry_)
         return false;
     if(const std::optional<Rect> bar = getDraggedBar(getLayoutFor(getGroupsFor(player))))
@@ -422,6 +430,8 @@ bool onMouseMove(const Position& pos, const GamePlayer& player)
 
 bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
+    if(place_.stopDrag())
+        return true;
     if(!isShown() || !dragEntry_)
         return false;
     onMouseMove(pos, player);

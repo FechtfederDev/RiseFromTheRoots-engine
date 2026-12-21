@@ -86,6 +86,7 @@ namespace {
     StatisticTime time_ = StatisticTime::T15Minutes;
     bool isOpen_ = false;
     std::array<std::optional<StatisticType>, NUM_VIEWS> focus_{};
+    WindowPlace place_;
     /// The button drawn in this frame, for its tooltip over the other windows: shown state of the interface
     std::optional<Rect> buttonDrawn_;
 
@@ -211,7 +212,7 @@ namespace {
     Layout getLayoutFor(const Content& content)
     {
         const Extent screenSize = VIDEODRIVER.getRenderSize();
-        return getLayout(screenSize, content.categories, content.chart, panels::getLeftWindowRight(screenSize));
+        return getLayout(screenSize, content.categories, content.chart, panels::getLeftWindowRight(screenSize), place_);
     }
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
@@ -583,7 +584,7 @@ std::vector<DrawPoint> getCurve(const std::vector<unsigned>& values, const Rect&
 }
 
 Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
-                 const std::optional<int> leftWindowRight)
+                 const std::optional<int> leftWindowRight, const WindowPlace& place)
 {
     const int innerWidth = WIDTH - 2 * PAD;
     const auto numCurves = static_cast<int>(chart.curves.size());
@@ -601,6 +602,7 @@ Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& cat
         layout.frame =
           panels::getFrameBeside(screenSize, Rect(Position(*leftWindowRight, layout.frame.top), Extent(0, 0)), size);
     }
+    layout.frame = place.getFrame(screenSize, layout.frame);
     const int left = layout.frame.left + PAD;
     int y = layout.frame.top + PAD;
     layout.closeButton = Rect(Position(left, y), Extent(panels::CLOSE_SIZE, panels::CLOSE_SIZE));
@@ -669,6 +671,7 @@ bool isOpen()
 void setOpen(const bool open)
 {
     isOpen_ = open;
+    place_.stopDrag();
     if(open)
     {
         distribution::setOpen(false);
@@ -734,6 +737,8 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         setOpen(false);
         return true;
     }
+    if(place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.heading), pos))
+        return true;
     for(size_t i = 0; i < TIMES.size(); ++i)
     {
         if(isPointInRect(pos, layout.timeButtons[i]))
@@ -759,6 +764,16 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         }
     }
     return true;
+}
+
+bool onMouseMove(const Position& pos)
+{
+    return followMouse(place_, pos, isShown());
+}
+
+bool onLeftUp()
+{
+    return place_.stopDrag();
 }
 
 HeadingRow getHeadingRow(const Rect& row)

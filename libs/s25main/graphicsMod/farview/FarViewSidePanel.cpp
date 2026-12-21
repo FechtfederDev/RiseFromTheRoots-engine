@@ -28,19 +28,22 @@ namespace {
     constexpr int BUTTON_GAP = 8;
 
     bool isOpen_ = false;
+    WindowPlace place_;
 
     Layout getLayoutFor(const GamePlayer& player)
     {
-        return getLayout(VIDEODRIVER.getRenderSize(), transportOrder::getHeight(transportOrder::getNumEntries(player)));
+        return getLayout(VIDEODRIVER.getRenderSize(), transportOrder::getHeight(transportOrder::getNumEntries(player)),
+                         place_);
     }
 } // namespace
 
-Layout getLayout(const Extent& screenSize, const unsigned contentHeight)
+Layout getLayout(const Extent& screenSize, const unsigned contentHeight, const WindowPlace& place)
 {
     Layout layout;
     const int height = PAD + panels::CLOSE_SIZE + HEADING_GAP + static_cast<int>(contentHeight) + BUTTON_GAP
                        + static_cast<int>(panels::STANDARD_BUTTON_SIZE.y) + PAD;
-    layout.frame = panels::getFrameBeside(screenSize, goodsPanel::getLayout(screenSize).frame, Extent(WIDTH, height));
+    layout.frame = place.getFrame(
+      screenSize, panels::getFrameBeside(screenSize, goodsPanel::getLayout(screenSize).frame, Extent(WIDTH, height)));
     const int left = layout.frame.left;
     const int top = layout.frame.top;
     const int innerWidth = WIDTH - 2 * PAD;
@@ -64,6 +67,7 @@ void setOpen(const bool open)
 {
     isOpen_ = open;
     transportOrder::cancelDrag();
+    place_.stopDrag();
     if(open)
     {
         distribution::setOpen(false);
@@ -100,6 +104,8 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         setOpen(false);
         return true;
     }
+    if(place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.heading), pos))
+        return true;
     if(isPointInRect(pos, layout.standardButton))
     {
         if(panels::canChangeSettings(player))
@@ -118,11 +124,15 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
 
 bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
+    if(followMouse(place_, pos, isShown()))
+        return true;
     return isShown() && transportOrder::onMouseMove(pos, player, getLayoutFor(player).content);
 }
 
 bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
+    if(place_.stopDrag())
+        return true;
     return isShown() && transportOrder::onLeftUp(pos, player, getLayoutFor(player).content);
 }
 
