@@ -268,7 +268,7 @@ std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Par
 {
     if(!mapTable::marksEnemy(params, isEnemyBuilding(world, viewerId, building), visibility))
         return std::nullopt;
-    const PointF middle = foot + militaryPlan::getGroundMiddle(building.getSize());
+    const PointF middle = foot + militaryPlan::getGroundMiddle(building.getSize(), building.getNation());
     return mapTable::getEnemyMark(params, middle.x, middle.y, world.getPlayer(building.getPlayer()).color);
 }
 

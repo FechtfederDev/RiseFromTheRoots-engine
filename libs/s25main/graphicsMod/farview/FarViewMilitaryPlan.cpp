@@ -11,6 +11,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "helpers/EnumArray.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "gameData/BuildingProperties.h"
 #include <algorithm>
@@ -28,12 +29,22 @@ namespace {
     constexpr unsigned GLOW_COLOR = 0xFFFFFFFF;
     /// The circle of the map table: pale bronze, engraved light on the slate
     constexpr unsigned RUNE_COLOR = 0xFFF2D49A;
-    /// The middle of the ground behind the foot in world pixels: a hut and a house stand on their node, the middle of
-    /// their ground a little above the foot; a castle covers its node and those west, north-west and north-east of it,
-    /// its walls reach further west than the nodes (measured on the fortresses drawn at zoom 2)
-    constexpr float SMALL_GROUND_UP = 6.f;
-    constexpr float LARGE_GROUND_UP = 12.f;
-    constexpr float LARGE_GROUND_WEST = 22.f;
+    /// The middle of the ground of a building from its foot in world pixels, for each nation (Africans, Japanese,
+    /// Romans, Vikings, Babylonians) a hut, a house, a castle and a harbour: the middle between the left and the right
+    /// corner of the ground the building stands on, measured on the pictures of the original (a hut the mean of the
+    /// barracks and the guardhouse, a castle that of the fortress and the headquarters). In front of it the circle
+    /// shows as much as behind it. Below the foot is positive.
+    struct GroundMiddle
+    {
+        float x, y;
+    };
+    constexpr helpers::EnumArray<std::array<GroundMiddle, 4>, Nation> GROUND_MIDDLES = {{
+      {{{7.f, 2.f}, {4.f, 2.f}, {-13.f, -3.f}, {-16.f, 7.f}}},
+      {{{2.f, 1.f}, {2.f, -1.f}, {-9.f, -1.f}, {-2.f, 6.f}}},
+      {{{1.f, 1.f}, {-6.f, -2.f}, {-13.f, -3.f}, {-8.f, -7.f}}},
+      {{{-5.f, 3.f}, {-3.f, 4.f}, {-14.f, 3.f}, {0.f, 3.f}}},
+      {{{4.f, 2.f}, {0.f, 10.f}, {-19.f, -4.f}, {-6.f, 7.f}}},
+    }};
     /// The band of a catapult: brick red, it is the reach of danger
     constexpr unsigned BAND_COLOR = 0xFFD2643C;
     /// A soldier walking: a light the size of a carried ware (FarViewGoods) round his body
@@ -147,7 +158,7 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
             if(power <= 0.f || params_.glow <= 0.f)
                 return {};
             const float radius = (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH;
-            const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size);
+            const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size, building.nation);
             if(params_.hasRuneCircle)
                 return {Spot{middle.x, middle.y, mapTable::packRadiusAndPhase(radius, building.pulsePhase), power,
                              RUNE_COLOR, mapTable::getCircleKind(params_.hasNationOrnament, building.nation)}};
@@ -199,19 +210,21 @@ void beginFrame()
     mapTable::forgetPulses();
 }
 
-PointF getGroundMiddle(const BuildingQuality size)
+PointF getGroundMiddle(const BuildingQuality size, const Nation nation)
 {
+    unsigned column = 0;
     switch(size)
     {
-        case BuildingQuality::Castle:
-        case BuildingQuality::Harbor: return PointF(-LARGE_GROUND_WEST, -LARGE_GROUND_UP);
         case BuildingQuality::Nothing:
         case BuildingQuality::Flag:
         case BuildingQuality::Mine:
-        case BuildingQuality::Hut:
-        case BuildingQuality::House: return PointF(0.f, -SMALL_GROUND_UP);
+        case BuildingQuality::Hut: column = 0; break;
+        case BuildingQuality::House: column = 1; break;
+        case BuildingQuality::Castle: column = 2; break;
+        case BuildingQuality::Harbor: column = 3; break;
     }
-    return PointF(0.f, -SMALL_GROUND_UP);
+    const GroundMiddle& middle = GROUND_MIDDLES[nation][column];
+    return PointF(middle.x, middle.y);
 }
 
 float getTopHeight(const BuildingQuality size)

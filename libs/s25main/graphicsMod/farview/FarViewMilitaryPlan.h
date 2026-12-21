@@ -109,10 +109,11 @@ struct SymbolPlace
 std::vector<SymbolPlace> getSymbolPlaces(const PointF& top, const std::array<unsigned, NUM_RANKS>& soldiersByRank,
                                          float width, float step);
 
-/// The middle of the ground a building of a size covers, from its foot in pixels of the world: the circle under it lies
-/// round it. A hut and a house stand on the ground round their node, a castle and a harbour cover the nodes west,
-/// north-west and north-east of it too: its middle lies west of and behind the foot.
-PointF getGroundMiddle(BuildingQuality size);
+/// The middle of the ground a building of a size and nation stands on, from its foot in pixels of the world: the circle
+/// under it lies round it, as much of it in front of the building as behind it. A hut and a house stand on the ground
+/// round their node, a castle and a harbour cover the nodes west, north-west and north-east of it too: its middle lies
+/// west of the foot.
+PointF getGroundMiddle(BuildingQuality size, Nation nation);
 
 /// The height of the top of a building of a size above its foot, in pixels of the world: where its troops stand (a
 /// hut and a mine are some 40 pixels high, a house 55, a castle and a harbour 75)

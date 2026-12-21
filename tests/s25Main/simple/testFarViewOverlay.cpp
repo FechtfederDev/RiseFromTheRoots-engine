@@ -265,20 +265,38 @@ BOOST_AUTO_TEST_CASE(TheCircleLiesInTheMiddleOfTheGroundOfItsBuilding)
         const militaryPlan::PlanRenderer renderer(params);
         for(const farView::BuildingFacts& building : {fortress, hut})
         {
-            const PointF middle = PointF(building.x, building.y) + militaryPlan::getGroundMiddle(building.size);
+            const PointF middle =
+              PointF(building.x, building.y) + militaryPlan::getGroundMiddle(building.size, building.nation);
             const farView::Spot spot = renderer.getSpots(building).at(0);
             BOOST_TEST(spot.x == middle.x);
             BOOST_TEST(spot.y == middle.y);
-            BOOST_TEST(spot.y < building.y);
         }
     }
-    // A castle covers the nodes west and behind its own: its middle lies further back and west than that of a hut
-    const PointF castle = militaryPlan::getGroundMiddle(BuildingQuality::Castle);
-    const PointF small = militaryPlan::getGroundMiddle(BuildingQuality::Hut);
-    BOOST_TEST(castle.y < small.y);
-    BOOST_TEST(castle.x < small.x);
-    BOOST_TEST(castle.x == militaryPlan::getGroundMiddle(BuildingQuality::Harbor).x);
-    BOOST_TEST(small.x == militaryPlan::getGroundMiddle(BuildingQuality::House).x);
+}
+
+BOOST_AUTO_TEST_CASE(AsMuchOfTheCircleShowsInFrontOfABuildingAsBehindIt)
+{
+    // The barracks of the Romans: the ground it stands on reaches 13 pixels in front of the foot and 11 behind it (its
+    // left and right corner 0 and 2 above the foot, measured on the picture of the original). The circle once lay 6
+    // pixels behind the foot and showed far more of itself behind the barracks than in front of it.
+    const PointF barracks = militaryPlan::getGroundMiddle(BuildingQuality::Hut, Nation::Romans);
+    constexpr float front = 13.f;
+    constexpr float back = -11.f;
+    BOOST_TEST(std::abs((front - barracks.y) - (barracks.y - back)) <= 2.f);
+    for(const Nation nation : helpers::enumRange<Nation>())
+    {
+        // A hut stands on its node: the middle of its ground near the foot
+        const PointF hut = militaryPlan::getGroundMiddle(BuildingQuality::Hut, nation);
+        BOOST_TEST(std::abs(hut.y) <= 3.f);
+        // A castle covers the nodes west of its own and its walls reach further west: its middle lies west of a hut
+        const PointF castle = militaryPlan::getGroundMiddle(BuildingQuality::Castle, nation);
+        BOOST_TEST(castle.x < hut.x - 8.f);
+        // The mines and flags of the plan as huts
+        BOOST_TEST(militaryPlan::getGroundMiddle(BuildingQuality::Mine, nation).y == hut.y);
+    }
+    // Each nation builds otherwise: the middle follows its pictures
+    BOOST_TEST(militaryPlan::getGroundMiddle(BuildingQuality::Hut, Nation::Africans).x
+               != militaryPlan::getGroundMiddle(BuildingQuality::Hut, Nation::Vikings).x);
 }
 
 BOOST_AUTO_TEST_CASE(TheCircleBearsTheOrnamentOfTheNationOfItsBuilding)
@@ -297,12 +315,11 @@ BOOST_AUTO_TEST_CASE(TheCircleBearsTheOrnamentOfTheNationOfItsBuilding)
     BOOST_TEST((kindOf(params, Nation::Africans) == farView::SpotKind::CircleZigzag));
     BOOST_TEST((kindOf(params, Nation::Japanese) == farView::SpotKind::CircleWaves));
     BOOST_TEST((kindOf(params, Nation::Babylonians) == farView::SpotKind::CircleRosettes));
-    // The ornament tells nothing else: the same place, size, phase and power as the ticks
+    // The ornament tells nothing else: the same size, phase and power as the ticks (the place follows the pictures of
+    // the nation, see AsMuchOfTheCircleShowsInFrontOfABuildingAsBehindIt)
     const farView::Spot ornament = militaryPlan::PlanRenderer(params).getSpots(building).at(0);
     building.nation = Nation::Vikings;
     const farView::Spot ticks = militaryPlan::PlanRenderer(params).getSpots(building).at(0);
-    BOOST_TEST(ornament.x == ticks.x);
-    BOOST_TEST(ornament.y == ticks.y);
     BOOST_TEST(ornament.radius == ticks.radius);
     BOOST_TEST(ornament.strength == ticks.strength);
     BOOST_TEST(ornament.color == ticks.color);

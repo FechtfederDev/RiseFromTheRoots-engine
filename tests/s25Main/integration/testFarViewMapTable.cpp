@@ -163,13 +163,14 @@ BOOST_FIXTURE_TEST_CASE(TheMarkOfAnEnemyIsTheSameWhateverItsTroopsAndLiesAsTheOw
     BOOST_TEST(withoutTroops->radius == withAPrivate->radius);
     BOOST_TEST(withoutTroops->strength == withAPrivate->strength);
     // In the middle of the ground of the building, as the circle under an own one of its size
-    const PointF middle = FOOT + militaryPlan::getGroundMiddle(tower.getSize());
+    const PointF middle = FOOT + militaryPlan::getGroundMiddle(tower.getSize(), tower.getNation());
     BOOST_TEST(withAPrivate->x == middle.x);
     BOOST_TEST(withAPrivate->y == middle.y);
     const noBaseBuilding& fortress = build(world, BuildingType::Fortress, ENEMY, Position(-4, 4));
     const std::optional<farView::Spot> onFortress = markOf(world, fortress, Visibility::Visible);
     BOOST_TEST_REQUIRE(onFortress.has_value());
-    BOOST_TEST(onFortress->y == (FOOT + militaryPlan::getGroundMiddle(BuildingQuality::Castle)).y);
+    BOOST_TEST(onFortress->y
+               == (FOOT + militaryPlan::getGroundMiddle(BuildingQuality::Castle, fortress.getNation())).y);
     BOOST_TEST(onFortress->radius == withAPrivate->radius);
     // The own fortress and a catapult of an enemy: no mark, the mark without a band
     BOOST_TEST(!markOf(world, build(world, BuildingType::Fortress, VIEWER), Visibility::Visible));
