@@ -493,19 +493,23 @@ BOOST_AUTO_TEST_CASE(AnEnemyIsHighlightedOnlyWhereTheViewerSeesItNow)
     BOOST_TEST(!mapTable::highlightsEnemy(off, true, Visibility::Visible));
 }
 
-BOOST_AUTO_TEST_CASE(WithTheMarkOfEnemiesAnEnemyBearsAMarkInsteadOfTheHighlight)
+BOOST_AUTO_TEST_CASE(WithTheMarkOfEnemiesAnEnemyBearsTheMarkBesidesTheHighlight)
 {
     mapTable::Params params{true, 1.f, 5.f, 2.5f};
     params.enemies = 0.8f;
     params.hasEnemyMark = true;
     BOOST_TEST(mapTable::marksEnemy(params, true, Visibility::Visible));
-    BOOST_TEST(!mapTable::highlightsEnemy(params, true, Visibility::Visible));
-    // Seen now only, of enemies only, not with the opacity at 0
+    BOOST_TEST(mapTable::highlightsEnemy(params, true, Visibility::Visible));
+    // Seen now only, of enemies only, not with the opacity at 0: neither the mark nor the highlight
     BOOST_TEST(!mapTable::marksEnemy(params, true, Visibility::FogOfWar));
+    BOOST_TEST(!mapTable::highlightsEnemy(params, true, Visibility::FogOfWar));
+    BOOST_TEST(!mapTable::marksEnemy(params, true, Visibility::Invisible));
+    BOOST_TEST(!mapTable::highlightsEnemy(params, false, Visibility::Visible));
     BOOST_TEST(!mapTable::marksEnemy(params, false, Visibility::Visible));
     mapTable::Params off = params;
     off.enemies = 0.f;
     BOOST_TEST(!mapTable::marksEnemy(off, true, Visibility::Visible));
+    BOOST_TEST(!mapTable::highlightsEnemy(off, true, Visibility::Visible));
     // Without the switch the highlight, no mark
     off = params;
     off.hasEnemyMark = false;

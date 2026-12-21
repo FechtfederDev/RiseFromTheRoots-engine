@@ -37,7 +37,7 @@ struct Params
                                ///< interface
     bool hasBorders = false;   ///< "far_view_military_borders": the own border strong, those of others dashed
     float enemies = 0.f;       ///< "far_view_military_enemy_percent" as a share: the highlight of an enemy, 1 as an own
-    bool hasEnemyMark = false; ///< "far_view_military_enemy_mark": a mark of the opacity of enemies, no highlight
+    bool hasEnemyMark = false; ///< "far_view_military_enemy_mark": a mark of enemies besides the highlight
     bool hasNationOrnament = false; ///< "far_view_military_rune_nation": the ornament of the nation in the circle
     float risePx = 0.f; ///< "far_view_military_rune_rise_px": world pixels the ornament of a strong circle rises
     unsigned motes = 0; ///< "far_view_military_rune_motes": motes of light rising from a strong circle
@@ -90,9 +90,9 @@ float packRadiusAndPhase(float radiusPx, float phase);
 
 /// A military building or catapult of a player the viewer is not allied with (isEnemy) is highlighted (by
 /// Params::enemies): while the map table and the highlight of enemies are shown and only where the viewer sees the
-/// building now, never in the fog of war (there the map shows what it saw last). Not with the mark of enemies.
+/// building now, never in the fog of war (there the map shows what it saw last). Also with the mark of enemies.
 bool highlightsEnemy(const Params& params, bool isEnemy, Visibility visibility);
-/// Such a building bears the mark of an enemy instead: the same as highlightsEnemy with the mark of enemies chosen
+/// Such a building bears the mark of an enemy besides: the same as highlightsEnemy with the mark of enemies chosen
 bool marksEnemy(const Params& params, bool isEnemy, Visibility visibility);
 /// The mark of an enemy round (x, y) in world pixels, the middle of the ground of the building, in the colour of its
 /// owner (0xAARRGGBB): the same for every building, whatever its type or its troops

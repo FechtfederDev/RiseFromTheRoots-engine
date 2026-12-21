@@ -169,7 +169,7 @@ namespace {
 
 bool highlightsEnemy(const Params& params, const bool isEnemy, const Visibility visibility)
 {
-    return !params.hasEnemyMark && showsEnemy(params, isEnemy, visibility);
+    return showsEnemy(params, isEnemy, visibility);
 }
 
 bool marksEnemy(const Params& params, const bool isEnemy, const Visibility visibility)

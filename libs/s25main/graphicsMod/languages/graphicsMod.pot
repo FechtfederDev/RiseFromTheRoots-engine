@@ -2844,7 +2844,7 @@ msgid "Mark of enemies"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now bear a plain mark on the ground in the colour of their owner instead of being highlighted, its opacity that of the highlight (0 highlight, 1 mark)"
+msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now bear a plain mark on the ground in the colour of their owner besides their highlight, its opacity that of the highlight (0 off, 1 on)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
@@ -2872,7 +2872,7 @@ msgid "Military view as a map table: motes of light rising from the ornament of 
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Enemies as a mark (0 highlight, 1 mark)"
+msgid "Mark of enemies (0 off, 1 on)"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp

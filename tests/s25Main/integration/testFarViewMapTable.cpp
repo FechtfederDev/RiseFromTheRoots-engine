@@ -137,7 +137,7 @@ BOOST_FIXTURE_TEST_CASE(NoHighlightOfEnemiesWithoutTheMapTableOrItsSetting, Enem
     BOOST_TEST(highlightOf(world, woodcutter, Visibility::Visible) == 0.f);
 }
 
-BOOST_FIXTURE_TEST_CASE(WithTheMarkAnEnemyIsMarkedOnlyWhereSeenNowAndNotHighlighted, EnemyFixture)
+BOOST_FIXTURE_TEST_CASE(WithTheMarkAnEnemyIsMarkedOnlyWhereSeenNowAndStillHighlighted, EnemyFixture)
 {
     const noBaseBuilding& tower = build(world, BuildingType::Watchtower, ENEMY);
     BOOST_TEST(!markOf(world, tower, Visibility::FogOfWar));
@@ -146,8 +146,9 @@ BOOST_FIXTURE_TEST_CASE(WithTheMarkAnEnemyIsMarkedOnlyWhereSeenNowAndNotHighligh
     BOOST_TEST_REQUIRE(mark.has_value());
     BOOST_TEST((mark->kind == farView::SpotKind::EnemyMark));
     BOOST_TEST(mark->color == world.getPlayer(ENEMY).color);
-    // The mark instead of the highlight
-    BOOST_TEST(farView::getEnemyHighlight(world, getMarkParams(), VIEWER, Visibility::Visible, tower) == 0.f);
+    // The mark besides the highlight, both only where seen now
+    BOOST_TEST(farView::getEnemyHighlight(world, getMarkParams(), VIEWER, Visibility::Visible, tower) > 0.f);
+    BOOST_TEST(farView::getEnemyHighlight(world, getMarkParams(), VIEWER, Visibility::FogOfWar, tower) == 0.f);
     // Without the switch no mark
     BOOST_TEST(!farView::getEnemyMark(world, getShownParams(), VIEWER, Visibility::Visible, tower, FOOT));
 }

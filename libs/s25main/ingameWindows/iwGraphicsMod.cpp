@@ -159,7 +159,7 @@ const std::array<SliderPage, 11> sliderPages = {{
    {{gettext_noop("Circle"), gettext_noop("Loop of a single private"), gettext_noop("Loop at full troops"),
      gettext_noop("Grid"), gettext_noop("Nodes across a cell"), gettext_noop("Width of the lines"),
      gettext_noop("Own border strong, others dashed"), gettext_noop("Highlight of enemies seen"),
-     gettext_noop("Enemies as a mark (0 highlight, 1 mark)"), gettext_noop("Ornament of the nations (0 off, 1 on)"),
+     gettext_noop("Mark of enemies (0 off, 1 on)"), gettext_noop("Ornament of the nations (0 off, 1 on)"),
      gettext_noop("Rise of the strong (px)"), gettext_noop("Motes of the strong")}}},
   {gettext_noop("Far view blueprint"),
    graphicsMod::reg::Key::far_view,

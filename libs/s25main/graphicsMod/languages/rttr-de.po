@@ -2844,8 +2844,8 @@ msgid "Mark of enemies"
 msgstr "Marke der Gegner"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now bear a plain mark on the ground in the colour of their owner instead of being highlighted, its opacity that of the highlight (0 highlight, 1 mark)"
-msgstr "Militär als Kartentisch: Militärgebäude und Katapulte der Gegner, wo sie gerade zu sehen sind, tragen eine schlichte Marke am Boden in der Farbe ihres Besitzers statt hervorgehoben zu werden, ihre Deckkraft die der Hervorhebung (0 Hervorhebung, 1 Marke)"
+msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now bear a plain mark on the ground in the colour of their owner besides their highlight, its opacity that of the highlight (0 off, 1 on)"
+msgstr "Militär als Kartentisch: Militärgebäude und Katapulte der Gegner, wo sie gerade zu sehen sind, tragen neben ihrer Hervorhebung eine schlichte Marke am Boden in der Farbe ihres Besitzers, ihre Deckkraft die der Hervorhebung (0 aus, 1 an)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Ornament of the nations"
@@ -2872,8 +2872,8 @@ msgid "Military view as a map table: motes of light rising from the ornament of 
 msgstr "Militär als Kartentisch: Lichtfunken, die vom Ornament des Kreises unter einem starken Militärgebäude aufsteigen (0 keine)"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Enemies as a mark (0 highlight, 1 mark)"
-msgstr "Gegner als Marke (0 Hervorhebung, 1 Marke)"
+msgid "Mark of enemies (0 off, 1 on)"
+msgstr "Marke der Gegner (0 aus, 1 an)"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Ornament of the nations (0 off, 1 on)"
