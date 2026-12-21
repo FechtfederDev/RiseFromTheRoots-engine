@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "driver/PointerHold.h"
 #include "driver/VideoDriver.h"
 #include <SDL.h>
 
@@ -61,7 +62,14 @@ private:
     void updateCurrentSizes();
     void moveWindowToCenter();
     void updateCurrentDisplayMode();
+    /// Position of a mouse button event in view space, the reported one while the pointer is held
+    Position GetEventPos(int screenX, int screenY) const;
+    /// Warp the system pointer to the position of a held pointer and follow it again
+    void ReleasePointer();
 
     SDL_Window* window;
     SDL_GLContext context;
+    /// Warping the system pointer is asynchronous, so warps during a drag are emulated by holding the pointer
+    bool isWarpUnreliable_;
+    PointerHold pointerHold_;
 };

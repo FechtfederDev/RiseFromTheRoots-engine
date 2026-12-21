@@ -19,6 +19,7 @@
 #include <SDL_video.h>
 #include <algorithm>
 #include <memory>
+#include <string>
 
 #ifdef _WIN32
 #    include <boost/nowide/convert.hpp>
@@ -114,7 +115,9 @@ const char* GetDriverName()
 #endif
 }
 
-VideoSDL2::VideoSDL2(VideoDriverLoaderInterface* CallBack) : VideoDriver(CallBack), window(nullptr), context(nullptr) {}
+VideoSDL2::VideoSDL2(VideoDriverLoaderInterface* CallBack)
+    : VideoDriver(CallBack), window(nullptr), context(nullptr), isWarpUnreliable_(false)
+{}
 
 VideoSDL2::~VideoSDL2()
 {
@@ -134,6 +137,16 @@ bool VideoSDL2::initialize()
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     if(CHECK_SDL(SDL_InitSubSystem(SDL_INIT_VIDEO)))
         initialized = true;
+    // Wayland applies a warp asynchronously: motion reported meanwhile is relative to the old pointer position
+    const char* sdlVideoDriver = SDL_GetCurrentVideoDriver();
+    isWarpUnreliable_ = initialized && sdlVideoDriver && std::string(sdlVideoDriver) == "wayland";
+    if(isWarpUnreliable_)
+    {
+        // SDL 3 (also behind sdl2-compat) turns two warps to the center of the window within 30 ms into relative
+        // mouse mode while the cursor is hidden: the pointer is locked and moves without the acceleration of the
+        // system for the rest of the session. The pointer hold warps towards the center itself
+        SDL_SetHint("SDL_MOUSE_EMULATE_WARP_WITH_RELATIVE", "0");
+    }
 
     return initialized;
 }
@@ -149,6 +162,7 @@ void VideoSDL2::cleanUp()
         SDL_DestroyWindow(window);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     initialized = false;
+    pointerHold_.release();
 }
 
 void VideoSDL2::updateCurrentSizes()
@@ -377,6 +391,10 @@ bool VideoSDL2::messageLoop()
                         updateCurrentSizes();
                         CallBack->windowResized();
                     }
+                } else if(ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST && pointerHold_.isHeld())
+                {
+                    // The release of the button may go to another window
+                    mouse_xy.pos = pointerHold_.release();
                 }
             }
             break;
@@ -429,7 +447,7 @@ bool VideoSDL2::messageLoop()
                 break;
             }
             case SDL_MOUSEBUTTONDOWN:
-                mouse_xy.pos = getGuiScale().screenToView(Position(ev.button.x, ev.button.y));
+                mouse_xy.pos = GetEventPos(ev.button.x, ev.button.y);
 
                 switch(ev.button.button)
                 {
@@ -450,7 +468,7 @@ bool VideoSDL2::messageLoop()
                 }
                 break;
             case SDL_MOUSEBUTTONUP:
-                mouse_xy.pos = getGuiScale().screenToView(Position(ev.button.x, ev.button.y));
+                mouse_xy.pos = GetEventPos(ev.button.x, ev.button.y);
 
                 switch(ev.button.button)
                 {
@@ -469,6 +487,8 @@ bool VideoSDL2::messageLoop()
                         CallBack->msgMiddleUp(mouse_xy);
                         break;
                 }
+                if(!mouse_xy.ldown && !mouse_xy.rdown && !mouse_xy.mdown)
+                    ReleasePointer();
                 break;
             case SDL_MOUSEWHEEL:
             {
@@ -485,12 +505,23 @@ bool VideoSDL2::messageLoop()
             break;
             case SDL_MOUSEMOTION:
             {
-                const auto newPos = getGuiScale().screenToView(Position(ev.motion.x, ev.motion.y));
+                const Position screenPos(ev.motion.x, ev.motion.y);
+                const auto newPos = pointerHold_.isHeld() ?
+                                      pointerHold_.move(screenPos, getGuiScale(), getRenderSize()) :
+                                      getGuiScale().screenToView(screenPos);
+                const VideoMode windowSize = getWindowSize();
+                // Keep the held system pointer away from the edge of the window, where its motion would end
+                if(const auto target = pointerHold_.recenter(Extent(windowSize.width, windowSize.height)))
+                    SDL_WarpMouseInWindow(window, target->x, target->y);
                 // Avoid duplicate events especially when warping the mouse
                 if(newPos != mouse_xy.pos)
                 {
                     mouse_xy.pos = newPos;
+                    const bool isDragging =
+                      (mouse_xy.ldown || mouse_xy.rdown || mouse_xy.mdown) && mouse_xy.num_tfingers == 0;
+                    pointerHold_.beginMotion(screenPos, isDragging);
                     CallBack->msgMouseMove(mouse_xy);
+                    pointerHold_.endMotion();
                 }
             }
             break;
@@ -582,8 +613,26 @@ OpenGL_Loader_Proc VideoSDL2::getLoaderFunction() const
 
 void VideoSDL2::setMousePos(Position pos)
 {
-    const auto screenPos = getGuiScale().viewToScreen(pos);
     mouse_xy.pos = pos;
+    if(isWarpUnreliable_ && pointerHold_.warp(pos))
+        return;
+    const auto screenPos = getGuiScale().viewToScreen(pos);
+    SDL_WarpMouseInWindow(window, screenPos.x, screenPos.y);
+}
+
+Position VideoSDL2::GetEventPos(int screenX, int screenY) const
+{
+    if(pointerHold_.isHeld())
+        return mouse_xy.pos;
+    return getGuiScale().screenToView(Position(screenX, screenY));
+}
+
+void VideoSDL2::ReleasePointer()
+{
+    if(!pointerHold_.isHeld())
+        return;
+    mouse_xy.pos = pointerHold_.release();
+    const auto screenPos = getGuiScale().viewToScreen(mouse_xy.pos);
     SDL_WarpMouseInWindow(window, screenPos.x, screenPos.y);
 }
 

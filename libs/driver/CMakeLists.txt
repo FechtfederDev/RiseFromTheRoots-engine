@@ -14,12 +14,14 @@ enable_warnings(driver)
 set(RTTR_DRIVER_INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src/DriverInterface.cpp CACHE INTERNAL "")
 
 add_library(videodrv STATIC
+    src/PointerHold.cpp
     src/VideoDriver.cpp
     include/driver/DriverInterfaceVersion.h
     include/driver/exportImport.h
     include/driver/Interface.h
     include/driver/KeyEvent.h
     include/driver/MouseCoords.h
+    include/driver/PointerHold.h
     include/driver/VideoDriver.h
     include/driver/VideoDriverLoaderInterface.h
     include/driver/VideoInterface.h
