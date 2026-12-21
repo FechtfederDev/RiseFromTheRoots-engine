@@ -6,6 +6,8 @@
 
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "gameTypes/Nation.h"
+#include "gameData/MaxPlayers.h"
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -43,6 +45,14 @@ struct Params
     unsigned motes = 0;        ///< "far_view_military_rune_motes": motes of light rising from a strong circle
     float enemySoldiers = 0.f; ///< "far_view_military_enemy_soldier_percent" as a share: the light of an enemy
                                ///< soldier, 1 as an own
+    float zones = 0.f;         ///< "far_view_military_zones_percent" as a share: opacity of the hatching of the zones
+                               ///< of the own land (militaryZones)
+    float enemyLand = 0.f;     ///< "far_view_military_enemy_land_percent" as a share: opacity of the dots on the
+                               ///< land of enemies
+    float zoneLine = 1.f;      ///< Width of a line of the hatching of the zones in pixels of the interface
+    float zoneSpacing = 20.f;  ///< World pixels from a line of the hatching of the zones to the next
+    float landDot = 2.f;       ///< Width of a dot on the land of enemies in pixels of the interface
+    float landSpacing = 20.f;  ///< World pixels from a dot on the land of enemies to the next in its row
 };
 /// The values of the settings; isShown only while the military view as a plan is shown
 Params getParams();
@@ -102,14 +112,32 @@ bool marksEnemy(const Params& params, bool isEnemy, Visibility visibility);
 /// owner (0xAARRGGBB): the same for every building, whatever its type or its troops
 Spot getEnemyMark(const Params& params, float x, float y, unsigned color);
 
-/// The grid follows the ground: the grid is shown (the map table and a share above 0)
+/// The nodes of the ground are needed: for the grid to follow them or for the zones of the land (the map table and a
+/// share of the one or the other above 0)
 bool needsGround(const Params& params);
+/// The zones of the land are drawn (the map table and a share of the own zones or of the land of enemies above 0)
+bool showsZones(const Params& params);
+/// The pattern of the zones as the shader takes it (fvZonePattern): the spacing of the lines of the hatching, the width
+/// of a line, the spacing of the dots on the land of enemies and the width of a dot; the spacings at least a pixel
+std::array<float, 4> getZonePattern(const Params& params);
 /// Width of a line of the grid in pixels of the screen at the scale of the interface guiScale (1 at 100 %): as wide at
 /// every zoom, wider only with the scale of the interface
 float getGridLinePx(const Params& params, float guiScale);
-/// The altitudes of the nodes for the grid of this frame, rows of columns nodes from the node (firstX, firstY) as the
-/// world view counts them (beyond the edge of the map as it repeats); empty for none, the grid then lies flat
-void setGround(int firstX, int firstY, unsigned columns, std::vector<uint8_t> altitudes);
+/// The nodes of the ground of a frame: rows of columns nodes from the node (firstX, firstY) as the world view counts
+/// them (beyond the edge of the map as it repeats)
+struct Ground
+{
+    int firstX = 0, firstY = 0;
+    unsigned columns = 0;
+    /// The altitude of each node; empty for none, the grid then lies flat and no zone is drawn
+    std::vector<uint8_t> altitudes;
+    /// The code of each node by its zone (militaryZones::getCodes), empty for none
+    std::vector<uint8_t> zones;
+    /// Colour of each player (0xAARRGGBB) for the land of enemies
+    std::array<unsigned, MAX_PLAYERS> colors{};
+};
+/// The nodes of the ground of this frame for the grid and the zones
+void setGround(Ground nodes);
 
 /// Sets the uniforms of the map table in the colour program (bound) of the map look, every frame: the circles glow as
 /// much as runeGlow, the glow of the military view as a plan (militaryPlan::Params::glow)

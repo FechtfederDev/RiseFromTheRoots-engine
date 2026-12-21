@@ -72,8 +72,7 @@ bool DrawScope::beginObjects()
     farView::militaryPlan::beginFrame();
     farView::workshops::beginFrame(frame::current(), view_, farView::economyPanel::getHovered);
     farView::workshopCauses::beginFrame();
-    farView::observeGround(view_.getWorld(), view_.getViewer().getTerrainRenderer(), view_.getFirstPt(),
-                           view_.getLastPt());
+    farView::observeGround(view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
         farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),

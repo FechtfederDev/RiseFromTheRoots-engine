@@ -591,18 +591,19 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
     const glslTest::Interface fs =
       glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
-    BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{"bpBorderGain", "bpChain",      "bpCopper",       "bpHighlightOutline",
-                                           "bpLook",       "bpPulse",      "bpShimmer",      "bpTime",
-                                           "colour",       "colourKept",   "contrast",       "cover",
-                                           "fvA",          "fvB",          "fvCount",        "fvGrid",
-                                           "fvGround",     "fvGroundArea", "fvRune",         "fvRuneNation",
-                                           "fvRuneRise",   "fvTime",       "glow",           "hue",
-                                           "image",        "invSize",      "numPlayerTints", "paper",
-                                           "pivot",        "planOrigin",   "planScale",      "planShare",
-                                           "planStrong",   "playerTints",  "roadKept",       "roadLight",
-                                           "saturation",   "style"}),
-               boost::test_tools::per_element());
+    std::set<std::string> uniforms{"bpBorderGain", "bpChain",      "bpCopper",       "bpHighlightOutline",
+                                   "bpLook",       "bpPulse",      "bpShimmer",      "bpTime",
+                                   "colour",       "colourKept",   "contrast",       "cover",
+                                   "fvA",          "fvB",          "fvCount",        "fvGrid",
+                                   "fvGround",     "fvGroundArea", "fvRune",         "fvRuneNation",
+                                   "fvRuneRise",   "fvTime",       "glow",           "hue",
+                                   "image",        "invSize",      "numPlayerTints", "paper",
+                                   "pivot",        "planOrigin",   "planScale",      "planShare",
+                                   "planStrong",   "playerTints",  "roadKept",       "roadLight",
+                                   "saturation",   "style"};
+    // (the zones of the land on the map table, FarViewMilitaryZones.glsl)
+    uniforms.insert({"fvLandColours", "fvZonePattern", "fvZones"});
+    BOOST_TEST(fs.getUniformNames() == uniforms, boost::test_tools::per_element());
     for(const char* sampler : {"image", "cover", "glow"})
         BOOST_TEST(fs.uniforms.at(sampler).type == "sampler2D", sampler);
     BOOST_TEST(fs.uniforms.at("playerTints").count == mapLook::MAX_PLAYER_COLOURS);

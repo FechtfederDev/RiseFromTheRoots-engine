@@ -15,6 +15,7 @@
 #include "gameTypes/MapTypes.h"
 #include <glad/glad.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -40,20 +41,19 @@ namespace {
     /// strong troops on (FV_RUNE_STRONG_FROM and FV_RUNE_STRONG_FULL of the shader)
     constexpr float STRONG_FROM = 0.5f;
     constexpr float STRONG_FULL = 0.8f;
-    /// Texture unit of the altitudes of the ground in the colour pass of the map look (it binds 0 to 2)
+    /// Texture unit of the nodes of the ground in the colour pass of the map look (it binds 0 to 2)
     constexpr int GROUND_UNIT = 3;
 
-    /// The altitudes of the nodes of this frame for the grid and their texture
-    struct Ground
+    /// The nodes of this frame for the grid and the zones and their texture: a texel per node, its luminance the
+    /// altitude and its alpha the code of the zone
+    struct GroundTexture
     {
-        int firstX = 0, firstY = 0;
-        unsigned columns = 0;
-        std::vector<uint8_t> altitudes;
+        Ground nodes;
         gl::Texture texture;
     };
-    Ground& ground()
+    GroundTexture& ground()
     {
-        static Ground g;
+        static GroundTexture g;
         return g;
     }
 
@@ -79,7 +79,13 @@ Params getParams()
                   reg::value(reg::Key::far_view_military_rune_nation) > 0,
                   static_cast<float>(reg::value(reg::Key::far_view_military_rune_rise_px)),
                   static_cast<unsigned>(reg::value(reg::Key::far_view_military_rune_motes)),
-                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_soldier_percent)) / 100.f};
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_soldier_percent)) / 100.f,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_zones_percent)) / 100.f,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_land_percent)) / 100.f,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_zones_line_percent)) / 100.f,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_zones_spacing_px)),
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_land_dot_percent)) / 100.f,
+                  static_cast<float>(reg::value(reg::Key::far_view_military_enemy_land_spacing_px))};
 }
 
 SpotKind getCircleKind(const bool hasNationOrnament, const Nation nation)
@@ -182,7 +188,17 @@ Spot getEnemyMark(const Params& params, const float x, const float y, const unsi
 
 bool needsGround(const Params& params)
 {
-    return params.isShown && params.grid > 0.f;
+    return params.isShown && (params.grid > 0.f || showsZones(params));
+}
+
+bool showsZones(const Params& params)
+{
+    return params.isShown && (params.zones > 0.f || params.enemyLand > 0.f);
+}
+
+std::array<float, 4> getZonePattern(const Params& params)
+{
+    return {std::max(params.zoneSpacing, 1.f), params.zoneLine, std::max(params.landSpacing, 1.f), params.landDot};
 }
 
 float getGridLinePx(const Params& params, const float guiScale)
@@ -191,23 +207,27 @@ float getGridLinePx(const Params& params, const float guiScale)
     return params.gridWidth * guiScale;
 }
 
-void setGround(const int firstX, const int firstY, const unsigned columns, std::vector<uint8_t> altitudes)
+void setGround(Ground nodes)
 {
-    RTTR_Assert(columns > 0u || altitudes.empty());
-    RTTR_Assert(altitudes.empty() || altitudes.size() % columns == 0u);
-    Ground& g = ground();
-    g.firstX = firstX;
-    g.firstY = firstY;
-    g.columns = columns;
-    g.altitudes = std::move(altitudes);
+    RTTR_Assert(nodes.columns > 0u || nodes.altitudes.empty());
+    RTTR_Assert(nodes.altitudes.empty() || nodes.altitudes.size() % nodes.columns == 0u);
+    RTTR_Assert(nodes.zones.empty() || nodes.zones.size() == nodes.altitudes.size());
+    ground().nodes = std::move(nodes);
 }
 
 namespace {
-    /// Uploads the altitudes of the frame into the texture of the ground, false without any
-    bool uploadGround(Ground& g)
+    /// Uploads the nodes of the frame into the texture of the ground, false without any
+    bool uploadGround(GroundTexture& g)
     {
-        if(g.altitudes.empty())
+        const Ground& nodes = g.nodes;
+        if(nodes.altitudes.empty())
             return false;
+        std::vector<uint8_t> texels(nodes.altitudes.size() * 2u);
+        for(size_t i = 0; i < nodes.altitudes.size(); i++)
+        {
+            texels[2u * i] = nodes.altitudes[i];
+            texels[2u * i + 1u] = nodes.zones.empty() ? 0u : nodes.zones[i];
+        }
         if(!g.texture.isValid())
             g.texture.create();
         glActiveTexture(GL_TEXTURE0 + GROUND_UNIT);
@@ -217,9 +237,9 @@ namespace {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, static_cast<GLsizei>(g.columns),
-                     static_cast<GLsizei>(g.altitudes.size() / g.columns), 0, GL_LUMINANCE, GL_UNSIGNED_BYTE,
-                     g.altitudes.data());
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE_ALPHA, static_cast<GLsizei>(nodes.columns),
+                     static_cast<GLsizei>(nodes.altitudes.size() / nodes.columns), 0, GL_LUMINANCE_ALPHA,
+                     GL_UNSIGNED_BYTE, texels.data());
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glActiveTexture(GL_TEXTURE0);
         return true;
@@ -238,12 +258,26 @@ void upload(const unsigned program, const float runeGlow)
     const float guiScale = static_cast<float>(VIDEODRIVER.getGuiScale().percent()) / 100.f;
     glUniform4f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes),
                 getGridLinePx(p, guiScale), guiScale);
-    Ground& g = ground();
+    GroundTexture& g = ground();
+    const Ground& nodes = g.nodes;
     const bool hasGround = needsGround(p) && uploadGround(g);
+    // (a ground holds whole rows: setGround)
+    const auto rows = hasGround ? static_cast<unsigned>(nodes.altitudes.size() / nodes.columns) : 0u;
     glUniform1i(glGetUniformLocation(program, "fvGround"), GROUND_UNIT);
-    glUniform4f(glGetUniformLocation(program, "fvGroundArea"), static_cast<float>(g.firstX),
-                static_cast<float>(g.firstY), hasGround ? static_cast<float>(g.columns) : 0.f,
-                hasGround ? static_cast<float>(g.altitudes.size() / g.columns) : 0.f);
+    glUniform4f(glGetUniformLocation(program, "fvGroundArea"), static_cast<float>(nodes.firstX),
+                static_cast<float>(nodes.firstY), hasGround ? static_cast<float>(nodes.columns) : 0.f,
+                static_cast<float>(rows));
+    const bool hasZones = hasGround && showsZones(p) && !nodes.zones.empty();
+    glUniform2f(glGetUniformLocation(program, "fvZones"), hasZones ? p.zones : 0.f, hasZones ? p.enemyLand : 0.f);
+    const std::array<float, 4> pattern = getZonePattern(p);
+    glUniform4f(glGetUniformLocation(program, "fvZonePattern"), pattern[0], pattern[1], pattern[2], pattern[3]);
+    std::array<GLfloat, 3u * MAX_PLAYERS> colours{};
+    for(unsigned i = 0; i < MAX_PLAYERS; i++)
+    {
+        for(unsigned c = 0; c < 3u; c++)
+            colours[3u * i + c] = static_cast<GLfloat>((nodes.colors[i] >> (16u - 8u * c)) & 0xFFu) / 255.f;
+    }
+    glUniform3fv(glGetUniformLocation(program, "fvLandColours"), static_cast<GLsizei>(MAX_PLAYERS), colours.data());
 }
 
 void unbind()

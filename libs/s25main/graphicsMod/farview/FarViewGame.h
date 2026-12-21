@@ -16,6 +16,7 @@
 #include <vector>
 
 class GameWorldBase;
+class GameWorldViewer;
 class glArchivItem_Bitmap;
 enum class GO_Type : uint16_t;
 namespace captureMask {
@@ -198,10 +199,10 @@ float getEnemyHighlight(const GameWorldBase& world, const mapTable::Params& para
 std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
                                  Visibility visibility, const noBaseBuilding& building, const PointF& foot);
 
-/// The grid of the map table follows the ground: the altitudes of the nodes the world view draws ([firstPt, lastPt],
-/// a node more round them) for the frame (mapTable::setGround), none while the grid is not shown
-void observeGround(const GameWorldBase& world, const TerrainRenderer& terrainRenderer, const Position& firstPt,
-                   const Position& lastPt);
+/// The grid of the map table follows the ground and the zones of the land lie on it: the altitudes of the nodes the
+/// world view draws for viewer ([firstPt, lastPt], a node more round them) and their zones for the frame
+/// (mapTable::setGround), none while neither is shown
+void observeGround(const GameWorldViewer& viewer, const Position& firstPt, const Position& lastPt);
 
 void observeSurroundings(const frame::FrameContext& context, const GameWorldBase& world,
                          const TerrainRenderer& terrainRenderer, const DrawPoint& offset, const Position& firstPt,

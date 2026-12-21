@@ -169,19 +169,27 @@ float fvNodeAltitude(vec2 node)
     return texture2D(fvGround, uv).r * 255.0;
 }
 
-// The altitude of the ground at the point p of the flat map (the rows without their altitudes), as the triangles of the
-// terrain lie between their nodes. In units skewed by the half node between the rows the nodes of a row and of the
-// next are a square, split along one diagonal or the other.
-float fvGroundAltitude(vec2 p)
+// The square of the nodes round the point p of the flat map (the rows without their altitudes): in units skewed by the
+// half node between the rows the nodes of a row and of the next are a square, split along one diagonal or the other
+// as the triangles of the terrain lie between them. Its first node (i, row), p at (f, t) in it; aside above 0 if the
+// next row lies half a node to the right (the square split from (i + 1, row) to (i, row + 1)).
+void fvGroundSquare(vec2 p, out float i, out float row, out float f, out float t, out float aside)
 {
-    float row = floor(p.y / FV_ROW_PX);
-    float t = p.y / FV_ROW_PX - row;
+    row = floor(p.y / FV_ROW_PX);
+    t = p.y / FV_ROW_PX - row;
     float isOdd = mod(row, 2.0);
     // (the next row lies half a node to the right of an even row, to the left of an odd one)
-    float aside = 0.5 - isOdd;
+    aside = 0.5 - isOdd;
     float u = p.x / FV_NODE_PX - isOdd * 0.5 - t * aside;
-    float i = floor(u);
-    float f = u - i;
+    i = floor(u);
+    f = u - i;
+}
+
+// The altitude of the ground at the point p of the flat map, as the triangles of the terrain lie between their nodes
+float fvGroundAltitude(vec2 p)
+{
+    float i, row, f, t, aside;
+    fvGroundSquare(p, i, row, f, t, aside);
     float h00 = fvNodeAltitude(vec2(i, row));
     float h10 = fvNodeAltitude(vec2(i + 1.0, row));
     float h01 = fvNodeAltitude(vec2(i, row + 1.0));
@@ -600,6 +608,8 @@ void fvPlate(vec2 d, vec4 a, vec3 colour, bool hasEars, float screenPx, inout ve
     add = max(add, colour * FV_PLATE_GAUGE_GLOW * alarmA * opacity);
 }
 
+#include "farview/FarViewMilitaryZones.glsl"
+
 // The overlay at the pixel w of the map with the share of water there: ink (premultiplied colour, opacity) laid over the
 // ground, add the light added onto it, mark the light of the marks added onto everything
 void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
@@ -607,6 +617,8 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     ink = vec4(0.0);
     add = vec3(0.0);
     mark = vec3(0.0);
+    if(fvZones.x > 0.0 || fvZones.y > 0.0)
+        ink = fvLandZones(w, abs(planScale.x), ink);
     if(fvGrid.x > 0.0)
         ink = fvOver(ink, FV_GRID_COLOUR, fvGridLine(fvGroundPoint(w), abs(planScale.x)));
     // Bands: the signed distance of the union of all to their edge in pixels of the map (positive inside), the colour and

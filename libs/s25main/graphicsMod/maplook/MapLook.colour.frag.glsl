@@ -73,7 +73,7 @@ void main()
         result = clamp(rgb + light, 0.0, 1.0);
     else
         result = clamp(grey + (rgb - grey) * keep + shift + light, 0.0, 1.0);
-    if(fvCount > 0 || fvGrid.x > 0.0)
+    if(fvCount > 0 || fvGrid.x > 0.0 || fvZones.x > 0.0 || fvZones.y > 0.0)
     {
         vec4 ink;
         vec3 add;

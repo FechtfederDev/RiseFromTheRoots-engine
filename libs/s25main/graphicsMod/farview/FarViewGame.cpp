@@ -23,6 +23,7 @@
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "graphicsMod/farview/FarViewMilitaryZones.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
@@ -300,30 +301,42 @@ std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Par
     return mapTable::getEnemyMark(params, middle.x, middle.y, world.getPlayer(building.getPlayer()).color);
 }
 
-void observeGround(const GameWorldBase& world, const TerrainRenderer& terrainRenderer, const Position& firstPt,
-                   const Position& lastPt)
+void observeGround(const GameWorldViewer& viewer, const Position& firstPt, const Position& lastPt)
 {
-    if(!mapTable::needsGround(mapTable::getParams()))
+    const mapTable::Params params = mapTable::getParams();
+    if(!mapTable::needsGround(params))
     {
-        mapTable::setGround(0, 0, 0, {});
+        mapTable::setGround({});
         return;
     }
+    const GameWorldBase& world = viewer.getWorld();
+    const TerrainRenderer& terrainRenderer = viewer.getTerrainRenderer();
+    mapTable::Ground nodes;
     // (a node more on each side: the cells of the grid at the edge reach into the triangles beyond)
-    const int firstX = firstPt.x - 1, firstY = firstPt.y - 1;
-    const auto columns = static_cast<unsigned>(lastPt.x - firstPt.x + 3);
+    nodes.firstX = firstPt.x - 1;
+    nodes.firstY = firstPt.y - 1;
+    nodes.columns = static_cast<unsigned>(lastPt.x - firstPt.x + 3);
     const auto rows = static_cast<unsigned>(lastPt.y - firstPt.y + 3);
-    std::vector<uint8_t> altitudes;
-    altitudes.reserve(static_cast<size_t>(columns) * rows);
+    std::vector<MapPoint> pts;
+    pts.reserve(static_cast<size_t>(nodes.columns) * rows);
+    nodes.altitudes.reserve(pts.capacity());
     for(unsigned y = 0; y < rows; y++)
     {
-        for(unsigned x = 0; x < columns; x++)
+        for(unsigned x = 0; x < nodes.columns; x++)
         {
-            const MapPoint pt =
-              terrainRenderer.convertCoords(Position(firstX + static_cast<int>(x), firstY + static_cast<int>(y)));
-            altitudes.push_back(world.getNode(pt).altitude);
+            const MapPoint pt = terrainRenderer.convertCoords(
+              Position(nodes.firstX + static_cast<int>(x), nodes.firstY + static_cast<int>(y)));
+            pts.push_back(pt);
+            nodes.altitudes.push_back(world.getNode(pt).altitude);
         }
     }
-    mapTable::setGround(firstX, firstY, columns, std::move(altitudes));
+    if(mapTable::showsZones(params))
+    {
+        nodes.zones = militaryZones::getCodes(viewer, pts);
+        for(unsigned i = 0; i < world.getNumPlayers(); i++)
+            nodes.colors[i] = world.getPlayer(i).color;
+    }
+    mapTable::setGround(std::move(nodes));
 }
 
 bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)

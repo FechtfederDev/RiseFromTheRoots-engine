@@ -3,16 +3,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GlslInterface.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "graphicsMod/farview/FarViewMilitaryZones.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "helpers/EnumRange.h"
 #include "gameTypes/MapTypes.h"
 #include "gameData/MapConsts.h"
+#include "gameData/MaxPlayers.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -498,4 +502,61 @@ BOOST_AUTO_TEST_CASE(TheGridFollowsTheNodesOfTheGround)
     BOOST_TEST(fs.constants.at("FV_HEIGHT_PX") == static_cast<double>(HEIGHT_FACTOR));
 }
 
+BOOST_AUTO_TEST_CASE(TheZonesNeedTheGroundOnlyOnTheMapTableWithAShareOfThem)
+{
+    namespace militaryZones = graphicsMod::farView::militaryZones;
+    mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    // Neither grid nor zones: no ground
+    BOOST_TEST(!mapTable::showsZones(params));
+    BOOST_TEST(!mapTable::needsGround(params));
+    // The zones of the own land or the land of enemies lie on the ground as the grid does
+    params.zones = 0.3f;
+    BOOST_TEST(mapTable::showsZones(params));
+    BOOST_TEST(mapTable::needsGround(params));
+    params.zones = 0.f;
+    params.enemyLand = 0.3f;
+    BOOST_TEST(mapTable::showsZones(params));
+    BOOST_TEST(mapTable::needsGround(params));
+    // Without the map table nothing
+    params.isShown = false;
+    BOOST_TEST(!mapTable::showsZones(params));
+    BOOST_TEST(!mapTable::needsGround(params));
+    // The shader reads the codes of the zones as the code writes them, and has a colour for every player
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.uniforms.at("fvZones").type == "vec2");
+    BOOST_TEST(fs.uniforms.at("fvLandColours").type == "vec3");
+    BOOST_TEST(fs.uniforms.at("fvLandColours").count == MAX_PLAYERS);
+    using militaryZones::Zone;
+    BOOST_TEST(fs.constants.at("FV_ZONE_INLAND") == militaryZones::getCode(Zone::Inland));
+    BOOST_TEST(fs.constants.at("FV_ZONE_MIDDLE") == militaryZones::getCode(Zone::Middle));
+    BOOST_TEST(fs.constants.at("FV_ZONE_BORDER") == militaryZones::getCode(Zone::Border));
+    BOOST_TEST(fs.constants.at("FV_ZONE_ENEMY") == militaryZones::ENEMY_CODE);
+    for(const char* function : {"fvLandShares", "fvLandZones", "fvGroundSquare"})
+        BOOST_TEST(fs.functions.count(function) == 1u, function);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_CASE(TheRegisterSetsThePatternOfTheZonesAsBeforeByDefault)
+{
+    namespace reg = graphicsMod::reg;
+    const auto defaultOf = [](const reg::Key key) { return static_cast<float>(reg::entry(key).defaultValue); };
+    mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    params.zoneLine = defaultOf(reg::Key::far_view_military_zones_line_percent) / 100.f;
+    params.zoneSpacing = defaultOf(reg::Key::far_view_military_zones_spacing_px);
+    params.landDot = defaultOf(reg::Key::far_view_military_enemy_land_dot_percent) / 100.f;
+    params.landSpacing = defaultOf(reg::Key::far_view_military_enemy_land_spacing_px);
+    // The defaults draw the pattern as it was fixed in the shader: lines of a pixel 20 apart, dots of two 20 apart
+    const std::array<float, 4> pattern = mapTable::getZonePattern(params);
+    BOOST_TEST(pattern == (std::array<float, 4>{20.f, 1.f, 20.f, 2.f}), boost::test_tools::per_element());
+    BOOST_TEST(mapTable::getZonePattern(mapTable::Params{}) == pattern, boost::test_tools::per_element());
+    // A spacing below a pixel is a pixel, the shader divides by it
+    params.zoneSpacing = 0.f;
+    params.landSpacing = 0.5f;
+    BOOST_TEST(mapTable::getZonePattern(params)[0] == 1.f);
+    BOOST_TEST(mapTable::getZonePattern(params)[2] == 1.f);
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.uniforms.at("fvZonePattern").type == "vec4");
+}
