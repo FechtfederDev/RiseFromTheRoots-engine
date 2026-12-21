@@ -43,6 +43,8 @@
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "hd/HdAssets.h"
+#include "hd/HdPackages.h"
+#include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "network/GameClient.h"
 #include "world/GameWorldBase.h"
@@ -752,9 +754,9 @@ namespace {
     void send(json::object&) {}
 #endif
 
-    constexpr std::array COMMANDS = {"hello", "status", "pause", "resume",     "step",       "camera",
-                                     "zoom",  "fow",    "set",   "get",        "water",      "terrain",
-                                     "frame", "world",  "quit",  "wall_light", "glsl_reload"};
+    constexpr std::array COMMANDS = {"hello", "status", "pause", "resume",     "step",        "camera",
+                                     "zoom",  "fow",    "set",   "get",        "water",       "terrain",
+                                     "frame", "world",  "quit",  "wall_light", "glsl_reload", "hd"};
 
     /// State of the main switch of the new look
     json::value newLookInfo()
@@ -779,6 +781,17 @@ namespace {
         for(const auto area : {hdAssets::Area::World, hdAssets::Area::Ui})
             areas[hdAssets::getAreaName(area)] = hdAssets::isAreaEnabled(area);
         info["areas"] = areas;
+        const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
+        info["package"] = active ? json::value(active->id) : json::value(nullptr);
+        json::array packages;
+        for(const hdAssets::PackageInfo& package : hdAssets::getPackages())
+        {
+            packages.push_back(json::object{{"id", package.id},
+                                            {"title", package.title},
+                                            {"experimental", package.isExperimental},
+                                            {"entries", package.numEntries}});
+        }
+        info["packages"] = std::move(packages);
         return info;
     }
 
@@ -1189,6 +1202,22 @@ namespace {
                                        {"files", files},
                                        {"generation", glsl::getGeneration()},
                                        {"context", graphicsMod::glContext::getId()}};
+        } else if(cmd == "hd")
+        {
+            // HD packages: switch to another one of the --hd folder (display only, not saved in the settings)
+            requireOnly(req, {"package"});
+            if(const json::value* package = req.if_contains("package"))
+            {
+                if(!package->is_string())
+                    throw CommandError("'package' must be a string");
+                const std::string id(package->as_string());
+                const auto& packages = hdAssets::getPackages();
+                if(!helpers::containsIf(packages, [&id](const hdAssets::PackageInfo& info) { return info.id == id; }))
+                    throw CommandError("unknown HD package '" + id + "'");
+                if(!hdAssets::selectPackage(id))
+                    throw CommandError("cannot load the HD package '" + id + "'");
+            }
+            res["hd"] = hdInfo();
         } else if(cmd == "frame")
         {
             const json::value* path = req.if_contains("path");
