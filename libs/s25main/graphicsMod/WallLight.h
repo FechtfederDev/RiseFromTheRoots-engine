@@ -133,6 +133,21 @@ SlopeEffect getSlopeEffect(float groundStops, unsigned level);
 /// (groundShade(0)) with the strength of wall_light_slope; at strength 0.6 the -1.9 stops of the ground at
 /// terrain_shadow level 2
 SlopeEffect getFullShadowEffect(unsigned slopeLevel);
+/// Setting "wall_light_slope_foot": with wall_light_sun_height an object on a shaded slope that the terrain does not
+/// hide takes on the shade of the slope (wall_light_slope) at its foot, fading out up to this height above the foot in
+/// world pixels; 0 off (it stays in the sun). Read by its key: without the setting 0.
+float getSlopeFootHeight();
+/// Foot of an object on a shaded slope (wall_light_slope_foot): the effect of the slope at the foot and the ramp up to
+/// the sun as the mask shader takes it for the sun height (getObjectLit with this center and width, level 1)
+struct SlopeFoot
+{
+    SlopeEffect effect;
+    float center = 0.f;
+    float ramp = 0.f;
+};
+/// That of an object on ground with this light in stops (groundStops) for a height of the ramp; no effect on flat
+/// ground, on sunny slopes and for a height of 0
+SlopeFoot getSlopeFoot(float groundStops, unsigned slopeLevel, float height);
 /// GameWorldView::drawObject: the node of the object drawn now (mean ground of the node and its neighbours west,
 /// north west and north east, where big buildings stand) and its foot. Only stored while the mask pass records the
 /// light.

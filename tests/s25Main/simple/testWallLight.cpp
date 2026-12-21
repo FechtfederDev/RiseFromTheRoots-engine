@@ -260,6 +260,28 @@ BOOST_AUTO_TEST_CASE(ObjectInTheSunOnOpenGround)
     }
 }
 
+BOOST_AUTO_TEST_CASE(FootOnAShadedSlope)
+{
+    // Off without the setting and for a height of 0; flat ground and sunny slopes stay as they are
+    BOOST_TEST(wl::getSlopeFootHeight() == 0.f);
+    const float shaded = wl::groundStops(wl::groundShade(0));
+    BOOST_TEST(wl::getSlopeFoot(shaded, 2, 0.f).effect.offset == 0.f);
+    BOOST_TEST(wl::getSlopeFoot(0.f, 2, 24.f).effect.offset == 0.f);
+    // On a shaded slope the foot takes the effect of the slope, fading out up to the height
+    const wl::SlopeFoot foot = wl::getSlopeFoot(shaded, 2, 24.f);
+    const wl::SlopeEffect slope = wl::getSlopeEffect(shaded, 2);
+    BOOST_TEST(foot.effect.offset == slope.offset);
+    BOOST_TEST(foot.effect.sunScale == slope.sunScale);
+    BOOST_TEST(foot.effect.offset < 0.f);
+    // Share of the sun as the mask shader takes it (mode Sun, no steps)
+    const auto lit = [&](float h) { return std::clamp((std::max(h, 0.f) - foot.center) / foot.ramp + 0.5f, 0.f, 1.f); };
+    BOOST_TEST(lit(-5.f) == 0.f);
+    BOOST_TEST(lit(0.f) == 0.f);
+    BOOST_TEST(lit(12.f) == 0.5f);
+    BOOST_TEST(lit(24.f) == 1.f);
+    BOOST_TEST(lit(40.f) == 1.f);
+}
+
 BOOST_AUTO_TEST_CASE(SunMaskValue)
 {
     const wl::SlopeEffect full = wl::getFullShadowEffect(2);

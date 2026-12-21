@@ -322,6 +322,24 @@ SlopeEffect getFullShadowEffect(unsigned slopeLevel)
     return getSlopeEffect(groundStops(groundShade(0)), slopeLevel);
 }
 
+float getSlopeFootHeight()
+{
+    static const reg::Entry* const entry = reg::find("wall_light_slope_foot");
+    return entry ? static_cast<float>(reg::value(reg::keyOf(*entry))) : 0.f;
+}
+
+SlopeFoot getSlopeFoot(const float groundStops, const unsigned slopeLevel, const float height)
+{
+    SlopeFoot foot;
+    if(!(height > 0.f))
+        return foot;
+    foot.effect = getSlopeEffect(groundStops, slopeLevel);
+    // Shadow at the foot (lit 0 at h = 0), the sun from the height up (lit 1)
+    foot.center = height / 2.f;
+    foot.ramp = height;
+    return foot;
+}
+
 NodeScope::NodeScope(const frame::FrameContext& context, const GameWorldBase& world, const MapPoint pt,
                      const float footY)
     : set_(state().recording)
@@ -447,6 +465,13 @@ bool getMaskBody(uint8_t layer, GLfloat minAlpha, maskProgram::Values& values, G
     const float sunRamp = sun ? getSunRamp(*sun, getSunHeight()) : 0.f;
     const float sunCenter = sun ? getSunCenter(*sun, getSunHeight()) : 0.f;
     const bool sunShades = sun && sunCenter > -sunRamp / 2.f;
+    // With the sun height an object on a shaded slope that the terrain does not hide keeps the shade of the slope at
+    // its foot (wall_light_slope_foot)
+    const SlopeFoot foot = sun && !sunShades ?
+                             getSlopeFoot(groundStopsAtNode(*s.world, s.node), getSlope(), getSlopeFootHeight()) :
+                             SlopeFoot{};
+    const float footSteps = toSteps(foot.effect);
+    const bool footShades = footSteps <= -0.5f;
     SlopeEffect slope;
     float offsetSteps = 0.f;
     lightTexture = s.lightTexture;
@@ -458,8 +483,9 @@ bool getMaskBody(uint8_t layer, GLfloat minAlpha, maskProgram::Values& values, G
             return false;
         if(sun)
         {
-            // With the sun height: only where the terrain may hide some of it
-            if(!sunShades || !(toSteps(getFullShadowEffect(getSlope())) <= -0.5f))
+            // With the sun height: only where the terrain may hide some of it or the foot stands on a shaded slope
+            const bool sunDarkens = sunShades && toSteps(getFullShadowEffect(getSlope())) <= -0.5f;
+            if(!sunDarkens && !footShades)
                 return false;
         } else
         {
@@ -501,6 +527,14 @@ bool getMaskBody(uint8_t layer, GLfloat minAlpha, maskProgram::Values& values, G
         values.shadow = {sunCenter, sunRamp};
         values.steps = static_cast<float>(SUN_STEPS[getSunHeight()]);
         values.full = {full.sunScale, toSteps(full)};
+    } else if(footShades)
+    {
+        // The foot as an object whose foot the terrain hides, with the effect of the slope as the full shadow
+        values.mode = maskProgram::Mode::Sun;
+        values.foot = s.footY;
+        values.shadow = {foot.center, foot.ramp};
+        values.steps = 0.f;
+        values.full = {foot.effect.sunScale, footSteps};
     } else
     {
         values.mode = maskProgram::Mode::Light;
