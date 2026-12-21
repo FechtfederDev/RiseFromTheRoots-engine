@@ -94,7 +94,7 @@ msgid "Seam at rocks"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Narrow seam of calm ground at the foot of rocks and plants (prototype, with the ground apron)"
+msgid "Narrow seam of calm ground at the foot of rocks and plants (with the ground apron)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc

@@ -94,8 +94,8 @@ msgid "Seam at rocks"
 msgstr "Saum an Felsen"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Narrow seam of calm ground at the foot of rocks and plants (prototype, with the ground apron)"
-msgstr "Schmaler Saum aus ruhigem Boden am Fuß von Felsen und Pflanzen (Prototyp, mit dem Bodensaum)"
+msgid "Narrow seam of calm ground at the foot of rocks and plants (with the ground apron)"
+msgstr "Schmaler Saum aus ruhigem Boden am Fuß von Felsen und Pflanzen (mit dem Bodensaum)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows (0 original)"

@@ -104,7 +104,7 @@ namespace {
     }
 
     unsigned getLevel() { return static_cast<unsigned>(reg::value(reg::Key::ground_apron)); }
-    /// Prototype "ground_apron_nature": the seam at the foot of natural objects, only with the apron
+    /// Setting "ground_apron_nature": the seam at the foot of natural objects, only with the apron
     float getNatureWidthNow()
     {
         return reg::value(reg::Key::ground_apron_nature) > 0 ? getNatureWidth(getLevel()) : 0.f;

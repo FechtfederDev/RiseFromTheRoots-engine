@@ -48,8 +48,8 @@ BOOST_AUTO_TEST_CASE(WidthsGrowWithTheLevel)
 
 BOOST_AUTO_TEST_CASE(NatureGetsANarrowerSeamOnlyWithTheApron)
 {
-    // Prototype: off by default, so the apron stays at the buildings only
-    BOOST_TEST(reg::entry(reg::Key::ground_apron_nature).defaultValue == 0);
+    // On by default, it acts only with the apron (and the apron only with the new look)
+    BOOST_TEST(reg::entry(reg::Key::ground_apron_nature).defaultValue == 1);
     BOOST_TEST(std::string(reg::entry(reg::Key::ground_apron_nature).dependsOn) == "ground_apron");
     BOOST_TEST(ga::getNatureWidth(0) == 0.f);
     for(unsigned level = 1; level <= ga::MAX_LEVEL; level++)
