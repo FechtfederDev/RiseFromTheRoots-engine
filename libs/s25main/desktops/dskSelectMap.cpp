@@ -19,6 +19,7 @@
 #include "desktops/dskLobby.h"
 #include "desktops/dskSinglePlayer.h"
 #include "files.h"
+#include "graphicsMod/ui/UiMapPage.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "helpers/toString.h"
@@ -47,6 +48,20 @@
 
 namespace bfs = boost::filesystem;
 constexpr unsigned ID_msgBoxError = 0;
+
+namespace {
+/// Controls of the compact layout: the roots below all others, the page above them
+constexpr unsigned ID_rootDecoration = 0;
+constexpr unsigned ID_modPage = 14; // and the pictures of the maps after it
+
+/// Symbols of the categories: old, new, own, continents, campaign, RTTR, other, sea, played
+constexpr std::array<graphicsMod::uiMenuTree::Symbol, 9> CATEGORY_SYMBOLS = {
+  graphicsMod::uiMenuTree::Symbol::Scroll, graphicsMod::uiMenuTree::Symbol::Star,
+  graphicsMod::uiMenuTree::Symbol::Quill,  graphicsMod::uiMenuTree::Symbol::Globe,
+  graphicsMod::uiMenuTree::Symbol::Map,    graphicsMod::uiMenuTree::Symbol::Tree,
+  graphicsMod::uiMenuTree::Symbol::Dots,   graphicsMod::uiMenuTree::Symbol::Waves,
+  graphicsMod::uiMenuTree::Symbol::Rewind};
+} // namespace
 
 /**
  *  Konstruktor von @p dskSelectMap.
@@ -129,6 +144,7 @@ dskSelectMap::dskSelectMap(CreateServerInfo csi)
 
     // "Eigene" auswählen
     optiongroup->setSelection(5, true);
+    AddModPage();
 
     LOBBYCLIENT.addListener(this);
 }
@@ -449,4 +465,60 @@ void dskSelectMap::fillTable(const std::vector<bfs::path>& files)
 
         table->addRow({name, author, players, landscapeNames[header.getGfxSet()], size, filePath.string()});
     }
+}
+
+void dskSelectMap::msgPaintBefore()
+{
+    Desktop::msgPaintBefore();
+    if(auto* modPage = getCtrl<graphicsMod::uiMapPage::Page>(ID_modPage))
+        modPage->place();
+}
+
+void dskSelectMap::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    // The desktop scales the places of RttR, the compact layout is made anew for the new size
+    if(auto* modPage = getCtrl<graphicsMod::uiMapPage::Page>(ID_modPage))
+        modPage->restore();
+    Desktop::msgScreenResize(sr);
+}
+
+void dskSelectMap::AddModPage()
+{
+    namespace page = graphicsMod::uiMapPage;
+    using Button = page::Button;
+    page::Controls controls{};
+    controls.title = getCtrl<ctrlText>(2);
+    controls.categories = getCtrl<ctrlOptionGroup>(10);
+    controls.categorySymbols.assign(CATEGORY_SYMBOLS.begin(), CATEGORY_SYMBOLS.end());
+    controls.table = getCtrl<ctrlTable>(1);
+    controls.preview = getCtrl<ctrlPreviewMinimap>(11);
+    controls.mapName = getCtrl<ctrlText>(12);
+    controls.mapFile = getCtrl<ctrlText>(13);
+    controls.buttons[Button::RandomMap] = getCtrl<Window>(6);
+    controls.buttons[Button::RandomMapSettings] = getCtrl<Window>(7);
+    controls.buttons[Button::LoadGame] = getCtrl<Window>(4);
+    controls.buttons[Button::Back] = getCtrl<Window>(3);
+    controls.buttons[Button::Continue] = getCtrl<Window>(5);
+    // Columns of the table: name, players, size and the path of the file
+    controls.galleryColumns = {0, 2, 4, 5};
+    controls.getFacts = [this]() {
+        std::vector<std::pair<std::string, std::string>> facts;
+        const auto* table = getCtrl<ctrlTable>(1);
+        const auto& selection = table->getSelection();
+        if(!selection)
+            return facts;
+        const std::string gameFolder =
+          RTTRCONFIG.expandPath(s25::folders::gamedata).parent_path().parent_path().string();
+        const std::string path = graphicsMod::uiMapPage::getShownPath(
+          table->getItemText(*selection, 5), gameFolder, RTTRCONFIG.expandPath(s25::folders::config).string());
+        facts = {{_("Author"), table->getItemText(*selection, 1)},
+                 {_("Player"), table->getItemText(*selection, 2)},
+                 {_("Landscape"), table->getItemText(*selection, 3)},
+                 {_("Size"), table->getItemText(*selection, 4)},
+                 {_("File"), path}};
+        return facts;
+    };
+    auto* modPage = addCtrl(std::make_unique<page::Page>(this, ID_modPage, std::move(controls)));
+    if(background)
+        modPage->addDecoration(ID_rootDecoration, *background);
 }

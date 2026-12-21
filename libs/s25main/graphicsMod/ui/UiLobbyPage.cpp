@@ -37,14 +37,12 @@ namespace {
 
     /// The design on its canvas of 3840 x 2160 pixels: a content of 3200 pixels in the middle of the visible width,
     /// the table of the players and the settings at the left, the map, the chat and the buttons at the right
-    constexpr float CONTENT_WIDTH = 3200.f;
     constexpr float TABLE_WIDTH = 1900.f;
     constexpr float COLUMN_GAP = 120.f;
     /// The table grows for its texts on small screens, the map, the chat and the buttons keep at least this width
     constexpr float MIN_RIGHT_WIDTH = 950.f;
     /// The name keeps at least this many lines of text when other columns grow
     constexpr float MIN_NAME_LINES = 6.f;
-    constexpr float SECTION_TOP = 380.f;
     constexpr float HEADER_HEIGHT = 72.f;
     constexpr float HEADER_SIZE = 28.f;
     constexpr float HEADER_LINES = 1.3f;
@@ -94,12 +92,10 @@ namespace {
     constexpr float MAP_HEIGHT_WITH_CHAT = 520.f;
     constexpr float MAP_NAME_GAP = 24.f;
     constexpr float MAP_NAME_SIZE = 60.f;
-    constexpr float MAP_NAME_LINES = 1.3f;
     constexpr float CHAT_GAP = 40.f;
     constexpr float CHAT_TAB_GAP = 20.f;
     constexpr float CHAT_EDIT_GAP = 12.f;
     /// Buttons below the right side at a fixed place, as in the other pages
-    constexpr float BUTTON_TOP = 1700.f;
     constexpr float BUTTON_GAP = 30.f;
     constexpr float CHEVRON_SIZE = 22.f;
     constexpr float CHEVRON_RIGHT = 30.f;
@@ -113,12 +109,6 @@ namespace {
     /// Swap button of the design: a dark field with a bronze edge
     constexpr float SWAP_EDGE_ALPHA = 0.75f;
     constexpr float SWAP_EDGE_WIDTH = 1.5f;
-
-    float getLineHeight()
-    {
-        const glFont* font = NormalFont;
-        return font ? static_cast<float>(font->getHeight()) : 0.f;
-    }
 
     RectF offsetBy(const RectF& rect, const DrawPoint& origin)
     {
@@ -533,7 +523,8 @@ Page::Page(Window* parent, const unsigned id, Controls controls, const Shape& sh
 
 Geometry Page::getGeometry() const
 {
-    return Geometry(uiMenuTree::getVisible(getParent()->getSize()), getLineHeight(), shape_, texts_);
+    return Geometry(uiMenuTree::getVisible(getParent()->getSize()), uiSettingsPage::getControlLineHeight(), shape_,
+                    texts_);
 }
 
 TextWidths Page::measureTexts(const RectF& visible) const
@@ -542,7 +533,7 @@ TextWidths Page::measureTexts(const RectF& visible) const
     const glFont* font = NormalFont;
     if(!font)
         return texts;
-    const Geometry plain(visible, getLineHeight(), shape_);
+    const Geometry plain(visible, uiSettingsPage::getControlLineHeight(), shape_);
     const float headerSize = plain.getHeaderSize();
     for(const auto column : helpers::enumRange<Column>())
     {
@@ -763,20 +754,12 @@ void Page::drawImpl()
     if(!isPlaced_ || !NormalFont)
         return;
     const Geometry geometry = getGeometry();
-    const uiSettingsPage::Geometry& page = geometry.getPage();
     const DrawPoint origin = getParent()->getDrawPos();
-    const float alpha = uiTheme::getEntranceAlpha();
-    const float scale = uiPainter::getScale();
-
-    uiTheme::drawLabel(uiFont::Face::Title, page.getTitleSize(),
-                       toPoint(page.getTitleMiddleX(), page.getTitleTop()) + origin, controls_.title->getText(),
-                       FontStyle::CENTER | FontStyle::TOP, tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));
-    uiPainter::fillRect(uiPainter::snap(offsetBy(page.getTitleStroke(), origin), scale),
-                        tok::withAlpha(tok::ACCENT, alpha));
+    uiSettingsPage::drawTitle(geometry.getPage(), origin, controls_.title->getText());
     drawTable(geometry, origin);
     drawSettings(geometry, origin);
     drawRight(geometry, origin);
-    drawFooter(origin);
+    uiSettingsPage::drawTreeFooter(*getParent());
 }
 
 void Page::drawTable(const Geometry& geometry, const DrawPoint& origin) const
@@ -1001,28 +984,6 @@ void Page::drawRight(const Geometry& geometry, const DrawPoint& origin) const
         const RectF rect = uiPainter::toRectF(button->getDrawRect());
         uiMenuTree::drawSymbol(symbol, visible, rect.left + SYMBOL_LEFT * geometry.getScale(),
                                (rect.top + rect.bottom) / 2.f, tok::withAlpha(tok::TEXT, alpha));
-    }
-}
-
-void Page::drawFooter(const DrawPoint& origin) const
-{
-    if(!uiFooter::isTreeFooter() || !NormalFont)
-        return;
-    const RectF visible = uiMenuTree::getVisible(getParent()->getSize());
-    const Extent size(static_cast<unsigned>(visible.getWidth()), static_cast<unsigned>(visible.getHeight()));
-    const uiFooter::TreeFooterPlacement footer =
-      uiFooter::getTreeFooterPlacement(size, static_cast<int>(NormalFont->getHeight()));
-    const std::array<uiFooter::Line, 2> lines = uiFooter::getTreeLines();
-    const DrawPoint offset = origin + toPoint(visible.left, visible.top);
-    for(unsigned line = 0; line < lines.size(); ++line)
-    {
-        const int bottom = footer.bottom[line];
-        NormalFont->draw(offset + DrawPoint(footer.left, bottom), lines[line].left, FontStyle::LEFT | FontStyle::BOTTOM,
-                         footer.color);
-        NormalFont->draw(offset + DrawPoint(static_cast<int>(size.x) / 2, bottom), lines[line].center,
-                         FontStyle::CENTER | FontStyle::BOTTOM, footer.color);
-        NormalFont->draw(offset + DrawPoint(footer.right, bottom), lines[line].right,
-                         FontStyle::RIGHT | FontStyle::BOTTOM, footer.color);
     }
 }
 

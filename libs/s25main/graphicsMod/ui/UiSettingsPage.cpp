@@ -6,6 +6,7 @@
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "UiFont.h"
+#include "UiFooter.h"
 #include "UiMenuTreeControls.h"
 #include "UiTheme.h"
 #include "UiTokens.h"
@@ -88,13 +89,15 @@ namespace {
     constexpr float TAB_BAR_INSET = 16.f;
     constexpr float TAB_BAR_BOTTOM = 3.f;
     constexpr float TAB_BAR_HEIGHT = 4.f;
-
-    /// Height of a line of the text of the controls
-    float getLineHeight()
-    {
-        const glFont* font = NormalFont;
-        return font ? static_cast<float>(font->getHeight()) : 0.f;
-    }
+    /// Frame of a picture as in the design: a line of 3 pixels 6 outside, one of 1.5 pixels 16 outside, squares of 18
+    /// pixels with a dot of 6 at its corners
+    constexpr float PLATE_INNER_GAP = 6.f;
+    constexpr float PLATE_INNER_LINE = 3.f;
+    constexpr float PLATE_OUTER_GAP = 16.f;
+    constexpr float PLATE_OUTER_LINE = 1.5f;
+    constexpr float PLATE_OUTER_ALPHA = 0.6f;
+    constexpr float PLATE_CORNER = 18.f;
+    constexpr float PLATE_CORNER_DOT = 6.f;
 
     /// Height of the row with the controls below it
     float getRowSpan(const Geometry& geometry, const Row& row)
@@ -120,6 +123,12 @@ namespace {
 bool isShown()
 {
     return uiTheme::isActive() && uiMenuTree::isEnabled();
+}
+
+float getControlLineHeight()
+{
+    const glFont* font = NormalFont;
+    return font ? static_cast<float>(font->getHeight()) : 0.f;
 }
 
 std::string withoutColon(std::string text)
@@ -444,6 +453,96 @@ void drawHeading(const Geometry& geometry, const float left, const float right, 
     }
 }
 
+void drawTitle(const Geometry& geometry, const DrawPoint& origin, const std::string& text)
+{
+    const float alpha = uiTheme::getEntranceAlpha();
+    uiTheme::drawLabel(uiFont::Face::Title, geometry.getTitleSize(),
+                       DrawPoint(static_cast<int>(geometry.getTitleMiddleX()), static_cast<int>(geometry.getTitleTop()))
+                         + origin,
+                       text, FontStyle::CENTER | FontStyle::TOP, tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));
+    const RectF stroke = geometry.getTitleStroke();
+    const auto ox = static_cast<float>(origin.x);
+    const auto oy = static_cast<float>(origin.y);
+    uiPainter::fillRect(uiPainter::snap(RectF(stroke.left + ox, stroke.top + oy, stroke.right + ox, stroke.bottom + oy),
+                                        uiPainter::getScale()),
+                        tok::withAlpha(tok::ACCENT, alpha));
+}
+
+void drawPlateFrame(const Geometry& geometry, const RectF& picture)
+{
+    const float alpha = uiTheme::getEntranceAlpha();
+    const float scale = uiPainter::getScale();
+    const float s = geometry.getScale();
+    const tok::Rgba color = tok::withAlpha(BRONZE_LIGHT, alpha);
+    uiPainter::strokeRoundRect(uiPainter::snap(picture.grown(PLATE_INNER_GAP * s), scale), 0.f,
+                               std::max(tok::LINE_WIDTH, PLATE_INNER_LINE * s), color);
+    const RectF outer = uiPainter::snap(picture.grown(PLATE_OUTER_GAP * s), scale);
+    uiPainter::strokeRoundRect(outer, 0.f, std::max(tok::LINE_WIDTH, PLATE_OUTER_LINE * s),
+                               tok::withAlpha(BRONZE_LIGHT, PLATE_OUTER_ALPHA * alpha));
+    const float half = std::max(2.f * tok::LINE_WIDTH, PLATE_CORNER / 2.f * s);
+    const float dot = std::max(tok::LINE_WIDTH, PLATE_CORNER_DOT / 2.f * s);
+    for(const PointF corner : {PointF(outer.left, outer.top), PointF(outer.right, outer.top),
+                               PointF(outer.left, outer.bottom), PointF(outer.right, outer.bottom)})
+    {
+        const RectF square(corner.x - half, corner.y - half, corner.x + half, corner.y + half);
+        uiPainter::fillRect(square, tok::withAlpha(tok::GROUND, alpha));
+        uiPainter::strokeRoundRect(square, 0.f, tok::LINE_WIDTH, color);
+        uiPainter::fillRect(RectF(corner.x - dot, corner.y - dot, corner.x + dot, corner.y + dot), color);
+    }
+}
+
+void drawSymbolButton(const Geometry& geometry, const RectF& visible, const Window& button,
+                      const uiMenuTree::Symbol symbol, const std::string& text)
+{
+    if(!button.isVisible() || !NormalFont)
+        return;
+    const float alpha = uiTheme::getEntranceAlpha();
+    const auto* control = dynamic_cast<const ctrlButton*>(&button);
+    const float textAlpha = control && !control->getEnabled() ? tok::DISABLED_ALPHA * alpha : alpha;
+    const RectF rect = uiPainter::toRectF(button.getDrawRect());
+    const float middle = (rect.top + rect.bottom) / 2.f;
+    const bool hasSymbol = uiMenuTree::hasSymbol(symbol, visible);
+    const float symbolLeft = SYMBOL_LEFT * geometry.getScale();
+    if(hasSymbol)
+        uiMenuTree::drawSymbol(symbol, visible, rect.left + symbolLeft, middle, tok::withAlpha(tok::TEXT, textAlpha));
+    if(text.empty())
+        return;
+    // Without the symbol the text stands in the middle as on the buttons of RttR
+    const float textLeft = rect.left + 2.f * symbolLeft;
+    const float room = rect.right - textLeft - symbolLeft / 2.f;
+    const unsigned color = tok::toArgb(tok::withAlpha(tok::TEXT, textAlpha));
+    if(hasSymbol)
+        NormalFont->draw(DrawPoint(static_cast<int>(textLeft), static_cast<int>(middle)), text,
+                         FontStyle::LEFT | FontStyle::VCENTER, color, static_cast<unsigned short>(std::max(0.f, room)));
+    else
+        NormalFont->draw(DrawPoint(static_cast<int>((rect.left + rect.right) / 2.f), static_cast<int>(middle)), text,
+                         FontStyle::CENTER | FontStyle::VCENTER, color);
+}
+
+void drawTreeFooter(const Window& desktop)
+{
+    if(!uiFooter::isTreeFooter() || !NormalFont)
+        return;
+    const RectF visible = uiMenuTree::getVisible(desktop.getSize());
+    const Extent size(static_cast<unsigned>(visible.getWidth()), static_cast<unsigned>(visible.getHeight()));
+    const uiFooter::TreeFooterPlacement footer =
+      uiFooter::getTreeFooterPlacement(size, static_cast<int>(NormalFont->getHeight()));
+    const std::array<uiFooter::Line, 2> lines = uiFooter::getTreeLines();
+    const DrawPoint offset =
+      desktop.getDrawPos()
+      + DrawPoint(static_cast<int>(std::round(visible.left)), static_cast<int>(std::round(visible.top)));
+    for(unsigned line = 0; line < lines.size(); ++line)
+    {
+        const int bottom = footer.bottom[line];
+        NormalFont->draw(offset + DrawPoint(footer.left, bottom), lines[line].left, FontStyle::LEFT | FontStyle::BOTTOM,
+                         footer.color);
+        NormalFont->draw(offset + DrawPoint(static_cast<int>(size.x) / 2, bottom), lines[line].center,
+                         FontStyle::CENTER | FontStyle::BOTTOM, footer.color);
+        NormalFont->draw(offset + DrawPoint(footer.right, bottom), lines[line].right,
+                         FontStyle::RIGHT | FontStyle::BOTTOM, footer.color);
+    }
+}
+
 Page::Page(Window* parent, const unsigned id, ctrlText& title, std::vector<Tab> tabs, std::vector<BottomButton> bottom,
            std::vector<Window*> onlyCompact)
     : Window(parent, id, DrawPoint(0, 0)), title_(title), tabs_(std::move(tabs)), bottom_(std::move(bottom)),
@@ -516,7 +615,8 @@ void Decoration::drawImpl()
     uiMenuTree::drawRootDecoration(
       RectF(visible.left + static_cast<float>(origin.x), visible.top + static_cast<float>(origin.y),
             visible.right + static_cast<float>(origin.x), visible.bottom + static_cast<float>(origin.y)),
-      *frameBottom, *contentBottom, uiTheme::getEntranceAlpha());
+      *frameBottom, *contentBottom, uiTheme::getEntranceAlpha(),
+      getContentLeft_ ? std::optional<float>(getContentLeft_()) : std::nullopt);
 }
 
 void Page::place()
@@ -531,7 +631,7 @@ void Page::place()
     if(isPlaced_ && size == placedSize_)
         return;
     restore();
-    apply(Geometry(uiMenuTree::getVisible(size), getLineHeight()));
+    apply(Geometry(uiMenuTree::getVisible(size), getControlLineHeight()));
     placedSize_ = size;
     isPlaced_ = true;
 }
@@ -683,7 +783,7 @@ void Page::drawImpl()
 {
     if(!isPlaced_)
         return;
-    const Geometry geometry(uiMenuTree::getVisible(getParent()->getSize()), getLineHeight());
+    const Geometry geometry(uiMenuTree::getVisible(getParent()->getSize()), getControlLineHeight());
     const float alpha = uiTheme::getEntranceAlpha();
     const float scale = uiPainter::getScale();
     const DrawPoint origin = getParent()->getDrawPos();
@@ -692,11 +792,7 @@ void Page::drawImpl()
                      rect.right + static_cast<float>(origin.x), rect.bottom + static_cast<float>(origin.y));
     };
 
-    uiTheme::drawLabel(
-      uiFont::Face::Title, geometry.getTitleSize(),
-      DrawPoint(static_cast<int>(geometry.getTitleMiddleX()), static_cast<int>(geometry.getTitleTop())) + origin,
-      title_.getText(), FontStyle::CENTER | FontStyle::TOP, tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));
-    uiPainter::fillRect(uiPainter::snap(offset(geometry.getTitleStroke()), scale), tok::withAlpha(tok::ACCENT, alpha));
+    drawTitle(geometry, origin, title_.getText());
 
     for(const Tab& tab : tabs_)
     {

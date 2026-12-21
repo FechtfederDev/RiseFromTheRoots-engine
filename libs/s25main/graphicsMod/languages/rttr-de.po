@@ -1687,3 +1687,31 @@ msgstr "Ein Porträt dürfen mehrere Spieler haben."
 #: libs/s25main/desktops/dskGameLobby.cpp
 msgid "Colors of other players are taken."
 msgstr "Die Farben der anderen Spieler sind vergeben."
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "Map selection"
+msgstr "Kartenauswahl"
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "Category"
+msgstr "Kategorie"
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "Preview"
+msgstr "Vorschau"
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "%1% maps in \"%2%\""
+msgstr "%1% Karten in „%2%“"
+
+#: libs/s25main/desktops/dskSelectMap.cpp
+msgid "File"
+msgstr "Datei"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map gallery"
+msgstr "Kartengalerie"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Selection of maps: the maps as pictures instead of a table (0 table, 1 pictures)"
+msgstr "Kartenauswahl: die Karten als Bilder statt als Tabelle (0 Tabelle, 1 Bilder)"

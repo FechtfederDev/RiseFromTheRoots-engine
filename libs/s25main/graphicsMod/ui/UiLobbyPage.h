@@ -232,7 +232,6 @@ private:
     void drawTable(const Geometry& geometry, const DrawPoint& origin) const;
     void drawSettings(const Geometry& geometry, const DrawPoint& origin) const;
     void drawRight(const Geometry& geometry, const DrawPoint& origin) const;
-    void drawFooter(const DrawPoint& origin) const;
     Window* getRowControl(unsigned row, Column column) const;
     TextWidths measureTexts(const uiPainter::RectF& visible) const;
     /// Text of the heading of the column, empty if it has none

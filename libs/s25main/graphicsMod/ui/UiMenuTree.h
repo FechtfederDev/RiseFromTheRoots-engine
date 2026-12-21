@@ -46,9 +46,21 @@ bool wasDrawnJustNow();
 /// the visible part of the desktop: one at the left edge, one at the right edge on any width, both diving under the
 /// line of the frame at frameBottom. None while the tree is not shown or without the pictures of the decoration.
 std::optional<std::array<uiPainter::RectF, 2>> getRootDecoration(const uiPainter::RectF& visible, float frameBottom);
+/// Place of the roots coming in over the left edge with a compass rose in their bend, at the left bottom corner of a
+/// page with its content from contentLeft (units of the desktop)
+struct CornerPlace
+{
+    uiPainter::RectF picture;
+    /// The roots along the bottom begin here, right of the corner
+    float rootsLeft;
+};
+/// None while the decoration is not shown or without the picture of the corner
+std::optional<CornerPlace> getCornerDecoration(const uiPainter::RectF& visible, float frameBottom, float contentLeft);
 /// Draws the roots of the decoration (getRootDecoration). Nothing and false where there are none or where they would
-/// reach above contentBottom (a page that fills the screen keeps its bottom).
-bool drawRootDecoration(const uiPainter::RectF& visible, float frameBottom, float contentBottom, float alpha);
+/// reach above contentBottom (a page that fills the screen keeps its bottom). With cornerContentLeft the corner
+/// (getCornerDecoration) takes the place of the left part of the roots along the bottom.
+bool drawRootDecoration(const uiPainter::RectF& visible, float frameBottom, float contentBottom, float alpha,
+                        std::optional<float> cornerContentLeft = std::nullopt);
 
 /// Symbols of the buttons of the main menu and its sub menus, in the order of the picture of the symbols
 enum class Symbol

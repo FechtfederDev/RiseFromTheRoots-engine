@@ -43,6 +43,8 @@ namespace {
     /// Pictures of the decoration of the pages without the tree, at the left and at the right edge of the canvas
     constexpr const char* DECORATION_LEFT = "decoleft";
     constexpr const char* DECORATION_RIGHT = "decoright";
+    /// Picture of the roots with the compass rose at the left bottom corner of a page (the selection of maps)
+    constexpr const char* DECORATION_CORNER = "decocorner";
     constexpr const char* FORMAT = "rttr-menu-tree 2";
     /// The buttons of the main menu of RttR are 30 units apart, the first one at 180
     constexpr float ORIGINAL_ROW = 30.f;
@@ -123,6 +125,9 @@ namespace {
         RectF chronicle{0.f, 0.f, 0.f, 0.f};
         /// Line of the frame on the canvas the roots of the decoration dive under, 0 without a decoration
         float decorationBottom = 0.f;
+        /// Left edge of the content the corner of the decoration is designed for and the distance from it where the
+        /// roots along the bottom begin beside the corner
+        float cornerContentLeft = 0.f, cornerRootsFrom = 0.f;
         /// Pictures per screen height, by name
         std::map<unsigned, std::map<std::string, Picture>> pictures;
         float wavePeriod = 0.f;
@@ -224,6 +229,8 @@ namespace {
                 in >> d.wavePeriod;
             else if(kind == "decoration")
                 in >> d.decorationBottom;
+            else if(kind == "corner")
+                in >> d.cornerContentLeft >> d.cornerRootsFrom;
             else if(kind == "sap")
                 in >> d.sap.period >> d.sap.speed >> d.sap.length;
             else if(kind == "height")
@@ -723,7 +730,25 @@ std::optional<std::array<RectF, 2>> getRootDecoration(const RectF& visible, cons
     return std::array<RectF, 2>{getPlace(atLeft, height, *left), getPlace(atRight, height, *right)};
 }
 
-bool drawRootDecoration(const RectF& visible, const float frameBottom, const float contentBottom, const float alpha)
+std::optional<CornerPlace> getCornerDecoration(const RectF& visible, const float frameBottom, const float contentLeft)
+{
+    if(!getRootDecoration(visible, frameBottom))
+        return std::nullopt;
+    Description& d = *getDescription();
+    const unsigned height = chooseHeight(d, visible.getHeight() * uiPainter::getScale());
+    const Picture* corner = findPicture(d.pictures[height], DECORATION_CORNER);
+    if(!corner || d.cornerContentLeft <= 0.f)
+        return std::nullopt;
+    const float scale = getCanvasScale(d, visible);
+    // The corner moves with the content and dives under the frame like the roots along the bottom
+    const float down = frameBottom - (visible.top + d.decorationBottom * scale);
+    const float right = contentLeft - (visible.left + d.cornerContentLeft * scale);
+    const RectF moved(visible.left + right, visible.top + down, visible.right + right, visible.bottom + down);
+    return CornerPlace{getPlace(moved, height, *corner), contentLeft + d.cornerRootsFrom * scale};
+}
+
+bool drawRootDecoration(const RectF& visible, const float frameBottom, const float contentBottom, const float alpha,
+                        const std::optional<float> cornerContentLeft)
 {
     const std::optional<std::array<RectF, 2>> places = getRootDecoration(visible, frameBottom);
     if(!places || std::min((*places)[0].top, (*places)[1].top) < contentBottom)
@@ -731,9 +756,23 @@ bool drawRootDecoration(const RectF& visible, const float frameBottom, const flo
     const std::map<std::string, Picture>* pictures = getPictures(*getDescription(), visible);
     if(!pictures)
         return false;
-    const std::array<const char*, 2> names{DECORATION_LEFT, DECORATION_RIGHT};
-    for(unsigned i = 0; i < names.size(); ++i)
-        drawPictureAt((*places)[i], *findPicture(*pictures, names[i]), alpha);
+    const std::optional<CornerPlace> corner =
+      cornerContentLeft ? getCornerDecoration(visible, frameBottom, *cornerContentLeft) : std::nullopt;
+    const Picture& left = *findPicture(*pictures, DECORATION_LEFT);
+    if(corner)
+    {
+        // Only the part of the roots along the bottom right of the corner
+        const RectF& place = (*places)[0];
+        const float cut = std::clamp(corner->rootsLeft, place.left, place.right);
+        const float pictureCut = left.left + (cut - place.left) / place.getWidth() * left.width;
+        uiPainter::texturedRect(
+          RectF(cut, place.top, place.right, place.bottom),
+          getTexCoords(left, RectF(pictureCut, left.top, left.left + left.width, left.top + left.height)),
+          getTexture(left).texture.get(), tok::withAlpha(tok::Rgba(0xff, 0xff, 0xff, 0xff), alpha));
+        drawPictureAt(corner->picture, *findPicture(*pictures, DECORATION_CORNER), alpha);
+    } else
+        drawPictureAt((*places)[0], left, alpha);
+    drawPictureAt((*places)[1], *findPicture(*pictures, DECORATION_RIGHT), alpha);
     return true;
 }
 

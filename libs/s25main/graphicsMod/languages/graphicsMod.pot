@@ -1687,3 +1687,31 @@ msgstr ""
 #: libs/s25main/desktops/dskGameLobby.cpp
 msgid "Colors of other players are taken."
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "Map selection"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "Category"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "Preview"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMapPage.cpp
+msgid "%1% maps in \"%2%\""
+msgstr ""
+
+#: libs/s25main/desktops/dskSelectMap.cpp
+msgid "File"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map gallery"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Selection of maps: the maps as pictures instead of a table (0 table, 1 pictures)"
+msgstr ""

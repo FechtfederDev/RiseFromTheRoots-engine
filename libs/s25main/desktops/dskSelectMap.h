@@ -26,6 +26,10 @@ public:
 
 private:
     void drawImpl() override;
+    void msgPaintBefore() override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
+    /// The compact layout of the new menus, which places the controls while it is shown
+    void AddModPage();
 
     void fillTable(const std::vector<boost::filesystem::path>& files);
 

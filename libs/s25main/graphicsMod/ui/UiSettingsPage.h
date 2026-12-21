@@ -42,6 +42,13 @@ namespace design {
     /// Space between the text of a row and its control; a control is never narrower than this part of its width
     constexpr float LABEL_GAP = 24.f;
     constexpr float MIN_CONTROL_PART = 0.4f;
+    /// Pages with tables (lobby, maps, campaigns): the content this wide in the middle, the headings of its parts at
+    /// SECTION_TOP and the buttons below it at BUTTON_TOP, above the roots at the bottom
+    constexpr float CONTENT_WIDTH = 3200.f;
+    constexpr float SECTION_TOP = 380.f;
+    constexpr float BUTTON_TOP = 1700.f;
+    /// The name of a map below its picture is at least this many lines of the text of the controls high
+    constexpr float MAP_NAME_LINES = 1.3f;
 } // namespace design
 
 /// The compact layout is shown: the theme of the interface is shown and the new menus (switch ui_menu_tree) are on
@@ -49,6 +56,9 @@ bool isShown();
 
 /// The text of a row without the colon RttR puts after it
 std::string withoutColon(std::string text);
+
+/// Height of a line of the text of the controls, 0 before the fonts are loaded
+float getControlLineHeight();
 
 /// Draws a switch between on and off as a pill in the rectangle (units of the screen)
 void drawSwitch(const uiPainter::RectF& rect, bool isOn, bool isEnabled, bool isHover);
@@ -201,6 +211,17 @@ private:
 
 /// Draws the heading of a section in bronze capitals with a hair line after it to right (units of the screen)
 void drawHeading(const Geometry& geometry, float left, float right, float top, const std::string& text);
+/// Draws the title of the page with the stroke below it, the desktop at origin
+void drawTitle(const Geometry& geometry, const DrawPoint& origin, const std::string& text);
+/// Draws the frame of a picture like the edge of the plate of an engraving: two bronze lines with small squares at the
+/// corners (units of the screen)
+void drawPlateFrame(const Geometry& geometry, const uiPainter::RectF& picture);
+/// Draws the symbol of a button at its left and its text left-aligned after it, for a button whose own text is empty
+void drawSymbolButton(const Geometry& geometry, const uiPainter::RectF& visible, const Window& button,
+                      uiMenuTree::Symbol symbol, const std::string& text);
+/// Draws the two lines of the footer of the menus with the tree at the bottom of a desktop that has no footer of its
+/// own (uiFooter::getTreeLines), nothing without them
+void drawTreeFooter(const Window& desktop);
 
 /// The control of a row and how it is shown
 enum class RowKind
@@ -318,11 +339,17 @@ public:
 
     Decoration(Window* parent, unsigned id, ContentBottom getContentBottom, const glArchivItem_Bitmap& background);
 
+    /// Left edge of the content on the screen: the roots come in at the left bottom corner beside it
+    using ContentLeft = std::function<float()>;
+    /// Shows the corner of the roots with the compass rose left of the roots along the bottom
+    void setCorner(ContentLeft getContentLeft) { getContentLeft_ = std::move(getContentLeft); }
+
 protected:
     void drawImpl() override;
 
 private:
     ContentBottom getContentBottom_;
+    ContentLeft getContentLeft_;
     const glArchivItem_Bitmap& background_;
 };
 
