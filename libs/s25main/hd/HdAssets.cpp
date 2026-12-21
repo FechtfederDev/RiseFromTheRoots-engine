@@ -95,6 +95,8 @@ namespace {
         std::string groundColorMap;
         /// Field "aufsatz_versatz" (Texture::attachmentOffset)
         std::optional<PointF> attachmentOffset;
+        /// Field "aufsatz_versatz_je_koerper" (DirectTexture::bodyOffsets)
+        std::optional<std::map<std::string, PointF>> bodyOffsets;
         /// Field "schatten_flach": the object lies on the ground, its shadow is flat (DirectTexture::flatShadow)
         bool flatShadow = false;
         bool isShadow = false;
@@ -205,6 +207,9 @@ namespace {
         /// Sprites of the last preload in its order, and those of them not reset or destroyed since
         std::vector<const glSmartBitmap*> preloadOrder;
         std::unordered_set<const glSmartBitmap*> preloaded;
+        /// Content MD5 of the originals of the bodies of attachments (getAttachmentOffset), dropped with any archive
+        /// loaded because the bitmaps of the archive it replaces are gone
+        std::unordered_map<const libsiedler2::ArchivItem_BitmapBase*, std::string> bodyMd5s;
     };
 
     unsigned idx(Area area) { return static_cast<unsigned>(area); }
@@ -512,8 +517,8 @@ namespace {
     /// lies a few pixels off that of the original, a larger value is a broken entry
     constexpr float MAX_ATTACHMENT_OFFSET = 16.f;
 
-    /// Field "aufsatz_versatz": [dx, dy] in pixels of the original
-    PointF readAttachmentOffset(const boost::property_tree::ptree& node)
+    /// Field "aufsatz_versatz" (or a value of "aufsatz_versatz_je_koerper"): [dx, dy] in pixels of the original
+    PointF readAttachmentOffset(const boost::property_tree::ptree& node, const std::string& field)
     {
         std::vector<float> values;
         for(const auto& child : node)
@@ -523,10 +528,34 @@ namespace {
            }))
         {
             const std::string limit = std::to_string(static_cast<int>(MAX_ATTACHMENT_OFFSET));
-            throw std::runtime_error("'aufsatz_versatz' must be [dx, dy] with values in [-" + limit + ", " + limit
-                                     + "]");
+            throw std::runtime_error("'" + field + "' must be [dx, dy] with values in [-" + limit + ", " + limit + "]");
         }
         return PointF(values[0], values[1]);
+    }
+
+    /// The text names a content MD5 (getContentMd5): 32 lower case hexadecimal digits
+    bool isContentMd5(const std::string& text)
+    {
+        return text.size() == 32 && std::all_of(text.begin(), text.end(), [](const char c) {
+                   return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+               });
+    }
+
+    /// Field "aufsatz_versatz_je_koerper": {"<content MD5 of the original of a body>": [dx, dy], ...}
+    std::map<std::string, PointF> readBodyOffsets(const boost::property_tree::ptree& node)
+    {
+        const std::string field = "aufsatz_versatz_je_koerper";
+        // A scalar has data but no children, an array has children without keys
+        if(!node.data().empty())
+            throw std::runtime_error("'" + field + "' must be an object");
+        std::map<std::string, PointF> offsets;
+        for(const auto& [bodyMd5, offset] : node)
+        {
+            if(!isContentMd5(bodyMd5))
+                throw std::runtime_error("'" + field + "' must have content MD5s as keys");
+            offsets[bodyMd5] = readAttachmentOffset(offset, field);
+        }
+        return offsets;
     }
 
     LayerSpec readLayer(const boost::property_tree::ptree& node, const boost::filesystem::path& dir,
@@ -1120,6 +1149,7 @@ namespace {
         geometry.upload(bufSize, result);
         result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
         result.flatShadow = spec.flatShadow;
+        result.bodyOffsets = spec.bodyOffsets;
         return result;
     }
     /// Item at index of the archive the indices of the entries refer to. A BOB file (carrier.bob, jobs.bob, boat.bob)
@@ -1284,9 +1314,7 @@ namespace {
             }
             if(const auto contentMd5 = entry.get_optional<std::string>("inhalt_md5"))
             {
-                if(contentMd5->size() != 32 || !std::all_of(contentMd5->begin(), contentMd5->end(), [](char c) {
-                       return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-                   }))
+                if(!isContentMd5(*contentMd5))
                     throw std::runtime_error("'inhalt_md5' must be 32 lower case hexadecimal digits");
                 spec.contentMd5 = *contentMd5;
             }
@@ -1304,7 +1332,9 @@ namespace {
             readPath("bodenfarbe", spec.groundColorMap);
             spec.flatShadow = entry.get<bool>("schatten_flach", false);
             if(const auto offset = entry.get_child_optional("aufsatz_versatz"))
-                spec.attachmentOffset = readAttachmentOffset(*offset);
+                spec.attachmentOffset = readAttachmentOffset(*offset, "aufsatz_versatz");
+            if(const auto offsets = entry.get_child_optional("aufsatz_versatz_je_koerper"))
+                spec.bodyOffsets = readBodyOffsets(*offsets);
             std::optional<LayerSpec> shadow;
             if(const auto shadowNode = entry.get_child_optional("schatten"))
             {
@@ -1488,6 +1518,7 @@ void unload()
     s.lightRange = DEFAULT_LIGHT_RANGE;
     s.loaded = s.shown = false;
     s.dirs.clear();
+    s.bodyMd5s.clear();
 }
 
 bool isLoaded()
@@ -1744,6 +1775,7 @@ std::string getContentMd5(const libsiedler2::ArchivItem_BitmapBase& bmp)
 void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive)
 {
     State& s = state();
+    s.bodyMd5s.clear();
     if(!s.loaded)
         return;
     bool found = false;
@@ -1931,6 +1963,29 @@ const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& 
     if(it == textures.end())
         it = textures.emplace(&bmp, createDirectTexture(bmp, *spec->second)).first;
     return it->second ? &*it->second : nullptr;
+}
+
+PointF getAttachmentOffset(const libsiedler2::ArchivItem_BitmapBase& attachment, const glSmartBitmap& body)
+{
+    if(!isActive())
+        return PointF(0.f, 0.f);
+    const DirectTexture* hdAttachment = getDirectTexture(attachment);
+    if(!hdAttachment || !hdAttachment->bodyOffsets)
+    {
+        const Texture* hdBody = getTexture(body);
+        return hdBody ? hdBody->attachmentOffset.value_or(PointF(0.f, 0.f)) : PointF(0.f, 0.f);
+    }
+    const auto& items = body.getItems();
+    const auto bodyItem = std::find_if(
+      items.begin(), items.end(), [](const glBitmapItem& item) { return item.type != glBitmapItemType::ShadowBitmap; });
+    if(bodyItem == items.end())
+        return PointF(0.f, 0.f);
+    auto& bodyMd5s = state().bodyMd5s;
+    auto bodyMd5 = bodyMd5s.find(bodyItem->bmp);
+    if(bodyMd5 == bodyMd5s.end())
+        bodyMd5 = bodyMd5s.emplace(bodyItem->bmp, getContentMd5(*bodyItem->bmp)).first;
+    const auto offset = hdAttachment->bodyOffsets->find(bodyMd5->second);
+    return offset != hdAttachment->bodyOffsets->end() ? offset->second : PointF(0.f, 0.f);
 }
 
 void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea)

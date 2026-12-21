@@ -1342,8 +1342,10 @@ BOOST_AUTO_TEST_CASE(AttachmentMovesOntoTheBodyWithTheField)
     glSmartBitmap body, plain;
     body.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[0])[1]));
     plain.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[1])[1]));
-    const auto isShift = [](const float x, const float y) {
-        const PointF shift = graphicsMod::spriteHook::getAttachmentShift();
+    // An attachment without an HD entry of its own
+    const auto attachment = makeArchive();
+    const auto isShift = [&attachment](const float x, const float y) {
+        const PointF shift = graphicsMod::spriteHook::getAttachmentShift(getBitmap(*attachment));
         return shift.x == x && shift.y == y;
     };
     {
@@ -1389,6 +1391,101 @@ BOOST_AUTO_TEST_CASE(BrokenAttachmentOffsetIsRejected)
     for(const std::string value : {"[1]", "[1, 2, 3]", "[16.5, 0]", "[0, \"x\"]", "2"})
     {
         writePackage(dir, withField(entry("bodyarch", 1, "img.png", 2), "aufsatz_versatz", value));
+        BOOST_TEST(!hdAssets::load(dir.get().string()), value);
+        hdAssets::unload();
+    }
+}
+
+namespace {
+/// Archive with a bitmap of the size and origin of makeArchive at index 1 but other pixels
+std::unique_ptr<libsiedler2::Archiv> makeArchiveWithOtherPixels()
+{
+    auto archive = makeArchive();
+    auto bmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Raw>();
+    BOOST_TEST_REQUIRE(bmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF405060))) == 0);
+    bmp->setNx(1);
+    bmp->setNy(2);
+    archive->set(1, std::move(bmp));
+    return archive;
+}
+} // namespace
+
+BOOST_AUTO_TEST_CASE(AttachmentTakesTheOffsetOfItsTableForTheOriginalOfTheBody)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    const std::string bodyMd5 = hdAssets::getContentMd5(getBitmap(*makeArchive()));
+    BOOST_TEST_REQUIRE(bodyMd5 != hdAssets::getContentMd5(getBitmap(*makeArchiveWithOtherPixels())));
+    // Both bodies have an offset of their own, the attachment a table with an offset for the first one
+    writePackage(dir, withField(entry("bodyarch", 1, "img.png", 2), "aufsatz_versatz", "[1.5, -3]") + ", "
+                        + withField(entry("otherarch", 1, "img.png", 2), "aufsatz_versatz", "[2, 2]") + ", "
+                        + withField(entry("attacharch", 1, "img.png", 2), "aufsatz_versatz_je_koerper",
+                                    "{\"" + bodyMd5 + "\": [4.25, 0.5]}")
+                        + ", " + entry("plainarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    auto bodyArchive = makeArchive();
+    const auto otherArchive = makeArchiveWithOtherPixels();
+    const auto attachArchive = makeArchive();
+    const auto plainArchive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("bodyarch"), *bodyArchive);
+    hdAssets::onArchiveLoaded(ResourceId("otherarch"), *otherArchive);
+    hdAssets::onArchiveLoaded(ResourceId("attacharch"), *attachArchive);
+    hdAssets::onArchiveLoaded(ResourceId("plainarch"), *plainArchive);
+    glSmartBitmap body, other;
+    body.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*bodyArchive)[1]));
+    other.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*otherArchive)[1]));
+    const auto isShift = [](const libsiedler2::Archiv& attachment, const float x, const float y) {
+        const PointF shift = graphicsMod::spriteHook::getAttachmentShift(getBitmap(attachment));
+        return shift.x == x && shift.y == y;
+    };
+    {
+        const hdAssets::WorldScope world;
+        {
+            const graphicsMod::spriteHook::AttachmentScope onBody(body);
+            // The table of the attachment wins over the offset of the body, without a table that one counts
+            BOOST_TEST(isShift(*attachArchive, 4.25f, 0.5f));
+            BOOST_TEST(isShift(*plainArchive, 1.5f, -3.f));
+        }
+        {
+            const graphicsMod::spriteHook::AttachmentScope onOther(other);
+            // A body not in the table: no offset at all
+            BOOST_TEST(isShift(*attachArchive, 0.f, 0.f));
+            BOOST_TEST(isShift(*plainArchive, 2.f, 2.f));
+        }
+        hdAssets::setShown(false);
+        {
+            const graphicsMod::spriteHook::AttachmentScope onBody(body);
+            BOOST_TEST(isShift(*attachArchive, 0.f, 0.f));
+        }
+        hdAssets::setShown(true);
+    }
+    // The archive of the body is loaded again with other pixels: the table goes by the new original
+    body.reset();
+    bodyArchive = makeArchiveWithOtherPixels();
+    hdAssets::onArchiveLoaded(ResourceId("bodyarch"), *bodyArchive);
+    body.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*bodyArchive)[1]));
+    {
+        const hdAssets::WorldScope world;
+        const graphicsMod::spriteHook::AttachmentScope onBody(body);
+        BOOST_TEST(isShift(*attachArchive, 0.f, 0.f));
+    }
+    body.reset();
+    other.reset();
+    hdAssets::unload();
+}
+
+BOOST_AUTO_TEST_CASE(BrokenAttachmentTableIsRejected)
+{
+    const std::string md5(32, 'a');
+    writePackage(dir, withField(entry("attacharch", 1, "img.png", 2), "aufsatz_versatz_je_koerper",
+                                "{\"" + md5 + "\": [-16, 16]}"));
+    BOOST_TEST(hdAssets::load(dir.get().string()) == hdAssets::isPngSupported());
+    hdAssets::unload();
+    for(const std::string& value :
+        std::vector<std::string>{"[1, 2]", "2", "{\"abc\": [1, 2]}", "{\"" + std::string(32, 'A') + "\": [1, 2]}",
+                                 "{\"" + md5 + "\": [16.5, 0]}", "{\"" + md5 + "\": [1]}"})
+    {
+        writePackage(dir, withField(entry("attacharch", 1, "img.png", 2), "aufsatz_versatz_je_koerper", value));
         BOOST_TEST(!hdAssets::load(dir.get().string()), value);
         hdAssets::unload();
     }

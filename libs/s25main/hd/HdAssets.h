@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -280,6 +281,10 @@ struct DirectTexture
     /// The entry lies on the ground (field "schatten_flach"): under cast shadows it casts no silhouette, its shadow
     /// bitmap goes flat into the shadow buffer (castShadow::Renderer::onSprite)
     bool flatShadow = false;
+    /// Field "aufsatz_versatz_je_koerper": the bitmap is an attachment (the catapult on the roof of the catapult house)
+    /// whose offset depends on the original of the body it is drawn on, keyed by the content MD5 of that original
+    /// (getContentMd5). A body not in the table moves it by (0, 0). See getAttachmentOffset.
+    std::optional<std::map<std::string, PointF>> bodyOffsets;
 };
 
 /// The loader (re)loaded the archive with this resource id: map the package entries to its bitmaps.
@@ -294,6 +299,11 @@ void repeatPreload();
 const Texture* getTexture(const glSmartBitmap& bmp);
 /// HD texture for a single bitmap in the current area or nullptr (draw the original then)
 const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& bmp);
+/// How far attachment (a bitmap drawn on top of body, like the catapult on the roof of the catapult house) moves in
+/// pixels of the original to sit on the HD graphics: the value for the original of body in the field
+/// "aufsatz_versatz_je_koerper" of the HD entry of attachment if it has that field, else the field "aufsatz_versatz"
+/// of the HD entry of body. (0, 0) while no HD graphics are shown.
+PointF getAttachmentOffset(const libsiedler2::ArchivItem_BitmapBase& attachment, const glSmartBitmap& body);
 /// MD5 of the pixels of the bitmap as the field "inhalt_md5" of an entry names them (32 lower case hexadecimal digits):
 /// the rows from top to bottom, each pixel as blue, green, red, alpha, a transparent one as 4 zeros
 std::string getContentMd5(const libsiedler2::ArchivItem_BitmapBase& bmp);

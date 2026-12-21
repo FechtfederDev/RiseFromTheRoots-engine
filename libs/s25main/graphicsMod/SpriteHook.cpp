@@ -37,7 +37,7 @@ namespace {
     Observer* currentObserver = nullptr;
     castShadow::Renderer* currentShadows = nullptr;
     std::optional<Position> currentFoot;
-    PointF currentAttachmentShift(0.f, 0.f);
+    const glSmartBitmap* currentAttachmentBody = nullptr;
 
     /// Alpha test of a sprite in the colours of the map look: without the shadow of the original drawn into it
     float getColourMinAlpha(const Texture& texture, const castShadow::SpriteUse use)
@@ -144,23 +144,21 @@ FootScope::~FootScope()
     currentFoot = prev_;
 }
 
-AttachmentScope::AttachmentScope(const glSmartBitmap& body) : prev_(currentAttachmentShift)
+AttachmentScope::AttachmentScope(const glSmartBitmap& body) : prev_(currentAttachmentBody)
 {
-    currentAttachmentShift = PointF(0.f, 0.f);
-    if(!hdAssets::isActive())
-        return;
-    if(const hdAssets::Texture* hdTex = hdAssets::getTexture(body))
-        currentAttachmentShift = hdTex->attachmentOffset.value_or(PointF(0.f, 0.f));
+    currentAttachmentBody = &body;
 }
 
 AttachmentScope::~AttachmentScope()
 {
-    currentAttachmentShift = prev_;
+    currentAttachmentBody = prev_;
 }
 
-PointF getAttachmentShift()
+PointF getAttachmentShift(const libsiedler2::ArchivItem_BitmapBase& bmp)
 {
-    return currentAttachmentShift;
+    if(!currentAttachmentBody)
+        return PointF(0.f, 0.f);
+    return hdAssets::getAttachmentOffset(bmp, *currentAttachmentBody);
 }
 
 ReplaceScope::ReplaceScope(Replacement& replacement) : prev_(currentReplacement)
