@@ -65,12 +65,16 @@ enum class SpotKind : unsigned
     Aura,  ///< an aura of the reach with a bright edge, on the ground only (radius in nodes)
     Mark,  ///< a small mark that shines over the building too (radius in world pixels)
     Band,  ///< an even band of a reach with a fixed edge, on the ground only (radius in nodes as the game counts them)
-    WaterBand,  ///< a band as Band whose fill lies on the water only, its edge everywhere
-    RuneCircle, ///< the pulsing circle of the map table on the ground (radius in whole world pixels, its fraction the
-                ///< phase of the pulse, strength the power)
-    BandRim,    ///< a band as Band without its fill: a strong edge with a glow inwards (strength that of the glow)
-    EnemyMark   ///< the mark of the map table under a military building of an enemy (radius in world pixels, strength
-                ///< its opacity)
+    WaterBand,   ///< a band as Band whose fill lies on the water only, its edge everywhere
+    RuneCircle,  ///< the pulsing circle of the map table on the ground (radius in whole world pixels, its fraction the
+                 ///< phase of the pulse, strength the power)
+    BandRim,     ///< a band as Band without its fill: a strong edge with a glow inwards (strength that of the glow)
+    EnemyMark,   ///< the mark of the map table under a military building of an enemy (radius in world pixels, strength
+                 ///< its opacity)
+    PlinthGears, ///< the plate of a workshop on the map table with a ring of gears, on the ground only (radius
+                 ///< across in whole world pixels, half of it in depth, its fraction the productivity; strength the
+                 ///< opacity)
+    PlinthEars   ///< the plate as PlinthGears with a ring of ears of corn
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius

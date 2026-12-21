@@ -2683,6 +2683,42 @@ msgstr "Ansicht Betriebe als Plan: Deckkraft der Arbeitsbereiche der gewählten 
 msgid "Work areas (percent)"
 msgstr "Arbeitsbereiche (Prozent)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Look of the productivity"
+msgstr "Darstellung der Produktivität"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view: 0 spots from red to green, 1 spots in the colours of copper from oxidised red to verdigris, 2 a glow of copper brighter the better a building works and red below a third, 3 a plate engraved in bronze under the building with a gauge of the productivity round it"
+msgstr "Ansicht Betriebe: 0 Flecken von Rot nach Grün, 1 Flecken in Kupferfarben von oxidiertem Rot bis Grünspan, 2 ein Kupferglühen, heller je besser ein Betrieb arbeitet, unter einem Drittel rot, 3 eine in Bronze gravierte Platte unter dem Gebäude mit einer Anzeige der Produktivität am Rand"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Look of the productivity (0 to 3)"
+msgstr "Darstellung der Produktivität (0 bis 3)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Ornament of the plate"
+msgstr "Ornament der Platte"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view with the plate: 0 a ring of gears engraved on the plate, 1 a ring of ears of corn"
+msgstr "Ansicht Betriebe mit Platte: 0 ein Kranz von Zahnrädern auf der Platte graviert, 1 ein Kranz von Ähren"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the plate"
+msgstr "Breite der Platte"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view with the plate: half the width of the plate under a workshop in pixels of the map (a node is 56 across)"
+msgstr "Ansicht Betriebe mit Platte: halbe Breite der Platte unter einem Betrieb in Kartenpixeln (ein Knoten ist 56 breit)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Ornament of the plate (0 gears, 1 ears)"
+msgstr "Ornament der Platte (0 Zahnräder, 1 Ähren)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Width of the plate (px)"
+msgstr "Breite der Platte (px)"
+
 #: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
 msgid "Distribution"
 msgstr "Verteilung"

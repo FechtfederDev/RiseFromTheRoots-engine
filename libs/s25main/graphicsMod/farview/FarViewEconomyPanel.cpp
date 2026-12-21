@@ -85,7 +85,7 @@ namespace {
         const float filled = bar.left + bar.getWidth() * static_cast<float>(productivity) / MAX_PER_CENT;
         if(filled > bar.left)
             uiPainter::fillRect(uiPainter::RectF(bar.left, bar.top, filled, bar.bottom),
-                                tok::fromArgb(getProductivityColor(productivity)));
+                                tok::fromArgb(getProductivityColor(productivity, getEconomyLook())));
     }
 } // namespace
 

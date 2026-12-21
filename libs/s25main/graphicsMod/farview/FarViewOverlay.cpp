@@ -31,6 +31,10 @@ namespace {
     /// FV_EXTENT_X and FV_EXTENT_Y)
     constexpr std::array<float, 2> REACH_EXTENT_PER_NODE = {80.f, 40.f};
 
+    /// Pixels of the map the dark seam outside of the edge of a plate reaches at most (3 pixels of the screen at the
+    /// farthest zoom of the shader, FV_PLINTH_SEAM_PX)
+    constexpr float PLINTH_EDGE_BEYOND_PX = 8.f;
+
     /// Shares of the radius of the circle of the map table beyond which the shader skips it, across and down, and the
     /// pixels of the map its sparks rise above that (FV_RUNE_RISE and 4 more)
     constexpr std::array<float, 2> RUNE_EXTENT_PER_RADIUS = {1.1f, 0.6f};
@@ -119,6 +123,9 @@ std::array<float, 2> getExtent(const Spot& spot)
     {
         case SpotKind::Round:
         case SpotKind::Mark: return {spot.radius, spot.radius};
+        case SpotKind::PlinthGears:
+        case SpotKind::PlinthEars:
+            return {spot.radius + PLINTH_EDGE_BEYOND_PX, (spot.radius / 2.f) + PLINTH_EDGE_BEYOND_PX};
         case SpotKind::RuneCircle:
             return {RUNE_EXTENT_PER_RADIUS[0] * spot.radius, (RUNE_EXTENT_PER_RADIUS[1] * spot.radius) + RUNE_RISE_PX};
         case SpotKind::EnemyMark:

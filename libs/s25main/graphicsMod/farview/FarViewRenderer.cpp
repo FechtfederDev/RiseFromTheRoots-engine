@@ -36,7 +36,8 @@ const Renderer* getRenderer(const View view)
                                         static_cast<MilitaryLook>(reg::value(reg::Key::far_view_military_look)));
             return &military;
         case View::Economy:
-            economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity());
+            economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity(),
+                                      getEconomyLook(), getPlinthParams());
             return &economy;
         case View::Transport:
             if(!showsGoodsPlan())

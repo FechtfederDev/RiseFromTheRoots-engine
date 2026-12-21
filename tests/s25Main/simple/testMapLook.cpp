@@ -562,6 +562,13 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
     // The sparks of the circle of the map table rise within its extent
     const farView::Spot rune{0.f, 0.f, 100.f, 1.f, 0u, farView::SpotKind::RuneCircle};
     BOOST_TEST(farView::overlay::getExtent(rune)[1] - (rune.radius * 0.6f) >= fs.constants.at("FV_RUNE_RISE"));
+    // The dark seam outside of a plate stays within its extent at the farthest zoom (two pixels of the map a pixel)
+    constexpr float FARTHEST_MAP_PX_PER_SCREEN_PX = 2.f;
+    const farView::Spot plinth{0.f, 0.f, 80.f, 1.f, 0u, farView::SpotKind::PlinthGears};
+    const auto plinthExtent = farView::overlay::getExtent(plinth);
+    BOOST_TEST(plinthExtent[0] - plinth.radius >= fs.constants.at("FV_PLINTH_SEAM_PX") * FARTHEST_MAP_PX_PER_SCREEN_PX);
+    BOOST_TEST(plinthExtent[1] - (plinth.radius / 2.f)
+               >= fs.constants.at("FV_PLINTH_SEAM_PX") * FARTHEST_MAP_PX_PER_SCREEN_PX);
 }
 
 BOOST_AUTO_TEST_CASE(SepiaPlanOnlyWithItsStyle)

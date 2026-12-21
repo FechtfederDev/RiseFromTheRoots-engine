@@ -33,7 +33,6 @@
 namespace graphicsMod::farView::workshops {
 
 namespace {
-    constexpr unsigned FULL_PRODUCTIVITY = 100;
     /// Below this share of the productivity the pulse runs no slower: a workshop working a tenth pulses ten times
     /// slower than one working fully, and so faintly that it seems to stand still
     constexpr double SLOWEST_TEMPO_SHARE = 0.1;
@@ -44,11 +43,6 @@ namespace {
     constexpr double LONGEST_STEP_S = 1.0;
     /// The fraction of the golden ratio: the start phases of the ids spread evenly over the cycle
     constexpr double GOLDEN_FRACTION = 0.6180339887498949;
-
-    double getProductivityShare(const unsigned productivity)
-    {
-        return static_cast<double>(std::min(productivity, FULL_PRODUCTIVITY)) / static_cast<double>(FULL_PRODUCTIVITY);
-    }
 
     PulseClock& clock()
     {

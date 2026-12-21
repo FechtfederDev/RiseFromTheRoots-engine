@@ -14,9 +14,41 @@ namespace graphicsMod::farView {
 constexpr unsigned PRODUCTIVITY_BAD_COLOR = 0xFFD9382B;
 constexpr unsigned PRODUCTIVITY_GOOD_COLOR = 0xFF4CC45A;
 
-/// Colour of the spot of a building with this productivity in per cent (0 to 100, more counts as 100): from red over
-/// orange and yellow to green, the colours between by their shares
-unsigned getProductivityColor(unsigned productivity);
+/// Share of the full productivity of a building with this productivity in per cent (more counts as full)
+double getProductivityShare(unsigned productivity);
+
+/// How the workshops view shows the productivity of a building (register far_view_workshop_look)
+enum class EconomyLook : unsigned
+{
+    Traffic,    ///< a soft spot from red over orange and yellow to green
+    Patina,     ///< a soft spot from the red brown of oxidised copper over bare copper to verdigris
+    CopperGlow, ///< a soft glow of copper, brighter the better the building works, turning red below a third
+    Plinth      ///< a plate engraved in bronze under the building, a gauge round it from red over green to verdigris
+};
+constexpr unsigned NUM_ECONOMY_LOOKS = 4;
+/// The look of the register (far_view_workshop_look)
+EconomyLook getEconomyLook();
+
+/// The ornament engraved on the plate of the look Plinth (register far_view_workshop_plinth_ornament)
+enum class PlinthOrnament : unsigned
+{
+    Gears,
+    Ears
+};
+/// Half the width of the plate of the look Plinth by default in world pixels: a node and a half
+constexpr float DEFAULT_PLINTH_RADIUS_PX = 84.f;
+/// The plate of the look Plinth: half its width in world pixels and its ornament
+struct PlinthParams
+{
+    float radiusPx;
+    PlinthOrnament ornament;
+};
+/// The plate of the registers (far_view_workshop_plinth_px, far_view_workshop_plinth_ornament)
+PlinthParams getPlinthParams();
+
+/// Colour of the spot of a building with this productivity in per cent (0 to 100, more counts as 100) in a look: the
+/// colours between the steps of the look by their shares (Traffic: red over orange and yellow to green)
+unsigned getProductivityColor(unsigned productivity, EconomyLook look = EconomyLook::Traffic);
 
 /// A building of this type is a workshop: one of the types the window of the productivities of the game lists (the
 /// catapult, the lookout tower, the military buildings and the stores are none)
@@ -42,12 +74,17 @@ bool hasProductivitySpot(BuildingType type);
 class EconomyRenderer final : public Renderer
 {
 public:
-    /// radius of the spot in nodes, opacity from 0 to 1
-    EconomyRenderer(float spotRadiusNodes, float opacity) : spotRadiusNodes_(spotRadiusNodes), opacity_(opacity) {}
+    /// radius of the spot in nodes, opacity from 0 to 1, the look of the productivity and the plate of the look Plinth
+    EconomyRenderer(float spotRadiusNodes, float opacity, EconomyLook look = EconomyLook::Traffic,
+                    PlinthParams plinth = {DEFAULT_PLINTH_RADIUS_PX, PlinthOrnament::Gears})
+        : spotRadiusNodes_(spotRadiusNodes), opacity_(opacity), look_(look), plinth_(plinth)
+    {}
     std::vector<Spot> getSpots(const BuildingFacts& building) const override;
 
 private:
     float spotRadiusNodes_, opacity_;
+    EconomyLook look_;
+    PlinthParams plinth_;
 };
 
 } // namespace graphicsMod::farView

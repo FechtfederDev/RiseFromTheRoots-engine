@@ -2683,6 +2683,42 @@ msgstr ""
 msgid "Work areas (percent)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Look of the productivity"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view: 0 spots from red to green, 1 spots in the colours of copper from oxidised red to verdigris, 2 a glow of copper brighter the better a building works and red below a third, 3 a plate engraved in bronze under the building with a gauge of the productivity round it"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Look of the productivity (0 to 3)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Ornament of the plate"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view with the plate: 0 a ring of gears engraved on the plate, 1 a ring of ears of corn"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the plate"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view with the plate: half the width of the plate under a workshop in pixels of the map (a node is 56 across)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Ornament of the plate (0 gears, 1 ears)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Width of the plate (px)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
 msgid "Distribution"
 msgstr ""

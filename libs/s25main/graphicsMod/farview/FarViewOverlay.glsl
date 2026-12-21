@@ -10,7 +10,9 @@
 // 3 a mark that shines over everything (pixels), 4 an even band of a reach with a fixed edge (radius in nodes as the
 // game counts them, strength the opacity inside of the edge), 5 a band whose fill lies on the water only, 6 the circle of
 // the map table (radius in pixels, strength the power), 7 a band as 4 without its fill: a strong edge with a glow
-// inwards, 8 the mark of an enemy on the map table (radius in pixels, strength its opacity).
+// inwards, 8 the mark of an enemy on the map table (radius in pixels, strength its opacity), 9 and 10 the
+// plate of a workshop on the map table with gears or with ears of corn (radius across in whole pixels, half of it in
+// depth, its fraction the productivity; colour that of the productivity, strength the opacity).
 #ifndef GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 #define GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 
@@ -87,6 +89,10 @@ const float FV_BAND_RIM_TICK_ALPHA = 0.7;
 const float FV_BAND_RIM_GLOW_PX = 14.0;
 const float FV_BAND_RIM_GLOW_GAIN = 1.5;
 const float FV_BAND_RIM_LINE = 0.9;
+
+// A plate under a workshop, engraved as the circle of the map table: width of the dark seam outside of it in pixels of
+// the screen (FarViewOverlay.cpp keeps it within PLINTH_EDGE_BEYOND_PX at the farthest zoom)
+const float FV_PLINTH_SEAM_PX = 3.0;
 
 // Distance in nodes as the game counts it (World::CalcDistance, FarViewOverlay::getNodeDistance), a hexagon flat at the
 // top and the bottom; px the pixels of the map per node across its edge there
@@ -325,6 +331,117 @@ void fvEnemyMark(vec2 d, vec4 a, vec3 colour, float screenPx, inout vec4 ink)
     ink = fvOver(ink, colour, max(ringA, tickA) * a.w);
 }
 
+// The plate of a workshop on the map table, engraved in the bronze of the circle of the military buildings: a gauge
+// round its rim, filled with the colour of the productivity along the front from the left to the right as far as the
+// workshop works, a ring of gears or of ears of corn inside of it, and a wash of the colour over the plate the stronger
+// the worse the workshop works, so that one standing still stands out.
+const vec3 FV_PLATE_BRONZE = vec3(0.949, 0.831, 0.604);
+// Shares of the radius: the gauge between the rim and its inner line, the ring of the ornament
+const float FV_PLATE_GAUGE_IN = 0.84;
+const float FV_PLATE_ORNAMENT_OUT = 0.74;
+const float FV_PLATE_ORNAMENT_IN = 0.54;
+// The gauge has a tick every tenth of the productivity; the groove of the gauge where it is not filled is this dark
+const float FV_PLATE_GAUGE_TICKS = 10.0;
+const float FV_PLATE_GROOVE = 0.35;
+// Opacity of the wash of a workshop standing still, fading out up to the productivity FV_PLATE_WASH_UNTIL; below
+// FV_PLATE_ALARM_BELOW the rim takes the colour of the productivity; the face of the plate a dark slate, sunk into
+// the table, and the light of the filled gauge
+const float FV_PLATE_WASH_IDLE = 0.55;
+const float FV_PLATE_WASH_UNTIL = 0.66;
+const float FV_PLATE_ALARM_BELOW = 0.34;
+const vec3 FV_PLATE_FACE_COLOUR = vec3(0.02, 0.025, 0.035);
+const float FV_PLATE_FACE = 0.3;
+const float FV_PLATE_GAUGE_GLOW = 0.35;
+// Teeth of the gears round the plate and the share of a tooth of its step; ears of corn round the plate
+const float FV_PLATE_TEETH = 12.0;
+const float FV_PLATE_TOOTH = 0.46;
+const float FV_PLATE_EARS = 16.0;
+// A grain of an ear: its middle as a share of the band of the ornament out from the stalk, its length and width as
+// shares of an ear, and how far it slants forward (cosine and sine)
+const float FV_PLATE_GRAIN_OUT = 0.24;
+const float FV_PLATE_GRAIN_LONG = 0.36;
+const float FV_PLATE_GRAIN_WIDE = 0.14;
+const float FV_PLATE_GRAIN_COS = 0.766;
+const float FV_PLATE_GRAIN_SIN = 0.643;
+
+// The plate at the offset d from its middle, a the spot (radius in whole pixels with the productivity as the fraction
+// in z, opacity in w), hasEars the ornament, screenPx the pixels of the map per pixel of the screen
+void fvPlate(vec2 d, vec4 a, vec3 colour, bool hasEars, float screenPx, inout vec4 ink, inout vec3 add)
+{
+    float radius = floor(a.z);
+    float share = fract(a.z);
+    float opacity = clamp(a.w, 0.0, 1.0);
+    vec2 e = vec2(d.x, d.y * FV_RUNE_FLAT);
+    float r = length(e);
+    float slope = r > 1e-3 ? length(vec2(e.x, e.y * FV_RUNE_FLAT)) / r : 1.0;
+    float line = max(1.0, FV_RUNE_LINE / screenPx);
+    float perPx = 1.0 / (slope * screenPx * line);
+    // (along the circle: pixels of the screen per share of a turn at this radius)
+    float alongPx = FV_TAU * r / (screenPx * line);
+    float turn = atan(e.y, e.x) / FV_TAU;
+    float edgePx = (r - radius) * perPx;
+    float inside = 1.0 - smoothstep(-0.5, 0.5, edgePx);
+    // A dark seam outside of the rim lifts the plate off the ground
+    float seamA = 0.5 * (1.0 - smoothstep(0.5, FV_PLINTH_SEAM_PX * slope * line, edgePx)) * (1.0 - inside);
+    ink = fvOver(ink, vec3(0.05, 0.04, 0.03), seamA * opacity);
+    ink = fvOver(ink, FV_PLATE_FACE_COLOUR, FV_PLATE_FACE * opacity * inside);
+    float wash = FV_PLATE_WASH_IDLE * (1.0 - smoothstep(0.0, FV_PLATE_WASH_UNTIL, share));
+    ink = fvOver(ink, colour, wash * opacity * inside);
+
+    // The gauge: from the left along the front (towards the viewer, below the middle) to the right
+    float gaugeIn = radius * FV_PLATE_GAUGE_IN;
+    float inGauge = inside * smoothstep(-0.5, 0.5, (r - gaugeIn) * perPx);
+    float along = atan(e.y, -e.x) / 3.14159265;
+    float filled = step(0.0, along) * (1.0 - smoothstep(-0.5, 0.5, (along - share) * alongPx * 0.5));
+    ink = fvOver(ink, vec3(0.02, 0.02, 0.03), FV_PLATE_GROOVE * opacity * inGauge * (1.0 - filled));
+    ink = fvOver(ink, mix(colour, vec3(1.0), 0.15), 0.9 * opacity * inGauge * filled);
+    add = max(add, colour * FV_PLATE_GAUGE_GLOW * opacity * inGauge * filled);
+    float tickTurn = along * FV_PLATE_GAUGE_TICKS;
+    float tickPx = abs(tickTurn - floor(tickTurn + 0.5)) / FV_PLATE_GAUGE_TICKS * alongPx * 0.5;
+    float tickA = (1.0 - smoothstep(0.4, 1.2, tickPx)) * inGauge * step(0.0, along) * step(along, 1.0);
+
+    // The engraved lines: the rim, the inner line of the gauge, the ornament
+    float rimA = 1.0 - smoothstep(0.6, 1.6, abs(edgePx + 0.8));
+    float gaugeA = 1.0 - smoothstep(0.3, 1.1, abs(r - gaugeIn) * perPx);
+    float outR = radius * FV_PLATE_ORNAMENT_OUT;
+    float inR = radius * FV_PLATE_ORNAMENT_IN;
+    float ornamentA = 0.0;
+    if(hasEars)
+    {
+        // Ears of corn round a stalk in the middle of the ring: in each a pair of grains, one to each side, slanting
+        // forward from the stalk as the grains of an ear
+        float stalkR = 0.5 * (outR + inR);
+        float bandPx = (outR - inR) * perPx;
+        float v = abs(r - stalkR) * perPx;
+        float s = turn * FV_PLATE_EARS;
+        float earPx = alongPx / FV_PLATE_EARS;
+        vec2 p = vec2((s - floor(s) - 0.5) * earPx, v - FV_PLATE_GRAIN_OUT * bandPx);
+        p = mat2(FV_PLATE_GRAIN_COS, FV_PLATE_GRAIN_SIN, -FV_PLATE_GRAIN_SIN, FV_PLATE_GRAIN_COS) * p;
+        float grain = length(p / (vec2(FV_PLATE_GRAIN_LONG, FV_PLATE_GRAIN_WIDE) * earPx));
+        float grainA = 1.0 - smoothstep(0.85, 1.15, grain);
+        float stalkA = (1.0 - smoothstep(0.3, 1.1, v)) * 0.8;
+        ornamentA = max(stalkA, grainA);
+    } else
+    {
+        // Gears: the outline of a ring of teeth, the tops at the outer radius, the gaps at the inner one
+        float s = fract(turn * FV_PLATE_TEETH) - 0.5;
+        float isTooth = step(abs(s), 0.5 * FV_PLATE_TOOTH);
+        float arcA = 1.0 - smoothstep(0.5, 1.4, abs(r - mix(inR, outR, isTooth)) * perPx);
+        float flankPx = abs(abs(s) - 0.5 * FV_PLATE_TOOTH) * alongPx / FV_PLATE_TEETH;
+        float flankA = (1.0 - smoothstep(0.5, 1.4, flankPx)) * step(inR, r) * step(r, outR);
+        float hubA = 1.0 - smoothstep(0.3, 1.1, abs(r - inR * 0.82) * perPx);
+        ink = fvOver(ink, FV_PLATE_BRONZE, 0.12 * opacity * isTooth * step(inR, r) * step(r, outR));
+        ornamentA = max(max(arcA, flankA), hubA * 0.7);
+    }
+    float lines = max(max(rimA, gaugeA * 0.8), max(tickA * 0.6, ornamentA * 0.8));
+    ink = fvOver(ink, FV_PLATE_BRONZE, clamp(lines * opacity * 0.9, 0.0, 1.0));
+    // A workshop working badly: the rim in the colour of its productivity, wider and glowing
+    float alarm = 1.0 - smoothstep(FV_PLATE_ALARM_BELOW - 0.05, FV_PLATE_ALARM_BELOW, share);
+    float alarmA = alarm * (1.0 - smoothstep(1.5, 2.5, abs(edgePx + 1.5))) * inside;
+    ink = fvOver(ink, colour, alarmA * opacity);
+    add = max(add, colour * FV_PLATE_GAUGE_GLOW * alarmA * opacity);
+}
+
 // The overlay at the pixel w of the map with the share of water there: ink (premultiplied colour, opacity) laid over the
 // ground, add the light added onto it, mark the light of the marks added onto everything
 void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
@@ -344,6 +461,10 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     // opacity of the one reaching farthest
     float bandSd = -1e9, bandFill = 0.0, bandOnWater = 0.0, bandRim = 0.0;
     vec3 bandColour = vec3(0.0);
+    // Plates: the one whose rim is nearest by the share of its radius, its spot and kind
+    float plateNear = 1e9;
+    vec4 plateA = vec4(0.0), plateB = vec4(0.0);
+    vec3 plateColour = vec3(0.0);
     for(int i = 0; i < FV_MAX; i++)
     {
         if(i >= fvCount)
@@ -376,6 +497,18 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
                     add = max(add, b.rgb * a.w * f);
                 else
                     mark = max(mark, b.rgb * a.w * f);
+            }
+            continue;
+        }
+        if(kind == 9 || kind == 10)
+        {
+            float near = length(vec2(d.x, d.y * FV_RUNE_FLAT)) / max(floor(a.z), 1.0);
+            if(near < plateNear)
+            {
+                plateNear = near;
+                plateA = a;
+                plateB = vec4(d, b.w, 0.0);
+                plateColour = b.rgb;
             }
             continue;
         }
@@ -439,6 +572,8 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
             ink = fvOver(ink, bandColour, FV_BAND_EDGE_ALPHA * rimA);
         }
     }
+    if(plateNear < 1.5)
+        fvPlate(plateB.xy, plateA, plateColour, plateB.z > 9.5, screenPx, ink, add);
     // (the derivatives are taken for every pixel, outside of the branches)
     float merge = fvP.w;
     float field = mix(fMax, fSum, merge);
