@@ -5,6 +5,7 @@
 #include "GlslInterface.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "hd/HdAssets.h"
 #include "rttr/test/TmpFolder.hpp"
 #include "s25util/System.h"
 #include <boost/filesystem/fstream.hpp>
@@ -259,6 +260,27 @@ BOOST_AUTO_TEST_CASE(StagesLinkByNameAndType)
     BOOST_TEST(glslTest::getLinkErrors(
                  vertex, glslTest::parse("uniform vec3 uPeriod;\nvarying vec3 vTex;\nvarying float vNo;\n"))
                == (std::set<std::string>{"uPeriod", "vNo", "vTex"}));
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(GBufferBodySuite)
+
+BOOST_AUTO_TEST_CASE(GroundMaskOfTheBodies)
+{
+    const glslTest::Interface vertex = glslTest::parse(glsl::Source("frame/GBuffer.body.vert.glsl").text());
+    const glslTest::Interface fragment = glslTest::parse(glsl::Source("frame/GBuffer.body.frag.glsl").text());
+    BOOST_TEST(glslTest::getLinkErrors(vertex, fragment).empty());
+    // The uniforms the G-buffer sets for each draw of bodies
+    BOOST_TEST(fragment.getUniformNames()
+                 == (std::set<std::string>{"gbScale", "groundTex", "hasGround", "hasHeight", "heightTex", "minAlpha",
+                                           "quantized", "tex"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(fragment.uniforms.at("groundTex").type == "sampler2D");
+    // The shader reads the ground mask with the threshold of the loader
+    BOOST_TEST_REQUIRE(fragment.constants.count("GROUND_MIN") == 1u);
+    BOOST_TEST(fragment.constants.at("GROUND_MIN") * 255. == static_cast<double>(hdAssets::GBUFFER_GROUND_MIN),
+               boost::test_tools::tolerance(1e-9));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

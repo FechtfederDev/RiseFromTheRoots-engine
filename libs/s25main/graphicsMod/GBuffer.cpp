@@ -43,6 +43,9 @@ namespace {
     const graphicsMod::glsl::Source BODY_FRAGMENT_SHADER("frame/GBuffer.body.frag.glsl");
     /// Generic attribute of the bodies (not aliased with the conventional ones on any driver)
     constexpr GLuint BODY_ATTRIBUTE = 6;
+    /// Texture units of the height map and of the ground mask of the bodies
+    constexpr GLint HEIGHT_UNIT = 2;
+    constexpr GLint GROUND_UNIT = 3;
     constexpr GLenum DEPTH_ATTACHMENT = 0x8D00;
     constexpr GLenum DEPTH_COMPONENT24 = 0x81A6;
     constexpr GLenum RG = 0x8227;
@@ -67,24 +70,26 @@ namespace {
         gl::Renderbuffer depthBuffer;
         gl::Program heightProgram;
         gl::Program bodyProgram;
-        GLint uQuantized = -1, uMinAlpha = -1, uHasHeight = -1, uScale = -1;
+        GLint uQuantized = -1, uMinAlpha = -1, uHasHeight = -1, uHasGround = -1, uScale = -1;
         /// Vertex buffer of the recorded bodies (flushBodies)
         gl::Buffer bodyBuffer;
     };
 
-    /// What the bodies of one draw share: texture, height map with its scale, alpha test
+    /// What the bodies of one draw share: texture, height map and ground mask with their scale, alpha test
     struct GroupKey
     {
         unsigned texture = 0;
         unsigned heightTexture = 0;
+        unsigned groundTexture = 0;
         float scaleX = 1.f, scaleY = 1.f;
         float minAlpha = 0.f;
         bool quantized = false;
 
         bool operator==(const GroupKey& o) const
         {
-            return texture == o.texture && heightTexture == o.heightTexture && scaleX == o.scaleX //-V550
-                   && scaleY == o.scaleY && minAlpha == o.minAlpha && quantized == o.quantized;   //-V550
+            return texture == o.texture && heightTexture == o.heightTexture && groundTexture == o.groundTexture
+                   && scaleX == o.scaleX && scaleY == o.scaleY && minAlpha == o.minAlpha //-V550
+                   && quantized == o.quantized;
         }
     };
 
@@ -95,6 +100,7 @@ namespace {
             size_t h = std::hash<unsigned>()(k.texture);
             const auto mix = [&h](size_t v) { h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2); };
             mix(std::hash<unsigned>()(k.heightTexture));
+            mix(std::hash<unsigned>()(k.groundTexture));
             mix(std::hash<float>()(k.scaleX));
             mix(std::hash<float>()(k.scaleY));
             mix(std::hash<float>()(k.minAlpha));
@@ -137,8 +143,9 @@ namespace {
         bool node = false;
         float ground = 0.f, footY = 0.f, id = 0.f;
         bool passExtras = false;
-        /// Sprite drawn now: height map and scale
+        /// Sprite drawn now: height map, ground mask and their scale
         unsigned heightTexture = 0;
+        unsigned groundTexture = 0;
         PointF heightScale = PointF(1.f, 1.f);
         /// Sprite drawn now: texture and vertex arrays (nullptr: unknown, the body is drawn at once)
         unsigned spriteTexture = 0;
@@ -159,8 +166,9 @@ namespace {
         /// Viewport of the main pass; the G-buffer was cleared in this frame
         std::array<int, 4> viewport{};
         bool mainCleared = false;
-        /// Bound on texture unit 2
+        /// Bound on texture units HEIGHT_UNIT and GROUND_UNIT
         unsigned boundHeight = 0;
+        unsigned boundGround = 0;
         Gl gl;
     };
 
@@ -187,7 +195,7 @@ namespace {
         State& s = state();
         s.gl = Gl();
         s.lastWidth = s.lastHeight = 0;
-        s.boundHeight = 0;
+        s.boundHeight = s.boundGround = 0;
         s.groups.clear();
         s.groupIndex.clear();
         s.usedGroups.clear();
@@ -210,10 +218,12 @@ namespace {
         const GLuint body = gl.bodyProgram.get();
         glUseProgram(body);
         glUniform1i(glGetUniformLocation(body, "tex"), 0);
-        glUniform1i(glGetUniformLocation(body, "heightTex"), 2);
+        glUniform1i(glGetUniformLocation(body, "heightTex"), HEIGHT_UNIT);
+        glUniform1i(glGetUniformLocation(body, "groundTex"), GROUND_UNIT);
         gl.uQuantized = glGetUniformLocation(body, "quantized");
         gl.uMinAlpha = glGetUniformLocation(body, "minAlpha");
         gl.uHasHeight = glGetUniformLocation(body, "hasHeight");
+        gl.uHasGround = glGetUniformLocation(body, "hasGround");
         gl.uScale = glGetUniformLocation(body, "gbScale");
         glUseProgram(0);
     }
@@ -303,14 +313,15 @@ namespace {
         s.targets = targets;
     }
 
-    void bindHeight(State& s, unsigned texture)
+    /// Binds texture on the unit unless it is bound already
+    void bindMap(GLint unit, unsigned texture, unsigned& bound)
     {
-        if(s.boundHeight == texture)
+        if(bound == texture)
             return;
-        glActiveTexture(GL_TEXTURE2);
+        glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, texture);
         glActiveTexture(GL_TEXTURE0);
-        s.boundHeight = texture;
+        bound = texture;
     }
 
     /// Forgets the recorded bodies (the groups keep their capacity)
@@ -396,7 +407,8 @@ void MaskScope::restore()
     s.active = s.strip = s.passExtras = false;
     clearBodies(s);
     s.targets = Targets::Unknown;
-    bindHeight(s, 0);
+    bindMap(HEIGHT_UNIT, 0, s.boundHeight);
+    bindMap(GROUND_UNIT, 0, s.boundGround);
 }
 
 namespace {
@@ -461,8 +473,10 @@ namespace {
         glDepthFunc(GL_GREATER);
         glDepthMask(GL_TRUE);
         glUseProgram(s.gl.bodyProgram.get());
-        // Other code (cast shadows) uses unit 2 between the passes: bind the first height map again
+        // Other code (cast shadows) uses the units between the passes: bind the first maps again. The unit of the
+        // ground masks is left as it is without any (restore() unbinds what was bound).
         s.boundHeight = std::numeric_limits<unsigned>::max();
+        unsigned groundBound = std::numeric_limits<unsigned>::max();
         // First vertex and count of each quad for the multi draws
         const size_t numQuads = total / (4 * FLOATS_PER_VERTEX);
         for(auto q = static_cast<GLint>(s.quadFirsts.size()); q < static_cast<GLint>(numQuads); q++)
@@ -476,11 +490,14 @@ namespace {
             BodyGroup& group = s.groups[i];
             const GroupKey& k = group.key;
             if(k.heightTexture)
-                bindHeight(s, k.heightTexture);
+                bindMap(HEIGHT_UNIT, k.heightTexture, s.boundHeight);
+            if(k.groundTexture)
+                bindMap(GROUND_UNIT, k.groundTexture, groundBound);
             VIDEODRIVER.bindTexture(k.texture);
             glUniform1f(s.gl.uQuantized, k.quantized ? 1.f : 0.f);
             glUniform1f(s.gl.uMinAlpha, k.minAlpha);
             glUniform1f(s.gl.uHasHeight, k.heightTexture ? 1.f : 0.f);
+            glUniform1f(s.gl.uHasGround, k.groundTexture ? 1.f : 0.f);
             glUniform2f(s.gl.uScale, k.scaleX, k.scaleY);
             const auto count = static_cast<GLsizei>(group.vertices.size() / FLOATS_PER_VERTEX);
             // A quad per draw: llvmpipe rasterizes a draw of one quad other than the same quad in a draw of many (the
@@ -492,6 +509,8 @@ namespace {
             first += count;
             group.vertices.clear();
         }
+        if(groundBound != std::numeric_limits<unsigned>::max())
+            s.boundGround = groundBound;
         s.usedGroups.clear();
         glDisableVertexAttribArray(BODY_ATTRIBUTE);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -724,13 +743,14 @@ FigureScope::~FigureScope()
         state().node = false;
 }
 
-SpriteScope::SpriteScope(const unsigned heightTexture, const PointF& scale, const unsigned texture,
-                         const float* vertices, const float* texCoords)
-    : prevTexture_(state().heightTexture), prevScale_(state().heightScale), prevSpriteTexture_(state().spriteTexture),
-      prevVertices_(state().vertices), prevTexCoords_(state().texCoords)
+SpriteScope::SpriteScope(const unsigned heightTexture, const unsigned groundTexture, const PointF& scale,
+                         const unsigned texture, const float* vertices, const float* texCoords)
+    : prevTexture_(state().heightTexture), prevGroundTexture_(state().groundTexture), prevScale_(state().heightScale),
+      prevSpriteTexture_(state().spriteTexture), prevVertices_(state().vertices), prevTexCoords_(state().texCoords)
 {
     State& s = state();
     s.heightTexture = heightTexture;
+    s.groundTexture = groundTexture;
     s.heightScale = scale;
     s.spriteTexture = texture;
     s.vertices = vertices;
@@ -741,6 +761,7 @@ SpriteScope::~SpriteScope()
 {
     State& s = state();
     s.heightTexture = prevTexture_;
+    s.groundTexture = prevGroundTexture_;
     s.heightScale = prevScale_;
     s.spriteTexture = prevSpriteTexture_;
     s.vertices = prevVertices_;
@@ -758,11 +779,13 @@ bool recordBody(const maskProgram::Values& values, const unsigned /*light*/, con
     State& s = state();
     if(!s.active || !s.vertices || !s.texCoords || first < 0 || count != 4)
         return false;
-    // Only what the G-buffer depends on: texture, height map, alpha test of the mode (the light map does not count)
+    // Only what the G-buffer depends on: texture, height map, ground mask, alpha test of the mode (the light map does
+    // not count)
     GroupKey key;
     key.texture = s.spriteTexture;
     key.heightTexture = s.heightTexture;
-    if(s.heightTexture)
+    key.groundTexture = s.groundTexture;
+    if(s.heightTexture || s.groundTexture)
     {
         key.scaleX = s.heightScale.x;
         key.scaleY = s.heightScale.y;

@@ -57,6 +57,8 @@ struct Texture
     /// neighbour) and normal (2 x 8 bit, linear), texture coordinate = that of the texture * geometryScale
     unsigned heightTexture = 0;
     unsigned normalTexture = 0;
+    /// Ground mask in the same layout (0: none, see GBUFFER_GROUND_MIN): parts of the sprite that are ground
+    unsigned groundTexture = 0;
     PointF geometryScale = PointF(1.f, 1.f);
 };
 
@@ -68,9 +70,15 @@ struct Texture
 /// a billboard (max(0, ny - y)), without a normal map (0, 0, 1).
 constexpr float GBUFFER_HEIGHT_STEP = 0.5f;
 constexpr uint8_t GBUFFER_NORMAL_NEUTRAL = 128;
-/// Number of entries of the loaded package with a height map and with a normal map
+/// Ground mask (field "bodenmaske" next to "hoehe", 8 bit gray, half the size of the image like the light map): the
+/// texels from GBUFFER_GROUND_MIN on are ground drawn with the sprite (the mound of a fortress, the yard of a farm).
+/// The G-buffer takes them as ground instead of as a part of the object. Unlike the height map, the layers of a sprite
+/// without a mask count as not ground.
+constexpr uint8_t GBUFFER_GROUND_MIN = 128;
+/// Number of entries of the loaded package with a height map, with a normal map and with a ground mask
 unsigned getNumHeightMaps();
 unsigned getNumNormalMaps();
+unsigned getNumGroundMasks();
 /// Bytes of the G-buffer maps uploaded by the last preload (without mipmaps)
 size_t getGeometryBytes();
 
@@ -146,6 +154,7 @@ struct DirectTexture
     /// G-buffer maps, see Texture
     unsigned heightTexture = 0;
     unsigned normalTexture = 0;
+    unsigned groundTexture = 0;
     PointF geometryScale = PointF(1.f, 1.f);
 };
 

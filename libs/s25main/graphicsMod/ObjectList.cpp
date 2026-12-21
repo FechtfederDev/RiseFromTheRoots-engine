@@ -198,6 +198,7 @@ void addSprite(const frame::SpriteTexture& texture, GLsizei numVertices, unsigne
     e.light = texture.light;
     e.lightScale = texture.lightScale;
     e.height = texture.height;
+    e.ground = texture.ground;
     e.geometryScale = texture.geometryScale;
     e.data = static_cast<uint32_t>(s.data.size());
     const auto n = static_cast<size_t>(numVertices) * 2u;

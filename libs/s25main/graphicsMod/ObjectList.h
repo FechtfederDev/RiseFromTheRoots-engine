@@ -85,6 +85,7 @@ struct Entry
     unsigned light = 0;
     PointF lightScale = PointF(1.f, 1.f);
     unsigned height = 0;
+    unsigned ground = 0;
     PointF geometryScale = PointF(1.f, 1.f);
     /// Index of the vertices (2 floats per vertex) in data(), the texture coordinates follow
     uint32_t data = 0;

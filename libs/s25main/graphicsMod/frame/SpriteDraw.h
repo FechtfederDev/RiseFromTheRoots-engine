@@ -36,8 +36,10 @@ struct SpriteTexture
     /// HD replacement: light map of the wall light in the same layout (0: none), texture coordinate * lightScale
     unsigned light = 0;
     PointF lightScale = PointF(1.f, 1.f);
-    /// HD replacement: height map of the G-buffer in the same layout (0: none), texture coordinate * geometryScale
+    /// HD replacement: height map and ground mask of the G-buffer in the same layout (0: none), texture coordinate *
+    /// geometryScale
     unsigned height = 0;
+    unsigned ground = 0;
     PointF geometryScale = PointF(1.f, 1.f);
 };
 

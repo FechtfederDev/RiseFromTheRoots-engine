@@ -74,6 +74,7 @@ Texture getTexture(glArchivItem_BitmapBase& bmp)
             result.light = hdTex->lightTexture;
             result.lightScale = hdTex->lightScale;
             result.height = hdTex->heightTexture;
+            result.ground = hdTex->groundTexture;
             result.geometryScale = hdTex->geometryScale;
         }
     }
@@ -111,6 +112,7 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
             result.light = hdTex->lightTexture;
             result.lightScale = hdTex->lightScale;
             result.height = hdTex->heightTexture;
+            result.ground = hdTex->groundTexture;
             result.geometryScale = hdTex->geometryScale;
             hdAssets::extendToMargin(*hdTex, size, dstArea, srcArea);
         }
@@ -139,7 +141,7 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, boo
     {
         // Wall light: the mask pass writes the light of this sprite
         const wallLight::SpriteScope light(texture.light, texture.lightScale);
-        const gbuffer::SpriteScope geometry(texture.height, texture.geometryScale, texture.texture,
+        const gbuffer::SpriteScope geometry(texture.height, texture.ground, texture.geometryScale, texture.texture,
                                             arrays ? arrays->vertices : nullptr, arrays ? arrays->texCoords : nullptr);
         captureMask::drawSprite(numVertices, playerColor, texture.hd);
     }
@@ -198,7 +200,7 @@ void drawListed(const objectList::Entry& sprite)
     else
     {
         const wallLight::SpriteScope light(sprite.light, sprite.lightScale);
-        const gbuffer::SpriteScope geometry(sprite.height, sprite.geometryScale, sprite.texture, data,
+        const gbuffer::SpriteScope geometry(sprite.height, sprite.ground, sprite.geometryScale, sprite.texture, data,
                                             data + texCoords);
         captureMask::drawSprite(sprite.numVertices, sprite.playerColor, sprite.hd);
     }

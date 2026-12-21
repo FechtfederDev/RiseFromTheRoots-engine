@@ -162,19 +162,21 @@ public:
 private:
     bool set_;
 };
-/// Sprite drawn now (spriteHook::draw): its height map (hdAssets, 0 none) and the scale of its texture coordinates.
-/// With its texture and vertex arrays (2 floats per vertex) its body is recorded and drawn later (recordBody).
+/// Sprite drawn now (spriteHook::draw): its height map and ground mask (hdAssets, 0 none) and the scale of their
+/// texture coordinates. With its texture and vertex arrays (2 floats per vertex) its body is recorded and drawn later
+/// (recordBody). The ground of the sprite goes into the G-buffer with its height, but with the id of the terrain.
 class SpriteScope
 {
 public:
-    SpriteScope(unsigned heightTexture, const PointF& scale, unsigned texture = 0, const float* vertices = nullptr,
-                const float* texCoords = nullptr);
+    SpriteScope(unsigned heightTexture, unsigned groundTexture, const PointF& scale, unsigned texture = 0,
+                const float* vertices = nullptr, const float* texCoords = nullptr);
     ~SpriteScope();
     SpriteScope(const SpriteScope&) = delete;
     SpriteScope& operator=(const SpriteScope&) = delete;
 
 private:
     unsigned prevTexture_;
+    unsigned prevGroundTexture_;
     PointF prevScale_;
     unsigned prevSpriteTexture_;
     const float* prevVertices_;

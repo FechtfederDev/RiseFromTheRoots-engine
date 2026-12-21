@@ -681,6 +681,73 @@ BOOST_AUTO_TEST_CASE(GBufferMaps)
     BOOST_TEST(hdAssets::getNumNormalMaps() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(GroundMask)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Half the size of the 8x6 image like the other maps
+    writePng(dir / "ground.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    writePng(dir / "small.png", PixelBufferBGRA(3, 3, ColorBGRA(0xFFFFFFFF)));
+    const auto withMask = [](std::string entryJson, const std::string& mask) {
+        entryJson.pop_back();
+        return entryJson + ", \"bodenmaske\": \"" + mask + "\"}";
+    };
+    writePackage(dir, withMask(entry("groundarch", 1, "img.png", 2), "ground.png") + ", "
+                        + withMask(entry("smallarch", 1, "img.png", 2), "small.png") + ", "
+                        + entry("plainarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::getNumGroundMasks() == 2u);
+    BOOST_TEST(hdAssets::getNumHeightMaps() == 0u);
+
+    const std::array<const char*, 3> names = {"groundarch", "smallarch", "plainarch"};
+    const std::array<bool, 3> hasGround = {true, false, false};
+    std::vector<std::unique_ptr<libsiedler2::Archiv>> archives;
+    for(const char* name : names)
+    {
+        archives.push_back(makeArchive());
+        hdAssets::onArchiveLoaded(ResourceId(name), *archives.back());
+    }
+    {
+        const hdAssets::WorldScope world;
+        for(unsigned i = 0; i < archives.size(); i++)
+        {
+            const hdAssets::DirectTexture* tex = hdAssets::getDirectTexture(getBitmap(*archives[i]));
+            BOOST_TEST_REQUIRE(tex);
+            BOOST_TEST((tex->groundTexture != 0u) == hasGround[i], names[i]);
+            BOOST_TEST(tex->heightTexture == 0u);
+        }
+    }
+    BOOST_TEST(getMissingMaps(logAcc.getLog()) == (std::set<std::string>{"smallarch[1] 4x3 without ground mask"}),
+               boost::test_tools::per_element());
+
+    // Unlike the height map, a layer without a mask is no ground: the sprite keeps the mask of the other layer
+    auto& ground = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[0])[1]);
+    auto& plain = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[2])[1]);
+    glSmartBitmap sprite;
+    sprite.add(&ground);
+    sprite.add(&plain);
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        BOOST_TEST(tex->groundTexture != 0u);
+        BOOST_TEST(tex->heightTexture == 0u);
+        BOOST_TEST(tex->geometryScale.x > 0.5f);
+    }
+    sprite.reset();
+    sprite.add(&plain);
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        BOOST_TEST(tex->groundTexture == 0u);
+    }
+    sprite.reset();
+
+    hdAssets::unload();
+    BOOST_TEST(hdAssets::getNumGroundMasks() == 0u);
+}
+
 BOOST_AUTO_TEST_CASE(WallLightRange)
 {
     BOOST_TEST(hdAssets::parseLightRange(std::nullopt) == hdAssets::DEFAULT_LIGHT_RANGE);

@@ -56,8 +56,9 @@ namespace {
         std::string player; // optional
         /// Optional light map of the wall light (layer "licht", graphicsMod::wallLight): half the size of the image
         std::string light;
-        /// Optional G-buffer maps (fields "hoehe", "normale"): half the size of the image like the light map
-        std::string heightMap, normalMap;
+        /// Optional G-buffer maps (fields "hoehe", "normale", "bodenmaske"): half the size of the image like the light
+        /// map
+        std::string heightMap, normalMap, groundMap;
         bool isShadow = false;
         /// Shadow only: index in State::specs of the building layer of the same entry (-1: none). The shadow is bound
         /// only while that layer is bound, so several variants of the same graphic (an addon replaces the archive with
@@ -110,8 +111,9 @@ namespace {
         /// Range of the light maps in stops (head "licht_bereich") and number of entries with a light map
         float lightRange = DEFAULT_LIGHT_RANGE;
         unsigned numLightMaps = 0;
-        /// Number of entries with a height and with a normal map, bytes of their textures uploaded (without mipmaps)
-        unsigned numHeightMaps = 0, numNormalMaps = 0;
+        /// Number of entries with a height map, a normal map and a ground mask, bytes of their textures uploaded
+        /// (without mipmaps)
+        unsigned numHeightMaps = 0, numNormalMaps = 0, numGroundMasks = 0;
         size_t geometryBytes = 0;
         /// Sprites of the last preload in its order, and those of them not reset or destroyed since
         std::vector<const glSmartBitmap*> preloadOrder;
@@ -141,7 +143,8 @@ namespace {
                 if(!it.second)
                     continue;
                 VIDEODRIVER.deleteTexture(it.second->texture);
-                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture})
+                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture,
+                                          it.second->groundTexture})
                 {
                     if(map)
                         VIDEODRIVER.deleteTexture(map);
@@ -156,7 +159,8 @@ namespace {
                 if(!it.second)
                     continue;
                 VIDEODRIVER.deleteTexture(it.second->texture);
-                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture})
+                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture,
+                                          it.second->groundTexture})
                 {
                     if(map)
                         VIDEODRIVER.deleteTexture(map);
@@ -301,19 +305,19 @@ namespace {
         return loadHalfMap(spec, spec.light, "wall light", imageSize);
     }
 
-    /// Height and normal maps of the G-buffer of a sprite in the layout of its texture (HalfMap)
+    /// Height and normal maps and the ground mask of the G-buffer of a sprite in the layout of its texture (HalfMap)
     struct GeometryMaps
     {
-        HalfMap height, normal;
+        HalfMap height, normal, ground;
         /// Every image layer so far had a map (fallback per sprite)
         bool allHeight = true, allNormal = true;
 
         explicit GeometryMaps(const Extent& textureSize)
-            : height(textureSize, 1, 0), normal(textureSize, 2, GBUFFER_NORMAL_NEUTRAL)
+            : height(textureSize, 1, 0), normal(textureSize, 2, GBUFFER_NORMAL_NEUTRAL), ground(textureSize, 1, 0)
         {}
 
         void put(const std::optional<PixelBufferBGRA>& heightMap, const std::optional<PixelBufferBGRA>& normalMap,
-                 const Position& pos)
+                 const std::optional<PixelBufferBGRA>& groundMask, const Position& pos)
         {
             if(heightMap)
                 height.put(*heightMap, pos);
@@ -323,16 +327,22 @@ namespace {
                 normal.put(*normalMap, pos);
             else
                 allNormal = false;
+            // A layer without a mask is no ground
+            if(groundMask)
+                ground.put(*groundMask, pos);
         }
 
-        /// Upload the maps every image layer had into the given texture fields
-        void upload(const Extent& textureSize, unsigned& heightTexture, unsigned& normalTexture, PointF& scale)
+        /// Upload the maps every image layer had (the ground mask: any layer) into the texture fields
+        template<class T>
+        void upload(const Extent& textureSize, T& result)
         {
             const size_t before = state().uploadedBytes;
             if(allHeight && height.used)
-                heightTexture = height.upload(textureSize, scale, true);
+                result.heightTexture = height.upload(textureSize, result.geometryScale, true);
             if(allNormal && normal.used)
-                normalTexture = normal.upload(textureSize, scale);
+                result.normalTexture = normal.upload(textureSize, result.geometryScale);
+            if(ground.used)
+                result.groundTexture = ground.upload(textureSize, result.geometryScale, true);
             state().geometryBytes += state().uploadedBytes - before;
         }
     };
@@ -408,7 +418,7 @@ namespace {
         std::optional<PixelBufferBGRA> light;
         Position lightPos;
         /// G-buffer maps of the whole HD image, at lightPos like the light map
-        std::optional<PixelBufferBGRA> height, normal;
+        std::optional<PixelBufferBGRA> height, normal, ground;
     };
 
     /// Load an HD image and check its size. Returns false (with warning) if it cannot be used.
@@ -545,6 +555,7 @@ namespace {
             layers.light = loadLight(*spec, imageSize);
             layers.height = loadHalfMap(*spec, spec->heightMap, "height", imageSize);
             layers.normal = loadHalfMap(*spec, spec->normalMap, "normal", imageSize);
+            layers.ground = loadHalfMap(*spec, spec->groundMap, "ground mask", imageSize);
             layers.lightPos = Position(-hdPos.x, -hdPos.y);
         } else
             spec = nullptr;
@@ -669,7 +680,7 @@ namespace {
             if(layers.light)
                 light.put(*layers.light, offset + layers.lightPos);
             if(item.type != glBitmapItemType::ShadowBitmap)
-                geometry.put(layers.height, layers.normal, offset + layers.lightPos);
+                geometry.put(layers.height, layers.normal, layers.ground, offset + layers.lightPos);
             for(unsigned y = 0; y < layers.image.getHeight(); y++)
             {
                 for(unsigned x = 0; x < layers.image.getWidth(); x++)
@@ -713,7 +724,7 @@ namespace {
             return std::nullopt;
         if(light.used)
             result.lightTexture = light.upload(bufSize, result.lightScale);
-        geometry.upload(bufSize, result.heightTexture, result.normalTexture, result.geometryScale);
+        geometry.upload(bufSize, result);
 
         // Layout as in glSmartBitmap::generateTexture:
         //  0--3  4--7
@@ -821,8 +832,9 @@ namespace {
         }
         GeometryMaps geometry(bufSize);
         geometry.put(loadHalfMap(spec, spec.heightMap, "height", imageSize),
-                     loadHalfMap(spec, spec.normalMap, "normal", imageSize), Position(-border, -border));
-        geometry.upload(bufSize, result.heightTexture, result.normalTexture, result.geometryScale);
+                     loadHalfMap(spec, spec.normalMap, "normal", imageSize),
+                     loadHalfMap(spec, spec.groundMap, "ground mask", imageSize), Position(-border, -border));
+        geometry.upload(bufSize, result);
         result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
         return result;
     }
@@ -900,7 +912,7 @@ bool load(const std::string& dir)
         return false;
     }
     std::vector<LayerSpec> specs;
-    unsigned numEntries = 0, numLightMaps = 0, numHeightMaps = 0, numNormalMaps = 0;
+    unsigned numEntries = 0, numLightMaps = 0, numHeightMaps = 0, numNormalMaps = 0, numGroundMasks = 0;
     float lightRange = DEFAULT_LIGHT_RANGE;
     try
     {
@@ -945,6 +957,11 @@ bool load(const std::string& dir)
                 spec.normalMap = (dirPath / *normal).string();
                 numNormalMaps++;
             }
+            if(const auto ground = entry.get_optional<std::string>("bodenmaske"))
+            {
+                spec.groundMap = (dirPath / *ground).string();
+                numGroundMasks++;
+            }
             // The building layer first: the shadow is resolved after it (owner)
             specs.push_back(spec);
             if(const auto shadowNode = entry.get_child_optional("schatten"))
@@ -969,6 +986,7 @@ bool load(const std::string& dir)
     s.numLightMaps = numLightMaps;
     s.numHeightMaps = numHeightMaps;
     s.numNormalMaps = numNormalMaps;
+    s.numGroundMasks = numGroundMasks;
     s.lightRange = lightRange;
     s.loaded = true;
     s.dir = dir;
@@ -1000,7 +1018,7 @@ void unload()
     s.specs.clear();
     s.numEntries = 0;
     s.numLightMaps = 0;
-    s.numHeightMaps = s.numNormalMaps = 0;
+    s.numHeightMaps = s.numNormalMaps = s.numGroundMasks = 0;
     s.geometryBytes = 0;
     s.lightRange = DEFAULT_LIGHT_RANGE;
     s.loaded = s.shown = false;
@@ -1085,6 +1103,11 @@ unsigned getNumHeightMaps()
 unsigned getNumNormalMaps()
 {
     return state().numNormalMaps;
+}
+
+unsigned getNumGroundMasks()
+{
+    return state().numGroundMasks;
 }
 
 size_t getGeometryBytes()
@@ -1202,7 +1225,8 @@ void repeatPreload()
     LOG.write("HD assets: %1% layers match the loaded graphics, %2% textures (%3% MiB) preloaded in %4% ms\n")
       % getNumResolved() % numTextures % ((s.uploadedBytes + (1u << 19)) >> 20) % ms;
     if(s.geometryBytes)
-        LOG.write("HD assets: G-buffer maps (height, normal) %1% KiB of them\n") % ((s.geometryBytes + 512u) >> 10);
+        LOG.write("HD assets: G-buffer maps (height, normal, ground) %1% KiB of them\n")
+          % ((s.geometryBytes + 512u) >> 10);
 }
 
 const Texture* getTexture(const glSmartBitmap& bmp)

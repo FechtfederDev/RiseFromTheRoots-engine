@@ -73,6 +73,12 @@ bool reflected(float l)
     return l == 1.0 || l == 4.0 || l == 5.0 || l == 8.0 || l == 9.0
            || (figures > 0.5 && (l == 6.0 || l == 7.0 || l == 10.0));
 }
+// Terrain and roads, and the ground drawn with a building or an object of nature (the mound of a fortress, the yard of
+// a farm: the G-buffer gives it the id of the terrain, c its texel)
+bool isTerrain(float l, vec4 c)
+{
+    return l == 1.0 || l == 4.0 || ((l == 5.0 || l == 8.0 || l == 9.0) && floor(c.g * 65535.0 + 0.5) == 0.0);
+}
 // Water as receiver: the water layer, level 2 also the swamp drawn as water (terrain marked in the G-buffer)
 bool isWater(float l, vec4 c)
 {
@@ -91,7 +97,7 @@ vec2 sampleAt(vec2 px, float u)
 // the foot.
 bool hitSample(float l, vec4 c, float u, float hw, float hObj, float flatW, float waterRow)
 {
-    bool terrain = l == 1.0 || l == 4.0;
+    bool terrain = isTerrain(l, c);
     bool figure = figures > 0.5 && (l == 6.0 || l == 7.0);
     float hc = c.r * HEIGHT - hw;
     if(terrain)
@@ -199,7 +205,7 @@ void main()
     float layer = layerAt(hp);
     float weight = 1.0;
     vec4 hg = texture2D(gbuffer, (hp + vec2(margin, 0.0)) * gbufferInvSize);
-    if(layer == 1.0 || layer == 4.0)
+    if(isTerrain(layer, hg))
         weight = smoothstep(terrainMin, terrainFull, hg.r * HEIGHT - hw);
     else if(figures > 0.5)
     {
