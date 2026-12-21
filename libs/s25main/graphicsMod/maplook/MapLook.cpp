@@ -16,6 +16,7 @@
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include "graphicsMod/roadglow/RoadGlow.h"
@@ -90,6 +91,8 @@ namespace {
         unsigned texture;
         float minAlpha;
         captureMask::Layer layer;
+        /// Only for the cover of the ground (trees, rocks): not an object that keeps its colour
+        bool onlyCover;
         size_t first;
         size_t count;
     };
@@ -117,6 +120,9 @@ namespace {
         /// The objects of this frame are kept for the colours and the mask of the far view (isFarView at beginObjects
         /// of the image)
         bool spritesCollected = false;
+        /// The objects that do not keep their colour are collected too, for the cover of the ground (the overlay of the
+        /// views of the far view lies on the ground only)
+        bool coverObjects = false;
         std::vector<Sprite> sprites;
         std::vector<GLfloat> spriteVertices, spriteTexCoords;
         std::vector<GLfloat> vertices, texCoords;
@@ -565,8 +571,15 @@ namespace {
 
     /// The sprites kept into red of the bound target: for the cover by their opacity above their alpha test, as
     /// layers flat with the value of their layer where they are a body (red only)
-    void drawSprites(State& s, const bool asLayers)
+    enum class SpriteMode
     {
+        Cover,  ///< the objects that keep their colour into red
+        Layers, ///< those as flat layers
+        Alpha   ///< all collected objects into the alpha of the target by their opacity (cover of the ground)
+    };
+    void drawSprites(State& s, const SpriteMode mode)
+    {
+        const bool asLayers = mode == SpriteMode::Layers;
         if(s.sprites.empty())
             return;
         // The sprites keep their vertices where they were collected: sorted by texture, alpha test and layer in place
@@ -601,6 +614,8 @@ namespace {
                 if(sprite.texture != first.texture || sprite.minAlpha != first.minAlpha
                    || (asLayers && sprite.layer != first.layer))
                     break;
+                if(sprite.onlyCover && mode != SpriteMode::Alpha)
+                    continue;
                 const auto from = static_cast<std::ptrdiff_t>(sprite.first * 2u);
                 const auto to = static_cast<std::ptrdiff_t>((sprite.first + sprite.count) * 2u);
                 s.vertices.insert(s.vertices.end(), s.spriteVertices.begin() + from, s.spriteVertices.begin() + to);
@@ -615,10 +630,13 @@ namespace {
                 glAlphaFunc(GL_GREATER, first.minAlpha);
                 glColor4f(1.f, 0.f, 0.f, 1.f);
             }
-            glBindTexture(GL_TEXTURE_2D, first.texture);
-            glVertexPointer(2, GL_FLOAT, 0, s.vertices.data());
-            glTexCoordPointer(2, GL_FLOAT, 0, s.texCoords.data());
-            glDrawArrays(GL_QUADS, 0, static_cast<GLsizei>(s.vertices.size() / 2u));
+            if(!s.vertices.empty())
+            {
+                glBindTexture(GL_TEXTURE_2D, first.texture);
+                glVertexPointer(2, GL_FLOAT, 0, s.vertices.data());
+                glTexCoordPointer(2, GL_FLOAT, 0, s.texCoords.data());
+                glDrawArrays(GL_QUADS, 0, static_cast<GLsizei>(s.vertices.size() / 2u));
+            }
             s.vertices.clear();
             s.texCoords.clear();
             begin = end;
@@ -646,8 +664,17 @@ namespace {
         glClear(GL_COLOR_BUFFER_BIT);
         if(colouring)
         {
+            // The roads and the objects that keep their colour into the colours of the cover, the opacity of all objects
+            // into its alpha
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
             drawRoads(g, s);
-            drawSprites(s, false);
+            drawSprites(s, SpriteMode::Cover);
+            if(s.coverObjects)
+            {
+                glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+                drawSprites(s, SpriteMode::Alpha);
+            }
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         }
         g.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, g.glowFbo.get());
         glClear(GL_COLOR_BUFFER_BIT);
@@ -697,8 +724,8 @@ namespace {
         return plan;
     }
 
-    void drawColour(Gl& g, const Params& p, const Plan& plan, const Colours& playerColours, unsigned width,
-                    unsigned height)
+    void drawColour(Gl& g, const State& s, const Params& p, const Plan& plan, const Colours& playerColours,
+                    unsigned width, unsigned height)
     {
         glPushAttrib(GL_COLOR_BUFFER_BIT | GL_ENABLE_BIT | GL_VIEWPORT_BIT);
         glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
@@ -732,6 +759,7 @@ namespace {
         glUniform1f(g.planStrong, plan.isStrong ? 1.f : 0.f);
         glUniform2fv(g.planOrigin, 1, plan.origin.data());
         glUniform2fv(g.planScale, 1, plan.scale.data());
+        farView::overlay::upload(g.program.get(), s.mapOffset);
         glBegin(GL_QUADS);
         glVertex2f(-1.f, -1.f);
         glVertex2f(1.f, -1.f);
@@ -793,6 +821,13 @@ namespace {
     {
         return layer == captureMask::Layer::Building || layer == captureMask::Layer::Flag
                || layer == captureMask::Layer::Figure;
+    }
+
+    /// What is drawn now stands on the ground, so the overlay of a view leaves it free: trees, rocks and the like
+    bool coversGround(const captureMask::Layer layer)
+    {
+        return layer == captureMask::Layer::Tree || layer == captureMask::Layer::Nature
+               || layer == captureMask::Layer::Other;
     }
 } // namespace
 
@@ -899,7 +934,9 @@ void beginObjects(const frame::FrameContext& context, const DrawPoint& mapOffset
     s.spriteVertices.clear();
     s.spriteTexCoords.clear();
     s.spritesCollected = isFarView(context);
+    s.coverObjects = farView::isEnabled() && farView::current() != farView::View::Off;
     s.mapOffset = mapOffset;
+    farView::overlay::begin();
 }
 
 void addStone(const frame::FrameContext& context, const float x, const float y, const float dx, const float dy,
@@ -924,13 +961,6 @@ void addFlag(const frame::FrameContext& context, const float x, const float y, c
                             .radius = FLAG_RADIUS,
                             .strength = FLAG_GLOW,
                             .color = color});
-}
-
-void addSpot(const frame::FrameContext& context, const float x, const float y, const float radius, const float strength,
-             const unsigned color)
-{
-    addLight(context,
-             Light{.x = x, .y = y, .dx = 0.f, .dy = 0.f, .radius = radius, .strength = strength, .color = color});
 }
 
 bool isGlowing(const frame::FrameContext& context)
@@ -988,7 +1018,9 @@ float getRoadLightRadius(const float screenPerWorld, const unsigned roadStage)
 void addSprite(const unsigned texture, const int numVertices, const float minAlpha, const frame::SpriteArrays* arrays)
 {
     State& s = state();
-    if(!s.spritesCollected || numVertices <= 0 || !keepsColour(captureMask::getLayer())
+    const captureMask::Layer layer = captureMask::getLayer();
+    const bool onlyCover = !keepsColour(layer);
+    if(!s.spritesCollected || numVertices <= 0 || (onlyCover && !(s.coverObjects && coversGround(layer)))
        || frame::current().isMaskPass())
         return;
     const GLfloat* vertices = arrays ? arrays->vertices : nullptr;
@@ -1008,7 +1040,8 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
     const auto count = static_cast<size_t>(numVertices);
     s.sprites.push_back(Sprite{.texture = texture,
                                .minAlpha = minAlpha,
-                               .layer = captureMask::getLayer(),
+                               .layer = layer,
+                               .onlyCover = onlyCover,
                                .first = s.spriteVertices.size() / 2u,
                                .count = count});
     s.spriteVertices.insert(s.spriteVertices.end(), vertices, vertices + (count * 2u));
@@ -1038,7 +1071,7 @@ void drawObjectLayers()
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisableClientState(GL_COLOR_ARRAY);
-    drawSprites(s, true);
+    drawSprites(s, SpriteMode::Layers);
     glBindTexture(GL_TEXTURE_2D, 0);
     glPopClientAttrib();
     glPopAttrib();
@@ -1080,7 +1113,7 @@ void apply(const frame::FrameContext& context)
         p.roadGlow = 0.f;
     const Plan plan = getPlan(context, s.mapOffset, viewport[2], viewport[3]);
     drawTargets(g, s, p, isColouring(context), static_cast<GLuint>(prevFbo));
-    drawColour(g, p, plan, getLightColours(s.lights), width, height);
+    drawColour(g, s, p, plan, getLightColours(s.lights), width, height);
     clearFrame(s);
     // The texture cache of the video driver: texture 0 is bound
     VIDEODRIVER.bindTexture(0);

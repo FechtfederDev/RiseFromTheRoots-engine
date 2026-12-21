@@ -32,12 +32,14 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // colours stay and only the light is added
 uniform int style;
 #include "maplook/MapLook.sepia.glsl"
+#include "farview/FarViewOverlay.glsl"
 
 void main()
 {
     vec2 uv = gl_FragCoord.xy * invSize;
     vec3 rgb = texture2D(image, uv).rgb;
-    vec3 covered = texture2D(cover, uv).rgb;
+    vec4 coverTexel = texture2D(cover, uv);
+    vec3 covered = coverTexel.rgb;
     float luma = dot(rgb, LUMA);
     float high = max(rgb.r, max(rgb.g, rgb.b));
     float low = min(rgb.r, min(rgb.g, rgb.b));
@@ -55,13 +57,26 @@ void main()
     keep = mix(keep, 1.0, covered.r);
     float shift = (luma - pivot) * (contrast - 1.0) * (1.0 - covered.r);
     vec3 grey = luma * paper;
-    vec3 roadLit = roadLight * (covered.b * (1.0 - covered.r));
+    // Only the ground takes the light of the roads and the overlay of the views: not what stands on it (coverTexel.a holds
+    // every object, covered.r those that keep their colour)
+    float ground = 1.0 - max(covered.r, coverTexel.a);
+    vec3 roadLit = roadLight * (covered.b * ground);
     vec3 glowLit = texture2D(glow, uv).rgb;
     vec3 light = roadLit + glowLit;
+    vec3 result;
     if(style == 1)
-        gl_FragColor = vec4(clamp(sepiaPlan(uv, rgb, covered, player, roadLit, glowLit), 0.0, 1.0), 1.0);
+        result = clamp(sepiaPlan(uv, rgb, covered, player, roadLit, glowLit), 0.0, 1.0);
     else if(style == 2)
-        gl_FragColor = vec4(clamp(rgb + light, 0.0, 1.0), 1.0);
+        result = clamp(rgb + light, 0.0, 1.0);
     else
-        gl_FragColor = vec4(clamp(grey + (rgb - grey) * keep + shift + light, 0.0, 1.0), 1.0);
+        result = clamp(grey + (rgb - grey) * keep + shift + light, 0.0, 1.0);
+    if(fvCount > 0)
+    {
+        vec4 ink;
+        vec3 add;
+        vec3 mark;
+        fvOverlay(planOrigin + gl_FragCoord.xy * planScale, ink, add, mark);
+        result = result * (1.0 - ink.a * ground) + (ink.rgb + add) * ground + mark;
+    }
+    gl_FragColor = vec4(clamp(result, 0.0, 1.0), 1.0);
 }

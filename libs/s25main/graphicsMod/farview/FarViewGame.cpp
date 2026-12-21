@@ -7,9 +7,9 @@
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "figures/nofPassiveSoldier.h"
+#include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/frame/FrameContext.h"
-#include "graphicsMod/maplook/MapLook.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
@@ -26,6 +26,7 @@ namespace {
         for(const nofPassiveSoldier& soldier : building.getTroops())
             facts.soldiersByRank[std::min<unsigned>(soldier.getRank(), NUM_RANKS - 1)]++;
         facts.coinsAccepted = !building.isGoldDisabled();
+        facts.reachNodes = building.getMilitaryRadius();
         return facts;
     }
 } // namespace
@@ -67,7 +68,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     facts.y = static_cast<float>(pos.y);
     facts.color = world.getPlayer(owner).color;
     for(const Spot& spot : renderer->getSpots(facts))
-        mapLook::addSpot(context, spot.x, spot.y, spot.radius, spot.strength, spot.color);
+        overlay::add(spot);
 }
 
 } // namespace graphicsMod::farView
