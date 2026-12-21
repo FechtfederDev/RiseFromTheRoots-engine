@@ -67,12 +67,15 @@ enum
     ID_txtBalanceLandscape = 2330, // the landscape whose values the colour balance shows
     ID_btSliderToggle = 2400,      // + page: switch of a page of sliders
     ID_cbSliderPage = 2490,        // on every page of sliders: the choice of the page shown
-    ID_pgSlider = 2500,            // + 10 * page + value: slider of a value
-    ID_txtSliderName = 2600,       // + 10 * page + value
-    ID_txtSliderValue = 2700,      // + 10 * page + value
-    ID_balanceSlots = 2800         // + colourBalance::SlotRows::NUM_IDS: the slots of the colour balance
+    ID_balanceSlots = 2800,        // + colourBalance::SlotRows::NUM_IDS: the slots of the colour balance
+    ID_pgSlider = 10000,           // + sliderIdStride * page + value: slider of a value
+    ID_txtSliderName = 20000,      // + sliderIdStride * page + value
+    ID_txtSliderValue = 30000      // + sliderIdStride * page + value
 };
 
+/// The ids of the controls of a page of sliders: a page may have any number of values up to this, the ids are not
+/// stored
+constexpr unsigned sliderIdStride = 100;
 constexpr unsigned rowHeight = 25;
 constexpr Extent balanceSliderSize(190, menuRows::CTRL_HEIGHT);
 constexpr Extent balanceButtonSize(110, menuRows::CTRL_HEIGHT);
@@ -544,6 +547,7 @@ void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, const DrawPoint& but
     for(unsigned p = 0; p < sliderPages.size(); p++)
     {
         const SliderPage& sp = sliderPages[p];
+        RTTR_Assert(sp.values.size() <= sliderIdStride);
         const unsigned group = getSliderGroup(p);
         const int stagesX = getStagesX(group);
         ctrlGroup* page = addGroup(ID_grpCategory + group);
@@ -561,13 +565,14 @@ void iwGraphicsMod::addSliderPages(ctrlOptionGroup* groups, const DrawPoint& but
         {
             pos.y += rowHeight;
             const graphicsMod::reg::Entry& e = graphicsMod::reg::entry(sp.values[v]);
-            page->addText(ID_txtSliderName + 10 * p + v, pos + DrawPoint(12, 4), _(sp.names[v]), COLOR_YELLOW,
-                          FontStyle{}, NormalFont);
-            page->addProgress(ID_pgSlider + 10 * p + v, DrawPoint(stagesX, pos.y), balanceSliderSize,
+            page->addText(ID_txtSliderName + sliderIdStride * p + v, pos + DrawPoint(12, 4), _(sp.names[v]),
+                          COLOR_YELLOW, FontStyle{}, NormalFont);
+            page->addProgress(ID_pgSlider + sliderIdStride * p + v, DrawPoint(stagesX, pos.y), balanceSliderSize,
                               TextureColor::Grey, 139, 138, static_cast<unsigned short>(e.maxValue - e.minValue),
                               e.key);
-            page->addText(ID_txtSliderValue + 10 * p + v, DrawPoint(stagesX + balanceSliderSize.x + 10, pos.y + 4), "",
-                          COLOR_WHITE, FontStyle{}, NormalFont);
+            page->addText(ID_txtSliderValue + sliderIdStride * p + v,
+                          DrawPoint(stagesX + balanceSliderSize.x + 10, pos.y + 4), "", COLOR_WHITE, FontStyle{},
+                          NormalFont);
         }
     }
 }
@@ -585,9 +590,9 @@ void iwGraphicsMod::updateSliderPages()
         for(unsigned v = 0; v < sp.values.size(); v++)
         {
             const int value = graphicsMod::reg::value(sp.values[v]);
-            page.getCtrl<ctrlProgress>(ID_pgSlider + 10 * p + v)
+            page.getCtrl<ctrlProgress>(ID_pgSlider + sliderIdStride * p + v)
               ->setPosition(static_cast<unsigned short>(value - getSliderMin(sp.values[v])));
-            auto* text = page.getCtrl<ctrlText>(ID_txtSliderValue + 10 * p + v);
+            auto* text = page.getCtrl<ctrlText>(ID_txtSliderValue + sliderIdStride * p + v);
             text->setText(getSliderText(sp.values[v], value));
             text->setTextColor(isOn ? COLOR_YELLOW : COLOR_GREY);
         }
@@ -659,10 +664,10 @@ void iwGraphicsMod::updateColourBalance()
 
 void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned short position)
 {
-    if(ctrl_id >= ID_pgSlider && ctrl_id < ID_pgSlider + 10 * sliderPages.size())
+    if(ctrl_id >= ID_pgSlider && ctrl_id < ID_pgSlider + sliderIdStride * sliderPages.size())
     {
-        const unsigned p = (ctrl_id - ID_pgSlider) / 10;
-        const unsigned v = (ctrl_id - ID_pgSlider) % 10;
+        const unsigned p = (ctrl_id - ID_pgSlider) / sliderIdStride;
+        const unsigned v = (ctrl_id - ID_pgSlider) % sliderIdStride;
         if(v < sliderPages[p].values.size())
         {
             const graphicsMod::reg::Key key = sliderPages[p].values[v];

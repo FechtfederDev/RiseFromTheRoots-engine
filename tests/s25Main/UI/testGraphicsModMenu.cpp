@@ -260,6 +260,31 @@ BOOST_AUTO_TEST_CASE(PrototypesShareOneButton)
     BOOST_TEST(!wnd.getCtrl<ctrlGroup>(idPage + firstPrototype)->isVisible());
 }
 
+// A page of sliders may have more than ten values: every slider, its name and its value have an id of their own
+BOOST_AUTO_TEST_CASE(PrototypePagesWithManyValues)
+{
+    iwGraphicsMod wnd;
+    constexpr unsigned idPage = 10, idChoice = 2490, idSlider = 10000, idName = 20000, idValue = 30000, stride = 100;
+    const unsigned firstPrototype = static_cast<unsigned>(menu::getGroups().size()) + 1;
+    const unsigned numPrototypes =
+      wnd.getCtrl<ctrlGroup>(idPage + firstPrototype)->getCtrl<ctrlComboBox>(idChoice)->getNumItems();
+    bool manyValues = false;
+    for(unsigned p = 0; p < numPrototypes; p++)
+    {
+        const auto* page = wnd.getCtrl<ctrlGroup>(idPage + firstPrototype + p);
+        const unsigned numSliders = static_cast<unsigned>(page->getCtrls<ctrlProgress>().size());
+        for(unsigned v = 0; v < numSliders; v++)
+        {
+            BOOST_TEST(page->getCtrl<ctrlProgress>(idSlider + stride * p + v));
+            BOOST_TEST(page->getCtrl<ctrlText>(idName + stride * p + v));
+            BOOST_TEST(page->getCtrl<ctrlText>(idValue + stride * p + v));
+        }
+        BOOST_TEST(!page->getCtrl<ctrlProgress>(idSlider + stride * p + numSliders));
+        manyValues |= numSliders > 10;
+    }
+    BOOST_TEST(manyValues);
+}
+
 // The slots of the colour balance: a stored slot comes back with all its values and its sliders, the comparison shows
 // slot 1 without changing the settings, and the slots are in their file after the window closes
 BOOST_AUTO_TEST_CASE(ColourBalanceSlotsStoreRecallAndCompare)
