@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Point.h"
+#include <array>
 
 namespace graphicsMod::frame {
 struct WorldOnScreen;
@@ -40,6 +41,12 @@ constexpr float CELL_PX = 1200.f;
 /// drifts slower
 constexpr float WIND_SPEED_PX = 30.f;
 
+/// Texels of the pattern map: one per PATTERN_TEXEL_PX ground pixels (the finest octave has cells of CELL_PX / 16, so
+/// linear filtering stays far below a step of the shade), at most MAX_PATTERN_TEXELS per axis
+constexpr float PATTERN_TEXEL_PX = 8.f;
+constexpr unsigned MAX_PATTERN_TEXELS = 2048;
+/// Texels per axis of the map of the pattern for a map of mapSize world pixels (> 0)
+std::array<unsigned, 2> getPatternMapSize(const PointF& mapSize);
 /// Shift of a layer drifting with velocity (world pixels per second) after seconds, wrapped into the map
 /// [0, mapSize); in double, so a long session keeps its precision
 PointF getDrift(double seconds, const PointF& velocity, const PointF& mapSize);

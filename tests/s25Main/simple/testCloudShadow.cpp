@@ -8,6 +8,7 @@
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
+#include <array>
 #include <cmath>
 
 namespace cs = graphicsMod::cloudShadow;
@@ -92,13 +93,40 @@ BOOST_AUTO_TEST_CASE(ShaderTakesTheValuesOfTheCode)
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
     const std::set<std::string> uniforms = {"worldCenter", "screenCenter", "worldPerScreen", "mapInvSize",
-                                            "cells",       "driftLarge",   "driftSmall",     "strength"};
+                                            "cells",       "driftLarge",   "driftSmall",     "strength",
+                                            "patternMap",  "hasPatternMap"};
     BOOST_TEST(fs.getUniformNames() == uniforms, boost::test_tools::per_element());
     for(const char* name : {"worldCenter", "screenCenter", "mapInvSize", "cells", "driftLarge", "driftSmall"})
         BOOST_TEST(fs.uniforms.at(name).type == "vec2", name);
     BOOST_TEST(fs.uniforms.at("worldPerScreen").type == "float");
     BOOST_TEST(fs.uniforms.at("strength").type == "float");
     BOOST_TEST(fs.uses("gl_FragCoord"));
+    BOOST_TEST(fs.uniforms.at("patternMap").type == "sampler2D");
+    BOOST_TEST(fs.uniforms.at("hasPatternMap").type == "float");
+    // The pattern map is baked with the layers the pass computes without it
+    const glslTest::Interface bake =
+      glslTest::parse(graphicsMod::glsl::Source("clouds/CloudShadow.bake.frag.glsl").text());
+    BOOST_TEST(bake.version == glslTest::MOD_VERSION);
+    BOOST_TEST(glslTest::getLinkErrors(vs, bake).empty(), boost::test_tools::per_element());
+    BOOST_TEST((bake.getUniformNames() == std::set<std::string>{"cells", "invSize"}), boost::test_tools::per_element());
+    BOOST_TEST(bake.functions.count("cloudLayersOf") == 1u);
+    BOOST_TEST(fs.functions.count("cloudLayersOf") == 1u);
+}
+
+BOOST_AUTO_TEST_CASE(PatternMapCoversTheMapWithFineTexels)
+{
+    // A texel per PATTERN_TEXEL_PX ground pixels, much finer than the smallest cells of the pattern
+    BOOST_TEST(cs::PATTERN_TEXEL_PX * 4.f <= cs::CELL_PX / 16.f);
+    const std::array<unsigned, 2> size = cs::getPatternMapSize(MAP_SIZE);
+    BOOST_TEST(size[0] == static_cast<unsigned>(std::ceil(MAP_SIZE.x / cs::PATTERN_TEXEL_PX)));
+    BOOST_TEST(size[1] == static_cast<unsigned>(std::ceil(MAP_SIZE.y * frame::GROUND_Y_SCALE / cs::PATTERN_TEXEL_PX)));
+    // A huge map stays within the limit, a tiny one gets a texel at least
+    const std::array<unsigned, 2> huge = cs::getPatternMapSize(PointF(1024.f * 56.f, 1024.f * 28.f));
+    BOOST_TEST(huge[0] == cs::MAX_PATTERN_TEXELS);
+    BOOST_TEST(huge[1] == cs::MAX_PATTERN_TEXELS);
+    const std::array<unsigned, 2> tiny = cs::getPatternMapSize(PointF(1.f, 1.f));
+    BOOST_TEST(tiny[0] == 1u);
+    BOOST_TEST(tiny[1] == 1u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
