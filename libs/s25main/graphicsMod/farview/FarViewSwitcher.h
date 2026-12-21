@@ -9,6 +9,8 @@
 #include "driver/KeyEvent.h"
 #include <string>
 
+class GamePlayer;
+
 namespace graphicsMod::farView::switcher {
 
 /// The way the player switches between the views: two arrows with the name of the view between them at the top of the
@@ -48,8 +50,8 @@ std::string getLabel();
 /// True while the switcher is shown: while the building sites are shown (FarViewMode::sitesShown), at every zoom
 bool isShown();
 
-/// dskGameInterface::msgPaintAfter: draws the switcher if it is shown
-void draw();
+/// dskGameInterface::msgPaintAfter: draws the switcher if it is shown, for the player of the view
+void draw(const GamePlayer& player);
 /// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up)
 bool onClick(const Position& pos);
 /// dskGameInterface::msgKeyDown: switches on the key (true if so). Does nothing while the switcher is not shown, so

@@ -533,7 +533,7 @@ void dskGameInterface::msgPaintAfter()
     }
 
     // The switch between the views of the far view
-    graphicsMod::farView::switcher::draw();
+    graphicsMod::farView::switcher::draw(worldViewer.getPlayer());
     // Last, above the windows: short notice after a key of the graphics mod
     graphicsMod::switchNotice::draw();
 }

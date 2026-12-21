@@ -154,7 +154,7 @@ bool isShown()
     return isEnabled() && sitesShown();
 }
 
-void draw()
+void draw(const GamePlayer& /*player*/)
 {
     if(!isShown())
         return;
