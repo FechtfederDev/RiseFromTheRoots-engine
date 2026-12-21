@@ -5,16 +5,27 @@
 #include "UiFooter.h"
 #include "RTTR_Version.h"
 #include "Settings.h"
+#include "UiMenuTree.h"
 #include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/Register.h"
 #include "graphicsModBuild.h"
 #include "helpers/format.hpp"
+#include <cmath>
 #include <mygettext/mygettext.h>
 #include <string>
 
 namespace graphicsMod::uiFooter {
+
+namespace {
+    /// The single line in the design of the main menu as a tree, on its canvas of 2160 pixels height: the texts 60
+    /// pixels from the left and right edge, their bottom 20 pixels above the bottom edge, in bronze at 80 %
+    constexpr float DESIGN_HEIGHT = 2160.f;
+    constexpr float SINGLE_LINE_INSET = 60.f;
+    constexpr float SINGLE_LINE_BOTTOM_GAP = 20.f;
+    constexpr unsigned SINGLE_LINE_COLOR = 0xCCC4A06A;
+} // namespace
 
 std::string getWindowTitle()
 {
@@ -47,9 +58,33 @@ bool isShown()
     return uiTheme::isActive();
 }
 
+bool isSingleLine()
+{
+    return isShown() && uiMenuTree::isShown();
+}
+
+Line getSingleLine()
+{
+    // The design of the main menu as a tree joins the parts with an en dash
+    constexpr const char* DASH = " \xE2\x80\x93 ";
+    return {std::string(MOD_NAME) + DASH + helpers::format(_("Build #%1%"), getBuildNumber()), "",
+            "\xC2\xA9 2005" + std::string(DASH) + rttr::version::getYear() + " Settlers Freaks"};
+}
+
+SingleLinePlacement getSingleLinePlacement(const Extent& visibleSize)
+{
+    const float scale = static_cast<float>(visibleSize.y) / DESIGN_HEIGHT;
+    const int inset = static_cast<int>(std::lround(SINGLE_LINE_INSET * scale));
+    const int bottomGap = static_cast<int>(std::lround(SINGLE_LINE_BOTTOM_GAP * scale));
+    return {inset, static_cast<int>(visibleSize.x) - inset, static_cast<int>(visibleSize.y) - bottomGap,
+            SINGLE_LINE_COLOR};
+}
+
 unsigned getLineCount()
 {
-    return isShown() ? 2u : 1u;
+    if(!isShown())
+        return 1u;
+    return isSingleLine() ? 1u : 2u;
 }
 
 Extent getVisibleSize(const Extent& desktopSize)

@@ -25,6 +25,7 @@ constexpr std::array<unsigned, 3> RTTR_FOOTER_IDS{dskMenuBase::ID_txtVersion, ds
 /// frame rate display, which is drawn last
 constexpr unsigned MOD_FOOTER_FIRST_ID = std::numeric_limits<unsigned>::max() - 3;
 constexpr std::array<unsigned, 3> MOD_FOOTER_IDS{MOD_FOOTER_FIRST_ID, MOD_FOOTER_FIRST_ID + 1, MOD_FOOTER_FIRST_ID + 2};
+constexpr std::array<unsigned, 3> MOD_FOOTER_COLORS{COLOR_YELLOW, COLOR_GREEN, COLOR_YELLOW};
 } // namespace
 
 dskMenuBase::dskMenuBase() : Desktop(LOADER.getImageN("menu", 0))
@@ -51,13 +52,13 @@ void dskMenuBase::addBottomTexts()
       % rttr::version::getYear();
 
     const graphicsMod::uiFooter::Line modLine = graphicsMod::uiFooter::getModLine();
-    addText(MOD_FOOTER_IDS[0], DrawPoint(FOOTER_COLUMNS[0], FOOTER_BOTTOM), modLine.left, COLOR_YELLOW,
+    addText(MOD_FOOTER_IDS[0], DrawPoint(FOOTER_COLUMNS[0], FOOTER_BOTTOM), modLine.left, MOD_FOOTER_COLORS[0],
             FontStyle::LEFT | FontStyle::BOTTOM, NormalFont)
       ->setVisible(false);
-    addText(MOD_FOOTER_IDS[1], DrawPoint(FOOTER_COLUMNS[1], FOOTER_BOTTOM), modLine.center, COLOR_GREEN,
+    addText(MOD_FOOTER_IDS[1], DrawPoint(FOOTER_COLUMNS[1], FOOTER_BOTTOM), modLine.center, MOD_FOOTER_COLORS[1],
             FontStyle::CENTER | FontStyle::BOTTOM, NormalFont)
       ->setVisible(false);
-    addText(MOD_FOOTER_IDS[2], DrawPoint(FOOTER_COLUMNS[2], FOOTER_BOTTOM), modLine.right, COLOR_YELLOW,
+    addText(MOD_FOOTER_IDS[2], DrawPoint(FOOTER_COLUMNS[2], FOOTER_BOTTOM), modLine.right, MOD_FOOTER_COLORS[2],
             FontStyle::RIGHT | FontStyle::BOTTOM, NormalFont)
       ->setVisible(false);
     PlaceBottomTexts();
@@ -76,13 +77,30 @@ void dskMenuBase::PlaceBottomTexts()
       graphicsMod::uiFooter::getPlacement(static_cast<int>(size.y), static_cast<int>(NormalFont->getHeight()));
     const int rttrBottom =
       isShown ? placement.rttrBottom : ScaleWindowPropUp::scale(DrawPoint(0, FOOTER_BOTTOM), size).y;
+    // A single line of the mod takes the place of both lines
+    const bool isSingleLine = isShown && graphicsMod::uiFooter::isSingleLine();
+    const graphicsMod::uiFooter::Line modLine =
+      isSingleLine ? graphicsMod::uiFooter::getSingleLine() : graphicsMod::uiFooter::getModLine();
+    const std::array<const std::string*, 3> modTexts{&modLine.left, &modLine.center, &modLine.right};
+    const graphicsMod::uiFooter::SingleLinePlacement single = graphicsMod::uiFooter::getSingleLinePlacement(size);
     for(unsigned i = 0; i < FOOTER_COLUMNS.size(); ++i)
     {
         const int left = ScaleWindowPropUp::scale(DrawPoint(FOOTER_COLUMNS[i], 0), size).x;
-        getCtrl<Window>(RTTR_FOOTER_IDS[i])->setPos(DrawPoint(left, rttrBottom));
-        auto* modText = getCtrl<Window>(MOD_FOOTER_IDS[i]);
-        modText->setPos(DrawPoint(left, placement.modBottom));
-        modText->setVisible(isShown);
+        auto* rttrText = getCtrl<Window>(RTTR_FOOTER_IDS[i]);
+        rttrText->setPos(DrawPoint(left, rttrBottom));
+        rttrText->setVisible(!isSingleLine);
+        auto* modText = getCtrl<ctrlText>(MOD_FOOTER_IDS[i]);
+        modText->setText(*modTexts[i]);
+        modText->setVisible(isShown && !modTexts[i]->empty());
+        if(!isSingleLine)
+        {
+            modText->setPos(DrawPoint(left, placement.modBottom));
+            modText->setTextColor(MOD_FOOTER_COLORS[i]);
+            continue;
+        }
+        const std::array<int, 3> singleColumns{single.left, left, single.right};
+        modText->setPos(DrawPoint(singleColumns[i], single.bottom));
+        modText->setTextColor(single.color);
     }
 }
 

@@ -41,7 +41,11 @@ std::string getCopyrightYears(int firstYear, int lastYear);
 
 /// The footer has the line of the mod: the interface theme is active
 bool isShown();
-/// Number of lines of the footer: the line of RttR, with the theme the line of the mod below it
+/// The footer is a single line of the mod (the main menu as a tree, uiMenuTree): the line of RttR is hidden
+bool isSingleLine();
+/// The single line: name and build of the mod at the left, the copyright of RttR at the right
+Line getSingleLine();
+/// Number of lines of the footer: the line of RttR, with the theme the line of the mod below it, or the single line
 unsigned getLineCount();
 /// Part of a desktop on the screen. A desktop is at least 800 x 600 (WindowManager), with a large GUI scale the screen
 /// may be smaller (a window on a 4K screen at 250 %, the Steam Deck), its right and bottom part are then not visible.
@@ -53,5 +57,14 @@ struct Placement
     int rttrBottom, modBottom;
 };
 Placement getPlacement(int desktopHeight, int lineHeight);
+
+/// Place and colour of the single line on the visible part of a desktop, in units of the desktop: the left text starts
+/// at left, the right text ends at right, both end at bottom
+struct SingleLinePlacement
+{
+    int left, right, bottom;
+    unsigned color;
+};
+SingleLinePlacement getSingleLinePlacement(const Extent& visibleSize);
 
 } // namespace graphicsMod::uiFooter

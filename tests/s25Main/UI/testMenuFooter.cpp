@@ -18,6 +18,7 @@
 #include "mockupDrivers/MockupVideoDriver.h"
 #include "ogl/glFont.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "s25util/colors.h"
 #include <boost/test/unit_test.hpp>
 #include <memory>
 #include <string>
@@ -83,6 +84,32 @@ BOOST_AUTO_TEST_CASE(ModLineNamesTheBuildThePageAndTheCopyrightUpToTheBuildYear)
     const int buildYear = std::stoi(rttr::version::getYear());
     const std::string years = buildYear > footer::FIRST_YEAR ? "2026 - " + rttr::version::getYear() : "2026";
     BOOST_TEST(line.right == "\xC2\xA9 " + years + " FechtfederDev");
+}
+
+BOOST_AUTO_TEST_CASE(SingleLineNamesTheModAndTheBuildLeftAndTheCopyrightOfRttRRight)
+{
+    const footer::Line line = footer::getSingleLine();
+    const std::string dash = " \xE2\x80\x93 ";
+    BOOST_TEST(line.left
+               == std::string(footer::MOD_NAME) + dash + "Build #" + std::to_string(footer::getBuildNumber()));
+    BOOST_TEST(line.center.empty());
+    BOOST_TEST(line.right == "\xC2\xA9 2005" + dash + rttr::version::getYear() + " Settlers Freaks");
+}
+
+BOOST_AUTO_TEST_CASE(SingleLineKeepsTheInsetOfTheDesignOnEveryHeight)
+{
+    // The design is 2160 pixels high: 60 pixels inset at the sides, 20 pixels above the bottom edge
+    const footer::SingleLinePlacement fullHd = footer::getSingleLinePlacement(Extent(1920, 1080));
+    BOOST_TEST(fullHd.left == 30);
+    BOOST_TEST(fullHd.right == 1890);
+    BOOST_TEST(fullHd.bottom == 1070);
+    const footer::SingleLinePlacement deck = footer::getSingleLinePlacement(Extent(1280, 800));
+    BOOST_TEST(deck.left == 22);
+    BOOST_TEST(deck.right == 1258);
+    BOOST_TEST(deck.bottom == 793);
+    // A quiet bronze, not a colour the theme maps to its texts
+    BOOST_TEST(getAlpha(fullHd.color) < 0xFFu);
+    BOOST_TEST(graphicsMod::uiTheme::mapTextColor(fullHd.color) == fullHd.color);
 }
 
 BOOST_AUTO_TEST_CASE(WindowHasTheNameOfTheModOnlyIfTheSettingsChooseTheTheme)
