@@ -6,6 +6,7 @@
 
 #include "Register.h"
 #include <array>
+#include <optional>
 #include <string>
 
 struct GraphicsModSettings;
@@ -31,17 +32,20 @@ struct Option
     /// Name and what the option does, in English (shown through the translation, _())
     const char* name;
     const char* tooltip;
+    /// Another switch that is on and off together with key
+    std::optional<reg::Key> partner = std::nullopt;
 };
-constexpr unsigned NUM_OPTIONS = 6;
+constexpr unsigned NUM_OPTIONS = 8;
 
 /// The options in the order shown, those of a section side by side
 const std::array<Option, NUM_OPTIONS>& getOptions();
 
-/// The option is on and shown: the all key may hide the interface and the font although they are chosen
+/// The option is on and shown: the all key may hide the interface and the font although they are chosen. With a partner
+/// it is on as long as one of the two switches is, so that switching it off always has something to do.
 bool isOn(const Option& option);
 /// Something is loaded the option acts on
 bool isAvailable(const Option& option);
-/// Sets the option in the settings and in the running game
+/// Sets the option with its partner in the settings and in the running game
 void set(const Option& option, GraphicsModSettings& settings, bool isOn);
 
 /// Texts in the language of the game

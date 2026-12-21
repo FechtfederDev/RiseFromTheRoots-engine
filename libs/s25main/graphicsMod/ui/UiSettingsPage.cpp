@@ -22,6 +22,7 @@
 #include <cmath>
 #include <memory>
 #include <mygettext/mygettext.h>
+#include <optional>
 
 namespace graphicsMod::uiSettingsPage {
 
@@ -74,6 +75,8 @@ namespace {
     constexpr float BELOW_GAP = 24.f;
     /// The text of a row with a note below it moves up by this part of the row, the note stands as far below
     constexpr float NOTE_SHIFT = 0.2f;
+    /// The name of a switch that is too long for its row gets smaller, down to this part of the size of the others
+    constexpr float MIN_NAME_PART = 0.75f;
     /// IDs of the switches: the ID of their group plus this
     constexpr unsigned SWITCH_ID_OFFSET = 20000;
 
@@ -102,6 +105,26 @@ namespace {
     constexpr float FOOTER_GAP_LINES = 0.5f;
 
     /// Height of the row with the controls below it
+    float getNoteShift(const Geometry& geometry, const Row& row)
+    {
+        return row.note ? NOTE_SHIFT * geometry.getRowHeight() : 0.f;
+    }
+
+    /// Size of the name of a switch that would run into the word of its state, nothing if it fits as it is
+    std::optional<float> getNarrowNameSize(const Geometry& geometry, const unsigned column, const Row& row)
+    {
+        if(row.kind != RowKind::Switch || !row.label)
+            return std::nullopt;
+        const float size = uiTheme::getTextSize(NormalFont->getHeight(), false);
+        const std::optional<float> width = uiTheme::getLabelWidth(uiFont::Face::Text, size, row.label->getText());
+        const unsigned wordWidth = std::max(NormalFont->getWidth(_("On")), NormalFont->getWidth(_("Off")));
+        const float room = geometry.getStateWordRight(column) - static_cast<float>(wordWidth)
+                           - LABEL_GAP * geometry.getScale() - geometry.getColumnLeft(column);
+        if(!width || *width <= room)
+            return std::nullopt;
+        return size * std::max(MIN_NAME_PART, room / *width);
+    }
+
     float getRowSpan(const Geometry& geometry, const Row& row)
     {
         return geometry.getRowHeight() * (1.f + row.belowRows);
@@ -730,12 +753,15 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
     const float middle = top + geometry.getRowHeight() / 2.f;
     float controlWidth = geometry.getControlWidth() * row.controlWidth;
     // A note below the text of the row moves it up
-    const float noteShift = row.note ? NOTE_SHIFT * geometry.getRowHeight() : 0.f;
+    const float noteShift = getNoteShift(geometry, row);
     if(row.note)
         placements_.setLabelPlace(*row.note, left, middle + noteShift);
     if(row.label)
     {
         placements_.setLabelPlace(*row.label, left, middle - noteShift);
+        // (drawn by the page then)
+        if(getNarrowNameSize(geometry, column, row))
+            row.label->setVisible(false);
         // A long text pushes the control to the right, down to a part of its width
         if(const glFont* font = row.label->getFont())
         {
@@ -854,6 +880,15 @@ void Page::drawImpl()
                             NormalFont->draw(DrawPoint(static_cast<int>(left), static_cast<int>(middle)) + origin,
                                              *text, FontStyle::LEFT | FontStyle::VCENTER, COLOR_YELLOW);
                         }
+                    }
+                    const std::optional<float> nameSize = getNarrowNameSize(geometry, column, row);
+                    if(nameSize && row.label->getParent()->isVisible())
+                    {
+                        const float nameMiddle = middle - getNoteShift(geometry, row);
+                        uiTheme::drawLabel(uiFont::Face::Text, *nameSize,
+                                           DrawPoint(static_cast<int>(left), static_cast<int>(nameMiddle)) + origin,
+                                           row.label->getText(), FontStyle::LEFT | FontStyle::VCENTER,
+                                           tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));
                     }
                     for(const Window* control : row.controls)
                     {

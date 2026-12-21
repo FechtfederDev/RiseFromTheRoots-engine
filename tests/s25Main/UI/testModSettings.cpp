@@ -34,6 +34,7 @@
 #include "ingameWindows/iwGraphicsModConsole.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwSettings.h"
+#include "ogl/glFont.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "libsiedler2/ArchivItem_Ini.h"
 #include "rttr/test/LogAccessor.hpp"
@@ -53,9 +54,10 @@ namespace switches = graphicsMod::switches;
 
 namespace {
 /// The switches of the players in the order shown
-const std::vector<std::string> OPTION_NAMES{"Assets & shaders", "New GUI",
-                                            "Additional views", "Upscaled building site symbols",
-                                            "Alternative font", "Power saving"};
+const std::vector<std::string> OPTION_NAMES{"Assets & shaders",         "New GUI",
+                                            "Additional views",         "Improved mailbox & notifications",
+                                            "Extensive victory screen", "Upscaled building site symbols",
+                                            "Alternative font",         "Power saving"};
 
 /// Keeps the settings and the switches of the running game of a test
 struct SettingsFixture : uiHelper::Fixture
@@ -67,7 +69,7 @@ struct SettingsFixture : uiHelper::Fixture
     SettingsFixture()
     {
         for(const K key : {K::smooth_zoom_step, K::hold_zoom, K::ui_theme, K::far_view, K::construction_aid_hd,
-                           K::overlay_font_shown, K::power_saving, K::new_look})
+                           K::overlay_font_shown, K::power_saving, K::new_look, K::ui_post_cards, K::victory_review})
             valuesBefore.emplace_back(key, *switches::getByKey(reg::entry(key).key));
     }
     ~SettingsFixture()
@@ -255,6 +257,27 @@ BOOST_AUTO_TEST_CASE(EachSwitchActsAtOnceAndIsSaved)
     }
 }
 
+BOOST_AUTO_TEST_CASE(PartnersAreSwitchedTogether)
+{
+    const options::Option option{K::ui_post_cards, options::Section::Interface, "", "", {K::victory_review}};
+    GraphicsModSettings& settings = SETTINGS.getGraphicsMod();
+    for(const bool isOn : {false, true})
+    {
+        options::set(option, settings, isOn);
+        BOOST_TEST(options::isOn(option) == isOn);
+        for(const K key : {K::ui_post_cards, K::victory_review})
+        {
+            BOOST_TEST(settings.get(key) == (isOn ? 1 : 0));
+            BOOST_TEST(reg::value(key) == (isOn ? 1 : 0));
+        }
+    }
+    // One of them alone still can be switched off
+    switches::applyToGame(*switches::find("ui_post_cards"), 0);
+    BOOST_TEST(options::isOn(option));
+    switches::applyToGame(*switches::find("victory_review"), 0);
+    BOOST_TEST(!options::isOn(option));
+}
+
 BOOST_AUTO_TEST_CASE(TooltipsNameNoKeyOfTheSettings)
 {
     for(const options::Option& option : options::getOptions())
@@ -307,6 +330,14 @@ BOOST_AUTO_TEST_CASE(SettingsWindowOfAGameHasTheSameSwitches)
 
 // The font of the buildings is loaded at the start of the program, so the main menu can switch it too. The choice made
 // in one of the two places is shown in the other one, in the same run and after the next start.
+BOOST_AUTO_TEST_CASE(ANameTooLongForItsCheckBoxGetsTheSmallFont)
+{
+    using graphicsMod::uiPlayerOptions::getNameFont;
+    const std::string name = OPTION_NAMES[3];
+    BOOST_TEST(getNameFont(name, 2 * NormalFont->getWidth(name)) == NormalFont);
+    BOOST_TEST(getNameFont(name, NormalFont->getWidth(name)) == SmallFont);
+}
+
 BOOST_AUTO_TEST_CASE(FontChosenInTheMenuIsTheOneOfTheGameAndTheOtherWayRound)
 {
     const rttr::test::TmpFolder fontFolder;

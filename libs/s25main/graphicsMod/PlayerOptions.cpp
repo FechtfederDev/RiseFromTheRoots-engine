@@ -20,6 +20,12 @@ namespace {
        gettext_noop("The new design of the menus and windows. Off: the original design")},
       {Key::far_view, Section::Interface, gettext_noop("Additional views"),
        gettext_noop("Military and economy view of the map. Needs the new GUI")},
+      {Key::ui_post_cards, Section::Interface, gettext_noop("Improved mailbox & notifications"),
+       gettext_noop("New messages show as small cards at the edge of the screen. Off: only in the post office, as in "
+                    "the original. Needs the new GUI")},
+      {Key::victory_review, Section::Interface, gettext_noop("Extensive victory screen"),
+       gettext_noop("End of the game: the growth of the realms on the map and the statistics of all players. Off: the "
+                    "window with the winner, as in the original. Needs the new GUI")},
       {Key::construction_aid_hd, Section::Interface, gettext_noop("Upscaled building site symbols"),
        gettext_noop("The symbols of the construction aid in high resolution. Off: the original symbols")},
       {Key::overlay_font_shown, Section::Interface, gettext_noop("Alternative font"),
@@ -29,7 +35,8 @@ namespace {
                     "less power and heat, the game runs just as fast")},
     }};
 
-    const switches::Switch& getSwitch(const Option& option) { return *switches::find(reg::entry(option.key).key); }
+    const switches::Switch& getSwitch(const Key key) { return *switches::find(reg::entry(key).key); }
+    bool isSwitchOn(const Key key) { return reg::value(key) != 0; }
 } // namespace
 
 const std::array<Option, NUM_OPTIONS>& getOptions()
@@ -44,13 +51,13 @@ bool isOn(const Option& option)
         case Key::new_look: return newLook::areGraphicsOn();
         case Key::ui_theme: return newLook::getInterfaceHooks().isChosen() && newLook::getInterfaceHooks().isShown();
         case Key::overlay_font_shown: return newLook::getFontHooks().isChosen() && newLook::getFontHooks().isShown();
-        default: return reg::value(option.key) != 0;
+        default: return isSwitchOn(option.key) || (option.partner && isSwitchOn(*option.partner));
     }
 }
 
 bool isAvailable(const Option& option)
 {
-    return option.key == Key::new_look ? newLook::hasGraphics() : switches::isAvailable(getSwitch(option));
+    return option.key == Key::new_look ? newLook::hasGraphics() : switches::isAvailable(getSwitch(option.key));
 }
 
 void set(const Option& option, GraphicsModSettings& settings, const bool isOn)
@@ -60,7 +67,10 @@ void set(const Option& option, GraphicsModSettings& settings, const bool isOn)
         newLook::choose(settings, isOn);
         return;
     }
-    switches::set(getSwitch(option), settings, isOn ? 1u : 0u);
+    const unsigned value = isOn ? 1u : 0u;
+    switches::set(getSwitch(option.key), settings, value);
+    if(option.partner)
+        switches::set(getSwitch(*option.partner), settings, value);
     if(option.key == Key::ui_theme && isOn)
         newLook::getInterfaceHooks().setShown(true);
 }

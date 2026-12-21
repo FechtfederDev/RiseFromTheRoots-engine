@@ -83,6 +83,9 @@ constexpr int CONTROLS_LEFT = 365;
 constexpr int CONTENT_RIGHT = 690;
 /// Space between the switches, the asset set and the texture packs
 constexpr int PART_GAP = 10;
+/// The buttons of the options end where the choices do, so that there is room for long names
+constexpr int OPTION_CONTROLS_LEFT =
+  CONTENT_RIGHT - static_cast<int>(2 * menuRows::ON_OFF_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
 constexpr Extent CHOICE_SIZE(CONTENT_RIGHT - CONTROLS_LEFT, menuRows::CTRL_HEIGHT);
 /// Height of the opened list of a choice
 constexpr unsigned short CHOICE_LIST_HEIGHT = 150;
@@ -110,15 +113,15 @@ constexpr float COMPACT_SET_WIDTH = 1.4f;
 constexpr float COMPACT_TERRAIN_ROWS = 1.f;
 
 /// Adds a name and its buttons for off and on (with the ids of a switch of the compact layout)
-void addOnOffRow(Window& parent, const unsigned textId, const unsigned groupId, const int top, const std::string& name,
-                 const std::string& tooltip)
+void addOnOffRow(Window& parent, const unsigned textId, const unsigned groupId, const int top, const int controlsLeft,
+                 const std::string& name, const std::string& tooltip)
 {
     parent.addText(textId, DrawPoint(ROWS_LEFT, top + 4), name, COLOR_YELLOW, FontStyle{}, NormalFont);
     ctrlOptionGroup* onOff = parent.addOptionGroup(groupId, GroupSelectType::Check);
     constexpr Extent size(menuRows::ON_OFF_BUTTON_WIDTH, menuRows::CTRL_HEIGHT);
-    onOff->addTextButton(settingsPage::Switch::OFF_ID, DrawPoint(CONTROLS_LEFT, top), size, TextureColor::Grey,
-                         _("Off"), NormalFont, tooltip);
-    onOff->addTextButton(settingsPage::Switch::ON_ID, DrawPoint(CONTROLS_LEFT + size.x + menuRows::BUTTON_SPACING, top),
+    onOff->addTextButton(settingsPage::Switch::OFF_ID, DrawPoint(controlsLeft, top), size, TextureColor::Grey, _("Off"),
+                         NormalFont, tooltip);
+    onOff->addTextButton(settingsPage::Switch::ON_ID, DrawPoint(controlsLeft + size.x + menuRows::BUTTON_SPACING, top),
                          size, TextureColor::Green1, _("On"), NormalFont, tooltip);
 }
 
@@ -227,7 +230,7 @@ void dskModSettings::addContent(Window& content)
     for(unsigned i = 0; i < options::NUM_OPTIONS; i++)
     {
         const options::Option& option = options::getOptions()[i];
-        addOnOffRow(content, ID_txtOption0 + i, ID_grpOption0 + i, top, options::getName(option),
+        addOnOffRow(content, ID_txtOption0 + i, ID_grpOption0 + i, top, OPTION_CONTROLS_LEFT, options::getName(option),
                     options::getTooltip(option));
         top += ROW_HEIGHT;
     }
@@ -246,7 +249,7 @@ void dskModSettings::addContent(Window& content)
 
 void dskModSettings::addLandscapeRows(Window& group, int top)
 {
-    addOnOffRow(group, ID_txtPacksOn, ID_grpPacksOn, top, _("Alternative texture pack"), "");
+    addOnOffRow(group, ID_txtPacksOn, ID_grpPacksOn, top, CONTROLS_LEFT, _("Alternative texture pack"), "");
     // Beside the buttons, in the compact layout below the name
     constexpr int noteLeft = CONTROLS_LEFT + 2 * (menuRows::ON_OFF_BUTTON_WIDTH + menuRows::BUTTON_SPACING) + 6;
     group.addText(ID_txtPacksOnNote, DrawPoint(noteLeft, top + 6), _("(turns off the HD effects in that landscape)"),

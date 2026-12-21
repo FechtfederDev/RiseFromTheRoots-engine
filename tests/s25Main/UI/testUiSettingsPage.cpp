@@ -5,6 +5,7 @@
 #include "Loader.h"
 #include "RttrConfig.h"
 #include "Settings.h"
+#include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
@@ -20,6 +21,7 @@
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace reg = graphicsMod::reg;
@@ -280,6 +282,30 @@ BOOST_AUTO_TEST_CASE(PageOfTheModOptionsShowsItsRowsCompactAndWithoutTheNewMenus
         BOOST_TEST_REQUIRE((it != after.end()));
         BOOST_TEST((it->second == place));
     }
+}
+
+BOOST_AUTO_TEST_CASE(ANameThatWouldRunIntoTheStateOfItsSwitchIsDrawnSmallerByThePage)
+{
+    BOOST_TEST_REQUIRE(graphicsMod::uiTheme::hasFonts());
+    dskModSettings modSettings;
+    Window& modPage = modSettings;
+    const std::vector<ctrlText*> texts = modPage.getCtrls<ctrlGroup>().front()->getCtrls<ctrlText>();
+    const auto it =
+      std::find_if(texts.begin(), texts.end(), [](const ctrlText* text) { return text->getText() == "New GUI"; });
+    BOOST_TEST_REQUIRE((it != texts.end()));
+    ctrlText* name = *it;
+    set("ui_menu_tree", 1);
+    modPage.msgPaintBefore();
+    BOOST_TEST(name->isVisible());
+    set("ui_menu_tree", 0);
+    modPage.msgPaintBefore();
+    name->setText(std::string(modPage.getSize().x, 'W'));
+    set("ui_menu_tree", 1);
+    modPage.msgPaintBefore();
+    BOOST_TEST(!name->isVisible());
+    set("ui_menu_tree", 0);
+    modPage.msgPaintBefore();
+    BOOST_TEST(name->isVisible());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

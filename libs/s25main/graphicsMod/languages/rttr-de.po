@@ -4105,6 +4105,22 @@ msgid "Military and economy view of the map. Needs the new GUI"
 msgstr "Militär- und Wirtschaftsansicht der Karte. Braucht die neue GUI"
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Improved mailbox & notifications"
+msgstr "Verbessertes Postfach & Benachrichtigungen"
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "New messages show as small cards at the edge of the screen. Off: only in the post office, as in the original. Needs the new GUI"
+msgstr "Neue Nachrichten erscheinen als kleine Karten am Bildschirmrand. Aus: nur im Postfach, wie im Original. Braucht die neue GUI"
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Extensive victory screen"
+msgstr "Umfangreicher Siegbildschirm"
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "End of the game: the growth of the realms on the map and the statistics of all players. Off: the window with the winner, as in the original. Needs the new GUI"
+msgstr "Spielende: das Wachstum der Reiche auf der Karte und die Statistik aller Spieler. Aus: das Fenster mit dem Sieger, wie im Original. Braucht die neue GUI"
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
 msgid "Upscaled building site symbols"
 msgstr "Hochskalierte Bauplatzsymbole"
 

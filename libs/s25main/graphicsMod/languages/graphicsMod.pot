@@ -4069,6 +4069,22 @@ msgid "Military and economy view of the map. Needs the new GUI"
 msgstr ""
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Improved mailbox & notifications"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "New messages show as small cards at the edge of the screen. Off: only in the post office, as in the original. Needs the new GUI"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Extensive victory screen"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "End of the game: the growth of the realms on the map and the statistics of all players. Off: the window with the winner, as in the original. Needs the new GUI"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
 msgid "Upscaled building site symbols"
 msgstr ""
 
