@@ -1,0 +1,42 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "DrawPoint.h"
+#include "ogl/FontStyle.h"
+#include <string>
+
+/// Free sans-serif font for the texts the mod draws over the game world (building names, productivity, soldiers),
+/// instead of the bitmap font of the original which is hardly legible on small screens (Steam Deck, 1280x800).
+/// The glyphs are pre-rendered (folder with overlay_font.txt and atlas<N>.rgba, white
+/// fill with a dark outline), so no font library is needed at run time. Settings: "overlay_font" (folder, empty = off)
+/// or the command line option --overlay-font. Without a usable folder, or for text with glyphs the font lacks, the
+/// callers draw with the original font.
+namespace graphicsMod { namespace overlayFont {
+
+    /// Load the font folder. Returns false (and logs) if it is not usable, the font stays off then.
+    bool load(const std::string& folder);
+    /// A font folder is loaded (shown or not)
+    bool isLoaded();
+    /// The font is shown (loaded and not switched off)
+    bool isActive();
+    /// Switched on (also true without a loaded font, see isLoaded)
+    bool isEnabled();
+    /// Show/hide the font without unloading it (keys F5 and F4 with feature overlay_font: original font again)
+    void setEnabled(bool enabled);
+
+    /// Height of one line of text at the current render size (line distance)
+    unsigned lineHeight();
+
+    /// Zoom of the world view, which scales the projection (not the modelview): zoom and the shift (diffX, diffY) the
+    /// view applies before scaling. The font needs both to pick the atlas of the size really drawn and to snap to
+    /// screen pixels. Without a call (or zoom 1) the modelview is used as before.
+    void setWorldZoom(double zoom, double diffX = 0, double diffY = 0);
+
+    /// Draw text (one line, alignment as glFont::Draw, outline always on) in the pixel size that fits the render size.
+    /// Returns false without drawing if the font is off or lacks a glyph of the text: draw with the original font then.
+    bool draw(DrawPoint pos, const std::string& text, FontStyle format, unsigned color);
+
+}} // namespace graphicsMod::overlayFont
