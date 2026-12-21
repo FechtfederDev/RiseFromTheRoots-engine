@@ -30,6 +30,9 @@ GM_SWITCH(water_mud_shore, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, 
 GM_SWITCH(water_surf, Water, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Surf and open sea"))
+GM_SWITCH(water_surf_winter, Water, false, true, 0, 2, 0x07, 0, 1, Stages, Prototype, "2026-11-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf in winter"), "water_surf",
+          gettext_noop("Surf in winter (0 calm, 1 on the colors of the winter water, 2 colors of the open sea)"))
 GM_SWITCH(water_swash, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Bolder waves on the beach"))
