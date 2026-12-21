@@ -16,7 +16,6 @@
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
 #include "s25util/colors.h"
-#include <glad/glad.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -366,29 +365,24 @@ void drawPlan(const RectF& room, float progress, float alpha)
 namespace graphicsMod::uiTheme {
 
 namespace {
+    namespace tok = uiTokens;
+    using uiPainter::RectF;
+    using uiPainter::toRectF;
     using Clock = std::chrono::steady_clock;
     using Seconds = std::chrono::duration<float>;
-    /// Entrance of a desktop as in the design (260 ms, rising by 6 units), the plan drawing traced after it
-    constexpr Seconds ENTRANCE_DURATION(0.26f);
-    constexpr float ENTRANCE_RISE = 6.f;
+    /// The plan drawing is traced after the entrance of the desktop
     constexpr Seconds PLAN_DELAY(0.15f);
     constexpr Seconds PLAN_DURATION(2.4f);
 
-    struct Entrance
+    struct Plan
     {
-        /// Start of the entrance of the current desktop; the default lies long ago (no entrance)
-        Clock::time_point start;
-        /// Opacity inside an EntranceScope
-        float alpha = 1.f;
-        /// Downward shift inside an EntranceScope
-        float rise = 0.f;
         /// The plan drawing is traced once, when it is first shown
-        std::optional<Clock::time_point> planStart;
+        std::optional<Clock::time_point> start;
     };
-    Entrance& entrance()
+    Plan& plan()
     {
-        static Entrance e;
-        return e;
+        static Plan p;
+        return p;
     }
 
     /// Part of the animation from start that has passed (0..1): all of it for reproducible frames
@@ -399,59 +393,45 @@ namespace {
         const Seconds passed = Clock::now() - start - delay;
         return std::clamp(passed / duration, 0.f, 1.f);
     }
-    float easeOut(float t)
-    {
-        const float rest = 1.f - t;
-        return 1.f - (rest * rest * rest);
-    }
     float easeInOut(float t) { return t * t * (3.f - (2.f * t)); }
+
+    /// Only the backgrounds of the menus: the pictures of the loading screens and the splash stay
+    bool isMenuBackground(const glArchivItem_Bitmap& original)
+    {
+        return &original == LOADER.getImageN("menu", 0) || &original == LOADER.getImageN("setup013", 0)
+               || &original == LOADER.getImageN("setup015", 0);
+    }
+
+    /// The main menu and its pages show the version texts in a status line at the bottom of the part on the screen
+    bool hasStatusLine(const glArchivItem_Bitmap& original) { return &original == LOADER.getImageN("menu", 0); }
+
+    /// The frame stands around the part of the desktop on the screen
+    RectF getFrameRect(const Rect& rect)
+    {
+        const RectF r = toRectF(rect);
+        const Extent visible = uiFooter::getVisibleSize(rect.getSize());
+        return RectF(r.left, r.top, r.left + static_cast<float>(visible.x), r.top + static_cast<float>(visible.y));
+    }
 } // namespace
 
-void restartEntrance()
+bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original)
 {
-    entrance().start = Clock::now();
+    if(!isActive() || !isMenuBackground(original))
+        return false;
+    const float scale = uiPainter::getScale();
+    const RectF r = toRectF(rect);
+    uiPainter::fillRect(r, tok::GROUND);
+    uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
+    uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
+    uiMenus::drawDesktopFrame(getFrameRect(rect), hasStatusLine(original), scale);
+    return true;
 }
 
-float getEntranceAlpha()
+std::optional<float> getDesktopFrameBottom(const Rect& rect, const glArchivItem_Bitmap& original)
 {
-    return entrance().alpha;
-}
-
-EntranceScope::EntranceScope() : isMoved_(isActive())
-{
-    if(!isMoved_)
-        return;
-    const float shown = easeOut(getPassed(entrance().start, Seconds(0.f), ENTRANCE_DURATION));
-    entrance().alpha = shown;
-    entrance().rise = (1.f - shown) * ENTRANCE_RISE;
-    glPushMatrix();
-    glTranslatef(0.f, entrance().rise, 0.f);
-}
-
-EntranceScope::~EntranceScope()
-{
-    if(!isMoved_)
-        return;
-    glPopMatrix();
-    entrance().alpha = 1.f;
-    entrance().rise = 0.f;
-}
-
-SteadyScope::SteadyScope() : isMoved_(entrance().rise != 0.f), alpha_(entrance().alpha)
-{
-    if(isMoved_)
-    {
-        glPushMatrix();
-        glTranslatef(0.f, -entrance().rise, 0.f);
-    }
-    entrance().alpha = 1.f;
-}
-
-SteadyScope::~SteadyScope()
-{
-    if(isMoved_)
-        glPopMatrix();
-    entrance().alpha = alpha_;
+    if(!isActive() || !isMenuBackground(original))
+        return std::nullopt;
+    return uiMenus::getDesktopFrameBottom(getFrameRect(rect), hasStatusLine(original));
 }
 
 bool drawMenuImage(const ITexture* image, const Rect& rect)
@@ -468,7 +448,7 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
         return false;
     if(!uiMenus::drawTitle(uiPainter::toRectF(rect)))
         return false;
-    std::optional<Clock::time_point>& planStart = entrance().planStart;
+    std::optional<Clock::time_point>& planStart = plan().start;
     if(!planStart)
         planStart = Clock::now();
     const uiPainter::RectF desktop = uiPainter::toRectF(Rect(Position(0, 0), VIDEODRIVER.getRenderSize()));

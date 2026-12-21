@@ -7,18 +7,18 @@
 #include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "UiFont.h"
-#include "UiFooter.h"
-#include "UiMenus.h"
 #include "UiOrnament.h"
 #include "UiPainter.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/core/DevConfig.h"
 #include "ogl/glFont.h"
 #include "gameTypes/TextureColor.h"
 #include "s25util/colors.h"
 #include <glad/glad.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace graphicsMod::uiTheme {
@@ -63,12 +63,24 @@ namespace {
     constexpr float MEANDER_HEIGHT = 0.6f;
     constexpr float MEANDER_INSET = 4.f;
 
+    using Clock = std::chrono::steady_clock;
+    using Seconds = std::chrono::duration<float>;
+    /// Entrance of a desktop as in the design (260 ms, rising by 6 units)
+    constexpr Seconds ENTRANCE_DURATION(0.26f);
+    constexpr float ENTRANCE_RISE = 6.f;
+
     struct State
     {
         bool isShown = true;
         bool hasTriedFonts = false;
         /// Open instances of OriginalLookScope
         unsigned numOriginalScopes = 0;
+        /// Start of the entrance of the current desktop; the default lies long ago (no entrance)
+        Clock::time_point entranceStart;
+        /// Opacity inside an EntranceScope
+        float entranceAlpha = 1.f;
+        /// Downward shift inside an EntranceScope
+        float entranceRise = 0.f;
     };
     State& state()
     {
@@ -303,6 +315,58 @@ OriginalLookScope::~OriginalLookScope()
     --state().numOriginalScopes;
 }
 
+void restartEntrance()
+{
+    state().entranceStart = Clock::now();
+}
+
+float getEntranceAlpha()
+{
+    return state().entranceAlpha;
+}
+
+EntranceScope::EntranceScope() : isMoved_(isActive())
+{
+    if(!isMoved_)
+        return;
+    State& s = state();
+    // All of the entrance has passed for reproducible frames
+    const Seconds passed = Clock::now() - s.entranceStart;
+    const float progress = devConfig::isReproducible() ? 1.f : std::clamp(passed / ENTRANCE_DURATION, 0.f, 1.f);
+    const float rest = 1.f - progress;
+    const float shown = 1.f - (rest * rest * rest);
+    s.entranceAlpha = shown;
+    s.entranceRise = (1.f - shown) * ENTRANCE_RISE;
+    glPushMatrix();
+    glTranslatef(0.f, s.entranceRise, 0.f);
+}
+
+EntranceScope::~EntranceScope()
+{
+    if(!isMoved_)
+        return;
+    glPopMatrix();
+    state().entranceAlpha = 1.f;
+    state().entranceRise = 0.f;
+}
+
+SteadyScope::SteadyScope() : isMoved_(state().entranceRise != 0.f), alpha_(state().entranceAlpha)
+{
+    if(isMoved_)
+    {
+        glPushMatrix();
+        glTranslatef(0.f, -state().entranceRise, 0.f);
+    }
+    state().entranceAlpha = 1.f;
+}
+
+SteadyScope::~SteadyScope()
+{
+    if(isMoved_)
+        glPopMatrix();
+    state().entranceAlpha = alpha_;
+}
+
 unsigned mapTextColor(unsigned color)
 {
     const unsigned alpha = getAlpha(color);
@@ -350,46 +414,6 @@ bool drawBox(const Box& box)
     if(box.part != BoxPart::Content)
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, fade(style.border, isDisabled));
     return true;
-}
-
-namespace {
-    /// Only the backgrounds of the menus: the pictures of the loading screens and the splash stay
-    bool isMenuBackground(const glArchivItem_Bitmap& original)
-    {
-        return &original == LOADER.getImageN("menu", 0) || &original == LOADER.getImageN("setup013", 0)
-               || &original == LOADER.getImageN("setup015", 0);
-    }
-
-    /// The main menu and its pages show the version texts in a status line at the bottom of the part on the screen
-    bool hasStatusLine(const glArchivItem_Bitmap& original) { return &original == LOADER.getImageN("menu", 0); }
-
-    /// The frame stands around the part of the desktop on the screen
-    RectF getFrameRect(const Rect& rect)
-    {
-        const RectF r = toRectF(rect);
-        const Extent visible = uiFooter::getVisibleSize(rect.getSize());
-        return RectF(r.left, r.top, r.left + static_cast<float>(visible.x), r.top + static_cast<float>(visible.y));
-    }
-} // namespace
-
-bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original)
-{
-    if(!isActive() || !isMenuBackground(original))
-        return false;
-    const float scale = uiPainter::getScale();
-    const RectF r = toRectF(rect);
-    uiPainter::fillRect(r, tok::GROUND);
-    uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
-    uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
-    uiMenus::drawDesktopFrame(getFrameRect(rect), hasStatusLine(original), scale);
-    return true;
-}
-
-std::optional<float> getDesktopFrameBottom(const Rect& rect, const glArchivItem_Bitmap& original)
-{
-    if(!isActive() || !isMenuBackground(original))
-        return std::nullopt;
-    return uiMenus::getDesktopFrameBottom(getFrameRect(rect), hasStatusLine(original));
 }
 
 bool drawWindowBackground(const Rect& rect)
