@@ -534,6 +534,14 @@ msgid "Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"
 msgstr "Chronik im Hauptmenü: Standbild an dieser Stelle des Zyklus (Prozent, 0 läuft)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu as a tree"
+msgstr "Hauptmenü als Baum"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu as a tree: a bronze engraving of a tree beside the buttons, its roots along the bottom (0 off, 1 on)"
+msgstr "Hauptmenü als Baum: ein Kupferstich eines Baums in Bronze neben den Knöpfen, seine Wurzeln am unteren Rand (0 aus, 1 an)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Settlement chronicle size"
 msgstr "Siedlungs-Chronik: Größe"
 

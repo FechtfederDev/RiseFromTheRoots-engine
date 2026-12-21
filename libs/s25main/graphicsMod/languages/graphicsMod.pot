@@ -534,6 +534,14 @@ msgid "Main menu chronicle: still at this part of its cycle (per cent, 0 runs)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu as a tree"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu as a tree: a bronze engraving of a tree beside the buttons, its roots along the bottom (0 off, 1 on)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Settlement chronicle size"
 msgstr ""
 

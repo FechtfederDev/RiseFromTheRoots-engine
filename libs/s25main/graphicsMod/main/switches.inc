@@ -31,6 +31,10 @@ GM_SWITCH(ui_menu_chronicle_full, Main, false, true, 0, 2, 0x07, 1, 1, Stages, P
 GM_SWITCH(ui_menu_chronicle_nr, Main, false, false, 0, 99, 0, 0, 0, Internal, Prototype, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle number"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: number of the chronicle in still and reproducible frames"))
+GM_SWITCH(ui_menu_tree, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-15",
+          gettext_noop("Top level"), "", gettext_noop("Main menu as a tree"), "ui_theme",
+          gettext_noop("Main menu as a tree: a bronze engraving of a tree beside the buttons, its roots along the "
+                       "bottom (0 off, 1 on)"))
 GM_SWITCH(smooth_zoom, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Smooth wheel zoom"), "",
           gettext_noop("Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"))
