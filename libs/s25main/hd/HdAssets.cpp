@@ -109,8 +109,17 @@ namespace {
     template<typename T, typename Value>
     using VariantMap = std::unordered_map<VariantKey<T>, Value, boost::hash<VariantKey<T>>>;
 
+    /// Set when the state is destroyed at exit. Constant initialized and trivially destructible, so it can still be
+    /// read after that by glSmartBitmaps destroyed later (the order of destruction across files is unspecified)
+    bool isStateDestroyed = false;
+
     struct State
     {
+        State() = default;
+        State(const State&) = delete;
+        State& operator=(const State&) = delete;
+        ~State() { isStateDestroyed = true; }
+
         bool loaded = false;
         bool shown = false;
         /// Folder of the loaded package (empty without one)
@@ -157,7 +166,8 @@ namespace {
     /// The HD textures belong to a GL context: a new one creates them again on first use
     void releaseGl(bool contextCurrent);
     /// Constructed before main, so it outlives the glSmartBitmaps of the loader, which call forget() when they are
-    /// destroyed during exit
+    /// destroyed during exit. Sprite caches in the namespaces of other files may be destroyed after it (forget()
+    /// checks isStateDestroyed).
     State hdState;
     State& state()
     {
@@ -1586,6 +1596,8 @@ void extendToMargin(const int m, const Extent& size, Rect& dstArea, Rect& srcAre
 
 void forget(const glSmartBitmap& bmp)
 {
+    if(isStateDestroyed)
+        return;
     state().preloaded.erase(&bmp);
     for(auto& textures : state().textures)
     {

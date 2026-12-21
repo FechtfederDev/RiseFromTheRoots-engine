@@ -215,6 +215,9 @@ struct HdFixture : uiHelper::Fixture
     }
 };
 
+/// Destroyed at exit like the sprite caches of the game, after the HD state if this file is initialized first
+glSmartBitmap spriteDestroyedAtExit;
+
 /// What the log reports as left out: "<graphic> without <map>" for each line "HD assets: <graphic> without <map>: ..."
 std::set<std::string> getMissingMaps(const std::string& log)
 {
@@ -469,6 +472,12 @@ BOOST_AUTO_TEST_CASE(PreloadCreatesSpriteTextures)
     // Drawn only as part of the sprite: no direct texture preloaded, but created on demand
     BOOST_TEST(hdAssets::getDirectTexture(bmp));
     sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(SpritesMayBeDestroyedAfterTheState)
+{
+    // Remembered by the state until the sprite is destroyed at exit, after the tests
+    hdAssets::preload({&spriteDestroyedAtExit});
 }
 
 BOOST_AUTO_TEST_CASE(ExtendToMargin)
