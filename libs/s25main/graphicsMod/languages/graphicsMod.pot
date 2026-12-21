@@ -3902,3 +3902,48 @@ msgid ""
 "Natural coast: nodes over which the waves of a lake fade out in a bay or "
 "pond behind a narrow strait (0: they end at the strait)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Floating construction aid"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"The symbols of the building sites with an HD shadow float over their "
+"shadow and pulse gently (0 they stand on the ground as in the original)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: change of the size of the symbols in the pulse "
+"in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Floating construction aid: length of one pulse in milliseconds"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: height of the symbols over their shadow in "
+"pixels at zoom 1"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: the shadow gets smaller and fainter while its "
+"symbol grows, in percent of the pulse of the symbol (negative: it grows "
+"with it)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: spread of the pulses of the building sites over "
+"a period in percent (0 all in step)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: opacity of the shadow on the ground in percent "
+"(the package gives only its shape)"
+msgstr ""

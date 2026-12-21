@@ -34,6 +34,37 @@ GM_SWITCH(ground_patch_terrain, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Proto
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Ground patches in the sand"), "ground_patch_merge",
           gettext_noop("Merged ground patches in the sand of the ground textures, fading softly into the ground "
                        "(0 in the pixels of the sprites)"))
+GM_SWITCH(construction_aid_float, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-12-14",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"), "hd",
+          gettext_noop("The symbols of the building sites with an HD shadow float over their shadow and pulse gently "
+                       "(0 they stand on the ground as in the original)"))
+GM_SWITCH(construction_aid_pulse_percent, Hd, false, true, 0, 20, 0, 5, 5, Switch, Prototype, "2026-12-14",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
+          "construction_aid_float",
+          gettext_noop("Floating construction aid: change of the size of the symbols in the pulse in percent"))
+GM_SWITCH(construction_aid_period_ms, Hd, false, true, 500, 10000, 0, 2400, 2400, Switch, Prototype, "2026-12-14",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
+          "construction_aid_float",
+          gettext_noop("Floating construction aid: length of one pulse in milliseconds"))
+GM_SWITCH(construction_aid_height_px, Hd, false, true, 0, 16, 0, 4, 4, Switch, Prototype, "2026-12-14",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
+          "construction_aid_float",
+          gettext_noop("Floating construction aid: height of the symbols over their shadow in pixels at zoom 1"))
+GM_SWITCH(construction_aid_shadow_percent, Hd, false, true, -100, 100, 0, 50, 50, Switch, Prototype, "2026-12-14",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
+          "construction_aid_float",
+          gettext_noop("Floating construction aid: the shadow gets smaller and fainter while its symbol grows, in "
+                       "percent of the pulse of the symbol (negative: it grows with it)"))
+GM_SWITCH(construction_aid_phase_percent, Hd, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-12-14",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
+          "construction_aid_float",
+          gettext_noop("Floating construction aid: spread of the pulses of the building sites over a period in "
+                       "percent (0 all in step)"))
+GM_SWITCH(construction_aid_shadow_opacity_percent, Hd, false, true, 0, 100, 0, 62, 62, Switch, Prototype,
+          "2026-12-14", gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
+          "construction_aid_float",
+          gettext_noop("Floating construction aid: opacity of the shadow on the ground in percent (the package gives "
+                       "only its shape)"))
 GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Figures"), gettext_noop("Soft player color"), "",
           gettext_noop("Soft player color"))

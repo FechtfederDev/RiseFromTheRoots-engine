@@ -3928,3 +3928,58 @@ msgstr ""
 "Natürliche Küste: Knoten, über die die Wellen eines Sees in einer Bucht "
 "oder einem Tümpel hinter einer schmalen Engstelle ausklingen (0: sie enden "
 "an der Engstelle)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Floating construction aid"
+msgstr "Schwebende Bauhilfe"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"The symbols of the building sites with an HD shadow float over their "
+"shadow and pulse gently (0 they stand on the ground as in the original)"
+msgstr ""
+"Die Bauplatzsymbole mit HD-Schatten schweben über ihrem Schatten und "
+"pulsieren sanft (0 stehen wie im Original am Boden)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: change of the size of the symbols in the pulse "
+"in percent"
+msgstr "Schwebende Bauhilfe: Größenänderung der Symbole im Puls in Prozent"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Floating construction aid: length of one pulse in milliseconds"
+msgstr "Schwebende Bauhilfe: Dauer eines Pulses in Millisekunden"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: height of the symbols over their shadow in "
+"pixels at zoom 1"
+msgstr ""
+"Schwebende Bauhilfe: Höhe der Symbole über ihrem Schatten in Pixeln bei "
+"Zoom 1"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: the shadow gets smaller and fainter while its "
+"symbol grows, in percent of the pulse of the symbol (negative: it grows "
+"with it)"
+msgstr ""
+"Schwebende Bauhilfe: der Schatten wird kleiner und blasser, während sein "
+"Symbol wächst, in Prozent des Pulses des Symbols (negativ: er wächst mit)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: spread of the pulses of the building sites over "
+"a period in percent (0 all in step)"
+msgstr ""
+"Schwebende Bauhilfe: Verteilung der Pulse der Bauplätze über eine Periode "
+"in Prozent (0 alle im Gleichtakt)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Floating construction aid: opacity of the shadow on the ground in percent "
+"(the package gives only its shape)"
+msgstr ""
+"Schwebende Bauhilfe: Deckkraft des Schattens am Boden in Prozent (das "
+"Paket gibt nur seine Form)"
