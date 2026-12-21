@@ -2365,6 +2365,30 @@ msgstr ""
 msgid "Goods and roads view: strength of the light on the ground that tells suppliers, producers, consumers and stores apart in percent"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of the quiet roads"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view with the whole network: gold and light of the quietest roads in percent of those of the busiest (100 all roads alike)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the quiet roads"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view with the whole network: width of the light of the quietest roads in percent of the width of the light of the roads"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the busy roads"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view with the whole network: width of the light of the busiest roads in percent of the width of the light of the roads"
+msgstr ""
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Far view goods and roads"
 msgstr ""

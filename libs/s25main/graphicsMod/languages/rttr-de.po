@@ -2366,6 +2366,30 @@ msgstr "Licht der Rollen"
 msgid "Goods and roads view: strength of the light on the ground that tells suppliers, producers, consumers and stores apart in percent"
 msgstr "Ansicht Waren und Wege: Stärke des Lichts am Boden, das Zulieferer, Erzeuger, Verbraucher und Lager unterscheidet, in Prozent"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of the quiet roads"
+msgstr "Licht der ruhigen Wege"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view with the whole network: gold and light of the quietest roads in percent of those of the busiest (100 all roads alike)"
+msgstr "Ansicht Waren und Wege mit dem ganzen Wegenetz: Gold und Licht der ruhigsten Wege in Prozent der meistbefahrenen (100 alle Wege gleich)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the quiet roads"
+msgstr "Breite der ruhigen Wege"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view with the whole network: width of the light of the quietest roads in percent of the width of the light of the roads"
+msgstr "Ansicht Waren und Wege mit dem ganzen Wegenetz: Breite des Lichts der ruhigsten Wege in Prozent der Breite des Wegelichts"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Width of the busy roads"
+msgstr "Breite der befahrenen Wege"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Goods and roads view with the whole network: width of the light of the busiest roads in percent of the width of the light of the roads"
+msgstr "Ansicht Waren und Wege mit dem ganzen Wegenetz: Breite des Lichts der meistbefahrenen Wege in Prozent der Breite des Wegelichts"
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Far view goods and roads"
 msgstr "Weitsicht Waren und Wege"

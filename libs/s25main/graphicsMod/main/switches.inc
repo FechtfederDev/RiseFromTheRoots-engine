@@ -308,6 +308,18 @@ GM_SWITCH(far_view_goods_tint_percent, Main, false, true, 0, 200, 0, 100, 100, S
           gettext_noop("Top level"), "", gettext_noop("Tint of the roles"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: strength of the light on the ground that tells suppliers, producers, "
                        "consumers and stores apart in percent"))
+GM_SWITCH(far_view_goods_quiet_light_percent, Main, false, true, 10, 100, 0, 30, 30, Switch, Prototype, "2026-11-28",
+          gettext_noop("Top level"), "", gettext_noop("Light of the quiet roads"), "far_view_goods_plan",
+          gettext_noop("Goods and roads view with the whole network: gold and light of the quietest roads in percent "
+                       "of those of the busiest (100 all roads alike)"))
+GM_SWITCH(far_view_goods_quiet_width_percent, Main, false, true, 20, 100, 0, 50, 50, Switch, Prototype, "2026-11-28",
+          gettext_noop("Top level"), "", gettext_noop("Width of the quiet roads"), "far_view_goods_plan",
+          gettext_noop("Goods and roads view with the whole network: width of the light of the quietest roads in "
+                       "percent of the width of the light of the roads"))
+GM_SWITCH(far_view_goods_busy_width_percent, Main, false, true, 50, 200, 0, 120, 120, Switch, Prototype, "2026-11-28",
+          gettext_noop("Top level"), "", gettext_noop("Width of the busy roads"), "far_view_goods_plan",
+          gettext_noop("Goods and roads view with the whole network: width of the light of the busiest roads in "
+                       "percent of the width of the light of the roads"))
 GM_SWITCH(far_view_economy_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Workshops as a plan"), "far_view_mode",
           gettext_noop("Workshops view on the slate blue plan: the own workshops highlighted, a window at the right "
