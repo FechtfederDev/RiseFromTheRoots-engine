@@ -1,0 +1,78 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/SpriteBatch.h"
+#include <boost/test/unit_test.hpp>
+#include <array>
+#include <vector>
+
+namespace sb = graphicsMod::spriteBatch;
+
+BOOST_AUTO_TEST_SUITE(GraphicsModSpriteBatch)
+
+BOOST_AUTO_TEST_CASE(VerticesAsTheSpriteClassesSetThemUp)
+{
+    sb::Batch batch;
+    // A sprite with a color per vertex (glSmartBitmap), then one with a constant color (glArchivItem_Bitmap)
+    const std::array<float, 8> v1 = {1.f, 2.f, 1.f, 5.f, 4.f, 5.f, 4.f, 2.f};
+    const std::array<float, 8> t1 = {0.f, 0.f, 0.f, 1.f, 1.f, 1.f, 1.f, 0.f};
+    const std::array<unsigned char, 16> c1 = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    graphicsMod::frame::SpriteArrays a1;
+    a1.vertices = v1.data();
+    a1.texCoords = t1.data();
+    a1.colors = c1.data();
+    batch.add(7, 4, a1, 0.f);
+    BOOST_TEST(!batch.hasColor());
+    graphicsMod::frame::SpriteArrays a2 = a1;
+    a2.colors = nullptr;
+    a2.color = {200, 100, 50, 25};
+    batch.add(7, 4, a2, 0.5f);
+    BOOST_TEST(batch.hasColor());
+    BOOST_TEST(batch.getColor()[0] == 200);
+    BOOST_TEST(batch.getColor()[3] == 25);
+
+    const std::vector<sb::Vertex>& vertices = batch.getVertices();
+    BOOST_TEST_REQUIRE(vertices.size() == 8u);
+    BOOST_TEST(vertices[2].x == 4.f);
+    BOOST_TEST(vertices[2].y == 5.f);
+    BOOST_TEST(vertices[2].u == 1.f);
+    BOOST_TEST(vertices[2].v == 1.f);
+    BOOST_TEST(vertices[2].color[0] == 9);
+    BOOST_TEST(vertices[2].color[3] == 12);
+    BOOST_TEST(vertices[5].color[0] == 200);
+    BOOST_TEST(vertices[5].color[2] == 50);
+    const std::vector<sb::Draw>& draws = batch.getDraws();
+    BOOST_TEST_REQUIRE(draws.size() == 2u);
+    BOOST_TEST(draws[1].first == 4);
+    BOOST_TEST(draws[1].count == 4);
+    BOOST_TEST(draws[1].minAlpha == 0.5f);
+    // A constant color after one per vertex: the current color stays the last constant one
+    batch.add(8, 4, a1, 0.f);
+    BOOST_TEST(batch.getColor()[0] == 200);
+    batch.clear();
+    BOOST_TEST(batch.empty());
+    BOOST_TEST(!batch.hasColor());
+}
+
+BOOST_AUTO_TEST_CASE(RunsKeepTheOrder)
+{
+    sb::Batch batch;
+    const std::array<float, 16> v = {};
+    graphicsMod::frame::SpriteArrays a;
+    a.vertices = v.data();
+    a.texCoords = v.data();
+    // textures 1 1 2 1 1, the last with the alpha test of a body
+    batch.add(1, 4, a, 0.f);
+    batch.add(1, 8, a, 0.f);
+    batch.add(2, 4, a, 0.f);
+    batch.add(1, 4, a, 0.f);
+    batch.add(1, 4, a, 0.3f);
+    BOOST_TEST(batch.runEnd(0) == 2u);
+    BOOST_TEST(batch.runEnd(2) == 3u);
+    BOOST_TEST(batch.runEnd(3) == 4u);
+    BOOST_TEST(batch.runEnd(4) == 5u);
+    BOOST_TEST(batch.getDraws()[2].first == 12);
+}
+
+BOOST_AUTO_TEST_SUITE_END()

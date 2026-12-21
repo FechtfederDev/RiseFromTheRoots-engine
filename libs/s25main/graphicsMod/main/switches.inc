@@ -9,6 +9,9 @@
 
 GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("New look"), "", gettext_noop("New look (F5)"))
+GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
+          gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("Shaders without look package"), "",
+          gettext_noop("Shaders without look package"))
 GM_SWITCH(glsl_reload, Diagnosis, true, false, 0, 1, 0x03, 0, 1, Diagnosis, Diagnosis, "2026-10-25",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("GLSL from the source folder"), "",
           gettext_noop("GLSL from the source folder (reload)"))

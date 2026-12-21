@@ -1,0 +1,88 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "graphicsMod/frame/SpriteDraw.h"
+#include <glad/glad.h>
+#include <cstdint>
+#include <vector>
+
+/// Sprites of the objects of an image drawn from one buffer object (the image of the world with the graphics mod on,
+/// not the mask pass): between begin() and end() the sprite classes hand their vertex arrays to the sprite hook
+/// instead of setting up client arrays, the batch copies them and draws them when something else is drawn (flush()):
+/// one upload, the arrays set once, then the draws in their order.
+///
+/// - Every sprite keeps its own draw (consecutive sprites of the same texture and alpha test in one
+///   glMultiDrawArrays, which draws them one by one) and its place: nothing is reordered, so the image stays exactly as
+///   with the sprites drawn at once.
+/// - What else draws in the objects (the batch of fire and smoke, text) draws this batch first.
+/// - A sprite with a constant color (glColor) gets it per vertex; the current color is set to the last one at the end,
+///   as drawing the sprites at once would leave it.
+///
+/// Without buffer objects or glMultiDrawArrays nothing is collected (the sprites draw as before). Display only,
+/// nothing of the game changes.
+namespace graphicsMod::spriteBatch {
+
+/// A vertex of the buffer: position, texture coordinate, color
+struct Vertex
+{
+    GLfloat x, y, u, v;
+    GLubyte color[4];
+};
+
+/// A sprite of the batch: its vertices in the buffer and its state
+struct Draw
+{
+    unsigned texture = 0;
+    /// Alpha test GL_GREATER minAlpha (0: as outside of the batch)
+    GLfloat minAlpha = 0.f;
+    GLint first = 0;
+    GLsizei count = 0;
+};
+
+/// The data of a batch, without GL
+class Batch
+{
+public:
+    void clear();
+    bool empty() const { return draws_.empty(); }
+    /// Copies a sprite (numVertices vertices from arrays: 2 floats each, colors 4 bytes each or arrays.color)
+    void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
+    const std::vector<Vertex>& getVertices() const { return vertices_; }
+    const std::vector<Draw>& getDraws() const { return draws_; }
+    /// Index of the draw a run of consecutive draws of the same texture and alpha test ends before, from begin
+    size_t runEnd(size_t begin) const;
+    /// The current color after drawing the batch: the constant color of its last sprite with one (hasColor)
+    bool hasColor() const { return hasColor_; }
+    const GLubyte* getColor() const { return color_; }
+
+private:
+    std::vector<Vertex> vertices_;
+    std::vector<Draw> draws_;
+    bool hasColor_ = false;
+    GLubyte color_[4] = {255, 255, 255, 255};
+};
+
+/// Begin of the objects of an image (objectHook::beginObjects, image with the mod on, not the mask pass)
+void begin();
+/// End of the objects: draws what is collected
+void end();
+/// True between begin and end if the batch works in this context
+bool isCollecting();
+/// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting
+void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
+/// Draws what is collected (before anything else draws in the objects)
+void flush();
+
+struct Stats
+{
+    unsigned sprites = 0;
+    unsigned draws = 0;
+    unsigned batches = 0;
+};
+/// Counts since the last call
+Stats getStats();
+
+} // namespace graphicsMod::spriteBatch
