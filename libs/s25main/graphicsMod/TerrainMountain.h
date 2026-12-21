@@ -97,7 +97,8 @@ private:
 /// Look of a terrain for terrainSurface::DrawScope (the snow look takes the mean color of the snow texture)
 struct Look
 {
-    bool rock = false; ///< rock (not the mountain meadow): the edge zone of the field
+    bool rock = false;          ///< rock (not the mountain meadow): the edge zone of the field
+    bool isRockTerrain = false; ///< a rock terrain, also without the field: the colour of the mountains acts on it
     std::array<float, 3> meanColor = {{0.5f, 0.5f, 0.5f}}; ///< mean color of its texture (0..1)
 };
 

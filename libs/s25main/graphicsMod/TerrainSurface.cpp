@@ -20,6 +20,7 @@
 #include "graphicsMod/core/StreamArrays.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/HdGround.h"
+#include "graphicsMod/terrain/MountainColour.h"
 #include "graphicsMod/terrain/MountainLook.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
@@ -656,7 +657,7 @@ const char* getFragmentShader()
         return std::string("#version 120\n") + NOISE_GLSL.text() + terrainNoiseMap::getGlsl() + terrainDetail::getGlsl()
                + terrainMountain::getGlsl() + terrainSnow::getGlsl() + terrainLavaGround::getGlsl()
                + terrainMountainMeadow::getGlsl() + hdGround::getGlsl() + mountainLook::getGlsl()
-               + FRAGMENT_SHADER.text();
+               + mountainColour::getGlsl() + FRAGMENT_SHADER.text();
     });
     return source.text();
 }
@@ -739,6 +740,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
     terrainMountainMeadow::apply(prog->program.get(), edges ? nullptr : meadow, period);
     hdGround::apply(prog->program.get(), isHd ? hd : nullptr, period);
     mountainLook::apply(prog->program.get(), mountain.rock && !edges);
+    mountainColour::apply(prog->program.get(), mountain.isRockTerrain);
     active_ = true;
 }
 

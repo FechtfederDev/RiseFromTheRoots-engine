@@ -243,6 +243,9 @@ void main()
             color = mix(color, vec3(0.95, 0.98, 1.0), GLINT_STRENGTH * uIce * glint);
         }
     }
+    // Colour of the rock of the mountains per landscape (mountainColour), over all of the above
+    if(hasMountainColour())
+        color = mountainColour(color);
     color *= 1.0 - iceRim;
     gl_FragColor = vec4(color, alpha);
 }

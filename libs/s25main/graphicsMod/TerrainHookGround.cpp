@@ -405,10 +405,13 @@ void TerrainHook::Ground::openEdgeScope(std::optional<terrainSurface::DrawScope>
     if(!look)
         return;
     const MapIdx<MapTerrain> t = look->terrain;
+    // (the edges of the rock get the colour of the mountains, not the field of its material)
+    terrainMountain::Look mountain;
+    mountain.isRockTerrain = surface->mountainLooks[t.value].rock;
     // (the edge textures of the cobble ground get its tone and scorch, not the contrast and the relief)
     terrain.emplace(frame(), *surface->materials[t.value], period_, textureColorDivisor_, true,
-                    surface->details[t.value], std::array<float, 2>{{0.f, 0.f}}, terrainMountain::Look(),
-                    surface->lavaGround[t.value], nullptr, look->isHd ? getHdPaint(t) : nullptr);
+                    surface->details[t.value], std::array<float, 2>{{0.f, 0.f}}, mountain, surface->lavaGround[t.value],
+                    nullptr, look->isHd ? getHdPaint(t) : nullptr);
 }
 
 namespace {
@@ -1041,6 +1044,7 @@ terrainMountain::Look TerrainHook::Ground::getMountainLook(MapIdx<MapTerrain> t)
     // Rock with its material: the field of the heights is bound for it
     terrainMountain::Look rock;
     rock.rock = look.rock && snow_ && snow_->isRockShown();
+    rock.isRockTerrain = look.rock;
     return rock;
 }
 
