@@ -51,6 +51,9 @@ GM_SWITCH(water_river_view, Water, true, false, 0, 1, 0x03, 1, 1, Diagnosis, Dia
 GM_SWITCH(water_toxic, Water, false, true, 0, 5, 0, 5, 5, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Toxic mud"))
+GM_SWITCH(water_reflection, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Reflections"), "water",
+          gettext_noop("Reflections in the water"))
 GM_SWITCH(water_wake, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water",
           gettext_noop("Wake behind ships"))
