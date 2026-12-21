@@ -40,7 +40,8 @@ struct Layout
     /// The row of a setting, empty for those the game hides (the defenders with their addon, the harbours without
     /// attacks over the sea)
     std::array<std::optional<Rect>, NUM_SETTINGS> settings;
-    Rect coinsLine;
+    /// The button of the coins of all military buildings: the coin, struck through where they take none
+    Rect coinsButton;
 };
 /// The window for a screen of this size with the settings shown, floating a little off its right edge and centred in
 /// its height

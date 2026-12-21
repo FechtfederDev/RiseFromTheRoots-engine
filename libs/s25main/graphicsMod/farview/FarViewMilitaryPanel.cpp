@@ -57,6 +57,19 @@ namespace {
     /// The settings the game hides by its options (as iwMilitary does)
     constexpr unsigned DEFENDERS_SETTING = 2;
     constexpr unsigned HARBOR_SETTING = 6;
+    /// The button of the coins: the coin of the window of a military building in it with free space round it
+    constexpr Extent COINS_BUTTON_SIZE(44, 32);
+    constexpr int COINS_PICTURE_PAD = 4;
+    /// The coin as the button of the window of a military building shows it while the building takes coins (number of
+    /// "io"; the game shows another picture while it takes none, here the stroke over the coin tells that)
+    constexpr unsigned COIN_PICTURE = 227;
+    /// The stroke over the coin: its width and the width of the dark edge under it that lifts it from the coin
+    constexpr float STROKE_WIDTH = 3.5f;
+    constexpr float STROKE_EDGE_WIDTH = 5.5f;
+    constexpr float STROKE_EDGE_ALPHA = 0.75f;
+    /// The red of the cross the game draws over the coin while a military building takes none (io 226), so the
+    /// stroke reads as "off" on the gold; the amber of some taking them is the warning colour of the theme
+    constexpr uiTokens::Rgba STROKE_OFF(0xd7, 0x00, 0x00, 0xff);
     /// The first of the bitmaps of the ranks in the map textures (as the window of a military building draws them)
     constexpr unsigned RANK_TEXTURE = 2321;
 
@@ -134,29 +147,40 @@ namespace {
         }
     }
 
-    void drawCoins(const Rect& line, const Coins coins)
+    std::string getCoinsTooltip(const Coins coins)
     {
-        goodsPanel::drawHeadingLine(line, _("Coins for all"), false);
-        const char* state = nullptr;
-        tok::Rgba color = tok::TEXT_QUIET;
         switch(coins)
         {
-            case Coins::None: state = "-"; break;
-            case Coins::On:
-                state = _("on");
-                color = tok::GOOD;
-                break;
-            case Coins::Off:
-                state = _("off");
-                color = tok::BAD;
-                break;
-            case Coins::Mixed:
-                state = _("mixed");
-                color = tok::WARN;
-                break;
+            case Coins::None: return _("Coins for all military buildings: none built yet");
+            case Coins::On: return _("Coins for all military buildings: on (click: off)");
+            case Coins::Off: return _("Coins for all military buildings: off (click: on)");
+            case Coins::Mixed: return _("Coins for all military buildings: some take them (click: all on)");
         }
-        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::AMOUNT_TEXT_SIZE, DrawPoint(line.right, getCentre(line).y),
-                             state, FontStyle::RIGHT | FontStyle::VCENTER, color);
+        return {};
+    }
+
+    /// The button of the coins as the button of the standard values of the window at the right of the goods, with the
+    /// coin in it: struck through in red while no military building takes coins, in amber while only some do
+    void drawCoins(const Rect& button, const Coins coins, const bool isChangeable)
+    {
+        const uiPainter::RectF r = toRect(button);
+        const bool isHovered = isChangeable && coins != Coins::None && isPointInRect(VIDEODRIVER.getMousePos(), button);
+        uiPainter::fillRoundRect(r, tok::RADIUS, isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED);
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isHovered ? tok::ORNAMENT : tok::LINE);
+        const uiPainter::RectF inner = r.grown(-static_cast<float>(COINS_PICTURE_PAD));
+        const Rect pictureBox(button.getOrigin() + Position(COINS_PICTURE_PAD, COINS_PICTURE_PAD),
+                              button.getSize() - Extent(2 * COINS_PICTURE_PAD, 2 * COINS_PICTURE_PAD));
+        if(ITexture* coin = LOADER.getImageN("io", COIN_PICTURE))
+            drawFitted(*coin, pictureBox);
+        if(coins != Coins::Off && coins != Coins::Mixed)
+            return;
+        const float side = std::min(inner.getWidth(), inner.getHeight());
+        const float cx = (inner.left + inner.right) / 2.f, cy = (inner.top + inner.bottom) / 2.f;
+        const float half = side / 2.f;
+        uiPainter::line(cx - half, cy + half, cx + half, cy - half, STROKE_EDGE_WIDTH,
+                        tok::withAlpha(tok::INK, STROKE_EDGE_ALPHA));
+        uiPainter::line(cx - half, cy + half, cx + half, cy - half, STROKE_WIDTH,
+                        coins == Coins::Off ? STROKE_OFF : tok::WARN);
     }
 
     std::array<bool, NUM_SETTINGS> getShownSettings(const GamePlayer& player)
@@ -217,11 +241,12 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
         y += SETTING_HEIGHT + SETTING_GAP;
     }
     y += SECTION_GAP;
-    layout.coinsLine = heading();
+    layout.coinsButton = Rect(Position((width - static_cast<int>(COINS_BUTTON_SIZE.x)) / 2, y), COINS_BUTTON_SIZE);
+    y += static_cast<int>(COINS_BUTTON_SIZE.y);
     const int height = y + PAD;
     layout.frame = panels::getFrame(screenSize, Extent(width, height));
     const Position offset = layout.frame.getOrigin();
-    for(Rect* rect : {&layout.buildingsHeading, &layout.soldiersHeading, &layout.settingsHeading, &layout.coinsLine})
+    for(Rect* rect : {&layout.buildingsHeading, &layout.soldiersHeading, &layout.settingsHeading, &layout.coinsButton})
         rect->move(offset);
     for(Rect& rect : layout.buildings)
         rect.move(offset);
@@ -284,7 +309,7 @@ Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& se
         else
             hit.value = getValueAt(row.bar, pos.x, scale);
     }
-    hit.isCoins = isPointInRect(pos, layout.coinsLine);
+    hit.isCoins = isPointInRect(pos, layout.coinsButton);
     return hit;
 }
 
@@ -370,7 +395,10 @@ void draw(const GamePlayer& player)
         if(layout.settings[i])
             drawSetting(*layout.settings[i], i, GAMECLIENT.visual_settings.military_settings[i]);
     }
-    drawCoins(layout.coinsLine, getCoins(getAcceptsCoins(player)));
+    const Coins coins = getCoins(getAcceptsCoins(player));
+    drawCoins(layout.coinsButton, coins, isChangeable(player));
+    if(isPointInRect(VIDEODRIVER.getMousePos(), layout.coinsButton))
+        panels::drawTooltip(getCoinsTooltip(coins));
 }
 
 bool onClick(const Position& pos, GameWorldViewer& viewer)

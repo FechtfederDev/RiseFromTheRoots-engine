@@ -2632,19 +2632,19 @@ msgid "Military settings"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "Coins for all"
+msgid "Coins for all military buildings: none built yet"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "on"
+msgid "Coins for all military buildings: on (click: off)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "off"
+msgid "Coins for all military buildings: off (click: on)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "mixed"
+msgid "Coins for all military buildings: some take them (click: all on)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

@@ -947,7 +947,13 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheLeftOfTheScreen)
             BOOST_TEST((cell.left >= layout.frame.left && cell.right <= layout.frame.right));
         for(const auto& row : layout.settings)
             BOOST_TEST_REQUIRE(row.has_value());
-        BOOST_TEST(layout.coinsLine.top > layout.settings.back()->bottom);
+        // The coins as a button with the coin under the settings, inside the window
+        BOOST_TEST(layout.coinsButton.top > layout.settings.back()->bottom);
+        BOOST_TEST(layout.coinsButton.bottom < layout.frame.bottom);
+        BOOST_TEST((layout.coinsButton.left > layout.frame.left && layout.coinsButton.right < layout.frame.right));
+        const Position coinsCentre = layout.coinsButton.getOrigin() + Position(layout.coinsButton.getSize() / 2u);
+        BOOST_TEST(militaryPanel::getHit(layout, coinsCentre, MilitarySettings{}).isCoins);
+        BOOST_TEST(!militaryPanel::getHit(layout, layout.settings.back()->getOrigin(), MilitarySettings{}).isCoins);
     }
     // The settings the game hides have no row, the window gets shorter
     std::array<bool, militaryPanel::NUM_SETTINGS> some = all;

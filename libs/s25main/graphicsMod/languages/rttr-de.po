@@ -2632,20 +2632,20 @@ msgid "Military settings"
 msgstr "Militäreinstellungen"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "Coins for all"
-msgstr "Münzen für alle"
+msgid "Coins for all military buildings: none built yet"
+msgstr "Münzen für alle Militärgebäude: noch keines gebaut"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "on"
-msgstr "an"
+msgid "Coins for all military buildings: on (click: off)"
+msgstr "Münzen für alle Militärgebäude: an (Klick: aus)"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "off"
-msgstr "aus"
+msgid "Coins for all military buildings: off (click: on)"
+msgstr "Münzen für alle Militärgebäude: aus (Klick: an)"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "mixed"
-msgstr "gemischt"
+msgid "Coins for all military buildings: some take them (click: all on)"
+msgstr "Münzen für alle Militärgebäude: nur einige nehmen sie (Klick: alle an)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Workshops as a plan"
