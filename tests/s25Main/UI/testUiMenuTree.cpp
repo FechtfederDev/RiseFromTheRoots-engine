@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "RttrConfig.h"
+#include "controls/ctrlImage.h"
 #include "controls/ctrlTextButton.h"
 #include "desktops/dskMultiPlayer.h"
+#include "desktops/dskReturnToFuture.h"
 #include "desktops/dskSinglePlayer.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiMenuTree.h"
@@ -87,6 +89,16 @@ struct CommaDecimal : std::numpunct<char>
     char do_thousands_sep() const override { return '.'; }
     std::string do_grouping() const override { return "\3"; }
 };
+
+const ctrlTextButton* findButton(const Window& desktop, const std::string& text)
+{
+    for(const ctrlTextButton* button : desktop.getCtrls<ctrlTextButton>())
+    {
+        if(button->getText() == text)
+            return button;
+    }
+    return nullptr;
+}
 
 void checkRect(const RectF& actual, const RectF& expected)
 {
@@ -174,11 +186,12 @@ BOOST_AUTO_TEST_CASE(SubMenusPutTheirColumnBesideTheTreeAndBackInTheLayoutOfRttR
     writeDescription(DESCRIPTION);
     tree::reload();
     // The first and the last button of the column of each sub menu, and its logo
-    const auto check = [this](dskMenuBase& desktop, unsigned firstId, int firstTop, unsigned lastId, int lastTop) {
-        const auto* first = desktop.getCtrl<ctrlTextButton>(firstId);
-        const auto* last = desktop.getCtrl<ctrlTextButton>(lastId);
-        const auto* logo = desktop.getCtrl<Window>(11);
-        BOOST_TEST_REQUIRE((first && last && logo));
+    const auto check = [this](dskMenuBase& desktop, const std::string& firstText, int firstTop, int lastTop) {
+        const auto* first = findButton(desktop, firstText);
+        const auto* last = findButton(desktop, "Back");
+        const auto logos = desktop.getCtrls<ctrlImage>();
+        BOOST_TEST_REQUIRE((first && last && logos.size() == 1u));
+        const Window* logo = logos.front();
         const Rect firstOriginal = first->getBoundaryRect(), lastOriginal = last->getBoundaryRect();
 
         desktop.msgPaintBefore();
@@ -200,9 +213,11 @@ BOOST_AUTO_TEST_CASE(SubMenusPutTheirColumnBesideTheTreeAndBackInTheLayoutOfRttR
         set("ui_menu_tree", 1);
     };
     dskSinglePlayer singlePlayer;
-    check(singlePlayer, 3, 180, 8, 390);
+    check(singlePlayer, "Resume last game", 180, 390);
     dskMultiPlayer multiPlayer;
-    check(multiPlayer, 3, 180, 6, 290);
+    check(multiPlayer, "Internet Lobby", 180, 290);
+    dskReturnToFuture modOptions;
+    check(modOptions, "Graphics", 180, 390);
 }
 
 BOOST_AUTO_TEST_CASE(ChronicleKeepsTheRightMarginOfTheCanvasOnANarrowerScreen)

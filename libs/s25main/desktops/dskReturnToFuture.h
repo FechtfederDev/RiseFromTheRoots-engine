@@ -6,8 +6,9 @@
 
 #include "desktops/dskMenuBase.h"
 
-/// Menu "Return to the Future": the workshop of the graphics mod, a column of buttons like the other menus. Each entry
-/// opens a page of the workshop, an entry whose page is not offered is disabled. "Back" returns to the main menu.
+/// Menu "Mod options": the workshop of the graphics mod, a column of buttons like the other menus (beside the tree of
+/// the main menu with the new menus). Each entry opens a page of the workshop, an entry whose page is not offered is
+/// disabled. "Back" returns to the main menu.
 class dskReturnToFuture : public dskMenuBase
 {
 public:

@@ -71,7 +71,11 @@ enum class Symbol
     /// Notes: sound and music
     Note,
     /// Keyboard: keyboard layout
-    Keyboard
+    Keyboard,
+    /// Magnifier: asset viewer
+    Magnifier,
+    /// Stacked tiles of the terrain: texture packs
+    Tiles
 };
 /// Width of the symbol and the gap before the text, in units of the desktop
 float getSymbolWidth(const uiPainter::RectF& visible);
