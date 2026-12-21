@@ -31,4 +31,9 @@ bool skipDraw()
 
 void afterDraw() {}
 
+bool isAllVisible()
+{
+    return false;
+}
+
 } // namespace capture

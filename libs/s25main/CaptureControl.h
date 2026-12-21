@@ -36,5 +36,7 @@ void poll();
 bool skipDraw();
 /// After the frame has been drawn completely, before the buffers are swapped
 void afterDraw();
+/// True if the fog of war is switched off ("fow" command): the local player sees the whole map
+bool isAllVisible();
 
 } // namespace capture

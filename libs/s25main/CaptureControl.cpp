@@ -66,6 +66,8 @@ namespace {
         int clientFd = -1;
         std::string inBuffer;
         std::optional<Pending> pending;
+        /// Fog of war off: everything visible for the local player (display only, game logic unchanged)
+        bool allVisible = false;
     };
 
     std::unique_ptr<Server> server;
@@ -385,8 +387,8 @@ namespace {
     void send(json::object&) {}
 #endif
 
-    const std::vector<const char*> COMMANDS = {"hello", "status", "pause", "resume", "step",
-                                               "camera", "zoom",  "frame", "world", "quit"};
+    const std::vector<const char*> COMMANDS = {"hello", "status", "pause", "resume", "step", "camera",
+                                               "zoom",  "fow",    "frame", "world",  "quit"};
 
     /// Executes a request. Returns true if the response is complete, false if it is pending (step, frame).
     bool execute(const json::object& req, json::object& res)
@@ -434,6 +436,7 @@ namespace {
                         level = static_cast<int>(i);
                 }
                 res["zoom_level"] = level;
+                res["fow"] = !server->allVisible;
             }
         } else if(cmd == "pause")
         {
@@ -479,6 +482,18 @@ namespace {
             view.setZoomFactor(ZOOM_FACTORS[level], false);
             res["zoom"] = ZOOM_FACTORS[level];
             res["zoom_level"] = level;
+            addGameInfo(res, view);
+        } else if(cmd == "fow")
+        {
+            GameWorldView& view = requireView();
+            const json::value* enabled = req.if_contains("enabled");
+            if(!enabled || !enabled->is_bool())
+                throw CommandError("'fow' needs 'enabled': bool");
+            server->allVisible = !enabled->as_bool();
+            // Terrain colors and minimap cache the visibility, like after toggling it in a replay
+            if(auto* desktop = dynamic_cast<dskGameInterface*>(WINDOWMANAGER.getCurrentDesktop()))
+                desktop->GI_UpdateMapVisibility();
+            res["fow"] = enabled->as_bool();
             addGameInfo(res, view);
         } else if(cmd == "frame")
         {
@@ -632,6 +647,11 @@ bool start(const std::string&)
 void stop() {}
 void poll() {}
 #endif
+
+bool isAllVisible()
+{
+    return server && server->allVisible;
+}
 
 bool skipDraw()
 {

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "world/GameWorldViewer.h"
+#include "CaptureControl.h"
 #include "Cheats.h"
 #include "GameInterface.h"
 #include "GamePlayer.h"
@@ -124,6 +125,10 @@ bool GameWorldViewer::isAllVisible() const
 {
     const auto* const gi = getWorld().getGameInterface();
     if(gi && gi->GI_GetCheats().isAllVisible())
+        return true;
+
+    // Capture mode with fog of war switched off
+    if(capture::isAllVisible())
         return true;
 
     /// Replaymodus und FoW aus? Dann alles sichtbar
