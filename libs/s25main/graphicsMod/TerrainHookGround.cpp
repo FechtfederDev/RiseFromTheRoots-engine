@@ -13,6 +13,7 @@
 #include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/lavaglow/LavaGlow.h"
 #include "graphicsMod/terrain/MountainLook.h"
 #include "graphicsMod/terrain/NodeCache.h"
 #include "hd/HdAssets.h"
@@ -677,6 +678,12 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
             lavaNode[r.vertexIdx(pt)] = lava;
             anyLava = anyLava || lava;
         }
+        // Glow of the lava (lavaGlow): the same distance over a longer reach, also without the cobble ground
+        if(anyLava)
+            lavaGlow::setField(size.x, size.y,
+                               terrainLavaGround::makeNearField(size.x, size.y, lavaNode, lavaGlow::MAX_REACH_NODES));
+        else
+            lavaGlow::setField(0, 0, {});
         const bool anyGround =
           std::find(data->lavaGround.begin(), data->lavaGround.end(), true) != data->lavaGround.end();
         if(anyLava && anyGround)

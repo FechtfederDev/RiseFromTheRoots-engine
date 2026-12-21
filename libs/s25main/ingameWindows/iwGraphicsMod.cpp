@@ -110,7 +110,7 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 2> sliderPages = {{
+const std::array<SliderPage, 3> sliderPages = {{
   {gettext_noop("Mud bank"),
    graphicsMod::reg::Key::water_mud_bank,
    {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -123,6 +123,11 @@ const std::array<SliderPage, 2> sliderPages = {{
    graphicsMod::reg::Key::wheel_zoom_steps,
    {{graphicsMod::reg::Key::wheel_zoom_steps_gap_ms}},
    {{gettext_noop("Ticks as one within")}}},
+  {gettext_noop("Lava glow"),
+   graphicsMod::reg::Key::lava_glow,
+   {{graphicsMod::reg::Key::lava_glow_reach_nodes, graphicsMod::reg::Key::lava_glow_strength_percent,
+     graphicsMod::reg::Key::lava_glow_flicker_percent, graphicsMod::reg::Key::lava_glow_period_s}},
+   {{gettext_noop("Reach"), gettext_noop("Strength"), gettext_noop("Flicker depth"), gettext_noop("Flicker period")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens
@@ -280,6 +285,10 @@ std::string getSliderText(const graphicsMod::reg::Key key, const int value)
         return helpers::toString(value) + " ms";
     if(endsWith("_percent"))
         return helpers::toString(value) + " %";
+    if(endsWith("_s"))
+        return helpers::toString(value) + " s";
+    if(endsWith("_nodes"))
+        return helpers::toString(value) + " " + _("nodes");
     return helpers::toString(value);
 }
 

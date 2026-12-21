@@ -24,6 +24,7 @@
 #include "graphicsMod/core/PostChain.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/Pass.h"
+#include "graphicsMod/lavaglow/LavaGlow.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "helpers/containerUtils.h"
 #include "world/GameWorldBase.h"
@@ -702,6 +703,13 @@ void DrawScope::finish()
                                                 s.reflectionCenter, s.reflectionMapHeight, s.farKeep);
         }
         s.chain->finish();
+        // Glow of the lava on its surroundings (before the colour balance: it is a light, not a material)
+        if(graphicsMod::lavaGlow::isWanted())
+        {
+            const graphicsMod::frameProfile::Scope profileLavaGlow(graphicsMod::frameProfile::ObjectShadow);
+            const auto size = s.chain->getSize();
+            graphicsMod::lavaGlow::apply(getCloudView(view_, size[1]), size[0], size[1]);
+        }
         // Colour balance of the classes of the world, after the passes of the look
         if(graphicsMod::colourBalance::isWanted() && s.chain->hasMask())
         {

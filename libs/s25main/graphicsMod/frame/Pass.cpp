@@ -54,7 +54,7 @@ const std::array<Pass, NUM_PASSES>& getPasses()
        "P6_object_shadow",
        GBuffer | Mask | SceneCopy,
        Scene,
-       {K::object_shadow, K::cloud_shadow, K::ground_apron},
+       {K::object_shadow, K::cloud_shadow, K::ground_apron, K::lava_glow},
        "pass off",
        {fp::ObjectShadow}},
       {PassId::Reflection,
