@@ -7,6 +7,7 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/core/Glsl.h"
+#include "ogl/glSmartBitmap.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
@@ -338,6 +339,37 @@ BOOST_AUTO_TEST_CASE(ShadowOfOthersOnAPointByTheHeightOfTheCaster)
     BOOST_TEST(cs::getReceivedShare(own + 20.f, 2.f * height, lengthPerHeight, margin, ramp) == 0.f);
     // No caster at the place (length 0): no shadow
     BOOST_TEST(cs::getReceivedShare(0.f, 0.f, lengthPerHeight, margin, ramp) == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(SpritesOnTheFacadeTakeOnTheShadowAsItsWall)
+{
+    // A building with the foot line of its body at row 100 casting 1.5 times as long as the others, a sprite on its
+    // facade (a donkey in its stall) drawn at row 60 with its own foot at row 90, behind that line
+    constexpr float sunY = 0.45f, lengthPerHeight = 1.f, buildingLength = 1.5f, margin = 4.f, ramp = 16.f;
+    constexpr float line = 100.f, ownFoot = 90.f, row = 60.f;
+    // Length of the shadow of the point of the building whose sun ray meets the ground at this row
+    const auto buildingEndingAt = [&](float landsY) { return line - landsY; };
+    const auto share = [&](float foot, float length) {
+        const float height = foot - row;
+        const float lands = foot - sunY * length * height;
+        return cs::getReceivedShare(buildingEndingAt(lands) / sunY, height, length, margin, ramp);
+    };
+    // On its own foot it lies in the shadow its own building casts behind its walls
+    BOOST_TEST(share(ownFoot, lengthPerHeight) > 0.5f);
+    // On the foot line of the building, with its length, it takes on what the wall there takes on: nothing of its own
+    BOOST_TEST(cs::getFacadeFoot(ownFoot, line) == line);
+    BOOST_TEST(share(cs::getFacadeFoot(ownFoot, line), buildingLength) == 0.f);
+    // A sprite in front of the line (a pig in the yard) keeps its foot
+    BOOST_TEST(cs::getFacadeFoot(line + 10.f, line) == line + 10.f);
+    // Without cast shadows the scope changes nothing
+    cs::beginObjects(graphicsMod::frame::current());
+    glSmartBitmap image;
+    {
+        const cs::FacadeScope facade(image, DrawPoint(10, 20));
+        const graphicsMod::spriteHook::Texture plain;
+        BOOST_TEST((cs::onSprite(plain, 4, false) == cs::SpriteUse::Draw));
+    }
+    cs::endObjects();
 }
 
 BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)

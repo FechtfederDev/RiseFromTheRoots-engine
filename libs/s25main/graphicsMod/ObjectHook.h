@@ -108,6 +108,7 @@ private:
     std::optional<castShadow::Caster> caster_;
     std::optional<castShadow::Receiver> receiver_;
     std::optional<castShadow::BodyScope> body_;
+    std::optional<castShadow::FacadeScope> facade_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     std::optional<castShadow::RockScope> rock_;
     std::optional<castShadow::DecoScope> deco_;
@@ -174,6 +175,8 @@ private:
     /// An animal lit in a work area of the workshops view
     farView::HighlightScope highlight_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
+    /// A figure on the node of a building (the worker at work in its windows) stands on its facade
+    std::optional<castShadow::FacadeScope> facade_;
     /// The sails of the mill of a working miller turn smoothly
     std::optional<TurningSails> sails_;
     /// The catapult a working catapult man turns on the roof sits on the HD body of the catapult house

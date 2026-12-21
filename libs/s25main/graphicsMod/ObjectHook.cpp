@@ -247,6 +247,18 @@ namespace {
         return LOADER.building_cache[nation][BuildingType::Catapult].building;
     }
 
+    /// The image of the building on node pt (a figure standing there: the worker at work in it), nullptr if there is
+    /// none
+    const glSmartBitmap* getBuildingImageAt(const GameWorldBase& world, const MapPoint pt)
+    {
+        if(!pt.isValid())
+            return nullptr;
+        const noBase* obj = world.getNO(pt);
+        if(!obj || obj->getType() != NodalObjectType::Building)
+            return nullptr;
+        return dynamic_cast<const glSmartBitmap*>(&checkedCast<const noBuilding*>(obj)->getBuildingImage());
+    }
+
     /// A fire drawn by the rendered fire instead of its sprites
     bool isRenderedFire(const noBase& obj) { return obj.getGOT() == GO_Type::Fire && fire::isActive(frameContext()); }
 
@@ -678,7 +690,10 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     {
         const auto* building = checkedCast<const noBuilding*>(&obj);
         if(const auto* image = dynamic_cast<const glSmartBitmap*>(&building->getBuildingImage()))
+        {
             body_.emplace(*image, pos);
+            facade_.emplace(*image, pos);
+        }
         // (the sails of a mill, the pigs of a pig farm)
         ownShadow_.emplace();
     }
@@ -729,7 +744,11 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
     if(farView::FightLight* fight = soldier_.getFight())
         fightSprites_.emplace(*fight);
     if(castShadow::isActive())
+    {
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
+        if(const glSmartBitmap* image = getBuildingImageAt(world, pt))
+            facade_.emplace(*image, pos);
+    }
     if(figure.getGOT() == GO_Type::NofCatapultman)
     {
         using State = nofBuildingWorker::State;

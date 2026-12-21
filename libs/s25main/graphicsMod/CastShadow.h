@@ -288,6 +288,29 @@ private:
     DrawPoint prevFoot_;
 };
 
+/// Foot (row of the world) a visible sprite on the facade of a building takes on the shadows of others from: its own
+/// footY if it stands in front of the foot line lineY of the body of the building, else that line (FacadeScope)
+float getFacadeFoot(float footY, float lineY);
+
+/// The facade of a building at a node (set by the object hook of the adapter around the building and around a figure
+/// standing on its node): while an instance exists and the objects take on the shadows of others, a sprite drawn whose
+/// foot lies behind the foot line of the body of the building (the worker at work in its windows, the donkeys in their
+/// stalls) takes them on as the wall of the building does: standing on that line, with the length of the shadow of
+/// the building. Standing on its own foot, it would lie in the shadow its own building casts behind its walls. What
+/// it casts stays as it is. Without cast shadows it does nothing.
+class FacadeScope
+{
+public:
+    FacadeScope(const glSmartBitmap& image, const DrawPoint& foot);
+    ~FacadeScope();
+    FacadeScope(const FacadeScope&) = delete;
+    FacadeScope& operator=(const FacadeScope&) = delete;
+
+private:
+    const glSmartBitmap* prevImage_;
+    DrawPoint prevFoot_;
+};
+
 /// How spriteHook::draw goes on with a sprite
 enum class SpriteUse
 {

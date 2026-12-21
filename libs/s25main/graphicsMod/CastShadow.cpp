@@ -204,6 +204,10 @@ namespace {
         /// A BodyScope exists: the sprites of this bitmap cast as under a Caster(bodyFoot, Foot::Body)
         const glSmartBitmap* bodyImage = nullptr;
         DrawPoint bodyFoot;
+        /// A FacadeScope exists: visible sprites behind the foot line of the body of this bitmap on this foot take on
+        /// the shadows of others as its wall
+        const glSmartBitmap* facadeImage = nullptr;
+        DrawPoint facadeFoot;
         /// An OwnShadowScope exists: single bitmaps drawn now cast if their object draws a shadow bitmap on their foot.
         /// ownShadowFirst: the first quad collected in it, ownShadowFeet: the feet of its shadow bitmaps.
         bool ownShadowOn = false;
@@ -660,9 +664,8 @@ namespace {
         return foot;
     }
 
-    std::shared_ptr<const BodyFoot> bodyFoot(const frame::SpriteTexture& texture)
+    std::shared_ptr<const BodyFoot> bodyFoot(const glSmartBitmap& bmp)
     {
-        const glSmartBitmap& bmp = *texture.smartBitmap;
         const std::vector<glBitmapItem>& items = bmp.getItems();
         const void* firstItem = items.empty() ? nullptr : items.front().bmp;
         BodyEdge& edge = bodyEdges()[&bmp];
@@ -713,13 +716,32 @@ namespace {
         }
         if(body && texture.smartBitmap)
         {
-            q.bodyFoot = bodyFoot(texture);
+            q.bodyFoot = bodyFoot(*texture.smartBitmap);
             if(q.bodyFoot->columns.size() < 2)
                 q.bodyFoot.reset();
             else
                 q.footY -= static_cast<GLfloat>(q.bodyFoot->raise);
         }
         return true;
+    }
+
+    /// A visible sprite on the facade of a building (FacadeScope) whose foot lies behind the foot line of its body:
+    /// standing on that line with the length of the shadow of the building
+    Quad onFacade(Quad q)
+    {
+        const State& s = state();
+        if(!s.facadeImage || q.body)
+            return q;
+        const std::shared_ptr<const BodyFoot> foot = bodyFoot(*s.facadeImage);
+        const int raise = foot->columns.size() < 2 ? 0 : foot->raise;
+        const float line = getFacadeFoot(q.footY, static_cast<float>(s.facadeFoot.y - raise));
+        if(line == q.footY)
+            return q;
+        q.footY = line;
+        q.originY = line;
+        q.bodyFoot.reset();
+        q.lengthScale = getBuildingLength();
+        return q;
     }
 
     /// Collects the first quad of the sprite whose vertex arrays are set now as a silhouette (and, unless flat, as a
@@ -732,7 +754,7 @@ namespace {
         if(!makeQuad(q, texture, arrays, foot, flat, darkness, body))
             return;
         if(s.receiving && !flat)
-            s.seen.push_back(q);
+            s.seen.push_back(onFacade(q));
         s.quads.push_back(std::move(q));
     }
 
@@ -742,7 +764,7 @@ namespace {
         State& s = state();
         Quad q;
         if(s.receiving && makeQuad(q, texture, arrays, texture.foot, false, 0.f, false))
-            s.seen.push_back(std::move(q));
+            s.seen.push_back(onFacade(std::move(q)));
     }
 
     /// Collects the shadow bitmap drawn now of an object lying on the ground (flatShadow) flat as it is: the sheared
@@ -1829,6 +1851,24 @@ BodyScope::~BodyScope()
 {
     state().bodyImage = prevImage_;
     state().bodyFoot = prevFoot_;
+}
+
+float getFacadeFoot(const float footY, const float lineY)
+{
+    return std::max(footY, lineY);
+}
+
+FacadeScope::FacadeScope(const glSmartBitmap& image, const DrawPoint& foot)
+    : prevImage_(state().facadeImage), prevFoot_(state().facadeFoot)
+{
+    state().facadeImage = &image;
+    state().facadeFoot = foot;
+}
+
+FacadeScope::~FacadeScope()
+{
+    state().facadeImage = prevImage_;
+    state().facadeFoot = prevFoot_;
 }
 
 SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
