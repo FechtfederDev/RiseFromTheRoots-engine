@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "UiMenuTree.h"
 #include "UiPainter.h"
 #include "UiSettingsPage.h"
 #include "Window.h"
@@ -61,12 +62,27 @@ struct Shape
     bool hasChatTabs;
 };
 
+/// Widths of the texts of the page in units of the desktop, measured with the fonts of the controls. Where the design
+/// leaves less room on a small screen, a column grows to them: the table takes it from the name and the map, the
+/// settings from each other.
+struct TextWidths
+{
+    /// Widest text of the fields of a column (without its symbol) and of its heading
+    helpers::EnumArray<float, Column> fields{};
+    helpers::EnumArray<float, Column> headers{};
+    /// Each column of the settings: the widest text left of a choice, the widest content of a choice (its text and
+    /// the button of its list), the widest text left of a switch
+    std::array<float, 2> settingLabels{};
+    std::array<float, 2> settingTexts{};
+    std::array<float, 2> switchLabels{};
+};
+
 /// The places of the parts of the page in units of the desktop, on a canvas of the height of the visible part
 class Geometry
 {
 public:
     /// lineHeight: height of the text of the controls; the rows grow if it does not fit
-    Geometry(const uiPainter::RectF& visible, float lineHeight, const Shape& shape);
+    Geometry(const uiPainter::RectF& visible, float lineHeight, const Shape& shape, const TextWidths& texts = {});
 
     const uiSettingsPage::Geometry& getPage() const { return page_; }
     float getScale() const { return page_.getScale(); }
@@ -86,6 +102,12 @@ public:
     float getRowHeight() const;
     /// The control of a row in a column
     uiPainter::RectF getCell(unsigned row, Column column) const;
+    /// Side of the cell of the symbol of the nation, at least about a line of text
+    float getNationSymbolSize() const;
+    /// Middle of the symbol of the nation at the left of its field, the name stays centred right of it
+    float getNationSymbolMiddle() const;
+    /// Side of the cell of the symbol that marks the start of a player on the map
+    float getStartSymbolSize() const;
 
     float getSettingsTop() const;
     float getSettingsLeft(unsigned column) const;
@@ -95,6 +117,7 @@ public:
     /// The control of a row of the settings right of texts of this width
     uiPainter::RectF getSettingControl(unsigned column, unsigned index, float labelWidth) const;
     uiPainter::RectF getSettingSwitch(unsigned column, unsigned index) const;
+    float getSettingControlHeight() const;
     /// Right edge of the word of the state left of a switch
     float getStateWordRight(unsigned column) const;
     /// Bottom of the settings, the lowest part of the left side
@@ -119,11 +142,21 @@ public:
 private:
     float getFieldHeight() const;
     float getMapNameBottom() const;
+    /// Width the column needs for its texts, in pixels of the canvas
+    float getNeededWidth(Column column, const TextWidths& texts) const;
+    float getSettingNeed(unsigned column, const TextWidths& texts) const;
+    /// Width a choice of the settings needs for its texts, in units of the desktop
+    float getChoiceNeed(unsigned column, const TextWidths& texts) const;
 
     uiPainter::RectF visible_;
     float lineHeight_;
     Shape shape_;
     uiSettingsPage::Geometry page_;
+    /// Width of the table, the left column of the settings and the gap between them, in pixels of the canvas
+    float tableWidth_;
+    float settingsLeftWidth_;
+    float settingsGap_;
+    std::array<float, 2> choiceNeeds_;
     helpers::EnumArray<float, Column> columnLeft_;
     helpers::EnumArray<float, Column> columnWidth_;
 };
@@ -149,6 +182,14 @@ struct Controls
     unsigned firstSwapId;
     /// The row is the one of the local player, who cannot swap with himself
     std::function<bool(unsigned row)> isOwnRow;
+    /// Symbol of the nation of the player of the row, shown before its name and at his start on the map
+    std::function<uiMenuTree::Symbol(unsigned row)> getNationSymbol;
+    /// Colour of the player of the row, nothing for an open or closed place
+    std::function<std::optional<unsigned>(unsigned row)> getPlayerColor;
+    /// Names of all nations: the column of the nation is wide enough for each
+    std::vector<std::string> nationNames;
+    /// Names the rows get (the computer players): the column of the name grows for them where the screen allows
+    std::vector<std::string> nameSamples;
     std::array<std::vector<Setting>, 2> settings;
     Window* map;
     ctrlText* mapName;
@@ -193,6 +234,11 @@ private:
     void drawRight(const Geometry& geometry, const DrawPoint& origin) const;
     void drawFooter(const DrawPoint& origin) const;
     Window* getRowControl(unsigned row, Column column) const;
+    TextWidths measureTexts(const uiPainter::RectF& visible) const;
+    /// Text of the heading of the column, empty if it has none
+    std::string getHeader(Column column) const;
+    void drawNationSymbol(const Geometry& geometry, unsigned row, const DrawPoint& origin) const;
+    void drawStarts(const Geometry& geometry) const;
 
     Controls controls_;
     Shape shape_;
@@ -202,6 +248,8 @@ private:
     std::vector<uiSettingsPage::CheckSwitch*> switches_;
     bool isPlaced_ = false;
     Extent placedSize_;
+    /// Measured when the page is placed
+    TextWidths texts_;
 };
 
 } // namespace graphicsMod::uiLobbyPage

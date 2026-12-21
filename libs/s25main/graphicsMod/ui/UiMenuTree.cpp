@@ -757,7 +757,8 @@ bool hasSymbol(const Symbol symbol, const RectF& visible)
     return p && static_cast<float>(static_cast<unsigned>(symbol)) < std::round(p->width / std::max(p->height, 1.f));
 }
 
-void drawSymbol(const Symbol symbol, const RectF& visible, const float x, const float y, const tok::Rgba color)
+void drawSymbol(const Symbol symbol, const RectF& visible, const float x, const float y, const tok::Rgba color,
+                const float cellSize)
 {
     Description* d = getDescription();
     if(!d)
@@ -771,7 +772,9 @@ void drawSymbol(const Symbol symbol, const RectF& visible, const float x, const 
     const auto index = static_cast<float>(static_cast<unsigned>(symbol));
     if(index >= count)
         return;
-    const float half = p->height * visible.getHeight() / static_cast<float>(state().loadedHeight) / 2.f;
+    const float half = cellSize > 0.f ?
+                         cellSize / 2.f :
+                         p->height * visible.getHeight() / static_cast<float>(state().loadedHeight) / 2.f;
     uiPainter::texturedRect(RectF(x - half, y - half, x + half, y + half),
                             RectF(index / count, 0.f, (index + 1.f) / count, 1.f), getTexture(*p).texture.get(), color);
 }

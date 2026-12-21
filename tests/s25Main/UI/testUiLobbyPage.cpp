@@ -10,6 +10,7 @@
 #include "controls/ctrlColorButton.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlImageButton.h"
+#include "controls/ctrlTextButton.h"
 #include "desktops/dskGameLobby.h"
 #include "driver/KeyEvent.h"
 #include "driver/MouseCoords.h"
@@ -37,6 +38,24 @@ namespace {
 /// Height of a line of NormalFont of RttR in units
 constexpr float LINE_HEIGHT = 14.f;
 constexpr unsigned MAX_ROWS = 8;
+
+/// Widths of the German texts at a line of 14 units: the headings of the portrait, ready, ping and past player, the
+/// longest name of a computer player and of a nation, the longest texts and choices of the settings (goods at start,
+/// conquering 3/4 of the map with the button of its list; addons, changing the settings; random start positions)
+lobbyPage::TextWidths makeGermanTexts()
+{
+    lobbyPage::TextWidths texts;
+    texts.headers[Column::Portrait] = 56.f;
+    texts.headers[Column::Ready] = 55.f;
+    texts.headers[Column::Ping] = 35.f;
+    texts.headers[Column::PastPlayer] = 120.f;
+    texts.fields[Column::Name] = 140.f;
+    texts.fields[Column::Nation] = 64.f;
+    texts.settingLabels = {102.f, 87.f};
+    texts.settingTexts = {123.f + 21.f, 135.f};
+    texts.switchLabels = {0.f, 167.f};
+    return texts;
+}
 
 /// The theme shown and chosen, the new menus as given; all back on their defaults after the test
 struct LobbyPageFixture : uiHelper::Fixture
@@ -166,40 +185,116 @@ BOOST_AUTO_TEST_CASE(EightPlayersFitAboveTheFooterOnEveryScreen)
     {
         for(const lobbyPage::Shape& shape : shapes)
         {
-            const lobbyPage::Geometry geometry(screen, LINE_HEIGHT, shape);
-            BOOST_TEST_CONTEXT("screen " << screen.getWidth() << "x" << screen.getHeight() << ", ready "
-                                         << shape.hasReadyAndPing << ", past " << shape.hasPastPlayer)
+            for(const lobbyPage::TextWidths& texts : {lobbyPage::TextWidths{}, makeGermanTexts()})
             {
-                BOOST_TEST(geometry.getBottom() <= geometry.getFooterTop());
-                BOOST_TEST(geometry.getLeftBottom() <= geometry.getFooterTop());
-                BOOST_TEST(geometry.getTableRight() < geometry.getRightLeft());
-                BOOST_TEST(geometry.getRightRight() <= screen.right);
-                BOOST_TEST(geometry.getTableLeft() >= screen.left);
-                // The last row ends above the settings, every field has room for its text
-                const RectF last = geometry.getCell(MAX_ROWS - 1u, Column::Name);
-                BOOST_TEST(last.bottom <= geometry.getSettingsTop());
-                BOOST_TEST(last.getHeight() >= LINE_HEIGHT);
-                BOOST_TEST(geometry.getColumnRight(Column::Name) - geometry.getColumnLeft(Column::Name)
-                           >= 4.f * LINE_HEIGHT);
-                for(const auto column : helpers::enumRange<Column>())
+                const lobbyPage::Geometry geometry(screen, LINE_HEIGHT, shape, texts);
+                BOOST_TEST_CONTEXT("screen " << screen.getWidth() << "x" << screen.getHeight() << ", ready "
+                                             << shape.hasReadyAndPing << ", past " << shape.hasPastPlayer << ", texts "
+                                             << texts.settingTexts[0])
                 {
-                    if(!geometry.isShown(column))
-                        continue;
-                    const RectF cell = geometry.getCell(MAX_ROWS - 1u, column);
-                    BOOST_TEST(cell.left >= geometry.getTableLeft());
-                    BOOST_TEST(cell.right <= geometry.getTableRight());
+                    BOOST_TEST(geometry.getBottom() <= geometry.getFooterTop());
+                    BOOST_TEST(geometry.getLeftBottom() <= geometry.getFooterTop());
+                    BOOST_TEST(geometry.getTableRight() < geometry.getRightLeft());
+                    BOOST_TEST(geometry.getRightRight() <= screen.right);
+                    BOOST_TEST(geometry.getTableLeft() >= screen.left);
+                    // The last row ends above the settings, every field has room for its text
+                    const RectF last = geometry.getCell(MAX_ROWS - 1u, Column::Name);
+                    BOOST_TEST(last.bottom <= geometry.getSettingsTop());
+                    BOOST_TEST(last.getHeight() >= LINE_HEIGHT);
+                    BOOST_TEST(geometry.getColumnRight(Column::Name) - geometry.getColumnLeft(Column::Name)
+                               >= 4.f * LINE_HEIGHT);
+                    for(const auto column : helpers::enumRange<Column>())
+                    {
+                        if(!geometry.isShown(column))
+                            continue;
+                        const RectF cell = geometry.getCell(MAX_ROWS - 1u, column);
+                        BOOST_TEST(cell.left >= geometry.getTableLeft());
+                        BOOST_TEST(cell.right <= geometry.getTableRight());
+                    }
+                    if(shape.hasChat)
+                    {
+                        BOOST_TEST(geometry.getChat().getHeight() >= 3.f * LINE_HEIGHT);
+                        BOOST_TEST(geometry.getChat().bottom <= geometry.getChatEdit().top);
+                        BOOST_TEST(geometry.getChatEdit().bottom <= geometry.getButton(0).top);
+                    }
+                    if(shape.hasMap)
+                        BOOST_TEST(geometry.getMap().getHeight() > 0.f);
+                    BOOST_TEST(geometry.getSettingsRight(0) < geometry.getSettingsLeft(1));
+                    BOOST_TEST(geometry.getSettingsRight(1) == geometry.getTableRight());
+                    // The buttons below the right side keep room for a symbol and a word
+                    BOOST_TEST(geometry.getButton(0).getWidth() >= 7.f * LINE_HEIGHT);
                 }
-                if(shape.hasChat)
-                {
-                    BOOST_TEST(geometry.getChat().getHeight() >= 3.f * LINE_HEIGHT);
-                    BOOST_TEST(geometry.getChat().bottom <= geometry.getChatEdit().top);
-                    BOOST_TEST(geometry.getChatEdit().bottom <= geometry.getButton(0).top);
-                }
-                if(shape.hasMap)
-                    BOOST_TEST(geometry.getMap().getHeight() > 0.f);
             }
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(ColumnsGrowForTheirTextsOnSmallScreens)
+{
+    // 1080p at 150 % and the Steam Deck at 150 %
+    const std::vector<RectF> screens{RectF(0, 0, 1280, 720), RectF(0, 0, 853, 533)};
+    const std::vector<lobbyPage::Shape> shapes{
+      {MAX_ROWS, true, false, false, true, false, false}, // single player
+      {MAX_ROWS, true, true, false, true, true, true},    // internet lobby with both chats
+    };
+    const lobbyPage::TextWidths texts = makeGermanTexts();
+    for(const RectF& screen : screens)
+    {
+        for(const lobbyPage::Shape& shape : shapes)
+        {
+            const lobbyPage::Geometry geometry(screen, LINE_HEIGHT, shape, texts);
+            BOOST_TEST_CONTEXT("screen " << screen.getWidth() << "x" << screen.getHeight() << ", ready "
+                                         << shape.hasReadyAndPing)
+            {
+                // Each heading fits its column without getting smaller
+                for(const auto column : helpers::enumRange<Column>())
+                {
+                    if(geometry.isShown(column))
+                        BOOST_TEST(geometry.getColumnRight(column) - geometry.getColumnLeft(column)
+                                   >= texts.headers[column]);
+                }
+                // The symbol of the nation stands in its field left of the centred name
+                const RectF nation = geometry.getCell(0, Column::Nation);
+                const float symbolLeft = geometry.getNationSymbolMiddle() - geometry.getNationSymbolSize() / 2.f;
+                const float symbolRight = geometry.getNationSymbolMiddle() + geometry.getNationSymbolSize() / 2.f;
+                BOOST_TEST(symbolLeft >= nation.left);
+                BOOST_TEST(symbolRight <= (nation.left + nation.right - texts.fields[Column::Nation]) / 2.f);
+                BOOST_TEST(geometry.getNationSymbolSize() >= LINE_HEIGHT);
+                // The start of a player on the map is a symbol about as high as a line, far larger than the squares
+                BOOST_TEST(geometry.getStartSymbolSize() >= LINE_HEIGHT);
+                // The choices of the settings show their longest text beside the button of the list
+                for(unsigned column = 0; column < 2; ++column)
+                {
+                    const RectF control = geometry.getSettingControl(column, 0, texts.settingLabels[column]);
+                    BOOST_TEST(control.getWidth() >= texts.settingTexts[column]);
+                    BOOST_TEST(control.left - geometry.getSettingsLeft(column) >= texts.settingLabels[column]);
+                    const RectF sw = geometry.getSettingSwitch(column, 0);
+                    BOOST_TEST(sw.left - geometry.getSettingsLeft(column) >= texts.switchLabels[column]);
+                }
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(SwapButtonsAreDarkFieldsOnlyWithTheNewMenus)
+{
+    auto desktop = showLobby(makeLobby(4));
+    std::vector<ctrlTextButton*> swaps;
+    for(ctrlTextButton* button : desktop->getCtrls<ctrlTextButton>())
+    {
+        // The swap buttons of RttR: red with a dash
+        if(button->getTexture() == TextureColor::Red1 && button->getText() == "-")
+            swaps.push_back(button);
+    }
+    BOOST_TEST_REQUIRE(!swaps.empty());
+    set("ui_menu_tree", 1);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    for(const ctrlTextButton* button : swaps)
+        BOOST_TEST((button->getTexture() == TextureColor::Grey));
+    set("ui_menu_tree", 0);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    for(const ctrlTextButton* button : swaps)
+        BOOST_TEST((button->getTexture() == TextureColor::Red1));
 }
 
 BOOST_AUTO_TEST_CASE(WithoutTheNewMenusTheLobbyKeepsTheLayoutOfRttR)

@@ -14,11 +14,15 @@
 #include "controls/ctrlBaseText.h"
 #include "controls/ctrlButton.h"
 #include "controls/ctrlCheck.h"
+#include "controls/ctrlComboBox.h"
 #include "controls/ctrlMinimap.h"
+#include "controls/ctrlPreviewMinimap.h"
 #include "controls/ctrlText.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "helpers/EnumRange.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "gameTypes/TextureColor.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -36,6 +40,10 @@ namespace {
     constexpr float CONTENT_WIDTH = 3200.f;
     constexpr float TABLE_WIDTH = 1900.f;
     constexpr float COLUMN_GAP = 120.f;
+    /// The table grows for its texts on small screens, the map, the chat and the buttons keep at least this width
+    constexpr float MIN_RIGHT_WIDTH = 950.f;
+    /// The name keeps at least this many lines of text when other columns grow
+    constexpr float MIN_NAME_LINES = 6.f;
     constexpr float SECTION_TOP = 380.f;
     constexpr float HEADER_HEIGHT = 72.f;
     constexpr float HEADER_SIZE = 28.f;
@@ -53,6 +61,17 @@ namespace {
     constexpr float PORTRAIT_INSET = 6.f;
     /// Portrait field of the design: 94 x 88 pixels
     constexpr float PORTRAIT_ASPECT = 94.f / 88.f;
+    /// Symbol of the nation: the cell of the picture of the symbols on the canvas, at least this many lines of text
+    constexpr float SYMBOL_CELL = 64.f;
+    constexpr float NATION_SYMBOL_LINES = 1.6f;
+    /// Start of a player on the map: the symbol of his nation in his colour with an edge, an open place as a ring
+    constexpr float START_SYMBOL_CELL = 56.f;
+    constexpr float START_SYMBOL_LINES = 1.4f;
+    constexpr unsigned START_EDGE_STEPS = 8;
+    constexpr float START_EDGE_PART = 1.f / 16.f;
+    constexpr float START_EDGE_ALPHA = 0.85f;
+    constexpr float OPEN_START_PART = 0.18f;
+    constexpr float OPEN_START_ALPHA = 0.8f;
     /// Widths of the columns: as in the design for the single player game, narrower with more columns; the name gets
     /// the rest of the table
     constexpr helpers::EnumArray<float, Column> WIDE_COLUMNS = {100.f, 0.f, 360.f, 190.f, 220.f, 230.f, 0.f, 0.f, 0.f};
@@ -61,9 +80,13 @@ namespace {
     /// Settings: two columns below the table, a choice right-aligned, a switch with the word of its state
     constexpr float SETTINGS_GAP = 60.f;
     constexpr float SETTINGS_COLUMN_GAP = 100.f;
+    /// The gap gets smaller down to this when the texts of both columns need the room
+    constexpr float MIN_SETTINGS_COLUMN_GAP = 50.f;
     constexpr float SETTING_ROW_HEIGHT = 76.f;
     constexpr float SETTING_CONTROL_HEIGHT = 60.f;
     constexpr float SETTING_ROW_PAD = 16.f;
+    /// Room of a choice besides its text and the button of its list: the margins of the text
+    constexpr float CHOICE_PAD = 20.f;
     constexpr unsigned SETTING_ROWS = 4;
     /// Map in its frame with its name below it; smaller when the chat is below it
     constexpr float MAP_TOP_GAP = 10.f;
@@ -87,6 +110,9 @@ namespace {
     constexpr float HEADER_LINE_ALPHA = 0.55f;
     constexpr float ROW_LINE_ALPHA = 0.1f;
     constexpr float MAP_FRAME_ALPHA = 0.8f;
+    /// Swap button of the design: a dark field with a bronze edge
+    constexpr float SWAP_EDGE_ALPHA = 0.75f;
+    constexpr float SWAP_EDGE_WIDTH = 1.5f;
 
     float getLineHeight()
     {
@@ -107,6 +133,12 @@ namespace {
 
     std::string toUpper(const std::string& text) { return uiFont::encode(uiFont::toUpper(uiFont::decode(text))); }
 
+    /// Width of the text as the font of a control draws it
+    float getTextWidth(const glFont& font, const std::string& text)
+    {
+        return static_cast<float>(uiTheme::getTextWidth(font, text).value_or(font.getWidth(text)));
+    }
+
     /// A small angle pointing down: the field opens a choice
     void drawChevron(const RectF& field, const float scale, const float alpha)
     {
@@ -124,25 +156,88 @@ bool isShown()
     return uiSettingsPage::isShown();
 }
 
-Geometry::Geometry(const RectF& visible, const float lineHeight, const Shape& shape)
+Geometry::Geometry(const RectF& visible, const float lineHeight, const Shape& shape, const TextWidths& texts)
     : visible_(visible), lineHeight_(lineHeight), shape_(shape), page_(visible, lineHeight)
 {
     const bool isNarrow = shape.hasReadyAndPing || shape.hasPastPlayer;
     const auto& widths = isNarrow ? NARROW_COLUMNS : WIDE_COLUMNS;
-    float rest = TABLE_WIDTH;
+    // The columns beside the name get the width of the design or what their texts need
+    float designed = 0.f;
+    float grown = 0.f;
     for(const auto column : helpers::enumRange<Column>())
     {
-        columnWidth_[column] = isShown(column) ? widths[column] : 0.f;
-        rest -= columnWidth_[column];
+        columnWidth_[column] = 0.f;
+        if(column == Column::Name || !isShown(column))
+            continue;
+        columnWidth_[column] = std::max(widths[column], getNeededWidth(column, texts));
+        designed += widths[column];
+        grown += columnWidth_[column] - widths[column];
     }
+    const float minName = MIN_NAME_LINES * lineHeight / getScale();
+    const float nameNeed = std::max(minName, getNeededWidth(Column::Name, texts));
+    const float settingsNeed = getSettingNeed(0, texts) + MIN_SETTINGS_COLUMN_GAP + getSettingNeed(1, texts);
+    tableWidth_ = std::min(std::max({TABLE_WIDTH, designed + grown + nameNeed, settingsNeed}),
+                           CONTENT_WIDTH - COLUMN_GAP - MIN_RIGHT_WIDTH);
+    // Without room for the name the grown columns give back a part of what they grew
+    if(const float missing = minName - (tableWidth_ - designed - grown); missing > 0.f && grown > 0.f)
+    {
+        const float kept = std::max(0.f, 1.f - missing / grown);
+        for(const auto column : helpers::enumRange<Column>())
+        {
+            if(column != Column::Name && isShown(column))
+                columnWidth_[column] = widths[column] + kept * (columnWidth_[column] - widths[column]);
+        }
+    }
+    float rest = tableWidth_;
+    for(const auto column : helpers::enumRange<Column>())
+        rest -= columnWidth_[column];
     columnWidth_[Column::Name] = rest;
     RTTR_Assert(rest > 0.f);
+    // The settings: two halves, or what the texts of each column need
+    const float needLeft = getSettingNeed(0, texts);
+    const float needRight = getSettingNeed(1, texts);
+    settingsGap_ = std::clamp(tableWidth_ - needLeft - needRight, MIN_SETTINGS_COLUMN_GAP, SETTINGS_COLUMN_GAP);
+    const float settingsWidth = tableWidth_ - settingsGap_;
+    choiceNeeds_ = {getChoiceNeed(0, texts), getChoiceNeed(1, texts)};
+    settingsLeftWidth_ = needLeft + needRight <= settingsWidth ?
+                           std::clamp(settingsWidth / 2.f, needLeft, settingsWidth - needRight) :
+                           settingsWidth * needLeft / (needLeft + needRight);
     float left = CANVAS_MIDDLE - CONTENT_WIDTH / 2.f;
     for(const auto column : helpers::enumRange<Column>())
     {
         columnLeft_[column] = left;
         left += columnWidth_[column];
     }
+}
+
+float Geometry::getNeededWidth(const Column column, const TextWidths& texts) const
+{
+    const float header = texts.headers[column] / getScale() + 2.f * CELL_INSET;
+    // A centred text keeps clear of the symbol of the nation at the left and of the angle of the choice at the right
+    float field = 0.f;
+    if(column == Column::Nation)
+        field = (texts.fields[column] + 2.f * getNationSymbolSize()) / getScale() + 4.f * CELL_INSET;
+    else if(column == Column::Name && texts.fields[column] > 0.f)
+        field = texts.fields[column] / getScale() + 2.f * (CHEVRON_RIGHT + CHEVRON_SIZE) + 2.f * CELL_INSET;
+    return std::max(header, field);
+}
+
+float Geometry::getSettingNeed(const unsigned column, const TextWidths& texts) const
+{
+    const float switchWidth = std::max(SWITCH_HEIGHT * getScale(), lineHeight_) * SWITCH_WIDTH / SWITCH_HEIGHT;
+    const float choiceRow = texts.settingLabels[column] + getChoiceNeed(column, texts);
+    const float switchRow = texts.switchLabels[column] > 0.f ? texts.switchLabels[column] + switchWidth : 0.f;
+    return std::max(choiceRow, switchRow) / getScale() + LABEL_GAP;
+}
+
+float Geometry::getChoiceNeed(const unsigned column, const TextWidths& texts) const
+{
+    return texts.settingTexts[column] > 0.f ? texts.settingTexts[column] + CHOICE_PAD * getScale() : 0.f;
+}
+
+float Geometry::getSettingControlHeight() const
+{
+    return std::max(SETTING_CONTROL_HEIGHT * getScale(), CONTROL_LINES * lineHeight_);
 }
 
 bool Geometry::isShown(const Column column) const
@@ -169,7 +264,7 @@ float Geometry::getTableLeft() const
 
 float Geometry::getTableRight() const
 {
-    return page_.toX(CANVAS_MIDDLE - CONTENT_WIDTH / 2.f + TABLE_WIDTH);
+    return page_.toX(CANVAS_MIDDLE - CONTENT_WIDTH / 2.f + tableWidth_);
 }
 
 float Geometry::getColumnLeft(const Column column) const
@@ -255,6 +350,21 @@ RectF Geometry::getCell(const unsigned row, const Column column) const
     return RectF(left + inset, middle - field / 2.f, right - inset, middle + field / 2.f);
 }
 
+float Geometry::getNationSymbolSize() const
+{
+    return std::max(SYMBOL_CELL * getScale(), NATION_SYMBOL_LINES * lineHeight_);
+}
+
+float Geometry::getNationSymbolMiddle() const
+{
+    return getColumnLeft(Column::Nation) + CELL_INSET * getScale() + getNationSymbolSize() / 2.f;
+}
+
+float Geometry::getStartSymbolSize() const
+{
+    return std::max(START_SYMBOL_CELL * getScale(), START_SYMBOL_LINES * lineHeight_);
+}
+
 float Geometry::getSettingsTop() const
 {
     return getRowTop(shape_.numRows) + SETTINGS_GAP * getScale();
@@ -262,18 +372,19 @@ float Geometry::getSettingsTop() const
 
 float Geometry::getSettingsLeft(const unsigned column) const
 {
-    const float width = (TABLE_WIDTH - SETTINGS_COLUMN_GAP) / 2.f;
-    return page_.toX(CANVAS_MIDDLE - CONTENT_WIDTH / 2.f + static_cast<float>(column) * (width + SETTINGS_COLUMN_GAP));
+    const float left = CANVAS_MIDDLE - CONTENT_WIDTH / 2.f;
+    return page_.toX(column == 0u ? left : left + settingsLeftWidth_ + settingsGap_);
 }
 
 float Geometry::getSettingsRight(const unsigned column) const
 {
-    return getSettingsLeft(column) + (TABLE_WIDTH - SETTINGS_COLUMN_GAP) / 2.f * getScale();
+    const float left = CANVAS_MIDDLE - CONTENT_WIDTH / 2.f;
+    return page_.toX(column == 0u ? left + settingsLeftWidth_ : left + tableWidth_);
 }
 
 float Geometry::getSettingRowHeight() const
 {
-    const float control = std::max(SETTING_CONTROL_HEIGHT * getScale(), CONTROL_LINES * lineHeight_);
+    const float control = getSettingControlHeight();
     return std::max(SETTING_ROW_HEIGHT * getScale(), control + SETTING_ROW_PAD * getScale());
 }
 
@@ -284,12 +395,14 @@ float Geometry::getSettingRowTop(const unsigned index) const
 
 RectF Geometry::getSettingControl(const unsigned column, const unsigned index, const float labelWidth) const
 {
-    const float control = std::max(SETTING_CONTROL_HEIGHT * getScale(), CONTROL_LINES * lineHeight_);
+    const float control = getSettingControlHeight();
     const float middle = getSettingRowTop(index) + getSettingRowHeight() / 2.f;
     const float right = getSettingsRight(column);
     const float columnWidth = right - getSettingsLeft(column);
+    // A choice whose texts need it may be wider than the usual part of the column
+    const float maxWidth = std::max(MAX_CONTROL_PART * columnWidth, choiceNeeds_[column]);
     const float width = std::clamp(columnWidth - labelWidth - LABEL_GAP * getScale(), MIN_CONTROL_PART * columnWidth,
-                                   MAX_CONTROL_PART * columnWidth);
+                                   std::max(maxWidth, MIN_CONTROL_PART * columnWidth));
     return RectF(right - width, middle - control / 2.f, right, middle + control / 2.f);
 }
 
@@ -420,7 +533,65 @@ Page::Page(Window* parent, const unsigned id, Controls controls, const Shape& sh
 
 Geometry Page::getGeometry() const
 {
-    return Geometry(uiMenuTree::getVisible(getParent()->getSize()), getLineHeight(), shape_);
+    return Geometry(uiMenuTree::getVisible(getParent()->getSize()), getLineHeight(), shape_, texts_);
+}
+
+TextWidths Page::measureTexts(const RectF& visible) const
+{
+    TextWidths texts;
+    const glFont* font = NormalFont;
+    if(!font)
+        return texts;
+    const Geometry plain(visible, getLineHeight(), shape_);
+    const float headerSize = plain.getHeaderSize();
+    for(const auto column : helpers::enumRange<Column>())
+    {
+        const std::string text = getHeader(column);
+        if(text.empty())
+            continue;
+        const std::string upper = toUpper(text);
+        const std::optional<float> width = uiTheme::getLabelWidth(uiFont::Face::Text, headerSize, upper);
+        texts.headers[column] = width ? *width : getTextWidth(*font, text);
+    }
+    for(const std::string& name : controls_.nationNames)
+        texts.fields[Column::Nation] = std::max(texts.fields[Column::Nation], getTextWidth(*font, name));
+    for(const std::string& name : controls_.nameSamples)
+        texts.fields[Column::Name] = std::max(texts.fields[Column::Name], getTextWidth(*font, name));
+    for(unsigned column = 0; column < controls_.settings.size(); ++column)
+    {
+        for(const Setting& setting : controls_.settings[column])
+        {
+            float& label = texts.settingLabels[column];
+            float& choice = texts.settingTexts[column];
+            if(const auto* check = dynamic_cast<const ctrlCheck*>(setting.control))
+            {
+                texts.switchLabels[column] = std::max(
+                  texts.switchLabels[column], getTextWidth(*font, uiSettingsPage::withoutColon(check->getText())));
+                continue;
+            }
+            if(setting.label)
+                label = std::max(label, getTextWidth(*font, uiSettingsPage::withoutColon(setting.label->getText())));
+            if(const auto* combo = dynamic_cast<const ctrlComboBox*>(setting.control))
+            {
+                // The button of the list is as wide as the choice is high
+                for(unsigned item = 0; item < combo->getNumItems(); ++item)
+                {
+                    choice =
+                      std::max(choice, getTextWidth(*font, combo->getText(item)) + plain.getSettingControlHeight());
+                }
+            } else if(const auto* text = dynamic_cast<const ctrlBaseText*>(setting.control))
+                choice = std::max(choice, getTextWidth(*font, text->getText()));
+        }
+    }
+    return texts;
+}
+
+std::string Page::getHeader(const Column column) const
+{
+    if(column == Column::Portrait)
+        return _("Portrait");
+    const ctrlText* header = controls_.headers[column];
+    return header ? uiSettingsPage::withoutColon(header->getText()) : std::string();
 }
 
 void Page::addDecoration(const unsigned id, const glArchivItem_Bitmap& background)
@@ -452,6 +623,8 @@ void Page::place()
     const Extent size = getParent()->getSize();
     if(isPlaced_ && size != placedSize_)
         restore();
+    if(!isPlaced_)
+        texts_ = measureTexts(uiMenuTree::getVisible(size));
     const Geometry geometry = getGeometry();
     if(!isPlaced_)
     {
@@ -476,6 +649,8 @@ void Page::restore()
         isRowPlaced_[row] = false;
     }
     placements_.restore();
+    if(auto* preview = dynamic_cast<ctrlPreviewMinimap*>(controls_.map))
+        preview->setStartPositionsShown(true);
     for(uiSettingsPage::CheckSwitch* sw : switches_)
         sw->setVisible(false);
     isPlaced_ = false;
@@ -510,6 +685,9 @@ void Page::placeFixed(const Geometry& geometry)
         placements_.setPlace(*swap, geometry.getCell(row, Column::Swap));
         if(auto* text = dynamic_cast<ctrlBaseText*>(swap); text && hasSwapSymbol)
             placements_.setText(*swap, *text, "");
+        // A dark field instead of the red one of RttR, its edge drawn with the table
+        if(auto* button = dynamic_cast<ctrlButton*>(swap))
+            placements_.setTexture(*button, TextureColor::Grey);
     }
     unsigned switchIndex = 0;
     for(unsigned column = 0; column < controls_.settings.size(); ++column)
@@ -544,6 +722,8 @@ void Page::placeFixed(const Geometry& geometry)
     }
     if(controls_.map)
         placements_.setPlace(*controls_.map, geometry.getMap());
+    if(auto* preview = dynamic_cast<ctrlPreviewMinimap*>(controls_.map))
+        preview->setStartPositionsShown(false);
     if(controls_.mapName)
     {
         placements_.save(*controls_.mapName);
@@ -625,10 +805,7 @@ void Page::drawTable(const Geometry& geometry, const DrawPoint& origin) const
                                    tok::withAlpha(BRONZE_LIGHT, alpha));
             continue;
         }
-        const std::string text =
-          column == Column::Portrait ?
-            std::string(_("Portrait")) :
-            (controls_.headers[column] ? uiSettingsPage::withoutColon(controls_.headers[column]->getText()) : "");
+        const std::string text = getHeader(column);
         if(text.empty())
             continue;
         const bool isLeft =
@@ -672,15 +849,83 @@ void Page::drawTable(const Geometry& geometry, const DrawPoint& origin) const
             } else
                 drawChevron(field, geometry.getScale(), alpha);
         }
+        drawNationSymbol(geometry, row, origin);
         const auto* swap = getParent()->getCtrl<Window>(controls_.firstSwapId + row);
-        if(swap && swap->isVisible() && uiMenuTree::hasSymbol(uiMenuTree::Symbol::Swap, visible))
+        if(!swap || !swap->isVisible())
+            continue;
+        const RectF rect = uiPainter::toRectF(swap->getDrawRect());
+        uiPainter::strokeRoundRect(uiPainter::snap(rect, scale), tok::RADIUS, SWAP_EDGE_WIDTH * tok::LINE_WIDTH,
+                                   tok::withAlpha(BRONZE_LIGHT, SWAP_EDGE_ALPHA * alpha));
+        if(uiMenuTree::hasSymbol(uiMenuTree::Symbol::Swap, visible))
         {
-            const Rect rect = swap->getDrawRect();
-            uiMenuTree::drawSymbol(uiMenuTree::Symbol::Swap, visible,
-                                   static_cast<float>(rect.left) + static_cast<float>(rect.getSize().x) / 2.f,
-                                   static_cast<float>(rect.top) + static_cast<float>(rect.getSize().y) / 2.f,
-                                   tok::withAlpha(BRONZE_LIGHT, alpha));
+            uiMenuTree::drawSymbol(uiMenuTree::Symbol::Swap, visible, (rect.left + rect.right) / 2.f,
+                                   (rect.top + rect.bottom) / 2.f, tok::withAlpha(BRONZE_LIGHT, alpha));
         }
+    }
+}
+
+void Page::drawNationSymbol(const Geometry& geometry, const unsigned row, const DrawPoint& origin) const
+{
+    const Window* field = getRowControl(row, Column::Nation);
+    const uiPainter::RectF visible = uiMenuTree::getVisible(getParent()->getSize());
+    if(!field || !field->isVisible() || !controls_.getNationSymbol)
+        return;
+    const uiMenuTree::Symbol symbol = controls_.getNationSymbol(row);
+    if(!uiMenuTree::hasSymbol(symbol, visible))
+        return;
+    const RectF cell = geometry.getCell(row, Column::Nation);
+    uiMenuTree::drawSymbol(symbol, visible, geometry.getNationSymbolMiddle() + static_cast<float>(origin.x),
+                           (cell.top + cell.bottom) / 2.f + static_cast<float>(origin.y),
+                           tok::withAlpha(BRONZE_LIGHT, uiTheme::getEntranceAlpha()), geometry.getNationSymbolSize());
+}
+
+void Page::drawStarts(const Geometry& geometry) const
+{
+    const auto* preview = dynamic_cast<const ctrlPreviewMinimap*>(controls_.map);
+    if(!preview || !controls_.getPlayerColor || !controls_.getNationSymbol)
+        return;
+    const float alpha = uiTheme::getEntranceAlpha();
+    const uiPainter::RectF visible = uiMenuTree::getVisible(getParent()->getSize());
+    const float size = geometry.getStartSymbolSize();
+    for(unsigned row = 0; row < shape_.numRows; ++row)
+    {
+        const std::optional<DrawPoint> start = preview->getStartPosition(row);
+        if(!start)
+            continue;
+        const auto x = static_cast<float>(start->x);
+        const auto y = static_cast<float>(start->y);
+        const std::optional<unsigned> color = controls_.getPlayerColor(row);
+        if(!color)
+        {
+            const float radius = OPEN_START_PART * size;
+            uiPainter::strokeRoundRect(RectF(x - radius, y - radius, x + radius, y + radius), radius,
+                                       SWAP_EDGE_WIDTH * tok::LINE_WIDTH,
+                                       tok::withAlpha(BRONZE_LIGHT, OPEN_START_ALPHA * alpha));
+            continue;
+        }
+        const uiMenuTree::Symbol symbol = controls_.getNationSymbol(row);
+        const tok::Rgba playerColor = tok::withAlpha(tok::fromArgb(*color), alpha);
+        if(!uiMenuTree::hasSymbol(symbol, visible))
+        {
+            const float radius = OPEN_START_PART * size;
+            const RectF dot(x - radius, y - radius, x + radius, y + radius);
+            uiPainter::fillRoundRect(dot, radius, playerColor);
+            uiPainter::strokeRoundRect(dot, radius, tok::LINE_WIDTH,
+                                       tok::withAlpha(tok::INK, START_EDGE_ALPHA * alpha));
+            continue;
+        }
+        // An edge around the symbol, dark for most colours and light for dark ones: the symbol drawn in it a little
+        // to each side, then in the colour of the player
+        const float edge = std::max(1.f, START_EDGE_PART * size);
+        const tok::Rgba edgeColor =
+          tok::withAlpha(tok::fromArgb(uiTheme::getTextColorOn(*color)), START_EDGE_ALPHA * alpha);
+        for(unsigned step = 0; step < START_EDGE_STEPS; ++step)
+        {
+            const float angle = 2.f * math::PI * static_cast<float>(step) / static_cast<float>(START_EDGE_STEPS);
+            uiMenuTree::drawSymbol(symbol, visible, x + edge * std::cos(angle), y + edge * std::sin(angle), edgeColor,
+                                   size);
+        }
+        uiMenuTree::drawSymbol(symbol, visible, x, y, playerColor, size);
     }
 }
 
@@ -741,6 +986,7 @@ void Page::drawRight(const Geometry& geometry, const DrawPoint& origin) const
             uiPainter::strokeRoundRect(uiPainter::snap(uiPainter::toRectF(minimap->getMapDrawArea()), scale).grown(2.f),
                                        0.f, tok::LINE_WIDTH, tok::withAlpha(BRONZE_LIGHT, MAP_FRAME_ALPHA * alpha));
         }
+        drawStarts(geometry);
         uiTheme::drawLabel(uiFont::Face::Title, geometry.getMapNameSize(),
                            toPoint(geometry.getRightLeft() + ox, geometry.getMapNameTop() + oy), controls_.mapTitle,
                            FontStyle::LEFT | FontStyle::TOP, tok::toArgb(tok::withAlpha(tok::TEXT, alpha)));

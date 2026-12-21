@@ -72,6 +72,8 @@ public:
     {
         setText(static_cast<Window&>(control), static_cast<ctrlBaseText&>(control), text);
     }
+    /// Changes the texture of a button, restore brings the old one back
+    void setTexture(ctrlButton& button, TextureColor texture);
     /// The text a control had before setText, nullptr if it was not changed
     const std::string* getSavedText(const ctrlBaseText& control) const;
     /// Puts every saved control back
@@ -96,6 +98,12 @@ private:
         std::string text;
     };
     std::vector<SavedText> savedTexts_;
+    struct SavedTexture
+    {
+        ctrlButton* button;
+        TextureColor texture;
+    };
+    std::vector<SavedTexture> savedTextures_;
 };
 
 /// A switch for a check box: shows its state as a pill and passes a click on to it. The check box stays hidden at the

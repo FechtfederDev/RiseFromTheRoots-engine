@@ -180,6 +180,14 @@ void Placements::setText(Window& window, ctrlBaseText& control, const std::strin
     control.setText(text);
 }
 
+void Placements::setTexture(ctrlButton& button, const TextureColor texture)
+{
+    const auto isSaved = [&button](const SavedTexture& saved) { return saved.button == &button; };
+    if(std::none_of(savedTextures_.begin(), savedTextures_.end(), isSaved))
+        savedTextures_.push_back(SavedTexture{&button, button.getTexture()});
+    button.setTexture(texture);
+}
+
 const std::string* Placements::getSavedText(const ctrlBaseText& control) const
 {
     const auto it = std::find_if(savedTexts_.begin(), savedTexts_.end(),
@@ -198,8 +206,11 @@ void Placements::restore()
     }
     for(const SavedText& saved : savedTexts_)
         saved.control->setText(saved.text);
+    for(const SavedTexture& saved : savedTextures_)
+        saved.button->setTexture(saved.texture);
     saved_.clear();
     savedTexts_.clear();
+    savedTextures_.clear();
 }
 
 void Placements::forget(const Window& parent)
@@ -213,6 +224,9 @@ void Placements::forget(const Window& parent)
     savedTexts_.erase(std::remove_if(savedTexts_.begin(), savedTexts_.end(),
                                      [&](const SavedText& saved) { return isInside(saved.window); }),
                       savedTexts_.end());
+    savedTextures_.erase(std::remove_if(savedTextures_.begin(), savedTextures_.end(),
+                                        [&](const SavedTexture& saved) { return isInside(saved.button); }),
+                         savedTextures_.end());
 }
 
 CheckSwitch::CheckSwitch(Window* parent, const unsigned id, ctrlCheck& check)

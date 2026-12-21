@@ -9,6 +9,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include "gameData/MaxPlayers.h"
 #include <array>
+#include <optional>
 class Window;
 
 /// Übersichtskarte (MapPreview)
@@ -26,6 +27,7 @@ class ctrlPreviewMinimap : public ctrlMinimap
         unsigned color;
     };
     std::array<Player, MAX_PLAYERS> players;
+    bool areStartPositionsShown = true;
 
 public:
     ctrlPreviewMinimap(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size,
@@ -37,6 +39,10 @@ public:
 
     /// Setzt die (Start-)Farbe eines Spielers bzw. löscht diesen (color = 0)
     void setPlayerColor(unsigned id, unsigned color) { players[id].color = color; }
+    /// Middle of the start position of the player on the screen, nothing if the map has none for him
+    std::optional<DrawPoint> getStartPosition(unsigned id) const;
+    /// Draw the start positions as coloured squares (default) or leave them to others drawing above the map
+    void setStartPositionsShown(bool shown) { areStartPositionsShown = shown; }
 
     void setMap(const libsiedler2::ArchivItem_Map* s2map);
 };

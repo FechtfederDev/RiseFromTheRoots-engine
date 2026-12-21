@@ -1282,6 +1282,18 @@ void dskGameLobby::AddModPage()
     controls.cellIds[Column::PastPlayer] = ID_cbMove;
     controls.firstSwapId = ID_btSwap;
     controls.isOwnRow = [this](const unsigned row) { return row == localPlayerId_; };
+    controls.getNationSymbol = [this](const unsigned row) { return NATION_SYMBOLS[gameLobby_->getPlayer(row).nation]; };
+    controls.getPlayerColor = [this](const unsigned row) {
+        const JoinPlayerInfo& player = gameLobby_->getPlayer(row);
+        return player.isUsed() ? std::optional<unsigned>(player.color) : std::nullopt;
+    };
+    for(const Nation nation : NATION_ORDER)
+        controls.nationNames.push_back(_(NationNames[nation]));
+    for(const auto& [ps, aiInfo] : getPlayerStates(isSinglePlayer()))
+    {
+        if(ps == PlayerState::AI)
+            controls.nameSamples.push_back(JoinPlayerInfo::makeAIName(aiInfo, gameLobby_->getNumPlayers() - 1u));
+    }
     controls.settings[0] = {{getCtrl<ctrlText>(ID_txtSpeed), getCtrl<Window>(ID_cbSpeed)},
                             {getCtrl<ctrlText>(ID_txtGoals), getCtrl<Window>(ID_cbGoals)},
                             {getCtrl<ctrlText>(ID_txtGoods), getCtrl<Window>(ID_cbGoods)},

@@ -3,8 +3,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "ctrlPreviewMinimap.h"
+#include "RTTR_Assert.h"
 #include "libsiedler2/ArchivItem_Map.h"
 #include "libsiedler2/ArchivItem_Map_Header.h"
+
+namespace {
+/// Size of the square of a start position
+const Extent playerPxlSize(4, 4);
+} // namespace
 
 ctrlPreviewMinimap::Player::Player() : pos(0, 0), color(0) {}
 
@@ -29,7 +35,8 @@ void ctrlPreviewMinimap::drawImpl()
     // Map ansich zeichnen
     drawMap(minimap);
 
-    const Extent playerPxlSize(4, 4);
+    if(!areStartPositionsShown)
+        return;
     const DrawPoint basePos = getDrawPos();
     // Startpositionen zeichnen
     for(const Player& player : players)
@@ -38,6 +45,14 @@ void ctrlPreviewMinimap::drawImpl()
         if(player.pos.isValid())
             drawRectangle(Rect(basePos + calcMapCoord(player.pos), playerPxlSize), player.color);
     }
+}
+
+std::optional<DrawPoint> ctrlPreviewMinimap::getStartPosition(const unsigned id) const
+{
+    RTTR_Assert(id < players.size());
+    if(mapSize == Extent::all(0) || !players[id].pos.isValid())
+        return std::nullopt;
+    return getDrawPos() + calcMapCoord(players[id].pos) + DrawPoint(playerPxlSize / 2u);
 }
 
 Rect ctrlPreviewMinimap::getBoundaryRect() const

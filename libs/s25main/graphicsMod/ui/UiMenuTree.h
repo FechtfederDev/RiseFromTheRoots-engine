@@ -109,8 +109,10 @@ float getSymbolWidth(const uiPainter::RectF& visible);
 float getSymbolGap(const uiPainter::RectF& visible);
 /// The picture of the symbols has the symbol (an older picture lacks the later ones)
 bool hasSymbol(Symbol symbol, const uiPainter::RectF& visible);
-/// Draws the symbol centred at (x, y) in the colour, nothing if the picture of the symbols lacks it
-void drawSymbol(Symbol symbol, const uiPainter::RectF& visible, float x, float y, uiTokens::Rgba color);
+/// Draws the symbol centred at (x, y) in the colour, nothing if the picture of the symbols lacks it. cellSize: side of
+/// the square cell of the symbol in units of the desktop, 0 for its size on the canvas of the visible part.
+void drawSymbol(Symbol symbol, const uiPainter::RectF& visible, float x, float y, uiTokens::Rgba color,
+                float cellSize = 0.f);
 
 /// Forgets the description and the pictures: the next use reads them again from the folder (after it changed)
 void reload();
