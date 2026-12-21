@@ -22,6 +22,10 @@ GM_SWITCH(mill_sails_smooth, Hd, false, true, 0, 3, 0x0f, 0, 3, Stages, Prototyp
 GM_SWITCH(flag_pace, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-14", gettext_noop("Sprites"),
           gettext_noop("HD"), gettext_noop("Faster flags"), "hd",
           gettext_noop("Road flags with HD images wave a little faster (0 pace of the original)"))
+GM_SWITCH(tree_smooth, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-28", gettext_noop("Sprites"),
+          gettext_noop("Trees"), gettext_noop("Smooth trees"), "hd",
+          gettext_noop("Trees with HD images sway smoothly: the in-between images of the package, else the frames "
+                       "blended (0 frames of the original)"))
 GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Figures"), gettext_noop("Soft player color"), "",
           gettext_noop("Soft player color"))
