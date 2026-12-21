@@ -2386,3 +2386,11 @@ msgstr "Zurückfedern"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Lighter leaves"
 msgstr "Helleres Laub"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: mean time between two fronts of gusts in seconds (0: all the time)"
+msgstr "Wind in den Wäldern: mittlerer Abstand zweier Böenfronten in Sekunden (0: ständig)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Gust gap"
+msgstr "Böenabstand"

@@ -2387,3 +2387,11 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Lighter leaves"
 msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Wind in the forests: mean time between two fronts of gusts in seconds (0: all the time)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Gust gap"
+msgstr ""
