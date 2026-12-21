@@ -110,7 +110,7 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 9> sliderPages = {{
+const std::array<SliderPage, 10> sliderPages = {{
   {gettext_noop("Mud bank"),
    graphicsMod::reg::Key::water_mud_bank,
    {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -169,6 +169,10 @@ const std::array<SliderPage, 9> sliderPages = {{
      graphicsMod::reg::Key::water_surf_stone_spray_percent}},
    {{gettext_noop("Strength"), gettext_noop("Foot radius"), gettext_noop("Spray reach"), gettext_noop("Spray share"),
      gettext_noop("Spray opacity")}}},
+  {gettext_noop("Far view workshops"),
+   graphicsMod::reg::Key::far_view_economy_plan,
+   {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity}},
+   {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens

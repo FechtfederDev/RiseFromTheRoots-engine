@@ -104,9 +104,14 @@ bool showsMilitaryPlan()
     return isEnabled() && current() == View::Military && reg::value(reg::Key::far_view_military_plan) != 0;
 }
 
+bool showsEconomyPlan()
+{
+    return isEnabled() && current() == View::Economy && reg::value(reg::Key::far_view_economy_plan) != 0;
+}
+
 bool showsPlanLook()
 {
-    return showsBlueprint() || showsGoodsPlan() || showsMilitaryPlan();
+    return showsBlueprint() || showsGoodsPlan() || showsMilitaryPlan() || showsEconomyPlan();
 }
 
 bool isOwnLand(const unsigned viewerId, const unsigned nodeOwnerPlusOne)

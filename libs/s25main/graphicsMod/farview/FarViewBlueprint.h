@@ -58,13 +58,15 @@ class GoldRoads
 {
 public:
     explicit GoldRoads(const GameWorldViewer& viewer);
-    /// The view is on and has edges: only then is a share asked for
+    /// The plan look is on: its roads have a share of the gold only, no light of the traffic
     bool isActive() const { return isActive_; }
     /// 1 for an edge of a road from pt in direction dir that is gold, else 0
     float getShare(MapPoint pt, RoadDir dir) const;
 
 private:
     bool isActive_ = false;
+    /// The view has gold roads (those of the workshops view stay plain)
+    bool hasGold_ = false;
     unsigned width_ = 0;
 };
 

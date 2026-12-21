@@ -39,7 +39,7 @@ namespace {
     /// are searched from each of them once a second)
     constexpr size_t MAX_CHAIN_MEMBERS = 128;
     /// Share of the gold shimmer round the highlighted buildings in the goods and roads view, where the light of their
-    /// roles tells them apart
+    /// roles tells them apart, and in the workshops view, where the spots of their productivity do
     constexpr float GOODS_SHIMMER_SHARE = 0.2f;
     /// The directions of a road from a node: East, SouthEast and SouthWest are those of RoadDir
     constexpr unsigned NUM_ROAD_DIRS = 3;
@@ -312,6 +312,9 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
     // (the military view as a plan has no gold roads: they would join all its buildings)
     if(!showsBlueprint() && !showsGoodsPlan())
         return;
+    isActive_ = true;
+    if(showsEconomyPlan())
+        return;
     Cache& c = cache();
     const GameWorldBase& world = viewer.getWorld();
     const unsigned period = world.getEvMgr().getCurrentGF() / SEARCH_PERIOD_GF;
@@ -333,11 +336,13 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
         search(c, viewer);
     }
     width_ = world.getWidth();
-    isActive_ = true;
+    hasGold_ = true;
 }
 
 float GoldRoads::getShare(const MapPoint pt, const RoadDir dir) const
 {
+    if(!hasGold_)
+        return 0.f;
     const auto& edges = cache().edges;
     const auto it = edges.find(getEdgeKey(width_, pt, dir));
     return it != edges.end() ? it->second : 0.f;
@@ -367,8 +372,10 @@ void upload(const unsigned program)
     glUniform4f(glGetUniformLocation(program, "bpLook"), p.opacity, p.outline, p.outlineWidthPx, p.glow);
     glUniform1f(glGetUniformLocation(program, "bpHighlightOutline"), p.hasHighlightOutline ? 1.f : 0.f);
     glUniform1f(glGetUniformLocation(program, "bpTime"), static_cast<float>(std::fmod(overlay::getSeconds(), 1000.0)));
-    // (the goods and roads view tells the roles apart by the colour of their light, the gold shimmer would cover it)
-    glUniform1f(glGetUniformLocation(program, "bpShimmer"), showsGoodsPlan() ? GOODS_SHIMMER_SHARE : 1.f);
+    // (the goods and roads view tells the roles apart by the colour of their light, the workshops view the productivity
+    // by that of their spots: the gold shimmer would cover it)
+    glUniform1f(glGetUniformLocation(program, "bpShimmer"),
+                showsGoodsPlan() || showsEconomyPlan() ? GOODS_SHIMMER_SHARE : 1.f);
 }
 
 } // namespace graphicsMod::farView::blueprint

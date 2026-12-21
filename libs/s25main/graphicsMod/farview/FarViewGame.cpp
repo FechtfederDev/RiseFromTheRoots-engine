@@ -17,6 +17,7 @@
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -235,6 +236,13 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
             return false;
         const auto& building = static_cast<const noBaseBuilding&>(object);
         return isOwnLand(viewerId, building.getPlayer() + 1u) && getChainFacts(building).role != ChainRole::None;
+    }
+    if(showsEconomyPlan())
+    {
+        if(object.getGOT() != GO_Type::NobUsual)
+            return false;
+        const auto& building = static_cast<const nobUsual&>(object);
+        return isOwnLand(viewerId, building.getPlayer() + 1u) && isHighlightedWorkshop(building.getBuildingType());
     }
     if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
         return false;

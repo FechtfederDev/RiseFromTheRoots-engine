@@ -2650,3 +2650,23 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
 msgid "mixed"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops as a plan"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view on the slate blue plan: the own workshops highlighted, a window at the right lists their types with number and productivity (0 the spots on the map only)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view workshops"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Radius of the spots (nodes)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Opacity of the spots (tenths)"
+msgstr ""

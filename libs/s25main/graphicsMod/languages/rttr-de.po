@@ -2650,3 +2650,23 @@ msgstr "aus"
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
 msgid "mixed"
 msgstr "gemischt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops as a plan"
+msgstr "Betriebe als Plan"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view on the slate blue plan: the own workshops highlighted, a window at the right lists their types with number and productivity (0 the spots on the map only)"
+msgstr "Ansicht Betriebe auf dem schieferblauen Plan: die eigenen Betriebe hervorgehoben, ein Fenster rechts listet ihre Typen mit Anzahl und Produktivität (0 nur die Flecken auf der Karte)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view workshops"
+msgstr "Weitsicht Betriebe"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Radius of the spots (nodes)"
+msgstr "Radius der Flecken (Knoten)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Opacity of the spots (tenths)"
+msgstr "Deckkraft der Flecken (Zehntel)"

@@ -62,8 +62,11 @@ bool showsBlueprint();
 bool showsGoodsPlan();
 /// The military view is shown as a plan (register far_view_military_plan): on the map of the blueprint view
 bool showsMilitaryPlan();
-/// The map is the slate blue plan of the blueprint view: in that view, in the goods and roads view or in the military
-/// view as a plan
+/// The workshops view is shown as a plan (register far_view_economy_plan): on the map of the blueprint view with the
+/// own workshops highlighted
+bool showsEconomyPlan();
+/// The map is the slate blue plan of the blueprint view: in that view or in the goods and roads, the military or the
+/// workshops view as a plan
 bool showsPlanLook();
 
 /// What a view shows is shown for the own land only, never for that of others (allies count as others for now): true

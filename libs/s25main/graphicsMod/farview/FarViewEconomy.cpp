@@ -4,6 +4,7 @@
 
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
+#include "ingameWindows/iwBuildingProductivities.h"
 #include <algorithm>
 #include <cmath>
 
@@ -21,6 +22,17 @@ unsigned getProductivityColor(const unsigned productivity)
         color |= static_cast<unsigned>(std::lround(bad + (good - bad) * share)) << shift;
     }
     return color;
+}
+
+bool isWorkshop(const BuildingType type)
+{
+    const auto& types = iwBuildingProductivities::allIcons;
+    return std::find(types.begin(), types.end(), type) != types.end();
+}
+
+bool isHighlightedWorkshop(const BuildingType type)
+{
+    return isWorkshop(type);
 }
 
 std::vector<Spot> EconomyRenderer::getSpots(const BuildingFacts& building) const
