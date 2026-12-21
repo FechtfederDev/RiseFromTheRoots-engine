@@ -68,7 +68,7 @@ bool showsReachIn(View view, BuildingType type);
 /// The own building with a reach under the mouse (isOnBuilding) the view shown has the line for (showsReachIn), nullptr
 /// for none: of the own buildings round the node near the one in front. One without a line, as a building site, hides
 /// those behind it.
-const noBaseBuilding* findBuilding(const GameWorldView& view, MapPoint near, const PointF& mouse, bool onPlate);
+const noBaseBuilding* findBuilding(const GameWorldView& view, MapPoint around, const PointF& mouse, bool onPlate);
 
 /// How long the mouse has rested on one thing while the map stood still
 class Rest

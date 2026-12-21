@@ -62,8 +62,8 @@ namespace {
     {
         const GameWorldBase& world = view.getWorld();
         const Extent mapPx = world.getSize() * Extent(TR_W, TR_H);
-        const DrawPoint near = view.getOffset() + DrawPoint(mouse);
-        return PointF(GameWorldView::snapToNearestCopy(world.getNodePos(pt), near, mapPx) - view.getOffset());
+        const DrawPoint mouseInWorld = view.getOffset() + DrawPoint(mouse);
+        return PointF(GameWorldView::snapToNearestCopy(world.getNodePos(pt), mouseInWorld, mapPx) - view.getOffset());
     }
 } // namespace
 
@@ -131,7 +131,7 @@ bool showsReachIn(const View view, const BuildingType type)
            || type == BuildingType::HarborBuilding;
 }
 
-const noBaseBuilding* findBuilding(const GameWorldView& view, const MapPoint near, const PointF& mouse,
+const noBaseBuilding* findBuilding(const GameWorldView& view, const MapPoint around, const PointF& mouse,
                                    const bool onPlate)
 {
     const GameWorldBase& world = view.getWorld();
@@ -139,7 +139,7 @@ const noBaseBuilding* findBuilding(const GameWorldView& view, const MapPoint nea
     const float plateRadiusPx = getPlinthParams().radiusPx;
     const noBaseBuilding* front = nullptr;
     float frontY = 0.f;
-    for(const MapPoint pt : world.getPointsInRadiusWithCenter(near, SEARCH_RADIUS_NODES))
+    for(const MapPoint pt : world.getPointsInRadiusWithCenter(around, SEARCH_RADIUS_NODES))
     {
         const auto* building = world.getSpecObj<noBaseBuilding>(pt);
         if(!building || !isOwnLand(viewerId, building->getPlayer() + 1u))
