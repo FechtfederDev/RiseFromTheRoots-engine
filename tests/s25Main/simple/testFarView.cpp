@@ -784,12 +784,9 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindo
         BOOST_TEST(cross.left < side.content.left + static_cast<int>(cross.getSize().x));
         BOOST_TEST(cross.top >= side.frame.top);
         BOOST_TEST(cross.bottom <= side.content.top);
-        for(const sidePanel::TabBox& box : side.tabs)
-        {
-            BOOST_TEST(box.rect.left >= cross.right);
-            BOOST_TEST(box.rect.right <= side.frame.right);
-        }
-        BOOST_TEST(!sidePanel::getTabAt(side, cross.getOrigin() + Position(cross.getSize() / 2u)));
+        BOOST_TEST(side.heading.left >= cross.right);
+        BOOST_TEST(side.heading.right <= side.frame.right);
+        BOOST_TEST(side.heading.bottom <= side.content.top);
     }
     sidePanel::setOpen(false);
     BOOST_TEST(!sidePanel::isShown());
@@ -920,14 +917,9 @@ BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsInTheWindowBesideTheWindowO
             BOOST_TEST(side.frame.top >= panel.frame.top);
             BOOST_TEST(side.frame.top > switchLayout.label.bottom);
             BOOST_TEST(side.frame.bottom <= static_cast<int>(screen.y) - panels::SCREEN_MARGIN);
-            BOOST_TEST_REQUIRE(side.tabs.size() == sidePanel::NUM_TABS);
-            for(const sidePanel::TabBox& box : side.tabs)
-            {
-                const Position centre = box.rect.getOrigin() + Position(box.rect.getSize() / 2u);
-                BOOST_TEST((sidePanel::getTabAt(side, centre) == box.tab));
-                BOOST_TEST(box.rect.bottom <= side.content.top);
-            }
-            BOOST_TEST(!sidePanel::getTabAt(side, side.content.getOrigin()));
+            BOOST_TEST(side.heading.bottom <= side.content.top);
+            BOOST_TEST(side.standardButton.top >= side.content.bottom);
+            BOOST_TEST(side.standardButton.bottom < side.frame.bottom);
 
             const transportOrder::Layout layout = transportOrder::getLayout(side.content, numEntries);
             BOOST_TEST_REQUIRE(layout.rows.size() == numEntries);
@@ -1317,51 +1309,119 @@ BOOST_AUTO_TEST_CASE(TheGroupsOfTheDistributionAreThoseOfTheDistributionWindow)
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheBarsOfTheDistributionStandInTheWindowAtTheRight)
+BOOST_AUTO_TEST_CASE(TheColumnsOfTheDistributionKeepTheOrderAndAreAsLowAsTheyCanBe)
 {
-    for(const Extent screen : {Extent(1280, 800), Extent(1024, 600), Extent(1828, 1028)})
+    BOOST_TEST(distribution::getColumnStarts({}, 3).empty());
+    BOOST_TEST((distribution::getColumnStarts({5, 5}, 3) == std::vector<unsigned>{0, 1}));
+    BOOST_TEST((distribution::getColumnStarts({1, 1, 1, 1, 1, 1}, 3) == std::vector<unsigned>{0, 2, 4}));
+    // A high group stands alone, the low ones share the other columns
+    BOOST_TEST((distribution::getColumnStarts({9, 2, 2, 2, 2}, 2) == std::vector<unsigned>{0, 1}));
+    BOOST_TEST((distribution::getColumnStarts({2, 2, 9, 2, 2}, 3) == std::vector<unsigned>{0, 2, 3}));
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowOfTheDistributionShowsAllGroupsAtOnce)
+{
+    const std::vector<distribution::Group> all = distribution::getGroups([](BuildingType) { return false; });
+    size_t numEntries = 0;
+    for(const distribution::Group& group : all)
+        numEntries += group.entries.size();
+    // From the small screen to 4K with the interface at 210 percent, with and without a window of a view at the left
+    for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028)})
     {
-        const unsigned mostEntries = 6;
-        const sidePanel::Layout side =
-          sidePanel::getLayout(screen, std::max(distribution::getHeight(mostEntries), transportOrder::getHeight(15)));
-        BOOST_TEST(side.frame.bottom < static_cast<int>(screen.y));
-        BOOST_TEST(side.standardButton.top >= side.content.bottom);
-        BOOST_TEST(side.standardButton.bottom < side.frame.bottom);
-        const distribution::Layout layout = distribution::getLayout(side.content, 8, mostEntries);
-        BOOST_TEST_REQUIRE(layout.groupBoxes.size() == 8u);
-        for(unsigned i = 0; i < layout.groupBoxes.size(); i++)
+        const int goodsRight = goodsPanel::getLayout(screen).frame.right;
+        const farView::switcher::Layout switchLayout = farView::switcher::getLayout(screen.x);
+        for(const std::optional<int> leftRight : {std::optional<int>(), std::optional<int>(goodsRight)})
         {
-            const Rect& box = layout.groupBoxes[i];
-            BOOST_TEST(box.right <= side.content.right);
-            BOOST_TEST((distribution::getGroupAt(layout, box.getOrigin() + Position(box.getSize() / 2u)) == i));
-        }
-        BOOST_TEST_REQUIRE(layout.bars.size() == mostEntries);
-        for(unsigned i = 0; i < mostEntries; i++)
-        {
-            const Rect& bar = layout.bars[i];
-            BOOST_TEST(bar.bottom <= side.content.bottom);
-            BOOST_TEST(bar.right <= side.content.right);
-            const Position centre = bar.getOrigin() + Position(bar.getSize() / 2u);
-            BOOST_TEST((distribution::getBarAt(layout, centre) == i));
-            BOOST_TEST(distribution::getValueAt(bar, bar.left) == 0u);
-            BOOST_TEST(distribution::getValueAt(bar, bar.right) == distribution::MAX_VALUE);
-            BOOST_TEST(distribution::getValueAt(bar, centre.x) == distribution::MAX_VALUE / 2u);
-            BOOST_TEST(distribution::getValueAt(bar, bar.left - 100) == 0u);
-            BOOST_TEST(distribution::getValueAt(bar, bar.right + 100) == distribution::MAX_VALUE);
-        }
-        // The name at the left of a bar does not set it
-        BOOST_TEST(!distribution::getBarAt(layout, layout.rows.front().getOrigin()));
-        // The value in percent stands in its row between the name and the bar
-        BOOST_TEST_REQUIRE(layout.percents.size() == mostEntries);
-        for(unsigned i = 0; i < mostEntries; i++)
-        {
-            const Rect& percent = layout.percents[i];
-            BOOST_TEST(percent.left > layout.rows[i].left);
-            BOOST_TEST(percent.right < layout.bars[i].left);
-            BOOST_TEST(percent.top >= layout.rows[i].top);
-            BOOST_TEST(percent.bottom <= layout.rows[i].bottom);
+            const distribution::Layout layout = distribution::getLayout(screen, all, leftRight);
+            const Rect& frame = layout.frame;
+            BOOST_TEST(frame.left >= panels::SCREEN_MARGIN);
+            BOOST_TEST(frame.right <= static_cast<int>(screen.x) - panels::SCREEN_MARGIN);
+            BOOST_TEST(frame.top > switchLayout.label.bottom);
+            BOOST_TEST(frame.bottom <= static_cast<int>(screen.y) - panels::SCREEN_MARGIN);
+            if(leftRight)
+                BOOST_TEST(frame.left == *leftRight + panels::GAP);
+            // The cross in the top left corner, the name at its right, the button under the groups
+            BOOST_TEST(layout.closeButton.left < frame.left + panels::CLOSE_SIZE);
+            BOOST_TEST(layout.closeButton.top >= frame.top);
+            BOOST_TEST(layout.heading.left >= layout.closeButton.right);
+            BOOST_TEST(layout.heading.right <= frame.right);
+            BOOST_TEST(layout.standardButton.bottom < frame.bottom);
+            BOOST_TEST_REQUIRE(layout.blocks.size() == all.size());
+            size_t numBars = 0;
+            for(size_t g = 0; g < all.size(); g++)
+            {
+                const distribution::Block& block = layout.blocks[g];
+                BOOST_TEST((block.good == all[g].good));
+                BOOST_TEST((block.entries == all[g].entries));
+                BOOST_TEST(block.heading.top > layout.heading.bottom);
+                BOOST_TEST_REQUIRE(block.bars.size() == block.entries.size());
+                BOOST_TEST_REQUIRE(block.percents.size() == block.entries.size());
+                for(size_t i = 0; i < block.bars.size(); i++)
+                {
+                    const Rect& bar = block.bars[i];
+                    BOOST_TEST(bar.right <= frame.right);
+                    BOOST_TEST(bar.bottom <= layout.standardButton.top);
+                    const Position centre = bar.getOrigin() + Position(bar.getSize() / 2u);
+                    const std::optional<distribution::BarHit> hit = distribution::getBarAt(layout, centre);
+                    BOOST_TEST_REQUIRE(hit.has_value());
+                    BOOST_TEST(hit->entry == block.entries[i]);
+                    BOOST_TEST(distribution::getValueAt(hit->bar, bar.left) == 0u);
+                    BOOST_TEST(distribution::getValueAt(hit->bar, bar.right) == distribution::MAX_VALUE);
+                    BOOST_TEST(distribution::getValueAt(hit->bar, centre.x) == distribution::MAX_VALUE / 2u);
+                    BOOST_TEST(distribution::getValueAt(bar, bar.left - 100) == 0u);
+                    BOOST_TEST(distribution::getValueAt(bar, bar.right + 100) == distribution::MAX_VALUE);
+                    // The value in percent between the name and the bar
+                    const Rect& percent = block.percents[i];
+                    BOOST_TEST(percent.left > block.rows[i].left);
+                    BOOST_TEST(percent.right < bar.left);
+                    // The name at the left of a bar does not set it
+                    BOOST_TEST(!distribution::getBarAt(layout, block.rows[i].getOrigin()));
+                    numBars++;
+                }
+                // No two groups overlap
+                for(size_t o = 0; o < g; o++)
+                {
+                    const distribution::Block& other = layout.blocks[o];
+                    const bool isApart = other.rows.back().bottom <= block.heading.top
+                                         || other.rows.back().right <= block.heading.left
+                                         || block.rows.back().right <= other.heading.left;
+                    BOOST_TEST(isApart);
+                }
+            }
+            BOOST_TEST(numBars == numEntries);
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(TheButtonOfTheDistributionAtTheSwitchOpensItsWindowInsteadOfTheTransport)
+{
+    const farView::switcher::Layout layout = farView::switcher::getLayout(1280);
+    const Rect& button = layout.distribution;
+    BOOST_TEST(button.left > layout.next.right);
+    BOOST_TEST(button.top == layout.next.top);
+    BOOST_TEST((farView::switcher::getHit(layout, button.getOrigin() + Position(button.getSize() / 2u))
+                == farView::switcher::Hit::Distribution));
+    BOOST_TEST(!distribution::isOpen());
+    sidePanel::setOpen(true);
+    distribution::setOpen(true);
+    BOOST_TEST(!sidePanel::isOpen());
+    sidePanel::setOpen(true);
+    BOOST_TEST(!distribution::isOpen());
+    sidePanel::setOpen(false);
+    // Shown with the switch of the views, in every view
+    distribution::setOpen(true);
+    reg::set(reg::Key::far_view, 1);
+    for(const farView::View view : farView::ALL_VIEWS)
+    {
+        choose(view);
+        BOOST_TEST(farView::switcher::isShown());
+        BOOST_TEST(distribution::isShown());
+    }
+    reg::set(reg::Key::far_view_sites, 0);
+    BOOST_TEST(!distribution::isShown());
+    distribution::setOpen(false);
+    BOOST_TEST(!distribution::isShown());
+    reset();
 }
 
 BOOST_AUTO_TEST_CASE(EachBarShowsItsValueInPercentAsTheDistributionWindow)

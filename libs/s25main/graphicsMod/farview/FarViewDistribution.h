@@ -17,14 +17,18 @@
 class GameCommandFactory;
 class GamePlayer;
 
-/// The distribution of the goods as a tab of the window at the right (FarViewSidePanel): the groups of goods of the
-/// distribution window (iwDistribution) as pictures, and for the chosen group a bar per building that takes the good.
-/// A bar is set with the mouse; its release sends the new distribution with the same game command as the distribution
-/// window (GameCommandFactory::ChangeDistribution), so the game, the network and the replay see nothing else.
+/// The distribution of the goods as one large window of the far view, opened by a button at the switch of the views
+/// (FarViewSwitcher) in every view: all groups of the distribution window of the game (iwDistribution) at once, each
+/// with its picture and name over a bar per building that takes the good, the value of each bar in percent before it as
+/// the distribution window writes it on its bars. A bar is set with the mouse; its release sends the new distribution
+/// with the same game command as the distribution window (GameCommandFactory::ChangeDistribution), so the game, the
+/// network and the replay see nothing else.
 namespace graphicsMod::farView::distribution {
 
 /// The highest value of a bar, as in the distribution window
 constexpr uint8_t MAX_VALUE = 10;
+/// Most columns of groups side by side
+constexpr unsigned MAX_COLUMNS = 3;
 
 /// A group of the distribution window: a good and the places of its buildings in distributionMap
 struct Group
@@ -36,27 +40,47 @@ struct Group
 /// not used in the game and without groups left with a single building
 std::vector<Group> getGroups(const std::function<bool(BuildingType)>& isUnused);
 
-/// Where the parts of the tab stand on the screen, in pixels of the interface
-struct Layout
+/// The first group of each column for groups of these heights in at most numColumns columns: the groups keep their
+/// order down the columns and the highest column is as low as it can be
+std::vector<unsigned> getColumnStarts(const std::vector<int>& heights, unsigned numColumns);
+
+/// A group in the window: its picture and name, under them a row per building with its bar at the right and its value
+/// in percent before the bar
+struct Block
 {
-    /// One field per group with its picture, side by side
-    std::vector<Rect> groupBoxes;
-    /// The name of the chosen group
+    GoodType good;
+    Rect picture;
     Rect heading;
-    /// One row per building of the chosen group, from the top down, each with its bar at the right and its value in
-    /// percent before the bar
+    /// The places of the buildings in distributionMap, one per row
+    std::vector<unsigned> entries;
     std::vector<Rect> rows;
     std::vector<Rect> bars;
     std::vector<Rect> percents;
 };
-/// The height of the tab for groups of at most mostEntries buildings
-unsigned getHeight(unsigned mostEntries);
-/// The tab with numGroups groups and numEntries buildings in the chosen group in the room for the content of the window
-Layout getLayout(const Rect& content, unsigned numGroups, unsigned numEntries);
-/// The group whose field is at pos, if any
-std::optional<unsigned> getGroupAt(const Layout& layout, const Position& pos);
+/// Where the parts of the window stand on the screen, in pixels of the interface
+struct Layout
+{
+    Rect frame;
+    /// The cross in the top left corner that closes the window, as in the windows of the game
+    Rect closeButton;
+    /// The name of the window, right of the cross
+    Rect heading;
+    std::vector<Block> blocks;
+    /// The button under the groups that sets the standard distribution, as in the distribution window
+    Rect standardButton;
+};
+/// The window for the groups on a screen of this size, right of a window of the views whose right edge is at
+/// leftWindowRight (none: at the left edge of the screen), in the middle of the height
+Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, std::optional<int> leftWindowRight);
+
+/// The bar at a place of the window: the building in distributionMap and the bar as drawn
+struct BarHit
+{
+    unsigned entry;
+    Rect bar;
+};
 /// The bar at pos (a little wider than it is drawn, so it is easy to hit), if any
-std::optional<unsigned> getBarAt(const Layout& layout, const Position& pos);
+std::optional<BarHit> getBarAt(const Layout& layout, const Position& pos);
 /// The value the bar gets for the mouse at x: 0 at its left end, MAX_VALUE at its right end
 uint8_t getValueAt(const Rect& bar, int x);
 /// The value of a bar in percent of the full bar, as the distribution window writes it on its bars
@@ -70,17 +94,21 @@ bool change(GameCommandFactory& factory, Distributions& current, unsigned index,
 /// it in current when the command is taken. True if a command was sent: only if the distribution changes.
 bool setStandard(GameCommandFactory& factory, Distributions& current, const Distributions& standard);
 
-/// The height of the tab for player
-unsigned getHeight(const GamePlayer& player);
-/// Lets go of the dragged bar without sending anything
-void cancelDrag();
-/// Draws the tab in the room for the content of the window at the right
-void draw(const GamePlayer& player, const Rect& content);
-/// Chooses the group or begins to drag the bar the press hits; true if it hits one of them
-bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& content);
+/// The window is open: shown state of the interface for the session, nothing of the game; closed at first
+bool isOpen();
+/// Opens or closes the window and lets go of the dragged bar; opening it closes the window of the transport, which
+/// stands at the same place
+void setOpen(bool open);
+/// True while the window is shown: while it is open, together with the switch of the views
+bool isShown();
+/// Draws the window for player, if it is shown
+void draw(const GamePlayer& player);
+/// Closes the window (its cross), sets the standard distribution (the button under the groups) or begins to drag the
+/// bar the press hits; true if it is inside the window (the press is used up)
+bool onLeftDown(const Position& pos, const GamePlayer& player);
 /// Moves the dragged bar; true while one is dragged
-bool onMouseMove(const Position& pos, const GamePlayer& player, const Rect& content);
+bool onMouseMove(const Position& pos, const GamePlayer& player);
 /// Sets the dragged bar and sends the new distribution for the own player (not in a replay); true if one was dragged
-bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& content);
+bool onLeftUp(const Position& pos, const GamePlayer& player);
 
 } // namespace graphicsMod::farView::distribution

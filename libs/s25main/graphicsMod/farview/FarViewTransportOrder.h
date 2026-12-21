@@ -14,7 +14,7 @@
 class GameCommandFactory;
 class GamePlayer;
 
-/// The transport order as a list in a tab of the window at the right (FarViewSidePanel): the groups of goods with their
+/// The transport order as a list in the window at the right (FarViewSidePanel): the groups of goods with their
 /// pictures in the order the carriers take them, as the transport window shows them. An entry is dragged with the
 /// mouse to its new place; dropping it sends the new order with the same game command as the transport window
 /// (GameCommandFactory::ChangeTransport), so the game, the network and the replay see nothing else.

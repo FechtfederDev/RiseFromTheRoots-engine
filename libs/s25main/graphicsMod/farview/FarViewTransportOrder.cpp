@@ -10,7 +10,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
-#include "graphicsMod/farview/FarViewSidePanel.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/containerUtils.h"
@@ -277,7 +277,7 @@ void draw(const GamePlayer& player, const Rect& content)
     if(!drag.isActive())
     {
         const std::optional<unsigned> hovered =
-          sidePanel::canChange(player) ? getRowAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
+          panels::canChangeSettings(player) ? getRowAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
         for(unsigned i = 0; i < order.size(); ++i)
         {
             if(hovered == i)
@@ -304,7 +304,7 @@ bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& conte
 {
     const Layout layout = getLayoutFor(player, content);
     const std::optional<unsigned> row = getRowAt(layout, pos);
-    if(!row || !sidePanel::canChange(player))
+    if(!row || !panels::canChangeSettings(player))
         return false;
     drag_.begin(*row, getSlotAt(layout, pos));
     return true;
@@ -324,7 +324,7 @@ bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& content
     Drag& drag = drag_;
     if(!drag.isActive())
         return false;
-    if(!sidePanel::canChange(player))
+    if(!panels::canChangeSettings(player))
     {
         drag.cancel();
         return true;

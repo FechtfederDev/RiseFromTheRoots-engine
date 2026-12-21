@@ -2719,14 +2719,6 @@ msgstr "Ornament der Platte (0 Zahnräder, 1 Ähren)"
 msgid "Width of the plate (px)"
 msgstr "Breite der Platte (px)"
 
-#: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
-msgid "Distribution"
-msgstr "Verteilung"
-
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Transport and distribution"
-msgstr "Transport und Verteilung"
-
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Map settings"
 msgstr "Karteneinstellungen"

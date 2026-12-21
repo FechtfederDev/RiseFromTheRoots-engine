@@ -6,12 +6,14 @@
 #include "CollisionDetection.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
@@ -34,6 +36,9 @@ namespace {
     constexpr float TEXT_SIZE = 24.f;
     /// Free space between the longest name and each arrow
     constexpr float TEXT_PAD = 10.f;
+    /// Free space between the arrow at the right and the button of the distribution, and the size of its picture
+    constexpr int BUTTON_GAP = 8;
+    constexpr int BUTTON_PICTURE_SIZE = 26;
 
     /// Name of a view for the player (translated)
     std::string getViewName(const View view)
@@ -109,6 +114,23 @@ namespace {
         } else
             NormalFont->draw(centre, caption, style, tok::toArgb(tok::TEXT));
     }
+    /// The button of the window of the distribution: the picture of the distribution in the menu of the game in a frame
+    /// like the buttons of the windows, marked while the window is open
+    void drawDistributionButton(const Rect& button)
+    {
+        const bool isOpen = distribution::isOpen();
+        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+        const uiPainter::RectF r = toRect(button);
+        uiPainter::fillRoundRect(r, tok::RADIUS,
+                                 isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
+        if(ITexture* picture = LOADER.getTextureN("io", 134))
+        {
+            const Position centre = button.getOrigin() + Position(button.getSize() / 2u);
+            goodsPanel::drawPicture(*picture, Rect(centre - Position(BUTTON_PICTURE_SIZE / 2, BUTTON_PICTURE_SIZE / 2),
+                                                   Extent(BUTTON_PICTURE_SIZE, BUTTON_PICTURE_SIZE)));
+        }
+    }
 } // namespace
 
 Layout getLayout(const unsigned screenWidth)
@@ -117,9 +139,10 @@ Layout getLayout(const unsigned screenWidth)
     const int left = (static_cast<int>(screenWidth) - (2 * ARROW_SIZE + labelWidth)) / 2;
     const int top = static_cast<int>(zoomLens::BAND_Y) - ARROW_SIZE / 2;
     const Extent arrow(ARROW_SIZE, ARROW_SIZE);
+    const int nextLeft = left + ARROW_SIZE + labelWidth;
     return Layout{Rect(Position(left, top), arrow),
                   Rect(Position(left + ARROW_SIZE, top), Extent(labelWidth, ARROW_SIZE)),
-                  Rect(Position(left + ARROW_SIZE + labelWidth, top), arrow)};
+                  Rect(Position(nextLeft, top), arrow), Rect(Position(nextLeft + ARROW_SIZE + BUTTON_GAP, top), arrow)};
 }
 
 Hit getHit(const Layout& layout, const Position& pos)
@@ -128,6 +151,8 @@ Hit getHit(const Layout& layout, const Position& pos)
         return Hit::Previous;
     if(isPointInRect(pos, layout.next))
         return Hit::Next;
+    if(isPointInRect(pos, layout.distribution))
+        return Hit::Distribution;
     return Hit::None;
 }
 
@@ -150,23 +175,30 @@ void draw(const GamePlayer& player)
     drawCaption(layout.label, getCaption(current()), TEXT_SIZE, getCaptionWidth(current()));
     drawArrow(layout.previous, -1);
     drawArrow(layout.next, 1);
+    drawDistributionButton(layout.distribution);
     goodsPanel::draw(player);
     sidePanel::draw(player);
     militaryPanel::draw(player);
     economyPanel::draw(player);
+    distribution::draw(player);
+    if(isPointInRect(VIDEODRIVER.getMousePos(), layout.distribution))
+        panels::drawTooltip(_("Distribution of goods"));
 }
 
 bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
-    if(sidePanel::onLeftDown(pos, viewer.getPlayer()) || goodsPanel::onClick(pos) || militaryPanel::onClick(pos, viewer)
+    // (the window of the distribution lies over the others)
+    if(distribution::onLeftDown(pos, viewer.getPlayer()) || sidePanel::onLeftDown(pos, viewer.getPlayer())
+       || goodsPanel::onClick(pos) || militaryPanel::onClick(pos, viewer)
        || economyPanel::onClick(pos, viewer.getPlayer()))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
     {
         case Hit::Previous: previous(); return true;
         case Hit::Next: next(); return true;
+        case Hit::Distribution: distribution::setOpen(!distribution::isOpen()); return true;
         case Hit::None: break;
     }
     return false;
@@ -174,12 +206,12 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
 
 bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
-    return isShown() && sidePanel::onMouseMove(pos, player);
+    return isShown() && (distribution::onMouseMove(pos, player) || sidePanel::onMouseMove(pos, player));
 }
 
 bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
-    return isShown() && sidePanel::onLeftUp(pos, player);
+    return isShown() && (distribution::onLeftUp(pos, player) || sidePanel::onLeftUp(pos, player));
 }
 
 bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)

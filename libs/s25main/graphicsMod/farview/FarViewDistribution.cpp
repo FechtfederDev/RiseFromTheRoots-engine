@@ -8,10 +8,15 @@
 #include "GamePlayer.h"
 #include "LeatherLoader.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
+#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewMilitaryPanel.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
+#include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
@@ -21,6 +26,9 @@
 #include "gameData/BuildingConsts.h"
 #include "gameData/GoodConsts.h"
 #include <algorithm>
+#include <array>
+#include <limits>
+#include <numeric>
 #include <string>
 
 namespace graphicsMod::farView::distribution {
@@ -28,12 +36,20 @@ namespace graphicsMod::farView::distribution {
 namespace {
     namespace tok = uiTokens;
 
-    /// A field of a group: its picture as large as in the window of the goods and a little air around it
-    constexpr int GROUP_BOX_SIZE = 30;
+    constexpr int PAD = 10;
+    /// Space under the name of the window and above the button of the standard distribution
+    constexpr int HEADING_GAP = 6;
+    constexpr int BUTTON_GAP = 8;
+    /// A column of groups: room for the longest name of a building in German, its value in percent and its bar
+    constexpr int COLUMN_WIDTH = 240;
+    constexpr int COLUMN_GAP = 16;
+    /// The picture and the name over a group: the picture as large as in the window of the goods
+    constexpr int GROUP_HEADING_HEIGHT = 30;
     constexpr int PICTURE_SIZE = 26;
-    constexpr int HEADING_HEIGHT = 22;
-    /// Space between the fields of the groups and the name of the chosen one, and under that name
-    constexpr int GAP = 4;
+    /// The name of a group stands right of its picture: the widest picture (the boards, 32 pixels) and a little air
+    constexpr int HEADING_INDENT = 36;
+    /// Free space under a group, above the next one in its column
+    constexpr int GROUP_GAP = 10;
     constexpr int ROW_HEIGHT = 24;
     /// The bar at the right of a row: room for the longest name of a building in German and the value in percent at
     /// its left
@@ -45,30 +61,45 @@ namespace {
     constexpr int PERCENT_WIDTH = 36;
     constexpr int PERCENT_GAP = 4;
 
-    /// The chosen group and the bar dragged now with its value: shown state of the interface, nothing of the game
-    unsigned chosenGroup_ = 0;
+    /// The window is open and the bar dragged now with its value: shown state of the interface, nothing of the game
+    bool isOpen_ = false;
     std::optional<unsigned> dragEntry_;
     uint8_t dragValue_ = 0;
+
+    int getGroupHeight(const Group& group)
+    {
+        return GROUP_HEADING_HEIGHT + static_cast<int>(group.entries.size()) * ROW_HEIGHT;
+    }
+
+    /// The right edge of the window of the view shown at the left, if any
+    std::optional<int> getLeftWindowRight(const Extent& screenSize)
+    {
+        // (the widths of these windows do not depend on what they show)
+        if(goodsPanel::isShown())
+            return goodsPanel::getLayout(screenSize).frame.right;
+        if(militaryPanel::isShown())
+        {
+            std::array<bool, militaryPanel::NUM_SETTINGS> isSettingShown{};
+            isSettingShown.fill(true);
+            return militaryPanel::getLayout(screenSize, isSettingShown).frame.right;
+        }
+        if(economyPanel::isShown())
+            return economyPanel::getLayout(screenSize, {}).frame.right;
+        return std::nullopt;
+    }
 
     std::vector<Group> getGroupsFor(const GamePlayer& player)
     {
         return getGroups(makeIsUnusedBuilding(player.getGameWorld().getGGS()));
     }
 
-    unsigned getChosenGroup(const std::vector<Group>& groups)
+    Layout getLayoutFor(const std::vector<Group>& groups)
     {
-        return groups.empty() ? 0 : std::min(chosenGroup_, static_cast<unsigned>(groups.size() - 1));
+        const Extent screenSize = VIDEODRIVER.getRenderSize();
+        return getLayout(screenSize, groups, getLeftWindowRight(screenSize));
     }
 
-    unsigned getNumEntries(const std::vector<Group>& groups)
-    {
-        return groups.empty() ? 0 : static_cast<unsigned>(groups[getChosenGroup(groups)].entries.size());
-    }
-
-    Layout getLayoutFor(const std::vector<Group>& groups, const Rect& content)
-    {
-        return getLayout(content, static_cast<unsigned>(groups.size()), getNumEntries(groups));
-    }
+    void cancelDrag() { dragEntry_.reset(); }
 
     /// The picture of a group, as the distribution window shows it
     ITexture* getPicture(const GoodType good)
@@ -103,22 +134,6 @@ namespace {
     using goodsPanel::getCentreY;
     using goodsPanel::ROW_TEXT_SIZE;
 
-    void drawGroupBox(const Rect& box, const GoodType good, const bool isChosen)
-    {
-        const uiPainter::RectF r = uiPainter::toRectF(box).grown(-1.f);
-        if(isChosen)
-        {
-            uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
-            uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
-        }
-        if(ITexture* texture = getPicture(good))
-        {
-            const Position centre(box.left + GROUP_BOX_SIZE / 2, getCentreY(box));
-            goodsPanel::drawPicture(*texture, Rect(centre - Position(PICTURE_SIZE / 2, PICTURE_SIZE / 2),
-                                                   Extent(PICTURE_SIZE, PICTURE_SIZE)));
-        }
-    }
-
     /// A bar filled up to the value, in the colour of the choice while it is dragged or under the mouse
     void drawBar(const Rect& bar, const uint8_t value, const bool isActive)
     {
@@ -131,6 +146,43 @@ namespace {
             uiPainter::fillRoundRect(filled, tok::RADIUS_SMALL, isActive ? tok::ACCENT : tok::ORNAMENT);
         }
         uiPainter::strokeRoundRect(r, tok::RADIUS_SMALL, tok::LINE_WIDTH, isActive ? tok::ACCENT : tok::LINE);
+    }
+
+    void drawBlock(const Block& block, const Distributions& current, const std::optional<BarHit>& hovered)
+    {
+        if(ITexture* texture = getPicture(block.good))
+            goodsPanel::drawPicture(*texture, block.picture);
+        goodsPanel::drawHeadingLine(block.heading, getGroupName(block.good), false);
+        for(unsigned i = 0; i < block.rows.size(); ++i)
+        {
+            const unsigned index = block.entries[i];
+            const bool isDragged = dragEntry_ == index;
+            const Rect& row = block.rows[i];
+            goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(row.left, getCentreY(row)),
+                                 getEntryName(index), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+            // (held to the full bar as the bars of the distribution window, ctrlProgress)
+            const uint8_t value = std::min(isDragged ? dragValue_ : current[index], MAX_VALUE);
+            const bool isActive = isDragged || (!dragEntry_ && hovered && hovered->entry == index);
+            const Rect& percent = block.percents[i];
+            goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(percent.right, getCentreY(percent)),
+                                 std::to_string(getPercent(value)) + "%", FontStyle::RIGHT | FontStyle::VCENTER,
+                                 isActive ? tok::TEXT_SELECTED : tok::TEXT_QUIET);
+            drawBar(block.bars[i], value, isActive);
+        }
+    }
+
+    /// The bar of the building dragged now, if the window still shows it
+    std::optional<Rect> getDraggedBar(const Layout& layout)
+    {
+        if(!dragEntry_)
+            return std::nullopt;
+        for(const Block& block : layout.blocks)
+        {
+            const auto it = std::ranges::find(block.entries, *dragEntry_);
+            if(it != block.entries.end())
+                return block.bars[static_cast<size_t>(it - block.entries.begin())];
+        }
+        return std::nullopt;
     }
 } // namespace
 
@@ -149,54 +201,130 @@ std::vector<Group> getGroups(const std::function<bool(BuildingType)>& isUnused)
     return groups;
 }
 
-unsigned getHeight(const unsigned mostEntries)
+std::vector<unsigned> getColumnStarts(const std::vector<int>& heights, const unsigned numColumns)
 {
-    return GROUP_BOX_SIZE + GAP + HEADING_HEIGHT + GAP + mostEntries * ROW_HEIGHT;
+    const auto numGroups = static_cast<unsigned>(heights.size());
+    const unsigned columns = std::min(numColumns, numGroups);
+    if(columns == 0)
+        return {};
+    // (lowest highest column of the first i groups in c columns, and where its last column starts)
+    constexpr int NONE = std::numeric_limits<int>::max();
+    std::vector<std::vector<int>> best(columns + 1, std::vector<int>(numGroups + 1, NONE));
+    std::vector<std::vector<unsigned>> start(columns + 1, std::vector<unsigned>(numGroups + 1, 0));
+    std::vector<int> sums(numGroups + 1, 0);
+    std::partial_sum(heights.begin(), heights.end(), sums.begin() + 1);
+    best[0][0] = 0;
+    for(unsigned c = 1; c <= columns; ++c)
+    {
+        for(unsigned i = c; i <= numGroups; ++i)
+        {
+            for(unsigned first = c - 1; first < i; ++first)
+            {
+                if(best[c - 1][first] == NONE)
+                    continue;
+                const int highest = std::max(best[c - 1][first], sums[i] - sums[first]);
+                if(highest < best[c][i])
+                {
+                    best[c][i] = highest;
+                    start[c][i] = first;
+                }
+            }
+        }
+    }
+    std::vector<unsigned> starts(columns);
+    unsigned end = numGroups;
+    for(unsigned c = columns; c > 0; --c)
+    {
+        starts[c - 1] = start[c][end];
+        end = starts[c - 1];
+    }
+    return starts;
 }
 
-Layout getLayout(const Rect& content, const unsigned numGroups, const unsigned numEntries)
+Layout getLayout(const Extent& screenSize, const std::vector<Group>& groups, const std::optional<int> leftWindowRight)
 {
+    std::vector<int> heights;
+    for(const Group& group : groups)
+        heights.push_back(getGroupHeight(group) + GROUP_GAP);
+    const std::vector<unsigned> starts = getColumnStarts(heights, MAX_COLUMNS);
+    const auto numColumns = static_cast<int>(std::max<size_t>(starts.size(), 1u));
+    int columnsHeight = 0;
+    for(size_t c = 0; c < starts.size(); ++c)
+    {
+        const unsigned end = c + 1 < starts.size() ? starts[c + 1] : static_cast<unsigned>(groups.size());
+        int height = -GROUP_GAP;
+        for(unsigned i = starts[c]; i < end; ++i)
+            height += heights[i];
+        columnsHeight = std::max(columnsHeight, height);
+    }
+    const int width = 2 * PAD + numColumns * COLUMN_WIDTH + (numColumns - 1) * COLUMN_GAP;
+    const int height = PAD + panels::CLOSE_SIZE + HEADING_GAP + columnsHeight + BUTTON_GAP
+                       + static_cast<int>(panels::STANDARD_BUTTON_SIZE.y) + PAD;
+    const Extent size(width, height);
     Layout layout;
-    const int width = static_cast<int>(content.getSize().x);
-    const int boxWidth =
-      numGroups == 0 ? GROUP_BOX_SIZE : std::min(GROUP_BOX_SIZE, width / static_cast<int>(numGroups));
-    for(unsigned i = 0; i < numGroups; ++i)
+    layout.frame = panels::getFrame(screenSize, size);
+    if(leftWindowRight)
     {
-        layout.groupBoxes.push_back(
-          Rect(Position(content.left + static_cast<int>(i) * boxWidth, content.top), Extent(boxWidth, GROUP_BOX_SIZE)));
+        // (a frame of no size at the right edge of the window at the left, in the height of this one)
+        layout.frame =
+          panels::getFrameBeside(screenSize, Rect(Position(*leftWindowRight, layout.frame.top), Extent(0, 0)), size);
     }
-    int y = content.top + GROUP_BOX_SIZE + GAP;
-    layout.heading = Rect(Position(content.left, y), Extent(width, HEADING_HEIGHT));
-    y += HEADING_HEIGHT + GAP;
-    for(unsigned i = 0; i < numEntries; ++i, y += ROW_HEIGHT)
+    // (where the screen is narrow it covers the window at the left rather than leave the screen)
+    const int rightmost = static_cast<int>(screenSize.x) - panels::SCREEN_MARGIN;
+    if(layout.frame.right > rightmost)
+        layout.frame.move(Position(std::max(panels::SCREEN_MARGIN, rightmost - width) - layout.frame.left, 0));
+
+    const int left = layout.frame.left;
+    const int top = layout.frame.top;
+    layout.closeButton = Rect(Position(left + PAD, top + PAD), Extent(panels::CLOSE_SIZE, panels::CLOSE_SIZE));
+    layout.heading = Rect(Position(layout.closeButton.right, top + PAD),
+                          Extent(width - 2 * PAD - panels::CLOSE_SIZE, panels::CLOSE_SIZE));
+    const int columnsTop = top + PAD + panels::CLOSE_SIZE + HEADING_GAP;
+    for(size_t c = 0; c < starts.size(); ++c)
     {
-        layout.rows.push_back(Rect(Position(content.left, y), Extent(width, ROW_HEIGHT)));
-        const Rect& bar =
-          layout.bars.emplace_back(Position(content.right - BAR_GRIP - BAR_WIDTH, y + (ROW_HEIGHT - BAR_HEIGHT) / 2),
-                                   Extent(BAR_WIDTH, BAR_HEIGHT));
-        layout.percents.push_back(
-          Rect(Position(bar.left - PERCENT_GAP - PERCENT_WIDTH, y), Extent(PERCENT_WIDTH, ROW_HEIGHT)));
+        const unsigned end = c + 1 < starts.size() ? starts[c + 1] : static_cast<unsigned>(groups.size());
+        const int columnLeft = left + PAD + static_cast<int>(c) * (COLUMN_WIDTH + COLUMN_GAP);
+        const int columnRight = columnLeft + COLUMN_WIDTH;
+        int y = columnsTop;
+        for(unsigned i = starts[c]; i < end; ++i)
+        {
+            Block& block = layout.blocks.emplace_back();
+            block.good = groups[i].good;
+            block.entries = groups[i].entries;
+            const int headingCentre = y + GROUP_HEADING_HEIGHT / 2;
+            block.picture =
+              Rect(Position(columnLeft, headingCentre - PICTURE_SIZE / 2), Extent(PICTURE_SIZE, PICTURE_SIZE));
+            block.heading = Rect(Position(columnLeft + HEADING_INDENT, y),
+                                 Extent(COLUMN_WIDTH - HEADING_INDENT, GROUP_HEADING_HEIGHT));
+            y += GROUP_HEADING_HEIGHT;
+            for(size_t e = 0; e < block.entries.size(); ++e, y += ROW_HEIGHT)
+            {
+                block.rows.push_back(Rect(Position(columnLeft, y), Extent(COLUMN_WIDTH, ROW_HEIGHT)));
+                const Rect bar(Position(columnRight - BAR_GRIP - BAR_WIDTH, y + (ROW_HEIGHT - BAR_HEIGHT) / 2),
+                               Extent(BAR_WIDTH, BAR_HEIGHT));
+                block.bars.push_back(bar);
+                block.percents.push_back(
+                  Rect(Position(bar.left - PERCENT_GAP - PERCENT_WIDTH, y), Extent(PERCENT_WIDTH, ROW_HEIGHT)));
+            }
+            y += GROUP_GAP;
+        }
     }
+    layout.standardButton = Rect(Position(left + (width - static_cast<int>(panels::STANDARD_BUTTON_SIZE.x)) / 2,
+                                          columnsTop + columnsHeight + BUTTON_GAP),
+                                 panels::STANDARD_BUTTON_SIZE);
     return layout;
 }
 
-std::optional<unsigned> getGroupAt(const Layout& layout, const Position& pos)
+std::optional<BarHit> getBarAt(const Layout& layout, const Position& pos)
 {
-    for(unsigned i = 0; i < layout.groupBoxes.size(); ++i)
+    for(const Block& block : layout.blocks)
     {
-        if(isPointInRect(pos, layout.groupBoxes[i]))
-            return i;
-    }
-    return std::nullopt;
-}
-
-std::optional<unsigned> getBarAt(const Layout& layout, const Position& pos)
-{
-    for(unsigned i = 0; i < layout.rows.size(); ++i)
-    {
-        const Rect& bar = layout.bars[i];
-        if(isPointInRect(pos, layout.rows[i]) && pos.x >= bar.left - BAR_GRIP && pos.x < bar.right + BAR_GRIP)
-            return i;
+        for(size_t i = 0; i < block.rows.size(); ++i)
+        {
+            const Rect& bar = block.bars[i];
+            if(isPointInRect(pos, block.rows[i]) && pos.x >= bar.left - BAR_GRIP && pos.x < bar.right + BAR_GRIP)
+                return BarHit{block.entries[i], bar};
+        }
     }
     return std::nullopt;
 }
@@ -235,91 +363,88 @@ bool setStandard(GameCommandFactory& factory, Distributions& current, const Dist
     return true;
 }
 
-unsigned getHeight(const GamePlayer& player)
+bool isOpen()
 {
-    unsigned mostEntries = 0;
-    for(const Group& group : getGroupsFor(player))
-        mostEntries = std::max(mostEntries, static_cast<unsigned>(group.entries.size()));
-    return getHeight(mostEntries);
+    return isOpen_;
 }
 
-void cancelDrag()
+void setOpen(const bool open)
 {
-    dragEntry_.reset();
+    isOpen_ = open;
+    cancelDrag();
+    if(open)
+        sidePanel::setOpen(false);
 }
 
-void draw(const GamePlayer& player, const Rect& content)
+bool isShown()
 {
+    return isOpen_ && switcher::isShown();
+}
+
+void draw(const GamePlayer& player)
+{
+    if(!isShown())
+        return;
     // The release may have gone to another window
     if(dragEntry_ && !VIDEODRIVER.isLeftDown())
         cancelDrag();
-    const std::vector<Group> groups = getGroupsFor(player);
-    if(groups.empty())
-        return;
-    const unsigned chosen = getChosenGroup(groups);
-    const Layout layout = getLayoutFor(groups, content);
-    for(unsigned i = 0; i < groups.size(); ++i)
-        drawGroupBox(layout.groupBoxes[i], groups[i].good, i == chosen);
-    goodsPanel::drawHeadingLine(layout.heading, getGroupName(groups[chosen].good), false);
-    const std::optional<unsigned> hovered =
-      sidePanel::canChange(player) ? getBarAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
-    const Distributions& current = GAMECLIENT.visual_settings.distribution;
-    for(unsigned i = 0; i < layout.rows.size(); ++i)
-    {
-        const unsigned index = groups[chosen].entries[i];
-        const bool isDragged = dragEntry_ == index;
-        const Rect& row = layout.rows[i];
-        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(row.left, getCentreY(row)),
-                             getEntryName(index), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
-        const uint8_t value = isDragged ? dragValue_ : current[index];
-        const bool isActive = isDragged || (!dragEntry_ && hovered == i);
-        const Rect& percent = layout.percents[i];
-        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(percent.right, getCentreY(percent)),
-                             std::to_string(getPercent(value)) + "%", FontStyle::RIGHT | FontStyle::VCENTER,
-                             isActive ? tok::TEXT_SELECTED : tok::TEXT_QUIET);
-        drawBar(layout.bars[i], value, isActive);
-    }
+    // In a replay the settings are those of the player watched, as the distribution window reads them
+    if(GAMECLIENT.isReplayModeOn())
+        player.fillVisualSettings(GAMECLIENT.visual_settings);
+    const Layout layout = getLayoutFor(getGroupsFor(player));
+    const bool canChange = panels::canChangeSettings(player);
+    goodsPanel::drawFrame(layout.frame);
+    goodsPanel::drawHeadingLine(layout.heading, _("Distribution of goods"), true);
+    panels::drawCloseButton(layout.closeButton);
+    const std::optional<BarHit> hovered = canChange ? getBarAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
+    for(const Block& block : layout.blocks)
+        drawBlock(block, GAMECLIENT.visual_settings.distribution, hovered);
+    panels::drawStandardButton(layout.standardButton, canChange);
 }
 
-bool onLeftDown(const Position& pos, const GamePlayer& player, const Rect& content)
+bool onLeftDown(const Position& pos, const GamePlayer& player)
 {
-    const std::vector<Group> groups = getGroupsFor(player);
-    const Layout layout = getLayoutFor(groups, content);
-    if(const std::optional<unsigned> group = getGroupAt(layout, pos))
+    if(!isShown())
+        return false;
+    const Layout layout = getLayoutFor(getGroupsFor(player));
+    if(!isPointInRect(pos, layout.frame))
+        return false;
+    if(isPointInRect(pos, layout.closeButton))
     {
-        chosenGroup_ = *group;
-        cancelDrag();
+        setOpen(false);
         return true;
     }
-    const std::optional<unsigned> bar = getBarAt(layout, pos);
-    if(!bar || !sidePanel::canChange(player))
-        return false;
-    dragEntry_ = groups[getChosenGroup(groups)].entries[*bar];
-    dragValue_ = getValueAt(layout.bars[*bar], pos.x);
+    if(!panels::canChangeSettings(player))
+        return true;
+    if(isPointInRect(pos, layout.standardButton))
+    {
+        cancelDrag();
+        setStandard(GAMECLIENT, GAMECLIENT.visual_settings.distribution, GAMECLIENT.default_settings.distribution);
+    } else if(const std::optional<BarHit> hit = getBarAt(layout, pos))
+    {
+        dragEntry_ = hit->entry;
+        dragValue_ = getValueAt(hit->bar, pos.x);
+    }
     return true;
 }
 
-bool onMouseMove(const Position& pos, const GamePlayer& player, const Rect& content)
+bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
-    if(!dragEntry_)
+    if(!isShown() || !dragEntry_)
         return false;
-    const std::vector<Group> groups = getGroupsFor(player);
-    const Layout layout = getLayoutFor(groups, content);
-    const std::vector<unsigned>& entries = groups[getChosenGroup(groups)].entries;
-    const auto it = std::find(entries.begin(), entries.end(), *dragEntry_);
-    if(it != entries.end())
-        dragValue_ = getValueAt(layout.bars[static_cast<size_t>(it - entries.begin())], pos.x);
+    if(const std::optional<Rect> bar = getDraggedBar(getLayoutFor(getGroupsFor(player))))
+        dragValue_ = getValueAt(*bar, pos.x);
     return true;
 }
 
-bool onLeftUp(const Position& pos, const GamePlayer& player, const Rect& content)
+bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
-    if(!dragEntry_)
+    if(!isShown() || !dragEntry_)
         return false;
-    onMouseMove(pos, player, content);
+    onMouseMove(pos, player);
     const unsigned index = *dragEntry_;
     cancelDrag();
-    if(sidePanel::canChange(player))
+    if(panels::canChangeSettings(player))
         change(GAMECLIENT, GAMECLIENT.visual_settings.distribution, index, dragValue_);
     return true;
 }

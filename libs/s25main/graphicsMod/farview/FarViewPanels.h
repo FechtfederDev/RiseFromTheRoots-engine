@@ -7,7 +7,9 @@
 #include "Rect.h"
 #include <string>
 
-/// The place of the windows of the views of the far view (goods, transport and distribution, military, workshops):
+class GamePlayer;
+
+/// The place of the windows of the views of the far view (goods, transport, distribution, military, workshops):
 /// all of them float at the left edge of the game screen, the first in the middle of the height, a second one beside
 /// it at its right with the tops in one line. They keep clear of the switch of the views at the top and of the edges
 /// of the screen, so the bar of the game at the bottom in the middle and the windows of the game keep their places.
@@ -28,5 +30,16 @@ Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& s
 
 /// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game
 void drawTooltip(const std::string& text);
+
+/// The cross that closes a window: in its top left corner as in the windows of the game, as high as a heading
+constexpr int CLOSE_SIZE = 22;
+/// The button that sets the standard values of a window, under its content as in the windows of the game
+constexpr Extent STANDARD_BUTTON_SIZE(120, 24);
+/// Draws the cross, lighter under the mouse
+void drawCloseButton(const Rect& button);
+/// Draws the button of the standard values, lighter under the mouse; quiet where the settings cannot change
+void drawStandardButton(const Rect& button, bool isEnabled);
+/// The settings of the economy can change for the own player outside a replay, as in the windows of the game
+bool canChangeSettings(const GamePlayer& player);
 
 } // namespace graphicsMod::farView::panels

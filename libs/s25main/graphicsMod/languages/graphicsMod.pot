@@ -2719,14 +2719,6 @@ msgstr ""
 msgid "Width of the plate (px)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
-msgid "Distribution"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Transport and distribution"
-msgstr ""
-
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Map settings"
 msgstr ""

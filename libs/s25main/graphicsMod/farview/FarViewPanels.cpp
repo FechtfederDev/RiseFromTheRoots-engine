@@ -3,11 +3,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/farview/FarViewPanels.h"
+#include "CollisionDetection.h"
+#include "GamePlayer.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
+#include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
+#include "graphicsMod/ui/UiTokens.h"
+#include "mygettext/mygettext.h"
+#include "network/GameClient.h"
 #include "ogl/glFont.h"
 #include <algorithm>
 #include <cmath>
@@ -21,14 +27,17 @@ namespace {
     constexpr int TOOLTIP_PAD = 6;
     /// The tooltip stands this far right of the tip of the mouse, as those of the game clear the cursor
     constexpr int TOOLTIP_MOUSE_GAP = 24;
+    /// Half the length of a stroke of the cross, from its centre
+    constexpr float CROSS_HALF = 5.f;
+    constexpr float CROSS_WIDTH = 2.f;
 
     /// The lowest point of the switch of the views at the top, where the frame reaches under it
     std::optional<int> getSwitchBottom(const Extent& screenSize, const Rect& frame)
     {
         const switcher::Layout layout = switcher::getLayout(screenSize.x);
-        if(frame.right <= layout.previous.left || frame.left >= layout.next.right)
+        if(frame.right <= layout.previous.left || frame.left >= layout.distribution.right)
             return std::nullopt;
-        return std::max({layout.previous.bottom, layout.label.bottom, layout.next.bottom});
+        return std::max({layout.previous.bottom, layout.label.bottom, layout.next.bottom, layout.distribution.bottom});
     }
 
     int getTextWidth(const std::string& text)
@@ -72,6 +81,36 @@ void drawTooltip(const std::string& text)
     goodsPanel::drawText(uiFont::Face::Text, TOOLTIP_TEXT_SIZE,
                          DrawPoint(frame.left + TOOLTIP_PAD, goodsPanel::getCentreY(frame)), text,
                          FontStyle::LEFT | FontStyle::VCENTER, uiTokens::TEXT);
+}
+
+void drawCloseButton(const Rect& button)
+{
+    namespace tok = uiTokens;
+    const uiPainter::RectF r = uiPainter::toRectF(button);
+    const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+    if(isHovered)
+        uiPainter::fillRoundRect(r, tok::RADIUS, tok::SURFACE_HOVER);
+    const float cx = (r.left + r.right) / 2.f, cy = (r.top + r.bottom) / 2.f;
+    const tok::Rgba color = isHovered ? tok::TEXT : tok::ORNAMENT;
+    uiPainter::line(cx - CROSS_HALF, cy - CROSS_HALF, cx + CROSS_HALF, cy + CROSS_HALF, CROSS_WIDTH, color);
+    uiPainter::line(cx - CROSS_HALF, cy + CROSS_HALF, cx + CROSS_HALF, cy - CROSS_HALF, CROSS_WIDTH, color);
+}
+
+void drawStandardButton(const Rect& button, const bool isEnabled)
+{
+    namespace tok = uiTokens;
+    const uiPainter::RectF r = uiPainter::toRectF(button);
+    const bool isHovered = isEnabled && isPointInRect(VIDEODRIVER.getMousePos(), button);
+    uiPainter::fillRoundRect(r, tok::RADIUS, isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED);
+    uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isHovered ? tok::ORNAMENT : tok::LINE);
+    const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, goodsPanel::getCentreY(button));
+    goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, _("Default"),
+                         FontStyle::CENTER | FontStyle::VCENTER, isEnabled ? tok::TEXT : tok::TEXT_QUIET);
+}
+
+bool canChangeSettings(const GamePlayer& player)
+{
+    return !GAMECLIENT.isReplayModeOn() && player.getPlayerId() == GAMECLIENT.getPlayerId();
 }
 
 } // namespace graphicsMod::farView::panels

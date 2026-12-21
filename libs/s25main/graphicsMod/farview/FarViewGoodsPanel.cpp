@@ -125,7 +125,7 @@ namespace {
         uiPainter::fillRoundRect(r, tok::RADIUS,
                                  isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
-        drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, getCentre(button), _("Transport and distribution"),
+        drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, getCentre(button), _("Transport"),
                  FontStyle::CENTER | FontStyle::VCENTER, isOpen ? tok::TEXT_SELECTED : tok::TEXT);
         const float tip = r.right - CHEVRON_INSET + (isOpen ? -CHEVRON_HALF : CHEVRON_HALF) / 2.f;
         const float back = r.right - CHEVRON_INSET - (isOpen ? -CHEVRON_HALF : CHEVRON_HALF) / 2.f;
