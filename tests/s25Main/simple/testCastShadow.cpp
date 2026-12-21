@@ -219,35 +219,35 @@ BOOST_FIXTURE_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwa
     reg::set(reg::Key::cast_shadow_rock_length, before);
 }
 
-BOOST_FIXTURE_TEST_CASE(RockScopeMarksTheSilhouetteOfRocksAlsoWithoutLongerShadow, ShadowsFixture)
+BOOST_FIXTURE_TEST_CASE(EdgeScopeMarksTheSilhouetteIndependentOfTheLengthOfRocks, ShadowsFixture)
 {
-    namespace reg = graphicsMod::reg;
-    const int before = reg::value(reg::Key::cast_shadow_rock_length);
-    // The edge of a rock takes the shadow (ROCK_EDGE_MARK) at the lowest length too, not only above 100 percent
-    reg::set(reg::Key::cast_shadow_rock_length, 100);
-    BOOST_TEST(!shadows.isRockScopeActive());
+    // The edge of the nature of the map takes the shadow (EDGE_MARK) whether a rock casts longer or not
+    BOOST_TEST(!shadows.isEdgeScopeActive());
     {
         const cs::RockScope rock(shadows);
-        BOOST_TEST(shadows.isRockScopeActive());
-        {
-            const cs::RockScope nested(shadows);
-            BOOST_TEST(shadows.isRockScopeActive());
-        }
-        BOOST_TEST(shadows.isRockScopeActive());
+        BOOST_TEST(!shadows.isEdgeScopeActive());
     }
-    BOOST_TEST(!shadows.isRockScopeActive());
-    reg::set(reg::Key::cast_shadow_rock_length, before);
+    {
+        const cs::EdgeScope edge(shadows);
+        BOOST_TEST(shadows.isEdgeScopeActive());
+        {
+            const cs::EdgeScope nested(shadows);
+            BOOST_TEST(shadows.isEdgeScopeActive());
+        }
+        BOOST_TEST(shadows.isEdgeScopeActive());
+    }
+    BOOST_TEST(!shadows.isEdgeScopeActive());
 }
 
 BOOST_AUTO_TEST_CASE(EachRendererKeepsItsOwnScopesAndReleasesWithoutAContext)
 {
     cs::Renderer shadows, other;
     {
-        const cs::RockScope rock(shadows);
-        BOOST_TEST(shadows.isRockScopeActive());
-        BOOST_TEST(!other.isRockScopeActive());
+        const cs::EdgeScope edge(shadows);
+        BOOST_TEST(shadows.isEdgeScopeActive());
+        BOOST_TEST(!other.isEdgeScopeActive());
     }
-    BOOST_TEST(!shadows.isRockScopeActive());
+    BOOST_TEST(!shadows.isEdgeScopeActive());
     // Without a GL context its objects are only forgotten; nothing collected, no shadow on the objects
     shadows.release();
     BOOST_TEST(!shadows.isActive());
@@ -256,15 +256,15 @@ BOOST_AUTO_TEST_CASE(EachRendererKeepsItsOwnScopesAndReleasesWithoutAContext)
     BOOST_TEST(shadows.getStats().casters == 0u);
 }
 
-BOOST_AUTO_TEST_CASE(CompositeTellsTheEdgeOfRocksFromTheShadowOfShips)
+BOOST_AUTO_TEST_CASE(CompositeTellsTheEdgeOfNatureFromTheShadowOfShips)
 {
     namespace glsl = graphicsMod::glsl;
     const glslTest::Interface composite = glslTest::parse(glsl::Source("light/CastShadow.composite.frag.glsl").text());
-    const double mark = composite.constants.at("ROCK_EDGE_FROM");
-    // The mark of a rock is above every darkness of a pad (blue channel, at most HULL_PAD_DARKNESS) and below its own
-    // value in the buffer
+    const double mark = composite.constants.at("EDGE_MARK_FROM");
+    // The mark is above every darkness of a pad (blue channel, at most HULL_PAD_DARKNESS) and below its own value in
+    // the buffer
     BOOST_TEST(mark > cs::HULL_PAD_DARKNESS);
-    BOOST_TEST(mark < cs::ROCK_EDGE_MARK / 255.0);
+    BOOST_TEST(mark < cs::EDGE_MARK / 255.0);
     BOOST_TEST(composite.constants.at("EDGE_NEAR_GROUND") < composite.constants.at("EDGE_FAR_GROUND"));
     BOOST_TEST(composite.constants.at("EDGE_FAR_GROUND") < 1.0);
 }

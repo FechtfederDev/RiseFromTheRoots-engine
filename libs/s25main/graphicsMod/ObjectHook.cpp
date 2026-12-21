@@ -709,6 +709,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         farView::observeObject(frameContext(), farViewHooks::getViewsState().threads, world, obj, pos);
     if(!castShadows().isActive())
         return;
+    if(captureMask::layerOf(obj) == captureMask::Layer::Nature)
+        edge_.emplace(castShadows());
     // Cast shadows of the objects whose whole drawing casts with the foot of the node (their shadow bitmaps are left
     // out); fields lie on the ground and receive the shadows around
     switch(obj.getGOT())

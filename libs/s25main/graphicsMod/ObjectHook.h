@@ -45,9 +45,9 @@ struct Stats;
 /// - the ships for their wake (shipWake), before the terrain,
 /// - how the object casts its shadow (castShadow): objects whose whole drawing casts with their foot (signs, static
 ///   objects, building sites, ship yards, trees in the fog of war) get their Caster here, fields their Receiver, and
-///   buildings a BodyScope for their image, granite a RockScope. Figures, ships and buildings (mill sails, pigs) get an
-///   OwnShadowScope:
-///   their sprites cast where they draw a shadow bitmap of the original on their own,
+///   buildings a BodyScope for their image, granite a RockScope, the nature of the map an EdgeScope. Figures, ships
+///   and buildings (mill sails, pigs) get an OwnShadowScope: their sprites cast where they draw a shadow bitmap of
+///   the original on their own,
 /// - the sprites of the original that an effect of the mod replaces (spriteHook::ReplaceScope): the smoke of working
 ///   buildings and charcoal piles (smoke::Renderer::draw), the fire sprites of a noFire (the charred heap, then
 ///   fire::Renderer::draw); the hook owns both renderers and releases them with the GL context,
@@ -126,6 +126,7 @@ private:
     std::optional<castShadow::FacadeScope> facade_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     std::optional<castShadow::RockScope> rock_;
+    std::optional<castShadow::EdgeScope> edge_;
     std::optional<castShadow::DecoScope> deco_;
     /// Plumes of smoke drawn before the object (objects that can smoke, while the object list records)
     std::optional<unsigned> plumes_;

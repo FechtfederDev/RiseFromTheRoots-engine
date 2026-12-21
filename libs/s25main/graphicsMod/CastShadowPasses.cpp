@@ -29,11 +29,11 @@ namespace {
     const graphicsMod::glsl::Source BLUR_SHADER("light/CastShadow.blur.frag.glsl");
 
     // uFrame: the frame after the objects, uGround: the frame before them (terrain and roads), uSharp: the silhouettes
-    // (r darkness, g darkness * relative height, b darkness of the pads of ships, ROCK_EDGE_MARK of rocks), uSoft: the
-    // same blurred. Only pixels the objects left untouched get the shadow; near the foot it is sharp, towards the far
-    // end the blurred one. In the pad of a ship and in the shadow of a rock, the outermost pixels of an object next to
-    // the ground (its soft edge, partly ground) get a share (HULL_PAD_EDGE): else they stay as a bright seam between
-    // the object and its shadow.
+    // (r darkness, g darkness * relative height, b darkness of the pads of ships, EDGE_MARK of the nature of the map),
+    // uSoft: the same blurred. Only pixels the objects left untouched get the shadow; near the foot it is sharp,
+    // towards the far end the blurred one. In the pad of a ship and in the shadow of the nature of the map, the
+    // outermost pixels of an object next to the ground (its soft edge, partly ground) get a share (HULL_PAD_EDGE):
+    // else they stay as a bright seam between the object and its shadow.
     const graphicsMod::glsl::Source COMPOSITE_SHADER("light/CastShadow.composite.frag.glsl");
 
     gl::Program link(const char* fragment, const char* name)

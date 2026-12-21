@@ -80,8 +80,8 @@ struct Quad
     bool needsOwnShadow = false;
     /// Alpha test of the sprite as drawn into the frame (getReceiveRamp)
     GLfloat alphaMin = 0.f;
-    /// A rock (RockScope): the edge of its sprite takes the shadow too (ROCK_EDGE_MARK)
-    bool rock = false;
+    /// The nature of the map (EdgeScope): the edge of a sprite next to the ground takes its shadow (EDGE_MARK)
+    bool edgeMark = false;
     /// Share of the sprite in its pixels, a frame of a blend (BlendScope): it casts getBlendCast of it
     float share = 1.f;
 };
@@ -225,8 +225,8 @@ struct State
     float lengthScale = 1.f;
     /// Decoration under a DecoScope: its low sprites cast a longer shadow (getDecoLength, DECO_TALL)
     bool decoOn = false;
-    /// Sprites under a RockScope
-    bool rockOn = false;
+    /// Sprites under an EdgeScope
+    bool edgeOn = false;
     /// Share of the frame of a blend drawn now (BlendScope), 0 without one
     float blendShare = 0.f;
     /// Sprites under an Unshaded scope: drawn as they are

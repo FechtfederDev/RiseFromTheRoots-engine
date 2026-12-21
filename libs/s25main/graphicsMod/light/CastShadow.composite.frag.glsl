@@ -20,11 +20,11 @@ uniform sampler2D uBuildingSoft;
 uniform float uReceivedOn;
 uniform sampler2D uReceived;
 varying vec2 vUv;
-// Blue channel of the silhouette of a rock from which the edge of an object takes the shadow of the rock (above the
-// pads of ships, ROCK_EDGE_MARK in CastShadow.h)
-const float ROCK_EDGE_FROM = 0.9;
+// Blue channel of the silhouette of the nature of the map from which the edge of an object takes its shadow (above the
+// pads of ships, EDGE_MARK in CastShadow.h)
+const float EDGE_MARK_FROM = 0.9;
 // Distance of the colour of an edge pixel from the ground (largest channel difference) below which it takes the whole
-// share of the shadow, and from which it is a pixel of the rock and takes none
+// share of the shadow, and from which it is a pixel of the object and takes none
 const float EDGE_NEAR_GROUND = 0.06;
 const float EDGE_FAR_GROUND = 0.18;
 // Rounding of the frame and of the cover to 8 bits
@@ -50,6 +50,29 @@ float shadowOfBuildings(vec3 sharp, vec3 soft)
                                       : (soft.r > 0.5 / 255.0 ? clamp(soft.g / soft.r, 0.0, 1.0) : 1.0);
     return mix(sharp.r, soft.r, smoothstep(0.0, BUILDING_BLURRED_FROM, far));
 }
+// Darkness of the shadows of the objects and the buildings at uv
+float shadowAt(vec2 uv)
+{
+    float shadow = shadowOf(texture2D(uSharp, uv).rgb, texture2D(uSoft, uv).rgb, uSoftOn);
+    if(uBuildingOn > 0.5)
+        shadow = max(shadow, shadowOfBuildings(texture2D(uBuildingSharp, uv).rgb, texture2D(uBuildingSoft, uv).rgb));
+    return shadow;
+}
+// Darkest shadow on the ground up to two pixels from uv in the four directions
+float shadedGroundNear(vec2 uv)
+{
+    float shade = 0.0;
+    for(int i = 1; i <= 2; ++i)
+    {
+        vec2 dx = vec2(float(i) * uTexel.x, 0.0);
+        vec2 dy = vec2(0.0, float(i) * uTexel.y);
+        shade = max(shade, isGround(uv + dx) * shadowAt(uv + dx));
+        shade = max(shade, isGround(uv - dx) * shadowAt(uv - dx));
+        shade = max(shade, isGround(uv + dy) * shadowAt(uv + dy));
+        shade = max(shade, isGround(uv - dy) * shadowAt(uv - dy));
+    }
+    return shade;
+}
 // 1 if the frame is only effects with the given cover over the ground: then frame - (1 - cover) * ground is their
 // colour times their alpha, between 0 and the cover
 float isGroundUnderEffects(vec3 frame, vec3 groundColor, float cover)
@@ -70,24 +93,25 @@ void main()
         ground = isGroundUnderEffects(frame.rgb, groundTexel.rgb, cover);
     vec3 sharp = texture2D(uSharp, vUv).rgb;
     vec3 soft = texture2D(uSoft, vUv).rgb;
-    float shadow = shadowOf(sharp, soft, uSoftOn);
-    if(uBuildingOn > 0.5)
-        shadow = max(shadow, shadowOfBuildings(texture2D(uBuildingSharp, vUv).rgb, texture2D(uBuildingSoft, vUv).rgb));
+    float shadow = shadowAt(vUv);
     float edge = 0.0;
     if(ground < 0.5 && max(sharp.b, soft.b) > 0.5 / 255.0)
     {
-        float n = isGround(vUv + vec2(uTexel.x, 0.0)) + isGround(vUv - vec2(uTexel.x, 0.0))
-                  + isGround(vUv + vec2(0.0, uTexel.y)) + isGround(vUv - vec2(0.0, uTexel.y));
-        float share = uPadEdge;
-        if(sharp.b > ROCK_EDGE_FROM)
+        if(sharp.b > EDGE_MARK_FROM)
         {
-            // The edge of a rock is up to two pixels wide, and only its pixels close to the ground take the shadow
-            n += isGround(vUv + vec2(2.0 * uTexel.x, 0.0)) + isGround(vUv - vec2(2.0 * uTexel.x, 0.0))
-                 + isGround(vUv + vec2(0.0, 2.0 * uTexel.y)) + isGround(vUv - vec2(0.0, 2.0 * uTexel.y));
+            // The filtered edge is up to two pixels wide, and only its pixels close to the ground take a shadow: that
+            // of the shaded ground next to them, no darker. The foot of an object stands in its own silhouette, the
+            // edge above lit ground keeps its light.
             vec3 off = abs(frame.rgb - groundTexel.rgb);
+            float share = uPadEdge;
             share *= 1.0 - smoothstep(EDGE_NEAR_GROUND, EDGE_FAR_GROUND, max(off.r, max(off.g, off.b)));
+            edge = shadow > 0.0 ? share * min(shadedGroundNear(vUv), shadow) / shadow : 0.0;
+        } else
+        {
+            float n = isGround(vUv + vec2(uTexel.x, 0.0)) + isGround(vUv - vec2(uTexel.x, 0.0))
+                      + isGround(vUv + vec2(0.0, uTexel.y)) + isGround(vUv - vec2(0.0, uTexel.y));
+            edge = n > 0.5 ? uPadEdge : 0.0;
         }
-        edge = n > 0.5 ? share : 0.0;
     }
     float dark = shadow * max(ground, edge);
     float received = 0.0;

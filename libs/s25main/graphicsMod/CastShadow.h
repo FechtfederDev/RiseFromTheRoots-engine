@@ -136,9 +136,10 @@ constexpr float HULL_PAD_MIN_ALPHA = 0x10 / 255.f;
 /// Share of the shadow of the pad on the outermost pixels of an object next to the shadowed ground (soft edge of the
 /// hull, partly ground)
 constexpr float HULL_PAD_EDGE = 0.9f;
-/// Blue channel of the silhouette of a rock in the shadow buffer: marks where the outermost pixels of an object take
-/// the shadow as at the pad of a ship (HULL_PAD_EDGE), the sprite of a rock has a filtered edge next to its shadow
-constexpr GLubyte ROCK_EDGE_MARK = 255;
+/// Blue channel of the silhouette of the nature of the map in the shadow buffer (EdgeScope): marks where the outermost
+/// pixels of an object take the shadow as at the pad of a ship (HULL_PAD_EDGE), the sprites of rocks, dead trees and
+/// lying trunks have a filtered edge next to their shadow
+constexpr GLubyte EDGE_MARK = 255;
 /// Share of the darkness of the pad at heightAboveFoot sprite pixels above the foot (1 at and below the foot, 0 from
 /// HULL_PAD_HEIGHT on)
 float getHullPad(float heightAboveFoot);
@@ -267,6 +268,20 @@ public:
 
 private:
     float prevLength_;
+};
+
+/// The nature of the map (granite and the decoration, set by the object hook of the adapter around it): while an
+/// instance exists, the silhouettes of the sprites drawn carry EDGE_MARK, so the filtered edge of a sprite next to the
+/// ground takes their shadow. Without cast shadows it does nothing.
+class EdgeScope : private detail::Scope
+{
+public:
+    explicit EdgeScope(Renderer& shadows);
+    ~EdgeScope();
+    EdgeScope(const EdgeScope&) = delete;
+    EdgeScope& operator=(const EdgeScope&) = delete;
+
+private:
     bool prevOn_;
 };
 
@@ -408,8 +423,8 @@ public:
     void addCover(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
     /// True while a BlendScope exists and cast shadows are active: the sprites drawn put their cover into the shadows
     bool isBlending() const;
-    /// True while a RockScope exists
-    bool isRockScopeActive() const;
+    /// True while an EdgeScope exists
+    bool isEdgeScopeActive() const;
 
     /// Texture of the shadow of other objects on the objects of this frame (red: darkness, green: share of the shadow,
     /// alpha: cover of the effects drawn over them, which keep out of it), in the size of the frame; 0 if there is none

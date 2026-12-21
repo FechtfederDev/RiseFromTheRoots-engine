@@ -150,7 +150,7 @@ namespace {
         q.originY = q.footY;
         q.flat = flat;
         q.lengthScale = s.lengthScale;
-        q.rock = s.rockOn;
+        q.edgeMark = s.edgeOn;
         q.share = s.blendShare > 0.f ? s.blendShare : 1.f;
         if(s.decoOn)
             q.lengthScale *= getDecoBoost(q.v[3] - q.v[1]);
@@ -571,21 +571,29 @@ const effectBatch::Cover* Renderer::getEffectCover() const
     return s.active && !s.silent && s.hasCover ? &s.effectCover : nullptr;
 }
 
-RockScope::RockScope(Renderer& shadows) : Scope(shadows), prevLength_(state().lengthScale), prevOn_(state().rockOn)
+RockScope::RockScope(Renderer& shadows) : Scope(shadows), prevLength_(state().lengthScale)
 {
     state().lengthScale = getRockLength();
-    state().rockOn = true;
 }
 
 RockScope::~RockScope()
 {
     state().lengthScale = prevLength_;
-    state().rockOn = prevOn_;
 }
 
-bool Renderer::isRockScopeActive() const
+EdgeScope::EdgeScope(Renderer& shadows) : Scope(shadows), prevOn_(state().edgeOn)
 {
-    return state_->rockOn;
+    state().edgeOn = true;
+}
+
+EdgeScope::~EdgeScope()
+{
+    state().edgeOn = prevOn_;
+}
+
+bool Renderer::isEdgeScopeActive() const
+{
+    return state_->edgeOn;
 }
 
 DecoScope::DecoScope(Renderer& shadows) : Scope(shadows), prevOn_(state().decoOn)
