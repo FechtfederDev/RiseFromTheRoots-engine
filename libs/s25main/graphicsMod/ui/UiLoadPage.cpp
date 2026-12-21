@@ -119,14 +119,48 @@ const std::vector<MapFile>& getMapFiles(const std::function<std::vector<boost::f
     return *maps;
 }
 
+std::string normalizeMapName(const std::string& name)
+{
+    std::string result;
+    bool pendingSpace = false;
+    for(const char c : name)
+    {
+        const auto byte = static_cast<unsigned char>(c);
+        // Control characters and white space separate words, a trailing zero byte of a short string is dropped
+        if(byte <= ' ')
+        {
+            pendingSpace = !result.empty();
+            continue;
+        }
+        if(pendingSpace)
+            result += ' ';
+        pendingSpace = false;
+        result += (byte >= 'A' && byte <= 'Z') ? static_cast<char>(byte - 'A' + 'a') : c;
+    }
+    return result;
+}
+
 std::optional<std::string> findMapFile(const std::vector<MapFile>& maps, const std::string& name,
                                        const unsigned numPlayers)
 {
-    const auto it = std::find_if(maps.begin(), maps.end(),
-                                 [&](const MapFile& map) { return map.name == name && map.numPlayers == numPlayers; });
-    if(it == maps.end())
+    const std::string wanted = normalizeMapName(name);
+    if(wanted.empty())
         return std::nullopt;
-    return it->path;
+    // The first map of the name with the same number of players, else the first map of the name: the maps of a name
+    // differ in the number of players only if the map was edited, and its picture still tells which one it was
+    const MapFile* sameName = nullptr;
+    for(const MapFile& map : maps)
+    {
+        if(normalizeMapName(map.name) != wanted)
+            continue;
+        if(map.numPlayers == numPlayers)
+            return map.path;
+        if(!sameName)
+            sameName = &map;
+    }
+    if(sameName)
+        return sameName->path;
+    return std::nullopt;
 }
 
 Geometry::Geometry(const RectF& visible, const Extent& room, const float lineHeight)

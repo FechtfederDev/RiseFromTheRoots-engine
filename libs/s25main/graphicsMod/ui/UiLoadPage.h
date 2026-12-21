@@ -40,8 +40,12 @@ struct MapFile
 
 /// Reads the headers of the map files; files that cannot be read are left out
 std::vector<MapFile> readMapFiles(const std::vector<boost::filesystem::path>& files);
-/// The file of the map a saved game was started on: the first one with the name and the number of players of the game
-/// (a saved game keeps both, not the file), nothing if there is none
+/// The name of a map as it is compared: lower case letters A-Z, white space and control characters (also the zero byte
+/// of a short string) reduced to single spaces, none at the ends
+std::string normalizeMapName(const std::string& name);
+/// The file of the map a saved game was started on (a saved game keeps the name and the number of places, not the
+/// file): the first one with the same name and the same number of players, else the first one with the same name,
+/// nothing if there is none
 std::optional<std::string> findMapFile(const std::vector<MapFile>& maps, const std::string& name, unsigned numPlayers);
 
 /// The headers of all map files of the folders of the selection of maps, read once for the process (the window to load

@@ -172,9 +172,29 @@ BOOST_AUTO_TEST_CASE(TheMapOfASavedGameIsTheFileWithItsNameAndPlayers)
       {"OLD/A.wld", "Island", 2}, {"NEW/B.swd", "Island", 4}, {"OWN/C.swd", "Island", 4}, {"NEW/D.swd", "Lake", 3}};
     BOOST_TEST(loadPage::findMapFile(maps, "Island", 4).value_or("") == "NEW/B.swd");
     BOOST_TEST(loadPage::findMapFile(maps, "Island", 2).value_or("") == "OLD/A.wld");
-    // The name alone is not enough, a generated map has no file
-    BOOST_TEST(!loadPage::findMapFile(maps, "Lake", 4));
+    // The number of players only ranks: without a map of that number the first map of the name is shown
+    BOOST_TEST(loadPage::findMapFile(maps, "Lake", 4).value_or("") == "NEW/D.swd");
+    BOOST_TEST(loadPage::findMapFile(maps, "Island", 3).value_or("") == "OLD/A.wld");
+    // A generated map has no file
     BOOST_TEST(!loadPage::findMapFile(maps, "AI Battle", 2));
+    BOOST_TEST(!loadPage::findMapFile(maps, "", 2));
+}
+
+BOOST_AUTO_TEST_CASE(TheNameOfAMapIsComparedWithoutCaseAndWhiteSpace)
+{
+    BOOST_TEST(loadPage::normalizeMapName("  Lost\tWorld \n") == "lost world");
+    // The zero byte of a short string is dropped
+    BOOST_TEST(loadPage::normalizeMapName(std::string("Lost World\0", 11)) == "lost world");
+    BOOST_TEST(loadPage::normalizeMapName("Der  Eichenwald") == "der eichenwald");
+    // Umlauts stay as they are (both names are UTF-8)
+    BOOST_TEST(loadPage::normalizeMapName("\xC3\x96"
+                                          "dland")
+               == "\xC3\x96"
+                  "dland");
+    const std::vector<loadPage::MapFile> maps{{"OWN/L.swd", "LOST world ", 7}, {"NEW/X.swd", "Lost Worlds", 7}};
+    BOOST_TEST(loadPage::findMapFile(maps, "Lost World", 7).value_or("") == "OWN/L.swd");
+    BOOST_TEST(loadPage::findMapFile(maps, "lost world", 5).value_or("") == "OWN/L.swd");
+    BOOST_TEST(!loadPage::findMapFile(maps, "Lost", 7));
 }
 
 BOOST_AUTO_TEST_CASE(TheHeadersOfMapFilesAreRead)
