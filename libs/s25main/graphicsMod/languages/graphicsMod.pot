@@ -190,6 +190,30 @@ msgstr ""
 msgid "Height of the sun (degrees)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Shadows of rocks, buildings and decoration"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Length of the shadow of rocks (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Length of the shadow of buildings (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Length of the shadow of low decoration (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Darkness of the shadow of buildings (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Blur of the shadow of buildings (world pixels)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Grass colour of the colour world"
 msgstr ""

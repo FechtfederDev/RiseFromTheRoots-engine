@@ -9,6 +9,7 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 #include <map>
 #include <sstream>
 #include <string>
@@ -295,6 +296,32 @@ BOOST_AUTO_TEST_CASE(AcceptedValuesInUnitsKeepTheirValue)
             BOOST_TEST(settings.get(key) == value);
         }
         BOOST_TEST(menu::getMenuValues(key).size() == static_cast<unsigned>(e.maxValue - e.minValue + 1));
+    }
+}
+
+// The lengths, the darkness and the blur of the shadows of rocks, buildings and low decoration are accepted values in
+// units with the values of the player as their defaults: sliders of a page of values, no item of the menu
+BOOST_AUTO_TEST_CASE(ShadowsOfTheObjectsOnTheirPageOfValues)
+{
+    const std::vector<std::pair<K, int>> defaults = {{K::cast_shadow_rock_length, 200},
+                                                     {K::cast_shadow_building_length, 150},
+                                                     {K::cast_shadow_deco_length, 100},
+                                                     {K::cast_shadow_building_strength, 110},
+                                                     {K::cast_shadow_building_soft, 16}};
+    const auto& pages = menu::getValuePages();
+    const auto page = std::find_if(pages.begin(), pages.end(), [](const menu::ValuePage& p) {
+        return std::string(p.title) == "Shadows of rocks, buildings and decoration";
+    });
+    BOOST_TEST_REQUIRE((page != pages.end()));
+    BOOST_TEST((page->toggle == K::cast_shadow));
+    for(const auto& [key, value] : defaults)
+    {
+        const reg::Entry& e = reg::entry(key);
+        BOOST_TEST_INFO(e.key);
+        BOOST_TEST((e.status == reg::Status::Accepted));
+        BOOST_TEST(e.defaultValue == value);
+        BOOST_TEST(!menu::findItem(key));
+        BOOST_TEST(helpers::contains(page->values, key));
     }
 }
 
