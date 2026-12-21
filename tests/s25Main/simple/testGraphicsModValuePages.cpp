@@ -130,6 +130,8 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
          {"cast_shadow_deco_length", "Length of the shadow of low decoration (percent)", "100", "400"},
          {"cast_shadow_building_strength", "Darkness of the shadow of buildings (percent)", "25", "200"},
          {"cast_shadow_building_soft", "Blur of the shadow of buildings (world pixels)", "0", "32"},
+         {"cast_shadow_building_foot_soft_percent", "Softness of the shadow of buildings at their foot (percent)",
+          "0 %", "100 %"},
        }},
       {"Bank of the ice",
        "terrain_ice_rim",

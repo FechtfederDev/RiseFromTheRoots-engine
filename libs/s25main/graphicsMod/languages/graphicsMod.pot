@@ -110,6 +110,10 @@ msgid "Cast shadows: blur of the shadow of buildings in world pixels (0 as other
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: softness of the shadow of buildings at their foot, in percent of that at the far end (0 sharp)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness (0 preset)"
 msgstr ""
 
@@ -224,6 +228,10 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Blur of the shadow of buildings (world pixels)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Softness of the shadow of buildings at their foot (percent)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc

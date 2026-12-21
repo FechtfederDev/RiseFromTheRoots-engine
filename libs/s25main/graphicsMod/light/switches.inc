@@ -17,6 +17,8 @@ GM_SLIDER(cast_shadow_building_length, cast_shadow, gettext_noop("Length of the 
 GM_SLIDER(cast_shadow_deco_length, cast_shadow, gettext_noop("Length of the shadow of low decoration (percent)"))
 GM_SLIDER(cast_shadow_building_strength, cast_shadow, gettext_noop("Darkness of the shadow of buildings (percent)"))
 GM_SLIDER(cast_shadow_building_soft, cast_shadow, gettext_noop("Blur of the shadow of buildings (world pixels)"))
+GM_SLIDER(cast_shadow_building_foot_soft_percent, cast_shadow,
+          gettext_noop("Softness of the shadow of buildings at their foot (percent)"))
 GM_SWITCH(object_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "",
           gettext_noop("Objects shade each other (0 off, G-buffer)"))
@@ -47,6 +49,10 @@ GM_SWITCH(cast_shadow_building_strength, Light, false, true, 25, 200, 0, 110, 11
 GM_SWITCH(cast_shadow_building_soft, Light, false, true, 0, 32, 0, 16, 16, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: blur of the shadow of buildings in world pixels (0 as other objects)"))
+GM_SWITCH(cast_shadow_building_foot_soft_percent, Light, false, true, 0, 100, 0, 0, 0, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: softness of the shadow of buildings at their foot, in percent of that at the far "
+                       "end (0 sharp)"))
 GM_SWITCH(cast_shadow_receive, Light, false, true, 0, 64, 0, 0, 0, Switch, Prototype, "2026-11-15",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: objects in the shadow of others, soft upper edge in world pixels (0 off)"))

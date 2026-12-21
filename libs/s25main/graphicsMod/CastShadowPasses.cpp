@@ -192,6 +192,7 @@ namespace {
         glUniform1f(gl.compBuildingOn, buildingBuffer ? 1.f : 0.f);
         glUniform1i(gl.compBuildingSharp, 4);
         glUniform1i(gl.compBuildingSoft, 5);
+        glUniform1f(gl.compBuildingFootSoft, getBuildingFootSoftness());
         glUniform1f(gl.compReceivedOn, receive ? 1.f : 0.f);
         glUniform1i(gl.compReceived, 6);
         if(receive)
@@ -277,6 +278,7 @@ bool ensureGl(Gl& gl, const int width, const int height)
             gl.compBuildingOn = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingOn");
             gl.compBuildingSharp = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingSharp");
             gl.compBuildingSoft = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingSoft");
+            gl.compBuildingFootSoft = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingFootSoft");
             gl.compReceivedOn = glGetUniformLocation(gl.compositeProgram.get(), "uReceivedOn");
             gl.compReceived = glGetUniformLocation(gl.compositeProgram.get(), "uReceived");
         }

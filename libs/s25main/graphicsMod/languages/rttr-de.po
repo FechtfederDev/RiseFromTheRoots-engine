@@ -110,6 +110,10 @@ msgid "Cast shadows: blur of the shadow of buildings in world pixels (0 as other
 msgstr "Schlagschatten: Unschärfe des Schattens der Gebäude in Weltpixeln (0 wie andere Objekte)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: softness of the shadow of buildings at their foot, in percent of that at the far end (0 sharp)"
+msgstr "Schlagschatten: Weichheit des Gebäudeschattens am Fuß in Prozent der am fernen Ende (0 scharf)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness (0 preset)"
 msgstr "Schlagschatten: Dunkelheit (0 Stufe)"
 
@@ -225,6 +229,10 @@ msgstr "Dunkelheit des Schattens von Gebäuden (Prozent)"
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Blur of the shadow of buildings (world pixels)"
 msgstr "Weichheit des Schattens von Gebäuden (Weltpixel)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Softness of the shadow of buildings at their foot (percent)"
+msgstr "Weichheit des Gebäudeschattens am Fuß (Prozent)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Grass colour of the colour world"

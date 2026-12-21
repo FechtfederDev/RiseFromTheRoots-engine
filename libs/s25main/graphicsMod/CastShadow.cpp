@@ -550,6 +550,12 @@ float getBuildingBlurRadius()
     return static_cast<float>(reg::value(reg::Key::cast_shadow_building_soft));
 }
 
+float getBuildingFootSoftness()
+{
+    constexpr float percent = 100.f;
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_building_foot_soft_percent)) / percent;
+}
+
 float getReceiveRamp()
 {
     return static_cast<float>(reg::value(reg::Key::cast_shadow_receive));

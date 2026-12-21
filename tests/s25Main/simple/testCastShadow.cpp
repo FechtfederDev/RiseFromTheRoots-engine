@@ -348,6 +348,14 @@ BOOST_FIXTURE_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixel
     BOOST_TEST(cs::getBuildingLength() == 4.f);
     BOOST_TEST(cs::getBuildingStrength() == 0.25f);
     BOOST_TEST(cs::getBuildingBlurRadius() == 32.f);
+    // The softness at the foot: sharp by default, in percent of the blurred shadow, clamped
+    const int footBefore = reg::value(reg::Key::cast_shadow_building_foot_soft_percent);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_building_foot_soft_percent).defaultValue == 0);
+    reg::set(reg::Key::cast_shadow_building_foot_soft_percent, 60);
+    BOOST_TEST(cs::getBuildingFootSoftness() == 0.6f);
+    reg::set(reg::Key::cast_shadow_building_foot_soft_percent, 150);
+    BOOST_TEST(cs::getBuildingFootSoftness() == 1.f);
+    reg::set(reg::Key::cast_shadow_building_foot_soft_percent, footBefore);
     // Without the world look (tests) a building is drawn as in the original, the ground shade of its HD graphic too
     shadows.beginObjects(graphicsMod::frame::current());
     graphicsMod::spriteHook::Texture hd;
@@ -370,11 +378,11 @@ BOOST_AUTO_TEST_CASE(CompositeReadsTheBufferOfTheBuildings)
 {
     namespace glsl = graphicsMod::glsl;
     const glslTest::Interface composite = glslTest::parse(glsl::Source("light/CastShadow.composite.frag.glsl").text());
-    BOOST_TEST(
-      composite.getUniformNames()
-        == (std::set<std::string>{"uBuildingOn", "uBuildingSharp", "uBuildingSoft", "uFrame", "uGround", "uPadEdge",
-                                  "uReceived", "uReceivedOn", "uSharp", "uSoft", "uSoftOn", "uTexel"}),
-      boost::test_tools::per_element());
+    BOOST_TEST(composite.getUniformNames()
+                 == (std::set<std::string>{"uBuildingFootSoft", "uBuildingOn", "uBuildingSharp", "uBuildingSoft",
+                                           "uFrame", "uGround", "uPadEdge", "uReceived", "uReceivedOn", "uSharp",
+                                           "uSoft", "uSoftOn", "uTexel"}),
+               boost::test_tools::per_element());
     BOOST_TEST(composite.uniforms.at("uBuildingSoft").type == "sampler2D");
     BOOST_TEST(composite.uniforms.at("uReceived").type == "sampler2D");
 }

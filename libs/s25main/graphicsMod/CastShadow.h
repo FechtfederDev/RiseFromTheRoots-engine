@@ -318,6 +318,9 @@ float getBuildingStrength();
 /// 0 that of other objects (BLUR_RADIUS times Params::softness). With a radius of their own the buildings cast into a
 /// shadow buffer of their own, blurred apart from the others (the blur of one buffer has one radius).
 float getBuildingBlurRadius();
+/// Setting "cast_shadow_building_foot_soft_percent": share of the blurred shadow of a building at its foot, 0 to 1 (0:
+/// sharp at the foot, blurred towards the far end; 1: blurred all along)
+float getBuildingFootSoftness();
 
 /// Setting "cast_shadow_receive": the objects (buildings, trees, figures) take on the cast shadows of the others, not
 /// only the ground. A point of an object at a height h above its foot lies in the shadow where its sun ray meets the
