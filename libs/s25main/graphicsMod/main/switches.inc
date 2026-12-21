@@ -306,3 +306,14 @@ GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 22, 22, Swit
           gettext_noop("Top level"), "", gettext_noop("Size of the symbols of the causes"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: width of a symbol of a cause of a low productivity in pixels of the "
                        "interface"))
+GM_SWITCH(far_view_workshop_chain_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Chain of the chosen workshop"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and "
+                       "consumers of the workshop chosen by a click (0 no chain)"))
+GM_SWITCH(far_view_workshop_chain_pulse_percent, Main, false, true, 0, 100, 0, 100, 100, Switch, Prototype,
+          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Pulse of the chain"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: brightness in percent of the pulse running along the roads of the "
+                       "chain the way the goods go, bronze to the workshop and patina from it (0 no pulse)"))
+GM_SWITCH(far_view_workshop_chain_period_s, Main, false, true, 1, 10, 0, 3, 3, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Period of the pulse"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"))
