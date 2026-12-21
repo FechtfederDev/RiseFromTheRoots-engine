@@ -3369,3 +3369,11 @@ msgstr "Puls der Katapulte (Prozent)"
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military view as a plan: brightness in percent of a pulse of light running out from a catapult and flaring at the rim of its reach, the rim between two pulses a faint line (0 the rim without a pulse)"
 msgstr "Militär als Plan: Helligkeit in Prozent eines Lichtpulses, der vom Katapult ausläuft und am Rand seiner Reichweite aufglüht, zwischen zwei Pulsen ist der Rand eine blasse Linie (0 Rand ohne Puls)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Reach of buildings"
+msgstr "Reichweite der Gebäude"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original (0 original, 1 line)"
+msgstr "Reichweite eines Gebäudes auf der Karte (Spiel-Addon „Show building radius“): eine Bronzelinie mit dunklem Saum statt der roten Quadrate des Originals (0 Original, 1 Linie)"
