@@ -89,7 +89,8 @@ void main()
     // Cobble ground at the lava (terrainLavaGround): tone, local contrast, relief and scorch towards the lava
     if(uLavaGround > 0.5)
         tex.rgb = terrainLavaGround(uTexture, tex.rgb, vTex, vGround, max(fwidth(vGround.x), 1e-3));
-    // Rock of the mountains by height and slope (mountainLook)
+    // Rock of the mountains by height and slope (mountainLook); the color without it stays for the soft border below
+    vec3 plain = tex.rgb;
     if(uMountainLookOn > 0.5)
     {
         tex.rgb = mountainLookMaterial(tex.rgb, vGround);
@@ -158,6 +159,10 @@ void main()
             x += vBorder.y * (ROCK_FLECKS * smoothstep(0.1, 0.4, t) - ROCK_PATCHES * open * smoothstep(0.1, 0.4, -t));
         }
         float c = smoothstep(0.5 - soft, 0.5 + soft, x);
+        // The material fades out where the rock is only partly there: a rim of scree in the soft border would show as
+        // a dark halo against the land
+        if(uMountainLookOn > 0.5)
+            color = mix(min(plain * vColor * uShadeScale * shade, 1.0), color, mountainLookFade(c));
         // Bank of the ice: a narrow soft border, the ice along it shaded where the land lies towards the sun. Distance
         // and direction to the land from the gradient of the transition value (its noise without the contrast), in
         // the ground by the inverse of the derivatives of the ground position (independent of the orientation of the

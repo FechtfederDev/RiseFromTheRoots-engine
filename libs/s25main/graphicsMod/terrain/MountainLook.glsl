@@ -29,7 +29,7 @@ const float MOUNTAIN_TOP_BARE = 0.3;
 const vec3 MOUNTAIN_TOP_GREY = vec3(0.94, 0.98, 1.05);
 // Scree: exposure where it is full and where it ends, darker by, its grit, its tone
 const vec2 MOUNTAIN_SCREE = vec2(0.12, 0.45);
-const float MOUNTAIN_SCREE_DARK = 0.7;
+const float MOUNTAIN_SCREE_DARK = 0.3;
 const float MOUNTAIN_SCREE_GRIT = 0.3;
 const vec3 MOUNTAIN_SCREE_TONE = vec3(1.05, 0.98, 0.88);
 // Grit of the scree: size of its grains in world pixels
@@ -37,6 +37,15 @@ const float MOUNTAIN_GRIT_PX = 2.6;
 // Slope light: tone of the light and of the shade at full deviation
 const vec3 MOUNTAIN_LIGHT_WARM = vec3(1.08, 1.0, 0.86);
 const vec3 MOUNTAIN_LIGHT_COOL = vec3(0.86, 0.95, 1.12);
+
+// Coverage of the rock in the soft border where the material is gone and where it is full
+const vec2 MOUNTAIN_FADE = vec2(0.5, 1.0);
+
+// Share of the material at a coverage of the rock (1 in the rock, 0 in the thin edge towards the land)
+float mountainLookFade(float coverage)
+{
+    return smoothstep(MOUNTAIN_FADE.x, MOUNTAIN_FADE.y, coverage);
+}
 
 float mountainLookGain()
 {
