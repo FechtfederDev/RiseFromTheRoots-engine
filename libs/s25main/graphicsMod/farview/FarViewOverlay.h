@@ -21,6 +21,8 @@ constexpr unsigned MAX_SPOTS = 96;
 constexpr unsigned MAX_FRAME_SPOTS = 4096;
 /// Most tiles along a side of the screen; a tile still holding more than MAX_SPOTS then drops the rest
 constexpr unsigned MAX_TILES_PER_SIDE = 32;
+/// What the shader finds added to the kind of a spot with Spot::risesInColor (FV_KIND_RISES_IN_COLOUR)
+constexpr unsigned KIND_RISES_IN_COLOR = 32;
 
 /// Seconds the views animate by: the game time with the time into the game frame while the frames are reproducible,
 /// else the time since the first call
@@ -37,6 +39,9 @@ const std::vector<Spot>& getSpots();
 /// along a row or to a neighbour in the next row each counts one, so the nodes at one distance form a hexagon, flat at
 /// the top and the bottom. The band of a reach (SpotKind::Band) has the same measure in the shader.
 float getNodeDistance(float dx, float dy);
+
+/// The kind of a spot as the shader takes it: its SpotKind, with KIND_RISES_IN_COLOR added for Spot::risesInColor
+unsigned getShaderKind(const Spot& spot);
 
 /// Half the width and the height in pixels of the map round the centre of a spot beyond which it adds nothing (the
 /// shader skips it there)

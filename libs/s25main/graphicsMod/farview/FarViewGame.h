@@ -177,7 +177,7 @@ private:
 /// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an
 /// own building in the chain of the economy view (a store only with the goods chosen, holding some of them), every own
 /// workshop while nothing is chosen and the productivity of all is shown, or an own military building in the military
-/// view as a plan
+/// view as a plan (on its map table the own headquarters too)
 bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
 
 /// The object whose highlight the sprites of object, drawn at node pt, take: for a worker standing in its building the
@@ -197,7 +197,7 @@ bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer, G
 bool glowsFlags();
 /// The economy view as a plan: the own flags drawn go into threads for its threads and the lights of its flow, the own
 /// buildings of its chain give the light of their roles and its workshops their gauges; the military view as a plan:
-/// the light of the own military buildings
+/// the light of the own military buildings, on its map table the circles of the headquarters
 void observeObject(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
                    const noBase& object, const DrawPoint& pos);
 
@@ -206,14 +206,16 @@ void observeObject(const frame::FrameContext& context, goods::Threads& threads, 
 /// too, else a glow comes and goes at the edge of the drawn nodes when the map scrolls. The ring is as wide as the
 /// reach of the glow of the view shown; no view, no ring. offset is the one of the world view (as for DrawPoint of a
 /// node).
-/// How much a building of another player is highlighted (mapLook::setHighlight), 0 not: a military building or
-/// catapult of a player the viewer is not allied with, where the viewer sees it now (visibility of its node), while the
-/// map table highlights enemies (mapTable::highlightsEnemy). The same for every such building, nothing of its troops;
-/// never a light, a circle, a band or the troops of a building of another player.
+/// How much a building of another player is highlighted (mapLook::setHighlight), 0 not: a military building, catapult
+/// or headquarters of a player the viewer is not allied with, where the viewer sees it now (visibility of its node),
+/// while the map table highlights enemies (mapTable::highlightsEnemy). The same for every such building, nothing of its
+/// troops; never a light, a band or the troops of a building of another player.
 float getEnemyHighlight(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
                         Visibility visibility, const noBaseBuilding& building);
 /// The mark of an enemy instead of the highlight (mapTable::marksEnemy) for such a building of another player at foot
-/// (world pixels), round the middle of its ground in the colour of its owner; the same for every such building
+/// (world pixels), round the middle of its ground in the colour of its owner; the same for every such building, but a
+/// headquarters bears the circle of the own one in its place (militaryPlan::getHeadquartersCircle), it too the same
+/// whatever its troops
 std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Params& params, unsigned viewerId,
                                  Visibility visibility, const noBaseBuilding& building, const PointF& foot);
 

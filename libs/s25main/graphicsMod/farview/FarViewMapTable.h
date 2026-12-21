@@ -20,7 +20,8 @@ enum class Visibility : uint8_t;
 /// the brighter. A grid of hexagons lies on the ground, a cell round a node as the triangles of the terrain meet at it.
 /// The own border is strong, those of others where the viewer sees them are dashes. The military buildings and
 /// catapults of enemies the viewer sees now are highlighted all alike, without a circle, or bear one plain mark in the
-/// colour of their owner.
+/// colour of their owner. A headquarters, the own one or that of an enemy seen now, bears the circle of the full power
+/// whatever soldiers stand in it, what rises from it in the colour of its owner.
 ///
 /// Display only: the power is that of the own buildings the military view as a plan reads already; of an enemy the
 /// highlight or the mark tells only what the map shows anyway, a building where the viewer sees it, nothing of its
@@ -99,7 +100,7 @@ float getPulsePhase(unsigned objId, float power);
 /// Forgets the pulses of buildings not seen for a while (a new frame starts)
 void forgetPulses();
 
-/// A military building or catapult of a player the viewer is not allied with (isEnemy) is highlighted (by
+/// A military building, catapult or headquarters of a player the viewer is not allied with (isEnemy) is highlighted (by
 /// Params::enemies): while the map table and the highlight of enemies are shown and only where the viewer sees the
 /// building now, never in the fog of war (there the map shows what it saw last). Also with the mark of enemies.
 bool highlightsEnemy(const Params& params, bool isEnemy, Visibility visibility);

@@ -1258,6 +1258,32 @@ BOOST_AUTO_TEST_CASE(OnlyTheOwnMilitaryBuildingsAreHighlightedInTheMilitaryPlan)
         BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, type, {}, {}));
 }
 
+BOOST_AUTO_TEST_CASE(OnTheMapTableTheOwnHeadquartersIsHighlightedWhileNothingIsChosen)
+{
+    constexpr unsigned viewer = 1, other = 2;
+    constexpr bool isMapTable = true;
+    constexpr std::array<unsigned, farView::NUM_RANKS> generals = {0, 0, 0, 0, 2};
+    const auto isShown = [&generals](const BuildingType type, const militaryPlan::Choice& choice,
+                                     const unsigned owner) {
+        return militaryPlan::isHighlighted(viewer, owner, type, generals, choice, isMapTable);
+    };
+    // Of the stores only the headquarters, and only the own one
+    BOOST_TEST(isShown(BuildingType::Headquarters, {}, viewer));
+    BOOST_TEST(!isShown(BuildingType::Headquarters, {}, other));
+    BOOST_TEST(!isShown(BuildingType::HarborBuilding, {}, viewer));
+    BOOST_TEST(!isShown(BuildingType::Storehouse, {}, viewer));
+    BOOST_TEST(isShown(BuildingType::Fortress, {}, viewer));
+    // No type of the window is the headquarters, a rank chosen finds its soldiers in it
+    militaryPlan::Choice choice;
+    choice.types = {BuildingType::Fortress};
+    BOOST_TEST(!isShown(BuildingType::Headquarters, choice, viewer));
+    choice.ranks = {4};
+    BOOST_TEST(isShown(BuildingType::Headquarters, choice, viewer));
+    choice = {};
+    choice.ranks = {0};
+    BOOST_TEST(!isShown(BuildingType::Headquarters, choice, viewer));
+}
+
 BOOST_AUTO_TEST_CASE(EachClickAddsATypeOrRankToTheChoiceOrTakesItOut)
 {
     constexpr unsigned viewer = 1, other = 2;

@@ -89,6 +89,25 @@ namespace {
         return facts;
     }
 
+    /// A headquarters with its pulse, nothing of the soldiers in it
+    BuildingFacts getHeadquartersFacts(const noBaseBuilding& building)
+    {
+        BuildingFacts facts;
+        facts.kind = BuildingFacts::Kind::Headquarters;
+        facts.pulsePhase = mapTable::getPulsePhase(building.getObjId(), militaryPlan::HEADQUARTERS_POWER);
+        return facts;
+    }
+
+    /// Puts into the facts what everyone sees of a building whose foot is drawn at foot (world pixels)
+    void addLooks(BuildingFacts& facts, const GameWorldBase& world, const noBaseBuilding& building, const PointF& foot)
+    {
+        facts.x = foot.x;
+        facts.y = foot.y;
+        facts.size = building.getSize();
+        facts.nation = building.getNation();
+        facts.color = world.getPlayer(building.getPlayer()).color;
+    }
+
     /// The soldiers standing in a building by their ranks: the troops of a military building, the soldiers in a store,
     /// none in others
     std::array<unsigned, NUM_RANKS> getSoldiers(const noBaseBuilding& building)
@@ -231,38 +250,49 @@ namespace {
 } // namespace
 
 namespace {
+    /// The military view as a plan highlights the building for the viewer by the choice of its window
+    bool isHighlightedInMilitaryPlan(const unsigned viewerId, const noBaseBuilding& building)
+    {
+        const bool isOnMapTable = building.getGOT() == GO_Type::NobHq && mapTable::getParams().isShown;
+        return militaryPlan::isHighlighted(viewerId, building.getPlayer(), building.getBuildingType(),
+                                           getSoldiers(building), militaryPlan::getChoice(), isOnMapTable);
+    }
+
     /// The military view as a plan: the light and the band of the own military buildings and catapults, the troops for
-    /// the symbols over them
+    /// the symbols over them, on the map table the circle of the own headquarters (without symbols: a store holds too
+    /// many soldiers for a row of them)
     void observeMilitary(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                          const DrawPoint& pos)
     {
-        if(object.getGOT() != GO_Type::NobMilitary && !isUsualBuilding(object.getGOT()))
+        const bool isHeadquarters = object.getGOT() == GO_Type::NobHq;
+        if(object.getGOT() != GO_Type::NobMilitary && !isHeadquarters && !isUsualBuilding(object.getGOT()))
             return;
         const auto& building = static_cast<const noBaseBuilding&>(object);
         const unsigned viewerId = context.world.viewer->getPlayerId();
-        // Of the buildings of others at most the mark of an enemy, never their light, band or troops (an enemy seen
-        // without the mark is highlighted, HighlightScope)
+        const PointF foot(static_cast<float>(pos.x), static_cast<float>(pos.y));
+        // Of the buildings of others at most the mark of an enemy (the circle of a headquarters), never their light,
+        // band or troops (an enemy seen without the mark is highlighted, HighlightScope)
         if(!isOwnLand(viewerId, building.getPlayer() + 1u))
         {
-            const std::optional<Spot> mark = getEnemyMark(
-              world, mapTable::getParams(), viewerId, context.world.viewer->getVisibility(building.getPos()), building,
-              PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+            const std::optional<Spot> mark =
+              getEnemyMark(world, mapTable::getParams(), viewerId,
+                           context.world.viewer->getVisibility(building.getPos()), building, foot);
             if(mark)
                 overlay::add(*mark);
             return;
         }
-        if(!militaryPlan::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
-                                        building.getBuildingType(), getSoldiers(building), militaryPlan::getChoice()))
+        if(!isHighlightedInMilitaryPlan(viewerId, building))
             return;
         BuildingFacts facts;
         if(object.getGOT() == GO_Type::NobMilitary)
         {
             facts = getMilitaryFacts(static_cast<const nobMilitary&>(object));
             facts.pulsePhase = mapTable::getPulsePhase(object.getObjId(), getMilitaryStrength(facts.soldiersByRank));
-            militaryPlan::addTroops(PointF(static_cast<float>(pos.x),
-                                           static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())),
+            militaryPlan::addTroops(foot - PointF(0.f, militaryPlan::getTopHeight(building.getSize())),
                                     facts.soldiersByRank);
-        } else if(building.getBuildingType() == BuildingType::Catapult)
+        } else if(isHeadquarters && mapTable::getParams().isShown)
+            facts = getHeadquartersFacts(building);
+        else if(building.getBuildingType() == BuildingType::Catapult)
         {
             facts.kind = BuildingFacts::Kind::Catapult;
             const militaryPlan::Params plan = militaryPlan::getParams();
@@ -273,11 +303,7 @@ namespace {
         const Renderer* renderer = getRenderer(View::Military);
         if(!renderer)
             return;
-        facts.x = static_cast<float>(pos.x);
-        facts.y = static_cast<float>(pos.y);
-        facts.size = building.getSize();
-        facts.nation = building.getNation();
-        facts.color = world.getPlayer(building.getPlayer()).color;
+        addLooks(facts, world, building, foot);
         for(const Spot& spot : renderer->getSpots(facts))
             overlay::add(spot);
     }
@@ -290,11 +316,11 @@ namespace {
         return !isOwnLand(viewerId, ownerId + 1u) && !world.getPlayer(viewerId).isAlly(ownerId);
     }
 
-    /// A military building or catapult of a player the viewer is not allied with
+    /// A military building, catapult or headquarters of a player the viewer is not allied with
     bool isEnemyBuilding(const GameWorldBase& world, const unsigned viewerId, const noBaseBuilding& building)
     {
-        const bool isMilitary =
-          building.getGOT() == GO_Type::NobMilitary || building.getBuildingType() == BuildingType::Catapult;
+        const bool isMilitary = building.getGOT() == GO_Type::NobMilitary || building.getGOT() == GO_Type::NobHq
+                                || building.getBuildingType() == BuildingType::Catapult;
         return isMilitary && isEnemyPlayer(world, viewerId, building.getPlayer());
     }
 } // namespace
@@ -312,6 +338,13 @@ std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Par
 {
     if(!mapTable::marksEnemy(params, isEnemyBuilding(world, viewerId, building), visibility))
         return std::nullopt;
+    // (with a share or a glow of 0 no circle is drawn: the plain mark then)
+    if(building.getGOT() == GO_Type::NobHq && mapTable::hasRuneCircle(params) && militaryPlan::getParams().glow > 0.f)
+    {
+        BuildingFacts facts = getHeadquartersFacts(building);
+        addLooks(facts, world, building, foot);
+        return militaryPlan::getHeadquartersCircle(params.hasNationOrnament, facts);
+    }
     const PointF middle = foot + militaryPlan::getGroundMiddle(building.getSize(), building.getNation());
     return mapTable::getEnemyMark(params, middle.x, middle.y, world.getPlayer(building.getPlayer()).color);
 }
@@ -363,8 +396,7 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
         if(!isBuilding(object.getGOT()))
             return false;
         const auto& building = static_cast<const noBaseBuilding&>(object);
-        return militaryPlan::isHighlighted(viewerId, building.getPlayer(), building.getBuildingType(),
-                                           getSoldiers(building), militaryPlan::getChoice());
+        return isHighlightedInMilitaryPlan(viewerId, building);
     }
     if(showsEconomyPlan())
     {

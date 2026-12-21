@@ -676,6 +676,7 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
                                                                  {"FV_KIND_PULSE_FRONT", SpotKind::PulseFront}};
     for(const auto& [name, kind] : kinds)
         BOOST_TEST(fs.constants.at(name) == static_cast<double>(static_cast<unsigned>(kind)), name);
+    BOOST_TEST(fs.constants.at("FV_KIND_RISES_IN_COLOUR") == farView::overlay::KIND_RISES_IN_COLOR);
     // The pulse of a catapult reads its strength in the steps the code packs it in
     BOOST_TEST(fs.constants.at("FV_PULSE_WHOLE") == farView::reachPulse::STRENGTH_STEPS);
     // The sparks of the circle of the map table rise within its extent

@@ -30,6 +30,9 @@ namespace graphicsMod::farView::militaryPlan {
 /// halfway between the farthest node it reaches and the first it does not
 constexpr float CATAPULT_REACH_NODES = 13.5f;
 
+/// The power a headquarters shows, whatever soldiers stand in it: that of the strongest troops (getMilitaryStrength)
+constexpr float HEADQUARTERS_POWER = 1.f;
+
 /// The values of the settings in their units
 struct Params
 {
@@ -79,14 +82,21 @@ void chooseRank(unsigned rank);
 void clearChoice();
 
 /// The building is highlighted in the military view as a plan: it belongs to the viewer (owner and viewer are player
-/// numbers), and with nothing chosen it is of a military type, else it is of a type chosen or soldiers of a rank
-/// chosen stand in it (soldiersByRank, its troops or the soldiers in a store). What others own is never highlighted.
+/// numbers), and with nothing chosen it is of a military type (on the map table the headquarters too: who loses it
+/// loses the game), else it is of a type chosen or soldiers of a rank chosen stand in it (soldiersByRank, its troops or
+/// the soldiers in a store). What others own is never highlighted.
 bool isHighlighted(unsigned viewerId, unsigned ownerId, BuildingType type,
-                   const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice);
+                   const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice,
+                   bool isMapTable = false);
+
+/// The circle of the map table under a headquarters, whoever owns it: that of a fortress at the full power whatever
+/// soldiers stand in it, what rises from it in the colour of its owner
+Spot getHeadquartersCircle(bool hasNationOrnament, const BuildingFacts& building);
 
 /// The spots of the military view as a plan: a white light on the ground under a military building, the stronger and
 /// wider the more power its troops have (getMilitaryStrength), or the circle of the map table of that size with the
-/// power as its strength, and the band of the reach of a catapult
+/// power as its strength, the same at the full power under a headquarters (getHeadquartersCircle), and the band of the
+/// reach of a catapult
 class PlanRenderer final : public Renderer
 {
 public:

@@ -34,10 +34,11 @@ struct BuildingFacts
 {
     enum class Kind
     {
-        Military,   ///< a military building: soldiersByRank is valid
-        Production, ///< a building that produces: productivity is valid
-        Chain,      ///< a building in the chain of the chosen good: role, stage and stored are valid
-        Catapult    ///< a catapult: only where it stands
+        Military,    ///< a military building: soldiersByRank is valid
+        Production,  ///< a building that produces: productivity is valid
+        Chain,       ///< a building in the chain of the chosen good: role, stage and stored are valid
+        Catapult,    ///< a catapult: only where it stands
+        Headquarters ///< a headquarters: only where it stands and whose it is, nothing of its soldiers
     };
     Kind kind = Kind::Production;
     /// Foot of the building in world pixels as the objects draw it
@@ -97,6 +98,9 @@ struct Spot
     float x, y, radius, strength;
     unsigned color;
     SpotKind kind = SpotKind::Round;
+    /// A circle of the map table: the color is only that of what rises from it (the ornament risen, the sparks and the
+    /// motes), the circle on the ground stays bronze
+    bool risesInColor = false;
 };
 
 /// The graphic side of a view: what it draws for a building. It knows nothing of how the view got chosen (FarViewMode,

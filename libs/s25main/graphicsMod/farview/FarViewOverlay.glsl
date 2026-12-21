@@ -36,6 +36,9 @@ const int FV_KIND_PLINTH_EARS = 7;
 // 4)
 const int FV_KIND_CIRCLE_FIRST = 8;
 const int FV_KIND_CIRCLE_LAST = 11;
+// Added to the kind of a circle whose colour is only that of what rises from it, its ground stays bronze
+// (FarViewOverlay.h KIND_RISES_IN_COLOR)
+const int FV_KIND_RISES_IN_COLOUR = 32;
 
 // Pixels of the map per node of the radius of a band beyond which a spot is skipped, across and down
 // (FarViewOverlay::getExtent gives the code the same)
@@ -380,10 +383,11 @@ vec4 fvOver(vec4 below, vec3 colour, float alpha)
 }
 
 // The circle of the map table at the offset d from its middle, a the spot (radius in whole pixels with the phase of
-// the pulse as the fraction in z, power in w), seed its own place of the sparks, ornament that of its nation (0 the
-// ticks), screenPx the pixels of the map per pixel of the screen
-void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float screenPx, inout vec4 ink,
-                  inout vec3 add, inout vec3 mark)
+// the pulse as the fraction in z, power in w), colour that of the circle on the ground, riseColour that of what rises
+// from it, seed its own place of the sparks, ornament that of its nation (0 the ticks), screenPx the pixels of the map
+// per pixel of the screen
+void fvRuneCircle(vec2 d, vec4 a, vec3 colour, vec3 riseColour, float seed, int ornament, float screenPx,
+                  inout vec4 ink, inout vec3 add, inout vec3 mark)
 {
     float radius = floor(a.z);
     float phase = fract(a.z);
@@ -427,7 +431,7 @@ void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float s
     if(risen > 0.0 && fvRuneRise.x > 0.0)
     {
         vec2 up = fvCircleOrnament(d + vec2(0.0, lift), radius, phase, ornament, screenPx);
-        mark = max(mark, colour * bright * FV_RUNE_RISEN_LIGHT * risen * max(up.x, up.y * FV_ORNAMENT_FILL));
+        mark = max(mark, riseColour * bright * FV_RUNE_RISEN_LIGHT * risen * max(up.x, up.y * FV_ORNAMENT_FILL));
         ornamentA *= mix(1.0, FV_RUNE_RISEN_GROUND, risen);
     }
     if(ornamentA.y > 0.0)
@@ -453,7 +457,7 @@ void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float s
         vec2 spark = start + vec2(sin(t * 5.0 + own * 6.0) * 3.0, -t * FV_RUNE_RISE);
         float px = length(d - spark) / (screenPx * line);
         float sparkA = (1.0 - smoothstep(0.5, 1.6, px)) * sin(3.14159265 * t) * clamp(sparks - float(k), 0.0, 1.0);
-        mark = max(mark, colour * bright * sparkA);
+        mark = max(mark, riseColour * bright * sparkA);
     }
     // Motes of light rising from the ornament risen of a strong circle, slower and finer than the sparks
     float motes = fvRuneRise.y * risen;
@@ -470,7 +474,7 @@ void fvRuneCircle(vec2 d, vec4 a, vec3 colour, float seed, int ornament, float s
         vec2 mote = start + vec2(sin(t * 3.0 + own * 9.0) * 2.0, -t * (FV_RUNE_RISE - fvRuneRise.x));
         float px = length(d - mote) / (screenPx * line);
         float moteA = (1.0 - smoothstep(0.3, 1.2, px)) * sin(3.14159265 * t) * clamp(motes - float(k), 0.0, 1.0);
-        mark = max(mark, mix(colour, vec3(1.0), 0.35) * bright * moteA);
+        mark = max(mark, mix(riseColour, vec3(1.0), 0.35) * bright * moteA);
     }
 }
 
@@ -645,12 +649,18 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         vec4 b = fvB[i];
         vec2 d = w - a.xy;
         int kind = int(b.w + 0.5);
+        vec3 groundColour = b.rgb;
+        if(kind >= FV_KIND_RISES_IN_COLOUR)
+        {
+            kind -= FV_KIND_RISES_IN_COLOUR;
+            groundColour = FV_PLATE_BRONZE;
+        }
         if(kind == FV_KIND_RUNE_CIRCLE || (kind >= FV_KIND_CIRCLE_FIRST && kind <= FV_KIND_CIRCLE_LAST))
         {
             if(abs(d.x) > a.z * 1.1 || d.y > a.z * 0.6 || d.y < -(a.z * 0.6 + FV_RUNE_RISE + 4.0))
                 continue;
             int ornament = kind == FV_KIND_RUNE_CIRCLE ? 0 : kind - FV_KIND_CIRCLE_FIRST + 1;
-            fvRuneCircle(d, a, b.rgb, fvHash(a.xy), ornament, abs(planScale.x), ink, add, mark);
+            fvRuneCircle(d, a, groundColour, b.rgb, fvHash(a.xy), ornament, abs(planScale.x), ink, add, mark);
             continue;
         }
         if(kind == FV_KIND_ENEMY_MARK)

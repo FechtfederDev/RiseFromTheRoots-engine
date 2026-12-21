@@ -27,6 +27,8 @@ namespace {
     constexpr float GLOW_LEAST_SHARE = 0.3f;
     constexpr float GLOW_FULL_SHARE = 0.8f;
     constexpr unsigned GLOW_COLOR = 0xFFFFFFFF;
+    /// Radius in world pixels of the light or the circle under a building of a power from 0 to 1
+    float getGlowRadius(const float power) { return (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH; }
     /// The circle of the map table: pale bronze, engraved light on the slate
     constexpr unsigned RUNE_COLOR = 0xFFF2D49A;
     /// The middle of the ground of a building from its foot in world pixels, for each nation (Africans, Japanese,
@@ -137,12 +139,12 @@ void clearChoice()
 }
 
 bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const BuildingType type,
-                   const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice)
+                   const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice, const bool isMapTable)
 {
     if(!isOwnLand(viewerId, ownerId + 1u))
         return false;
     if(choice.isEmpty())
-        return isMilitaryType(type);
+        return isMilitaryType(type) || (isMapTable && type == BuildingType::Headquarters);
     if(choice.hasType(type))
         return true;
     if(!isMilitaryType(type) && !isStoreType(type))
@@ -155,6 +157,33 @@ bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const Buildi
     return false;
 }
 
+namespace {
+    /// The circle of the map table under a building of a power above 0 to 1, as strong as its power
+    Spot getCircle(const bool hasNationOrnament, const BuildingFacts& building, const float power)
+    {
+        const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size, building.nation);
+        const float radius = packRadiusAndPhase(getGlowRadius(power), building.pulsePhase);
+        const SpotKind kind = mapTable::getCircleKind(hasNationOrnament, building.nation);
+        return Spot{middle.x, middle.y, radius, power, RUNE_COLOR, kind};
+    }
+
+    /// The plain white light on the ground under a building of a power above 0 to 1
+    Spot getGroundLight(const float glow, const BuildingFacts& building, const float power)
+    {
+        const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size, building.nation);
+        return Spot{middle.x, middle.y, getGlowRadius(power),
+                    glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)), GLOW_COLOR};
+    }
+} // namespace
+
+Spot getHeadquartersCircle(const bool hasNationOrnament, const BuildingFacts& building)
+{
+    Spot circle = getCircle(hasNationOrnament, building, HEADQUARTERS_POWER);
+    circle.color = building.color;
+    circle.risesInColor = true;
+    return circle;
+}
+
 std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
 {
     switch(building.kind)
@@ -164,15 +193,16 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
             const float power = getMilitaryStrength(building.soldiersByRank);
             if(power <= 0.f || params_.glow <= 0.f)
                 return {};
-            const float radius = (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH;
-            const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size, building.nation);
             if(params_.hasRuneCircle)
-                return {Spot{middle.x, middle.y, packRadiusAndPhase(radius, building.pulsePhase), power, RUNE_COLOR,
-                             mapTable::getCircleKind(params_.hasNationOrnament, building.nation)}};
-            return {Spot{middle.x, middle.y, radius,
-                         params_.glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)),
-                         GLOW_COLOR}};
+                return {getCircle(params_.hasNationOrnament, building, power)};
+            return {getGroundLight(params_.glow, building, power)};
         }
+        case BuildingFacts::Kind::Headquarters:
+            if(params_.glow <= 0.f)
+                return {};
+            if(params_.hasRuneCircle)
+                return {getHeadquartersCircle(params_.hasNationOrnament, building)};
+            return {getGroundLight(params_.glow, building, HEADQUARTERS_POWER)};
         case BuildingFacts::Kind::Catapult:
             if(reachPulse::isShown(params_.pulse, params_.hasBandRim))
                 return {reachPulse::getSpot(params_.pulse, building.x, building.y, CATAPULT_REACH_NODES,

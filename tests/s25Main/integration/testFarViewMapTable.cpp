@@ -3,13 +3,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GamePlayer.h"
+#include "buildings/nobHQ.h"
 #include "buildings/nobMilitary.h"
 #include "factories/BuildingFactory.h"
 #include "figures/nofPassiveSoldier.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewThreads.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
 #include "world/GameWorldViewer.h"
@@ -17,6 +23,7 @@
 #include "gameData/MilitaryConsts.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -24,6 +31,8 @@
 namespace farView = graphicsMod::farView;
 namespace mapTable = graphicsMod::farView::mapTable;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
+namespace overlay = graphicsMod::farView::overlay;
+namespace reg = graphicsMod::reg;
 
 namespace {
 /// Two players far enough apart that the viewer does not see the land of the other
@@ -99,6 +108,49 @@ farView::SoldierLighting getEnemyLighting()
 const DrawPoint FIGHT(100, 200);
 constexpr std::array<GLfloat, 8> LEFT_QUAD{80.f, 180.f, 80.f, 200.f, 96.f, 200.f, 96.f, 180.f};
 constexpr std::array<GLfloat, 8> RIGHT_QUAD{104.f, 180.f, 104.f, 200.f, 120.f, 200.f, 120.f, 180.f};
+
+/// The military view as a plan on its map table, nothing chosen in its window, the players in colours of their own
+struct MapTableFixture : EnemyFixture
+{
+    MapTableFixture()
+    {
+        world.getPlayer(VIEWER).color = 0xFF0079DBu;
+        world.getPlayer(ENEMY).color = 0xFF9A75BEu;
+        reg::resetToDefaults();
+        for(const reg::Key key : {reg::Key::far_view, reg::Key::far_view_sites, reg::Key::far_view_military_plan,
+                                  reg::Key::far_view_military_table, reg::Key::far_view_military_enemy_mark})
+            reg::set(key, 1);
+        reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+        militaryPlan::clearChoice();
+        BOOST_TEST_REQUIRE(mapTable::hasRuneCircle(mapTable::getParams()));
+    }
+    ~MapTableFixture()
+    {
+        militaryPlan::clearChoice();
+        reg::resetToDefaults();
+    }
+
+    const noBaseBuilding& getHeadquarters(const unsigned player) const
+    {
+        const auto* headquarters = world.getSpecObj<noBaseBuilding>(world.getPlayer(player).getHQPos());
+        BOOST_TEST_REQUIRE(headquarters);
+        return *headquarters;
+    }
+
+    /// The spots a frame of the viewer draws for the building
+    std::vector<farView::Spot> getSpots(const noBaseBuilding& building) const
+    {
+        const GameWorldViewer viewer(VIEWER, world);
+        graphicsMod::frame::FrameContext context;
+        context.world.viewer = &viewer;
+        farView::goods::Threads threads;
+        overlay::begin();
+        farView::observeObject(context, threads, world, building, DrawPoint(100, 200));
+        std::vector<farView::Spot> spots = overlay::getSpots();
+        overlay::begin();
+        return spots;
+    }
+};
 
 /// The players of a fight in colours of their own, as the game gives every player one
 struct FightFixture : EnemyFixture
@@ -231,6 +283,67 @@ BOOST_FIXTURE_TEST_CASE(TheMarkOfAnEnemyIsTheSameWhateverItsTroopsAndLiesAsTheOw
       markOf(world, build(world, BuildingType::Catapult, ENEMY, Position(4, 4)), Visibility::Visible);
     BOOST_TEST_REQUIRE(onCatapult.has_value());
     BOOST_TEST((onCatapult->kind == farView::SpotKind::EnemyMark));
+}
+
+BOOST_FIXTURE_TEST_CASE(TheOwnHeadquartersBearsItsCircleOnTheMapTableOnly, MapTableFixture)
+{
+    const noBaseBuilding& headquarters = getHeadquarters(VIEWER);
+    BOOST_TEST(farView::isHighlightedBuilding(VIEWER, headquarters));
+    const std::vector<farView::Spot> spots = getSpots(headquarters);
+    BOOST_TEST_REQUIRE(spots.size() == 1u);
+    BOOST_TEST(spots[0].strength == militaryPlan::HEADQUARTERS_POWER);
+    BOOST_TEST(spots[0].color == world.getPlayer(VIEWER).color);
+    BOOST_TEST(spots[0].risesInColor);
+    // A type chosen in the window: not the headquarters
+    militaryPlan::chooseType(BuildingType::Fortress);
+    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, headquarters));
+    BOOST_TEST(getSpots(headquarters).empty());
+    militaryPlan::clearChoice();
+    // Without the map table as any other store
+    reg::set(reg::Key::far_view_military_table, 0);
+    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, headquarters));
+    BOOST_TEST(getSpots(headquarters).empty());
+}
+
+BOOST_FIXTURE_TEST_CASE(TheHeadquartersOfAnEnemyBearsItsCircleInPlaceOfTheMarkOnlyWhereSeenNow, MapTableFixture)
+{
+    const noBaseBuilding& headquarters = getHeadquarters(ENEMY);
+    // Never seen: nothing
+    BOOST_TEST(getSpots(headquarters).empty());
+    BOOST_TEST(!markOf(world, headquarters, Visibility::FogOfWar));
+    BOOST_TEST(highlightOf(world, headquarters, Visibility::FogOfWar) == 0.f);
+    world.makeVisibleAroundPoint(headquarters.getPos(), 1, VIEWER);
+    const std::vector<farView::Spot> spots = getSpots(headquarters);
+    // One circle, as strong as the own, no mark besides
+    BOOST_TEST_REQUIRE(spots.size() == 1u);
+    const std::vector<farView::Spot> own = getSpots(getHeadquarters(VIEWER));
+    BOOST_TEST_REQUIRE(own.size() == 1u);
+    BOOST_TEST((spots[0].kind != farView::SpotKind::EnemyMark));
+    BOOST_TEST(spots[0].strength == own[0].strength);
+    BOOST_TEST(spots[0].risesInColor);
+    BOOST_TEST(spots[0].color == world.getPlayer(ENEMY).color);
+    BOOST_TEST(highlightOf(world, headquarters, Visibility::Visible) == getShownParams().enemies);
+    // Other soldiers in it: the same circle
+    PeopleCounts generals;
+    generals[Job::General] = 20;
+    world.getPlayer(ENEMY).getHQ()->addToInventory(generals, true);
+    const std::vector<farView::Spot> withGenerals = getSpots(headquarters);
+    BOOST_TEST_REQUIRE(withGenerals.size() == 1u);
+    BOOST_TEST(std::floor(withGenerals[0].radius) == std::floor(spots[0].radius));
+    BOOST_TEST(withGenerals[0].strength == spots[0].strength);
+    // Without the circles the plain mark of every enemy
+    mapTable::Params params = getMarkParams();
+    params.rune = 0.f;
+    const auto mark = farView::getEnemyMark(world, params, VIEWER, Visibility::Visible, headquarters, FOOT);
+    BOOST_TEST_REQUIRE(mark.has_value());
+    BOOST_TEST((mark->kind == farView::SpotKind::EnemyMark));
+    // An ally is no enemy
+    for(const unsigned player : {VIEWER, ENEMY})
+        world.getPlayer(player).team = Team::Team1;
+    for(const unsigned player : {VIEWER, ENEMY})
+        world.getPlayer(player).makeStartPacts();
+    BOOST_TEST_REQUIRE(world.getPlayer(VIEWER).isAlly(ENEMY));
+    BOOST_TEST(getSpots(headquarters).empty());
 }
 
 BOOST_FIXTURE_TEST_CASE(AnOwnSoldierFightingKeepsHisLightAtHisSideOfTheFight, FightFixture)

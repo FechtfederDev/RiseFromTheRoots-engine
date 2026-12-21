@@ -77,6 +77,13 @@ float getNodeDistance(const float dx, const float dy)
     return std::max(rows, (std::abs(dx) / NODE_WIDTH) + (rows / 2.f));
 }
 
+unsigned getShaderKind(const Spot& spot)
+{
+    const auto kind = static_cast<unsigned>(spot.kind);
+    RTTR_Assert(kind < KIND_RISES_IN_COLOR);
+    return spot.risesInColor ? kind + KIND_RISES_IN_COLOR : kind;
+}
+
 std::array<float, 2> getExtent(const Spot& spot)
 {
     switch(spot.kind)
@@ -195,7 +202,7 @@ void upload(const unsigned program, const Screen& screen, const Tile& tile)
                            spot->y + static_cast<float>(screen.mapOffset.y), spot->radius, spot->strength});
         b.insert(b.end(), {static_cast<float>((spot->color >> 16) & 0xFF) / 255.f,
                            static_cast<float>((spot->color >> 8) & 0xFF) / 255.f,
-                           static_cast<float>(spot->color & 0xFF) / 255.f, static_cast<float>(spot->kind)});
+                           static_cast<float>(spot->color & 0xFF) / 255.f, static_cast<float>(getShaderKind(*spot))});
     }
     glUniform4fv(glGetUniformLocation(program, "fvA"), count, a.data());
     glUniform4fv(glGetUniformLocation(program, "fvB"), count, b.data());

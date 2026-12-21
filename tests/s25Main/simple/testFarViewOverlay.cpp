@@ -192,6 +192,48 @@ BOOST_AUTO_TEST_CASE(TheCircleOfTheMapTableTakesThePowerOfTheTroops)
     BOOST_TEST(withPhase - std::floor(withPhase) == 0.25f, boost::test_tools::tolerance(0.01f));
 }
 
+BOOST_AUTO_TEST_CASE(AHeadquartersHasTheCircleOfAFullFortressWithWhatRisesInTheColourOfItsOwner)
+{
+    militaryPlan::Params params{1.f, 0.2f, 1.f};
+    params.hasRuneCircle = true;
+    params.hasNationOrnament = true;
+    farView::BuildingFacts fortress = makeFortress(0);
+    fortress.soldiersByRank = {0, 0, 0, 0, 9};
+    fortress.size = BuildingQuality::Castle;
+    fortress.pulsePhase = 0.25f;
+    farView::BuildingFacts headquarters = fortress;
+    headquarters.kind = farView::BuildingFacts::Kind::Headquarters;
+    headquarters.color = 0xFF102030u;
+    // Whatever soldiers it holds: the facts of a headquarters tell nothing of them
+    headquarters.soldiersByRank = {};
+    const auto circleOf = [&params](const farView::BuildingFacts& building) {
+        const auto spots = militaryPlan::PlanRenderer(params).getSpots(building);
+        BOOST_TEST_REQUIRE(spots.size() == 1u);
+        return spots[0];
+    };
+    const farView::Spot full = circleOf(fortress);
+    const farView::Spot circle = circleOf(headquarters);
+    BOOST_TEST((circle.kind == full.kind));
+    BOOST_TEST(circle.x == full.x);
+    BOOST_TEST(circle.y == full.y);
+    BOOST_TEST(circle.radius == full.radius);
+    BOOST_TEST(circle.strength == full.strength);
+    // Its ground stays bronze as that of the fortress, what rises is in the colour of the owner
+    BOOST_TEST(!full.risesInColor);
+    BOOST_TEST(circle.risesInColor);
+    BOOST_TEST(circle.color == headquarters.color);
+    // The shader tells them apart by the kind, the circle reaches as far
+    BOOST_TEST(overlay::getShaderKind(full) == static_cast<unsigned>(full.kind));
+    BOOST_TEST(overlay::getShaderKind(circle) == static_cast<unsigned>(full.kind) + overlay::KIND_RISES_IN_COLOR);
+    BOOST_TEST(overlay::getExtent(circle) == overlay::getExtent(full), boost::test_tools::per_element());
+    // Without the circle the plain light of a full fortress, with the glow off nothing
+    params.hasRuneCircle = false;
+    BOOST_TEST(circleOf(headquarters).strength == circleOf(fortress).strength);
+    BOOST_TEST(!circleOf(headquarters).risesInColor);
+    params.glow = 0.f;
+    BOOST_TEST(militaryPlan::PlanRenderer(params).getSpots(headquarters).empty());
+}
+
 BOOST_AUTO_TEST_CASE(TheCircleLiesInTheMiddleOfTheGroundOfItsBuilding)
 {
     militaryPlan::Params params{1.f, 0.2f, 1.f};
