@@ -142,6 +142,8 @@ private:
     std::optional<forestWind::TreeScope> wind_;
     /// A tree swaying smoothly
     std::optional<treePace::TreeScope> pace_;
+    /// An object whose ground patch was drawn before the objects draws its body only
+    std::optional<spriteHook::BodyScope> patchBody_;
     /// The idle catapult on the roof of a catapult house sits on its HD body
     std::optional<spriteHook::AttachmentScope> attachment_;
     bool isObjectDrawn_;

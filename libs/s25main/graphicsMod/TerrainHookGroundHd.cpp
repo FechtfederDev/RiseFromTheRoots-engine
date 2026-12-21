@@ -12,6 +12,8 @@
 #include "hd/HdPng.h"
 #include "s25util/Log.h"
 #include <algorithm>
+#include <array>
+#include <string_view>
 
 // The HD ground of the ground layer of the terrain hook: the HD texture per terrain from the active HD package with its
 // tint and tone, the HD stones at the lava and the ice of the floes drawn by the water shader.
@@ -128,6 +130,25 @@ const hdGround::Tile* TerrainHook::Ground::getHdLavaStones(unsigned terrain) con
 const hdGround::Paint* TerrainHook::Ground::getHdPaint(MapIdx<MapTerrain> t) const
 {
     return t.value < hdPaints_.size() && hdPaints_[t.value].tile ? &hdPaints_[t.value] : nullptr;
+}
+
+const hdGround::Paint* TerrainHook::Ground::getSandPaint() const
+{
+    // The sand of each landscape that has one, in the order taken: the desert of the greenland, the light steppe of the
+    // wasteland (the terrains of the other landscapes are not loaded, numFrames 0)
+    constexpr std::array<std::string_view, 2> SAND_TERRAINS = {"gl_desert1", "wl_lSteppe"};
+    for(const std::string_view name : SAND_TERRAINS)
+    {
+        for(const auto t : view_.terrainIndices())
+        {
+            if(view_.get(t).name == name && view_.get(t).numFrames > 0)
+            {
+                if(const hdGround::Paint* paint = getHdPaint(t))
+                    return paint;
+            }
+        }
+    }
+    return nullptr;
 }
 
 waterSurface::FloeIce TerrainHook::Ground::getFloeIce() const

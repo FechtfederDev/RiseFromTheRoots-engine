@@ -16,6 +16,7 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/terrain/GroundPatches.h"
 #include "graphicsMod/wind/ForestWind.h"
 #include "graphicsMod/wind/TreePace.h"
 #include "hd/HdAssets.h"
@@ -38,6 +39,30 @@ namespace {
     castShadow::Renderer* currentShadows = nullptr;
     std::optional<Position> currentFoot;
     const glSmartBitmap* currentAttachmentBody = nullptr;
+    groundPatches::Patches* currentPatches = nullptr;
+    bool drawsBodies = false;
+
+    /// In the ground pass (PatchScope): adds the patch of the sprite, true if the sprite is not to be drawn
+    bool collectPatch(const Texture& texture, const bool shadow, const Arrays* arrays)
+    {
+        if(!currentPatches)
+            return false;
+        if(texture.patch && !shadow && arrays)
+            currentPatches->add(texture, *arrays);
+        return true;
+    }
+
+    /// The texture a sprite is drawn with: without its ground patch inside a BodyScope (texture 0: nothing to draw)
+    Texture getDrawnTexture(const Texture& texture)
+    {
+        if(!drawsBodies || !texture.patch)
+            return texture;
+        Texture result = texture;
+        result.texture = texture.patchBody;
+        // (the ground color belongs to the whole texture)
+        result.groundBody = result.groundShade = 0;
+        return result;
+    }
 
     /// Alpha test of a sprite in the colours of the map look: without the shadow of the original drawn into it
     float getColourMinAlpha(const Texture& texture, const castShadow::SpriteUse use)
@@ -161,6 +186,26 @@ PointF getAttachmentShift(const libsiedler2::ArchivItem_BitmapBase& bmp)
     return hdAssets::getAttachmentOffset(bmp, *currentAttachmentBody);
 }
 
+PatchScope::PatchScope(groundPatches::Patches& patches) : prev_(currentPatches)
+{
+    currentPatches = &patches;
+}
+
+PatchScope::~PatchScope()
+{
+    currentPatches = prev_;
+}
+
+BodyScope::BodyScope() : prev_(drawsBodies)
+{
+    drawsBodies = true;
+}
+
+BodyScope::~BodyScope()
+{
+    drawsBodies = prev_;
+}
+
 ReplaceScope::ReplaceScope(Replacement& replacement) : prev_(currentReplacement)
 {
     currentReplacement = &replacement;
@@ -215,6 +260,10 @@ Texture getTexture(glArchivItem_BitmapBase& bmp)
             result.height = hdTex->heightTexture;
             result.ground = hdTex->groundTexture;
             result.geometryScale = hdTex->geometryScale;
+            result.patch = hdTex->patch.texture;
+            result.patchCore = hdTex->patch.core;
+            result.patchCover = hdTex->patch.cover;
+            result.patchBody = hdTex->patch.body;
         }
     }
     return result;
@@ -268,17 +317,24 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
     return result;
 }
 
-void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays* arrays)
+void draw(const Texture& wholeTexture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays* arrays)
 {
     RTTR_Assert(numVertices > 0 && numVertices % 4 == 0); // quads
+    if(collectPatch(wholeTexture, shadow, arrays))
+        return;
     if(currentObserver)
         currentObserver->onSprite(playerColor, arrays, numVertices);
     // Rendered fire and smoke collected under this sprite are drawn before it
-    effectBatch::beforeSprite(arrays, numVertices, texture.texture);
+    effectBatch::beforeSprite(arrays, numVertices, wholeTexture.texture);
     // Object list of the mask pass: the sprite as the mask pass draws it, before the cast shadows leave out the shadows
     // of the original (the mask keeps them)
     if(objectList::isRecording())
-        objectList::addSprite(texture, numVertices, playerColor, shadow, arrays);
+        objectList::addSprite(wholeTexture, numVertices, playerColor, shadow, arrays);
+    const Texture texture = getDrawnTexture(wholeTexture);
+    if(!texture.texture)
+        return;
+    if(texture.texture != wholeTexture.texture)
+        VIDEODRIVER.bindTexture(texture.texture);
     // Cast shadows: the shadows of the original are left out, the objects cast their own (a frame of a blended sway
     // in its share)
     const SpriteShadows castShadows(texture, numVertices, shadow, arrays);
@@ -305,10 +361,12 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, boo
     }
 }
 
-bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays& arrays)
+bool collect(const Texture& wholeTexture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays& arrays)
 {
     RTTR_Assert(numVertices > 0 && numVertices % 4 == 0); // quads
     RTTR_Assert(arrays.vertices && arrays.texCoords);
+    if(collectPatch(wholeTexture, shadow, &arrays))
+        return true;
     if(!spriteBatch::isCollecting())
         return false;
     if(currentObserver)
@@ -317,9 +375,12 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
     // is not set up, nothing to switch), the object list, the cast shadows
     Arrays noColorArray = arrays;
     noColorArray.colors = nullptr;
-    effectBatch::beforeSprite(&noColorArray, numVertices, texture.texture);
+    effectBatch::beforeSprite(&noColorArray, numVertices, wholeTexture.texture);
     if(objectList::isRecording())
-        objectList::addSprite(texture, numVertices, playerColor, shadow, &arrays);
+        objectList::addSprite(wholeTexture, numVertices, playerColor, shadow, &arrays);
+    const Texture texture = getDrawnTexture(wholeTexture);
+    if(!texture.texture)
+        return true;
     const bool groundShaded =
       !shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade();
     // (a frame of a blended sway casts and covers in its share)

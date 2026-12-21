@@ -122,6 +122,35 @@ private:
 bool areVariantsShown();
 void setVariantsShown(bool shown);
 
+/// Ground patch of a sprite (fields "bodenfleck" and "koerper" next to "ebenen", images of the size of the image): the
+/// part of the sprite that lies flat on the ground (the sand of a charcoal pile) and the image
+/// without it. The patches of objects close to each other merge into one area (graphicsMod::groundPatches), drawn
+/// before all objects; the object draws its body then. Without "koerper" the sprite is all patch. A missing or broken
+/// image leaves the sprite without a patch, drawn whole as without the fields.
+struct GroundPatch
+{
+    /// The patch as it is, its core (the patch without its rim, see makeGroundPatchCore) and its cover (white, the
+    /// alpha the share of the neighbourhood covered, see makeGroundPatchCover); 0 for all: no patch
+    unsigned texture = 0;
+    unsigned core = 0;
+    unsigned cover = 0;
+    /// The image without the patch, 0: nothing but the patch
+    unsigned body = 0;
+};
+/// Rim of a ground patch: texels whose neighbourhood of this many pixels of the original is not mostly covered
+constexpr float GROUND_PATCH_RIM = 4.f;
+/// The core of a ground patch (patch: image of the patch, factor: its HD factor): the patch with the alpha of each
+/// texel scaled down by how little its neighbourhood (GROUND_PATCH_RIM) is covered, from all where it is covered
+/// almost fully to nothing where only about two thirds are. A frayed rim of grains or tufts drops out, the inside
+/// stays as it is.
+libsiedler2::PixelBufferBGRA makeGroundPatchCore(const libsiedler2::PixelBufferBGRA& patch, unsigned factor);
+/// The cover of a ground patch: white, its alpha the share of the neighbourhood (GROUND_PATCH_RIM) of each texel
+/// covered by the patch. About half at the edge of a solid patch, lower in a frayed rim, so an edge can be drawn
+/// anywhere across the rim.
+libsiedler2::PixelBufferBGRA makeGroundPatchCover(const libsiedler2::PixelBufferBGRA& patch, unsigned factor);
+/// Number of entries of the loaded package with a ground patch
+unsigned getNumGroundPatches();
+
 struct Texture
 {
     unsigned texture = 0;
@@ -278,6 +307,8 @@ struct DirectTexture
     unsigned normalTexture = 0;
     unsigned groundTexture = 0;
     PointF geometryScale = PointF(1.f, 1.f);
+    /// Ground patch (see GroundPatch), in the layout of the texture
+    GroundPatch patch;
     /// The entry lies on the ground (field "schatten_flach"): under cast shadows it casts no silhouette, its shadow
     /// bitmap goes flat into the shadow buffer (castShadow::Renderer::onSprite)
     bool flatShadow = false;

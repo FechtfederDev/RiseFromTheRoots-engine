@@ -570,6 +570,87 @@ BOOST_AUTO_TEST_CASE(FlatShadowOfALyingObject)
     BOOST_TEST(!standing->flatShadow);
 }
 
+BOOST_AUTO_TEST_CASE(GroundPatchOfAnEntry)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    writePng(dir / "patch.png", PixelBufferBGRA(8, 6, ColorBGRA(0xFFC0A080)));
+    writePng(dir / "body.png", PixelBufferBGRA(8, 6, ColorBGRA(0x80404040)));
+    // Patch and body, the patch alone, the patch broken (missing image) and no patch
+    const std::string withBody = withField(withField(entry("testarch", 1, "img.png", 2), "bodenfleck", "\"patch.png\""),
+                                           "koerper", "\"body.png\"");
+    const std::string patchOnly = withField(entry("testarch", 2, "img.png", 2), "bodenfleck", "\"patch.png\"");
+    const std::string broken = withField(entry("testarch", 3, "img.png", 2), "bodenfleck", "\"missing.png\"");
+    writePackage(dir, withBody + ", " + patchOnly + ", " + broken + ", " + entry("testarch", 4, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::getNumGroundPatches() == 3u);
+
+    const auto archive = makeArchiveWith({1, 2, 3, 4});
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    const hdAssets::WorldScope world;
+    const auto getTexture = [&archive](unsigned index) {
+        return hdAssets::getDirectTexture(dynamic_cast<const libsiedler2::ArchivItem_BitmapBase&>(*(*archive)[index]));
+    };
+    const auto* patchAndBody = getTexture(1);
+    BOOST_TEST_REQUIRE(patchAndBody);
+    BOOST_TEST(patchAndBody->patch.texture != 0u);
+    BOOST_TEST(patchAndBody->patch.core != 0u);
+    BOOST_TEST(patchAndBody->patch.cover != 0u);
+    BOOST_TEST(patchAndBody->patch.body != 0u);
+    const auto* allPatch = getTexture(2);
+    BOOST_TEST_REQUIRE(allPatch);
+    BOOST_TEST(allPatch->patch.texture != 0u);
+    BOOST_TEST(allPatch->patch.body == 0u);
+    // A broken patch leaves the sprite whole as without the field
+    const auto* brokenPatch = getTexture(3);
+    BOOST_TEST_REQUIRE(brokenPatch);
+    BOOST_TEST(brokenPatch->texture != 0u);
+    BOOST_TEST(brokenPatch->patch.texture == 0u);
+    const auto* noPatch = getTexture(4);
+    BOOST_TEST_REQUIRE(noPatch);
+    BOOST_TEST(noPatch->patch.texture == 0u);
+    BOOST_TEST(noPatch->patch.cover == 0u);
+
+    hdAssets::unload();
+    BOOST_TEST(hdAssets::getNumGroundPatches() == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(CoreAndCoverOfAGroundPatch)
+{
+    // A solid disc of the patch in a frame of nothing, with single grains in the frame, factor 2
+    constexpr unsigned size = 64, factor = 2;
+    PixelBufferBGRA patch(size, size);
+    for(unsigned y = 0; y < size; y++)
+    {
+        for(unsigned x = 0; x < size; x++)
+        {
+            const int dx = static_cast<int>(x) - 32, dy = static_cast<int>(y) - 32;
+            if(dx * dx + dy * dy <= 20 * 20)
+                patch.set(x, y, ColorBGRA(0xFFC0A080));
+        }
+    }
+    patch.set(4, 32, ColorBGRA(0xFFC0A080));
+    patch.set(59, 32, ColorBGRA(0xFFC0A080));
+    const PixelBufferBGRA core = hdAssets::makeGroundPatchCore(patch, factor);
+    const PixelBufferBGRA cover = hdAssets::makeGroundPatchCover(patch, factor);
+    BOOST_TEST_REQUIRE(core.getWidth() == size);
+    BOOST_TEST_REQUIRE(cover.getHeight() == size);
+    // Inside: the patch as it is, all covered
+    BOOST_TEST(core.get(32, 32).getAlpha() == 255);
+    BOOST_TEST(core.get(32, 32).getRed() == 0xC0);
+    BOOST_TEST(cover.get(32, 32).getAlpha() == 255);
+    BOOST_TEST(cover.get(32, 32).getRed() == 255);
+    // A single grain drops out of the core, its cover is low
+    BOOST_TEST(core.get(4, 32).getAlpha() == 0);
+    BOOST_TEST(cover.get(4, 32).getAlpha() < 64);
+    // The edge of the disc: about half covered, the core gone there
+    BOOST_TEST(cover.get(52, 32).getAlpha() > 64);
+    BOOST_TEST(cover.get(52, 32).getAlpha() < 192);
+    BOOST_TEST(core.get(52, 32).getAlpha() < 64);
+    // Nothing far away
+    BOOST_TEST(cover.get(0, 0).getAlpha() == 0);
+}
+
 BOOST_AUTO_TEST_CASE(EntriesForALandscape)
 {
     if(!hdAssets::isPngSupported())

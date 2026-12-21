@@ -21,11 +21,14 @@
 #include "graphicsMod/Smoke.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/SpriteHook.h"
+#include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/terrain/GroundPatches.h"
 #include "hd/HdAssets.h"
+#include "helpers/Range.h"
 #include "network/GameClient.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glSmartBitmap.h"
@@ -175,12 +178,13 @@ namespace {
         fire::Renderer fireRenderer_;
     };
 
-    /// What the hook keeps from image to image: the effects that replace sprites and the cast shadows of the objects,
-    /// released with the GL context
+    /// What the hook keeps from image to image: the effects that replace sprites, the cast shadows of the objects and
+    /// their ground patches, released with the GL context
     struct HookState
     {
         ObjectEffects effects;
         castShadow::Renderer castShadows;
+        groundPatches::Patches groundPatches;
         /// Hands the sprites drawn to the cast shadows from beginObjects to endObjects
         std::optional<spriteHook::ShadowScope> spriteShadows;
     };
@@ -191,6 +195,7 @@ namespace {
         static const bool registered = (glContext::addReleaser([](bool /*contextCurrent*/) noexcept {
                                             s.effects.releaseGl();
                                             s.castShadows.release();
+                                            s.groundPatches.releaseGl();
                                         }),
                                         true);
         (void)registered;
@@ -217,6 +222,77 @@ namespace {
                 result = std::max(result, hdAssets::getNumVariants(sprite));
         }
         return result;
+    }
+
+    /// The ground patches of the objects of the image drawn now are on the ground, the objects draw their bodies (set
+    /// by beginObjects)
+    bool patchesMerged = false;
+
+    /// Node objects that may draw sprites with a ground patch (hdAssets::DirectTexture::patch): those lying on the
+    /// ground (charcoal piles, their ashes, the decoration of the map). The ground pass asks only them, not every tree
+    /// and building.
+    bool mayHaveGroundPatch(const noBase& obj)
+    {
+        switch(obj.getGOT())
+        {
+            case GO_Type::Charburnerpile:
+            case GO_Type::Staticobject:
+            case GO_Type::Envobject: return true;
+            default: return false;
+        }
+    }
+
+    /// The decoration of the map and granite show the variant of their node among their own variants
+    bool takesNodeVariant(const noBase& obj)
+    {
+        return decoVariants
+               && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject
+                   || obj.getGOT() == GO_Type::Granite);
+    }
+
+    /// The node object gets its ground patch drawn before the objects: switch on, it may have one and the far view
+    /// does not leave it out
+    bool drawsGroundPatch(const noBase& obj)
+    {
+        return mayHaveGroundPatch(obj)
+               && !farView::hidesObject(frameContext(), captureMask::layerOf(obj), obj.getGOT());
+    }
+
+    /// Draws the ground patches of the visible objects of the view onto the ground drawn so far, as GameWorldView
+    /// draws the objects. False if they are not drawn (switch off, no HD graphics with patches, no sprite batch):
+    /// then the objects draw whole.
+    bool drawGroundPatches(const GameWorldView& view)
+    {
+        if(reg::value(reg::Key::ground_patch_merge) == 0 || !hdAssets::isActive()
+           || hdAssets::getNumGroundPatches() == 0)
+            return false;
+        groundPatches::Patches& patches = hookState().groundPatches;
+        patches.clear();
+        {
+            const spriteHook::PatchScope collect(patches);
+            const GameWorldViewer& viewer = view.getViewer();
+            const GameWorldBase& world = view.getWorld();
+            const TerrainRenderer& terrainRenderer = viewer.getTerrainRenderer();
+            const Position firstPt = view.getFirstPt();
+            const Position lastPt = view.getLastPt();
+            for(const int y : helpers::range(firstPt.y, lastPt.y + 1))
+            {
+                for(const int x : helpers::range(firstPt.x, lastPt.x + 1))
+                {
+                    Position curOffset;
+                    const MapPoint pt = terrainRenderer.convertCoords(Position(x, y), &curOffset);
+                    noBase* obj = world.getNode(pt).obj;
+                    if(!obj || !drawsGroundPatch(*obj) || viewVisibility::get(viewer, pt) != Visibility::Visible)
+                        continue;
+                    std::optional<hdAssets::NodeVariantScope> variant;
+                    if(takesNodeVariant(*obj))
+                        variant.emplace(pt);
+                    patches.setShade(wallLight::groundShade(world.getNode(pt).shadow));
+                    obj->draw(world.getNodePos(pt) - view.getOffset() + curOffset);
+                }
+            }
+        }
+        return patches.draw(frameContext(), PointF(view.getOffset()));
     }
 
     /// Trees counted by the image (noTree::queryDrawCounter, for the bird sounds) while the mask pass draws the objects
@@ -479,6 +555,11 @@ void observeShips(const GameWorldViewer& viewer, const Position& firstPt, const 
 
 bool beginObjects(const GameWorldView& view)
 {
+    hdAssets::setVariantsShown(reg::value(reg::Key::hd_variants) != 0);
+    numTreeVariants = countTreeVariants();
+    decoVariants = hdAssets::isActive() && hdAssets::areVariantsShown();
+    // The ground patches onto the ground, before the objects cast their shadows onto it
+    patchesMerged = !captureMask::isActive() && drawGroundPatches(view);
     {
         // The objects cast their own shadows onto the ground drawn so far
         const frameProfile::Scope profileShadow(frameProfile::Shadow);
@@ -488,9 +569,6 @@ bool beginObjects(const GameWorldView& view)
     hookState().spriteShadows.emplace(castShadows());
     objectEffects().beginObjects();
     mapLook::beginObjects(frameContext(), view.getOffset());
-    hdAssets::setVariantsShown(reg::value(reg::Key::hd_variants) != 0);
-    numTreeVariants = countTreeVariants();
-    decoVariants = hdAssets::isActive() && hdAssets::areVariantsShown();
     const GameWorldBase& world = view.getWorld();
     forestWind::beginImage(hdAssets::isActive(), world.getWidth(), world.getHeight());
     const objectList::Key key = keyOf(view);
@@ -527,6 +605,7 @@ bool beginObjects(const GameWorldView& view)
 
 void endObjects()
 {
+    patchesMerged = false;
     // (the sprites, the rendered fire and smoke before anything reads the image)
     spriteBatch::end();
     effectBatch::end();
@@ -673,10 +752,10 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
     // The graphics of the decoration do not change with a state: each takes the variant of the node among its own.
     // Granite draws one graphic per stage: with as many variants in each, the node keeps its variant while it is hewn.
-    else if(decoVariants
-            && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject
-                || obj.getGOT() == GO_Type::Granite))
+    else if(takesNodeVariant(obj))
         decoVariant_.emplace(pt);
+    if(patchesMerged && isObjectDrawn_ && drawsGroundPatch(obj))
+        patchBody_.emplace();
     if(obj.getGOT() == GO_Type::Tree)
         wind_.emplace(pt.x, pt.y);
     if(obj.getGOT() == GO_Type::Tree && treePace::isOn())

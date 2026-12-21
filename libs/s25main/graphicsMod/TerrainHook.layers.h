@@ -238,6 +238,8 @@ private:
     const hdGround::Paint* getHdPaint(MapIdx<MapTerrain> t) const;
     /// The ice of the floes drawn by the water shader: the HD ground of the first ice terrain that has a texture
     waterSurface::FloeIce getFloeIce() const;
+    /// HD ground of the sand of the landscape of the map (SAND_TERRAINS), nullptr if it has none
+    const hdGround::Paint* getSandPaint() const;
 
     const Water* const water_;
     const SnowLayer* snow_ = nullptr;

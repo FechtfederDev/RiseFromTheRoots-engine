@@ -47,6 +47,12 @@ struct SpriteTexture
     /// parts and the shade of the ground under them, in the same layout
     unsigned groundBody = 0;
     unsigned groundShade = 0;
+    /// HD replacement with a ground patch (hdAssets::GroundPatch, 0: none): the patch, its core and the texture without
+    /// the patch (0: nothing but the patch), in the layout of the texture
+    unsigned patch = 0;
+    unsigned patchCore = 0;
+    unsigned patchCover = 0;
+    unsigned patchBody = 0;
 };
 
 /// The vertex arrays the sprite class set up for the draw (glVertexPointer, glTexCoordPointer, glColorPointer or

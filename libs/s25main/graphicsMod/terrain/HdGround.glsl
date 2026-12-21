@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-
+#ifndef GRAPHICS_MOD_HD_GROUND_GLSL
+#define GRAPHICS_MOD_HD_GROUND_GLSL
 // HD ground of a terrain (hdGround): a texture or a blend of materials in world coordinates, three lookups per texture
 // and pixel with a random offset per corner of the triangle of cells around it, blended so that the contrast stays (no
 // repetition, no blur).
@@ -133,3 +134,4 @@ vec3 terrainHdGround(vec2 ground)
     vec3 tint = uHdTintOnGrass > 0.5 ? mix(vec3(1.0), uHdTint, hdGrassShare(color)) : uHdTint;
     return clamp(color * tint, 0.0, 1.0);
 }
+#endif

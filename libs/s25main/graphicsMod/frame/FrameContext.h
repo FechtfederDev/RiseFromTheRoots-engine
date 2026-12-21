@@ -17,6 +17,9 @@ struct Field;
 namespace graphicsMod::riverFlow {
 struct Field;
 }
+namespace graphicsMod::hdGround {
+struct Paint;
+}
 
 /// Frame context of the graphics mod: what the parts of the mod need to know about the frame drawn now, in one place.
 /// Only the adapter fills it (the world look with its draw and mask scopes, the terrain hook), the features only read
@@ -133,6 +136,10 @@ struct World
     float screenPerView = 1.f;
     /// The terrain drawn now has HD ground textures (hdGround) for some of its terrains
     bool hdGround = false;
+    /// HD ground of the sand of the landscape drawn now, the ground patches of the objects are filled with it
+    /// (groundPatches), nullptr: none; and the period of the map in ground pixels (x, y times GROUND_Y_SCALE)
+    const hdGround::Paint* sandPaint = nullptr;
+    std::array<float, 2> groundPeriodPx = {};
 };
 
 /// Far zoom simplification (setting far_zoom_lod): from FAR_ZOOM_FADE down to FAR_ZOOM_GONE the features of a level

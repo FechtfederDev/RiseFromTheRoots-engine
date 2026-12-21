@@ -93,6 +93,9 @@ namespace {
         std::string heightMap, normalMap, groundMap;
         /// Optional ground color (field "bodenfarbe", getGroundColorTexel): half the size of the image
         std::string groundColorMap;
+        /// Optional ground patch and the image without it (fields "bodenfleck" and "koerper", GroundPatch): the size
+        /// of the image
+        std::string patch, patchBody;
         /// Field "aufsatz_versatz" (Texture::attachmentOffset)
         std::optional<PointF> attachmentOffset;
         /// Field "aufsatz_versatz_je_koerper" (DirectTexture::bodyOffsets)
@@ -203,6 +206,7 @@ namespace {
         /// (without mipmaps)
         unsigned numHeightMaps = 0, numNormalMaps = 0, numGroundMasks = 0;
         unsigned numGroundColors = 0;
+        unsigned numGroundPatches = 0;
         size_t geometryBytes = 0;
         /// Sprites of the last preload in its order, and those of them not reset or destroyed since
         std::vector<const glSmartBitmap*> preloadOrder;
@@ -236,7 +240,8 @@ namespace {
     }
     std::vector<unsigned> getMaps(const DirectTexture& texture)
     {
-        return {texture.lightTexture, texture.heightTexture, texture.normalTexture, texture.groundTexture};
+        return {texture.lightTexture,  texture.heightTexture, texture.normalTexture, texture.groundTexture,
+                texture.patch.texture, texture.patch.core,    texture.patch.cover,   texture.patch.body};
     }
 
     template<typename T>
@@ -1088,6 +1093,39 @@ namespace {
         return result;
     }
 
+    /// The ground patch of a direct texture whose buffer holds the image (size: its size in HD pixels) in the layout
+    /// of that buffer. Without one if an image of it cannot be used.
+    GroundPatch createDirectPatch(const LayerSpec& spec, const PixelBufferBGRA& buffer, const Extent& size)
+    {
+        GroundPatch result;
+        if(spec.patch.empty())
+            return result;
+        const unsigned factor = spec.factor;
+        PixelBufferBGRA hdPatch, hdBody;
+        if(!loadChecked(spec, spec.patch, factor, hdPatch)
+           || (!spec.patchBody.empty() && !loadChecked(spec, spec.patchBody, factor, hdBody)))
+            return result;
+        const auto border = static_cast<int>(spec.border * factor);
+        // The image in place of the one of the buffer (the part of the player color stays)
+        const auto inLayout = [border, &size](const PixelBufferBGRA& hdImage, PixelBufferBGRA out) {
+            const PixelBufferBGRA image = crop(hdImage, Position(border, border), size);
+            for(unsigned y = 0; y < size.y; y++)
+            {
+                for(unsigned x = 0; x < size.x; x++)
+                    out.set(x, y, image.get(x, y));
+            }
+            bleedColors(out);
+            return out;
+        };
+        const PixelBufferBGRA patch = inLayout(hdPatch, PixelBufferBGRA(buffer.getWidth(), buffer.getHeight()));
+        result.texture = uploadTexture(patch);
+        result.core = uploadTexture(makeGroundPatchCore(patch, factor));
+        result.cover = uploadTexture(makeGroundPatchCover(patch, factor));
+        if(!spec.patchBody.empty())
+            result.body = uploadTexture(inLayout(hdBody, buffer));
+        return result;
+    }
+
     std::optional<DirectTexture> createDirectTexture(const libsiedler2::ArchivItem_BitmapBase& bmp,
                                                      const LayerSpec& spec)
     {
@@ -1147,6 +1185,7 @@ namespace {
                      loadHalfMap(spec, spec.normalMap, "normal", imageSize),
                      loadHalfMap(spec, spec.groundMap, "ground mask", imageSize), Position(-border, -border));
         geometry.upload(bufSize, result);
+        result.patch = createDirectPatch(spec, buffer, size);
         result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
         result.flatShadow = spec.flatShadow;
         result.bodyOffsets = spec.bodyOffsets;
@@ -1330,6 +1369,8 @@ namespace {
             readPath("normale", spec.normalMap);
             readPath("bodenmaske", spec.groundMap);
             readPath("bodenfarbe", spec.groundColorMap);
+            readPath("bodenfleck", spec.patch);
+            readPath("koerper", spec.patchBody);
             spec.flatShadow = entry.get<bool>("schatten_flach", false);
             if(const auto offset = entry.get_child_optional("aufsatz_versatz"))
                 spec.attachmentOffset = readAttachmentOffset(*offset, "aufsatz_versatz");
@@ -1459,6 +1500,7 @@ bool load(const std::vector<std::string>& dirs)
     s.numNormalMaps = countWith(s.specs, &LayerSpec::normalMap);
     s.numGroundMasks = countWith(s.specs, &LayerSpec::groundMap);
     s.numGroundColors = countWith(s.specs, &LayerSpec::groundColorMap);
+    s.numGroundPatches = countWith(s.specs, &LayerSpec::patch);
     s.lightRange = lightRange;
     s.loaded = true;
     s.dirs = dirs;
@@ -1513,7 +1555,7 @@ void unload()
     s.specs.clear();
     s.numEntries = 0;
     s.numLightMaps = 0;
-    s.numHeightMaps = s.numNormalMaps = s.numGroundMasks = s.numGroundColors = 0;
+    s.numHeightMaps = s.numNormalMaps = s.numGroundMasks = s.numGroundColors = s.numGroundPatches = 0;
     s.geometryBytes = 0;
     s.lightRange = DEFAULT_LIGHT_RANGE;
     s.loaded = s.shown = false;
@@ -1632,6 +1674,52 @@ GroundColorTexel getGroundColorTexel(uint8_t alpha, uint8_t share, uint8_t shadi
     const float f = rest > 1.f / 255.f ? ((a * w * k) + 1.f - a) / rest : 1.f;
     const auto shade = static_cast<uint8_t>(std::min(std::lround(f * GROUND_SHADING_NEUTRAL), 255L));
     return GroundColorTexel{static_cast<uint8_t>(std::lround(bodyAlpha * 255.f)), shade};
+}
+
+namespace {
+    /// Share of the neighbourhood of each texel of a patch covered by it (GROUND_PATCH_RIM)
+    std::vector<float> getGroundPatchCover(const PixelBufferBGRA& patch, const unsigned factor)
+    {
+        const unsigned w = patch.getWidth(), h = patch.getHeight();
+        std::vector<float> cover(static_cast<size_t>(w) * h);
+        for(uint32_t i = 0; i < cover.size(); i++)
+            cover[i] = patch.get(i).getAlpha() / 255.f;
+        // (a Gaussian of half the rim reaches about the rim)
+        blurChannel(cover, w, h, GROUND_PATCH_RIM * static_cast<float>(factor) / 2.f);
+        return cover;
+    }
+} // namespace
+
+PixelBufferBGRA makeGroundPatchCover(const PixelBufferBGRA& patch, const unsigned factor)
+{
+    const std::vector<float> cover = getGroundPatchCover(patch, factor);
+    PixelBufferBGRA result(patch.getWidth(), patch.getHeight());
+    for(uint32_t i = 0; i < cover.size(); i++)
+        result.set(i,
+                   ColorBGRA(255, 255, 255, static_cast<uint8_t>(std::lround(std::clamp(cover[i], 0.f, 1.f) * 255.f))));
+    return result;
+}
+
+PixelBufferBGRA makeGroundPatchCore(const PixelBufferBGRA& patch, const unsigned factor)
+{
+    // Share of the neighbourhood covered from which on a texel is core, and from which on it is wholly core
+    constexpr float CORE_FROM = 0.7f;
+    constexpr float CORE_FULL = 0.95f;
+    const std::vector<float> cover = getGroundPatchCover(patch, factor);
+    PixelBufferBGRA result = patch;
+    for(uint32_t i = 0; i < cover.size(); i++)
+    {
+        ColorBGRA texel = patch.get(i);
+        const float share = graphicsMod::math::smoothstep(CORE_FROM, CORE_FULL, cover[i]);
+        texel.setAlpha(static_cast<uint8_t>(std::lround(texel.getAlpha() * share)));
+        result.set(i, texel);
+    }
+    return result;
+}
+
+unsigned getNumGroundPatches()
+{
+    return state().numGroundPatches;
 }
 
 uint8_t getShadowAlpha(const uint8_t alpha)

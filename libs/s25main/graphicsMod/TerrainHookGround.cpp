@@ -62,6 +62,7 @@ TerrainHook::Ground::~Ground()
 {
     // The ground of this map is no longer drawn
     frame::detail::edit().world.hdGround = false;
+    frame::detail::edit().world.sandPaint = nullptr;
 }
 
 unsigned TerrainHook::Ground::getKey() const
@@ -101,6 +102,9 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
     // (the sprites draw their ground parts in the color of the HD ground under them, spriteHook)
     frame::detail::edit().world.hdGround =
       helpers::containsIf(hdPaints_, [](const hdGround::Paint& paint) { return paint.tile != nullptr; });
+    // (the ground patches of the objects in the sand of the landscape)
+    frame::detail::edit().world.sandPaint = getSandPaint();
+    frame::detail::edit().world.groundPeriodPx = {{period_[0], period_[1] * frame::GROUND_Y_SCALE}};
     softTransitions_ = surface_ && terrainSurface::isBlendShown(context);
     // (and the coast: soft beaches, edge of the water on the land)
     coast_ = softTransitions_ && terrainSurface::isCoastShown(context) && surface_->coastWater && water_

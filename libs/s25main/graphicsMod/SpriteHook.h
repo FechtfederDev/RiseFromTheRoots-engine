@@ -22,6 +22,9 @@ class ArchivItem_BitmapBase;
 namespace graphicsMod::objectList {
 struct Entry;
 }
+namespace graphicsMod::groundPatches {
+class Patches;
+}
 
 /// The graphics mod where sprites are drawn (glArchivItem_Bitmap, glArchivItem_Bitmap_Player, glSmartBitmap): the HD
 /// replacement of the texture (hdAssets) and the mask pass (captureMask). The sprite classes ask for the texture, set
@@ -91,6 +94,33 @@ public:
 private:
     Replacement* prev_;
 };
+/// While an instance exists, the sprites with a ground patch (Texture::patch) add it to patches instead of being drawn,
+/// the other sprites are left out: the ground pass of the objects (groundPatches)
+class PatchScope
+{
+public:
+    explicit PatchScope(groundPatches::Patches& patches);
+    ~PatchScope();
+    PatchScope(const PatchScope&) = delete;
+    PatchScope& operator=(const PatchScope&) = delete;
+
+private:
+    groundPatches::Patches* prev_;
+};
+/// While an instance exists, the sprites with a ground patch draw their texture without it (Texture::patchBody, nothing
+/// if that is 0): their patch is on the ground already. The object list of the mask pass keeps the whole texture.
+class BodyScope
+{
+public:
+    BodyScope();
+    ~BodyScope();
+    BodyScope(const BodyScope&) = delete;
+    BodyScope& operator=(const BodyScope&) = delete;
+
+private:
+    bool prev_;
+};
+
 /// glArchivItem_Bitmap::Draw, before anything else: true if an effect was drawn instead of bmp (see Replacement)
 bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color);
 /// Extends the areas of a single bitmap (size) drawn with this texture by its margin at the edges of the bitmap and
