@@ -30,8 +30,8 @@ msgid "%1% on"
 msgstr "%1% aktiv"
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Acts at once, saved in [graphics_mod]"
-msgstr "Wirkt sofort, gespeichert in [graphics_mod]"
+msgid "Acts at once, is saved"
+msgstr "Wirkt sofort, wird gespeichert"
 
 #: libs/s25main/graphicsMod/SwitchNotice.cpp
 msgid "All effects"
@@ -690,3 +690,79 @@ msgstr "Wellenzüge"
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Wet band at the coast"
 msgstr "Nasser Uferstreifen"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "not saved, acts until the program ends"
+msgstr "nicht gespeichert, wirkt bis zum Programmende"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "the menu item %1% sets it to %2% at the next start"
+msgstr "der Menüpunkt %1% setzt ihn beim nächsten Start auf %2%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "nothing is loaded it acts on"
+msgstr "nichts geladen, worauf er wirkt"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "draws as the original: %1%"
+msgstr "zeichnet wie das Original: %1%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1%: %2% is no number"
+msgstr "%1%: %2% ist keine Zahl"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% = %2% (unchanged)"
+msgstr "%1% = %2% (unverändert)"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% = %2% (was %3%)"
+msgstr "%1% = %2% (vorher %3%)"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% is out of %2%..%3%"
+msgstr "%1% liegt außerhalb von %2%..%3%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "Expected key=value: %1%"
+msgstr "Erwartet Schlüssel=Wert: %1%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% is no switch, set it in the settings file"
+msgstr "%1% ist kein Schalter, in der Einstellungsdatei setzen"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "Unknown key %1%"
+msgstr "Unbekannter Schlüssel %1%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "Unknown key %1%, meant %2%?"
+msgstr "Unbekannter Schlüssel %1%, gemeint %2%?"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% = %2% (%3%..%4%, default %5%): %6%"
+msgstr "%1% = %2% (%3%..%4%, Standard %5%): %6%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "key=value, several separated by blanks. Tab: complete, up/down: earlier lines"
+msgstr "Schlüssel=Wert, mehrere durch Leerzeichen getrennt. Tab: ergänzen, hoch/runter: frühere Zeilen"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "No key contains %1%"
+msgstr "Kein Schlüssel enthält %1%"
+
+#: libs/s25main/graphicsMod/SwitchConsole.cpp
+msgid "%1% keys: %2%"
+msgstr "%1% Schlüssel: %2%"
+
+#: libs/s25main/ingameWindows/iwGraphicsModConsole.cpp
+msgid "Set switches"
+msgstr "Schalter setzen"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Set switches..."
+msgstr "Schalter setzen..."
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Type key=value, also for switches without an item here. Saved in [graphics_mod]"
+msgstr "Schlüssel=Wert eintippen, auch für Schalter ohne Menüpunkt. Gespeichert in [graphics_mod]"

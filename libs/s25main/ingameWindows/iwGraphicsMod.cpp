@@ -5,6 +5,7 @@
 #include "iwGraphicsMod.h"
 #include "Loader.h"
 #include "Settings.h"
+#include "WindowManager.h"
 #include "controls/ctrlButton.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlGroup.h"
@@ -17,10 +18,12 @@
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "helpers/toString.h"
+#include "ingameWindows/iwGraphicsModConsole.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <mygettext/mygettext.h>
 #include <vector>
 
@@ -37,6 +40,7 @@ enum
     ID_cbPackage,
     ID_txtGround,
     ID_cbGround,
+    ID_btConsole,
     ID_grpCategory = 10, // + group
     ID_txtRow = 100,     // + index of the item
     ID_grpRow = 1000,    // + index of the item
@@ -233,8 +237,10 @@ iwGraphicsMod::iwGraphicsMod()
     const int bottom = getSize().y - ctrlHeight - 12;
     addTextButton(ID_btDefaults, DrawPoint(left, bottom), groupButtonSize, TextureColor::Red1, _("Defaults"),
                   NormalFont, _("All saved switches to their default"));
-    addText(ID_txtHint, DrawPoint(contentX, bottom + 4), _("Acts at once, saved in [graphics_mod]"), COLOR_GREY,
-            FontStyle{}, NormalFont);
+    addTextButton(ID_btConsole, DrawPoint(contentX, bottom), groupButtonSize, TextureColor::Grey, _("Set switches..."),
+                  NormalFont, _("Type key=value, also for switches without an item here. Saved in [graphics_mod]"));
+    addText(ID_txtHint, DrawPoint(contentX + groupButtonSize.x + 10, bottom + 4), _("Acts at once, is saved"),
+            COLOR_GREY, FontStyle{}, NormalFont);
 
     if(shownGroup_ != 0)
     {
@@ -290,6 +296,11 @@ void iwGraphicsMod::msgComboSelectItem(const unsigned ctrl_id, const unsigned se
 
 void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
 {
+    if(ctrl_id == ID_btConsole)
+    {
+        WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsModConsole>());
+        return;
+    }
     if(ctrl_id != ID_btDefaults)
         return;
     switches::restoreDefaults(SETTINGS.getGraphicsMod());
