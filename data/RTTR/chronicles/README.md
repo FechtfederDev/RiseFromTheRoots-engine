@@ -7,6 +7,9 @@ graphics.
 
 - `romans.chronicle`: Romans on the map Hochebene (`MAPS/NEW/Hochebene.swd`, GPL-3.0-or-later), 20 minutes.
 - `vikings.chronicle`: Vikings on the map Starmie (`MAPS/NEW/sfstar.swd`, same licence), 13 minutes.
+- `africans.chronicle`: Africans on the map Brandfleck (`MAPS/NEW/brandfleco.swd`, same licence), 11 minutes.
+- `japanese.chronicle`: Japanese on the map Wagenrad (`MAPS/NEW/WAGE_0_3.SWD`, same licence), 11 minutes.
+- `babylonians.chronicle`: Babylonians on the map Der grosse See (`MAPS/NEW/DerGrosseSee.swd`, same licence), 11 minutes.
 
 Format, one record per line, coordinates are map nodes, times are game frames:
 
