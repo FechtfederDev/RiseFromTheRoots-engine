@@ -65,14 +65,18 @@ BOOST_AUTO_TEST_CASE(NatureGetsANarrowerSeamOnlyWithTheApron)
     }
 }
 
-BOOST_AUTO_TEST_CASE(OnlyAtTheWallsIsOffByDefault)
+BOOST_AUTO_TEST_CASE(OnlyAtTheWallsIsOnByDefault)
 {
-    // Off: the ground drawn with the sprite is the foot as before; it acts only with the apron
-    BOOST_TEST(reg::entry(reg::Key::ground_apron_walls_only).defaultValue == 0);
-    BOOST_TEST(std::string(reg::entry(reg::Key::ground_apron_walls_only).dependsOn) == "ground_apron");
-    BOOST_TEST(!ga::isWallsOnly());
-    reg::set(reg::Key::ground_apron_walls_only, 1);
+    // Accepted: on, the ground drawn with the sprite keeps its look; it acts only with the
+    // apron, 0 gives the apron round the ground drawn with the sprite as before
+    const reg::Entry& entry = reg::entry(reg::Key::ground_apron_walls_only);
+    BOOST_TEST(entry.defaultValue == 1);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
+    BOOST_TEST(std::string(entry.dependsOn) == "ground_apron");
     BOOST_TEST(ga::isWallsOnly());
+    reg::set(reg::Key::ground_apron_walls_only, 0);
+    BOOST_TEST(!ga::isWallsOnly());
+    reg::set(reg::Key::ground_apron_walls_only, entry.defaultValue);
 }
 
 BOOST_AUTO_TEST_CASE(CalmColorComesFromCoarserLevelsZoomedIn)

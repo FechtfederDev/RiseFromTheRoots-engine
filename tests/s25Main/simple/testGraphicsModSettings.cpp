@@ -396,6 +396,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"cloud_shadow_still", 0, 0},
                                                                                  {"ground_apron", 1, 1},
                                                                                  {"ground_apron_nature", 1, 1},
+                                                                                 {"ground_apron_walls_only", 1, 1},
                                                                                  {"glsl_reload", 0, 0}};
 
     libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
