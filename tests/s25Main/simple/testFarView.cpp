@@ -53,6 +53,14 @@ using graphicsMod::farView::ChainRole;
 BOOST_AUTO_TEST_SUITE(FarViewSuite)
 
 namespace {
+/// The goods the register far_view_goods chooses: its good, none for the whole network
+std::vector<GoodType> getRegisterGood()
+{
+    if(const std::optional<GoodType> good = goods::getGood())
+        return {*good};
+    return {};
+}
+
 /// The views on, the building sites shown, a view chosen
 void choose(const farView::View view)
 {
@@ -238,11 +246,15 @@ BOOST_AUTO_TEST_CASE(EveryGoodToChooseHasAProducerAndTheChooserGoesRound)
             hasProducer = hasProducer || goods::getRole(good, type, {0, 1}) == ChainRole::Producer;
         BOOST_TEST(hasProducer);
     }
-    BOOST_TEST(reg::entry(reg::Key::far_view_goods).maxValue + 1 == static_cast<int>(goods::CHOICES.size()));
+    // After the goods the chooser stops at none, the whole network
+    BOOST_TEST(reg::entry(reg::Key::far_view_goods).maxValue == static_cast<int>(goods::NO_GOOD));
+    BOOST_TEST(reg::entry(reg::Key::far_view_goods).defaultValue == static_cast<int>(goods::NO_GOOD));
     reg::set(reg::Key::far_view_goods, 0);
     goods::choose(-1);
+    BOOST_TEST(!goods::getGood());
+    goods::choose(-1);
     BOOST_TEST((goods::getGood() == goods::CHOICES.back()));
-    goods::choose(1);
+    goods::choose(2);
     BOOST_TEST((goods::getGood() == goods::CHOICES.front()));
     reg::set(reg::Key::far_view_goods, reg::entry(reg::Key::far_view_goods).defaultValue);
 }
@@ -396,7 +408,7 @@ BOOST_AUTO_TEST_CASE(ACategoryShowsAllItsGoodsAtOnce)
     BOOST_TEST(goods::getGoods().empty());
     // The keys and the arrows choose from the register again
     goods::choose(0);
-    BOOST_TEST((goods::getGoods() == std::vector<GoodType>{goods::getGood()}));
+    BOOST_TEST((goods::getGoods() == getRegisterGood()));
 }
 
 BOOST_AUTO_TEST_CASE(ClicksInTheWindowAddGoodsAndTakeThemOutAgain)
@@ -428,7 +440,31 @@ BOOST_AUTO_TEST_CASE(ClicksInTheWindowAddGoodsAndTakeThemOutAgain)
     goods::toggleGood(GoodType::Bread);
     goods::choose(0);
     BOOST_TEST(reg::value(reg::Key::far_view_goods_category) == 0);
-    BOOST_TEST((goods::getGoods() == std::vector<GoodType>{goods::getGood()}));
+    BOOST_TEST((goods::getGoods() == getRegisterGood()));
+}
+
+BOOST_AUTO_TEST_CASE(WithNothingChosenTheWholeNetworkShowsAndAClickNarrowsItDown)
+{
+    goods::resetChoice();
+    BOOST_TEST(goods::getGoods().empty());
+    // A click on a good shows its chain, the same click again the whole network
+    goods::toggleGood(GoodType::Bread);
+    BOOST_TEST((goods::getGoods() == std::vector<GoodType>{GoodType::Bread}));
+    goods::toggleGood(GoodType::Bread);
+    BOOST_TEST(goods::getGoods().empty());
+    // So does a category
+    goods::toggleCategory(goods::Category::Metal);
+    BOOST_TEST(goods::isCategoryChosen(goods::Category::Metal));
+    goods::toggleCategory(goods::Category::Metal);
+    BOOST_TEST(goods::getGoods().empty());
+    BOOST_TEST(reg::value(reg::Key::far_view_goods) == static_cast<int>(goods::NO_GOOD));
+    // A scene chooses a good or a category over the registers, after clicks too
+    reg::set(reg::Key::far_view_goods, 5);
+    BOOST_TEST((goods::getGoods() == std::vector<GoodType>{GoodType::Bread}));
+    reg::set(reg::Key::far_view_goods_category, 1);
+    BOOST_TEST(goods::isCategoryChosen(goods::Category::BuildingMaterials));
+    goods::resetChoice();
+    BOOST_TEST(goods::getGoods().empty());
 }
 
 BOOST_AUTO_TEST_CASE(SwordAndShieldHaveTheSameChainWhateverIsInStock)
@@ -619,10 +655,15 @@ BOOST_AUTO_TEST_CASE(EachGameStartsWithoutAView)
     choose(farView::View::Military);
     goods::toggleGood(GoodType::Ham);
     farView::chooseWorkshop(BuildingType::Farm);
+    reg::set(reg::Key::far_view_goods, 5);
+    reg::set(reg::Key::far_view_goods_category, 2);
     farView::switcher::startGame(true);
     BOOST_TEST((farView::current() == farView::View::Off));
     BOOST_TEST(farView::sitesShown());
-    BOOST_TEST((goods::getGoods() == std::vector<GoodType>{goods::getGood()}));
+    // Nothing is chosen: the goods and roads view shows the whole network
+    BOOST_TEST(goods::getGoods().empty());
+    BOOST_TEST(reg::value(reg::Key::far_view_goods) == static_cast<int>(goods::NO_GOOD));
+    BOOST_TEST(reg::value(reg::Key::far_view_goods_category) == 0);
     BOOST_TEST(!farView::hasChosenWorkshops());
     reset();
 }

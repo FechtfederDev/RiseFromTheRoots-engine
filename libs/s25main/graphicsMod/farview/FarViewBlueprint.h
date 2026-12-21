@@ -8,9 +8,11 @@
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
+class GameWorldBase;
 class GameWorldViewer;
 class noFlag;
 class RoadSegment;
@@ -80,6 +82,9 @@ struct Way
 };
 /// The shortest ways from a flag over the roads to all flags it reaches (not into a building at the end of a road)
 std::map<const noFlag*, Way> getWays(const noFlag& source);
+/// The roads of the player, those to its buildings too: the whole network, gold while the goods and roads view shows
+/// no good
+std::set<const RoadSegment*> getNetwork(const GameWorldBase& world, unsigned playerId);
 /// The place of a type of building in the chain of the goods and roads view of the last search (GoldRoads)
 const goods::ChainPlace& getChainPlace(BuildingType type);
 

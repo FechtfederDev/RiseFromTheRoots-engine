@@ -227,7 +227,7 @@ void startGame(const bool sitesShown)
 {
     set(View::Off);
     setSitesShown(sitesShown);
-    goods::resetPicked();
+    goods::resetChoice();
     clearChosenWorkshops();
 }
 

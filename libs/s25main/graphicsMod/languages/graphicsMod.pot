@@ -2439,7 +2439,7 @@ msgid "Chosen good"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Goods and roads view: the good whose chain is shown, in the order of the chooser under the name of the view (key W, Shift+W back)"
+msgid "Goods and roads view: the good whose chain is shown, in the order of the chooser under the name of the view (key W, Shift+W back; 16 none: the whole road network)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc

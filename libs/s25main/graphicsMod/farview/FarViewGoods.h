@@ -36,12 +36,12 @@ constexpr std::array<GoodType, 16> CHOICES = {GoodType::Wood,  GoodType::Boards,
                                               GoodType::Water, GoodType::Beer,   GoodType::Coal,   GoodType::IronOre,
                                               GoodType::Iron,  GoodType::Gold,   GoodType::Coins,  GoodType::Sword};
 
-/// The good chosen in the register, the first one for a value out of range
-GoodType getGood();
-/// Name of what is chosen in the language of the game: the good, or the category chosen in the window
-std::string getGoodName();
-/// Chooses the good of the register step places after (before for a negative step) the one there, round; what the
-/// window chose gives way to it
+/// The value of the register far_view_goods after those of CHOICES: no good, the whole road network of the player
+constexpr unsigned NO_GOOD = CHOICES.size();
+/// The good chosen in the register, none for NO_GOOD (or a value out of range)
+std::optional<GoodType> getGood();
+/// Chooses the good of the register step places after (before for a negative step) the one there, round over the
+/// goods and NO_GOOD; what the window chose gives way to it
 void choose(int step);
 
 /// The categories of the goods in the window of the view
@@ -79,10 +79,14 @@ void toggleGood(GoodType good);
 void toggleCategory(Category category);
 /// All goods of the category are shown (by the window or the category of the register far_view_goods_category)
 bool isCategoryChosen(Category category);
-/// Forgets the goods picked in the window, so the registers choose again (as at the start of a game)
+/// Forgets the goods picked in the window, so the registers choose again
 void resetPicked();
-/// The goods the view shows in the order of GOODS: those picked in the window (maybe none), else those of the category
-/// of the register, else the good of the register. A shield stands for the shields of all nations.
+/// Forgets all that is chosen, in the window and in the registers: the view shows the whole road network again (as at
+/// the start of a game)
+void resetChoice();
+/// The goods the view shows in the order of GOODS: those picked in the window, else those of the category of the
+/// register, else the good of the register. A shield stands for the shields of all nations. None: the view shows the
+/// whole road network of the player instead of a chain (what it shows when it is entered).
 std::vector<GoodType> getGoods();
 /// The good is one the view shows (a shield of any nation for a chosen shield)
 bool isChosen(GoodType good);

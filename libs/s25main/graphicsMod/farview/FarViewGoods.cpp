@@ -202,7 +202,9 @@ namespace {
         const int value = reg::value(reg::Key::far_view_goods_category);
         if(value >= 1 && value <= static_cast<int>(NUM_CATEGORIES))
             return getGoodsOf(static_cast<Category>(value - 1));
-        return {getGood()};
+        if(const std::optional<GoodType> good = getGood())
+            return {*good};
+        return {};
     }
 
     /// Starts a pick of the window from what is shown, so a click adds to it
@@ -224,32 +226,31 @@ namespace {
     {
         switches::setByKey(reg::entry(reg::Key::far_view_goods_category).key, value);
     }
+
+    /// A pick of the window without goods chooses nothing, in the registers too: the whole network shows, and what a
+    /// register chooses later shows again
+    void forgetEmptyPick()
+    {
+        if(picked() && picked()->empty())
+            resetChoice();
+    }
 } // namespace
 
-GoodType getGood()
+std::optional<GoodType> getGood()
 {
     const int value = reg::value(reg::Key::far_view_goods);
-    return value >= 0 && value < static_cast<int>(CHOICES.size()) ? CHOICES[static_cast<size_t>(value)] : CHOICES[0];
-}
-
-std::string getGoodName()
-{
-    const std::vector<GoodType> goods = getGoods();
-    for(unsigned i = 0; i < NUM_CATEGORIES; ++i)
-    {
-        if(goods == getGoodsOf(static_cast<Category>(i)))
-            return getCategoryName(static_cast<Category>(i));
-    }
-    return goods.empty() ? std::string() : _(WARE_NAMES[goods.front()]);
+    if(value >= 0 && value < static_cast<int>(CHOICES.size()))
+        return CHOICES[static_cast<size_t>(value)];
+    return std::nullopt;
 }
 
 void choose(const int step)
 {
     resetPicked();
     setCategoryValue(0);
-    const auto num = static_cast<int>(CHOICES.size());
-    const auto at = std::ranges::find(CHOICES, getGood()) - CHOICES.begin();
-    switches::setByKey(reg::entry(reg::Key::far_view_goods).key, static_cast<int>((((at + step) % num) + num) % num));
+    const auto num = static_cast<int>(NO_GOOD) + 1;
+    const int at = std::clamp(reg::value(reg::Key::far_view_goods), 0, static_cast<int>(NO_GOOD));
+    switches::setByKey(reg::entry(reg::Key::far_view_goods).key, (((at + step) % num) + num) % num);
 }
 
 ChainPlace getPlace(const GoodType good, const BuildingType type, const Depth depth)
@@ -355,6 +356,7 @@ void toggleGood(const GoodType good)
         goods.push_back(general);
         sortGoods(goods);
     }
+    forgetEmptyPick();
 }
 
 void toggleCategory(const Category category)
@@ -370,6 +372,7 @@ void toggleCategory(const Category category)
             goods.push_back(good);
     }
     sortGoods(goods);
+    forgetEmptyPick();
 }
 
 bool isCategoryChosen(const Category category)
@@ -381,6 +384,13 @@ bool isCategoryChosen(const Category category)
 void resetPicked()
 {
     picked().reset();
+}
+
+void resetChoice()
+{
+    resetPicked();
+    setCategoryValue(0);
+    switches::setByKey(reg::entry(reg::Key::far_view_goods).key, static_cast<int>(NO_GOOD));
 }
 
 std::vector<GoodType> getGoods()
@@ -659,10 +669,15 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     glEnable(GL_BLEND);
     // The threads shine: their light is added to the map
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    // (the whole network has threads only on the segments with a flag on the screen, there are too many off it)
+    const bool isNetwork = getGoods().empty();
+    const auto isDrawn = [&](const blueprint::GoldSegment& segment) {
+        return f.flags.contains(keyOf(segment.nodes.front())) || f.flags.contains(keyOf(segment.nodes.back()));
+    };
     uiPainter::Batch batch;
     for(const blueprint::GoldSegment& segment : blueprint::getGoldSegments())
     {
-        if(segment.nodes.size() < 2)
+        if(segment.nodes.size() < 2 || (isNetwork && !isDrawn(segment)))
             continue;
         // The first node of the way placed from a drawn flag: one of its ends, else any (those off the screen are not)
         const auto placeFirst = [&]() {

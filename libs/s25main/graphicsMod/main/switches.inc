@@ -266,10 +266,10 @@ GM_SWITCH(far_view_goods_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prot
           gettext_noop("Top level"), "", gettext_noop("Goods and roads as a plan"), "far_view_mode",
           gettext_noop("Goods and roads view on the slate blue plan: the chain of a chosen good in the own land, the "
                        "roads between its buildings in gold with threads (0 the light of the roads only)"))
-GM_SWITCH(far_view_goods, Main, false, true, 0, 15, 0, 5, 5, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods, Main, false, true, 0, 16, 0, 16, 16, Switch, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Chosen good"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the good whose chain is shown, in the order of the chooser under the "
-                       "name of the view (key W, Shift+W back)"))
+                       "name of the view (key W, Shift+W back; 16 none: the whole road network)"))
 GM_SWITCH(far_view_goods_category, Main, false, true, 0, 6, 0, 0, 0, Switch, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Chosen category"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the category whose goods are all shown at once, chosen in the window of "

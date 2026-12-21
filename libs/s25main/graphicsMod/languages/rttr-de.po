@@ -2440,8 +2440,8 @@ msgid "Chosen good"
 msgstr "Gewählte Ware"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Goods and roads view: the good whose chain is shown, in the order of the chooser under the name of the view (key W, Shift+W back)"
-msgstr "Ansicht Waren und Wege: die Ware, deren Kette gezeigt wird, in der Reihenfolge der Auswahl unter dem Namen der Ansicht (Taste W, Umschalt+W zurück)"
+msgid "Goods and roads view: the good whose chain is shown, in the order of the chooser under the name of the view (key W, Shift+W back; 16 none: the whole road network)"
+msgstr "Ansicht Waren und Wege: die Ware, deren Kette gezeigt wird, in der Reihenfolge der Auswahl unter dem Namen der Ansicht (Taste W, Umschalt+W zurück; 16 keine: das ganze Wegenetz)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Links before"

@@ -7,6 +7,7 @@
 #include "EventManager.h"
 #include "GamePlayer.h"
 #include "RoadSegment.h"
+#include "RttrForeachPt.h"
 #include "buildings/noBaseBuilding.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewGoods.h"
@@ -25,6 +26,7 @@
 #include <map>
 #include <optional>
 #include <queue>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -88,6 +90,19 @@ namespace {
         }
     }
 
+    /// The gold of the segments: their edges and their ways for the threads
+    void addSegments(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments, Cache& c)
+    {
+        for(const auto& [segment, share] : segments)
+        {
+            addEdges(world, *segment, share, c.edges);
+            GoldSegment gold{{segment->getF1()->getPos()}, share};
+            for(unsigned i = 0; i < segment->getLength(); i++)
+                gold.nodes.push_back(world.getNeighbour(gold.nodes.back(), segment->getRoute(i)));
+            c.segments.push_back(std::move(gold));
+        }
+    }
+
     void search(Cache& c, const GameWorldViewer& viewer)
     {
         c.edges.clear();
@@ -97,6 +112,14 @@ namespace {
             return;
         // The segments of the gold roads with their share of the gold, the largest of the ways over them
         std::map<const RoadSegment*, float> segments;
+        c.chainPlaces = goods::PlaceTable{};
+        if(c.goods.empty())
+        {
+            for(const RoadSegment* segment : getNetwork(world, c.player))
+                segments[segment] = 1.f;
+            addSegments(world, segments, c);
+            return;
+        }
         // (the way back from the flag to the source of the ways, if the roads join them)
         const auto addWay = [&segments](const std::map<const noFlag*, Way>& ways, const noFlag* to, const float share) {
             for(auto it = ways.find(to); it != ways.end() && it->second.segment; it = ways.find(it->second.previous))
@@ -106,7 +129,6 @@ namespace {
         const GamePlayer& player = world.getPlayer(c.player);
         const BuildingCount count = player.getBuildingRegister().getBuildingNums();
         const auto has = [&count](const BuildingType type) { return count.buildings[type] > 0; };
-        c.chainPlaces = goods::PlaceTable{};
         // (the ways from a flag, once for all goods)
         std::map<const noFlag*, std::map<const noFlag*, Way>> ways;
         const auto waysFrom = [&](const noFlag* flag) -> const std::map<const noFlag*, Way>& {
@@ -136,14 +158,7 @@ namespace {
                 addWay(waysFrom(members[from].building->getFlag()), members[to].building->getFlag(), share);
             }
         }
-        for(const auto& [segment, share] : segments)
-        {
-            addEdges(world, *segment, share, c.edges);
-            GoldSegment gold{{segment->getF1()->getPos()}, share};
-            for(unsigned i = 0; i < segment->getLength(); i++)
-                gold.nodes.push_back(world.getNeighbour(gold.nodes.back(), segment->getRoute(i)));
-            c.segments.push_back(std::move(gold));
-        }
+        addSegments(world, segments, c);
     }
 } // namespace
 
@@ -179,6 +194,24 @@ std::map<const noFlag*, Way> getWays(const noFlag& source)
         }
     }
     return ways;
+}
+
+std::set<const RoadSegment*> getNetwork(const GameWorldBase& world, const unsigned playerId)
+{
+    // (the player has no list of its flags, the map is small enough to look at each node once a search)
+    std::set<const RoadSegment*> segments;
+    RTTR_FOREACH_PT(MapPoint, world.getSize())
+    {
+        const auto* flag = world.getSpecObj<noFlag>(pt);
+        if(!flag || flag->getPlayer() != playerId)
+            continue;
+        for(const Direction dir : helpers::EnumRange<Direction>{})
+        {
+            if(const RoadSegment* segment = flag->getRoute(dir))
+                segments.insert(segment);
+        }
+    }
+    return segments;
 }
 
 Params getParams()
