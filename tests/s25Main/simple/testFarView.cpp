@@ -7,6 +7,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "helpers/EnumRange.h"
 #include <boost/test/unit_test.hpp>
+#include <array>
 
 namespace reg = graphicsMod::reg;
 namespace farView = graphicsMod::farView;
@@ -14,49 +15,88 @@ namespace blueprint = graphicsMod::farView::blueprint;
 
 BOOST_AUTO_TEST_SUITE(FarViewSuite)
 
-BOOST_AUTO_TEST_CASE(DefaultIsTheTransportViewAsBefore)
+namespace {
+/// The views on, the building sites shown, a view chosen
+void choose(const farView::View view)
 {
-    // Without a choice the far view shows the light of the roads, as it did before the views existed
-    BOOST_TEST(reg::entry(reg::Key::far_view_mode).defaultValue == static_cast<int>(farView::View::Transport));
-    reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
-    BOOST_TEST((farView::current() == farView::View::Transport));
-    BOOST_TEST(farView::showsRoadLight());
+    reg::set(reg::Key::far_view_sites, 1);
+    reg::set(reg::Key::far_view_mode, static_cast<int>(view));
 }
 
-BOOST_AUTO_TEST_CASE(ViewsFollowEachOtherRound)
+void reset()
 {
+    reg::set(reg::Key::far_view, reg::entry(reg::Key::far_view).defaultValue);
+    reg::set(reg::Key::far_view_sites, reg::entry(reg::Key::far_view_sites).defaultValue);
+    reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
+}
+} // namespace
+
+BOOST_AUTO_TEST_CASE(WithoutTheBuildingSitesThereIsNoViewWhateverTheMode)
+{
+    // No view comes of the zoom, the views belong to the building sites
+    reset();
+    BOOST_TEST((farView::current() == farView::View::Off));
+    BOOST_TEST(!farView::showsView());
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    BOOST_TEST((farView::current() == farView::View::Off));
+    BOOST_TEST(!farView::showsView());
+    choose(farView::View::Military);
+    BOOST_TEST((farView::current() == farView::View::Military));
+    BOOST_TEST(farView::showsView());
+    reset();
+}
+
+BOOST_AUTO_TEST_CASE(HidingTheBuildingSitesStartsAgainWithThem)
+{
+    reset();
+    farView::setSitesShown(true);
+    BOOST_TEST(farView::sitesShown());
+    BOOST_TEST((farView::current() == farView::View::Off));
+    farView::next();
+    BOOST_TEST((farView::current() == farView::View::Military));
+    farView::setSitesShown(false);
+    BOOST_TEST(!farView::sitesShown());
+    farView::setSitesShown(true);
+    BOOST_TEST((farView::current() == farView::View::Off));
+    reset();
+}
+
+BOOST_AUTO_TEST_CASE(ViewsFollowEachOtherInTheOrderOfTheSwitcher)
+{
+    // Building sites, military, goods and roads, workshops, blueprint, round
+    const std::array<farView::View, 5> order = {farView::View::Off, farView::View::Military, farView::View::Transport,
+                                                farView::View::Economy, farView::View::Blueprint};
+    BOOST_TEST((farView::ALL_VIEWS == order));
     farView::View view = farView::View::Off;
     for(unsigned i = 0; i < farView::NUM_VIEWS; i++)
     {
         BOOST_TEST((farView::before(farView::after(view)) == view));
+        BOOST_TEST((farView::after(view) == order[(i + 1) % order.size()]));
         view = farView::after(view);
     }
     BOOST_TEST((view == farView::View::Off));
-    BOOST_TEST((farView::before(farView::View::Off) == farView::View::Blueprint));
-    BOOST_TEST((farView::after(farView::View::Blueprint) == farView::View::Off));
-    BOOST_TEST((farView::after(farView::View::Economy) == farView::View::Blueprint));
 }
 
 BOOST_AUTO_TEST_CASE(OnlyTheTransportViewShowsTheRoadLight)
 {
     for(const farView::View view : farView::ALL_VIEWS)
     {
-        reg::set(reg::Key::far_view_mode, static_cast<int>(view));
+        choose(view);
         BOOST_TEST((farView::current() == view));
         BOOST_TEST(farView::showsRoadLight() == (view == farView::View::Transport));
     }
-    reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
+    reset();
 }
 
 BOOST_AUTO_TEST_CASE(WithoutTheViewsTheFarMapIsAsBefore)
 {
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    choose(farView::View::Military);
     reg::set(reg::Key::far_view, 0);
     BOOST_TEST(!farView::isEnabled());
     BOOST_TEST((farView::current() == farView::View::Transport));
     BOOST_TEST(farView::showsRoadLight());
-    reg::set(reg::Key::far_view, reg::entry(reg::Key::far_view).defaultValue);
-    reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
+    BOOST_TEST(!farView::showsView());
+    reset();
 }
 
 BOOST_AUTO_TEST_CASE(OnlyTheOwnLandShowsInformation)
@@ -73,15 +113,14 @@ BOOST_AUTO_TEST_CASE(OnlyTheBlueprintViewShowsTheBlueprint)
 {
     for(const farView::View view : farView::ALL_VIEWS)
     {
-        reg::set(reg::Key::far_view_mode, static_cast<int>(view));
+        choose(view);
         BOOST_TEST(farView::showsBlueprint() == (view == farView::View::Blueprint));
     }
     // Without the views there is no blueprint either
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Blueprint));
+    choose(farView::View::Blueprint);
     reg::set(reg::Key::far_view, 0);
     BOOST_TEST(!farView::showsBlueprint());
-    reg::set(reg::Key::far_view, reg::entry(reg::Key::far_view).defaultValue);
-    reg::set(reg::Key::far_view_mode, reg::entry(reg::Key::far_view_mode).defaultValue);
+    reset();
 }
 
 BOOST_AUTO_TEST_CASE(OnlyOwnBuildingsOfTheGroupAreHighlighted)

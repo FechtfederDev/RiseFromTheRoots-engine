@@ -7,8 +7,6 @@
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewMode.h"
-#include "graphicsMod/frame/FrameContext.h"
-#include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -35,7 +33,7 @@ namespace {
     {
         switch(view)
         {
-            case View::Off: return _("Off");
+            case View::Off: return _("Building sites");
             case View::Transport: return _("Goods and roads");
             case View::Military: return _("Military");
             case View::Economy: return _("Workshops");
@@ -133,7 +131,8 @@ std::string getLabel()
 
 bool isShown()
 {
-    return isEnabled() && mapLook::isGlowing(frame::current());
+    // With the building sites, at every zoom (the views come of the button, not of the zoom)
+    return isEnabled() && sitesShown();
 }
 
 void draw()

@@ -13,7 +13,7 @@ namespace graphicsMod::farView {
 /// is drawn over the map, nothing in game state, savegames, replays or network.
 enum class View : unsigned
 {
-    Off,       ///< only the map, no light of the roads
+    Off,       ///< the building sites as in the original: no view of the far map
     Transport, ///< the light of the roads (as the map look alone shows it)
     Military,  ///< strength of the own military buildings
     Economy,   ///< productivity of the own production buildings
@@ -22,7 +22,9 @@ enum class View : unsigned
 };
 
 constexpr unsigned NUM_VIEWS = 5;
-constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Transport, View::Military, View::Economy,
+/// The views in the order of the switcher (the values of View are those of the settings file and stay): the building
+/// sites, military, goods and roads, workshops, blueprint
+constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Military, View::Transport, View::Economy,
                                                    View::Blueprint};
 
 /// The view after / before another one, in the order of ALL_VIEWS and round (after the last the first)
@@ -35,8 +37,17 @@ const char* getKey(View view);
 /// The views are on (register far_view, a game option): off, there is no switch and no view but the transport view,
 /// the far map is as it is without the views
 bool isEnabled();
-/// The view shown now (register far_view_mode), the transport view while the views are off
+/// The building sites are shown (register far_view_sites, set by the building site button): the switcher stands then,
+/// and only then a view is shown. No view comes of the zoom.
+bool sitesShown();
+/// The building site button was pressed or the game starts: shows or hides the building sites. Hidden, the view is the
+/// first again (the building sites), so the next time starts there.
+void setSitesShown(bool shown);
+/// The view shown now (register far_view_mode while the building sites are shown), the building sites (Off) else, the
+/// transport view while the views are off
 View current();
+/// A view other than the building sites is shown (it takes the whole map at every zoom)
+bool showsView();
 /// Makes a view the current one and remembers it (settings file). False if the register refuses (nothing changes).
 bool set(View view);
 /// The light of the roads is part of the view (only the transport view shows it)
