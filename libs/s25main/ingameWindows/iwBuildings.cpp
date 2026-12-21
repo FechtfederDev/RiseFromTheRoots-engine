@@ -16,6 +16,7 @@
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "files.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "iwBaseWarehouse.h"
 #include "iwBuilding.h"
 #include "iwHarborBuilding.h"
@@ -89,7 +90,8 @@ iwBuildings::iwBuildings(GameWorldView& gwv, GameCommandFactory& gcFactory)
             Extent btSize = Extent(32, 32);
             DrawPoint btPos = bldContentOffset - btSize / 2 + iconSpacing * DrawPoint(x, y);
             addImageButton(ID_BuildingsStart + y * 4 + x, btPos, btSize, TextureColor::Grey,
-                           LOADER.getNationIcon(playerNation, bts[y * 4 + x]), _(BUILDING_NAMES[bts[y * 4 + x]]));
+                           graphicsMod::uiTheme::getBuildingPicture(playerNation, bts[(y * 4) + x]),
+                           _(BUILDING_NAMES[bts[(y * 4) + x]]));
         }
     }
 

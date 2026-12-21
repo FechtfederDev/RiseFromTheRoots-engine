@@ -4,6 +4,7 @@
 
 #include "UiMenus.h"
 #include "Loader.h"
+#include "UiCharts.h"
 #include "UiFont.h"
 #include "UiOrnament.h"
 #include "UiTheme.h"
@@ -373,7 +374,15 @@ EntranceScope::~EntranceScope()
 
 bool drawMenuImage(const ITexture* image, const Rect& rect)
 {
-    if(!isActive() || !image || image != LOADER.getImageN("logo", 0))
+    if(!isActive() || !image)
+        return false;
+    if(uiCharts::isChartPaper(*image))
+    {
+        // In the place of the picture, which is drawn less its origin
+        uiCharts::drawSheet(uiPainter::toRectF(Rect::move(rect, -image->getOrigin())), uiPainter::getScale());
+        return true;
+    }
+    if(image != LOADER.getImageN("logo", 0))
         return false;
     if(!uiMenus::drawTitle(uiPainter::toRectF(rect)))
         return false;

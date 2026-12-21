@@ -4,8 +4,11 @@
 
 #pragma once
 
+#include "DrawPoint.h"
+#include "Point.h"
 #include "Rect.h"
 #include "UiTokens.h"
+#include <vector>
 
 /// Shapes of the interface theme drawn with the fixed function of GL in units of the interface. Edges are put on whole
 /// screen pixels and hairlines are one screen pixel wide, so the shapes stay sharp at every GUI scale.
@@ -46,5 +49,12 @@ void grid(const RectF& rect, float step, uiTokens::Rgba color, float scale);
 void line(float x0, float y0, float x1, float y1, float width, uiTokens::Rgba color);
 /// The part texCoords (0..1) of the texture drawn into the rectangle, modulated by the colour (pictures in buttons)
 void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color);
+
+/// For each point of a polyline the offset from the line to its left edge (seen along the line): half the width long
+/// across a straight part, mitred at a bend, at most a few times half the width at sharp bends. A point at the place
+/// of its predecessor takes the offset of the segment before.
+std::vector<PointF> getPolylineOffsets(const std::vector<DrawPoint>& points, float halfWidth);
+/// Polyline of the given width through the points with soft edges of one screen pixel (curves of the statistics)
+void polyline(const std::vector<DrawPoint>& points, float width, uiTokens::Rgba color, float scale);
 
 } // namespace graphicsMod::uiPainter

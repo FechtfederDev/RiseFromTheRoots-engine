@@ -33,8 +33,10 @@ namespace {
     constexpr float TITLE_SIZE_FACTOR = 1.1f;
     /// Smallest font size in screen pixels, smaller glyphs are not legible
     constexpr unsigned MIN_FONT_PIXELS = 6;
-    /// Opacity of the shadow of a text drawn with outline in the original (texts over pictures)
-    constexpr float TEXT_SHADOW_ALPHA = 0.6f;
+    /// Outline of a text drawn with outline in the original (texts over pictures and bars, also light ones): the
+    /// glyphs in dark ink around the text, each copy with this opacity, as far as this part of a unit
+    constexpr float TEXT_OUTLINE_ALPHA = 0.6f;
+    constexpr float TEXT_OUTLINE_WIDTH = 0.75f;
     /// Grey of the texts of disabled buttons in RttR
     constexpr unsigned COLOR_DISABLED_TEXT = 0xFFBBBBBB;
     /// Text colours of ctrlTextButton: a pressed or checked yellow text, a disabled text
@@ -42,6 +44,8 @@ namespace {
     constexpr unsigned COLOR_DISABLED_BUTTON_TEXT = 0xFF818993;
     /// Text colour of the focused ctrlEdit
     constexpr unsigned COLOR_FOCUSED_EDIT_TEXT = 0xFFFFA000;
+    /// Brown ink of the labels on the paper scroll of the statistics (iwStatistics, iwMerchandiseStatistics)
+    constexpr unsigned COLOR_CHART_LABEL = 0xFF886034;
     /// Inset of the symbols in the buttons of the title bar
     constexpr float BUTTON_INSET = 3.f;
     constexpr float SYMBOL_WIDTH = 1.2f;
@@ -199,8 +203,19 @@ namespace {
         const tok::Rgba rgba = tok::withAlpha(toRgba(mapTextColor(color)), getEntranceAlpha());
         bool isDrawn = true;
         if(!format.is(FontStyle::NO_OUTLINE))
-            isDrawn = uiFont::draw(face, pixels, 1.f, 1.f, glyphs,
-                                   tok::Rgba(0, 0, 0, static_cast<uint8_t>(rgba.a * TEXT_SHADOW_ALPHA)), spacing);
+        {
+            // Eight copies around the text, whole screen pixels away
+            const float d = std::max(1.f, std::round(TEXT_OUTLINE_WIDTH * scale));
+            const tok::Rgba outline = tok::withAlpha(tok::INK, (rgba.a / 255.f) * TEXT_OUTLINE_ALPHA);
+            for(const float dx : {-d, 0.f, d})
+            {
+                for(const float dy : {-d, 0.f, d})
+                {
+                    if(dx != 0.f || dy != 0.f)
+                        isDrawn = isDrawn && uiFont::draw(face, pixels, dx, dy, glyphs, outline, spacing);
+                }
+            }
+        }
         isDrawn = isDrawn && uiFont::draw(face, pixels, 0.f, 0.f, glyphs, rgba, spacing);
         glPopMatrix();
         return isDrawn;
@@ -301,7 +316,8 @@ unsigned mapTextColor(unsigned color)
         case COLOR_PRESSED_BUTTON_TEXT: return toColor(tok::TEXT_SELECTED, alpha);
         case COLOR_GREY:
         case COLOR_DISABLED_BUTTON_TEXT:
-        case COLOR_DISABLED_TEXT: return toColor(tok::TEXT_QUIET, alpha);
+        case COLOR_DISABLED_TEXT:
+        case COLOR_CHART_LABEL: return toColor(tok::TEXT_QUIET, alpha);
         default: return color;
     }
 }

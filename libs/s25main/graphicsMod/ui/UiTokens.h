@@ -19,6 +19,18 @@ struct Rgba
     uint8_t r, g, b, a;
 };
 
+/// A colour of RttR (0xAARRGGBB) and back
+constexpr Rgba fromArgb(uint32_t argb)
+{
+    return Rgba(static_cast<uint8_t>(argb >> 16u), static_cast<uint8_t>(argb >> 8u), static_cast<uint8_t>(argb),
+                static_cast<uint8_t>(argb >> 24u));
+}
+constexpr uint32_t toArgb(Rgba c)
+{
+    return (static_cast<uint32_t>(c.a) << 24u) | (static_cast<uint32_t>(c.r) << 16u)
+           | (static_cast<uint32_t>(c.g) << 8u) | static_cast<uint32_t>(c.b);
+}
+
 /// The colour with its opacity scaled by alpha (0..1)
 inline Rgba withAlpha(Rgba c, float alpha)
 {
@@ -52,6 +64,19 @@ constexpr Rgba BAD(0xe5, 0x86, 0x6c, 0xff);
 /// Text of a chosen option (a pressed or checked button): the terracotta of the accent, lightened for text on the
 /// sunken field
 constexpr Rgba TEXT_SELECTED(0xe0, 0x8a, 0x62, 0xff);
+/// Dark ink for texts on light grounds (boxes in light player colours)
+constexpr Rgba INK(0x1d, 0x21, 0x24, 0xff);
+
+// Charts of the statistics: a sunken sheet of the plan with a faint grid, the axes in bronze
+constexpr Rgba CHART_SHEET(0x1d, 0x21, 0x24, 0xff);
+constexpr Rgba CHART_GRID(0xc4, 0xa0, 0x6a, 0x26);
+constexpr Rgba CHART_AXIS(0xc4, 0xa0, 0x6a, 0x8c);
+/// Halo around a curve: dark around light colours, light around dark ones
+constexpr Rgba CHART_HALO_DARK(0x1d, 0x21, 0x24, 0xcc);
+constexpr Rgba CHART_HALO_LIGHT(0xef, 0xe7, 0xd8, 0x80);
+/// Width of the curves (2 units in the original) and of their halo on each side
+constexpr float CHART_CURVE_WIDTH = 2.5f;
+constexpr float CHART_HALO_WIDTH = 1.f;
 
 // Terracotta of the main actions
 constexpr Rgba ACCENT(0xc4, 0x67, 0x3f, 0xff);

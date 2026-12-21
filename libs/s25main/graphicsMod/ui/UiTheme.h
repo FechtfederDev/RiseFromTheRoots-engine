@@ -8,10 +8,14 @@
 #include "Rect.h"
 #include "UiPainter.h"
 #include "ogl/FontStyle.h"
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
+enum class BuildingType : uint8_t;
+enum class Nation : uint8_t;
 enum class TextureColor;
 class glArchivItem_Bitmap;
 class glFont;
@@ -86,8 +90,9 @@ private:
     bool isMoved_;
 };
 
-/// Pictures of the menus the theme draws itself: the logo of RttR becomes the title page (inscription with the origin
-/// of the game and a plan drawing). False for any other picture and without the theme.
+/// Pictures the theme draws itself: the logo of RttR becomes the title page (inscription with the origin of the game
+/// and a plan drawing), the paper scroll under the charts of the statistics a sheet of the plan. False for any other
+/// picture and without the theme.
 bool drawMenuImage(const ITexture* image, const Rect& rect);
 
 /// Background of the client area of an ingame window that has one
@@ -208,5 +213,29 @@ public:
 
 /// Strip behind the tabs of a tab control
 bool drawTabBackground(const Rect& rect);
+
+/// The axes of a line chart of the statistics, drawn instead of those of the original. The values run from the bottom
+/// (minimum) to the top (maximum) of the area, the time from its left (oldest value) to its right (now).
+struct ChartFrame
+{
+    ChartFrame(const Rect& chartArea, std::vector<int> marksX) : area(chartArea), timeMarksX(std::move(marksX)) {}
+    Rect area;
+    /// Positions of the labelled marks on the time axis
+    std::vector<int> timeMarksX;
+};
+bool drawChartFrame(const ChartFrame& frame);
+/// A curve of a line chart through the points of its values in the colour of its player or ware, with a halo that
+/// sets it apart from the sheet and from the other curves
+bool drawChartCurve(const std::vector<DrawPoint>& points, unsigned color);
+/// A box in the colour of a player with a short text in the font (the state of a player in the statistics)
+bool drawPlayerBox(const glFont& font, const Rect& rect, unsigned playerColor, const std::string& text);
+/// Colour of a text on a ground of the given colour: dark ink on a light ground, the light text of the tokens on a
+/// dark one
+unsigned getTextColorOn(unsigned ground);
+
+/// The icon of a building as a picture for the windows of the statistics: while the theme is active the HD graphic of
+/// the building in the game world fitted into the place of the icon, the icon itself without one. For the nations of
+/// the running game.
+ITexture* getBuildingPicture(Nation nation, BuildingType type);
 
 } // namespace graphicsMod::uiTheme

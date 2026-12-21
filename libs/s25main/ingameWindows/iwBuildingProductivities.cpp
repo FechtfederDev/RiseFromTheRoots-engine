@@ -11,6 +11,7 @@
 #include "WineLoader.h"
 #include "addons/const_addons.h"
 #include "files.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/mathFuncs.h"
 #include "world/GameWorld.h"
 #include "gameData/BuildingConsts.h"
@@ -79,7 +80,7 @@ iwBuildingProductivities::iwBuildingProductivities(const GamePlayer& player)
             const unsigned imgId = curIdx * 2;
             if(player.isBuildingEnabled(usedIcons[curIdx]))
             {
-                addImage(imgId, imgPos, LOADER.getNationIcon(playerNation, usedIcons[curIdx]),
+                addImage(imgId, imgPos, graphicsMod::uiTheme::getBuildingPicture(playerNation, usedIcons[curIdx]),
                          _(BUILDING_NAMES[usedIcons[curIdx]]));
                 DrawPoint percentPos = curPos + DrawPoint(image_percent_x, 0);
                 addPercent(imgId + 1, percentPos, percentSize, TextureColor::Grey, COLOR_YELLOW, SmallFont,

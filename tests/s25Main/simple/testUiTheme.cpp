@@ -26,6 +26,21 @@ std::string getFontFolder()
     return (rttr::test::rttrBaseDir / "data" / "RTTR" / "fonts").string();
 }
 
+/// Contrast ratio of two colours after WCAG 2 (1 to 21)
+float getContrast(unsigned colorA, unsigned colorB)
+{
+    const auto luminance = [](unsigned color) {
+        const auto channel = [](unsigned value) {
+            const float c = static_cast<float>(value) / 255.f;
+            return c <= 0.03928f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+        };
+        return 0.2126f * channel(getRed(color)) + 0.7152f * channel(getGreen(color))
+               + 0.0722f * channel(getBlue(color));
+    };
+    const float a = luminance(colorA), b = luminance(colorB);
+    return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+}
+
 unsigned toColor(tok::Rgba c)
 {
     return makeColor(c.a, c.r, c.g, c.b);
@@ -62,6 +77,56 @@ BOOST_AUTO_TEST_CASE(OffByDefaultDrawsNothing)
     button.rect = Rect(0, 0, 36, 36);
     button.isHighlighted = true;
     BOOST_TEST(!uiTheme::drawBuildingButton(button));
+    BOOST_TEST(!uiTheme::drawChartFrame(uiTheme::ChartFrame(Rect(0, 0, 180, 80), {60, 120})));
+    BOOST_TEST(!uiTheme::drawChartCurve({DrawPoint(0, 80), DrawPoint(6, 40)}, COLOR_RED));
+}
+
+BOOST_AUTO_TEST_CASE(LabelsOfTheChartsTakeTheQuietText)
+{
+    // Brown ink of the labels on the paper scroll of the statistics: on the sheet of the theme the quiet text
+    constexpr unsigned chartLabel = 0xFF886034;
+    BOOST_TEST(uiTheme::mapTextColor(chartLabel) == toColor(tok::TEXT_QUIET));
+}
+
+BOOST_AUTO_TEST_CASE(TextOnPlayerColoursStaysReadable)
+{
+    // Dark ink on light players, the light text on dark ones
+    BOOST_TEST(uiTheme::getTextColorOn(0xFFCBCB00) == toColor(tok::INK));
+    BOOST_TEST(uiTheme::getTextColorOn(0xFF0079DB) == toColor(tok::TEXT));
+    // Every player colour of RttR keeps its text readable (3:1, WCAG for large or bold text)
+    for(const unsigned playerColor : PLAYER_COLORS)
+        BOOST_TEST(getContrast(uiTheme::getTextColorOn(playerColor), playerColor) >= 3.f);
+}
+
+BOOST_AUTO_TEST_CASE(CurvesKeepTheirWidthAlongTheLine)
+{
+    namespace uiPainter = graphicsMod::uiPainter;
+    constexpr float halfWidth = 2.f;
+    // Too few points for a line
+    BOOST_TEST(uiPainter::getPolylineOffsets({DrawPoint(3, 4)}, halfWidth).size() == 1u);
+    BOOST_TEST(uiPainter::getPolylineOffsets({DrawPoint(3, 4)}, halfWidth)[0].x == 0.f);
+    // A straight line: half the width across it at every point
+    const auto straight =
+      uiPainter::getPolylineOffsets({DrawPoint(0, 0), DrawPoint(6, 0), DrawPoint(12, 0)}, halfWidth);
+    BOOST_TEST_REQUIRE(straight.size() == 3u);
+    for(const PointF& offset : straight)
+    {
+        BOOST_TEST(offset.x == 0.f);
+        BOOST_TEST(std::abs(offset.y) == halfWidth);
+    }
+    // A right angle: the mitre reaches the corner of both edges, half the width times the root of 2
+    const auto corner = uiPainter::getPolylineOffsets({DrawPoint(0, 0), DrawPoint(6, 0), DrawPoint(6, 6)}, halfWidth);
+    BOOST_TEST(std::hypot(corner[1].x, corner[1].y) == halfWidth * std::sqrt(2.f), boost::test_tools::tolerance(1e-4f));
+    // A spike stays bounded, a reversal falls back to the normal of the segment after
+    const auto spike = uiPainter::getPolylineOffsets({DrawPoint(0, 0), DrawPoint(6, 40), DrawPoint(12, 0)}, halfWidth);
+    BOOST_TEST(std::hypot(spike[1].x, spike[1].y) <= 4.f * halfWidth + 1e-4f);
+    const auto back = uiPainter::getPolylineOffsets({DrawPoint(0, 0), DrawPoint(6, 0), DrawPoint(0, 0)}, halfWidth);
+    BOOST_TEST(std::hypot(back[1].x, back[1].y) == halfWidth, boost::test_tools::tolerance(1e-4f));
+    // Equal values in a row (flat curve, repeated points): the width stays
+    const auto repeated =
+      uiPainter::getPolylineOffsets({DrawPoint(0, 5), DrawPoint(0, 5), DrawPoint(6, 5), DrawPoint(6, 5)}, halfWidth);
+    for(const PointF& offset : repeated)
+        BOOST_TEST(std::hypot(offset.x, offset.y) == halfWidth, boost::test_tools::tolerance(1e-4f));
 }
 
 BOOST_AUTO_TEST_CASE(ChosenThemeFollowsTheNewLook)

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 
 namespace graphicsMod::uiPainter {
 
@@ -18,6 +19,10 @@ namespace {
     constexpr unsigned NUM_OUTLINE_POINTS = 4 * (CORNER_SEGMENTS + 1);
     /// Layers of a shadow: each spreads it a bit further with a part of its opacity
     constexpr unsigned SHADOW_LAYERS = 6;
+    /// Longest mitre of a polyline in parts of half its width: sharper bends are cut there (as miterlimit 4 of SVG)
+    constexpr float MITER_LIMIT = 4.f;
+    /// Shorter sums of two normals count as none: the segments before and after a point run back on each other
+    constexpr float MIN_NORMAL_LENGTH = 1e-3f;
 
     struct Point
     {
@@ -234,6 +239,83 @@ void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, u
     glEnd();
     if(isCulling)
         glEnable(GL_CULL_FACE);
+}
+
+std::vector<PointF> getPolylineOffsets(const std::vector<DrawPoint>& points, float halfWidth)
+{
+    std::vector<PointF> offsets(points.size(), PointF(0.f, 0.f));
+    if(points.size() < 2)
+        return offsets;
+    // Left normal of each segment; a segment without length takes the normal of the one before (after at the start)
+    std::vector<PointF> normals(points.size() - 1, PointF(0.f, 0.f));
+    std::optional<size_t> firstWithLength;
+    for(size_t i = 0; i < normals.size(); ++i)
+    {
+        const auto dx = static_cast<float>(points[i + 1].x - points[i].x);
+        const auto dy = static_cast<float>(points[i + 1].y - points[i].y);
+        const float len = std::sqrt((dx * dx) + (dy * dy));
+        if(len > 0.f)
+        {
+            normals[i] = PointF(-dy / len, dx / len);
+            if(!firstWithLength)
+                firstWithLength = i;
+        } else if(i > 0)
+        {
+            normals[i] = normals[i - 1];
+        }
+    }
+    if(!firstWithLength)
+        return offsets;
+    std::fill(normals.begin(), normals.begin() + static_cast<std::ptrdiff_t>(*firstWithLength),
+              normals[*firstWithLength]);
+
+    offsets.front() = normals.front() * halfWidth;
+    offsets.back() = normals.back() * halfWidth;
+    for(size_t i = 1; i + 1 < points.size(); ++i)
+    {
+        const PointF sum = normals[i - 1] + normals[i];
+        const float sumLength = std::sqrt((sum.x * sum.x) + (sum.y * sum.y));
+        if(sumLength < MIN_NORMAL_LENGTH)
+        {
+            offsets[i] = normals[i] * halfWidth;
+            continue;
+        }
+        const PointF mitre = sum / sumLength;
+        // The mitre reaches the edges of both segments: half the width over the cosine of half the bend
+        const float cosHalfBend = (mitre.x * normals[i].x) + (mitre.y * normals[i].y);
+        offsets[i] = mitre * std::min(halfWidth / cosHalfBend, MITER_LIMIT * halfWidth);
+    }
+    return offsets;
+}
+
+void polyline(const std::vector<DrawPoint>& points, float width, uiTokens::Rgba color, float scale)
+{
+    if(points.size() < 2 || width <= 0.f || color.a == 0)
+        return;
+    // The line keeps its width: the soft edge reaches half a screen pixel into it and half a pixel out of it
+    const float edge = 1.f / scale;
+    const float inner = std::max(0.f, (width - edge) / 2.f);
+    const float outer = (width + edge) / 2.f;
+    const std::vector<PointF> offsets = getPolylineOffsets(points, 1.f);
+    const uiTokens::Rgba clear = uiTokens::withAlpha(color, 0.f);
+    const UntexturedScope untextured;
+    // Three strips across the line: the soft left edge, the core, the soft right edge
+    const auto strip = [&points, &offsets](float from, uiTokens::Rgba fromColor, float to, uiTokens::Rgba toColor) {
+        glBegin(GL_TRIANGLE_STRIP);
+        for(size_t i = 0; i < points.size(); ++i)
+        {
+            const auto x = static_cast<float>(points[i].x);
+            const auto y = static_cast<float>(points[i].y);
+            setColor(fromColor);
+            glVertex2f(x + (offsets[i].x * from), y + (offsets[i].y * from));
+            setColor(toColor);
+            glVertex2f(x + (offsets[i].x * to), y + (offsets[i].y * to));
+        }
+        glEnd();
+    };
+    strip(outer, clear, inner, color);
+    strip(inner, color, -inner, color);
+    strip(-inner, color, -outer, clear);
 }
 
 } // namespace graphicsMod::uiPainter

@@ -12,6 +12,7 @@
 #include "controls/ctrlButton.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/Range.h"
 #include "iwHelp.h"
 #include "network/GameClient.h"
@@ -22,6 +23,7 @@
 #include "gameData/PortraitConsts.h"
 #include "gameData/const_gui_ids.h"
 #include <limits>
+#include <vector>
 
 namespace {
 
@@ -293,6 +295,8 @@ void iwStatistics::drawPlayerOverlays()
 void iwStatistics::drawPlayerBox(DrawPoint const& drawPt, const GamePlayer& player)
 {
     auto const playerBoxRect = Rect(DrawPoint(drawPt.x, drawPt.y + 47), Extent(34, 12));
+    if(graphicsMod::uiTheme::drawPlayerBox(*SmallFont, playerBoxRect, player.color, getPlayerStatus(player)))
+        return;
     auto const playerStatusPosition =
       DrawPoint(playerBoxRect.getOrigin() + playerBoxRect.getSize() / 2 + DrawPoint(0, 1));
     drawRectangle(playerBoxRect, player.color);
@@ -351,7 +355,8 @@ void iwStatistics::drawStatistic(StatisticType type)
 
     // Draw the line diagram
     const DrawPoint topLeft = getPos() + topLeftRel;
-    DrawPoint previousPos;
+    std::vector<DrawPoint> curve;
+    curve.reserve(NUM_STAT_STEPS);
 
     for(const auto p : helpers::range(world.getNumPlayers()))
     {
@@ -361,6 +366,7 @@ void iwStatistics::drawStatistic(StatisticType type)
         const auto playerColor = world.getPlayer(p).color;
 
         const auto currentIndex = stat.currentIndex;
+        curve.clear();
         for(const auto i : helpers::range(NUM_STAT_STEPS))
         {
             DrawPoint curPos = topLeft + DrawPoint((NUM_STAT_STEPS - i) * stepX, diagramSize.y);
@@ -370,10 +376,12 @@ void iwStatistics::drawStatistic(StatisticType type)
                 curPos.y -= ((curStatVal - min) * diagramSize.y) / (max - min);
             else
                 curPos.y -= (curStatVal * diagramSize.y) / max;
-            if(i != 0)
-                drawLine(curPos, previousPos, 2, playerColor);
-            previousPos = curPos;
+            curve.push_back(curPos);
         }
+        if(graphicsMod::uiTheme::drawChartCurve(curve, playerColor))
+            continue;
+        for(const auto i : helpers::range<size_t>(1, curve.size()))
+            drawLine(curve[i], curve[i - 1], 2, playerColor);
     }
 }
 
@@ -381,6 +389,17 @@ void iwStatistics::drawAxis()
 {
     const DrawPoint topLeft = getPos() + topLeftRel;
     const auto axisColor = makeColor(255, 88, 44, 16);
+
+    std::vector<int> timeMarksX;
+    for(const auto* lbl : timeAnnotations)
+    {
+        if(lbl->isVisible())
+            timeMarksX.push_back(lbl->getDrawPos().x);
+    }
+    // The values are drawn from the second step on
+    const Rect valueArea(topLeft + DrawPoint(stepX, 0), diagramSize - Extent(stepX, 0));
+    if(graphicsMod::uiTheme::drawChartFrame(graphicsMod::uiTheme::ChartFrame(valueArea, timeMarksX)))
+        return;
 
     // X-axis, horizontal
     // slightly lower to see zero line, offset so it starts with last (leftmost) value of right-aligned graph
