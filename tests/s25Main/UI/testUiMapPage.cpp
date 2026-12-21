@@ -337,4 +337,42 @@ BOOST_AUTO_TEST_CASE(TheBarAtTheRightScrollsThePicturesWithoutAWheel)
     graphicsMod::uiMapGallery::choose(false);
 }
 
+// Scrolled far down, a category with fewer maps shows its last full page and not only the row of its last tile
+BOOST_AUTO_TEST_CASE(FewerMapsKeepThePageOfThePicturesFull)
+{
+    set("ui_menu_tree", 1);
+    graphicsMod::uiMapGallery::choose(true);
+    auto desktop = std::make_unique<dskSelectMap>(CreateServerInfo(ServerType::Local, 0, "", "", false));
+    desktop->setActive(true);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    auto* table = desktop->getCtrls<ctrlTable>().front();
+    auto* gallery = desktop->getCtrls<graphicsMod::uiMapGallery::Gallery>().front();
+    BOOST_TEST_REQUIRE(table);
+    BOOST_TEST_REQUIRE(gallery);
+    const auto setMaps = [table](const unsigned numMaps) {
+        table->deleteAllItems();
+        for(unsigned i = 0; i < numMaps; ++i)
+            table->addRow({"Map " + std::to_string(i), "", "2", "", "64x64", "missing-" + std::to_string(i) + ".swd"});
+    };
+    const auto scrollToEnd = [&] {
+        const Rect area = table->getDrawRect();
+        for(unsigned i = 0; i < 100u; ++i)
+            static_cast<Window&>(*desktop).relayMouseMessage(&Window::msgWheelDown,
+                                                             MouseCoords(area.left + 3, area.top + 3));
+        return gallery->getFirstRow();
+    };
+    setMaps(40);
+    const unsigned lastOfFewer = scrollToEnd();
+    setMaps(60);
+    BOOST_TEST_REQUIRE(scrollToEnd() > lastOfFewer);
+
+    setMaps(40);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    BOOST_TEST(gallery->getFirstRow() == lastOfFewer);
+    setMaps(1);
+    static_cast<Window&>(*desktop).msgPaintBefore();
+    BOOST_TEST(gallery->getFirstRow() == 0u);
+    graphicsMod::uiMapGallery::choose(false);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

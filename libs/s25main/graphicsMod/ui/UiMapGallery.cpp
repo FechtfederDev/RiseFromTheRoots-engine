@@ -188,6 +188,8 @@ void Gallery::place(const RectF& area, const RectF& symbols)
     setVisible(true);
     table_.setVisible(!isChosen());
     isPlaced_ = true;
+    // Another category of maps or size of the window may have fewer rows than were scrolled
+    scroll(0);
 }
 
 void Gallery::hide()
