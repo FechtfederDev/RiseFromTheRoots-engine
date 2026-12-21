@@ -2,10 +2,14 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "WindowManager.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
+#include "controls/ctrlTextButton.h"
 #include "desktops/dskAssetViewer.h"
+#include "desktops/dskMainMenu.h"
+#include "desktops/dskReturnToFuture.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -17,6 +21,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -78,6 +83,41 @@ std::vector<std::string> getColumn(const ctrlTable& table, unsigned column)
     return texts;
 }
 
+/// The button with this text, nullptr if the desktop has none
+ctrlTextButton* findButton(Window& desktop, const std::string& text)
+{
+    for(ctrlTextButton* button : desktop.getCtrls<ctrlTextButton>())
+    {
+        if(button->getText() == text)
+            return button;
+    }
+    return nullptr;
+}
+
+/// Show the desktop as the current one and return it
+template<class T>
+T& showDesktop(std::unique_ptr<T> desktop)
+{
+    T& shown = *desktop;
+    WINDOWMANAGER.switchTo(std::move(desktop));
+    WINDOWMANAGER.draw();
+    BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == &shown);
+    return shown;
+}
+
+/// Click the button with this text on the current desktop and return the desktop shown then
+Desktop& clickButton(const std::string& text)
+{
+    Desktop* desktop = WINDOWMANAGER.getCurrentDesktop();
+    BOOST_TEST_REQUIRE(desktop);
+    const ctrlTextButton* button = findButton(*desktop, text);
+    BOOST_TEST_REQUIRE(button);
+    static_cast<Window*>(desktop)->msgButtonClick(button->getID());
+    WINDOWMANAGER.draw();
+    BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop());
+    return *WINDOWMANAGER.getCurrentDesktop();
+}
+
 /// The choice of the package and the position of the package with the given title in it
 std::pair<ctrlComboBox*, unsigned> findPackage(Window& desktop, const std::string& title)
 {
@@ -103,11 +143,45 @@ BOOST_AUTO_TEST_CASE(OfferedOnlyWithTheTheme)
     graphicsMod::uiTheme::setShown(true);
     reg::set(reg::keyOf(*theme), 0);
     BOOST_TEST(!dskAssetViewer::isOffered());
+    BOOST_TEST(!dskReturnToFuture::isOffered());
     reg::set(reg::keyOf(*theme), 1);
     BOOST_TEST(dskAssetViewer::isOffered());
+    BOOST_TEST(dskReturnToFuture::isOffered());
     graphicsMod::uiTheme::setShown(false);
     BOOST_TEST(!dskAssetViewer::isOffered());
+    BOOST_TEST(!dskReturnToFuture::isOffered());
     graphicsMod::uiTheme::setShown(true);
+    reg::set(reg::keyOf(*theme), theme->defaultValue);
+}
+
+BOOST_AUTO_TEST_CASE(MenuOpensTheViewerAndBackReturns)
+{
+    const reg::Entry* theme = reg::find("ui_theme");
+    BOOST_TEST_REQUIRE(theme);
+    graphicsMod::uiTheme::setShown(true);
+    reg::set(reg::keyOf(*theme), 1);
+    auto themedMenu = std::make_unique<dskReturnToFuture>();
+    // The pages are drawn in the original look, the test has no files of the theme
+    reg::set(reg::keyOf(*theme), 0);
+    showDesktop(std::move(themedMenu));
+    BOOST_TEST_REQUIRE(findButton(*WINDOWMANAGER.getCurrentDesktop(), "Asset viewer"));
+    BOOST_TEST(findButton(*WINDOWMANAGER.getCurrentDesktop(), "Asset viewer")->getEnabled());
+
+    BOOST_TEST(dynamic_cast<dskAssetViewer*>(&clickButton("Asset viewer")));
+    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(&clickButton("Back")));
+    BOOST_TEST(dynamic_cast<dskMainMenu*>(&clickButton("Back")));
+    reg::set(reg::keyOf(*theme), theme->defaultValue);
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(MenuDisablesAPageThatIsNotOffered)
+{
+    const reg::Entry* theme = reg::find("ui_theme");
+    BOOST_TEST_REQUIRE(theme);
+    reg::set(reg::keyOf(*theme), 0);
+    dskReturnToFuture menu;
+    BOOST_TEST_REQUIRE(findButton(menu, "Asset viewer"));
+    BOOST_TEST(!findButton(menu, "Asset viewer")->getEnabled());
     reg::set(reg::keyOf(*theme), theme->defaultValue);
 }
 

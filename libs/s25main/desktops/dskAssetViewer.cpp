@@ -10,7 +10,7 @@
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
-#include "dskMainMenu.h"
+#include "dskReturnToFuture.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
@@ -197,7 +197,7 @@ void dskAssetViewer::msgButtonClick(const unsigned ctrl_id)
 {
     switch(ctrl_id)
     {
-        case ID_btBack: WINDOWMANAGER.switchTo(std::make_unique<dskMainMenu>()); break;
+        case ID_btBack: WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>()); break;
         case ID_btPrevious:
         case ID_btNext:
             if(group_ && !group_->images.empty())

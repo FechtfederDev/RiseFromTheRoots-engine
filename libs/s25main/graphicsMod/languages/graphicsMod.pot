@@ -1024,6 +1024,7 @@ msgid "Return to the Future"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
+#: libs/s25main/desktops/dskReturnToFuture.cpp
 msgid "Asset viewer"
 msgstr ""
 
