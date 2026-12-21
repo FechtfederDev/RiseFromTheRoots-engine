@@ -114,6 +114,8 @@ struct State
     std::vector<GLfloat> spriteVertices, spriteTexCoords;
     std::vector<GLfloat> vertices, texCoords;
     std::vector<GLubyte> colors;
+    /// The GL objects of the passes (MapLookPasses.cpp)
+    Gl gl;
 };
 
 // MapLook.cpp

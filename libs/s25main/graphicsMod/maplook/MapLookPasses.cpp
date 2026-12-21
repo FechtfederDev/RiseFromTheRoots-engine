@@ -46,12 +46,12 @@ namespace {
 
     void releaseGl(bool /*contextCurrent*/);
 
+    /// The GL objects of the passes in the state of the map look, released with the GL context
     Gl& gl()
     {
-        static Gl g;
         static const bool registered = (glContext::addReleaser(releaseGl), true);
         (void)registered;
-        return g;
+        return state().gl;
     }
 
     void releaseGl(bool /*contextCurrent*/) { gl() = Gl(); }
