@@ -531,8 +531,19 @@ void endDraw()
     s.swapStart = nowMs();
 }
 
+namespace {
+    void (*frameListener)() = nullptr;
+} // namespace
+
+void setFrameListener(void (*listener)())
+{
+    frameListener = listener;
+}
+
 void endFrame()
 {
+    if(frameListener)
+        frameListener();
     State& s = st();
     if(!s.on)
         return;

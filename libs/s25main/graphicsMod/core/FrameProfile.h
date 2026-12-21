@@ -109,6 +109,9 @@ void beginFrame();
 void endDraw();
 /// After the buffer swap
 void endFrame();
+/// Called by endFrame at the end of every frame, also while the profiler is off (the frame statistics of the log,
+/// graphicsMod::frameStats, outside the core); nullptr: none
+void setFrameListener(void (*listener)());
 
 /// Zoom level the profiler wants to hold now (the index into ZOOM_FACTORS), with or without a smooth transition. The
 /// driver of the game applies the camera wishes to the world view once per main loop (the capture mode, also without

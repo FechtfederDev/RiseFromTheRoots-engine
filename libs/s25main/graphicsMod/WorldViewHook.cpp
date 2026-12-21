@@ -6,6 +6,8 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "graphicsMod/FrameStats.h"
+#include "graphicsMod/NewLook.h"
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
@@ -41,11 +43,15 @@ DrawScope::DrawScope(GameWorldView& view)
     : view_(view), profileWorld_(frameProfile::World), profile_(std::in_place, frameProfile::LookBegin), look_(view)
 {
     profile_.reset();
+    if(!worldLook::isMaskPass())
+        frameStats::beginWorld(view.getZoomFactor(), newLook::isOn());
 }
 
 DrawScope::~DrawScope()
 {
     profile_.reset();
+    if(!worldLook::isMaskPass())
+        frameStats::endWorld();
 }
 
 bool DrawScope::isZoomAdvancing() const
