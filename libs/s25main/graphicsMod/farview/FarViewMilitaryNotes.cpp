@@ -103,6 +103,11 @@ unsigned getOccupation(const unsigned maxTroops, const unsigned value)
     return (maxTroops - 1) * value / getScale(Setting::Interior) + 1;
 }
 
+bool isTileIntercepted(const unsigned numTiles, const unsigned value, const unsigned i)
+{
+    return i + value >= numTiles;
+}
+
 Effects getEffects(const GamePlayer& player, const MilitarySettings& settings)
 {
     Effects effects;

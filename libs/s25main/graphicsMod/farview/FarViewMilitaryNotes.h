@@ -52,6 +52,9 @@ unsigned getAttackers(unsigned numTroops, unsigned value);
 /// Soldiers a military building with places for maxTroops wants at the value of its zone (as
 /// nobMilitary::calcRequiredNumTroops)
 unsigned getOccupation(unsigned maxTroops, unsigned value);
+/// Whether tile i of numTiles in the row of the active defence shows a fight on the way: the tiles fill from the right,
+/// like the bar (nothing at the left end, all at the right end)
+bool isTileIntercepted(unsigned numTiles, unsigned value, unsigned i);
 
 /// The numbers of the own player the notes tell
 struct Effects

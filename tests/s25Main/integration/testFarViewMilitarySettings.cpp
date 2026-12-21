@@ -133,6 +133,16 @@ BOOST_AUTO_TEST_CASE(TheNotesFollowTheRulesOfTheRecruitsAndTheDefence)
     BOOST_TEST(militaryNotes::getAttackers(1, 5) == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(TheTilesOfTheActiveDefenceFillFromTheRightLikeTheBar)
+{
+    for(unsigned value = 0; value <= 5; value++)
+        for(unsigned i = 0; i < 5; i++)
+            BOOST_TEST(militaryNotes::isTileIntercepted(5, value, i) == (i >= 5 - value));
+    // Nobody goes out at the left end of the bar, all at the right end
+    BOOST_TEST(!militaryNotes::isTileIntercepted(5, 0, 4));
+    BOOST_TEST(militaryNotes::isTileIntercepted(5, 5, 0));
+}
+
 BOOST_AUTO_TEST_CASE(TheDiplomacyListsAllOthersAndNobodyWhileTheTeamsAreLocked)
 {
     using Partners = std::vector<unsigned char>;

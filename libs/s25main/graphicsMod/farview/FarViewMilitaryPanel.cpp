@@ -666,7 +666,7 @@ namespace {
         const auto tiles = getTiles(part.tiles);
         for(unsigned i = 0; i < tiles.size(); i++)
         {
-            const bool isIntercepted = i < value;
+            const bool isIntercepted = militaryNotes::isTileIntercepted(tiles.size(), value, i);
             drawTile(tiles[i], isIntercepted, false);
             const PointF centre(static_cast<float>(getCentre(tiles[i]).x), static_cast<float>(tiles[i].bottom - 4));
             if(isIntercepted)
@@ -683,9 +683,9 @@ namespace {
         drawings::drawSlider(uiPainter::toRectF(part.slider.track), value, scale);
         const Rect left(part.labels.getOrigin(), Extent(part.labels.getSize().x / 2, part.labels.getSize().y));
         const Rect right(Position(left.right, part.labels.top), left.getSize());
-        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(left), _("intercepted on the way"),
+        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(left), _("fight at the gate"),
                          FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
-        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(right), _("fight at the gate"),
+        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(right), _("intercepted on the way"),
                          FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
     }
 
