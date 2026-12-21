@@ -175,10 +175,10 @@ BOOST_AUTO_TEST_CASE(PagesAreForThePlayersTheSingleSwitchesOnlyInTheDeveloperMen
         BOOST_TEST(hasText(page, "Game options"));
         BOOST_TEST(getTabNames(page).empty());
         // The interface and two switches of the zoom, each on or off
-        BOOST_TEST(
-          getRowNames(page)
-            == (std::vector<std::string>{"New interface", "Far zoom display", "Exponential wheel acceleration"}),
-          boost::test_tools::per_element());
+        BOOST_TEST(getRowNames(page)
+                     == (std::vector<std::string>{"New interface", "Far zoom display", "Exponential wheel acceleration",
+                                                  "Views of the far map"}),
+                   boost::test_tools::per_element());
         for(const std::string& row : getRowNames(page))
             BOOST_TEST(getRow(page, row).getCtrls<ctrlTextButton>().size() == 2u);
         BOOST_TEST(!hasButton(page, "Set switches..."));

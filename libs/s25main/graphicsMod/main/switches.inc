@@ -126,13 +126,13 @@ GM_SWITCH(map_look_roads_smooth, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Ac
           gettext_noop("Light of the roads in the map look (0 with corners, 1 bends as the soft roads, 2 round)"))
 GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x0F, 1, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
-          gettext_noop("View of the map far out (0 off, 1 transport, 2 military, 3 economy)"))
+          gettext_noop("View of the map far out (0 off, 1 goods and roads, 2 military, 3 workshops)"))
 GM_SWITCH(far_view_heat_radius, Main, false, true, 2, 12, 0x1FFC, 6, 6, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view military radius"), "far_view_mode",
           gettext_noop("Military view: reach of the strength of a building in nodes (2 to 12)"))
 GM_SWITCH(far_view_spot_radius, Main, false, true, 1, 8, 0x1FE, 3, 3, Stages, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view economy radius"), "far_view_mode",
-          gettext_noop("Economy view: radius of the spot under a building in nodes (1 to 8)"))
+          gettext_noop("Top level"), "", gettext_noop("Far view workshops radius"), "far_view_mode",
+          gettext_noop("Workshops view: radius of the spot under a building in nodes (1 to 8)"))
 GM_SWITCH(far_view_opacity, Main, false, true, 1, 10, 0x7FE, 7, 7, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view opacity"), "far_view_mode",
-          gettext_noop("Military and economy view: opacity in tens of per cent (1 to 10)"))
+          gettext_noop("Military and workshops view: opacity in tens of per cent (1 to 10)"))

@@ -1,0 +1,53 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "Rect.h"
+#include "driver/KeyEvent.h"
+#include <string>
+
+namespace graphicsMod::farView::switcher {
+
+/// The way the player switches between the views: two arrows with the name of the view between them at the top of the
+/// game screen while the far view is shown, and a key. It only calls farView::next and farView::previous
+/// (FarViewMode) and knows nothing of what a view draws, so the way of switching can change without touching them.
+
+/// The key that switches on to the next view (with Shift: back to the one before)
+constexpr char32_t KEY = 'a';
+
+/// Where the parts stand on the screen, in pixels of the interface
+struct Layout
+{
+    Rect previous, label, next;
+};
+
+enum class Hit
+{
+    None,
+    Previous,
+    Next
+};
+
+/// The parts for a screen of this width, centred at the top
+Layout getLayout(unsigned screenWidth);
+/// What a click at pos hits
+Hit getHit(const Layout& layout, const Position& pos);
+
+/// Name of the view shown now in the language of the game
+std::string getLabel();
+
+/// True while the switcher is shown: in the far view of the map look
+bool isShown();
+
+/// dskGameInterface::msgPaintAfter: draws the switcher if it is shown
+void draw();
+/// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up)
+bool onClick(const Position& pos);
+/// dskGameInterface::msgKeyDown: switches on the key (true if so). Does nothing while the switcher is not shown, so
+/// the key goes on to the game as without the mod.
+bool onKeyDown(const KeyEvent& ke);
+
+} // namespace graphicsMod::farView::switcher

@@ -28,6 +28,7 @@
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
+#include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
@@ -518,6 +519,8 @@ void dskGameInterface::msgPaintAfter()
         iconPos -= DrawPoint(magnifierImg->getWidth() + 4, 0);
     }
 
+    // The switch between the views of the far view
+    graphicsMod::farView::switcher::draw();
     // Last, above the windows: short notice after a key of the graphics mod
     graphicsMod::switchNotice::draw();
 }
@@ -738,6 +741,8 @@ bool dskGameInterface::contextClick(const MouseCoords& mc)
 
 bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 {
+    if(graphicsMod::farView::switcher::onClick(mc.pos))
+        return true;
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
     const auto btOrig = DrawPoint(VIDEODRIVER.getRenderSize().x / 2 - imgButtonBar.getWidth() / 2,
                                   VIDEODRIVER.getRenderSize().y - imgButtonBar.getHeight())
@@ -845,6 +850,13 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
     {
         graphicsMod::switchNotice::show(modNotice);
         // Like any other special key it ends a cheat code being typed
+        cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
+        return true;
+    }
+
+    // Key of the views of the far view
+    if(graphicsMod::farView::switcher::onKeyDown(ke))
+    {
         cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
         return true;
     }
