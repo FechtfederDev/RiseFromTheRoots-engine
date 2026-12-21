@@ -67,7 +67,11 @@ struct Curve
     std::optional<StatisticType> category;
     MerchandiseGroup group = MerchandiseGroup::Wood;
     unsigned char player = 0;
-    bool operator==(const Curve&) const = default;
+    bool operator==(const Curve& rhs) const
+    {
+        return category == rhs.category && group == rhs.group && player == rhs.player;
+    }
+    bool operator!=(const Curve& rhs) const { return !(*this == rhs); }
 };
 /// The one chart of a view with all its curves
 struct Chart
@@ -78,7 +82,11 @@ struct Chart
     bool isShared = true;
     /// Some goods chosen are counted by no statistics of the game (flour, grain, ham, ...)
     bool hasUncountedGoods = false;
-    bool operator==(const Chart&) const = default;
+    bool operator==(const Chart& rhs) const
+    {
+        return curves == rhs.curves && isShared == rhs.isShared && hasUncountedGoods == rhs.hasUncountedGoods;
+    }
+    bool operator!=(const Chart& rhs) const { return !(*this == rhs); }
 };
 /// The categories of the statistics window a view compares between the players, each with a button over the chart:
 /// the military the size of the country, the military strength and the enemies vanquished, the workshops the
@@ -106,7 +114,8 @@ std::vector<unsigned> getProduced(const GamePlayer& player, StatisticTime time, 
 struct Scale
 {
     unsigned low, high;
-    bool operator==(const Scale&) const = default;
+    bool operator==(const Scale& rhs) const { return low == rhs.low && high == rhs.high; }
+    bool operator!=(const Scale& rhs) const { return !(*this == rhs); }
 };
 /// The lowest and the highest of the values, so a small chart shows how they change (the statistics window does so
 /// with its option to scale the statistics); apart by at least 1 as there, nothing at all gives 0 to 1
@@ -124,7 +133,8 @@ struct Axis
 {
     Scale scale;
     unsigned step;
-    bool operator==(const Axis&) const = default;
+    bool operator==(const Axis& rhs) const { return scale == rhs.scale && step == rhs.step; }
+    bool operator!=(const Axis& rhs) const { return !(*this == rhs); }
 };
 /// The scale widened to whole steps, the smallest round step that leaves at most maxSteps steps
 Axis getAxis(const Scale& scale, unsigned maxSteps);
@@ -137,7 +147,8 @@ unsigned getStepSeconds(StatisticTime time);
 struct TimeSpan
 {
     int oldest, newest;
-    bool operator==(const TimeSpan&) const = default;
+    bool operator==(const TimeSpan& rhs) const { return oldest == rhs.oldest && newest == rhs.newest; }
+    bool operator!=(const TimeSpan& rhs) const { return !(*this == rhs); }
 };
 /// The time span of a series of the time at the game frame currentGF; counters are those of the statistics of each
 /// time (the steps since its last value went to the next longer time)

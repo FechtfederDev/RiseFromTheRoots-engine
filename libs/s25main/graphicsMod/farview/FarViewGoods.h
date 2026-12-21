@@ -93,7 +93,8 @@ struct Depth
     unsigned up = 1;   ///< links of suppliers before the producers
     unsigned down = 1; ///< links of consumers after them: the first ones need the good, the next what those make
 
-    bool operator==(const Depth&) const = default;
+    bool operator==(const Depth& rhs) const { return up == rhs.up && down == rhs.down; }
+    bool operator!=(const Depth& rhs) const { return !(*this == rhs); }
 };
 /// Most links on either side of the producers: more light up half of the economy over coal and iron
 constexpr unsigned MAX_DEPTH = 2;
