@@ -659,4 +659,12 @@ BOOST_AUTO_TEST_CASE(WithoutADragThatMovesAnEntryNoCommandIsSent)
     BOOST_TEST((current == standard));
 }
 
+BOOST_AUTO_TEST_CASE(TheHighlightedBuildingsHaveNoOutlineUntilSwitchedOn)
+{
+    BOOST_TEST(!blueprint::getParams().hasHighlightOutline);
+    reg::set(reg::Key::far_view_blueprint_highlight_outline, 1);
+    BOOST_TEST(blueprint::getParams().hasHighlightOutline);
+    reg::set(reg::Key::far_view_blueprint_highlight_outline, 0);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

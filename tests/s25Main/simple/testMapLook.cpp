@@ -503,11 +503,35 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
       glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{
-                   "bpLook",    "bpShimmer",  "bpTime",         "colour",   "colourKept", "contrast",   "cover",
-                   "fvA",       "fvB",        "fvCount",        "fvP",      "fvTime",     "glow",       "hue",
-                   "image",     "invSize",    "numPlayerTints", "paper",    "pivot",      "planOrigin", "planScale",
-                   "planShare", "planStrong", "playerTints",    "roadKept", "roadLight",  "saturation", "style"}),
+                 == (std::set<std::string>{"bpHighlightOutline",
+                                           "bpLook",
+                                           "bpShimmer",
+                                           "bpTime",
+                                           "colour",
+                                           "colourKept",
+                                           "contrast",
+                                           "cover",
+                                           "fvA",
+                                           "fvB",
+                                           "fvCount",
+                                           "fvP",
+                                           "fvTime",
+                                           "glow",
+                                           "hue",
+                                           "image",
+                                           "invSize",
+                                           "numPlayerTints",
+                                           "paper",
+                                           "pivot",
+                                           "planOrigin",
+                                           "planScale",
+                                           "planShare",
+                                           "planStrong",
+                                           "playerTints",
+                                           "roadKept",
+                                           "roadLight",
+                                           "saturation",
+                                           "style"}),
                boost::test_tools::per_element());
     for(const char* sampler : {"image", "cover", "glow"})
         BOOST_TEST(fs.uniforms.at(sampler).type == "sampler2D", sampler);
