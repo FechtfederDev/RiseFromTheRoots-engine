@@ -200,7 +200,7 @@ void closeOthers(const switcher::SideWindow window)
     }
 }
 
-std::vector<std::string> getTooltipLines(const std::string& text, const int maxWidth)
+std::vector<std::string> getLines(const std::string& text, const float size, const int maxWidth)
 {
     std::vector<std::string> lines;
     std::string line;
@@ -213,7 +213,7 @@ std::vector<std::string> getTooltipLines(const std::string& text, const int maxW
         if(word.empty())
             continue;
         const std::string longer = line.empty() ? word : line + " " + word;
-        if(!line.empty() && getTextWidth(longer, TOOLTIP_TEXT_SIZE) > maxWidth)
+        if(!line.empty() && getTextWidth(longer, size) > maxWidth)
         {
             lines.push_back(line);
             line = word;
@@ -229,7 +229,7 @@ void drawTooltip(const std::string& text, const std::optional<int> maxWidth)
 {
     if(text.empty())
         return;
-    const std::vector<std::string> lines = maxWidth ? getTooltipLines(text, *maxWidth) : std::vector{text};
+    const std::vector<std::string> lines = maxWidth ? getLines(text, TOOLTIP_TEXT_SIZE, *maxWidth) : std::vector{text};
     int width = 0;
     for(const std::string& line : lines)
         width = std::max(width, getTextWidth(line, TOOLTIP_TEXT_SIZE));

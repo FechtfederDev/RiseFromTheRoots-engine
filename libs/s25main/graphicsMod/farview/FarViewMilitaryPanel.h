@@ -39,12 +39,19 @@ enum class Tab
     Diplomacy
 };
 
+/// The lines the notes of the settings break into, more than one where the language needs it
+struct NoteLines
+{
+    unsigned intercept = 1, defence = 1;
+};
+
 /// What the window shows besides the parts it has always
 struct Extras
 {
     /// The players of the diplomacy (diplomacy::getPartners)
     std::vector<unsigned char> partners;
     Tab tab = Tab::Settings;
+    NoteLines noteLines;
 };
 
 /// A slider of a setting: a click in its area sets the setting to the step under it on the track

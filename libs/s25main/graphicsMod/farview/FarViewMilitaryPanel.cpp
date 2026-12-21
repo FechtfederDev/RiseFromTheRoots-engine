@@ -68,6 +68,8 @@ namespace {
     constexpr float SUMMARY_TEXT_SIZE = 11.f;
     /// Small texts under a slider or a heading
     constexpr int NOTE_HEIGHT = 14;
+    /// Every further line of a note that breaks into lines
+    constexpr int NOTE_LINE_HEIGHT = 12;
     using panels::NOTE_TEXT_SIZE;
     /// A row of the occupation of a zone: the symbol, the name over its meaning, the places over the slider, the
     /// number of soldiers
@@ -91,6 +93,9 @@ namespace {
     constexpr int CHART_SYMBOL_SIZE = 14;
     /// Tooltips of the settings and the treaties break into lines this wide, in pixels of the interface
     constexpr int TOOLTIP_WIDTH = 320;
+    /// The notes of the active defence and of the primary defender
+    constexpr const char* INTERCEPT_NOTE = gettext_noop("Soldiers of buildings nearby go out to meet attackers");
+    constexpr const char* DEFENCE_NOTE = gettext_noop("fights first at the gate and goes out for the active defence");
     /// The tab chosen, until the end of the game
     Tab chosenTab = Tab::Settings;
     WindowPlace place_;
@@ -175,6 +180,32 @@ namespace {
     {
         panels::drawText(uiFont::Face::Text, size, DrawPoint(rect.left, panels::getCentreY(rect)), text,
                          FontStyle::LEFT | FontStyle::VCENTER, color);
+    }
+
+    /// The lines of a note as wide as the window allows
+    std::vector<std::string> getNoteLines(const char* note) { return panels::getLines(_(note), NOTE_TEXT_SIZE, INNER); }
+
+    /// The lines the notes take in the language of the game
+    NoteLines countNoteLines()
+    {
+        return NoteLines{static_cast<unsigned>(getNoteLines(INTERCEPT_NOTE).size()),
+                         static_cast<unsigned>(getNoteLines(DEFENCE_NOTE).size())};
+    }
+
+    int getNoteHeight(const unsigned numLines)
+    {
+        return NOTE_HEIGHT + (static_cast<int>(std::max(numLines, 1u)) - 1) * NOTE_LINE_HEIGHT;
+    }
+
+    /// A note from the top of rect down, line by line
+    void drawNote(const Rect& rect, const char* note)
+    {
+        Rect row(rect.getOrigin(), Extent(rect.getSize().x, NOTE_HEIGHT));
+        for(const std::string& line : getNoteLines(note))
+        {
+            drawLeftText(row, line, NOTE_TEXT_SIZE, tok::TEXT_QUIET);
+            row.move(Position(0, NOTE_LINE_HEIGHT));
+        }
     }
 
     /// A text at the left of rect, smaller where it would be wider than rect
@@ -313,7 +344,8 @@ namespace {
         return Slider{getIndex(setting), span(above, track), track};
     }
 
-    SettingsPart layOutSettings(Builder& b, const std::array<bool, NUM_SETTINGS>& isSettingShown)
+    SettingsPart layOutSettings(Builder& b, const std::array<bool, NUM_SETTINGS>& isSettingShown,
+                                const NoteLines& noteLines)
     {
         SettingsPart part;
         part.occupationHeading = b.take(SECTION_HEADING_HEIGHT);
@@ -346,7 +378,7 @@ namespace {
             b.skip(SECTION_GAP);
             InterceptPart intercept;
             intercept.heading = b.take(SECTION_HEADING_HEIGHT);
-            intercept.note = b.take(NOTE_HEIGHT);
+            intercept.note = b.take(getNoteHeight(noteLines.intercept));
             intercept.tiles = b.take(TILE_HEIGHT);
             intercept.slider = makeSlider(Setting::Defenders, intercept.tiles, b.take(TRACK_HEIGHT));
             intercept.labels = b.take(NOTE_HEIGHT);
@@ -356,7 +388,7 @@ namespace {
         part.defenceHeading = b.take(SECTION_HEADING_HEIGHT);
         part.defenceRanks = getTiles(b.take(TILE_HEIGHT));
         b.skip(2);
-        part.defenceNote = b.take(NOTE_HEIGHT);
+        part.defenceNote = b.take(getNoteHeight(noteLines.defence));
         return part;
     }
 
@@ -391,7 +423,7 @@ namespace {
         layout.diplomacyTab = b.take(panels::TAB_HEIGHT, INNER / 2, INNER - INNER / 2);
         b.skip(SECTION_GAP);
         const int contentTop = b.getY();
-        SettingsPart settings = layOutSettings(b, isSettingShown);
+        SettingsPart settings = layOutSettings(b, isSettingShown, extras.noteLines);
         const int settingsBottom = b.getY();
         b.setY(contentTop);
         for(const unsigned char partner : extras.partners)
@@ -425,7 +457,9 @@ Rect getFrame(const Extent& screenSize)
 {
     std::array<bool, NUM_SETTINGS> isSettingShown{};
     isSettingShown.fill(true);
-    return getLayout(screenSize, isSettingShown, {}, place_).frame;
+    Extras extras;
+    extras.noteLines = countNoteLines();
+    return getLayout(screenSize, isSettingShown, extras, place_).frame;
 }
 
 unsigned getStepAt(const Rect& track, const int x, const unsigned scale)
@@ -571,6 +605,7 @@ Extras getExtras(const GamePlayer& player)
     Extras extras;
     extras.partners = diplomacy::getPartners(diplomacy::getFacts(player.getGameWorld(), player.getPlayerId()));
     extras.tab = chosenTab;
+    extras.noteLines = countNoteLines();
     return extras;
 }
 
@@ -653,8 +688,7 @@ namespace {
         panels::drawHeading(part.heading, _("Active defence"), tok::TEXT_TITLE);
         drawRightText(part.heading, helpers::format(_("%1% of %2% attackers"), value, scale), SUMMARY_TEXT_SIZE,
                       tok::TEXT);
-        drawLeftText(part.note, _("Soldiers of buildings nearby go out to meet attackers"), NOTE_TEXT_SIZE,
-                     tok::TEXT_QUIET);
+        drawNote(part.note, INTERCEPT_NOTE);
         const auto tiles = getTiles(part.tiles);
         for(unsigned i = 0; i < tiles.size(); i++)
         {
@@ -694,8 +728,7 @@ namespace {
             if(ITexture* picture = LOADER.getMapImage(RANK_TEXTURE + rank))
                 panels::drawPicture(*picture, tile);
         }
-        drawLeftText(part.defenceNote, _("fights first at the gate and goes out for the active defence"),
-                     NOTE_TEXT_SIZE, tok::TEXT_QUIET);
+        drawNote(part.defenceNote, DEFENCE_NOTE);
     }
 
     void drawStatisticsButton(const Rect& button)

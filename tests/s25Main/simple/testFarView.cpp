@@ -1340,6 +1340,26 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheLeftOfTheScreen)
     BOOST_TEST(less.frame.getSize().y < full.frame.getSize().y);
 }
 
+BOOST_AUTO_TEST_CASE(NotesOfMoreLinesMoveTheRestOfTheWindowDownAndItStillFitsTheSmallestScreen)
+{
+    std::array<bool, militaryPanel::NUM_SETTINGS> all{};
+    all.fill(true);
+    const Extent smallest(1280, 800);
+    militaryPanel::Extras extras;
+    const militaryPanel::Layout single = militaryPanel::getLayout(smallest, all, extras);
+    extras.noteLines = militaryPanel::NoteLines{2, 2};
+    const militaryPanel::Layout broken = militaryPanel::getLayout(smallest, all, extras);
+    const militaryPanel::InterceptPart& intercept = broken.settings->intercept.value();
+    const auto getHeight = [](const Rect& r) { return r.getSize().y; };
+    BOOST_TEST(getHeight(intercept.note) > getHeight(single.settings->intercept->note));
+    BOOST_TEST(getHeight(broken.settings->defenceNote) > getHeight(single.settings->defenceNote));
+    BOOST_TEST(intercept.note.bottom <= intercept.tiles.top);
+    BOOST_TEST(broken.settings->defenceNote.bottom < broken.statisticsButton.top);
+    BOOST_TEST(broken.statisticsButton.bottom < broken.frame.bottom);
+    BOOST_TEST(broken.frame.top >= panels::SCREEN_MARGIN);
+    BOOST_TEST(broken.frame.bottom <= static_cast<int>(smallest.y) - panels::SCREEN_MARGIN);
+}
+
 BOOST_AUTO_TEST_CASE(AClickOnASliderGivesTheStepUnderItAndARankMakesItTheDefender)
 {
     std::array<bool, militaryPanel::NUM_SETTINGS> all{};

@@ -98,9 +98,9 @@ int getTextWidth(const std::string& text, float size);
 /// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game; a text
 /// wider than maxWidth pixels of the interface breaks into lines between its words
 void drawTooltip(const std::string& text, std::optional<int> maxWidth = std::nullopt);
-/// The lines of text, broken between its words so that each is at most maxWidth wide as a tooltip draws it; a word
-/// wider than that stands alone in its line
-std::vector<std::string> getTooltipLines(const std::string& text, int maxWidth);
+/// The lines of text, broken between its words so that each is at most maxWidth wide in this size; a word wider than
+/// that stands alone in its line
+std::vector<std::string> getLines(const std::string& text, float size, int maxWidth);
 
 /// The cross that closes a window: in its top left corner as in the windows of the game, as high as a heading
 constexpr int CLOSE_SIZE = 22;
