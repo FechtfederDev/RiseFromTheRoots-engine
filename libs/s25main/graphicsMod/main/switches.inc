@@ -161,6 +161,22 @@ GM_SWITCH(far_view_aura_merge_percent, Main, false, true, 0, 100, 0, 60, 60, Swi
           gettext_noop("Top level"), "", gettext_noop("Far view aura merge"), "far_view_mode",
           gettext_noop("Military view, aura: how near auras join, 0 maximum of the single ones, 100 sum of the field "
                        "with soft colour transition"))
+GM_SWITCH(far_view_military_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Military as a plan"), "far_view_mode",
+          gettext_noop("Military view on the slate blue plan: the own military buildings highlighted, glowing by "
+                       "their troops, the reach of the catapults and the troops over the buildings (0 the aura only)"))
+GM_SWITCH(far_view_military_glow_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Glow of the troops"), "far_view_military_plan",
+          gettext_noop("Military view as a plan: strength of the white light under a military building at its full "
+                       "troops in percent (fewer and lower soldiers glow less)"))
+GM_SWITCH(far_view_military_band_percent, Main, false, true, 0, 60, 0, 18, 18, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Reach of the catapults"), "far_view_military_plan",
+          gettext_noop("Military view as a plan: opacity of the band of the reach of a catapult inside of its edge in "
+                       "percent (0 the edge only)"))
+GM_SWITCH(far_view_military_troops_percent, Main, false, true, 0, 300, 0, 100, 100, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Symbols of the troops"), "far_view_military_plan",
+          gettext_noop("Military view as a plan: size of the symbols of the soldiers over a military building in "
+                       "percent of their size in the window of the building (0 none)"))
 GM_SWITCH(far_view_blueprint_group, Main, false, true, 0, 4, 0, 0, 0, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint goods"), "far_view_mode",
           gettext_noop("Blueprint view: the goods whose own buildings and roads between them are highlighted (0 wood, "
