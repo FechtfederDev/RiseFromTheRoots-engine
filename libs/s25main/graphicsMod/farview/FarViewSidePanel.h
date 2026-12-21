@@ -42,7 +42,7 @@ struct Layout
     Rect content;
     /// The button under the content that sets the standard values of the chosen tab, as in the windows of the game
     Rect standardButton;
-    /// The cross in the top right corner that closes the window
+    /// The cross in the top left corner that closes the window, as in the windows of the game
     Rect closeButton;
 };
 /// The window with room for content of this height for a screen of this size, floating a little off its right edge

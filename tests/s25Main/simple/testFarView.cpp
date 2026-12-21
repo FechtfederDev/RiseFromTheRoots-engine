@@ -691,14 +691,19 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindo
         BOOST_TEST(!hit.good);
         BOOST_TEST(!hit.category);
         BOOST_TEST(!hit.depth);
-        // The cross sits in the top right corner of the window beside it, clear of its tabs
+        // The cross sits in the top left corner of the window beside it as in the windows of the game, clear of its
+        // tabs
         const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(15));
         const Rect& cross = side.closeButton;
-        BOOST_TEST(cross.right <= side.frame.right);
+        BOOST_TEST(cross.left >= side.frame.left);
+        BOOST_TEST(cross.left < side.content.left + static_cast<int>(cross.getSize().x));
         BOOST_TEST(cross.top >= side.frame.top);
         BOOST_TEST(cross.bottom <= side.content.top);
         for(const sidePanel::TabBox& box : side.tabs)
-            BOOST_TEST(box.rect.right <= cross.left);
+        {
+            BOOST_TEST(box.rect.left >= cross.right);
+            BOOST_TEST(box.rect.right <= side.frame.right);
+        }
         BOOST_TEST(!sidePanel::getTabAt(side, cross.getOrigin() + Position(cross.getSize() / 2u)));
     }
     sidePanel::setOpen(false);

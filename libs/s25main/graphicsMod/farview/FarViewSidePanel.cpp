@@ -32,7 +32,8 @@ namespace {
     /// The button of the standard values: space above it and its size
     constexpr int BUTTON_GAP = 8;
     constexpr Extent BUTTON_SIZE(120, 24);
-    /// The cross that closes the window: as high as the names of the tabs, beside them in the corner
+    /// The cross that closes the window: as high as the names of the tabs, before them in the top left corner as the
+    /// windows of the game have it
     constexpr int CLOSE_SIZE = TAB_HEIGHT;
     /// Half the length of a stroke of the cross, from its centre
     constexpr float CROSS_HALF = 5.f;
@@ -120,15 +121,16 @@ Layout getLayout(const Extent& screenSize, const unsigned contentHeight)
     const int left = layout.frame.left;
     const int top = layout.frame.top;
     const int innerWidth = WIDTH - 2 * PAD;
-    // (the tabs leave the corner at the right to the cross)
+    // (the tabs leave the corner at the left to the cross)
+    layout.closeButton = Rect(Position(left + PAD, top + PAD), Extent(CLOSE_SIZE, CLOSE_SIZE));
+    const int tabsLeft = layout.closeButton.right;
     const int tabWidth = (innerWidth - CLOSE_SIZE) / static_cast<int>(NUM_TABS);
     for(unsigned i = 0; i < NUM_TABS; ++i)
     {
         layout.tabs.push_back(
-          TabBox{Rect(Position(left + PAD + static_cast<int>(i) * tabWidth, top + PAD), Extent(tabWidth, TAB_HEIGHT)),
+          TabBox{Rect(Position(tabsLeft + static_cast<int>(i) * tabWidth, top + PAD), Extent(tabWidth, TAB_HEIGHT)),
                  static_cast<Tab>(i)});
     }
-    layout.closeButton = Rect(Position(left + WIDTH - PAD - CLOSE_SIZE, top + PAD), Extent(CLOSE_SIZE, CLOSE_SIZE));
     layout.content = Rect(Position(left + PAD, top + PAD + TAB_HEIGHT + TAB_GAP), Extent(innerWidth, contentHeight));
     layout.standardButton = Rect(
       Position(left + (WIDTH - static_cast<int>(BUTTON_SIZE.x)) / 2, layout.content.bottom + BUTTON_GAP), BUTTON_SIZE);
