@@ -23,12 +23,12 @@ namespace graphicsMod::uiFooter {
 constexpr const char* MOD_NAME = "Rise from the Roots";
 /// Version of the mod, the same in every language
 constexpr const char* MOD_VERSION = "Alpha v0.1";
-/// Author, the holder of the copyright
-constexpr const char* AUTHOR = "FechtfederDev";
+/// Author, the holder of the copyright: the only place that names him
+constexpr const char* AUTHOR = "Rise from the Roots";
 /// Year of the first version, the start of the years of the copyright
 constexpr int FIRST_YEAR = 2026;
-/// Project page
-constexpr const char* PROJECT_URL = "https://github.com/FechtfederDev/RiseFromTheRoots";
+/// Project page, also the only place that names it; empty as long as there is none, the footer then shows no page
+constexpr const char* PROJECT_URL = "";
 
 /// Title of the window: the name of the mod if the saved settings choose the theme of the interface (the window is
 /// made before the switches are applied), otherwise that of RttR
@@ -54,7 +54,7 @@ std::string getCopyrightYears(int firstYear, int lastYear);
 
 /// Middle of the centred text of a line between the edges left and right, for the widths of its three texts: the middle
 /// of the line, where the text would touch one of the others the middle of the room between them, nothing where it does
-/// not fit there either. The other two texts always stay.
+/// not fit there either or is empty. The other two texts always stay.
 std::optional<int> getCenterMiddle(int left, int right, const std::array<unsigned, 3>& widths);
 /// The same for the texts of a line in the font
 std::optional<int> getCenterMiddle(int left, int right, const Line& line, const glFont& font);

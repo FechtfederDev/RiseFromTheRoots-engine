@@ -83,7 +83,7 @@ std::optional<int> getCenterMiddle(const int left, const int right, const std::a
     const int roomLeft = left + static_cast<int>(widths[0]) + TEXT_GAP;
     const int roomRight = right - static_cast<int>(widths[2]) - TEXT_GAP;
     const auto width = static_cast<int>(widths[1]);
-    if(roomRight - roomLeft < width)
+    if(width == 0 || roomRight - roomLeft < width)
         return std::nullopt;
     const int middle = (left + right) / 2;
     const bool isFree = middle - ((width + 1) / 2) >= roomLeft && middle + ((width + 1) / 2) <= roomRight;

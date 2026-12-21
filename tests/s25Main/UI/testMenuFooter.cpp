@@ -110,7 +110,7 @@ BOOST_AUTO_TEST_CASE(ModLineNamesTheBuildThePageAndTheCopyrightUpToTheBuildYear)
     BOOST_TEST(line.center == footer::PROJECT_URL);
     const int buildYear = std::stoi(rttr::version::getYear());
     const std::string years = buildYear > footer::FIRST_YEAR ? "2026 - " + rttr::version::getYear() : "2026";
-    BOOST_TEST(line.right == "\xC2\xA9 " + years + " FechtfederDev");
+    BOOST_TEST(line.right == "\xC2\xA9 " + years + " " + footer::AUTHOR);
 }
 
 BOOST_AUTO_TEST_CASE(TreeLinesNameTheModAboveRttRAndJoinThePartsWithAnEnDash)
@@ -123,7 +123,8 @@ BOOST_AUTO_TEST_CASE(TreeLinesNameTheModAboveRttRAndJoinThePartsWithAnEnDash)
                == std::string(footer::MOD_NAME) + dash + "Build #" + std::to_string(footer::getBuildNumber()) + " of "
                     + footer::getBuildTimeText() + dash + footer::MOD_VERSION);
     BOOST_TEST(lines[0].center == footer::PROJECT_URL);
-    BOOST_TEST(lines[0].right == "\xC2\xA9 2026" + (isAfterFirstYear ? dash + year : std::string()) + " FechtfederDev");
+    BOOST_TEST(lines[0].right
+               == "\xC2\xA9 2026" + (isAfterFirstYear ? dash + year : std::string()) + " " + footer::AUTHOR);
     BOOST_TEST(lines[1].left == "Return to the Roots" + dash + rttr::version::getReadableVersion());
     BOOST_TEST(lines[1].center == "http://www.siedler25.org");
     BOOST_TEST(lines[1].right == "\xC2\xA9 2005" + dash + year + " Settlers Freaks");
@@ -161,6 +162,8 @@ BOOST_AUTO_TEST_CASE(CentredTextMakesRoomForTheOthersAndLeavesOnlyWithoutRoom)
     // Too narrow: no place
     BOOST_TEST(!footer::getCenterMiddle(17, 783, {390, 255, 123}).has_value());
     BOOST_TEST(!footer::getCenterMiddle(0, 800, {500, 255, 400}).has_value());
+    // No text: nothing to place
+    BOOST_TEST(!footer::getCenterMiddle(0, 1280, {390, 0, 123}).has_value());
 }
 
 BOOST_AUTO_TEST_CASE(TextsOfTheModLineNeverTouchInAnyLanguageAndKeepVersionAndCopyright)
@@ -260,7 +263,8 @@ BOOST_AUTO_TEST_CASE(WithTheThemeTheModLineIsOnTheBottomEdgeBelowRttR)
         {
             const ctrlText* modText = findText(desktop, text);
             BOOST_TEST_REQUIRE(modText);
-            BOOST_TEST(modText->isVisible());
+            // The project page may be empty
+            BOOST_TEST(modText->isVisible() == !text.empty());
             BOOST_TEST(modText->getPos().y == bottom);
         }
         BOOST_TEST(findText(desktop, modLine.left)->getPos().x == 0);
@@ -317,14 +321,15 @@ BOOST_AUTO_TEST_CASE(FooterOfTheModEntersWithTheMenuUnlessTheTreeWasOnTheScreenB
 
 BOOST_AUTO_TEST_CASE(ThemeTurnedOffPutsTheFooterOfRttRBack)
 {
-    // Wide enough for all three texts of the mod
+    // Wide enough for all texts of the mod
     auto* driver = uiHelper::getVideoDriver();
     driver->resizeScreen(VideoMode(1920, 1080), DisplayMode::Windowed);
     dskMainMenu desktop;
     const auto original = getVisibleTexts(desktop);
     choose(true);
     desktop.msgPaintBefore();
-    BOOST_TEST(getVisibleTexts(desktop).size() == original.size() + 3u);
+    const unsigned numModTexts = footer::getModLine().center.empty() ? 2u : 3u;
+    BOOST_TEST(getVisibleTexts(desktop).size() == original.size() + numModTexts);
     choose(false);
     desktop.msgPaintBefore();
     BOOST_TEST(getVisibleTexts(desktop) == original, boost::test_tools::per_element());
