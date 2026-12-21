@@ -22,13 +22,13 @@
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/WindowIds.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/colourbalance/ColourBalanceSlotRows.h"
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwGraphicsModConsole.h"
 #include "ogl/glFont.h"
-#include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
 #include <algorithm>
 #include <array>

@@ -11,7 +11,7 @@
 #include "controls/ctrlScrollBar.h"
 #include "driver/KeyEvent.h"
 #include "graphicsMod/ConsoleHelp.h"
-#include "gameData/const_gui_ids.h"
+#include "graphicsMod/WindowIds.h"
 #include "s25util/colors.h"
 #include <limits>
 #include <mygettext/mygettext.h>
