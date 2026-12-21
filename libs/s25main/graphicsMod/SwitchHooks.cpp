@@ -23,7 +23,7 @@
 #include <mygettext/mygettext.h>
 
 // The functions of the switches that act on more than their value in the register (graphicsMod::switches::Hooks), of
-// the theme of the interface as a part of the new look (graphicsMod::newLook::InterfaceHooks) and of the parts of the
+// the theme of the interface as a part of the new look (graphicsMod::newLook::PartHooks) and of the parts of the
 // new look the choice of the graphics set holds back (graphicsMod::landscapeChoice::LookHooks). Part of the adapter:
 // it knows the features, so the register, the menu and the keys of the mod need not.
 namespace graphicsMod { namespace switches {
@@ -133,8 +133,7 @@ namespace graphicsMod { namespace switches {
           {K::hd_player_smooth, hdAssets::setPlayerSmooth, hdAssets::getPlayerSmooth, nullptr, nullptr, nullptr},
           {K::water_river_view, applyFlag<riverFlow::setView>, currentFlag<riverFlow::isViewOn>,
            waterSurface::isAvailable, nullptr, nullptr},
-          // Only with a look package that has moods (sub folders mood1..n). 0 to 2 are the colour world of the
-          // options menu (graphicsMod::colourWorld), 3 only here
+          // Only with a look package that has moods (sub folders mood1..n)
           {K::look_mood, worldLook::setMood, worldLook::getMood, [] { return worldLook::getNumMoods() > 0; }, nullptr,
            nullptr},
           {K::overlay_font_shown, applyFlag<overlayFont::setEnabled>, currentFlag<overlayFont::isEnabled>,
@@ -149,9 +148,16 @@ namespace graphicsMod { namespace switches {
 
 namespace graphicsMod::newLook {
 
-const InterfaceHooks& getInterfaceHooks()
+const PartHooks& getInterfaceHooks()
 {
-    static const InterfaceHooks hooks{uiTheme::isEnabled, uiTheme::isShown, uiTheme::setShown};
+    static const PartHooks hooks{uiTheme::isEnabled, uiTheme::isShown, uiTheme::setShown};
+    return hooks;
+}
+
+const PartHooks& getFontHooks()
+{
+    static const PartHooks hooks{[] { return overlayFont::isLoaded() && overlayFont::isEnabled(); },
+                                 overlayFont::isShown, overlayFont::setShown};
     return hooks;
 }
 

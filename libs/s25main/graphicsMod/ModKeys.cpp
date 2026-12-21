@@ -110,7 +110,7 @@ namespace graphicsMod { namespace modKeys {
         /// so the key is always the jump to the original. Nothing if neither is there.
         std::optional<bool> toggleHeldBack(const GraphicsModSettings& settings)
         {
-            const newLook::InterfaceHooks& ui = newLook::getInterfaceHooks();
+            const newLook::PartHooks& ui = newLook::getInterfaceHooks();
             std::optional<bool> on;
             if(landscapeChoice::isPackChosen(settings))
                 on = landscapeChoice::togglePack(settings);
@@ -235,7 +235,7 @@ namespace graphicsMod { namespace modKeys {
 
     bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings)
     {
-        const newLook::InterfaceHooks& ui = newLook::getInterfaceHooks();
+        const newLook::PartHooks& ui = newLook::getInterfaceHooks();
         if(getAction(ke, settings) != Action::All || ui.isChosen())
             return false;
         switches::set(getSwitch(reg::entry(reg::Key::ui_theme).key), settings, 1u);

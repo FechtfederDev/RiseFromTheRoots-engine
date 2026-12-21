@@ -234,7 +234,7 @@ BOOST_AUTO_TEST_CASE(SubMenusPutTheirColumnBesideTheTreeAndBackInTheLayoutOfRttR
     dskMultiPlayer multiPlayer;
     check(multiPlayer, "Internet Lobby", 180, 290);
     dskReturnToFuture modOptions;
-    check(modOptions, "Graphics", 180, 390);
+    check(modOptions, "Mod settings", 180, 390);
     dskDirectIP directIp;
     check(directIp, "Create Game", 180, 250);
 }

@@ -236,52 +236,49 @@ BOOST_AUTO_TEST_CASE(RowsGrowWhenTheirTextDoesNotFitAndTheButtonsStayBelowThem)
     BOOST_TEST(large.getBottomButton(1, 2, longColumnBottom).top > longColumnBottom);
 }
 
-BOOST_AUTO_TEST_CASE(PagesOfTheModOptionsShowTheirRowsCompactAndWithoutTheNewMenusTheLayoutOfRttR)
+BOOST_AUTO_TEST_CASE(PageOfTheModOptionsShowsItsRowsCompactAndWithoutTheNewMenusTheLayoutOfRttR)
 {
-    for(const auto kind : {dskModSettings::Page::Graphics, dskModSettings::Page::GameOptions})
+    dskModSettings modSettings;
+    // The messages of the desktop are those of a window
+    Window& modPage = modSettings;
+    const auto before = getPlaces(modPage);
+    set("ui_menu_tree", 1);
+    modPage.msgPaintBefore();
+    const page::Page& compact = *modPage.getCtrls<page::Page>().front();
+    BOOST_TEST(compact.isPlaced());
+    // Each group of on and off is a switch, also the one of the texture packs in its own group
+    const std::vector<ctrlOptionGroup*> groups = getOnOffGroups(modPage);
+    BOOST_TEST_REQUIRE(!groups.empty());
+    for(const ctrlOptionGroup* group : groups)
     {
-        dskModSettings modSettings(kind);
-        // The messages of the desktop are those of a window
-        Window& modPage = modSettings;
-        const auto before = getPlaces(modPage);
-        set("ui_menu_tree", 1);
-        modPage.msgPaintBefore();
-        const page::Page& compact = *modPage.getCtrls<page::Page>().front();
-        BOOST_TEST(compact.isPlaced());
-        // Each group of on and off is a switch, also the one of the texture packs in its own group
-        const std::vector<ctrlOptionGroup*> groups = getOnOffGroups(modPage);
-        BOOST_TEST_REQUIRE(!groups.empty());
-        for(const ctrlOptionGroup* group : groups)
-        {
-            const page::Switch* sw = compact.getSwitch(*group);
-            BOOST_TEST_REQUIRE(sw);
-            BOOST_TEST(sw->isVisible());
-            BOOST_TEST(!group->isVisible());
-        }
-        // The button back below every visible control of the page (the hint stands beside it)
-        const ctrlTextButton* back = nullptr;
-        for(const ctrlTextButton* button : modPage.getCtrls<ctrlTextButton>())
-        {
-            if(button->getText() == "Back")
-                back = button;
-        }
-        BOOST_TEST_REQUIRE(back);
-        for(const auto& [ctrl, place] : getPlaces(modPage))
-        {
-            if(ctrl != back && place.isVisible && place.size.y > 0u && !dynamic_cast<const ctrlText*>(ctrl)
-               && ctrl->getParent()->isVisible())
-                BOOST_TEST(place.pos.y + static_cast<int>(place.size.y) <= back->getDrawPos().y);
-        }
+        const page::Switch* sw = compact.getSwitch(*group);
+        BOOST_TEST_REQUIRE(sw);
+        BOOST_TEST(sw->isVisible());
+        BOOST_TEST(!group->isVisible());
+    }
+    // The button back below every visible control of the page (the hint stands beside it)
+    const ctrlTextButton* back = nullptr;
+    for(const ctrlTextButton* button : modPage.getCtrls<ctrlTextButton>())
+    {
+        if(button->getText() == "Back")
+            back = button;
+    }
+    BOOST_TEST_REQUIRE(back);
+    for(const auto& [ctrl, place] : getPlaces(modPage))
+    {
+        if(ctrl != back && place.isVisible && place.size.y > 0u && !dynamic_cast<const ctrlText*>(ctrl)
+           && ctrl->getParent()->isVisible())
+            BOOST_TEST(place.pos.y + static_cast<int>(place.size.y) <= back->getDrawPos().y);
+    }
 
-        set("ui_menu_tree", 0);
-        modPage.msgPaintBefore();
-        const auto after = getPlaces(modPage);
-        for(const auto& [ctrl, place] : before)
-        {
-            const auto it = after.find(ctrl);
-            BOOST_TEST_REQUIRE((it != after.end()));
-            BOOST_TEST((it->second == place));
-        }
+    set("ui_menu_tree", 0);
+    modPage.msgPaintBefore();
+    const auto after = getPlaces(modPage);
+    for(const auto& [ctrl, place] : before)
+    {
+        const auto it = after.find(ctrl);
+        BOOST_TEST_REQUIRE((it != after.end()));
+        BOOST_TEST((it->second == place));
     }
 }
 

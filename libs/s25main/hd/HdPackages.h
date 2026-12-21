@@ -34,7 +34,7 @@ struct PackageInfo
     std::string id;
     /// Name shown (field "titel", else the id)
     std::string title;
-    /// Field "experimentell": only shown, the package is loaded like any other
+    /// Field "experimentell" without "freigegeben" (released): only shown, the package is loaded like any other
     bool isExperimental = false;
     /// Field "ebene" = "eigenbau": crafted graphics, loaded with every texture pack (chooseCraftedPackage)
     bool isCrafted = false;

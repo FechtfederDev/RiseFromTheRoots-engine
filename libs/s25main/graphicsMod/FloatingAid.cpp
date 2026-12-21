@@ -113,4 +113,15 @@ frame::SpriteArrays getArrays(const Layer& layer)
     return arrays;
 }
 
+SymbolChoiceScope::SymbolChoiceScope() : wasHdEnabled_(hdAssets::isAreaEnabled(hdAssets::Area::World))
+{
+    if(reg::value(reg::Key::construction_aid_hd) == 0)
+        hdAssets::setAreaEnabled(hdAssets::Area::World, false);
+}
+
+SymbolChoiceScope::~SymbolChoiceScope()
+{
+    hdAssets::setAreaEnabled(hdAssets::Area::World, wasHdEnabled_);
+}
+
 } // namespace graphicsMod::floatingAid

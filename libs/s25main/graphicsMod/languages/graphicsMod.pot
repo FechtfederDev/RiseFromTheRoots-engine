@@ -41,10 +41,6 @@ msgstr ""
 msgid "All saved switches to the recommended look (without a package of the mod: the original)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/ColourWorld.cpp
-msgid "Autumnal"
-msgstr ""
-
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Bank between land and ice: a sharp border, the ice shaded along it where the land lies towards the sun"
 msgstr ""
@@ -270,10 +266,6 @@ msgstr ""
 msgid "Sun: height above the horizon in degrees (lower: longer shadows, 52 original)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/ColourWorld.cpp
-msgid "Colours and light of the new look: as in the original game, cool European or warm autumnal"
-msgstr ""
-
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Defaults"
 msgstr ""
@@ -291,10 +283,6 @@ msgstr ""
 #: libs/s25main/graphicsMod/main/switches.inc
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Developer/diagnosis"
-msgstr ""
-
-#: libs/s25main/graphicsMod/ColourWorld.cpp
-msgid "European"
 msgstr ""
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
@@ -701,14 +689,6 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Mud meets sand"
-msgstr ""
-
-#: libs/s25main/graphicsMod/NewLook.cpp
-msgid "Needs the HD package"
-msgstr ""
-
-#: libs/s25main/graphicsMod/ColourWorld.cpp
-msgid "Needs the HD package with colour worlds"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
@@ -1336,10 +1316,6 @@ msgstr ""
 msgid "Swash continues the crest of the surf onto the beach (0 off)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/NewLook.cpp
-msgid "Switch between the new and the original look (also on the F5 key)"
-msgstr ""
-
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Tall grass"
 msgstr ""
@@ -1424,10 +1400,6 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Wall light: strength in percent (100 as the level of wall_light, 0 none; the graphics set sets its own default)"
-msgstr ""
-
-#: libs/s25main/desktops/dskModSettings.cpp
-msgid "Strength of the light on the walls in percent (the graphics set sets its own)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
@@ -1809,22 +1781,6 @@ msgstr ""
 msgid "%1% - %2%"
 msgstr ""
 
-#. Page of the interface and the extensions of the play (zoom) in the workshop
-#: libs/s25main/desktops/dskModSettings.cpp
-#: libs/s25main/desktops/dskReturnToFuture.cpp
-msgid "Game options"
-msgstr ""
-
-#. Game option: the simplified look far out (far_zoom_lod)
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
-msgid "Far zoom display"
-msgstr ""
-
-#. Game option: quick ticks of the mouse wheel zoom faster and faster (smooth_zoom)
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
-msgid "Exponential wheel acceleration"
-msgstr ""
-
 #. Tab of the finer settings of the zoom on the page of the game options, only with the developer menu
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "Zoom settings"
@@ -1858,10 +1814,6 @@ msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "(turns off the HD effects in that landscape)"
-msgstr ""
-
-#: libs/s25main/desktops/dskModSettings.cpp
-msgid "Preview of the graphics set"
 msgstr ""
 
 #. %1% is the key that switches all of the mod (F5)
@@ -1999,10 +1951,6 @@ msgstr ""
 
 #: libs/s25main/desktops/dskOptions.cpp
 msgid "Open window"
-msgstr ""
-
-#: libs/s25main/desktops/dskModSettings.cpp
-msgid "Look"
 msgstr ""
 
 #: libs/s25main/desktops/dskModSettings.cpp
@@ -2923,9 +2871,6 @@ msgstr ""
 msgid "Width of the plate (px)"
 msgstr ""
 
-
-
-
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military as a map table"
 msgstr ""
@@ -3281,7 +3226,6 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
 msgid "Game time (h:mm)"
 msgstr ""
-
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Distribution"
@@ -4034,4 +3978,64 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
 msgid "Chosen"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Assets & shaders"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "The new graphics of the mod with light, shadows and water. Off: the original graphics"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "New GUI"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "The new design of the menus and windows. Off: the original design"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Additional views"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Military and economy view of the map. Needs the new GUI"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Upscaled building site symbols"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "The symbols of the construction aid in high resolution. Off: the original symbols"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Alternative font"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "A sharper font for the names and productivity over the buildings. Off: the original font"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Draws at most 60 frames per second by default, fewer in a paused game and in the background: less power and heat, the game runs just as fast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/PlayerOptions.cpp
+msgid "Nothing is installed it acts on"
+msgstr ""
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Asset set"
+msgstr ""
+
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Mod settings"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "The symbols of the building sites of the graphics set (0 those of the original)"
 msgstr ""

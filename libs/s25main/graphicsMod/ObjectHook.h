@@ -7,6 +7,7 @@
 #include "CaptureMask.h"
 #include "DrawPoint.h"
 #include "graphicsMod/CastShadow.h"
+#include "graphicsMod/FloatingAid.h"
 #include "graphicsMod/GBuffer.h"
 #include "graphicsMod/ObjectList.h"
 #include "graphicsMod/SpriteHook.h"
@@ -258,7 +259,8 @@ private:
 
 /// GameWorldView::drawConstructionAid of node pt: the symbols of the building qualities are a help over the world, not
 /// a part of it: they neither cast nor take on shadows (castShadow::Unshaded) and stay out of the mask pass
-/// (objectList::Unrecorded); a symbol with an HD shadow floats over it (floatingAid)
+/// (objectList::Unrecorded); a symbol with an HD shadow floats over it (floatingAid), or they are those of the
+/// original (floatingAid::SymbolChoiceScope)
 class ConstructionAidScope
 {
 public:
@@ -281,6 +283,7 @@ private:
 
     castShadow::Unshaded shadow_;
     objectList::Unrecorded list_;
+    floatingAid::SymbolChoiceScope choice_;
     FloatingSymbols floating_;
 };
 

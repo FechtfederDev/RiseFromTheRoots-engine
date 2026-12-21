@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 76 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 77 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -108,6 +108,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Sprites", "HD variants"},
                             {"Sprites", "Smooth mill sails"},
                             {"Sprites", "Faster flags"},
+                            {"Sprites", "Upscaled building site symbols"},
                             {"Sprites", "Overlay font"},
                             {"Sprites", "Wind in the forests"},
                             {"Terrain", "Ground shader"},

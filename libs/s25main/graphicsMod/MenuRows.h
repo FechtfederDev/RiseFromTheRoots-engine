@@ -21,8 +21,9 @@ struct Item;
 }
 
 /// Rows of the items of graphicsMod::menu in a window: the name of the item and a button for each of its stages, for
-/// the developer menu (iwGraphicsMod) and the settings page of the workshop (dskModSettings). A choice acts at once in
-/// the running game and is saved. Display only: nothing here touches game state, savegames, replays or network.
+/// the developer menu (iwGraphicsMod), and parts of the rows for the page of the options (dskModSettings). A choice
+/// acts at once in the running game and is saved. Display only: nothing here touches game state, savegames, replays or
+/// network.
 namespace graphicsMod::menuRows {
 
 /// Height of the controls of a row

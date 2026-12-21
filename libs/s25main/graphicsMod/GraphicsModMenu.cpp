@@ -218,18 +218,6 @@ namespace graphicsMod { namespace menu {
             return items;
         }
 
-        /// An extension of the play for the players: one row on or off (on: its onValue) under its own name
-        struct GameOption
-        {
-            Key key;
-            const char* name;
-        };
-        /// The extensions of the play among the game options (getGameOptions), in the order shown
-        constexpr std::array GAME_OPTIONS{
-          GameOption{Key::far_zoom_lod, gettext_noop("Far zoom display")},
-          GameOption{Key::smooth_zoom, gettext_noop("Exponential wheel acceleration")},
-          GameOption{Key::far_view, gettext_noop("Views of the far map")},
-        };
         /// Rows of the finer settings of the zoom (getZoomSettings), in the order shown
         constexpr std::array ZOOM_KEYS{Key::smooth_zoom_step, Key::smooth_zoom_speedup, Key::smooth_zoom_glide,
                                        Key::smooth_zoom_near, Key::smooth_zoom_ease,    Key::hold_zoom,
@@ -405,21 +393,6 @@ namespace graphicsMod { namespace menu {
         if(isOnOff)
             return Item{e.group, e.subgroup, e.menuItem, Kind::OnOff, {key}, {key}, key};
         return Item{e.group, e.subgroup, e.menuItem, Kind::Stages, {key}, {}, key};
-    }
-
-    const std::vector<Item>& getGameOptions()
-    {
-        static const std::vector<Item> options = [] {
-            std::vector<Item> items{makeRowItem(Key::ui_theme)};
-            for(const GameOption& option : GAME_OPTIONS)
-            {
-                const reg::Entry& e = reg::entry(option.key);
-                items.push_back(
-                  Item{e.group, e.subgroup, option.name, Kind::OnOff, {option.key}, {option.key}, option.key});
-            }
-            return items;
-        }();
-        return options;
     }
 
     const std::vector<Item>& getZoomSettings()

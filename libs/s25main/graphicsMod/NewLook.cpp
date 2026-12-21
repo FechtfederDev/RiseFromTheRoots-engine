@@ -5,7 +5,7 @@
 #include "NewLook.h"
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
-#include <mygettext/mygettext.h>
+#include "core/DevConfig.h"
 
 namespace graphicsMod { namespace newLook {
 
@@ -28,12 +28,9 @@ namespace graphicsMod { namespace newLook {
             return sw;
         }
         bool isShown(const switches::Switch& sw) { return switches::getCurrent(sw, GraphicsModSettings()) != 0; }
-        const InterfaceHooks& ui() { return getInterfaceHooks(); }
+        const PartHooks& ui() { return getInterfaceHooks(); }
         /// A package of the mod is loaded: HD graphics, a look (or its shaders) or an overlay font
-        bool hasPackage()
-        {
-            return switches::isAvailable(hd()) || switches::isAvailable(look()) || switches::isAvailable(font());
-        }
+        bool hasPackage() { return hasGraphics() || switches::isAvailable(font()); }
     } // namespace
 
     bool isAvailable() { return hasPackage() || ui().isChosen(); }
@@ -42,18 +39,28 @@ namespace graphicsMod { namespace newLook {
     {
         // The target of the all key is "off" if any loaded part is shown
         return !getAllTarget(switches::isAvailable(hd()), isShown(hd()), switches::isAvailable(look()), isShown(look()),
-                             switches::isAvailable(font()), isShown(font()), ui().isChosen(), ui().isShown())
+                             getFontHooks().isChosen(), getFontHooks().isShown(), ui().isChosen(), ui().isShown())
                && isAvailable();
     }
 
     void setOn(bool on)
     {
         ui().setShown(on);
-        for(const switches::Switch* sw : {&font(), &hd()})
-        {
-            if(switches::isAvailable(*sw))
-                switches::applyToGame(*sw, on ? 1u : 0u);
-        }
+        getFontHooks().setShown(on);
+        setGraphicsOn(on);
+    }
+
+    bool hasGraphics() { return switches::isAvailable(hd()) || switches::isAvailable(look()); }
+
+    bool areGraphicsOn()
+    {
+        return (switches::isAvailable(hd()) && isShown(hd())) || (switches::isAvailable(look()) && isShown(look()));
+    }
+
+    void setGraphicsOn(bool on)
+    {
+        if(switches::isAvailable(hd()))
+            switches::applyToGame(hd(), on ? 1u : 0u);
         // The look sets its shaders up when switched on (switches::toggle)
         if(!switches::isAvailable(look()))
             return;
@@ -70,19 +77,6 @@ namespace graphicsMod { namespace newLook {
                  || (uiChosen && uiShown));
     }
 
-    std::string getTitle(bool colon)
-    {
-        std::string title = _("New look");
-        return colon ? title + ":" : title;
-    }
-
-    std::string getTooltip(bool available)
-    {
-        if(!available)
-            return _("Needs the HD package");
-        return _("Switch between the new and the original look (also on the F5 key)");
-    }
-
     void restoreDefaults(GraphicsModSettings& settings)
     {
         // The shaders without a look package are off by default: after this only a loaded look package counts
@@ -95,12 +89,16 @@ namespace graphicsMod { namespace newLook {
     {
         if(!settings.hasSavedSwitches() && hasPackage())
             switches::applyRecommended(settings);
+        // (a driver of the game shows the colour world its scene wants)
+        if(hasPackage() && !settings.devMenu && !devConfig::isReproducible())
+        {
+            const reg::Key mood = reg::Key::look_mood;
+            switches::set(*switches::find(reg::entry(mood).key), settings,
+                          static_cast<unsigned>(reg::recommendedValue(mood)));
+        }
         if(settings.get(graphicsMod::reg::Key::new_look))
             return;
         // Before the first frame: the look is set up on first use, so only the flags are set
-        ui().setShown(false);
-        if(switches::isAvailable(font()))
-            switches::applyToGame(font(), 0u);
         switches::applyToGame(hd(), 0u);
         switches::applyToGame(look(), 0u);
     }

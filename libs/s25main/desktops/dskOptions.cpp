@@ -21,8 +21,6 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "dskMainMenu.h"
 #include "dskReturnToFuture.h"
-#include "graphicsMod/GraphicsModSettings.h"
-#include "graphicsMod/NewLook.h"
 #include "graphicsMod/ui/UiSettingsPage.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
@@ -93,7 +91,6 @@ enum
     ID_txtVideoDriver,
     ID_cbVideoDriver,
     ID_grpOptTextures,
-    ID_grpNewLook,
     ID_txtGuiScale,
     ID_cbGuiScale,
     ID_txtAudioDriver,
@@ -394,21 +391,10 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
-    // Main switch of the new look (graphics mod). Without anything to show (no HD package) the game is the
-    // original: the buttons are disabled.
-    {
-        auto& grpNewLook = addOnOffOption(*groupGraphics, curPos, ID_grpNewLook, graphicsMod::newLook::getTitle(true),
-                                          graphicsMod::newLook::isAvailable() && graphicsMod::newLook::isOn());
-        if(!graphicsMod::newLook::isAvailable())
-        {
-            grpNewLook.getCtrl<ctrlButton>(ID_btOn)->setEnabled(false);
-            grpNewLook.getCtrl<ctrlButton>(ID_btOff)->setEnabled(false);
-        }
-    }
-    curPos.y += rowHeight;
-    // The menu of the graphics mod, offered in its compact layout of this page
+    // The menu of the graphics mod with its options
     groupGraphics->addTextButton(ID_btModOptions, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, _("Mod options"),
                                  NormalFont);
+    curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
     groupGraphics->addText(ID_txtGuiScale, curPos, _("GUI Scale:"), COLOR_YELLOW, FontStyle{}, NormalFont);
@@ -596,8 +582,7 @@ void dskOptions::addModPage()
          {{_("Technology"),
            {control(graphics, ID_txtVideoDriver, ID_cbVideoDriver), onOff(graphics, ID_grpVBO),
             onOff(graphics, ID_grpOptTextures)}},
-          {_("Mod"),
-           {onOff(graphics, ID_grpNewLook), action(graphics, ID_btModOptions, _("Open menu"), Symbol::Tree)}}}}}});
+          {_("Mod"), {action(graphics, ID_btModOptions, _("Open menu"), Symbol::Tree)}}}}}});
     tabs.push_back({tabButtons.getCtrl<Window>(ID_btSound),
                     Symbol::Note,
                     &sound,
@@ -610,7 +595,7 @@ void dskOptions::addModPage()
       this, ID_modPage, *getCtrl<ctrlText>(ID_txtOptions), std::move(tabs),
       std::vector<page::BottomButton>{page::BottomButton{getCtrl<Window>(ID_btAddons), Symbol::Puzzle},
                                       page::BottomButton{getCtrl<Window>(ID_btBack), Symbol::Back}},
-      std::vector<Window*>{graphics.getCtrl<Window>(ID_btModOptions)}));
+      std::vector<Window*>{}));
     getCtrl<page::Page>(ID_modPage)->addDecoration(ID_rootDecoration, *background);
 }
 
@@ -740,10 +725,6 @@ void dskOptions::msgGroupOptionGroupChange(const unsigned /*group_id*/, const un
         break;
         case ID_grpVBO: SETTINGS.video.vbo = enabled; break;
         case ID_grpOptTextures: SETTINGS.video.sharedTextures = enabled; break;
-        case ID_grpNewLook:
-            graphicsMod::newLook::setOn(enabled);
-            SETTINGS.getGraphicsMod().set(graphicsMod::reg::Key::new_look, enabled);
-            break;
         case ID_grpEffects: SETTINGS.sound.effectsEnabled = enabled; break;
         case ID_grpBirdSounds: SETTINGS.sound.birdsEnabled = enabled; break;
         case ID_grpMusic:

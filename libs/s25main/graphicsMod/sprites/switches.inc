@@ -34,6 +34,9 @@ GM_SWITCH(ground_patch_terrain, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Proto
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Ground patches in the sand"), "ground_patch_merge",
           gettext_noop("Merged ground patches in the sand of the ground textures, fading softly into the ground "
                        "(0 in the pixels of the sprites)"))
+GM_SWITCH(construction_aid_hd, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-19",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Upscaled building site symbols"), "hd",
+          gettext_noop("The symbols of the building sites of the graphics set (0 those of the original)"))
 GM_SWITCH(construction_aid_float, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-12-14",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"), "hd",
           gettext_noop("The symbols of the building sites with an HD shadow float over their shadow and pulse gently "
@@ -75,7 +78,7 @@ GM_SWITCH(construction_aid_shadow_opacity_percent, Hd, false, true, 0, 100, 0, 6
 GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Figures"), gettext_noop("Soft player color"), "",
           gettext_noop("Soft player color"))
-GM_SWITCH(overlay_font_shown, Font, true, false, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+GM_SWITCH(overlay_font_shown, Font, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Font"), gettext_noop("Overlay font"), "", gettext_noop("Overlay font"))
 GM_VALUE_PAGE(overlay_font_shown, 180, Listed, gettext_noop("Overlay font"))
 GM_SLIDER(overlay_font_min_zoom_percent, overlay_font_shown, gettext_noop("Smallest zoom of the font (percent)"))

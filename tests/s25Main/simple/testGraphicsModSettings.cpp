@@ -286,6 +286,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"hd_variants", 1, 1},
                                                                                  {"mill_sails_smooth", 3, 3},
                                                                                  {"flag_pace", 1, 1},
+                                                                                 {"construction_aid_hd", 1, 1},
                                                                                  {"wind_forest", 1, 1},
                                                                                  {"new_look", 1, 1},
                                                                                  {"ui_theme", 0, 0},
@@ -396,6 +397,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"map_look_roads_smooth", 1, 1},
                                                                                  {"radius_preview", 1, 1},
                                                                                  {"far_view", 1, 1},
+                                                                                 {"overlay_font_shown", 1, 1},
                                                                                  {"far_view_sites", 0, 0},
                                                                                  {"far_view_mode", 0, 0},
                                                                                  {"far_view_military_plan", 1, 1},
@@ -427,7 +429,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
     for(const auto& it : USER_VALUES_20261023)
         BOOST_TEST(loaded.get(reg::keyOf(*reg::find(std::get<0>(it)))) == std::get<2>(it), std::get<0>(it));
     // Every switch of the settings file and every internal or fixed one is compared (not the switches of the running
-    // game only: hd, overlay_font_shown, water_river_view; not the prototypes, they are newer than this file, nor the
+    // game only: hd, water_river_view; not the prototypes, they are newer than this file, nor the
     // values in units without an item of the menu, which keep what is saved)
     unsigned numCompared = 0;
     for(const reg::Entry& e : reg::ENTRIES)

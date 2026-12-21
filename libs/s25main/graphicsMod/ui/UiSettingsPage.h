@@ -264,6 +264,8 @@ struct Row
     /// Controls side by side over the width of the column below the row (pictures of a preview), in this many rows
     std::vector<Window*> below = {};
     float belowRows = 0.f;
+    /// Width of the controls in parts of the usual one, for long names in a list
+    float controlWidth = 1.f;
 };
 
 struct Section

@@ -22,10 +22,13 @@ namespace graphicsMod { namespace overlayFont {
     bool isLoaded();
     /// The font is shown (loaded and not switched off)
     bool isActive();
-    /// Switched on (also true without a loaded font, see isLoaded)
+    /// Switched on (also true without a loaded font, see isLoaded, and while it is hidden)
     bool isEnabled();
-    /// Show/hide the font without unloading it (keys F5 and F4 with feature overlay_font: original font again)
+    /// Switches the font on and shows it, or off (original font again)
     void setEnabled(bool enabled);
+    /// Hides the font with all of the new look (key F5) or shows it again, its switch keeps its value
+    void setShown(bool shown);
+    bool isShown();
     /// While held back the font is not used, its switch keeps its value and goes on to take changes
     void setHeldBack(bool heldBack);
 

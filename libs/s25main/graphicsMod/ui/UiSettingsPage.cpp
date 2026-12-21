@@ -725,7 +725,7 @@ void Page::placeRow(const Geometry& geometry, const unsigned column, const float
 {
     const float left = geometry.getColumnLeft(column);
     const float middle = top + geometry.getRowHeight() / 2.f;
-    float controlWidth = geometry.getControlWidth();
+    float controlWidth = geometry.getControlWidth() * row.controlWidth;
     // A note below the text of the row moves it up
     const float noteShift = row.note ? NOTE_SHIFT * geometry.getRowHeight() : 0.f;
     if(row.note)

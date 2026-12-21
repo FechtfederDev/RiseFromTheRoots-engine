@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "driver/KeyEvent.h"
-#include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/ModKeys.h"
@@ -187,12 +186,8 @@ BOOST_AUTO_TEST_CASE(NewLookSwitchWithoutPackages)
     // Nothing to show: no effect, original game
     BOOST_TEST(!nl::isAvailable());
     BOOST_TEST(!nl::isOn());
-    {
-        English english;
-        BOOST_TEST(nl::getTitle(true) == "New look:");
-        BOOST_TEST(nl::getTitle(false) == "New look");
-        BOOST_TEST(nl::getTooltip(false) == "Needs the HD package");
-    }
+    BOOST_TEST(!nl::hasGraphics());
+    BOOST_TEST(!nl::areGraphicsOn());
     nl::setOn(true);
     BOOST_TEST(!nl::isOn());
     GraphicsModSettings settings;
@@ -260,12 +255,15 @@ BOOST_FIXTURE_TEST_CASE(NewLookSwitchSharesTheAllKey, LookFixture)
     if(!loaded)
         return; // Built without RTTR_WORLD_LOOK
     namespace nl = graphicsMod::newLook;
-    GraphicsModSettings settings;
     BOOST_TEST_REQUIRE(nl::isAvailable());
     BOOST_TEST(nl::isOn());
-    // new_look 0: everything hidden at start, the single switches are kept
-    settings.set(K::new_look, 0);
+    // new_look 0 saved: the graphics are hidden at start, the single switches are kept
+    libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+    section.setValue(graphicsMod::reg::entry(K::new_look).key, 0);
+    GraphicsModSettings settings;
+    settings.load(&section);
     nl::applyAtStart(settings);
+    BOOST_TEST(!nl::areGraphicsOn());
     BOOST_TEST(!nl::isOn());
     BOOST_TEST(!graphicsMod::worldLook::isShown());
     BOOST_TEST(graphicsMod::terrainSurface::isEnabled());
@@ -408,47 +406,32 @@ BOOST_FIXTURE_TEST_CASE(LookGrassMatch, LookFixture)
     wl::setMood(0);
 }
 
-// Colour world of the options menu: contract of the moods, the choice sets look_mood
-BOOST_FIXTURE_TEST_CASE(ColourWorldMoods, LookFixture)
+// The players have no choice of the colour world: the start sets the one of the recommended look, the developer menu
+// keeps what is saved
+BOOST_FIXTURE_TEST_CASE(StartSetsTheRecommendedColourWorldOfThePlayers, LookFixture)
 {
-    namespace cw = graphicsMod::colourWorld;
-    BOOST_TEST(cw::getMood(cw::Value::European) == 0u);
-    BOOST_TEST(cw::getMood(cw::Value::Autumn) == 1u);
-    BOOST_TEST(cw::getMood(cw::Value::Original) == 2u);
-    for(const cw::Value value : {cw::Value::Original, cw::Value::European, cw::Value::Autumn})
-        BOOST_TEST((cw::fromMood(cw::getMood(value)) == value));
-    BOOST_TEST(!cw::fromMood(3));
-    BOOST_TEST(cw::getTitle(true) == "Colour world:");
-    BOOST_TEST(cw::getName(cw::Value::Autumn) == "Autumnal");
-    BOOST_TEST(cw::getTooltip(false) == "Needs the HD package with colour worlds");
-    // Without moods: nothing to choose, the settings are kept as they are
-    BOOST_TEST(!cw::isAvailable());
-    BOOST_TEST(!cw::getCurrent());
-    if(!loaded)
-        return; // Built without RTTR_WORLD_LOOK
-    for(const char* sub : {"mood1", "mood2"})
+    const int recommended = graphicsMod::reg::recommendedValue(K::look_mood);
+    const auto loadAtStart = [](const int mood, const bool devMenu) {
+        libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+        section.setValue(graphicsMod::reg::entry(K::look_mood).key, mood);
+        GraphicsModSettings settings;
+        settings.load(&section);
+        settings.devMenu = devMenu;
+        graphicsMod::newLook::applyAtStart(settings);
+        return settings.get(K::look_mood);
+    };
+    if(loaded)
     {
-        boost::filesystem::create_directories(dir / sub);
-        boost::nowide::ofstream(dir / sub / "look.json")
-          << R"({"format": "s2rtt-look", "version": 1, "name": "test-)" << sub << R"(", )"
-          << R"("passes": [{"shader": "a.frag", "inputs": ["src"], "outputs": ["out"]}]})";
-        boost::nowide::ofstream(dir / sub / "a.frag") << "#version 120\nvoid main() {}\n";
+        for(const int mood : {0, 1, 2, recommended})
+        {
+            BOOST_TEST(loadAtStart(mood, false) == recommended);
+            BOOST_TEST(loadAtStart(mood, true) == mood);
+        }
     }
-    graphicsMod::worldLook::setMood(0);
-    BOOST_TEST_REQUIRE(graphicsMod::worldLook::load(dir.get().string()));
-    BOOST_TEST(cw::isAvailable());
-    BOOST_TEST((cw::getCurrent() == cw::Value::European));
-    GraphicsModSettings settings;
-    cw::set(cw::Value::Original, settings);
-    BOOST_TEST(settings.get(K::look_mood) == 2);
-    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test-mood2");
-    BOOST_TEST((cw::getCurrent() == cw::Value::Original));
-    cw::set(cw::Value::Autumn, settings);
-    BOOST_TEST(settings.get(K::look_mood) == 1);
-    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test-mood1");
-    cw::set(cw::Value::European, settings);
-    BOOST_TEST(settings.get(K::look_mood) == 0);
-    BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test");
+    // Without a package there is no colour world to correct
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    BOOST_TEST(loadAtStart(2, false) == 2);
 }
 
 BOOST_FIXTURE_TEST_CASE(KeysWithLookPackage, LookFixture)

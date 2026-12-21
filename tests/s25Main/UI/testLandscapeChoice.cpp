@@ -13,12 +13,12 @@
 #include "controls/ctrlTextDeepening.h"
 #include "desktops/dskModSettings.h"
 #include "driver/KeyEvent.h"
-#include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/PlayerOptions.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/WorldLook.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -99,7 +99,9 @@ struct LandscapeFixture : uiHelper::Fixture
         writeFile(hdDir / "ground/hd.json", "{\"version\": 1, \"id\": \"ground\", \"eintraege\": [], "
                                             "\"boden\": [{\"terrain\": \"gl_meadow1\", \"datei\": \"ground.png\"}]}");
         bfs::create_directories(hdDir / "a");
-        writeFile(hdDir / "a/hd.json", "{\"version\": 1, \"id\": \"a\", \"titel\": \"Set A\", \"eintraege\": []}");
+        // Released: shown without the mark of an experiment
+        writeFile(hdDir / "a/hd.json", "{\"version\": 1, \"id\": \"a\", \"titel\": \"Set A\", \"experimentell\": true, "
+                                       "\"freigegeben\": true, \"eintraege\": []}");
         bfs::create_directories(hdDir / "b");
         writeFile(hdDir / "b/hd.json", "{\"version\": 1, \"id\": \"b\", \"titel\": \"Set B\", \"experimentell\": true, "
                                        "\"eintraege\": []}");
@@ -704,7 +706,7 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
     const GraphicsModSettings before = saved;
     saved = GraphicsModSettings();
     {
-        dskModSettings page(dskModSettings::Page::Graphics);
+        dskModSettings page;
         Window& base = page;
         const ctrlGroup* tab = findGroup(base, true);
         BOOST_TEST_REQUIRE(tab);
@@ -712,11 +714,6 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         const ctrlGroup* landscapes = findGroup(*tab, false);
         BOOST_TEST_REQUIRE(landscapes);
         auto lists = tab->getCtrls<ctrlComboBox>();
-        // Without the choice of the colour world above the graphics set
-        helpers::eraseIf(lists, [](const ctrlComboBox* list) {
-            return list->getNumItems() == graphicsMod::colourWorld::NUM_VALUES
-                   && list->getText(0) == graphicsMod::colourWorld::getName(graphicsMod::colourWorld::Value::Original);
-        });
         for(const ctrlComboBox* list : landscapes->getCtrls<ctrlComboBox>())
             lists.push_back(list);
         BOOST_TEST_REQUIRE(lists.size() == 4u);
@@ -726,9 +723,9 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
                 labels.push_back(list.getText(i));
             return labels;
         };
-        // The HD packages, then each landscape with the original files and the packs that have files for it; no choice
-        // of the ground textures for the players
-        BOOST_TEST(getLabels(*lists[0]) == (std::vector<std::string>{"Set A", "Set B (experimental)"}),
+        // The HD packages and the original, then each landscape with the original files and the packs that have files
+        // for it; no choice of the ground textures for the players
+        BOOST_TEST(getLabels(*lists[0]) == (std::vector<std::string>{"Set A", "Set B (experimental)", "Original"}),
                    boost::test_tools::per_element());
         BOOST_TEST(getLabels(*lists[1])
                      == (std::vector<std::string>{"Original", "damaged", "good", "greenAndWinter", "zweite"}),
@@ -809,14 +806,14 @@ BOOST_AUTO_TEST_CASE(SettingsPageNewLookAndTexturePacksExcludeEachOther)
     // The ground follows the new look: no choice of it on the page, not even for development
     saved.devMenu = true;
     {
-        dskModSettings page(dskModSettings::Page::Graphics);
+        dskModSettings page;
         Window& base = page;
         const ctrlGroup* tab = findGroup(base, true);
         BOOST_TEST_REQUIRE(tab);
         const ctrlGroup* landscapes = findGroup(*tab, false);
         BOOST_TEST_REQUIRE(landscapes);
         const auto rows = tab->getCtrls<ctrlOptionGroup>();
-        BOOST_TEST_REQUIRE(rows.size() == 1u);
+        BOOST_TEST_REQUIRE(rows.size() == graphicsMod::playerOptions::NUM_OPTIONS);
         const ctrlOptionGroup& newLook = *rows.front();
         const ctrlOptionGroup& packsOn = *landscapes->getCtrls<ctrlOptionGroup>().front();
         BOOST_TEST(landscapes->getCtrls<ctrlComboBox>().size() == 3u);
@@ -852,6 +849,21 @@ BOOST_AUTO_TEST_CASE(SettingsPageNewLookAndTexturePacksExcludeEachOther)
         BOOST_TEST(saved.isTexturePackOn);
         BOOST_TEST(getNewLook() == 1);
         BOOST_TEST(newLook.getSelection() == 0u);
+        click(*tab, packsOn, 0);
+
+        // The asset set "Original", the last one, is the new look off; the set stays for switching on again
+        const ctrlComboBox& sets = *tab->getCtrls<ctrlComboBox>().front();
+        const std::string setBefore = saved.hdPackageId;
+        base.msgGroupComboSelectItem(tab->getID(), sets.getID(), sets.getNumItems() - 1);
+        BOOST_TEST(getNewLook() == 0);
+        BOOST_TEST(newLook.getSelection() == 0u);
+        BOOST_TEST(saved.hdPackageId == setBefore);
+        BOOST_TEST(sets.getSelection().value_or(99u) == sets.getNumItems() - 1);
+        // A set turns it on again
+        base.msgGroupComboSelectItem(tab->getID(), sets.getID(), 0);
+        BOOST_TEST(getNewLook() == 1);
+        BOOST_TEST(newLook.getSelection() == 1u);
+        BOOST_TEST(sets.getSelection().value_or(99u) == 0u);
     }
     saved = before;
     uiTheme::setShown(wasThemeShown);

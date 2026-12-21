@@ -49,6 +49,7 @@ namespace graphicsMod { namespace overlayFont {
             std::string folder;
             std::vector<Size> sizes;
             bool enabled = true;
+            bool shown = true;
             bool heldBack = false;
             double zoom = 1.0, diffX = 0, diffY = 0; // projection zoom of the world view (setWorldZoom)
         };
@@ -215,11 +216,20 @@ namespace graphicsMod { namespace overlayFont {
 
     bool isLoaded() { return !state().sizes.empty(); }
 
-    bool isEnabled() { return state().enabled && !state().heldBack; }
+    bool isEnabled() { return state().enabled; }
 
-    bool isActive() { return isEnabled() && !state().sizes.empty(); }
+    bool isShown() { return state().shown; }
 
-    void setEnabled(bool enabled) { state().enabled = enabled; }
+    bool isActive() { return isEnabled() && isShown() && !state().heldBack && isLoaded(); }
+
+    void setEnabled(bool enabled)
+    {
+        state().enabled = enabled;
+        if(enabled)
+            setShown(true);
+    }
+
+    void setShown(bool shown) { state().shown = shown; }
 
     void setHeldBack(bool heldBack) { state().heldBack = heldBack; }
 

@@ -2,26 +2,40 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "Loader.h"
+#include "RttrConfig.h"
 #include "Settings.h"
 #include "WindowManager.h"
 #include "controls/ctrlButton.h"
+#include "controls/ctrlCheck.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 #include "desktops/dskMainMenu.h"
 #include "desktops/dskModSettings.h"
+#include "desktops/dskOptions.h"
 #include "desktops/dskReturnToFuture.h"
 #include "driver/KeyEvent.h"
+#include "files.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
+#include "graphicsMod/NewLook.h"
+#include "graphicsMod/OverlayFont.h"
+#include "graphicsMod/PlayerOptions.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/SwitchConsole.h"
+#include "graphicsMod/ui/UiPlayerOptions.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "ingameWindows/iwMsgbox.h"
+#include "ingameWindows/iwSettings.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "libsiedler2/ArchivItem_Ini.h"
 #include "rttr/test/LogAccessor.hpp"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/algorithm/string/predicate.hpp>
+#include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <memory>
@@ -29,10 +43,16 @@
 #include <vector>
 
 using K = graphicsMod::reg::Key;
+namespace options = graphicsMod::playerOptions;
 namespace reg = graphicsMod::reg;
 namespace switches = graphicsMod::switches;
 
 namespace {
+/// The switches of the players in the order shown
+const std::vector<std::string> OPTION_NAMES{"Assets & shaders", "New GUI",
+                                            "Additional views", "Upscaled building site symbols",
+                                            "Alternative font", "Power saving"};
+
 /// Keeps the settings and the switches of the running game of a test
 struct SettingsFixture : uiHelper::Fixture
 {
@@ -42,8 +62,8 @@ struct SettingsFixture : uiHelper::Fixture
 
     SettingsFixture()
     {
-        for(const K key :
-            {K::smooth_zoom, K::smooth_zoom_step, K::hold_zoom, K::far_zoom_lod, K::ui_theme, K::new_look})
+        for(const K key : {K::smooth_zoom_step, K::hold_zoom, K::ui_theme, K::far_view, K::construction_aid_hd,
+                           K::overlay_font_shown, K::power_saving, K::new_look})
             valuesBefore.emplace_back(key, *switches::getByKey(reg::entry(key).key));
     }
     ~SettingsFixture()
@@ -65,6 +85,14 @@ std::vector<std::string> getTabNames(Window& page)
             names.push_back(button->getText());
     }
     return names;
+}
+
+/// The check boxes of the options in the settings window of a game
+std::vector<ctrlCheck*> getOptionBoxes(iwSettings& window)
+{
+    const auto groups = static_cast<Window&>(window).getCtrls<graphicsMod::uiPlayerOptions::CheckBoxes>();
+    BOOST_TEST_REQUIRE(groups.size() == 1u);
+    return groups.front()->getCtrls<ctrlCheck>();
 }
 
 /// The page itself has a text (its title)
@@ -121,67 +149,51 @@ BOOST_FIXTURE_TEST_SUITE(ReturnToFutureSuite, SettingsFixture)
 BOOST_AUTO_TEST_CASE(MenuOpensTheSettingsAndBackReturns)
 {
     graphicsMod::uiTheme::setShown(true);
-    for(const std::string& entryName : {"Graphics", "Game options"})
-    {
-        reg::set(K::ui_theme, 1);
-        auto menu = std::make_unique<dskReturnToFuture>();
-        // The pages are drawn in the original look, the test has no files of the theme
-        reg::set(K::ui_theme, 0);
-        WINDOWMANAGER.switchTo(std::move(menu));
-        WINDOWMANAGER.draw();
-        Desktop* desktop = WINDOWMANAGER.getCurrentDesktop();
-        BOOST_TEST_REQUIRE(desktop);
-        const auto buttons = desktop->getCtrls<ctrlTextButton>();
-        const auto entry = std::find_if(buttons.begin(), buttons.end(), [&entryName](const ctrlTextButton* button) {
-            return button->getText() == entryName;
-        });
-        BOOST_TEST_REQUIRE((entry != buttons.end()));
-        BOOST_TEST((*entry)->getEnabled());
-        static_cast<Window*>(desktop)->msgButtonClick((*entry)->getID());
-        WINDOWMANAGER.draw();
-        auto* page = dynamic_cast<dskModSettings*>(WINDOWMANAGER.getCurrentDesktop());
-        BOOST_TEST_REQUIRE(page);
-        // The page has the name of its entry as its title and no buttons for its single tab
-        BOOST_TEST(hasText(*page, entryName));
-        BOOST_TEST(getTabNames(*page).empty());
+    reg::set(K::ui_theme, 1);
+    auto menu = std::make_unique<dskReturnToFuture>();
+    // The page is drawn in the original look, the test has no files of the theme
+    reg::set(K::ui_theme, 0);
+    WINDOWMANAGER.switchTo(std::move(menu));
+    WINDOWMANAGER.draw();
+    Desktop* desktop = WINDOWMANAGER.getCurrentDesktop();
+    BOOST_TEST_REQUIRE(desktop);
+    const auto buttons = desktop->getCtrls<ctrlTextButton>();
+    const auto entry = std::find_if(buttons.begin(), buttons.end(),
+                                    [](const ctrlTextButton* button) { return button->getText() == "Mod settings"; });
+    BOOST_TEST_REQUIRE((entry != buttons.end()));
+    BOOST_TEST((*entry)->getEnabled());
+    static_cast<Window*>(desktop)->msgButtonClick((*entry)->getID());
+    WINDOWMANAGER.draw();
+    auto* page = dynamic_cast<dskModSettings*>(WINDOWMANAGER.getCurrentDesktop());
+    BOOST_TEST_REQUIRE(page);
+    // The page has the name of its entry as its title and no tabs
+    BOOST_TEST(hasText(*page, "Mod settings"));
+    BOOST_TEST(getTabNames(*page).empty());
 
-        for(const ctrlTextButton* button : page->getCtrls<ctrlTextButton>())
-        {
-            if(button->getText() == "Back")
-                static_cast<Window*>(page)->msgButtonClick(button->getID());
-        }
-        WINDOWMANAGER.draw();
-        BOOST_TEST(dynamic_cast<dskReturnToFuture*>(WINDOWMANAGER.getCurrentDesktop()));
+    for(const ctrlTextButton* button : page->getCtrls<ctrlTextButton>())
+    {
+        if(button->getText() == "Back")
+            static_cast<Window*>(page)->msgButtonClick(button->getID());
     }
+    WINDOWMANAGER.draw();
+    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(WINDOWMANAGER.getCurrentDesktop()));
     logAcc.clearLog();
 }
 
-BOOST_AUTO_TEST_CASE(PagesAreForThePlayersTheSingleSwitchesOnlyInTheDeveloperMenu)
+BOOST_AUTO_TEST_CASE(OnePageHasTheSwitchesOfThePlayersInTheirOrder)
 {
-    // The developer menu (F6 in a game) has the single switches and the console, the pages are the same with it
+    // The developer menu has the single switches and the console, the page is the same with it
     for(const bool devMenu : {false, true})
     {
         SETTINGS.getGraphicsMod().devMenu = devMenu;
-        {
-            dskModSettings page(dskModSettings::Page::Graphics);
-            BOOST_TEST(hasText(page, "Graphics"));
-            BOOST_TEST(getTabNames(page).empty());
-            // The look is one switch for the players
-            BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New look"}, boost::test_tools::per_element());
-            BOOST_TEST(!hasButton(page, "Set switches..."));
-            BOOST_TEST(!hasButton(page, "Defaults"));
-        }
-        dskModSettings page(dskModSettings::Page::GameOptions);
-        BOOST_TEST(hasText(page, "Game options"));
+        dskModSettings page;
+        BOOST_TEST(hasText(page, "Mod settings"));
         BOOST_TEST(getTabNames(page).empty());
-        // The interface and two switches of the zoom, each on or off
-        BOOST_TEST(getRowNames(page)
-                     == (std::vector<std::string>{"New interface", "Far zoom display", "Exponential wheel acceleration",
-                                                  "Views of the far map"}),
-                   boost::test_tools::per_element());
+        BOOST_TEST(getRowNames(page) == OPTION_NAMES, boost::test_tools::per_element());
         for(const std::string& row : getRowNames(page))
             BOOST_TEST(getRow(page, row).getCtrls<ctrlTextButton>().size() == 2u);
         BOOST_TEST(!hasButton(page, "Set switches..."));
+        BOOST_TEST(!hasButton(page, "Defaults"));
     }
     // The finer settings of the zoom: the zoom keys are rows of the developer menu, the steps of the wheel zoom are set
     // in its console
@@ -203,64 +215,177 @@ BOOST_AUTO_TEST_CASE(PagesAreForThePlayersTheSingleSwitchesOnlyInTheDeveloperMen
     }
 }
 
-BOOST_AUTO_TEST_CASE(GameOptionsActAtOnceAndAreSaved)
+BOOST_AUTO_TEST_CASE(EachSwitchActsAtOnceAndIsSaved)
 {
-    dskModSettings page(dskModSettings::Page::GameOptions);
-    ctrlOptionGroup& acceleration = getRow(page, "Exponential wheel acceleration");
-    // On and off, not the numbers of the stages
-    BOOST_TEST(acceleration.getCtrl<ctrlTextButton>(1)->getText() == "On");
-    for(const unsigned value : {1u, 0u, 1u})
+    dskModSettings page;
+    for(unsigned i = 0; i < options::NUM_OPTIONS; i++)
     {
-        acceleration.setSelection(value, true);
-        BOOST_TEST(*switches::getByKey("smooth_zoom") == value);
-        BOOST_TEST(SETTINGS.getGraphicsMod().get(K::smooth_zoom) == static_cast<int>(value));
+        const options::Option& option = options::getOptions()[i];
+        BOOST_TEST_CONTEXT(option.name)
+        {
+            // The hint of the interface has a test of its own
+            if(option.key == K::ui_theme)
+                continue;
+            ctrlOptionGroup& row = getRow(page, OPTION_NAMES[i]);
+            BOOST_TEST(row.getCtrl<ctrlTextButton>(1)->getText() == "On");
+            for(const unsigned value : {1u, 0u, 1u})
+            {
+                row.setSelection(value, true);
+                BOOST_TEST(SETTINGS.getGraphicsMod().get(option.key) == static_cast<int>(value));
+                // Without a package and the font their switches have nothing to show
+                if(options::isAvailable(option))
+                    BOOST_TEST(*switches::getByKey(reg::entry(option.key).key) == value);
+            }
+            BOOST_TEST(options::isAvailable(option)
+                       == (option.key != K::new_look && option.key != K::overlay_font_shown));
+            // What the settings keep comes back from their file
+            BOOST_TEST(reg::entry(option.key).saved);
+        }
     }
-    // The far zoom is on with its strong stage
-    ctrlOptionGroup& farZoom = getRow(page, "Far zoom display");
-    farZoom.setSelection(1, true);
-    BOOST_TEST(*switches::getByKey("far_zoom_lod") == 2u);
-    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::far_zoom_lod) == 2);
-    farZoom.setSelection(0, true);
-    BOOST_TEST(*switches::getByKey("far_zoom_lod") == 0u);
-
-    // A change elsewhere (key, developer menu, control channel) shows on the page, any stage of the far zoom is on
-    switches::applyToGame(*switches::find("far_zoom_lod"), 1);
-    static_cast<Window&>(page).msgPaintBefore();
-    BOOST_TEST(getRow(page, "Far zoom display").getSelection() == 1u);
-    switches::applyToGame(*switches::find("far_zoom_lod"), 0);
-    static_cast<Window&>(page).msgPaintBefore();
-    BOOST_TEST(getRow(page, "Far zoom display").getSelection() == 0u);
+    // A change elsewhere (key, developer menu, control channel) shows on the page
+    for(const unsigned value : {0u, 1u})
+    {
+        switches::applyToGame(*switches::find("power_saving"), value);
+        static_cast<Window&>(page).msgPaintBefore();
+        BOOST_TEST(getRow(page, "Power saving").getSelection() == value);
+    }
 }
 
-BOOST_AUTO_TEST_CASE(NewLookIsOneSwitchAndActsAtOnce)
+BOOST_AUTO_TEST_CASE(TooltipsNameNoKeyOfTheSettings)
 {
-    dskModSettings page(dskModSettings::Page::Graphics);
-    ctrlOptionGroup& newLook = getRow(page, "New look");
-    newLook.setSelection(0, true);
-    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::new_look) == 0);
-    newLook.setSelection(1, true);
-    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::new_look) == 1);
+    for(const options::Option& option : options::getOptions())
+    {
+        const std::string tooltip = options::getTooltip(option);
+        BOOST_TEST(!tooltip.empty());
+        BOOST_TEST(!boost::algorithm::contains(tooltip, reg::entry(option.key).key));
+        BOOST_TEST(!boost::algorithm::contains(tooltip, "_"));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(OptionsOfRttRHaveNoSecondSwitchOfTheNewLookButTheWayToThePage)
+{
+    // The page lists the languages of the game
+    LOADER.load(RTTRCONFIG.expandPath(s25::folders::assetsBase) / "languages.ini", nullptr);
+    dskOptions optionsOfRttR;
+    unsigned numButtons = 0;
+    for(const ctrlGroup* group : static_cast<Window&>(optionsOfRttR).getCtrls<ctrlGroup>())
+    {
+        for(const ctrlText* text : group->getCtrls<ctrlText>())
+            BOOST_TEST(!boost::algorithm::contains(text->getText(), "New look"));
+        for(const ctrlTextButton* button : group->getCtrls<ctrlTextButton>())
+            numButtons += button->getText() == "Mod options" ? 1u : 0u;
+    }
+    BOOST_TEST(numButtons == 1u);
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(SettingsWindowOfAGameHasTheSameSwitches)
+{
+    iwSettings window;
+    std::vector<ctrlCheck*> boxes;
+    for(ctrlCheck* box : getOptionBoxes(window))
+    {
+        if(std::find(OPTION_NAMES.begin(), OPTION_NAMES.end(), box->getText()) != OPTION_NAMES.end())
+            boxes.push_back(box);
+    }
+    BOOST_TEST_REQUIRE(boxes.size() == OPTION_NAMES.size());
+    ctrlCheck& saving = *boxes.back();
+    BOOST_TEST_REQUIRE(saving.getText() == "Power saving");
+    for(const bool isOn : {true, false})
+    {
+        saving.getParent()->msgCheckboxChange(saving.getID(), isOn);
+        BOOST_TEST(SETTINGS.getGraphicsMod().get(K::power_saving) == (isOn ? 1 : 0));
+        BOOST_TEST(reg::value(K::power_saving) == (isOn ? 1 : 0));
+        static_cast<Window&>(window).msgPaintBefore();
+        BOOST_TEST(saving.isChecked() == isOn);
+    }
+}
+
+// The font of the buildings is loaded at the start of the program, so the main menu can switch it too. The choice made
+// in one of the two places is shown in the other one, in the same run and after the next start.
+BOOST_AUTO_TEST_CASE(FontChosenInTheMenuIsTheOneOfTheGameAndTheOtherWayRound)
+{
+    const rttr::test::TmpFolder fontFolder;
+    boost::nowide::ofstream(fontFolder / "overlay_font.txt") << "overlayfont 1\nsize 11 atlas a.rgba 1 1 line 17\n";
+    boost::nowide::ofstream(fontFolder / "a.rgba", std::ios::binary) << std::string(4, ' ');
+    const auto start = [&fontFolder] {
+        libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
+        SETTINGS.getGraphicsMod().save(section);
+        SETTINGS.getGraphicsMod() = GraphicsModSettings();
+        SETTINGS.getGraphicsMod().load(&section);
+        BOOST_TEST_REQUIRE(graphicsMod::overlayFont::load(fontFolder.get().string()));
+        switches::applyAtStart(SETTINGS.getGraphicsMod());
+        graphicsMod::newLook::applyAtStart(SETTINGS.getGraphicsMod());
+    };
+    const auto isShownInMenu = [] {
+        dskModSettings page;
+        ctrlOptionGroup& row = getRow(page, "Alternative font");
+        BOOST_TEST(row.getCtrl<ctrlTextButton>(0)->getEnabled());
+        BOOST_TEST(row.getCtrl<ctrlTextButton>(1)->getEnabled());
+        return row.getSelection() == 1u;
+    };
+    const auto getBox = [](iwSettings& window) -> ctrlCheck& {
+        const auto boxes = getOptionBoxes(window);
+        return **std::find_if(boxes.begin(), boxes.end(),
+                              [](const ctrlCheck* box) { return box->getText() == "Alternative font"; });
+    };
+    const auto isShownInGame = [&getBox] {
+        iwSettings window;
+        BOOST_TEST(!getBox(window).isReadOnly());
+        return getBox(window).isChecked();
+    };
+
+    start();
+    for(const bool isOn : {false, true, false})
+    {
+        {
+            dskModSettings page;
+            getRow(page, "Alternative font").setSelection(isOn ? 1u : 0u, true);
+        }
+        BOOST_TEST(isShownInGame() == isOn);
+        start();
+        BOOST_TEST(isShownInGame() == isOn);
+        BOOST_TEST(isShownInMenu() == isOn);
+        BOOST_TEST(graphicsMod::overlayFont::isActive() == isOn);
+
+        {
+            iwSettings window;
+            ctrlCheck& box = getBox(window);
+            box.getParent()->msgCheckboxChange(box.getID(), !isOn);
+        }
+        BOOST_TEST(isShownInMenu() == !isOn);
+        start();
+        BOOST_TEST(isShownInMenu() == !isOn);
+        BOOST_TEST(isShownInGame() == !isOn);
+        BOOST_TEST(graphicsMod::overlayFont::isActive() == !isOn);
+    }
+    graphicsMod::overlayFont::load(""); // Without the font again
+    logAcc.clearLog();
 }
 
 BOOST_AUTO_TEST_CASE(TurningTheInterfaceOffTellsTheWayBackFirst)
 {
     graphicsMod::uiTheme::setShown(true);
     switches::set(*switches::find("ui_theme"), SETTINGS.getGraphicsMod(), 1);
-    auto shown = std::make_unique<dskModSettings>(dskModSettings::Page::GameOptions);
+    auto shown = std::make_unique<dskModSettings>();
     dskModSettings& page = *shown;
     WINDOWMANAGER.switchTo(std::move(shown));
     // The pages are drawn in the original look, the test has no files of the theme
-    graphicsMod::uiTheme::setShown(false);
-    WINDOWMANAGER.draw();
+    const auto draw = [] {
+        graphicsMod::uiTheme::setShown(false);
+        WINDOWMANAGER.draw();
+        graphicsMod::uiTheme::setShown(true);
+    };
+    draw();
     BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == &page);
     // One switch for the players, on and off
-    BOOST_TEST(getRow(page, "New interface").getCtrl<ctrlTextButton>(0)->getText() == "Off");
-    getRow(page, "New interface").setSelection(0, true);
+    BOOST_TEST(getRow(page, "New GUI").getCtrl<ctrlTextButton>(0)->getText() == "Off");
+    getRow(page, "New GUI").setSelection(0, true);
     // Still on while the hint is shown
     BOOST_TEST(*switches::getByKey("ui_theme") == 1u);
     auto* hint = dynamic_cast<iwMsgbox*>(WINDOWMANAGER.getTopMostWindow());
     BOOST_TEST_REQUIRE(hint);
-    BOOST_TEST(hint->getTitle() == "New interface");
+    BOOST_TEST(hint->getTitle() == "New GUI");
     // The buttons of a box are OK and Cancel in this order
     const auto clickHint = [](iwMsgbox& box, const unsigned index) {
         const auto buttons = box.getCtrls<ctrlButton>();
@@ -268,23 +393,27 @@ BOOST_AUTO_TEST_CASE(TurningTheInterfaceOffTellsTheWayBackFirst)
         static_cast<Window&>(box).msgButtonClick(buttons[index]->getID());
     };
     clickHint(*hint, 1);
-    WINDOWMANAGER.draw();
+    draw();
     BOOST_TEST(*switches::getByKey("ui_theme") == 1u);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 1);
     BOOST_TEST(!dynamic_cast<iwMsgbox*>(WINDOWMANAGER.getTopMostWindow()));
     // The row shows the interface on again
     static_cast<Window&>(page).msgPaintBefore();
-    BOOST_TEST(getRow(page, "New interface").getSelection() == 1u);
+    BOOST_TEST(getRow(page, "New GUI").getSelection() == 1u);
 
-    getRow(page, "New interface").setSelection(0, true);
+    getRow(page, "New GUI").setSelection(0, true);
     hint = dynamic_cast<iwMsgbox*>(WINDOWMANAGER.getTopMostWindow());
     BOOST_TEST_REQUIRE(hint);
     clickHint(*hint, 0);
-    WINDOWMANAGER.draw();
+    draw();
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 0);
     BOOST_TEST(*switches::getByKey("ui_theme") == 0u);
-    // Back in the main menu: without the theme it has no way to the workshop
-    BOOST_TEST(dynamic_cast<dskMainMenu*>(WINDOWMANAGER.getCurrentDesktop()));
+    // The page stays: the interface can be turned on again at once
+    BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == &page);
+    getRow(page, "New GUI").setSelection(1, true);
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::ui_theme) == 1);
+    BOOST_TEST(*switches::getByKey("ui_theme") == 1u);
+    BOOST_TEST(graphicsMod::uiTheme::isShown());
     logAcc.clearLog();
 }
 

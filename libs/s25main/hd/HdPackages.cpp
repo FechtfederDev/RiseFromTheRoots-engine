@@ -45,7 +45,7 @@ namespace {
             PackageInfo info;
             info.id = tree.get<std::string>("id", getFolderName(dir));
             info.title = tree.get<std::string>("titel", info.id);
-            info.isExperimental = tree.get<bool>("experimentell", false);
+            info.isExperimental = tree.get<bool>("experimentell", false) && !tree.get<bool>("freigegeben", false);
             if(const auto layer = tree.get_optional<std::string>("ebene"))
             {
                 if(*layer != CRAFTED_LAYER)

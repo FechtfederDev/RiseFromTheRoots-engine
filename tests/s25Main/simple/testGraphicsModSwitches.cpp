@@ -193,7 +193,7 @@ BOOST_FIXTURE_TEST_CASE(StartAppliesEverySwitch, KeepRunningGame)
             if(sw.isSaved())
                 sw.setValue(settings, maximum ? sw.maxValue : sw.minValue);
         }
-        // The main switch of the new look stays on: off it hides HD, look and font at the start (newLook::applyAtStart)
+        // The main switch of the new look stays on: off it hides HD and look at the start (newLook::applyAtStart)
         settings.set(K::new_look, 1);
         switches::applyAtStart(settings);
         for(const switches::Switch& sw : switches::getAll())

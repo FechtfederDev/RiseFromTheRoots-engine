@@ -101,4 +101,18 @@ std::optional<Symbol> getSymbol(const glArchivItem_Bitmap& bmp, MapPoint pt, con
 /// The vertex arrays of layer, valid as long as it is
 frame::SpriteArrays getArrays(const Layer& layer);
 
+/// While an instance exists the symbols drawn are those of the original if the player chose them (switch
+/// construction_aid_hd off): no HD graphics in the world
+class SymbolChoiceScope
+{
+public:
+    SymbolChoiceScope();
+    ~SymbolChoiceScope();
+    SymbolChoiceScope(const SymbolChoiceScope&) = delete;
+    SymbolChoiceScope& operator=(const SymbolChoiceScope&) = delete;
+
+private:
+    bool wasHdEnabled_;
+};
+
 } // namespace graphicsMod::floatingAid

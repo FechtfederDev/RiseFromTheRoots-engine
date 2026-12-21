@@ -11,7 +11,7 @@
 #include "dskModSettings.h"
 #include "dskTexturePackViewer.h"
 #include "graphicsMod/ui/UiMenuTree.h"
-#include <algorithm>
+#include "graphicsMod/ui/UiTheme.h"
 #include <array>
 #include <memory>
 #include <mygettext/mygettext.h>
@@ -29,11 +29,9 @@ struct Entry
 };
 
 /// The pages of the workshop in the order of the column
-constexpr std::array<Entry, 4> ENTRIES{{
-  {gettext_noop("Graphics"), Symbol::Eye, &dskModSettings::isOffered,
-   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(dskModSettings::Page::Graphics); }},
-  {gettext_noop("Game options"), Symbol::Sliders, &dskModSettings::isOffered,
-   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(dskModSettings::Page::GameOptions); }},
+constexpr std::array<Entry, 3> ENTRIES{{
+  {gettext_noop("Mod settings"), Symbol::Sliders, [] { return true; },
+   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(); }},
   {gettext_noop("Asset viewer"), Symbol::Magnifier, &dskAssetViewer::isOffered,
    []() -> std::unique_ptr<Desktop> { return std::make_unique<dskAssetViewer>(); }},
   {gettext_noop("Texture packs"), Symbol::Tiles, &dskTexturePackViewer::isOffered,
@@ -70,14 +68,13 @@ dskReturnToFuture::dskReturnToFuture()
 
     addImage(ID_logo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
     AddMenuTree(ID_tree, ID_logo, _("Mod options"));
-    // The graphics page opens at once: the pictures of its preview are read while this menu is shown
-    if(dskModSettings::isOffered())
-        dskModSettings::prefetchPreview();
+    // The page of the options opens at once: the pictures of its preview are read while this menu is shown
+    dskModSettings::prefetchPreview();
 }
 
 bool dskReturnToFuture::isOffered()
 {
-    return std::any_of(ENTRIES.begin(), ENTRIES.end(), [](const Entry& entry) { return entry.isOffered(); });
+    return graphicsMod::uiTheme::isActive();
 }
 
 void dskReturnToFuture::msgButtonClick(const unsigned ctrl_id)
