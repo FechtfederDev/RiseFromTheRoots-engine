@@ -2139,3 +2139,47 @@ msgstr "Waren und Wege"
 #: libs/s25main/graphicsMod/farview
 msgid "Workshops"
 msgstr "Betriebe"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow"
+msgstr "Lavaglut"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: ground, rocks, buildings and figures near the lava take on a warm, slowly flickering light"
+msgstr "Lavaglut: Boden, Felsen, Gebäude und Figuren nahe der Lava nehmen ein warmes, langsam flackerndes Licht an"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: reach of the light from the lava in nodes"
+msgstr "Lavaglut: Reichweite des Lichts von der Lava in Knoten"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: strength of the light at the lava in percent"
+msgstr "Lavaglut: Stärke des Lichts an der Lava in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: depth of the flicker in percent of the light"
+msgstr "Lavaglut: Tiefe des Flackerns in Prozent des Lichts"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: seconds of one swing of the flicker"
+msgstr "Lavaglut: Sekunden für einen Schwung des Flackerns"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Reach"
+msgstr "Reichweite"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Strength"
+msgstr "Stärke"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Flicker depth"
+msgstr "Flackertiefe"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Flicker period"
+msgstr "Flackerperiode"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "nodes"
+msgstr "Knoten"

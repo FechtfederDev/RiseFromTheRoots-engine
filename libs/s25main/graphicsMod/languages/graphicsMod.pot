@@ -2139,3 +2139,47 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview
 msgid "Workshops"
 msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: ground, rocks, buildings and figures near the lava take on a warm, slowly flickering light"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: reach of the light from the lava in nodes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: strength of the light at the lava in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: depth of the flicker in percent of the light"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Lava glow: seconds of one swing of the flicker"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Reach"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Strength"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Flicker depth"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Flicker period"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "nodes"
+msgstr ""
