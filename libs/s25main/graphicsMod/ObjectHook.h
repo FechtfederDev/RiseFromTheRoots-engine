@@ -38,8 +38,8 @@ class noBase;
 ///   their sprites cast where they draw a shadow bitmap of the original on their own,
 /// - the sprites of the original that an effect of the mod replaces (spriteHook::ReplaceScope): the smoke of working
 ///   buildings and charcoal piles (smoke::draw), the fire sprites of a noFire (the charred heap, then fire::draw),
-/// - the HD variant of a tree and of the decoration of the map (environment and static objects), chosen by their node
-///   (hdAssets::VariantScope and hdAssets::NodeVariantScope, switch hd_variants),
+/// - the HD variant of a tree and of the decoration of the map (environment and static objects, granite), chosen by
+///   their node (hdAssets::VariantScope and hdAssets::NodeVariantScope, switch hd_variants),
 /// - the object list of the mask pass (objectList): the image records its objects, the mask pass of the same frame
 ///   draws the list instead of going through the objects again (beginObjects).
 ///
@@ -91,7 +91,7 @@ private:
     std::optional<spriteHook::ReplaceScope> effects_;
     /// HD variant of a tree
     std::optional<hdAssets::VariantScope> variant_;
-    /// HD variant of the decoration of the map, each of its graphics among its own variants
+    /// HD variant of the decoration of the map and of granite, each of its graphics among its own variants
     std::optional<hdAssets::NodeVariantScope> decoVariant_;
     UnwindCheck unwind_;
 };

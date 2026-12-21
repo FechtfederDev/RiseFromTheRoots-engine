@@ -540,8 +540,11 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     // A tree shows the HD variant of its node in every state (swaying, growing, falling)
     if(numTreeVariants > 1 && obj.getGOT() == GO_Type::Tree)
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
-    // The graphics of the decoration do not change with a state: each takes the variant of the node among its own
-    else if(decoVariants && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject))
+    // The graphics of the decoration do not change with a state: each takes the variant of the node among its own.
+    // Granite draws one graphic per stage: with as many variants in each, the node keeps its variant while it is hewn.
+    else if(decoVariants
+            && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject
+                || obj.getGOT() == GO_Type::Granite))
         decoVariant_.emplace(pt);
     if(canSmoke(obj))
     {

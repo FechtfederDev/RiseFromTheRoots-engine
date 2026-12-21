@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/ObjectHook.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "hd/HdPng.h"
@@ -10,6 +11,11 @@
 #include "resources/ResourceId.h"
 #include "uiHelper/pngFiles.hpp"
 #include "uiHelper/uiHelpers.hpp"
+#include "worldFixtures/CreateEmptyWorld.h"
+#include "worldFixtures/WorldFixture.h"
+#include "world/GameWorldView.h"
+#include "world/GameWorldViewer.h"
+#include "nodeObjs/noGranite.h"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ArchivItem_Bitmap_Raw.h"
 #include "libsiedler2/ArchivItem_Bitmap_Shadow.h"
@@ -850,6 +856,62 @@ BOOST_AUTO_TEST_CASE(EachGraphicTakesTheVariantOfTheNodeAmongItsOwn)
         BOOST_TEST((shownBy(hdAssets::getDirectTexture(getBitmap(*two))) == Shown::Variant0));
     }
     sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(GraniteShowsTheVariantOfItsNodeInEachStage)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Two stages with two variants each (variant 1 told apart by its ground mask), a third stage without variants
+    writePng(dir / "map.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    std::string entries;
+    for(const unsigned stage : {1u, 2u})
+    {
+        const std::string base = entry("granitearch", stage, "img.png", 2);
+        entries += base + ", " + withField(withField(base, "bodenmaske", "\"map.png\""), "variante", "1") + ", ";
+    }
+    writePackage(dir, entries + entry("granitearch", 3, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const auto archive = makeArchiveWith({1, 2, 3});
+    hdAssets::onArchiveLoaded(ResourceId("granitearch"), *archive);
+    const auto textureOf = [&archive](const unsigned stage) {
+        return hdAssets::getDirectTexture(dynamic_cast<const libsiedler2::ArchivItem_BitmapBase&>(*(*archive)[stage]));
+    };
+    const auto showsVariant1 = [&textureOf](const unsigned stage) {
+        const hdAssets::DirectTexture* tex = textureOf(stage);
+        BOOST_TEST_REQUIRE(tex);
+        return tex->groundTexture != 0u;
+    };
+
+    WorldFixture<CreateEmptyWorld, 1> worldFixture;
+    GameWorldViewer viewer(0, worldFixture.world);
+    const GameWorldView view(viewer, Position(0, 0), Extent(200, 200));
+    noGranite granite(GraniteType::One, 5);
+    const hdAssets::WorldScope worldArea;
+    const hdAssets::DirectTexture* const withoutVariants = textureOf(3);
+    BOOST_TEST_REQUIRE(withoutVariants);
+    BOOST_TEST_REQUIRE(graphicsMod::objectHook::beginObjects(view));
+    constexpr unsigned NUM_NODES_PER_ROW = 8;
+    std::array<unsigned, 2> perVariant{};
+    for(unsigned y = 0; y < NUM_NODES_PER_ROW; y++)
+    {
+        for(unsigned x = 0; x < NUM_NODES_PER_ROW; x++)
+        {
+            const MapPoint pt(x, y);
+            const graphicsMod::objectHook::NodeScope node(worldFixture.world, pt, DrawPoint(10, 10), granite);
+            const bool isVariant1 = showsVariant1(1);
+            BOOST_TEST(isVariant1 == (hdAssets::chooseVariant(pt, 2) == 1u));
+            BOOST_TEST(showsVariant1(2) == isVariant1);
+            // A stage without variants as without the scope
+            BOOST_TEST(textureOf(3) == withoutVariants);
+            perVariant[isVariant1 ? 1 : 0]++;
+        }
+    }
+    graphicsMod::objectHook::endObjects();
+    for(const unsigned count : perVariant)
+        BOOST_TEST(count > 0u);
+    // Outside of the scope of its node every stage shows variant 0
+    BOOST_TEST(!showsVariant1(1));
 }
 
 BOOST_AUTO_TEST_CASE(WallLightMaps)
