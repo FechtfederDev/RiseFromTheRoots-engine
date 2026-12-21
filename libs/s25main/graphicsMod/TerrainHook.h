@@ -102,6 +102,7 @@ public:
 
     private:
         TerrainHook* hook_;
+        const GameWorldViewer& gwv_;
         Position firstPt_, lastPt_;
         TerrainRenderer::PreparedRoads& roads_;
         bool isImagePass_;

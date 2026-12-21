@@ -643,6 +643,14 @@ msgstr ""
 msgid "Light of the roads in the map look (0 none, 1 faint, 2 clear, 3 strong, 4 very strong)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look traffic"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of the roads by their traffic (0 all alike, 1 slight, 2 clear, 3 strong difference)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/SwitchHooks.cpp
 msgid "much earlier"
 msgstr ""

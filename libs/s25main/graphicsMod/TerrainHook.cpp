@@ -10,6 +10,7 @@
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/roadtraffic/RoadTraffic.h"
 #include "helpers/MaxEnumValue.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "world/GameWorldViewer.h"
@@ -323,7 +324,7 @@ Visibility TerrainHook::getVisibility(const GameWorldViewer& gwv, const MapPoint
 
 TerrainHook::FrameScope::FrameScope(TerrainHook* hook, const GameWorldViewer& gwv, const Position& firstPt,
                                     const Position& lastPt, TerrainRenderer::PreparedRoads& roads)
-    : hook_(hook), firstPt_(firstPt), lastPt_(lastPt), roads_(roads),
+    : hook_(hook), gwv_(gwv), firstPt_(firstPt), lastPt_(lastPt), roads_(roads),
       isImagePass_(frame::current().isImageBeforeMaskPass())
 {
     profile_.emplace(frameProfile::TerrainPrep);
@@ -379,16 +380,18 @@ void TerrainHook::FrameScope::beginRoads()
 void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
 {
     RTTR_Assert(profile_); // after beginRoads
-    // The roads keep most of their colours in the map look of the far view
+    // The roads keep most of their colours in the map look of the far view, their light follows their traffic
     if(mapLook::beginRoads(frame::current()))
     {
+        roadTraffic::FrameLights traffic(gwv_);
         for(unsigned i = 0; i < roads_.size(); i++)
         {
             if(WaysScope::isWaterway(i))
                 continue;
             for(const auto& road : roads_[i])
                 mapLook::addRoad(static_cast<float>(road.pos.x), static_cast<float>(road.pos.y),
-                                 static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y));
+                                 static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y),
+                                 traffic.getShare(road.pt, road.dir));
         }
     }
     if(hook_)

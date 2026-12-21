@@ -643,6 +643,14 @@ msgstr "Kartenlook Wege"
 msgid "Light of the roads in the map look (0 none, 1 faint, 2 clear, 3 strong, 4 very strong)"
 msgstr "Licht der Wege im Kartenlook (0 keins, 1 schwach, 2 deutlich, 3 kräftig, 4 sehr kräftig)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look traffic"
+msgstr "Kartenlook Verkehr"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of the roads by their traffic (0 all alike, 1 slight, 2 clear, 3 strong difference)"
+msgstr "Licht der Wege nach ihrem Verkehr (0 alle gleich, 1 leichter, 2 deutlicher, 3 starker Unterschied)"
+
 #: libs/s25main/graphicsMod/SwitchHooks.cpp
 msgid "much earlier"
 msgstr "viel früher"

@@ -16,6 +16,7 @@
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
+#include "graphicsMod/roadtraffic/RoadTraffic.h"
 #include "helpers/containerUtils.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
@@ -42,6 +43,9 @@ namespace {
     constexpr std::array<float, 3> ROAD_LIGHT_TINT = {1.f, 0.86f, 0.62f};
     /// Half the width of the body of a road in world pixels (its quads reach 3 to 4 pixels from the line)
     constexpr float ROAD_BODY_RADIUS = 4.f;
+    /// Radius of the light of the roads in world pixels while it follows their traffic: half that of the band of a
+    /// border, so the borders read as the stronger lines
+    constexpr float TRAFFIC_ROAD_LIGHT_RADIUS = STONE_RADIUS / 2.f;
     /// Saturation from which a pixel can be in the colour of a player, fully from the second
     constexpr float PLAYER_FROM_SATURATION = 0.3f;
     constexpr float PLAYER_FULL_SATURATION = 0.5f;
@@ -85,15 +89,24 @@ namespace {
         size_t count;
     };
 
+    /// A piece of road from (x1, y1) to (x2, y2) and the share of the light of the roads it gets
+    struct RoadPiece
+    {
+        float x1, y1, x2, y2;
+        float lightShare;
+    };
+
     struct State
     {
         std::vector<Light> lights;
-        /// x1, y1, x2, y2 of each piece of road
-        std::vector<GLfloat> roads;
+        std::vector<RoadPiece> roads;
         bool roadsCollected = false;
         /// Stage of the light of the roads of this frame (setting map_look_roads) and its radius in world pixels
         unsigned roadStage = 0;
         float roadLightRadius = ROAD_LIGHT_RADIUS;
+        /// Largest share of the light of a piece of road (roadTraffic::getLightScale): the cover target holds the
+        /// shares divided by it, the light of the roads is multiplied by it
+        float roadLightScale = 1.f;
         /// Offset of the view: the objects are drawn this far before the map (and its roads)
         DrawPoint mapOffset;
         /// The objects of this frame are kept for the colours and the mask of the far view (isFarView at beginObjects
@@ -381,17 +394,18 @@ namespace {
     /// The roads into the cover target: their bodies flat into green, their light falling off into blue
     void drawRoads(const Gl& g, State& s)
     {
-        for(size_t i = 0; i + 3 < s.roads.size(); i += 4)
+        for(const RoadPiece& road : s.roads)
         {
             Light piece{};
-            piece.x = ((s.roads[i] + s.roads[i + 2]) / 2.f) - static_cast<float>(s.mapOffset.x);
-            piece.y = ((s.roads[i + 1] + s.roads[i + 3]) / 2.f) - static_cast<float>(s.mapOffset.y);
-            piece.dx = (s.roads[i + 2] - s.roads[i]) / 2.f;
-            piece.dy = (s.roads[i + 3] - s.roads[i + 1]) / 2.f;
+            piece.x = ((road.x1 + road.x2) / 2.f) - static_cast<float>(s.mapOffset.x);
+            piece.y = ((road.y1 + road.y2) / 2.f) - static_cast<float>(s.mapOffset.y);
+            piece.dx = (road.x2 - road.x1) / 2.f;
+            piece.dy = (road.y2 - road.y1) / 2.f;
             if(piece.dx == 0.f && piece.dy == 0.f)
                 continue;
             piece.radius = s.roadLightRadius;
-            addLightQuad(s, piece, toBytes(0.f, 0.f, 1.f));
+            const auto light = toBytes(0.f, 0.f, road.lightShare / s.roadLightScale);
+            addLightQuad(s, piece, light);
             // Round ends: where pieces meet at an angle the light goes on around the corner
             for(const float side : {-1.f, 1.f})
             {
@@ -402,7 +416,7 @@ namespace {
                                 .radius = piece.radius,
                                 .strength = 1.f,
                                 .color = 0u};
-                addLightQuad(s, end, toBytes(0.f, 0.f, 1.f));
+                addLightQuad(s, end, light);
             }
             piece.radius = ROAD_BODY_RADIUS;
             const size_t body = s.texCoords.size();
@@ -737,19 +751,25 @@ bool beginRoads(const frame::FrameContext& context)
     s.roadsCollected = isColouring(context);
     s.roadStage = static_cast<unsigned>(reg::value(reg::Key::map_look_roads));
     s.roadLightRadius = getRoadLightRadius(context.world.zoom * context.world.screenPerView, s.roadStage);
+    // With the light by the traffic the busiest roads shine brighter, all of them in a band narrower than the borders
+    const auto trafficStage = static_cast<unsigned>(reg::value(reg::Key::map_look_traffic));
+    s.roadLightScale = roadTraffic::getLightScale(trafficStage);
+    if(trafficStage > 0)
+        s.roadLightRadius = TRAFFIC_ROAD_LIGHT_RADIUS;
     return s.roadsCollected;
 }
 
-void addRoad(const float x1, const float y1, const float x2, const float y2)
+void addRoad(const float x1, const float y1, const float x2, const float y2, const float lightShare)
 {
     State& s = state();
     RTTR_Assert(s.roadsCollected);
-    s.roads.insert(s.roads.end(), {x1, y1, x2, y2});
+    RTTR_Assert(lightShare >= 0.f && lightShare <= s.roadLightScale);
+    s.roads.push_back(RoadPiece{.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2, .lightShare = lightShare});
 }
 
 size_t getNumRoads()
 {
-    return state().roads.size() / 4u;
+    return state().roads.size();
 }
 
 float getRoadLightRadius(const float screenPerWorld, const unsigned roadStage)
@@ -846,7 +866,8 @@ void apply(const frame::FrameContext& context)
         return;
     }
     const auto width = static_cast<unsigned>(viewport[2]), height = static_cast<unsigned>(viewport[3]);
-    const Params p = getParams(context.farViewStage(), s.roadStage, context.farViewShare(), context.farViewGlowShare());
+    Params p = getParams(context.farViewStage(), s.roadStage, context.farViewShare(), context.farViewGlowShare());
+    p.roadGlow *= s.roadLightScale;
     drawTargets(g, s, p, isColouring(context), static_cast<GLuint>(prevFbo));
     drawColour(g, p, getLightColours(s.lights), width, height);
     clearFrame(s);

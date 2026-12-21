@@ -277,8 +277,8 @@ BOOST_AUTO_TEST_CASE(RoadsAreCollectedOnlyWithTheColours)
     reg::set(reg::Key::map_look, 3);
     const frame::FrameContext far = contextAt(0.5f);
     BOOST_TEST_REQUIRE(mapLook::beginRoads(far));
-    mapLook::addRoad(0.f, 0.f, 56.f, 0.f);
-    mapLook::addRoad(56.f, 0.f, 84.f, 28.f);
+    mapLook::addRoad(0.f, 0.f, 56.f, 0.f, 1.f);
+    mapLook::addRoad(56.f, 0.f, 84.f, 28.f, 0.35f);
     BOOST_TEST(mapLook::getNumRoads() == 2u);
     // The mask pass draws them again: the roads of the image stay
     frame::FrameContext mask = far;

@@ -83,10 +83,12 @@ private:
     {
         Position pos, pos2;
         float color1, color2;
+        /// Node the road goes from in direction dir
+        MapPoint pt;
         RoadDir dir;
 
-        PreparedRoad(Position pos, Position pos2, float color1, float color2, RoadDir dir)
-            : pos(pos), pos2(pos2), color1(color1), color2(color2), dir(dir)
+        PreparedRoad(Position pos, Position pos2, float color1, float color2, MapPoint pt, RoadDir dir)
+            : pos(pos), pos2(pos2), color1(color1), color2(color2), pt(pt), dir(dir)
         {}
     };
 

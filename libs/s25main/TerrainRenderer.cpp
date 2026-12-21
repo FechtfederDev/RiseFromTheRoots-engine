@@ -995,7 +995,7 @@ void TerrainRenderer::prepareWaysPoint(PreparedRoads& sorted_roads, const GameWo
             }
         }
 
-        sorted_roads[gfxRoadType].push_back(PreparedRoad(startPos, endPos, getColor(pt), getColor(ta), dir));
+        sorted_roads[gfxRoadType].push_back(PreparedRoad(startPos, endPos, getColor(pt), getColor(ta), pt, dir));
     }
 }
 
