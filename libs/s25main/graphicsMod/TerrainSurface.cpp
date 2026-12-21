@@ -661,8 +661,9 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
         for(unsigned i = 0; i < 4; i++)
             lattice[4 * k + i] = static_cast<float>(NOISE_LAYERS[k].lattice[i]);
     }
-    // (the HD ground texture replaces what the looks below paint on the original texture)
-    const bool isHd = hd && hd->tile && !edges;
+    // (the HD ground texture replaces what the looks below paint on the original texture; on the edges it takes the
+    // place of their colors, their shape stays)
+    const bool isHd = hd && hd->tile;
     if(isHd)
     {
         detail = terrainDetail::Kind::None;

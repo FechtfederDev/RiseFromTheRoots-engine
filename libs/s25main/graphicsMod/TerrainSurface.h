@@ -290,7 +290,8 @@ public:
     /// lavaGround: the terrain is the cobble ground at the lava (terrainLavaGround). meadow: the palette of the
     /// mountain meadow if the terrain is it (terrainMountainMeadow; nullptr: not this terrain). hd: the HD ground
     /// texture of the terrain (hdGround; nullptr: its original texture): it replaces the texture and the looks above
-    /// that change it (fine detail, snow, cobble ground, mountain meadow), not on edges
+    /// that change it (fine detail, snow, cobble ground, mountain meadow); on edges the colors, the alpha of the edge
+    /// texture keeps their shape
     DrawScope(const graphicsMod::frame::FrameContext& context, Material material, const std::array<float, 2>& periodPx,
               float shadeScale, bool edges = false, terrainDetail::Kind detail = terrainDetail::Kind::None,
               const std::array<float, 2>& textureExtent = std::array<float, 2>{{0.f, 0.f}},

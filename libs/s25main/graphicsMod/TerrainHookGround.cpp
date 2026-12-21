@@ -366,23 +366,20 @@ void TerrainHook::Ground::openScope(std::optional<terrainSurface::DrawScope>& te
 void TerrainHook::Ground::openEdgeScope(std::optional<terrainSurface::DrawScope>& terrain,
                                         MapIdx<MapEdgeType> edge) const
 {
-    // Edges of land, mountains and snow with the variation of the terrain surface shader
-    if(const TerrainSurfaceData* surface = surface_)
-    {
-        const MapView& desc = view_;
-        for(unsigned i = 0; i < view_.getNumTerrains(); i++)
-        {
-            const MapIdx<MapTerrain> t(i);
-            if(desc.get(t).edgeType == edge && surface->materials[t.value])
-            {
-                // (the edge textures of the cobble ground get its tone and scorch, not the contrast and the relief)
-                terrain.emplace(frame(), *surface->materials[t.value], period_, textureColorDivisor_, true,
-                                surface->details[t.value], std::array<float, 2>{{0.f, 0.f}}, terrainMountain::Look(),
-                                surface->lavaGround[t.value]);
-                break;
-            }
-        }
-    }
+    // Edges of land, mountains and snow with the variation of the terrain surface shader and the HD ground
+    const TerrainSurfaceData* surface = surface_;
+    if(!surface)
+        return;
+    const auto look = terrainKinds::getEdgeLook(
+      view_, edge, [surface](MapIdx<MapTerrain> t) { return surface->materials[t.value].has_value(); },
+      [this](MapIdx<MapTerrain> t) { return getHdPaint(t) != nullptr; });
+    if(!look)
+        return;
+    const MapIdx<MapTerrain> t = look->terrain;
+    // (the edge textures of the cobble ground get its tone and scorch, not the contrast and the relief)
+    terrain.emplace(frame(), *surface->materials[t.value], period_, textureColorDivisor_, true,
+                    surface->details[t.value], std::array<float, 2>{{0.f, 0.f}}, terrainMountain::Look(),
+                    surface->lavaGround[t.value], nullptr, look->isHd ? getHdPaint(t) : nullptr);
 }
 
 namespace {

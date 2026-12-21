@@ -6,6 +6,7 @@
 
 #include "graphicsMod/LavaSurface.h"
 #include "graphicsMod/terrain/MapView.h"
+#include <optional>
 #include <vector>
 
 namespace graphicsMod {
@@ -84,6 +85,30 @@ namespace terrainKinds {
             }
         }
         return sandy;
+    }
+
+    /// What the edges of an edge type are drawn with: the first of its terrains that is drawn (isDrawn), and its HD
+    /// ground only if every drawn terrain of the edge type has one (hasHd). The edges of an edge type are drawn
+    /// together, without knowing which of its terrains they belong to: an HD ground on the edge of a terrain without
+    /// one would show the wrong ground.
+    struct EdgeLook
+    {
+        MapIdx<MapTerrain> terrain;
+        bool isHd = false;
+    };
+    template<class IsDrawn, class HasHd>
+    std::optional<EdgeLook> getEdgeLook(const MapView& desc, MapIdx<MapEdgeType> edge, IsDrawn isDrawn, HasHd hasHd)
+    {
+        std::optional<EdgeLook> look;
+        for(const auto t : desc.terrainIndices())
+        {
+            if(desc.get(t).edgeType != edge || !isDrawn(t))
+                continue;
+            if(!look)
+                look = EdgeLook{.terrain = t, .isHd = true};
+            look->isHd = look->isHd && hasHd(t);
+        }
+        return look;
     }
 } // namespace terrainKinds
 
