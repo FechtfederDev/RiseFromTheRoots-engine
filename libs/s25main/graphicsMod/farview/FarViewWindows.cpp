@@ -4,8 +4,7 @@
 
 #include "driver/MouseCoords.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
-#include "graphicsMod/farview/FarViewEconomyPanel.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewEconomyWindow.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
@@ -25,7 +24,8 @@ namespace {
                                     bool (*onLeftDown)(const Position&, GameWorldViewer&),
                                     bool (*onMouseMove)(const Position&, const GamePlayer&),
                                     bool (*onLeftUp)(const MouseCoords&, const GamePlayer&),
-                                    std::optional<Rect> (*getLeftFrame)(const Extent&), void (*drawOver)() = nullptr)
+                                    std::optional<Rect> (*getLeftFrame)(const Extent&), void (*drawOver)() = nullptr,
+                                    void (*close)() = nullptr)
     {
         Window window;
         window.draw = draw;
@@ -34,6 +34,7 @@ namespace {
         window.onLeftUp = onLeftUp;
         window.getLeftFrame = getLeftFrame;
         window.drawOver = drawOver;
+        window.close = close;
         return window;
     }
 
@@ -59,13 +60,6 @@ namespace {
     }
 
     // (the widths of the windows at the left do not depend on what they show)
-    std::optional<Rect> getGoodsFrame(const Extent& screenSize)
-    {
-        if(!goodsPanel::isShown())
-            return std::nullopt;
-        return goodsPanel::getFrame(screenSize);
-    }
-
     std::optional<Rect> getMilitaryFrame(const Extent& screenSize)
     {
         if(!militaryPanel::isShown())
@@ -75,17 +69,19 @@ namespace {
 
     std::optional<Rect> getEconomyFrame(const Extent& screenSize)
     {
-        if(!economyPanel::isShown())
+        if(!economyWindow::isShown())
             return std::nullopt;
-        return economyPanel::getFrame(screenSize);
+        return economyWindow::getFrame(screenSize);
     }
 } // namespace
 
 constexpr std::array<Window, NUM_WINDOWS> WINDOWS = {
   makeLeftWindow(
-    goodsPanel::draw, [](const Position& pos, GameWorldViewer&) { return goodsPanel::onLeftDown(pos); },
-    [](const Position& pos, const GamePlayer&) { return goodsPanel::onMouseMove(pos); },
-    [](const MouseCoords&, const GamePlayer&) { return goodsPanel::onLeftUp(); }, getGoodsFrame),
+    economyWindow::draw,
+    [](const Position& pos, GameWorldViewer& viewer) { return economyWindow::onLeftDown(pos, viewer.getPlayer()); },
+    [](const Position& pos, const GamePlayer&) { return economyWindow::onMouseMove(pos); },
+    [](const MouseCoords&, const GamePlayer&) { return economyWindow::onLeftUp(); }, getEconomyFrame,
+    workshopCauses::drawTooltip, economyWindow::close),
   makeSideWindow(
     SideWindow::Transport, sidePanel::draw,
     [](const Position& pos, GameWorldViewer& viewer) { return sidePanel::onLeftDown(pos, viewer.getPlayer()); },
@@ -96,12 +92,6 @@ constexpr std::array<Window, NUM_WINDOWS> WINDOWS = {
     militaryPanel::draw, militaryPanel::onLeftDown,
     [](const Position& pos, const GamePlayer&) { return militaryPanel::onMouseMove(pos); },
     [](const MouseCoords&, const GamePlayer&) { return militaryPanel::onLeftUp(); }, getMilitaryFrame),
-  makeLeftWindow(
-    economyPanel::draw,
-    [](const Position& pos, GameWorldViewer& viewer) { return economyPanel::onLeftDown(pos, viewer.getPlayer()); },
-    [](const Position& pos, const GamePlayer&) { return economyPanel::onMouseMove(pos); },
-    [](const MouseCoords&, const GamePlayer&) { return economyPanel::onLeftUp(); }, getEconomyFrame,
-    workshopCauses::drawTooltip),
   makeSideWindow(
     SideWindow::Distribution, distribution::draw,
     [](const Position& pos, GameWorldViewer& viewer) { return distribution::onLeftDown(pos, viewer.getPlayer()); },

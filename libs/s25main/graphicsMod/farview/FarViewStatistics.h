@@ -7,7 +7,9 @@
 #include "DrawPoint.h"
 #include "Point.h"
 #include "Rect.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewStatisticsSheet.h"
 #include "graphicsMod/farview/FarViewWindowPlace.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "gameTypes/GoodTypes.h"
@@ -72,11 +74,10 @@ struct Graph
     bool operator==(const Graph& rhs) const { return category == rhs.category; }
     bool operator!=(const Graph& rhs) const { return !(*this == rhs); }
 };
-/// The graphs of a view, in the order of their buttons: the military the size of the country, the military strength
-/// and the enemies vanquished, the workshops the productivity, the buildings and the inhabitants, the goods and roads
-/// the goods produced and the goods in stock, and with the coins among the goods chosen the gold; none for the building
-/// sites, which have no window at the left
-std::vector<Graph> getGraphs(View view, bool hasCoins);
+/// The graphs of a sheet, in the order of their buttons: the military the size of the country, the military strength
+/// and the enemies vanquished, the goods the goods produced and the goods in stock, and with the coins among the goods
+/// chosen the gold, the workshops the productivity, the buildings and the inhabitants, then the goods they produce
+std::vector<Graph> getGraphs(Sheet sheet, bool hasCoins);
 
 /// A curve of the chart: a category of the statistics window (iwStatistics) for a player, or the goods of a group the
 /// player produced (the merchandise statistics, iwMerchandiseStatistics, which the game shows only to the own player)
@@ -216,11 +217,11 @@ struct Layout
 /// player moved it to place or drew it larger (the room goes to the sheet, at least the size of the content)
 Layout getLayout(const Extent& screenSize, const std::vector<Graph>& graphs, const std::vector<ListEntry>& list,
                  const Chart& chart, std::optional<int> leftWindowRight, const WindowPlace& place = WindowPlace());
-/// The graph the chart of a view shows: shown state of the interface for the session, the first graph of the view at
-/// first; none for the building sites
-std::optional<Graph> getGraph(View view, bool hasCoins);
-/// Chooses one of the graphs of the view
-void setGraph(View view, const Graph& graph);
+/// The graph the chart of a sheet shows: shown state of the interface for the session, the first graph of the sheet
+/// at first
+Graph getGraph(Sheet sheet, bool hasCoins);
+/// Chooses one of the graphs of the sheet
+void setGraph(Sheet sheet, const Graph& graph);
 /// The player has his curves in the chart: shown state of the interface for the session, all players at first; a click
 /// on his row in the list switches them on and off
 bool isPlayerOn(unsigned char player);

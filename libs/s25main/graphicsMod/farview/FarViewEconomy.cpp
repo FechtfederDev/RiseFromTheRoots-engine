@@ -6,6 +6,7 @@
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
+#include "graphicsMod/ui/UiTokens.h"
 #include "helpers/containerUtils.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "gameTypes/GO_Type.h"
@@ -31,16 +32,12 @@ namespace {
     /// Strength of the copper glow of a building standing still and of one working fully, as shares of the opacity
     constexpr float COPPER_GLOW_LEAST = 0.6f;
 
+    /// The colour a share of the way between two colours of a ramp (0xRRGGBB), opaque
     unsigned mix(const unsigned from, const unsigned to, const float share)
     {
-        unsigned color = 0xFF000000;
-        for(unsigned shift = 0; shift <= 16; shift += 8)
-        {
-            const auto a = static_cast<float>((from >> shift) & 0xFF);
-            const auto b = static_cast<float>((to >> shift) & 0xFF);
-            color |= static_cast<unsigned>(std::lround(a + (b - a) * share)) << shift;
-        }
-        return color;
+        constexpr unsigned OPAQUE_ALPHA = 0xFF000000;
+        return uiTokens::toArgb(
+          uiTokens::mix(uiTokens::fromArgb(from | OPAQUE_ALPHA), uiTokens::fromArgb(to | OPAQUE_ALPHA), share));
     }
 
 } // namespace
@@ -143,6 +140,20 @@ void chooseWorkshop(const BuildingType type)
 void clearChosenWorkshops()
 {
     chosenWorkshops().clear();
+}
+
+namespace {
+    bool isAllProductivityShown_ = true;
+} // namespace
+
+bool showsAllProductivity()
+{
+    return isAllProductivityShown_;
+}
+
+void setAllProductivity(const bool isShown)
+{
+    isAllProductivityShown_ = isShown;
 }
 
 bool isHighlightedWorkshop(const BuildingType type)

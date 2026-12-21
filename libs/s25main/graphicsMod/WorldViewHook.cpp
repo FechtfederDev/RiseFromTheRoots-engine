@@ -8,6 +8,7 @@
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "WindowManager.h"
+#include "buildings/noBaseBuilding.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/FarViewHooks.h"
 #include "graphicsMod/FloatingAid.h"
@@ -16,7 +17,8 @@
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/ViewVisibility.h"
-#include "graphicsMod/farview/FarViewEconomyPanel.h"
+#include "graphicsMod/farview/FarViewChainFlow.h"
+#include "graphicsMod/farview/FarViewEconomyWindow.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
@@ -106,8 +108,6 @@ bool DrawScope::drawsConstructionAid() const
 void DrawScope::beginTerrain()
 {
     objectHook::observeShips(view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
-    // (the terrain draws the roads of the chain of the workshops view in its light)
-    farViewHooks::getViewsState().chain.update(view_.getViewer());
 }
 
 bool DrawScope::beginObjects()
@@ -118,7 +118,7 @@ bool DrawScope::beginObjects()
     farViewHooks::ViewsState& views = farViewHooks::getViewsState();
     views.threads.beginFrame();
     farView::militaryPlan::beginFrame();
-    views.workshops.beginFrame(frame::current(), view_, farView::economyPanel::getHovered);
+    views.workshops.beginFrame(frame::current(), view_, farView::economyWindow::getHovered);
     farView::workshopCauses::beginFrame();
     farView::reachHover::beginFrame(frame::current(), view_, views.workshops.getMouseRest());
     farView::observeGround(views.ground, view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
@@ -152,8 +152,8 @@ void DrawScope::endObjects()
     mapLook::endObjects();
     // The symbols of the troops of the military view over the map (after the sprites of the map look are collected)
     farView::militaryPlan::drawTroops(frame::current());
-    // The lights of the chain and the causes of a low productivity over the workshops of the workshops view
-    views.chain.draw(frame::current(), views.threads);
+    // The lights of the chain, the gauges of the productivity and its causes over the workshops of the economy view
+    farView::chainFlow::draw(frame::current(), views.threads);
     farView::workshopCauses::draw(frame::current(), PointF(view_.viewPosToMap(VIDEODRIVER.getMousePos())));
     profile_.emplace(frameProfile::Gui);
 }
@@ -188,6 +188,17 @@ unsigned getOverlayLineHeight()
     if(!height)
         return SmallFont->getHeight();
     return std::max(1u, static_cast<unsigned>(height * OVERLAY_LINE_SPACING));
+}
+
+bool drawsProductivityOf(const noBaseBuilding& building)
+{
+    return building.getGOT() == GO_Type::Buildingsite || !farView::showsView();
+}
+
+void drawStatus(const noBaseBuilding& building, const DrawPoint& pos, const std::string& text, const unsigned color)
+{
+    if(drawsProductivityOf(building))
+        drawOverlayText(pos, text, color);
 }
 
 bool drawRadiusPreview(const GameWorldView& view)

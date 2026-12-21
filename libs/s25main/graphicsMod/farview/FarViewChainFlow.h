@@ -5,7 +5,6 @@
 #pragma once
 
 #include "graphicsMod/ui/UiTokens.h"
-#include "gameTypes/MapCoordinates.h"
 #include <vector>
 
 namespace graphicsMod::frame {
@@ -15,24 +14,24 @@ namespace graphicsMod::farView::goods {
 class Threads;
 }
 
-/// The flow of the chain of the workshops view as a plan (workshopChain): soft lights gliding slowly along its lit
-/// roads the way the goods go, telling the ways to the workshops of the chosen types (from their suppliers) from those
-/// away from them (to their consumers) by their colour, the window of the view names the two colours. Display only.
+/// The flow of the chain of the economy view as a plan: soft lights gliding slowly along its gold roads the way the
+/// goods go (blueprint::getGoldWays), only where those roads are lit and as bright as their light, telling the ways to
+/// the middle of the chain from those away from it by their colour. Display only.
 namespace graphicsMod::farView::chainFlow {
 
-/// Pixels of the interface per second the lights glide at (register far_view_workshop_chain_speed_px)
-float getSpeedPx();
-
-/// The colour of the lights on a way to a workshop of the chosen types, else on one away from it
-uiTokens::Rgba getColor(bool isSupply);
-
-/// A way the goods take between two buildings: its nodes in the way the goods go and the opacity of its lights
-struct Flow
+/// The values of the settings in their units
+struct Params
 {
-    const std::vector<MapPoint>& nodes;
-    bool isSupply;
+    /// Opacity of the lights on a road with the full light ("far_view_workshop_chain_percent" and
+    /// "far_view_workshop_chain_pulse_percent"), 0 no flow
     float opacity;
+    float period;  ///< "far_view_workshop_chain_period_s": seconds from one light to the next
+    float speedPx; ///< "far_view_workshop_chain_speed_px": pixels of the interface per second the lights glide at
 };
+Params getParams();
+
+/// The colour of the lights on a way to the middle of the chain (a supply), else on one away from it
+uiTokens::Rgba getColor(bool isSupply);
 
 /// Where the lights on a way of the length are at the time in seconds, from its start: they glide at the speed one
 /// spacing apart, phase seconds later than those of a way starting at 0, the first of them at the start of the way when
@@ -42,10 +41,13 @@ std::vector<float> getLightPositions(float length, float speed, float spacing, f
 /// before the end, so it never pops up at a building
 float getFade(float position, float length, float fade);
 
-/// The lights of the flows over the map of the far view, in the matrices of the objects, placed from the flags drawn
+/// The opacity of the lights at the nodes of a way from the light of the road of each of its pieces: between two nodes
+/// it runs evenly, so it is nowhere above the light of the road there and fades out towards a piece without light
+std::vector<float> getNodeOpacities(const std::vector<float>& lights);
+
+/// The lights over the map of the far view, in the matrices of the objects, placed from the flags drawn
 /// (goods::Threads::placeWay) along the light of the roads with its bends rounded: one every period seconds on each
-/// way, those away from the workshops half a period after those to them, only over the own land the viewer sees
-void draw(const frame::FrameContext& context, const goods::Threads& threads, const std::vector<Flow>& flows,
-          float period);
+/// way, those away from the middle of the chain half a period after those to it
+void draw(const frame::FrameContext& context, const goods::Threads& threads);
 
 } // namespace graphicsMod::farView::chainFlow

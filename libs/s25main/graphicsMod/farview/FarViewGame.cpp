@@ -18,6 +18,7 @@
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
@@ -31,7 +32,6 @@
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/farview/FarViewThreads.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
-#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -46,6 +46,7 @@
 #include "gameTypes/GO_Type.h"
 #include "gameTypes/JobTypes.h"
 #include "gameData/MapConsts.h"
+#include "gameData/ShieldConsts.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -56,14 +57,10 @@
 namespace graphicsMod::farView {
 
 namespace {
-    /// Opacity of the spots from 0 to 1 (register far_view_opacity in tens of per cent)
-    float getOpacity() { return static_cast<float>(reg::value(reg::Key::far_view_opacity)) / 10.f; }
-
     /// The renderer of the spots of a view, nullptr for none
     const Renderer* getRenderer(const View view)
     {
         // The renderers take their values from the register whenever a frame asks for them
-        static EconomyRenderer economy(0.f, 0.f);
         static goods::GoodsRenderer goodsPlan(0.f);
         static militaryPlan::PlanRenderer militaryPlan(militaryPlan::Params{});
         switch(view)
@@ -74,11 +71,7 @@ namespace {
                 militaryPlan = militaryPlan::PlanRenderer(militaryPlan::getParams());
                 return &militaryPlan;
             case View::Economy:
-                economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity(),
-                                          getEconomyLook(), getPlinthParams());
-                return &economy;
-            case View::Transport:
-                if(!showsGoodsPlan())
+                if(!showsEconomyPlan())
                     break;
                 goodsPlan = goods::GoodsRenderer(goods::getParams().tint);
                 return &goodsPlan;
@@ -131,8 +124,8 @@ namespace {
         }
     }
 
-    /// The role of a building in the chain of the good of the goods and roads view (a store by what it holds), and
-    /// the pieces it holds
+    /// The role of a building in the chain of the economy view (a store by what it holds, if the chain has stores),
+    /// and the pieces it holds
     BuildingFacts getChainFacts(const noBaseBuilding& building)
     {
         BuildingFacts facts;
@@ -144,8 +137,9 @@ namespace {
             case GO_Type::NobHarborbuilding:
             {
                 const auto& store = static_cast<const nobBaseWarehouse&>(building);
+                const chain::Choice& choice = blueprint::getChoice();
                 facts.stored = 0;
-                for(const GoodType good : goods::getGoods())
+                for(const GoodType good : choice.hasStores ? choice.goods : std::vector<GoodType>{})
                     facts.stored += store.getInventory()[good];
                 facts.role = facts.stored > 0 ? ChainRole::Store : ChainRole::None;
                 break;
@@ -170,7 +164,7 @@ namespace {
         return facts;
     }
 
-    /// Nodes the light of a role of the goods and roads view reaches (with a little to spare)
+    /// Nodes the light of a role of the economy view reaches (with a little to spare)
     constexpr float GOODS_GLOW_REACH_NODES = 2.f;
 
     /// How far in pixels the glow of the view shown reaches from a building, 0 if the view has none
@@ -179,16 +173,24 @@ namespace {
         switch(current())
         {
             case View::Military: return showsMilitaryPlan() ? militaryPlan::CATAPULT_REACH_NODES * NODE_WIDTH : 0.f;
-            case View::Economy: return static_cast<float>(reg::value(reg::Key::far_view_spot_radius)) * NODE_WIDTH;
-            case View::Transport: return showsGoodsPlan() ? GOODS_GLOW_REACH_NODES * NODE_WIDTH : 0.f;
+            case View::Economy: return showsEconomyPlan() ? GOODS_GLOW_REACH_NODES * NODE_WIDTH : 0.f;
             default: return 0.f;
         }
     }
 } // namespace
 
 namespace {
-    /// The goods and roads view as a plan: the own flags for the threads, the own buildings of the chain for the light
-    /// of their roles
+    /// A workshop of the viewer has the gauge of its productivity (with the causes of a low one over it): in the chain
+    /// shown, or every workshop while nothing is chosen and the window shows the productivity of all
+    bool hasGauge(const noBaseBuilding& building, const ChainRole role)
+    {
+        if(!isUsualBuilding(building.getGOT()) || !isWorkshop(building.getBuildingType()))
+            return false;
+        return role != ChainRole::None || (showsAllProductivity() && blueprint::getChoice().isEmpty());
+    }
+
+    /// The economy view as a plan: the own flags for the threads, the own buildings of the chain for the light of their
+    /// roles, the gauges of the productivity over the workshops and the reach of the one under the mouse
     void observeChain(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
                       const noBase& object, const DrawPoint& pos)
     {
@@ -206,10 +208,21 @@ namespace {
         // Only what the viewer owns: the chains of others are no business of the viewer
         if(!isOwnLand(viewerId, building.getPlayer() + 1u))
             return;
-        const Renderer* renderer = getRenderer(View::Transport);
+        const Renderer* renderer = getRenderer(View::Economy);
         if(!renderer)
             return;
         BuildingFacts facts = getChainFacts(building);
+        if(isUsualBuilding(object.getGOT()))
+        {
+            const auto& workshop = static_cast<const nobUsual&>(building);
+            if(hasGauge(building, facts.role))
+                workshopCauses::add(
+                  world, viewerId, workshop,
+                  workshopCauses::getRoof(building, PointF(static_cast<float>(pos.x), static_cast<float>(pos.y))));
+            if(const std::optional<Spot> reach =
+                 reachHover::observe(workshop, static_cast<float>(pos.x), static_cast<float>(pos.y)))
+                overlay::add(*reach);
+        }
         if(facts.role == ChainRole::None)
             return;
         facts.x = static_cast<float>(pos.x);
@@ -345,7 +358,7 @@ void observeGround(mapTable::GroundTexture& ground, const GameWorldViewer& viewe
     ground.setNodes(std::move(nodes));
 }
 
-bool isHighlightedBuilding(const unsigned viewerId, const noBase& object, const workshopChain::Chain& chain)
+bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
 {
     // (called for every object drawn: the cheap tests first)
     if(showsMilitaryPlan())
@@ -356,38 +369,29 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object, const 
         return militaryPlan::isHighlighted(viewerId, building.getPlayer(), building.getBuildingType(),
                                            getSoldiers(building), militaryPlan::getChoice());
     }
-    if(showsGoodsPlan())
-    {
-        if(!isBuilding(object.getGOT()))
-            return false;
-        const auto& building = static_cast<const noBaseBuilding&>(object);
-        return isOwnLand(viewerId, building.getPlayer() + 1u) && getChainFacts(building).role != ChainRole::None;
-    }
     if(showsEconomyPlan())
     {
         if(!isBuilding(object.getGOT()))
             return false;
-        // (the partners of the chain keep their colours with the workshops of the chosen types)
         const auto& building = static_cast<const noBaseBuilding&>(object);
-        return isOwnLand(viewerId, building.getPlayer() + 1u)
-               && ((isUsualBuilding(object.getGOT()) && isHighlightedWorkshop(building.getBuildingType()))
-                   || chain.isPartner(building.getPos()));
+        if(!isOwnLand(viewerId, building.getPlayer() + 1u))
+            return false;
+        const ChainRole role = getChainFacts(building).role;
+        return role != ChainRole::None || hasGauge(building, role);
     }
     return false;
 }
 
 HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object, const MapPoint pt,
-                               const workshopChain::Chain& chain, workshops::ViewState& workshopView)
+                               const workshops::ViewState& workshopView)
 {
     // (called for every object drawn: the cheap tests first)
     if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
-    if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object, chain))
+    if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object))
     {
         isHighlighted_ = true;
-        // (the workshops view lets its workshops pulse by their productivity, not the stores of the chain)
-        const bool isPulsing = showsEconomyPlan() && isUsualBuilding(object.getGOT());
-        mapLook::setHighlight(true, isPulsing ? workshopView.getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
+        mapLook::setHighlight(true);
         return;
     }
     if(showsMilitaryPlan() && isBuilding(object.getGOT()))
@@ -418,14 +422,14 @@ namespace {
     {
         static std::vector<GoodType> goodsOfStacks;
         static std::vector<const glArchivItem_Bitmap*> stacks;
-        std::vector<GoodType> chosen = goods::getGoods();
+        std::vector<GoodType> chosen = chain::getLitGoods();
         if(chosen != goodsOfStacks)
         {
             goodsOfStacks = std::move(chosen);
             stacks.clear();
             for(const GoodType good : helpers::EnumRange<GoodType>{})
             {
-                if(!goods::isChosen(good))
+                if(!helpers::contains(goodsOfStacks, convertShields(good)))
                     continue;
                 if(const auto* bmp = dynamic_cast<const glArchivItem_Bitmap*>(LOADER.getWareStackTex(good)))
                     stacks.push_back(bmp);
@@ -438,7 +442,7 @@ namespace {
 FlagWaresScope::FlagWaresScope(const frame::FrameContext& context, const noBase& object)
 {
     // (called for every object drawn: the cheap tests first)
-    if(object.getGOT() != GO_Type::Flag || !showsGoodsPlan() || !context.world.viewer || !mapLook::isGlowing(context))
+    if(object.getGOT() != GO_Type::Flag || !showsEconomyPlan() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
     const auto& flag = static_cast<const noFlag&>(object);
     if(flag.getNumWares() == 0 || !isOwnLand(context.world.viewer->getPlayerId(), flag.getPlayer() + 1u))
@@ -494,12 +498,12 @@ namespace {
 CarrierScope::CarrierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos)
 {
     // (called for every figure drawn: the cheap tests first)
-    if(figure.getGOT() != GO_Type::NofCarrier || !showsGoodsPlan() || !context.world.viewer
+    if(figure.getGOT() != GO_Type::NofCarrier || !showsEconomyPlan() || !context.world.viewer
        || !mapLook::isGlowing(context))
         return;
     const auto& carrier = static_cast<const nofCarrier&>(figure);
     const Ware* ware = carrier.getCarriedWare();
-    isLit_ = goods::isLit(context.world.viewer->getPlayerId(), carrier.getPlayer(),
+    isLit_ = chain::isLit(context.world.viewer->getPlayerId(), carrier.getPlayer(),
                           ware ? std::optional<GoodType>(ware->type) : std::nullopt);
     if(!isLit_)
         return;
@@ -663,7 +667,7 @@ bool hidesObject(const frame::FrameContext& context, const captureMask::Layer la
 bool hidesObject(const frame::FrameContext& context, const captureMask::Layer layer, const GO_Type got)
 {
     if(got == GO_Type::Sign)
-        return (showsGoodsPlan() || showsMilitaryPlan()) && mapLook::isGlowing(context);
+        return (showsEconomyPlan() || showsMilitaryPlan()) && mapLook::isGlowing(context);
     return hidesObject(context, layer);
 }
 
@@ -671,76 +675,10 @@ void observeObject(const frame::FrameContext& context, goods::Threads& threads, 
                    const noBase& object, const DrawPoint& pos)
 {
     // (called for every object drawn: the cheap tests first)
-    if(showsGoodsPlan() && context.world.viewer)
-    {
+    if(showsEconomyPlan() && context.world.viewer)
         observeChain(context, threads, world, object, pos);
-        return;
-    }
-    if(showsMilitaryPlan() && context.world.viewer)
-    {
+    else if(showsMilitaryPlan() && context.world.viewer)
         observeMilitary(context, world, object, pos);
-        return;
-    }
-    // (the threads and the lights of the chain of the workshops view are placed from the own flags)
-    if(object.getGOT() == GO_Type::Flag && showsEconomyPlan() && context.world.viewer)
-    {
-        const auto& flag = static_cast<const noFlag&>(object);
-        if(isOwnLand(context.world.viewer->getPlayerId(), flag.getPlayer() + 1u))
-            threads.addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
-        return;
-    }
-    if(object.getGOT() != GO_Type::NobMilitary && !isUsualBuilding(object.getGOT()))
-        return;
-    const Renderer* renderer = getRenderer(current());
-    if(!renderer || !context.world.viewer)
-        return;
-    BuildingFacts facts;
-    unsigned char owner;
-    switch(object.getGOT())
-    {
-        case GO_Type::NobMilitary:
-        {
-            const auto& building = static_cast<const nobMilitary&>(object);
-            owner = building.getPlayer();
-            facts = getMilitaryFacts(building);
-            break;
-        }
-        case GO_Type::NobUsual:
-        case GO_Type::NobShipyard:
-        case GO_Type::NobTemple:
-        {
-            const auto& building = static_cast<const nobUsual&>(object);
-            owner = building.getPlayer();
-            // (catapults mostly stand about: they only confuse in the view of the workshops)
-            if(building.getBuildingType() == BuildingType::Catapult)
-                return;
-            if(showsEconomyPlan() && !hasProductivitySpot(building.getBuildingType()))
-                return;
-            facts.kind = BuildingFacts::Kind::Production;
-            facts.productivity = std::min<unsigned>(building.getProductivity(), 100u);
-            break;
-        }
-        default: return;
-    }
-    // Only what the viewer owns: the strength and the productivity of others are no business of the viewer
-    if(!isOwnLand(context.world.viewer->getPlayerId(), owner + 1u))
-        return;
-    if(isUsualBuilding(object.getGOT()) && showsEconomyPlan())
-    {
-        const auto& building = static_cast<const nobUsual&>(object);
-        if(isHighlightedWorkshop(building.getBuildingType()))
-            workshopCauses::add(world, context.world.viewer->getPlayerId(), building,
-                                PointF(static_cast<float>(pos.x),
-                                       static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())));
-        if(const std::optional<Spot> reach =
-             reachHover::observe(building, static_cast<float>(pos.x), static_cast<float>(pos.y)))
-            overlay::add(*reach);
-    }
-    facts.x = static_cast<float>(pos.x);
-    facts.y = static_cast<float>(pos.y);
-    facts.color = world.getPlayer(owner).color;
-    for(const Spot& spot : renderer->getSpots(facts))
-        overlay::add(spot);
 }
 
 void observeSurroundings(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,

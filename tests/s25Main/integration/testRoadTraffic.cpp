@@ -154,9 +154,9 @@ BOOST_FIXTURE_TEST_CASE(TheWholeNetworkShowsTheUseOfItsRoads, RoadWorld)
     const GameWorldViewer viewer(0, world);
     reg::set(reg::Key::far_view, 1);
     farView::setSitesShown(true);
-    farView::set(farView::View::Transport);
+    farView::set(farView::View::Economy);
     farView::goods::resetChoice();
-    BOOST_TEST_REQUIRE(farView::showsGoodsPlan());
+    BOOST_TEST_REQUIRE(farView::showsEconomyPlan());
     const farView::roads::Params params = farView::roads::getParams();
     const RoadDir firstDir = roadDirOf(route.front());
     const auto lookNow = [&] {

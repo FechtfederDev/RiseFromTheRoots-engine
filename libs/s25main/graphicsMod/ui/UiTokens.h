@@ -37,6 +37,15 @@ inline Rgba withAlpha(Rgba c, float alpha)
     return Rgba(c.r, c.g, c.b, static_cast<uint8_t>(std::lround(static_cast<float>(c.a) * alpha)));
 }
 
+/// The colour a share of the way from one colour to another
+inline Rgba mix(Rgba from, Rgba to, float share)
+{
+    const auto channel = [share](uint8_t a, uint8_t b) {
+        return static_cast<uint8_t>(std::lround(static_cast<float>(a) + (static_cast<float>(b - a) * share)));
+    };
+    return Rgba(channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b), channel(from.a, to.a));
+}
+
 // Surfaces from dark to light: the desktop, bars and sunken fields, windows, raised controls
 constexpr Rgba GROUND(0x22, 0x27, 0x2b, 0xff);
 constexpr Rgba BAR(0x1d, 0x21, 0x24, 0xff);
@@ -66,6 +75,16 @@ constexpr Rgba BAD(0xe5, 0x86, 0x6c, 0xff);
 constexpr Rgba TEXT_SELECTED(0xe0, 0x8a, 0x62, 0xff);
 /// Dark ink for texts on light grounds (boxes in light player colours)
 constexpr Rgba INK(0x1d, 0x21, 0x24, 0xff);
+
+// Gauges over the buildings on the map: a dark capsule with a thin golden rim, filled from the left in a strong red
+// (weak) over olive (half full) to a calm green (full), the per cent in gold on it, in a light red where it is weak
+constexpr Rgba GAUGE_GROUND(0x27, 0x29, 0x26, 0xff);
+constexpr Rgba GAUGE_RIM(0x97, 0x83, 0x13, 0xff);
+constexpr Rgba GAUGE_TEXT(0xe2, 0xcc, 0x5c, 0xff);
+constexpr Rgba GAUGE_TEXT_WEAK(0xff, 0x62, 0x50, 0xff);
+constexpr Rgba GAUGE_LOW(0xc8, 0x28, 0x1e, 0xff);
+constexpr Rgba GAUGE_HALF(0x76, 0x70, 0x24, 0xff);
+constexpr Rgba GAUGE_FULL(0x26, 0x76, 0x24, 0xff);
 
 // Charts of the statistics: a sunken sheet of the plan with a faint grid, the axes in bronze
 constexpr Rgba CHART_SHEET(0x1d, 0x21, 0x24, 0xff);

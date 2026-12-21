@@ -63,10 +63,6 @@ namespace {
     constexpr Extent COINS_BUTTON_SIZE(44, 30);
     constexpr int COINS_PICTURE_PAD = 4;
     constexpr int COINS_STATE_HEIGHT = 14;
-    /// The tabs of the settings and the diplomacy
-    constexpr int TAB_HEIGHT = 26;
-    constexpr float TAB_TEXT_SIZE = 14.f;
-    constexpr float CHOSEN_TAB_LINE_WIDTH = 2.f;
     /// A section of the settings: its heading without a line, at its right what the setting does now
     constexpr int SECTION_HEADING_HEIGHT = 20;
     constexpr float SUMMARY_TEXT_SIZE = 11.f;
@@ -238,19 +234,6 @@ namespace {
                         coins == Coins::Off ? STROKE_OFF : tok::WARN);
     }
 
-    /// A tab: its name centred, the chosen one in the colour of the choice over a thicker line
-    void drawTab(const Rect& tab, const std::string& name, const bool isChosen)
-    {
-        const bool isHovered = !isChosen && isPointInRect(VIDEODRIVER.getMousePos(), tab);
-        const tok::Rgba color = isChosen ? tok::TEXT_SELECTED : (isHovered ? tok::TEXT : tok::TEXT_QUIET);
-        panels::drawText(uiFont::Face::Text, TAB_TEXT_SIZE, getCentre(tab), name,
-                         FontStyle::CENTER | FontStyle::VCENTER, color);
-        const RectF r = uiPainter::toRectF(tab);
-        const float lineWidth = isChosen ? CHOSEN_TAB_LINE_WIDTH : tok::LINE_WIDTH;
-        uiPainter::line(r.left, r.bottom - lineWidth / 2.f, r.right, r.bottom - lineWidth / 2.f, lineWidth,
-                        isChosen ? tok::ACCENT : tok::LINE);
-    }
-
     /// A tile of the active defence or of the primary defender
     void drawTile(const Rect& tile, const bool isLit, const bool isChosen)
     {
@@ -404,8 +387,8 @@ namespace {
         layout.coinsState = Rect(Position(layout.coinsHeading.left, layout.coinsButton.bottom + 1),
                                  Extent(coinsWidth, COINS_STATE_HEIGHT));
         b.skip(SECTION_GAP);
-        layout.settingsTab = b.peek(TAB_HEIGHT, 0, INNER / 2);
-        layout.diplomacyTab = b.take(TAB_HEIGHT, INNER / 2, INNER - INNER / 2);
+        layout.settingsTab = b.peek(panels::TAB_HEIGHT, 0, INNER / 2);
+        layout.diplomacyTab = b.take(panels::TAB_HEIGHT, INNER / 2, INNER - INNER / 2);
         b.skip(SECTION_GAP);
         const int contentTop = b.getY();
         SettingsPart settings = layOutSettings(b, isSettingShown);
@@ -784,8 +767,8 @@ void draw(const GamePlayer& player)
     drawCoins(layout.coinsButton, coins, isPlayerChangeable);
     panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(layout.coinsState), getCoinsState(coins),
                      FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
-    drawTab(layout.settingsTab, _("Settings"), extras.tab == Tab::Settings);
-    drawTab(layout.diplomacyTab, _("Diplomacy"), extras.tab == Tab::Diplomacy);
+    panels::drawTab(layout.settingsTab, _("Settings"), extras.tab == Tab::Settings);
+    panels::drawTab(layout.diplomacyTab, _("Diplomacy"), extras.tab == Tab::Diplomacy);
     const Position mouse = VIDEODRIVER.getMousePos();
     std::string tooltip;
     if(layout.settings)

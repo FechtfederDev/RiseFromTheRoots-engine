@@ -37,6 +37,8 @@ namespace {
     /// Free space round the picture of a button with a picture
     constexpr int PICTURE_INSET = 3;
     constexpr float HEADING_TEXT_SIZE = 14.f;
+    constexpr float TAB_TEXT_SIZE = 14.f;
+    constexpr float CHOSEN_TAB_LINE_WIDTH = 2.f;
     constexpr float FRAME_RADIUS = 4.f;
     /// The picture of the button of the statistics of the game: bars rising unevenly from a common bottom like a
     /// chart, their heights from the left
@@ -46,6 +48,8 @@ namespace {
     constexpr int STATISTICS_BAR_STEP = 4;
     /// Free space between the bars and the name of the button
     constexpr int STATISTICS_NAME_GAP = 8;
+    /// Free space between the name of a button and its ends
+    constexpr int BUTTON_TEXT_INSET = 6;
 
     /// The lowest point of the switch of the views at the top, where the frame reaches under it
     std::optional<int> getSwitchBottom(const Extent& screenSize, const Rect& frame)
@@ -125,6 +129,28 @@ Rect getFrame(const Extent& screenSize, const Extent& size)
     // leave the screen at the bottom)
     const int top = std::max(0, (static_cast<int>(screenSize.y) - static_cast<int>(size.y)) / 2);
     return Rect(Position(SCREEN_MARGIN, top), size);
+}
+
+Rect OpenTop::getFrame(const Extent& screenSize, const Extent& size) const
+{
+    const Rect middle = panels::getFrame(screenSize, size);
+    const std::optional<Rect> drawn = getDrawn(screenSize);
+    if(!drawn)
+        return middle;
+    // (a window too high for the margins keeps to the middle, short of both margins alike)
+    const int lowest = static_cast<int>(screenSize.y) - SCREEN_MARGIN - static_cast<int>(size.y);
+    return Rect(Position(middle.left, std::min(drawn->top, std::max(lowest, middle.top))), size);
+}
+
+std::optional<Rect> OpenTop::getDrawn(const Extent& screenSize) const
+{
+    return screenSize == screenSize_ ? drawn_ : std::nullopt;
+}
+
+void OpenTop::open(const Extent& screenSize, const Extent& size)
+{
+    drawn_ = getFrame(screenSize, size);
+    screenSize_ = screenSize;
 }
 
 Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& size)
@@ -252,6 +278,34 @@ void drawStandardButton(const Rect& button, const bool isEnabled)
     const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, getCentreY(button));
     drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, centre, _("Default"), FontStyle::CENTER | FontStyle::VCENTER,
              isEnabled ? tok::TEXT : tok::TEXT_QUIET);
+}
+
+void drawToggleButton(const Rect& button, const std::string& name, const bool isOn, const bool isEnabled)
+{
+    namespace tok = uiTokens;
+    const bool isHovered = isEnabled && isPointInRect(VIDEODRIVER.getMousePos(), button);
+    const uiPainter::RectF r = uiPainter::toRectF(button);
+    uiPainter::fillRoundRect(r, tok::RADIUS,
+                             isOn ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+    uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOn || isHovered ? tok::ORNAMENT : tok::LINE);
+    const auto room = static_cast<float>(static_cast<int>(button.getSize().x) - 2 * BUTTON_TEXT_INSET);
+    float size = BUTTON_TEXT_SIZE;
+    if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Text, size, name); width && *width > room)
+        size *= room / *width;
+    const tok::Rgba color = !isEnabled ? tok::TEXT_QUIET : (isOn ? tok::TEXT_SELECTED : tok::TEXT);
+    drawText(uiFont::Face::Text, size, getCentre(button), name, FontStyle::CENTER | FontStyle::VCENTER, color);
+}
+
+void drawTab(const Rect& tab, const std::string& name, const bool isChosen)
+{
+    namespace tok = uiTokens;
+    const bool isHovered = !isChosen && isPointInRect(VIDEODRIVER.getMousePos(), tab);
+    const tok::Rgba color = isChosen ? tok::TEXT_SELECTED : (isHovered ? tok::TEXT : tok::TEXT_QUIET);
+    drawText(uiFont::Face::Text, TAB_TEXT_SIZE, getCentre(tab), name, FontStyle::CENTER | FontStyle::VCENTER, color);
+    const uiPainter::RectF r = uiPainter::toRectF(tab);
+    const float lineWidth = isChosen ? CHOSEN_TAB_LINE_WIDTH : tok::LINE_WIDTH;
+    uiPainter::line(r.left, r.bottom - lineWidth / 2.f, r.right, r.bottom - lineWidth / 2.f, lineWidth,
+                    isChosen ? tok::ACCENT : tok::LINE);
 }
 
 void drawFittedPicture(ITexture& texture, const Rect& box)

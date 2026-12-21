@@ -11,7 +11,7 @@
 #include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewEconomyWindow.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -361,7 +361,7 @@ void setOpen(const bool open)
 
 bool isShown()
 {
-    return isOpen_ && goodsPanel::isShown();
+    return isOpen_ && economyWindow::isShown();
 }
 
 void draw(const GamePlayer& player)

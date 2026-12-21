@@ -7,6 +7,7 @@
 #include "Loader.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -40,9 +41,8 @@ namespace {
         switch(view)
         {
             case View::Off: return _("Building sites");
-            case View::Transport: return _("Goods and roads");
             case View::Military: return _("Military");
-            case View::Economy: return _("Workshops");
+            case View::Economy: return _("Economy");
         }
         return {};
     }
@@ -166,8 +166,18 @@ bool isShown()
 void draw(const GamePlayer& player)
 {
     drawnFrames().clear();
+    // (not where the all key hides the views for a moment: the economy view comes back as it was)
+    if(current() != View::Economy)
+        chain::leave();
     if(!isShown())
+    {
+        for(const Window& window : WINDOWS)
+        {
+            if(window.close)
+                window.close();
+        }
         return;
+    }
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize().x);
     drawCaption(layout.label, getCaption(current()), TEXT_SIZE, getCaptionWidth(current()));
     drawArrow(layout.previous, -1);
@@ -236,7 +246,7 @@ bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)
     }
     if(ke.kt != KeyType::Char)
         return false;
-    if(showsGoodsPlan() && (ke.c == GOODS_KEY || ke.c == U'W'))
+    if(showsEconomyPlan() && (ke.c == GOODS_KEY || ke.c == U'W'))
     {
         goods::choose(ke.shift || ke.c == U'W' ? -1 : 1);
         return true;
@@ -255,8 +265,7 @@ void startGame(const bool sitesShown)
 {
     set(View::Off);
     setSitesShown(sitesShown);
-    goods::resetChoice();
-    clearChosenWorkshops();
+    chain::reset();
 }
 
 } // namespace graphicsMod::farView::switcher

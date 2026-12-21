@@ -130,8 +130,9 @@ void mergePlaces(PlaceTable& into, const PlaceTable& from);
 /// The places of all types of buildings in the chain of good with the links of depth, of the types the player has
 /// (has): a supplier only where the player has a building it delivers to straight on, a consumer after the first link
 /// only where the player has one that makes what it needs, so the chain shows what the economy of the player makes of
-/// the good
-PlaceTable getChainPlaces(GoodType good, Depth depth, const std::function<bool(BuildingType)>& has);
+/// the good. Of the types making the good only those of middle are producers, all of them where middle is empty.
+PlaceTable getChainPlaces(GoodType good, Depth depth, const std::function<bool(BuildingType)>& has,
+                          const std::vector<BuildingType>& middle = {});
 
 /// Whether the good of the chain goes from a building at the place from straight on to one at the place to: a supplier
 /// to a building of the next stage that needs what it makes, a producer to a consumer or a store. A consumer takes the
@@ -154,31 +155,27 @@ struct Params
 };
 Params getParams();
 
-/// The buildings of the player at the places of the chain of good, and the stores that hold the good, with their places
-/// (as many as max at most, the nearest links to the producers first). Of the military buildings only those that take
-/// coins (or hold some) consume them.
+/// The buildings of the player at the places of the chain of good, and with hasStores the stores that hold the good,
+/// with their places (as many as max at most, the nearest links to the producers first). Of the military buildings
+/// only those that take coins (or hold some) consume them.
 struct ChainMember
 {
     const noBaseBuilding* building;
     ChainPlace place;
 };
-std::vector<ChainMember> getChainMembers(const GamePlayer& player, GoodType good, const PlaceTable& places, size_t max);
+std::vector<ChainMember> getChainMembers(const GamePlayer& player, GoodType good, const PlaceTable& places, size_t max,
+                                         bool hasStores = true);
 /// A military building with the coins it holds consumes them only while it takes them (the virtual state the window of
 /// the building shows) or holds some
 bool takesCoins(bool isGoldDisabled, unsigned numCoins);
-/// The types of buildings in the chains of all goods with the links of depth (no stores), whatever the player has, in
-/// the order of the flow: the farthest suppliers first, the last consumers at the end
-std::vector<ChainPlace> getChainTypes(const std::vector<GoodType>& goods, Depth depth);
 
 /// Colour of the light a role gives the ground round its building (0xAARRGGBB), each in a hue of its own that reads on
 /// the slate blue and against the gold of the roads: the producers gold, the suppliers copper red, the consumers the
 /// green of patina, the stores ivory
 unsigned getRoleColor(ChainRole role);
 
-/// A ware of good owned by the player ownerId (none: no ware) is lit for the viewer: it is of a chosen good and lies or
-/// is carried on the own land of the viewer. It keeps its colour on the slate blue and glows.
-bool isLit(unsigned viewerId, unsigned ownerId, std::optional<GoodType> good);
-/// The glow under a lit ware whose foot is drawn at x, y, of a carrier (carrying) or of a ware lying at a flag
+/// The glow under a lit ware (chain::isLit) whose foot is drawn at x, y, of a carrier (carrying) or of a ware lying at
+/// a flag
 Spot getWareSpot(float x, float y, bool isCarried);
 
 /// The light of the roles on the ground round the buildings of the chain

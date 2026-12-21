@@ -61,15 +61,20 @@ bool isWorkshop(BuildingType type);
 /// every workshop is one, and the catapult and the lookout tower
 bool isUsualBuilding(GO_Type got);
 
-/// The types of workshops chosen in the window of the workshops view (economyPanel), in the order they were chosen.
-/// The choice lasts while the game runs, it is not saved.
+/// The types of workshops chosen in the tab of the workshops of the economy view (economyPanel), in the order they were
+/// chosen. The choice lasts while the game runs, it is not saved.
 const std::vector<BuildingType>& getChosenWorkshops();
 bool hasChosenWorkshops();
 bool isChosenWorkshop(BuildingType type);
 /// Adds a type of workshop to the chosen ones, or takes it out if it was chosen
 void chooseWorkshop(BuildingType type);
-/// No type is chosen any more: all workshops are highlighted again
+/// No type is chosen any more
 void clearChosenWorkshops();
+
+/// The economy view shows the gauge of the productivity over every own workshop while nothing is chosen in the tab
+/// shown: the state of the button both tabs have, on each time the view opens (chain::leave), not saved
+bool showsAllProductivity();
+void setAllProductivity(bool isShown);
 
 /// The workshops view as a plan highlights the own buildings of this type: the chosen workshops, all with none chosen
 bool isHighlightedWorkshop(BuildingType type);

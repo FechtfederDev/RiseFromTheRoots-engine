@@ -12,6 +12,7 @@
 #include "figures/nofBuildingWorker.h"
 #include "figures/nofFarmhand.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewGauge.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
@@ -46,9 +47,10 @@ namespace {
     constexpr unsigned REREAD_GF = 20;
     /// Most workshops whose causes are kept between readings; more and all are read again
     constexpr size_t MAX_KEPT = 4096;
-    /// Free space between two symbols and between the row and the top of the building, in pixels of the interface
-    constexpr float GAP_PX = 2.f;
-    constexpr float LIFT_PX = 6.f;
+    /// Free space between two symbols and between the row and the gauge, and between the gauge and the roof, in pixels
+    /// of the world
+    constexpr float GAP = 1.5f;
+    constexpr float LIFT = 2.f;
     /// Width of the ring of a symbol and of its stroke for a lack, as shares of its width
     constexpr float RING_SHARE = 0.08f;
     constexpr float STROKE_SHARE = 0.1f;
@@ -56,6 +58,8 @@ namespace {
     constexpr float PICTURE_SHARE = 0.72f;
     /// The colour of the stroke across a symbol: what lacks, in the red of rust
     constexpr uiTokens::Rgba LACK(0xb4, 0x4a, 0x32, 0xff);
+    /// Most a symbol takes in pixels of the world: smaller than the workshops it stands over
+    constexpr float MAX_SYMBOL_WIDTH = 14.f;
 
     struct Kept
     {
@@ -71,6 +75,7 @@ namespace {
     struct Row
     {
         PointF top;
+        unsigned productivity;
         std::vector<Symbol> symbols;
         BuildingType type;
         std::optional<Job> job;
@@ -394,25 +399,30 @@ void beginFrame()
 
 void add(const GameWorldBase& world, const unsigned viewerId, const nobUsual& building, const PointF& top)
 {
-    const unsigned belowPercent = getBelowPercent();
     // (what others own is no business of the viewer)
-    if(belowPercent == 0 || building.getPlayer() != viewerId || building.getProductivity() >= belowPercent)
+    if(building.getPlayer() != viewerId)
         return;
-    const unsigned gf = world.getEvMgr().getCurrentGF();
-    auto& cache = kept();
-    auto it = cache.find(building.getObjId());
-    if(it == cache.end() || gf < it->second.gf || gf - it->second.gf >= REREAD_GF)
+    const unsigned belowPercent = getBelowPercent();
+    const unsigned productivity = building.getProductivity();
+    std::vector<Symbol> symbols;
+    if(belowPercent > 0 && productivity < belowPercent)
     {
-        if(cache.size() >= MAX_KEPT)
-            cache.clear();
-        it = cache.insert_or_assign(building.getObjId(), Kept{gf, getSymbols(getFacts(world, building), belowPercent)})
-               .first;
+        const unsigned gf = world.getEvMgr().getCurrentGF();
+        auto& cache = kept();
+        auto it = cache.find(building.getObjId());
+        if(it == cache.end() || gf < it->second.gf || gf - it->second.gf >= REREAD_GF)
+        {
+            if(cache.size() >= MAX_KEPT)
+                cache.clear();
+            it =
+              cache.insert_or_assign(building.getObjId(), Kept{gf, getSymbols(getFacts(world, building), belowPercent)})
+                .first;
+        }
+        symbols = it->second.symbols;
     }
-    if(it->second.symbols.empty())
-        return;
     const helpers::OptionalEnum<Job> job = BLD_WORK_DESC[building.getBuildingType()].job;
     frameRows().push_back(
-      Row{top, it->second.symbols, building.getBuildingType(), job ? std::optional<Job>(*job) : std::nullopt});
+      Row{top, productivity, symbols, building.getBuildingType(), job ? std::optional<Job>(*job) : std::nullopt});
 }
 
 unsigned getNumShown()
@@ -439,17 +449,33 @@ PicturePlace placePicture(const PictureBox& box, const PointF& centre, const flo
     return PicturePlace{scale, centre - box.middle * scale};
 }
 
+PointF getRoof(const noBaseBuilding& building, const PointF& pos)
+{
+    const ITexture* texture = LOADER.getBuildingTex(building.getNation(), building.getBuildingType());
+    if(!texture || texture->getSize().x == 0 || texture->getSize().y == 0)
+        return pos;
+    const PictureBox box = getPictureBox(*texture);
+    return pos - PointF(texture->getOrigin()) + box.middle - PointF(0.f, box.size.y / 2.f);
+}
+
+float getSymbolWidth(const float perPixel)
+{
+    return std::min(static_cast<float>(reg::value(reg::Key::far_view_workshop_cause_px)) * perPixel, MAX_SYMBOL_WIDTH);
+}
+
 void draw(const frame::FrameContext& context, const PointF& mouse)
 {
     if(!showsEconomyPlan() || frameRows().empty() || !mapLook::isGlowing(context))
         return;
-    const float perPixel = workshops::getWorldPxPerInterfacePx(context);
-    const float width = static_cast<float>(reg::value(reg::Key::far_view_workshop_cause_px)) * perPixel;
-    const float step = width + GAP_PX * perPixel;
+    const float width = getSymbolWidth(workshops::getWorldPxPerInterfacePx(context));
+    const float screenPerWorld = context.world.zoom * context.world.screenPerView;
     for(const Row& row : frameRows())
     {
-        const PointF top(row.top.x, row.top.y - (LIFT_PX * perPixel) - (width / 2.f));
-        const std::vector<PointF> places = getPlaces(top, static_cast<unsigned>(row.symbols.size()), width, step);
+        const PointF foot(row.top.x, row.top.y - LIFT);
+        gauge::draw(row.productivity, foot, screenPerWorld);
+        const PointF middle(foot.x, foot.y - gauge::HEIGHT - GAP - (width / 2.f));
+        const std::vector<PointF> places =
+          getPlaces(middle, static_cast<unsigned>(row.symbols.size()), width, width + GAP);
         for(unsigned i = 0; i < places.size(); i++)
             drawSymbol(row.symbols[i], row.job, places[i], width);
         if(const std::optional<size_t> hovered = getSymbolAt(places, width, mouse))

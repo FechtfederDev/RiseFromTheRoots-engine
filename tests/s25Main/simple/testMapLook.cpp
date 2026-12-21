@@ -440,6 +440,47 @@ BOOST_AUTO_TEST_CASE(ObjectsAreKeptWithTheirLayersAtEveryStageOfTheFarView)
     BOOST_TEST(mapLook::getNumSprites() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(TheCoversOfACrossfadeAddUpAndBringTheColoursInEvenly)
+{
+    constexpr unsigned STEPS = 1000;
+    constexpr float TOLERANCE = 1e-4f;
+    constexpr float STEEPEST = mapLook::KEPT_GAIN * mapLook::KEPT_FROM / 0.1f;
+    const auto getKept = [](const float cover) {
+        return std::clamp((cover - mapLook::KEPT_FROM) * mapLook::KEPT_GAIN, 0.f, 1.f);
+    };
+    float before = 0.f;
+    for(unsigned i = 0; i <= STEPS; i++)
+    {
+        const float share = static_cast<float>(i) / static_cast<float>(STEPS);
+        const float cover = mapLook::getFadeCover(share);
+        // Where both frames have leaves they cover as one sprite
+        BOOST_TEST_REQUIRE(std::abs(cover + mapLook::getFadeCover(1.f - share) - 1.f) < TOLERANCE, share);
+        // Where only one has some, its colours follow its share
+        BOOST_TEST_REQUIRE(std::abs(getKept(cover) - share) <= 0.1f + TOLERANCE, share);
+        BOOST_TEST_REQUIRE(getKept(cover) >= before, share);
+        // (no jump: not even where the cover runs through its steep first and last tenth)
+        BOOST_TEST_REQUIRE(getKept(cover) - before < (STEEPEST / static_cast<float>(STEPS)) + TOLERANCE, share);
+        before = getKept(cover);
+    }
+    BOOST_TEST(mapLook::getFadeCover(0.f) == 0.f);
+    BOOST_TEST(mapLook::getFadeCover(1.f) == 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(TheFadeShaderInterface)
+{
+    const glslTest::Interface fs = glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.fade.frag.glsl").text());
+    BOOST_TEST(fs.version == glslTest::MOD_VERSION);
+    const std::set<std::string> uniforms{"uMinAlpha", "uTex"};
+    BOOST_TEST(fs.getUniformNames() == uniforms, boost::test_tools::per_element());
+    // The plan look takes the cover as the code and the shader of the fading frames do
+    BOOST_TEST(static_cast<float>(fs.constants.at("KEPT_FROM")) == mapLook::KEPT_FROM);
+    BOOST_TEST(static_cast<float>(fs.constants.at("KEPT_GAIN")) == mapLook::KEPT_GAIN);
+    const glslTest::Interface colour =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(static_cast<float>(colour.constants.at("KEPT_FROM")) == mapLook::KEPT_FROM);
+    BOOST_TEST(static_cast<float>(colour.constants.at("KEPT_GAIN")) == mapLook::KEPT_GAIN);
+}
+
 BOOST_AUTO_TEST_CASE(GroundKeepsTheLayersOfTheTerrainWhereTheWorldKeepsItsColours)
 {
     // Without the far view the mask pass draws the world as it is: nothing to keep
@@ -729,17 +770,17 @@ BOOST_AUTO_TEST_CASE(PalerWorldTurnsWarmNotCool)
     BOOST_TEST(paleGrass[0] - paleGrass[2] > (grass[0] - grass[2]) * full.colour);
 }
 
-BOOST_AUTO_TEST_CASE(TheGoodsAndRoadsViewLeavesOutTheSignsOfTheGeologists)
+BOOST_AUTO_TEST_CASE(TheEconomyViewAsAPlanLeavesOutTheSignsOfTheGeologists)
 {
     using captureMask::Layer;
     const frame::FrameContext farAway = contextAt(0.5f);
     reg::set(reg::Key::far_view, 1);
     reg::set(reg::Key::map_look, 3);
     reg::set(reg::Key::far_view_sites, 1);
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Transport));
-    BOOST_TEST_REQUIRE(farView::showsGoodsPlan());
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Economy));
+    BOOST_TEST_REQUIRE(farView::showsEconomyPlan());
     BOOST_TEST(farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
-    // The rest of the layer stays, as do the signs without the views, without the plan and in the other views
+    // The rest of the layer stays, as do the signs without the views and without the plan
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Fire));
     reg::set(reg::Key::far_view, 0);
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
@@ -747,9 +788,7 @@ BOOST_AUTO_TEST_CASE(TheGoodsAndRoadsViewLeavesOutTheSignsOfTheGeologists)
     reg::set(reg::Key::far_view_goods_plan, 0);
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
     reg::set(reg::Key::far_view_goods_plan, 1);
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Economy));
     BOOST_TEST_REQUIRE(farView::showsPlanLook());
-    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
     BOOST_TEST(farView::hidesObject(farAway, Layer::Nature, GO_Type::Granite));
 }
 

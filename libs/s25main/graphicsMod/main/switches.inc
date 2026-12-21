@@ -180,9 +180,9 @@ GM_SWITCH(far_view_sites, Main, false, false, 0, 1, 0, 0, 0, Internal, Accepted,
           gettext_noop("Top level"), "", gettext_noop("Building sites shown"), "far_view",
           gettext_noop("The building sites are shown (the building site button or the space key): the switcher of the "
                        "views stands at the top, the views work from there (0 no view, nothing of the far view)"))
-GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x0F, 0, 1, Stages, Accepted, "2026-12-13",
+GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x07, 0, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
-          gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"))
+          gettext_noop("View of the map (0 building sites, 1 economy, 2 military; 3 as 1)"))
 GM_SWITCH(far_view_spot_radius, Main, false, true, 1, 8, 0, 2, 2, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Far view workshops radius"), "far_view_mode",
           gettext_noop("Workshops view: radius of the spot under a building in nodes (1 to 8)"))
@@ -364,11 +364,11 @@ GM_SWITCH(far_view_goods_category, Main, false, true, 0, 6, 0, 0, 0, Switch, Acc
           gettext_noop("Top level"), "", gettext_noop("Chosen category"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the category whose goods are all shown at once, chosen in the window of "
                        "the goods (0 none, 1 building materials, 2 food, 3 metal, 4 tools, 5 weapons, 6 other)"))
-GM_SWITCH(far_view_goods_up, Main, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-12-13",
+GM_SWITCH(far_view_goods_up, Main, false, true, 0, 2, 0, 0, 0, Switch, Accepted, "2026-12-19",
           gettext_noop("Top level"), "", gettext_noop("Links before"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: how many links of suppliers before the producers are shown, set in the "
                        "window of the goods (0 none)"))
-GM_SWITCH(far_view_goods_down, Main, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-12-13",
+GM_SWITCH(far_view_goods_down, Main, false, true, 0, 2, 0, 0, 0, Switch, Accepted, "2026-12-19",
           gettext_noop("Top level"), "", gettext_noop("Links after"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: how many links of consumers after the producers are shown, set in the "
                        "window of the goods (0 none, 2 also those that need what the consumers make)"))

@@ -416,14 +416,16 @@ void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
         farView::roads::FrameLooks looks(gwv_);
         for(unsigned i = 0; i < roads_.size(); i++)
         {
-            if(WaysScope::isWaterway(i))
+            const bool isWaterway = WaysScope::isWaterway(i);
+            if(isWaterway && !looks.hasWaterways())
                 continue;
+            const mapLook::RoadBed bed = isWaterway ? mapLook::RoadBed::Water : mapLook::RoadBed::Ground;
             for(const auto& road : roads_[i])
             {
                 const farView::roads::Look look = looks.getLook(road.pt, road.dir);
                 mapLook::addRoad(static_cast<float>(road.pos.x), static_cast<float>(road.pos.y),
                                  static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y), look.light,
-                                 look.width);
+                                 look.width, bed);
             }
         }
     }

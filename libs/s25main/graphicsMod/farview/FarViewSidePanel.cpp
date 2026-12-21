@@ -7,7 +7,7 @@
 #include "GamePlayer.h"
 #include "LeatherLoader.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewEconomyWindow.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "mygettext/mygettext.h"
@@ -41,7 +41,7 @@ Layout getLayout(const Extent& screenSize, const unsigned contentHeight, const W
     const int height = PAD + panels::CLOSE_SIZE + HEADING_GAP + static_cast<int>(contentHeight) + BUTTON_GAP
                        + static_cast<int>(panels::STANDARD_BUTTON_SIZE.y) + PAD;
     layout.frame = place.getFrame(
-      screenSize, panels::getFrameBeside(screenSize, goodsPanel::getFrame(screenSize), Extent(WIDTH, height)));
+      screenSize, panels::getFrameBeside(screenSize, economyWindow::getFrame(screenSize), Extent(WIDTH, height)));
     const int left = layout.frame.left;
     const int top = layout.frame.top;
     const int innerWidth = WIDTH - 2 * PAD;
@@ -72,7 +72,7 @@ void setOpen(const bool open)
 
 bool isShown()
 {
-    return isOpen_ && goodsPanel::isShown();
+    return isOpen_ && economyWindow::isShown();
 }
 
 void draw(const GamePlayer& player)

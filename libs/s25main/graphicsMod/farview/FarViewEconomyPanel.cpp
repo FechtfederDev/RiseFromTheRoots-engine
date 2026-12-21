@@ -7,19 +7,17 @@
 #include "BuildingRegister.h"
 #include "CollisionDetection.h"
 #include "GamePlayer.h"
+#include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewChainFlow.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
-#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
-#include "graphicsMod/farview/FarViewStatistics.h"
-#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/containerUtils.h"
-#include "helpers/format.hpp"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
@@ -34,13 +32,6 @@ namespace graphicsMod::farView::economyPanel {
 
 namespace {
     namespace tok = uiTokens;
-    /// Two types side by side as in the window of the productivities
-    constexpr int COLUMNS = 2;
-    /// A field: the picture of the type beside its number over the bar of its productivity
-    constexpr Extent CELL_SIZE(124, 32);
-    /// The height of a field where the window would not keep the margins of the screen: its 30 types in 15 rows fit
-    /// a screen of 600 pixels with the chain and the button of the statistics
-    constexpr int LOW_CELL_HEIGHT = 30;
     constexpr int PICTURE_SIZE = 28;
     /// Where the number, the per cent and the bar begin right of the picture
     constexpr int FIGURES_LEFT = PICTURE_SIZE + 8;
@@ -50,155 +41,100 @@ namespace {
     constexpr int BAR_TOP = 20;
     constexpr int BAR_HEIGHT = 6;
     constexpr int HEADING_HEIGHT = 22;
-    /// Free space inside the frame
-    constexpr int PAD = 10;
     constexpr float FIGURES_TEXT_SIZE = 13.f;
     constexpr unsigned MAX_PER_CENT = 100;
     /// Opacity of the empty part of the bar of the productivity
     constexpr float BAR_EMPTY_ALPHA = 0.7f;
-    /// Free space between the types and the chain and between the parts of the chain
-    constexpr int SECTION_GAP = 6;
+    /// The stripe in the colour of the role of a building of the chain at the left edge of its field
+    constexpr float ROLE_STRIPE_WIDTH = 3.f;
+    /// Free space between the types and the button under them
+    constexpr int SECTION_GAP = 4;
     /// The line that tells how to choose the chain
     constexpr int HINT_HEIGHT = 16;
-    constexpr float HINT_TEXT_SIZE = 12.f;
-    /// The legend of the chain in the line of the hint: a dot in the colour of the lights before each name, the space
-    /// between the dot and its name and between the two names
+    /// The legend of the chain in the line of the hint: a dot in the colour of a role before its name, the space
+    /// between the dot and its name and between two names
     constexpr float LEGEND_DOT = 8.f;
     constexpr int LEGEND_GAP = 5;
-    constexpr int LEGEND_SPACE = 16;
-
-    WindowPlace place_;
-    /// Where the heading in the title bar was pressed, until the window moves or the button is let go
-    std::optional<Position> headingPress_;
+    constexpr int LEGEND_SPACE = 14;
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
-    void drawCell(const Cell& cell, const Figures& figures, const GamePlayer& player)
+    tok::Rgba getRoleRgba(const ChainRole role)
     {
-        const uiPainter::RectF r = toRect(cell.rect).grown(-1.f);
-        if(isChosenWorkshop(cell.type))
-        {
-            uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
-            uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
-        }
-        const int pictureTop = cell.rect.top + (static_cast<int>(cell.rect.getSize().y) - PICTURE_SIZE) / 2;
-        const Rect pictureBox(Position(cell.rect.left + 2, pictureTop), Extent(PICTURE_SIZE, PICTURE_SIZE));
-        if(ITexture* texture = uiTheme::getBuildingPicture(player.nation, cell.type))
-            panels::drawPicture(*texture, pictureBox);
-
-        const int left = cell.rect.left + FIGURES_LEFT;
-        const int right = cell.rect.right - FIGURES_RIGHT_PAD;
-        const int textY = cell.rect.top + TEXT_LINE_Y;
-        const bool hasAny = figures.count > 0;
-        panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(left, textY), std::to_string(figures.count),
-                         FontStyle::LEFT | FontStyle::VCENTER, hasAny ? tok::TEXT : tok::TEXT_QUIET);
-        if(!hasAny)
-            return;
-        const unsigned productivity = std::min(figures.productivity, MAX_PER_CENT);
-        panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(right, textY),
-                         std::to_string(productivity) + " %", FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
-        const uiPainter::RectF bar(static_cast<float>(left), static_cast<float>(cell.rect.top + BAR_TOP),
-                                   static_cast<float>(right), static_cast<float>(cell.rect.top + BAR_TOP + BAR_HEIGHT));
-        uiPainter::fillRect(bar, tok::withAlpha(tok::INK, BAR_EMPTY_ALPHA));
-        const float filled = bar.left + bar.getWidth() * static_cast<float>(productivity) / MAX_PER_CENT;
-        if(filled > bar.left)
-            uiPainter::fillRect(uiPainter::RectF(bar.left, bar.top, filled, bar.bottom),
-                                tok::fromArgb(getProductivityColor(productivity, getEconomyLook())));
+        const unsigned color = goods::getRoleColor(role);
+        return tok::Rgba((color >> 16u) & 0xFFu, (color >> 8u) & 0xFFu, color & 0xFFu, 0xFF);
     }
+
     void drawLegend(const Rect& line)
     {
         int x = line.left;
         const int y = panels::getCentreY(line);
-        for(const bool isSupply : {true, false})
+        for(const ChainRole role : {ChainRole::Supplier, ChainRole::Producer, ChainRole::Consumer})
         {
             const auto left = static_cast<float>(x);
             const auto middle = static_cast<float>(y);
             const uiPainter::RectF dot(left, middle - LEGEND_DOT / 2.f, left + LEGEND_DOT, middle + LEGEND_DOT / 2.f);
-            uiPainter::fillRoundRect(dot, LEGEND_DOT / 2.f, chainFlow::getColor(isSupply));
+            uiPainter::fillRoundRect(dot, LEGEND_DOT / 2.f, getRoleRgba(role));
             x += static_cast<int>(LEGEND_DOT) + LEGEND_GAP;
-            const std::string name = isSupply ? _("Suppliers") : _("Consumers");
-            panels::drawText(uiFont::Face::Text, HINT_TEXT_SIZE, DrawPoint(x, y), name,
+            const std::string name =
+              role == ChainRole::Supplier ? _("Suppliers") : role == ChainRole::Producer ? _("Chosen") : _("Consumers");
+            panels::drawText(uiFont::Face::Text, panels::HINT_TEXT_SIZE, DrawPoint(x, y), name,
                              FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
-            x += panels::getTextWidth(name, HINT_TEXT_SIZE) + LEGEND_SPACE;
+            x += panels::getTextWidth(name, panels::HINT_TEXT_SIZE) + LEGEND_SPACE;
         }
-    }
-
-    std::string getChainHeading(const std::vector<BuildingType>& chosen)
-    {
-        if(chosen.empty())
-            return _("Chain");
-        if(chosen.size() == 1)
-            return std::string(_("Chain")) + ": " + _(BUILDING_NAMES[chosen.front()]);
-        return std::string(_("Chain")) + ": " + helpers::format(_("%1% types"), chosen.size());
     }
 } // namespace
 
-Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types, const WindowPlace& place)
+Layout getLayout(const Position& origin, const int width, const int maxHeight, const std::vector<BuildingType>& types)
 {
     Layout layout;
-    const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
-    const int innerWidth = width - 2 * PAD;
     const int rows = (static_cast<int>(types.size()) + COLUMNS - 1) / COLUMNS;
-    const int chainHeight = HEADING_HEIGHT + chainDepth::HEIGHT + SECTION_GAP;
-    const int bottomHeight = SECTION_GAP + static_cast<int>(panels::STATISTICS_BUTTON_SIZE.y);
-    const int room = static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN;
-    // (full fields and the hint only where the window keeps the margins of the screen with them, a screen of 600
-    // pixels has room for neither)
-    const int fullHeight = 2 * PAD + chainHeight + HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y) + bottomHeight;
-    const bool isLow = fullHeight > room;
-    const int cellHeight = isLow ? LOW_CELL_HEIGHT : static_cast<int>(CELL_SIZE.y);
-    const bool hasHint = fullHeight + HINT_HEIGHT + SECTION_GAP <= room;
-    const int height =
-      fullHeight - rows * (static_cast<int>(CELL_SIZE.y) - cellHeight) + (hasHint ? HINT_HEIGHT + SECTION_GAP : 0);
-    layout.frame = place.getFrame(screenSize, panels::getFrame(screenSize, Extent(width, height)));
-    const int left = layout.frame.left + PAD;
-    int y = layout.frame.top + PAD;
-    layout.chainHeading = Rect(Position(left, y), Extent(innerWidth, HEADING_HEIGHT));
+    const int fullCells = rows * static_cast<int>(CELL_SIZE.y);
+    const int buttonHeight = SECTION_GAP + ALL_BUTTON_HEIGHT;
+    // (what the room leaves: the hint, then the button, then the full height of the fields)
+    const bool hasHint = HEADING_HEIGHT + HINT_HEIGHT + fullCells + buttonHeight <= maxHeight;
+    const bool hasButton = HEADING_HEIGHT + fullCells + buttonHeight <= maxHeight;
+    const int roomCells = maxHeight - HEADING_HEIGHT - (hasButton ? buttonHeight : 0) - (hasHint ? HINT_HEIGHT : 0);
+    const int cellHeight = rows == 0 ? 0 : std::clamp(roomCells / rows, LOW_CELL_HEIGHT, static_cast<int>(CELL_SIZE.y));
+    const int cellWidth = width / COLUMNS;
+    int y = origin.y;
+    layout.heading = Rect(Position(origin.x, y), Extent(width, HEADING_HEIGHT));
     y += HEADING_HEIGHT;
     if(hasHint)
     {
-        layout.chainHint = Rect(Position(left, y), Extent(innerWidth, HINT_HEIGHT));
-        y += HINT_HEIGHT + SECTION_GAP;
+        layout.hint = Rect(Position(origin.x, y), Extent(width, HINT_HEIGHT));
+        y += HINT_HEIGHT;
     }
-    layout.depth = chainDepth::getLayout(Rect(Position(left, y), Extent(innerWidth, chainDepth::HEIGHT)),
-                                         chainDepth::Chain::Workshops);
-    y += chainDepth::HEIGHT + SECTION_GAP;
-    layout.heading = Rect(Position(left, y), Extent(innerWidth, HEADING_HEIGHT));
-    y += HEADING_HEIGHT;
     for(unsigned i = 0; i < types.size(); ++i)
     {
         const int column = static_cast<int>(i) % COLUMNS;
         const int row = static_cast<int>(i) / COLUMNS;
-        layout.cells.push_back(Cell{Rect(Position(left + column * static_cast<int>(CELL_SIZE.x), y + row * cellHeight),
-                                         Extent(CELL_SIZE.x, cellHeight)),
-                                    types[i]});
+        layout.cells.push_back(
+          Cell{Rect(Position(origin.x + column * cellWidth, y + row * cellHeight), Extent(cellWidth, cellHeight)),
+               types[i]});
     }
-    y += rows * cellHeight + SECTION_GAP;
-    layout.statisticsButton = panels::getStatisticsButton(left, innerWidth, y);
+    y += rows * cellHeight;
+    if(hasButton)
+    {
+        layout.allButton = Rect(Position(origin.x, y + SECTION_GAP), Extent(width, ALL_BUTTON_HEIGHT));
+        y += buttonHeight;
+    }
+    layout.height = y - origin.y;
     return layout;
-}
-
-Rect getFrame(const Extent& screenSize)
-{
-    return getLayout(screenSize, {}, place_).frame;
 }
 
 Hit getHit(const Layout& layout, const Position& pos)
 {
-    if(!isPointInRect(pos, layout.frame))
-        return Hit{};
-    if(isPointInRect(pos, layout.heading) || isPointInRect(pos, layout.chainHeading))
-        return Hit{true, std::nullopt, true};
-    if(isPointInRect(pos, layout.statisticsButton))
-        return Hit{true, std::nullopt, false, true};
-    if(const std::optional<chainDepth::Stop> stop = chainDepth::getStopAt(layout.depth, pos))
-        return Hit{true, std::nullopt, false, false, stop};
+    if(isPointInRect(pos, layout.heading))
+        return Hit{std::nullopt, true};
+    if(layout.allButton && isPointInRect(pos, *layout.allButton))
+        return Hit{std::nullopt, false, true};
     for(const Cell& cell : layout.cells)
     {
         if(isPointInRect(pos, cell.rect))
-            return Hit{true, cell.type};
+            return Hit{cell.type};
     }
-    return Hit{true};
+    return Hit{};
 }
 
 std::vector<BuildingType> getTypes(const GamePlayer& player)
@@ -215,88 +151,80 @@ Figures getFigures(const GamePlayer& player, const BuildingType type)
     return Figures{buildings.getBuildingNums().buildings[type], buildings.calcAverageProductivity(type)};
 }
 
-bool isShown()
+void drawAllButton(const Rect& rect, const bool hasChoice)
 {
-    return isEnabled() && sitesShown() && showsEconomyPlan();
+    const bool isOn = showsAllProductivity();
+    panels::drawToggleButton(
+      rect, isOn ? _("Productivity overview on map: On") : _("Productivity overview on map: Off"), isOn, !hasChoice);
 }
 
-std::optional<BuildingType> getHovered(const GamePlayer& player)
+void drawCell(const Rect& rect, const BuildingType type, const CellLook& look, const GamePlayer& player)
 {
-    if(!isShown())
-        return std::nullopt;
-    return getHit(getLayout(VIDEODRIVER.getRenderSize(), getTypes(player), place_), VIDEODRIVER.getMousePos()).type;
-}
+    const uiPainter::RectF r = toRect(rect).grown(-1.f);
+    if(look.isChosen)
+    {
+        uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
+    }
+    if(look.role != ChainRole::None)
+        uiPainter::fillRect(uiPainter::RectF(r.left, r.top + 2.f, r.left + ROLE_STRIPE_WIDTH, r.bottom - 2.f),
+                            getRoleRgba(look.role));
+    const int pictureTop = rect.top + (static_cast<int>(rect.getSize().y) - PICTURE_SIZE) / 2;
+    const Rect pictureBox(Position(rect.left + 4, pictureTop), Extent(PICTURE_SIZE, PICTURE_SIZE));
+    // (the headquarters has no icon in the game: the building itself, made smaller)
+    if(!LOADER.getNationIcon(player.nation, type))
+    {
+        if(ITexture* building = LOADER.getBuildingTex(player.nation, type))
+            panels::drawFittedPicture(*building, pictureBox);
+    } else if(ITexture* texture = uiTheme::getBuildingPicture(player.nation, type))
+        panels::drawPicture(*texture, pictureBox);
 
-void draw(const GamePlayer& player)
-{
-    if(!isShown())
+    const int left = rect.left + FIGURES_LEFT;
+    const int right = rect.right - FIGURES_RIGHT_PAD;
+    const int textY = rect.top + TEXT_LINE_Y;
+    const bool hasAny = look.count > 0;
+    panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(left, textY), std::to_string(look.count),
+                     FontStyle::LEFT | FontStyle::VCENTER, hasAny ? tok::TEXT : tok::TEXT_QUIET);
+    if(!hasAny || !look.productivity)
         return;
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player), place_);
-    panels::drawFrame(layout.frame);
+    const unsigned productivity = std::min(*look.productivity, MAX_PER_CENT);
+    panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(right, textY),
+                     std::to_string(productivity) + " %", FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
+    const uiPainter::RectF bar(static_cast<float>(left), static_cast<float>(rect.top + BAR_TOP),
+                               static_cast<float>(right), static_cast<float>(rect.top + BAR_TOP + BAR_HEIGHT));
+    uiPainter::fillRect(bar, tok::withAlpha(tok::INK, BAR_EMPTY_ALPHA));
+    const float filled = bar.left + bar.getWidth() * static_cast<float>(productivity) / MAX_PER_CENT;
+    if(filled > bar.left)
+        uiPainter::fillRect(uiPainter::RectF(bar.left, bar.top, filled, bar.bottom),
+                            tok::fromArgb(getProductivityColor(productivity, EconomyLook::Plinth)));
+}
+
+void draw(const Layout& layout, const GamePlayer& player)
+{
     // (the pictures are small: the heading names the type under the mouse)
     const Hit hovered = getHit(layout, VIDEODRIVER.getMousePos());
     panels::drawHeadingLine(layout.heading, hovered.type ? _(BUILDING_NAMES[*hovered.type]) : _("Workshops"),
                             !hasChosenWorkshops());
+    const bool hasChain = hasChosenWorkshops();
     for(const Cell& cell : layout.cells)
-        drawCell(cell, getFigures(player, cell.type), player);
-    const std::vector<BuildingType>& chosen = getChosenWorkshops();
-    const bool hasChain = !workshopChain::getChainTypes().empty();
-    panels::drawHeadingLine(layout.chainHeading, getChainHeading(chosen), hasChain);
-    if(layout.chainHint)
+    {
+        const Figures figures = getFigures(player, cell.type);
+        const ChainRole role = hasChain ? blueprint::getChainPlace(cell.type).role : ChainRole::None;
+        drawCell(cell.rect, cell.type, CellLook{figures.count, figures.productivity, isChosenWorkshop(cell.type), role},
+                 player);
+    }
+    if(layout.hint)
     {
         if(hasChain)
-            drawLegend(*layout.chainHint);
+            drawLegend(*layout.hint);
         else
-            panels::drawText(uiFont::Face::Text, HINT_TEXT_SIZE,
-                             DrawPoint(layout.chainHint->left, panels::getCentreY(*layout.chainHint)),
-                             _("A click on a type shows its chain"), FontStyle::LEFT | FontStyle::VCENTER,
+            panels::drawText(uiFont::Face::Text, panels::HINT_TEXT_SIZE,
+                             DrawPoint(layout.hint->left, panels::getCentreY(*layout.hint)),
+                             _("A click on a workshop shows its chain"), FontStyle::LEFT | FontStyle::VCENTER,
                              tok::TEXT_QUIET);
     }
-    // (without a chosen type the headquarters, where all chains meet, else the one chosen last)
-    const BuildingType base = !chosen.empty() && chainDepth::hasPicture(player.nation, chosen.back()) ?
-                                chosen.back() :
-                                BuildingType::Headquarters;
-    chainDepth::draw(layout.depth, player.nation, base);
-    panels::drawStatisticsButton(layout.statisticsButton, statistics::isOpen());
-    chainDepth::drawTooltip(layout.depth);
-}
-
-bool onLeftDown(const Position& pos, const GamePlayer& player)
-{
-    if(!isShown())
-        return false;
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player), place_);
-    const Hit hit = getHit(layout, pos);
-    if(hit.isInside && place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.chainHeading), pos))
-    {
-        if(hit.isHeading)
-            headingPress_ = pos;
-        return true;
-    }
-    if(hit.type)
-        chooseWorkshop(*hit.type);
-    else if(hit.isHeading)
-        clearChosenWorkshops();
-    else if(hit.isStatistics)
-        statistics::setOpen(!statistics::isOpen());
-    else if(hit.depth)
-        chainDepth::choose(*hit.depth);
-    return hit.isInside;
-}
-
-bool onMouseMove(const Position& pos)
-{
-    if(headingPress_ && pos != *headingPress_)
-        headingPress_.reset();
-    return followMouse(place_, pos, isShown());
-}
-
-bool onLeftUp()
-{
-    if(headingPress_ && place_.isDragging())
-        clearChosenWorkshops();
-    headingPress_.reset();
-    return place_.stopDrag();
+    if(layout.allButton)
+        drawAllButton(*layout.allButton, hasChain);
 }
 
 } // namespace graphicsMod::farView::economyPanel

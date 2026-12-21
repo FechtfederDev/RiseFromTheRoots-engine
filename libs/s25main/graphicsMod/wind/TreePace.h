@@ -49,6 +49,9 @@ struct Blend
     float aboveShare;
 };
 Blend getBlend(unsigned step);
+/// Share of a frame (0 .. NUM_FRAMES - 1) in an even crossfade of the two of a blend, 0 for any other frame: the shares
+/// of both add up to 1 and neither jumps where the frames of the blend change places
+float getFadeShare(const Blend& blend, unsigned frame);
 
 /// While an instance exists (a tree at node pt is drawn, set by the object hook), its frames of the sway are drawn
 /// smoothly (draw)
@@ -72,6 +75,9 @@ bool draw(glSmartBitmap& bmp, const DrawPoint& drawPt, unsigned color, unsigned 
 /// While draw draws the two frames of a blend: the share of the frame drawn now (1 the frame below, up to 1/2 the one
 /// above, its alpha), else empty
 std::optional<float> getDrawnShare();
+/// While draw draws the two frames of a blend: the share of the frame drawn now in their crossfade (getFadeShare), else
+/// empty
+std::optional<float> getDrawnFadeShare();
 
 /// True if a frame of a blend drawn with share (getDrawnShare) shows the shadow of the original in its texture where
 /// the objects cast no shadows of their own: only the frame below. With the frame above as well, the shadows of both

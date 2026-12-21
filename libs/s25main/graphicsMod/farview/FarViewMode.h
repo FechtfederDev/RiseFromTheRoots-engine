@@ -13,16 +13,17 @@ namespace graphicsMod::farView {
 /// is drawn over the map, nothing in game state, savegames, replays or network.
 enum class View : unsigned
 {
-    Off,       ///< the building sites as in the original: no view of the far map
-    Transport, ///< the light of the roads (as the map look alone shows it)
-    Military,  ///< strength of the own military buildings
-    Economy    ///< productivity of the own production buildings
+    Off,      ///< the building sites as in the original: no view of the far map
+    Economy,  ///< the roads, the goods and the workshops (without the views the light of the roads alone)
+    Military, ///< strength of the own military buildings
 };
 
-constexpr unsigned NUM_VIEWS = 4;
+constexpr unsigned NUM_VIEWS = 3;
 /// The views in the order of the switcher (the values of View are those of the settings file and stay): the building
-/// sites, military, goods and roads, workshops
-constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Military, View::Transport, View::Economy};
+/// sites, economy, military
+constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Economy, View::Military};
+/// The value of the settings file of the workshops view, which the economy view took in: it loads as the economy view
+constexpr int SAVED_WORKSHOPS_VIEW = 3;
 
 /// The view after / before another one, in the order of ALL_VIEWS and round (after the last the first)
 View after(View view);
@@ -42,7 +43,7 @@ bool sitesShown();
 /// first again (the building sites), so the next time starts there.
 void setSitesShown(bool shown);
 /// The view shown now (register far_view_mode while the building sites are shown), the building sites (Off) else, the
-/// transport view while the views are off
+/// economy view (the light of the roads) while the views are off
 View current();
 /// A view other than the building sites is shown (it takes the whole map at every zoom)
 bool showsView();
@@ -51,18 +52,15 @@ bool showsView();
 bool showsConstructionAid();
 /// Makes a view the current one and remembers it (settings file). False if the register refuses (nothing changes).
 bool set(View view);
-/// The light of the roads is part of the view (only the transport view shows it)
+/// The light of the roads is part of the view (only the economy view shows it)
 bool showsRoadLight();
 
-/// The goods and roads view is shown as a plan (register far_view_goods_plan): on the slate blue plan
-bool showsGoodsPlan();
+/// The economy view is shown as a plan (register far_view_goods_plan): on the slate blue plan the road network, the
+/// chain of what its window chose and the productivity of its workshops
+bool showsEconomyPlan();
 /// The military view is shown as a plan (register far_view_military_plan): on the slate blue plan
 bool showsMilitaryPlan();
-/// The workshops view is shown as a plan (register far_view_economy_plan): on the slate blue plan with the own
-/// workshops highlighted
-bool showsEconomyPlan();
-/// The map is the slate blue plan (FarViewBlueprint): in the goods and roads, the military or the workshops view as a
-/// plan
+/// The map is the slate blue plan (FarViewBlueprint): in the economy or the military view as a plan
 bool showsPlanLook();
 
 /// What a view shows is shown for the own land only, never for that of others (allies count as others for now): true

@@ -12,6 +12,7 @@
 #include "addons/const_addons.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
@@ -127,7 +128,7 @@ namespace {
 
     StatisticTime time_ = StatisticTime::T15Minutes;
     bool isOpen_ = false;
-    std::array<std::optional<Graph>, NUM_VIEWS> graph_{};
+    std::array<std::optional<Graph>, NUM_SHEETS> graph_{};
     std::array<bool, MAX_PLAYERS> isPlayerOff_{};
     /// The time of the interface when the window opened
     std::chrono::milliseconds openedAt_{};
@@ -224,7 +225,6 @@ namespace {
         return curve.category ? getValues(player, time_, *curve.category) : getProduced(player, time_, curve.group);
     }
 
-    /// The name of a graph on its button
     /// The name of a graph on its button, short so it fits; the caption of the sheet says what it measures
     std::string getGraphName(const Graph& graph)
     {
@@ -256,12 +256,13 @@ namespace {
     };
     Content getContent(const GamePlayer& player)
     {
-        const View view = current();
-        const std::vector<GoodType> goods = goods::getGoods();
+        const std::optional<Sheet> sheet = getSheet(current(), chain::getTab());
+        if(!sheet)
+            return Content{};
+        // (the goods of the chain: those chosen, or those the chosen types of workshops produce)
+        const std::vector<GoodType> goods = blueprint::getChoice().goods;
         const bool hasCoins = helpers::contains(goods, GoodType::Coins);
-        Content content{getGraphs(view, hasCoins), getGraph(view, hasCoins), goods, {}, {}};
-        if(!content.graph)
-            return content;
+        Content content{getGraphs(*sheet, hasCoins), getGraph(*sheet, hasCoins), goods, {}, {}};
         const std::vector<unsigned char> shown =
           getShownPlayers(player.getGameWorld(), player.getPlayerId(), GAMECLIENT.isReplayModeOn());
         std::vector<unsigned char> on;
@@ -785,22 +786,20 @@ std::vector<MerchandiseGroup> getMerchandiseGroups(const std::vector<GoodType>& 
     return groups;
 }
 
-std::vector<Graph> getGraphs(const View view, const bool hasCoins)
+std::vector<Graph> getGraphs(const Sheet sheet, const bool hasCoins)
 {
-    switch(view)
+    switch(sheet)
     {
-        // (the building sites have no window at the left, so no button of the statistics)
-        case View::Off: return {};
-        case View::Military:
+        case Sheet::Military:
             return {Graph{StatisticType::Country}, Graph{StatisticType::Military}, Graph{StatisticType::Vanquished}};
-        case View::Transport:
+        case Sheet::Goods:
             // (the gold only with the coins chosen, so it does not stay with every good)
             if(hasCoins)
                 return {Graph{}, Graph{StatisticType::Merchandise}, Graph{StatisticType::Gold}};
             return {Graph{}, Graph{StatisticType::Merchandise}};
-        case View::Economy:
+        case Sheet::Workshops:
             return {Graph{StatisticType::Productivity}, Graph{StatisticType::Buildings},
-                    Graph{StatisticType::Inhabitants}};
+                    Graph{StatisticType::Inhabitants}, Graph{}};
     }
     return {};
 }
@@ -1111,19 +1110,17 @@ Layout getLayout(const Extent& screenSize, const std::vector<Graph>& graphs, con
     return layout;
 }
 
-std::optional<Graph> getGraph(const View view, const bool hasCoins)
+Graph getGraph(const Sheet sheet, const bool hasCoins)
 {
-    const std::vector<Graph> graphs = getGraphs(view, hasCoins);
-    if(graphs.empty())
-        return std::nullopt;
-    const std::optional<Graph>& chosen = graph_[static_cast<size_t>(view)];
+    const std::vector<Graph> graphs = getGraphs(sheet, hasCoins);
+    const std::optional<Graph>& chosen = graph_[static_cast<size_t>(sheet)];
     return chosen && helpers::contains(graphs, *chosen) ? *chosen : graphs.front();
 }
 
-void setGraph(const View view, const Graph& graph)
+void setGraph(const Sheet sheet, const Graph& graph)
 {
-    RTTR_Assert(helpers::contains(getGraphs(view, true), graph));
-    graph_[static_cast<size_t>(view)] = graph;
+    RTTR_Assert(helpers::contains(getGraphs(sheet, true), graph));
+    graph_[static_cast<size_t>(sheet)] = graph;
 }
 
 bool isPlayerOn(const unsigned char player)
@@ -1258,10 +1255,11 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         if(isPointInRect(pos, layout.timeButtons[i]))
             setTime(TIMES[i]);
     }
-    for(size_t i = 0; i < layout.graphs.size(); ++i)
+    const std::optional<Sheet> sheet = getSheet(current(), chain::getTab());
+    for(size_t i = 0; i < layout.graphs.size() && sheet; ++i)
     {
         if(isPointInRect(pos, layout.graphButtons[i]))
-            setGraph(current(), layout.graphs[i]);
+            setGraph(*sheet, layout.graphs[i]);
     }
     // A row of a player switches his curves on or off
     for(size_t i = 0; i < layout.list.size() && content.graph; ++i)

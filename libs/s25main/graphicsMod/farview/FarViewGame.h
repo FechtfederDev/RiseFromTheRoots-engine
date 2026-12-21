@@ -32,9 +32,6 @@ struct FrameContext;
 namespace graphicsMod::farView::goods {
 class Threads;
 }
-namespace graphicsMod::farView::workshopChain {
-class Chain;
-}
 namespace graphicsMod::farView::workshops {
 class ViewState;
 }
@@ -47,13 +44,13 @@ namespace graphicsMod::farView {
 /// hides).
 /// While it lives, what is drawn of an object at node pt (MapPoint::Invalid() for a figure that knows its own) is
 /// highlighted for the colour pass of the map look if the plan look shows it so: a building of the viewer the view
-/// highlights (isHighlightedBuilding with the chain shown), in the workshops view also a resource lit in a work area
-/// of workshopView (workshops::ViewState::isLit), a workshop pulsing by its clock
+/// highlights (isHighlightedBuilding), in the economy view also a resource lit in a work area of workshopView
+/// (workshops::ViewState::isLit)
 class HighlightScope
 {
 public:
     HighlightScope(const frame::FrameContext& context, const noBase& object, MapPoint pt,
-                   const workshopChain::Chain& chain, workshops::ViewState& workshopView);
+                   const workshops::ViewState& workshopView);
     ~HighlightScope();
     HighlightScope(const HighlightScope&) = delete;
     HighlightScope& operator=(const HighlightScope&) = delete;
@@ -64,8 +61,8 @@ private:
     bool isHighlighted_ = false;
 };
 
-/// GameWorldView draws a flag: in the goods and roads view as a plan the wares of the chosen goods lying at a flag on
-/// the own land of the viewer keep their colour and glow (goods::isLit), the other wares and the flag do not
+/// GameWorldView draws a flag: in the economy view as a plan the wares of the chain lying at a flag on the own land of
+/// the viewer keep their colour and glow (chain::isLit), the other wares and the flag do not
 class FlagWaresScope
 {
 public:
@@ -85,9 +82,9 @@ private:
     bool isActive_ = false;
 };
 
-/// GameWorldView draws a figure at pos: in the goods and roads view as a plan a carrier (a donkey, a boat) carrying a
-/// ware that is lit (goods::isLit) keeps its colour and glows where it is drawn (walking, as far on its way as its Draw
-/// puts it). While it lives, what is drawn is highlighted.
+/// GameWorldView draws a figure at pos: in the economy view as a plan a carrier (a donkey, a boat) carrying a ware that
+/// is lit (chain::isLit) keeps its colour and glows where it is drawn (walking, as far on its way as its Draw puts it).
+/// While it lives, what is drawn is highlighted.
 class CarrierScope
 {
 public:
@@ -178,21 +175,24 @@ private:
 };
 
 /// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an
-/// own building of the goods chosen in the view, an own military building in the military view as a plan, or in the
-/// workshops view an own workshop of the chosen types or a partner in the chain shown
-bool isHighlightedBuilding(unsigned viewerId, const noBase& object, const workshopChain::Chain& chain);
+/// own building in the chain of the economy view (a store only with the goods chosen, holding some of them), every own
+/// workshop while nothing is chosen and the productivity of all is shown, or an own military building in the military
+/// view as a plan
+bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
 
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
 /// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves
 bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer);
-/// As hidesObject for an object of the type got on a node of the map: the goods and roads view and the military view as
-/// a plan leave out the signs of the geologists too, they stand in the way of the chains of goods and of the circles
+/// As hidesObject for an object of the type got on a node of the map: the economy view and the military view as a plan
+/// leave out the signs of the geologists too, they stand in the way of the chains of goods and of the circles
 bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer, GO_Type got);
 
-/// The flags glow in the colour of their player only where the far map shows the roads: in the view of the goods and
-/// roads (and without the views, where the far map is the light of the roads alone), not over the other views
+/// The flags glow in the colour of their player only where the far map shows the roads: in the economy view (and
+/// without the views, where the far map is the light of the roads alone), not over the other views
 bool glowsFlags();
-/// The own flags drawn go into threads for the threads of the goods and roads view and of the workshops view
+/// The economy view as a plan: the own flags drawn go into threads for its threads and the lights of its flow, the own
+/// buildings of its chain give the light of their roles and its workshops their gauges; the military view as a plan:
+/// the light of the own military buildings
 void observeObject(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
                    const noBase& object, const DrawPoint& pos);
 

@@ -766,8 +766,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
             objectList::isRecording() && drawsOtherInMask(obj)),
       maskLayer_(captureMask::layerOf(obj)), wallLight_(frameContext(), world, pt, static_cast<float>(pos.y)),
       gbuffer_(world, pt, static_cast<float>(pos.y)),
-      highlight_(frameContext(), obj, pt, farViewHooks::getViewsState().chain, farViewHooks::getViewsState().workshops),
-      flagWares_(frameContext(), obj),
+      highlight_(frameContext(), obj, pt, farViewHooks::getViewsState().workshops), flagWares_(frameContext(), obj),
       plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(objectEffects().getPlumeCount()) :
                                                            std::nullopt),
       isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj), obj.getGOT())
@@ -903,8 +902,7 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
     : list_(objectList::Kind::Figure, &world, &figure, nullptr, pt, pos), maskLayer_(figureLayer(figure)),
       gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos),
       soldier_(frameContext(), figure, pos, pt),
-      highlight_(frameContext(), figure, pt, farViewHooks::getViewsState().chain,
-                 farViewHooks::getViewsState().workshops)
+      highlight_(frameContext(), figure, pt, farViewHooks::getViewsState().workshops)
 {
     if(farView::FightLight* fight = soldier_.getFight())
         fightSprites_.emplace(*fight);

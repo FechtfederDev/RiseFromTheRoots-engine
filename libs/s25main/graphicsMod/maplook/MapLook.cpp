@@ -310,13 +310,13 @@ bool beginRoads(const frame::FrameContext& context)
 }
 
 void addRoad(const float x1, const float y1, const float x2, const float y2, const float lightShare,
-             const float widthShare)
+             const float widthShare, const RoadBed bed)
 {
     State& s = state();
     RTTR_Assert(s.roadsCollected);
     RTTR_Assert(lightShare >= 0.f && lightShare <= s.roadLightScale);
     RTTR_Assert(widthShare > 0.f);
-    s.roads.push_back(RoadPiece{x1, y1, x2, y2, lightShare, widthShare});
+    s.roads.push_back(RoadPiece{x1, y1, x2, y2, lightShare, widthShare, bed});
 }
 
 size_t getNumRoads()
@@ -330,7 +330,20 @@ float getRoadLightRadius(const float screenPerWorld, const unsigned roadStage)
     return std::max(ROAD_LIGHT_RADIUS, getRoadLight(roadStage).screenRadius / screenPerWorld);
 }
 
-void addSprite(const unsigned texture, const int numVertices, const float minAlpha, const frame::SpriteArrays* arrays)
+float getFadeCover(const float fadeShare)
+{
+    RTTR_Assert(fadeShare >= 0.f && fadeShare <= 1.f);
+    // Steep over the first and the last tenth, where the plan look shows none and all of the colours, even between
+    constexpr float STEEP_SHARE = 0.1f;
+    if(fadeShare < STEEP_SHARE)
+        return KEPT_FROM * fadeShare / STEEP_SHARE;
+    if(fadeShare > 1.f - STEEP_SHARE)
+        return 1.f - (KEPT_FROM * (1.f - fadeShare) / STEEP_SHARE);
+    return KEPT_FROM + ((1.f - (2.f * KEPT_FROM)) * (fadeShare - STEEP_SHARE) / (1.f - (2.f * STEEP_SHARE)));
+}
+
+void addSprite(const unsigned texture, const int numVertices, const float minAlpha, const frame::SpriteArrays* arrays,
+               const std::optional<float> fadeShare)
 {
     State& s = state();
     const captureMask::Layer layer = captureMask::getLayer();
@@ -357,7 +370,7 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
     const auto count = static_cast<size_t>(numVertices);
     s.sprites.push_back(Sprite{texture, minAlpha, layer, onlyCover, s.isHighlighting,
                                s.isHighlighting ? s.highlightShare : 1.f, s.isHighlighting ? s.highlightPulse : 0.f,
-                               s.spriteVertices.size() / 2u, count});
+                               fadeShare, s.spriteVertices.size() / 2u, count});
     s.spriteVertices.insert(s.spriteVertices.end(), vertices, vertices + (count * 2u));
     s.spriteTexCoords.insert(s.spriteTexCoords.end(), texCoords, texCoords + (count * 2u));
 }

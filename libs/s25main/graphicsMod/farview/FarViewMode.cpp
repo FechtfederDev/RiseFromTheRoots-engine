@@ -32,9 +32,8 @@ const char* getKey(const View view)
     switch(view)
     {
         case View::Off: return "Off";
-        case View::Transport: return "Transport";
-        case View::Military: return "Military";
         case View::Economy: return "Economy";
+        case View::Military: return "Military";
     }
     return "Off";
 }
@@ -53,11 +52,13 @@ View current()
 {
     // Without the views the far map is as it is without them: only the light of the roads
     if(!isEnabled())
-        return View::Transport;
+        return View::Economy;
     // Without the building sites no view, whatever the zoom
     if(!sitesShown())
         return View::Off;
     const int value = reg::value(reg::Key::far_view_mode);
+    if(value == SAVED_WORKSHOPS_VIEW)
+        return View::Economy;
     return static_cast<View>(std::clamp(value, 0, static_cast<int>(NUM_VIEWS) - 1));
 }
 
@@ -85,13 +86,13 @@ bool showsConstructionAid()
 
 bool showsRoadLight()
 {
-    return current() == View::Transport;
+    return current() == View::Economy;
 }
 
-bool showsGoodsPlan()
+bool showsEconomyPlan()
 {
-    // (with the views off the transport view is the light of the roads alone)
-    return isEnabled() && current() == View::Transport && reg::value(reg::Key::far_view_goods_plan) != 0;
+    // (with the views off the economy view is the light of the roads alone)
+    return isEnabled() && current() == View::Economy && reg::value(reg::Key::far_view_goods_plan) != 0;
 }
 
 bool showsMilitaryPlan()
@@ -99,14 +100,9 @@ bool showsMilitaryPlan()
     return isEnabled() && current() == View::Military && reg::value(reg::Key::far_view_military_plan) != 0;
 }
 
-bool showsEconomyPlan()
-{
-    return isEnabled() && current() == View::Economy && reg::value(reg::Key::far_view_economy_plan) != 0;
-}
-
 bool showsPlanLook()
 {
-    return showsGoodsPlan() || showsMilitaryPlan() || showsEconomyPlan();
+    return showsEconomyPlan() || showsMilitaryPlan();
 }
 
 bool isOwnLand(const unsigned viewerId, const unsigned nodeOwnerPlusOne)

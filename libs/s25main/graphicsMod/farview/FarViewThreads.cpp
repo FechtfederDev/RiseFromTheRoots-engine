@@ -6,6 +6,7 @@
 #include "graphicsMod/chronicle/ChronicleEffects.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
@@ -28,9 +29,8 @@ namespace {
 
     /// Width of the threads against those of the chronicle, so they read on the map from far away too
     constexpr float THREAD_SIZE = 2.2f;
-    /// Gold of the threads, their copper in the workshops view (the bright middle of the copper of its roads)
+    /// Gold of the threads
     constexpr tok::Rgba THREAD_GOLD(0xff, 0xd8, 0x8a, 0xff);
-    constexpr tok::Rgba THREAD_COPPER(0xff, 0xc0, 0x96, 0xff);
 
     /// The way from node a to node b in pixels of the world, the short way across the edge of the map
     PointF getWay(const GameWorldBase& world, const MapPoint a, const MapPoint b)
@@ -82,9 +82,8 @@ std::vector<PointF> Threads::placeWay(const GameWorldBase& world, const std::vec
 void Threads::draw(const frame::FrameContext& context, const GameWorldBase& world) const
 {
     const float opacity = getParams().threads;
-    if((!showsGoodsPlan() && !showsEconomyPlan()) || flags_.empty() || opacity <= 0.f || !mapLook::isGlowing(context))
+    if(!showsEconomyPlan() || flags_.empty() || opacity <= 0.f || !mapLook::isGlowing(context))
         return;
-    const tok::Rgba threadColor = showsEconomyPlan() ? THREAD_COPPER : THREAD_GOLD;
     const double seconds = overlay::getSeconds();
     const auto time = static_cast<float>(std::fmod(seconds, 1000.0));
     const float scale = context.world.zoom * context.world.screenPerView;
@@ -94,7 +93,7 @@ void Threads::draw(const frame::FrameContext& context, const GameWorldBase& worl
     // The threads shine: their light is added to the map
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     // (the whole network has threads only on the segments with a flag on the screen, there are too many off it)
-    const bool isNetwork = showsGoodsPlan() && getGoods().empty();
+    const bool isNetwork = blueprint::getChoice().isEmpty();
     const auto isDrawn = [&](const blueprint::GoldSegment& segment) {
         return helpers::contains(flags_, segment.nodes.front()) || helpers::contains(flags_, segment.nodes.back());
     };
@@ -106,7 +105,7 @@ void Threads::draw(const frame::FrameContext& context, const GameWorldBase& worl
         const std::vector<PointF> points = placeWay(world, segment.nodes);
         const std::vector<chronicleEffects::Strand> strands =
           chronicleEffects::getStrandsBetween(segment.nodes.front(), segment.nodes.back(), time);
-        const uiTokens::Rgba color = tok::withAlpha(threadColor, opacity * segment.share);
+        const uiTokens::Rgba color = tok::withAlpha(THREAD_GOLD, opacity * segment.share);
         // (a thread runs along the road from one node to the next, never across to a flag farther off)
         for(size_t i = 0; i + 1 < points.size(); i++)
         {

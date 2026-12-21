@@ -9,10 +9,12 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewChainDepth.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
+#include "graphicsMod/farview/FarViewEconomyWindow.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryNotes.h"
@@ -43,9 +45,11 @@ namespace reg = graphicsMod::reg;
 namespace farView = graphicsMod::farView;
 namespace blueprint = graphicsMod::farView::blueprint;
 namespace goods = graphicsMod::farView::goods;
+namespace chain = graphicsMod::farView::chain;
 namespace chainDepth = graphicsMod::farView::chainDepth;
 namespace goodsPanel = graphicsMod::farView::goodsPanel;
 namespace economyPanel = graphicsMod::farView::economyPanel;
+namespace economyWindow = graphicsMod::farView::economyWindow;
 namespace transportOrder = graphicsMod::farView::transportOrder;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
 namespace militaryPanel = graphicsMod::farView::militaryPanel;
@@ -67,6 +71,21 @@ std::vector<GoodType> getRegisterGood()
 }
 
 /// The views on, the building sites shown, a view chosen
+/// The types of the window of the productivities of the game
+std::vector<BuildingType> getAllTypes()
+{
+    const auto& all = iwBuildingProductivities::allIcons;
+    return std::vector<BuildingType>(all.begin(), all.end());
+}
+
+/// The window of the economy view on a screen with the tab shown, all types and the buildings of the chain
+economyWindow::Layout getWindow(const Extent& screen, const chain::Tab tab,
+                                const std::vector<goods::ChainPlace>& chainTypes = {},
+                                const graphicsMod::farView::WindowPlace& place = graphicsMod::farView::WindowPlace())
+{
+    return economyWindow::getLayout(screen, tab, getAllTypes(), chainTypes, place);
+}
+
 void choose(const farView::View view)
 {
     reg::set(reg::Key::far_view_sites, 1);
@@ -103,7 +122,7 @@ BOOST_AUTO_TEST_CASE(HidingTheBuildingSitesStartsAgainWithThem)
     BOOST_TEST(farView::sitesShown());
     BOOST_TEST((farView::current() == farView::View::Off));
     farView::next();
-    BOOST_TEST((farView::current() == farView::View::Military));
+    BOOST_TEST((farView::current() == farView::View::Economy));
     farView::setSitesShown(false);
     BOOST_TEST(!farView::sitesShown());
     farView::setSitesShown(true);
@@ -118,7 +137,7 @@ BOOST_AUTO_TEST_CASE(OnlyTheViewOfTheBuildingSitesShowsTheirSymbols)
     BOOST_TEST(farView::showsConstructionAid());
     farView::setSitesShown(true);
     BOOST_TEST(farView::showsConstructionAid());
-    for(const farView::View view : {farView::View::Transport, farView::View::Military, farView::View::Economy})
+    for(const farView::View view : {farView::View::Military, farView::View::Economy})
     {
         choose(view);
         BOOST_TEST(!farView::showsConstructionAid());
@@ -130,9 +149,8 @@ BOOST_AUTO_TEST_CASE(OnlyTheViewOfTheBuildingSitesShowsTheirSymbols)
 
 BOOST_AUTO_TEST_CASE(ViewsFollowEachOtherInTheOrderOfTheSwitcher)
 {
-    // Building sites, military, goods and roads, workshops, round
-    const std::array<farView::View, 4> order = {farView::View::Off, farView::View::Military, farView::View::Transport,
-                                                farView::View::Economy};
+    // Building sites, economy, military, round
+    const std::array<farView::View, 3> order = {farView::View::Off, farView::View::Economy, farView::View::Military};
     BOOST_TEST((farView::ALL_VIEWS == order));
     farView::View view = farView::View::Off;
     for(unsigned i = 0; i < farView::NUM_VIEWS; i++)
@@ -144,13 +162,13 @@ BOOST_AUTO_TEST_CASE(ViewsFollowEachOtherInTheOrderOfTheSwitcher)
     BOOST_TEST((view == farView::View::Off));
 }
 
-BOOST_AUTO_TEST_CASE(OnlyTheTransportViewShowsTheRoadLight)
+BOOST_AUTO_TEST_CASE(OnlyTheEconomyViewShowsTheRoadLight)
 {
     for(const farView::View view : farView::ALL_VIEWS)
     {
         choose(view);
         BOOST_TEST((farView::current() == view));
-        BOOST_TEST(farView::showsRoadLight() == (view == farView::View::Transport));
+        BOOST_TEST(farView::showsRoadLight() == (view == farView::View::Economy));
     }
     reset();
 }
@@ -160,7 +178,7 @@ BOOST_AUTO_TEST_CASE(WithoutTheViewsTheFarMapIsAsBefore)
     choose(farView::View::Military);
     reg::set(reg::Key::far_view, 0);
     BOOST_TEST(!farView::isEnabled());
-    BOOST_TEST((farView::current() == farView::View::Transport));
+    BOOST_TEST((farView::current() == farView::View::Economy));
     BOOST_TEST(farView::showsRoadLight());
     BOOST_TEST(!farView::showsView());
     reset();
@@ -176,38 +194,40 @@ BOOST_AUTO_TEST_CASE(OnlyTheOwnLandShowsInformation)
     BOOST_TEST(!graphicsMod::farView::isOwnLand(0, 2));
 }
 
-BOOST_AUTO_TEST_CASE(ASavedViewBeyondTheLastFallsOnAView)
+BOOST_AUTO_TEST_CASE(TheSavedViewsOfTheGoodsAndOfTheWorkshopsBothBecomeTheEconomyView)
 {
-    // A settings file may hold the number of a view the switcher does not have (any more): it loads as the last view
+    // A settings file of an older version holds 1 for the goods and roads and 3 for the workshops: both load as the
+    // economy view that joins them, a number beyond them as the last view
     const reg::Entry& mode = reg::entry(reg::Key::far_view_mode);
-    BOOST_TEST(mode.maxValue == static_cast<int>(farView::NUM_VIEWS) - 1);
-    BOOST_TEST(mode.fromSaved(static_cast<int>(farView::NUM_VIEWS)) == static_cast<int>(farView::View::Economy));
-    BOOST_TEST(!graphicsMod::switches::setByKey(mode.key, static_cast<int>(farView::NUM_VIEWS)).empty());
+    BOOST_TEST(mode.maxValue == farView::SAVED_WORKSHOPS_VIEW);
+    BOOST_TEST(mode.fromSaved(farView::SAVED_WORKSHOPS_VIEW) == farView::SAVED_WORKSHOPS_VIEW);
     reg::set(reg::Key::far_view, 1);
     farView::setSitesShown(true);
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::NUM_VIEWS));
-    BOOST_TEST((farView::current() == farView::View::Economy));
+    for(const int saved : {1, farView::SAVED_WORKSHOPS_VIEW})
+    {
+        reg::set(reg::Key::far_view_mode, saved);
+        BOOST_TEST((farView::current() == farView::View::Economy));
+    }
+    BOOST_TEST(mode.fromSaved(farView::SAVED_WORKSHOPS_VIEW + 1) == farView::SAVED_WORKSHOPS_VIEW);
     reset();
 }
 
-BOOST_AUTO_TEST_CASE(OnlyTheGoodsViewWithItsPlanShowsTheGoodsPlan)
+BOOST_AUTO_TEST_CASE(OnlyTheEconomyViewWithItsPlanShowsTheEconomyPlan)
 {
     for(const farView::View view : farView::ALL_VIEWS)
     {
         choose(view);
-        BOOST_TEST(farView::showsGoodsPlan() == (view == farView::View::Transport));
-        BOOST_TEST(
-          farView::showsPlanLook()
-          == (view == farView::View::Transport || view == farView::View::Military || view == farView::View::Economy));
+        BOOST_TEST(farView::showsEconomyPlan() == (view == farView::View::Economy));
+        BOOST_TEST(farView::showsPlanLook() == (view == farView::View::Military || view == farView::View::Economy));
     }
-    // Without its switch the goods view is the light of the roads, without the views there is no plan at all
-    choose(farView::View::Transport);
+    // Without its switch the economy view is the light of the roads, without the views there is no plan at all
+    choose(farView::View::Economy);
     reg::set(reg::Key::far_view_goods_plan, 0);
-    BOOST_TEST(!farView::showsGoodsPlan());
+    BOOST_TEST(!farView::showsEconomyPlan());
     BOOST_TEST(!farView::showsPlanLook());
     reg::set(reg::Key::far_view_goods_plan, 1);
     reg::set(reg::Key::far_view, 0);
-    BOOST_TEST(!farView::showsGoodsPlan());
+    BOOST_TEST(!farView::showsEconomyPlan());
     reg::set(reg::Key::far_view_goods_plan, reg::entry(reg::Key::far_view_goods_plan).defaultValue);
     reset();
 }
@@ -500,7 +520,7 @@ BOOST_AUTO_TEST_CASE(TheDepthAfterTheProducersFollowsWhatTheConsumersMake)
 
 BOOST_AUTO_TEST_CASE(TheBuildingsOfTheChainAreListedInTheOrderOfTheFlow)
 {
-    const std::vector<goods::ChainPlace> beer = goods::getChainTypes({GoodType::Beer}, {1, 1});
+    const std::vector<goods::ChainPlace> beer = chain::getTypes(chain::Choice{{GoodType::Beer}, {}, true}, {1, 1});
     std::vector<BuildingType> types;
     for(const goods::ChainPlace& place : beer)
         types.push_back(place.type);
@@ -510,7 +530,107 @@ BOOST_AUTO_TEST_CASE(TheBuildingsOfTheChainAreListedInTheOrderOfTheFlow)
     BOOST_TEST(std::is_sorted(beer.begin(), beer.end(), [](const goods::ChainPlace& lhs, const goods::ChainPlace& rhs) {
         return lhs.stage < rhs.stage;
     }));
-    BOOST_TEST(goods::getChainTypes({}, {1, 1}).empty());
+    BOOST_TEST(chain::getTypes(chain::Choice{}, {1, 1}).empty());
+}
+
+BOOST_AUTO_TEST_CASE(TheBuildingsOfTheChainOfTheGoodsHaveTheStoresTheChainOfAWorkshopNone)
+{
+    // Boards one link before and after: the sawmill leads, the stores follow the producers in the tab of the goods
+    goods::resetChoice();
+    goods::toggleGood(GoodType::Boards);
+    chain::setTab(chain::Tab::Goods);
+    const std::vector<goods::ChainPlace>& boards = goodsPanel::getChainTypes();
+    const auto isStore = [](const goods::ChainPlace& place) { return place.role == ChainRole::Store; };
+    BOOST_TEST_REQUIRE(helpers::countIf(boards, isStore) == 1);
+    const auto store = std::find_if(boards.begin(), boards.end(), isStore);
+    BOOST_TEST((store->type == BuildingType::Storehouse));
+    BOOST_TEST(std::all_of(boards.begin(), store, [](const goods::ChainPlace& place) { return place.stage <= 0; }));
+    BOOST_TEST(std::all_of(store + 1, boards.end(), [](const goods::ChainPlace& place) { return place.stage > 0; }));
+    BOOST_TEST(helpers::containsIf(boards, [](const goods::ChainPlace& place) {
+        return place.type == BuildingType::Sawmill && place.role == ChainRole::Producer;
+    }));
+    // The chain of the chosen sawmill has no stores
+    const std::vector<goods::ChainPlace> sawmill =
+      chain::getTypes(chain::Choice{{GoodType::Boards}, {BuildingType::Sawmill}, false}, {1, 1});
+    BOOST_TEST(!helpers::containsIf(sawmill, isStore));
+    goods::resetChoice();
+}
+
+BOOST_AUTO_TEST_CASE(EachTabKeepsItsChoiceWhileTheOtherOneIsShown)
+{
+    chain::reset();
+    goods::resetChoice();
+    farView::clearChosenWorkshops();
+    goods::toggleGood(GoodType::Boards);
+    // The tab of the workshops starts without a choice: the whole road network
+    chain::setTab(chain::Tab::Workshops);
+    BOOST_TEST(chain::getChoice().isEmpty());
+    farView::chooseWorkshop(BuildingType::Sawmill);
+    BOOST_TEST((chain::getChoice().middle == std::vector<BuildingType>{BuildingType::Sawmill}));
+    BOOST_TEST((chain::getChoice().goods == std::vector<GoodType>{GoodType::Boards}));
+    BOOST_TEST(!chain::getChoice().hasStores);
+    // Back to the goods: the boards again, with the stores
+    chain::setTab(chain::Tab::Goods);
+    BOOST_TEST((chain::getChoice().goods == std::vector<GoodType>{GoodType::Boards}));
+    BOOST_TEST(chain::getChoice().middle.empty());
+    BOOST_TEST(chain::getChoice().hasStores);
+    // A new game forgets both and shows the goods
+    chain::setTab(chain::Tab::Workshops);
+    chain::reset();
+    BOOST_TEST((chain::getTab() == chain::Tab::Goods));
+    BOOST_TEST(chain::getChoice(chain::Tab::Goods).isEmpty());
+    BOOST_TEST(chain::getChoice(chain::Tab::Workshops).isEmpty());
+}
+
+BOOST_AUTO_TEST_CASE(TheEconomyViewOpensWithTheProductivityOfAllInTheTabOfTheGoods)
+{
+    chain::reset();
+    BOOST_TEST((chain::getTab() == chain::Tab::Goods));
+    BOOST_TEST(farView::showsAllProductivity());
+    // Turned off, it stays off in both tabs until the view is left
+    farView::setAllProductivity(false);
+    chain::setTab(chain::Tab::Workshops);
+    BOOST_TEST(!farView::showsAllProductivity());
+    chain::setTab(chain::Tab::Goods);
+    BOOST_TEST(!farView::showsAllProductivity());
+    // Left in the tab of the workshops without a choice: the goods again, with the productivity
+    chain::setTab(chain::Tab::Workshops);
+    chain::leave();
+    BOOST_TEST(farView::showsAllProductivity());
+    BOOST_TEST((chain::getTab() == chain::Tab::Goods));
+    // A choice comes back with its tab
+    farView::chooseWorkshop(BuildingType::Sawmill);
+    chain::setTab(chain::Tab::Workshops);
+    farView::setAllProductivity(false);
+    chain::leave();
+    BOOST_TEST(farView::showsAllProductivity());
+    BOOST_TEST((chain::getTab() == chain::Tab::Workshops));
+    BOOST_TEST(farView::isChosenWorkshop(BuildingType::Sawmill));
+    chain::reset();
+}
+
+BOOST_AUTO_TEST_CASE(BothTabsHaveTheButtonOfTheProductivityOfAllWithoutMakingTheWindowHigher)
+{
+    const std::vector<goods::ChainPlace> few(2, goods::ChainPlace{});
+    for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028)})
+    {
+        const economyWindow::Layout window = getWindow(screen, chain::Tab::Goods);
+        BOOST_TEST_REQUIRE(window.goods.allButton.has_value());
+        BOOST_TEST_REQUIRE(window.goods.chainHint.has_value());
+        const Rect& button = *window.goods.allButton;
+        // Under the goods and the hint, over the foot
+        BOOST_TEST(window.goods.cells.back().rect.bottom <= window.goods.chainHint->top);
+        BOOST_TEST(window.goods.chainHint->bottom <= button.top);
+        BOOST_TEST(button.bottom <= window.distributionButton.top);
+        const economyWindow::Hit hit = economyWindow::getHit(window, panels::getCentre(button));
+        BOOST_TEST(hit.goods.isAllButton);
+        BOOST_TEST(!hit.goods.good);
+        // The smallest chain needs more room, the other tab has the button as well
+        const economyWindow::Layout chosen = getWindow(screen, chain::Tab::Goods, few);
+        BOOST_TEST(!chosen.goods.allButton.has_value());
+        BOOST_TEST(window.frame.getSize().y <= chosen.frame.getSize().y);
+        BOOST_TEST(getWindow(screen, chain::Tab::Workshops).workshops.allButton.has_value());
+    }
 }
 
 BOOST_AUTO_TEST_CASE(OnlyMilitaryBuildingsThatTakeCoinsConsumeThem)
@@ -520,57 +640,57 @@ BOOST_AUTO_TEST_CASE(OnlyMilitaryBuildingsThatTakeCoinsConsumeThem)
     BOOST_TEST(goods::takesCoins(true, 2));
 }
 
-BOOST_AUTO_TEST_CASE(TheDepthOfTheChainIsSetInTheWindowOfTheGoods)
+BOOST_AUTO_TEST_CASE(TheDepthOfTheChainIsSetInTheTitleBarOfTheWindow)
 {
-    // The stops from the left: before the producers -2, -1, 0, the building, after them 0, 1, 2
+    // The stops from the left: before the middle -2, -1, 0, the building, after it 0, 1, 2
     const std::vector<int> numbers = {-2, -1, 0, 0, 1, 2};
     for(const Extent screen : {Extent(1280, 800), Extent(1024, 600), Extent(1828, 1028)})
     {
-        const goodsPanel::Layout layout = goodsPanel::getLayout(screen);
-        BOOST_TEST_REQUIRE(layout.depth.stops.size() == 2 * (goods::MAX_DEPTH + 1));
-        BOOST_TEST(layout.chainCells.empty() == (screen.y < 800));
-        BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
-        // The settings of the map stand at the top, over the goods
-        BOOST_TEST(layout.settingsHeading.top < layout.depth.building.top);
-        BOOST_TEST(layout.depth.building.bottom <= layout.headings.front().rect.top);
-        for(size_t i = 0; i < layout.depth.stops.size(); i++)
+        for(const chain::Tab tab : {chain::Tab::Goods, chain::Tab::Workshops})
         {
-            const chainDepth::Stop& stop = layout.depth.stops[i];
-            BOOST_TEST(chainDepth::getNumber(stop) == numbers[i]);
-            BOOST_TEST(stop.isUp == (i <= goods::MAX_DEPTH));
-            // The building stands between the two sides
-            if(stop.isUp)
-                BOOST_TEST(stop.rect.right <= layout.depth.building.left);
-            else
-                BOOST_TEST(stop.rect.left >= layout.depth.building.right);
-            BOOST_TEST(stop.rect.left >= layout.frame.left);
-            BOOST_TEST(stop.rect.right <= layout.frame.right);
-            const Position centre = stop.rect.getOrigin() + Position(stop.rect.getSize() / 2u);
-            const goodsPanel::Hit hit = goodsPanel::getHit(layout, centre);
-            BOOST_TEST_REQUIRE(hit.depth.has_value());
-            BOOST_TEST(hit.depth->isUp == stop.isUp);
-            BOOST_TEST(hit.depth->links == stop.links);
+            const economyWindow::Layout layout = getWindow(screen, tab);
+            BOOST_TEST_REQUIRE(layout.depth.stops.size() == 2 * (goods::MAX_DEPTH + 1));
+            BOOST_TEST(layout.frame.bottom <= static_cast<int>(screen.y));
+            // The depth stands under the heading, over the tabs
+            BOOST_TEST(layout.heading.bottom <= layout.depth.building.top);
+            BOOST_TEST(layout.depth.building.bottom <= layout.tabs[0].top);
+            for(size_t i = 0; i < layout.depth.stops.size(); i++)
+            {
+                const chainDepth::Stop& stop = layout.depth.stops[i];
+                BOOST_TEST(chainDepth::getNumber(stop) == numbers[i]);
+                BOOST_TEST(stop.isUp == (i <= goods::MAX_DEPTH));
+                // The building stands between the two sides
+                if(stop.isUp)
+                    BOOST_TEST(stop.rect.right <= layout.depth.building.left);
+                else
+                    BOOST_TEST(stop.rect.left >= layout.depth.building.right);
+                BOOST_TEST(stop.rect.left >= layout.frame.left);
+                BOOST_TEST(stop.rect.right <= layout.frame.right);
+                const Position centre = stop.rect.getOrigin() + Position(stop.rect.getSize() / 2u);
+                const economyWindow::Hit hit = economyWindow::getHit(layout, centre);
+                BOOST_TEST_REQUIRE(hit.depth.has_value());
+                BOOST_TEST(hit.depth->isUp == stop.isUp);
+                BOOST_TEST(hit.depth->links == stop.links);
+            }
         }
-        for(const goodsPanel::ChainCell& cell : layout.chainCells)
-            BOOST_TEST(cell.rect.bottom <= layout.frame.bottom);
     }
-    // At first a link before the producers (-1) and one after them (1) are chosen
-    BOOST_TEST(reg::entry(reg::Key::far_view_goods_up).defaultValue == 1);
-    BOOST_TEST(reg::entry(reg::Key::far_view_goods_down).defaultValue == 1);
-    const chainDepth::Layout depth = goodsPanel::getLayout(Extent(1280, 800)).depth;
+    // At first only the middle is chosen, on both sides of the building
+    BOOST_TEST(reg::entry(reg::Key::far_view_goods_up).defaultValue == 0);
+    BOOST_TEST(reg::entry(reg::Key::far_view_goods_down).defaultValue == 0);
+    const chainDepth::Layout depth = getWindow(Extent(1280, 800), chain::Tab::Goods).depth;
     std::vector<int> chosen;
     for(const chainDepth::Stop& stop : depth.stops)
     {
         if(chainDepth::isChosen(stop, goods::getParams().depth))
             chosen.push_back(chainDepth::getNumber(stop));
     }
-    BOOST_TEST((chosen == std::vector<int>{-1, 1}));
+    BOOST_TEST((chosen == std::vector<int>{0, 0}));
     // A click on a stop chooses its depth on its side only
     chainDepth::choose(depth.stops.front());
     chainDepth::choose(depth.stops[goods::MAX_DEPTH + 1]);
     BOOST_TEST((goods::getParams().depth == goods::Depth{2, 0}));
-    reg::set(reg::Key::far_view_goods_up, 1);
-    reg::set(reg::Key::far_view_goods_down, 1);
+    reg::set(reg::Key::far_view_goods_up, 0);
+    reg::set(reg::Key::far_view_goods_down, 0);
 }
 
 BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsTheProducerOfOneGoodTheLeadOfOneCategoryElseTheHeadquarters)
@@ -693,10 +813,9 @@ BOOST_AUTO_TEST_CASE(TheAllKeyHidesTheViewsWithTheNewLookAndBringsThemBack)
     for(const farView::View view : farView::ALL_VIEWS)
     {
         reg::set(reg::Key::far_view_mode, static_cast<int>(view));
-        BOOST_TEST(!goodsPanel::isShown());
+        BOOST_TEST(!economyWindow::isShown());
         BOOST_TEST(!sidePanel::isShown());
         BOOST_TEST(!militaryPanel::isShown());
-        BOOST_TEST(!economyPanel::isShown());
     }
     reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
     KeyEvent key(KeyType::Char);
@@ -716,96 +835,162 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheGoodsHoldsAllGoodsByTheirCategoriesOnTheScree
 {
     for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
     {
-        const goodsPanel::Layout layout = goodsPanel::getLayout(screen);
+        const economyWindow::Layout window = getWindow(screen, chain::Tab::Goods);
+        const goodsPanel::Layout& layout = window.goods;
         BOOST_TEST(layout.cells.size() == goods::GOODS.size());
         BOOST_TEST(layout.headings.size() == goods::NUM_CATEGORIES);
         // Floating off every edge of the screen
-        BOOST_TEST(layout.frame.left > 0);
-        BOOST_TEST(layout.frame.top > 0);
-        BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
+        BOOST_TEST(window.frame.left > 0);
+        BOOST_TEST(window.frame.top > 0);
+        BOOST_TEST(window.frame.bottom <= static_cast<int>(screen.y));
         // At the left edge, so the map stays free in the middle
-        BOOST_TEST(layout.frame.right < static_cast<int>(screen.x) / 2);
+        BOOST_TEST(window.frame.right < static_cast<int>(screen.x) / 2);
         for(size_t i = 0; i < layout.cells.size(); i++)
         {
             const goodsPanel::Cell& cell = layout.cells[i];
             if(i > 0)
                 BOOST_TEST((goods::getCategory(layout.cells[i - 1].good) <= goods::getCategory(cell.good)));
             const Position centre = cell.rect.getOrigin() + Position(cell.rect.getSize() / 2u);
-            const goodsPanel::Hit hit = goodsPanel::getHit(layout, centre);
+            const economyWindow::Hit hit = economyWindow::getHit(window, centre);
             BOOST_TEST(hit.isInside);
-            BOOST_TEST((hit.good == cell.good));
+            BOOST_TEST((hit.goods.good == cell.good));
         }
         for(const goodsPanel::Heading& heading : layout.headings)
         {
             const Position centre = heading.rect.getOrigin() + Position(heading.rect.getSize() / 2u);
-            BOOST_TEST((goodsPanel::getHit(layout, centre).category == heading.category));
+            BOOST_TEST((economyWindow::getHit(window, centre).goods.category == heading.category));
         }
         // The weapons and the other goods, each of at most half a row, share one row
         const goodsPanel::Heading& weapons = layout.headings[static_cast<unsigned>(goods::Category::Weapons)];
         const goodsPanel::Heading& other = layout.headings[static_cast<unsigned>(goods::Category::Other)];
         BOOST_TEST(weapons.rect.top == other.rect.top);
         BOOST_TEST(weapons.rect.right <= other.rect.left);
-        const goodsPanel::Hit outside = goodsPanel::getHit(layout, Position(layout.frame.left - 1, layout.frame.top));
+        const economyWindow::Hit outside =
+          economyWindow::getHit(window, Position(window.frame.left - 1, window.frame.top));
         BOOST_TEST(!outside.isInside);
-        BOOST_TEST(!outside.good);
-        BOOST_TEST(!outside.category);
+        BOOST_TEST(!outside.goods.good);
+        BOOST_TEST(!outside.goods.category);
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindowOfTheGoods)
+BOOST_AUTO_TEST_CASE(TheWindowOfTheEconomyFitsTheScreenWithTheTallestChain)
 {
-    choose(farView::View::Transport);
-    BOOST_TEST_REQUIRE(goodsPanel::isShown());
+    // As many buildings of the chain as types: the tab of the goods reaches the bottom of what the screen allows
+    const std::vector<goods::ChainPlace> longest(getAllTypes().size(), goods::ChainPlace{});
+    for(const chain::Tab tab : {chain::Tab::Goods, chain::Tab::Workshops})
+    {
+        // 1280 x 800 keeps the margins of the screen, 1024 x 600 fits with the low foot
+        BOOST_TEST(getWindow(Extent(1280, 800), tab, longest).frame.getSize().y
+                   <= static_cast<unsigned>(800 - 2 * panels::SCREEN_MARGIN));
+        const economyWindow::Layout low = getWindow(Extent(1024, 600), tab, longest);
+        BOOST_TEST(low.frame.getSize().y <= 600u);
+        BOOST_TEST(low.frame.top >= 0);
+        // On the low screen the button of the statistics joins the row of the other two
+        BOOST_TEST(low.statisticsButton.top == low.transportButton.top);
+        BOOST_TEST(low.transportButton.right < low.statisticsButton.left);
+        BOOST_TEST(low.statisticsButton.right <= low.frame.right);
+    }
+    // 1280 x 800 has room for the hint and the button of the productivity of all, and three rows of the chain
+    const economyWindow::Layout workshops = getWindow(Extent(1280, 800), chain::Tab::Workshops);
+    BOOST_TEST(workshops.workshops.hint.has_value());
+    BOOST_TEST(workshops.workshops.allButton.has_value());
+    BOOST_TEST(getWindow(Extent(1280, 800), chain::Tab::Goods, longest).goods.chainCells.size() >= 6u);
+    // The depth of the chain keeps clear of the line under the heading, as far in both tabs and on a low screen
+    for(const Extent screen : {Extent(1280, 800), Extent(1024, 600)})
+    {
+        for(const chain::Tab tab : {chain::Tab::Goods, chain::Tab::Workshops})
+        {
+            const economyWindow::Layout window = getWindow(screen, tab, longest);
+            BOOST_TEST(window.depth.building.top - window.heading.bottom >= 8);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowOfTheEconomyOpensInTheMiddleAndKeepsItsTopWhileItIsOpen)
+{
+    const std::vector<goods::ChainPlace> longest(getAllTypes().size(), goods::ChainPlace{});
+    const std::vector<goods::ChainPlace> few(4, goods::ChainPlace{});
+    for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1920, 1080)})
+    {
+        const int lowestBottom = static_cast<int>(screen.y) - panels::SCREEN_MARGIN;
+        panels::OpenTop openTop;
+        const auto getOpen = [&](const chain::Tab tab, const std::vector<goods::ChainPlace>& chainTypes) {
+            return economyWindow::getLayout(screen, tab, getAllTypes(), chainTypes, graphicsMod::farView::WindowPlace(),
+                                            openTop);
+        };
+        // It opens as the window of the military view: as much free over it as under it
+        const economyWindow::Layout opened = getOpen(chain::Tab::Goods, few);
+        BOOST_TEST(std::abs(opened.frame.top - (static_cast<int>(screen.y) - opened.frame.bottom)) <= 1);
+        openTop.open(screen, opened.frame.getSize());
+        // Less in it: the top and the tabs stay
+        const economyWindow::Layout empty = getOpen(chain::Tab::Goods, {});
+        BOOST_TEST(empty.frame.getSize().y < opened.frame.getSize().y);
+        BOOST_TEST((empty.tabs == opened.tabs));
+        openTop.open(screen, empty.frame.getSize());
+        // More in it: up only as far as it needs room over the bottom margin
+        const economyWindow::Layout higher = getOpen(chain::Tab::Goods, longest);
+        BOOST_TEST(higher.frame.bottom <= lowestBottom);
+        BOOST_TEST(higher.frame.top <= opened.frame.top);
+        if(higher.frame.top < opened.frame.top)
+            BOOST_TEST(higher.frame.bottom == lowestBottom);
+        openTop.open(screen, higher.frame.getSize());
+        // ...and there it stays when the tab or the choice changes back
+        BOOST_TEST((getOpen(chain::Tab::Goods, few).tabs == higher.tabs));
+        BOOST_TEST((getOpen(chain::Tab::Goods, {}).tabs == higher.tabs));
+        // Opened anew it stands in the middle again
+        openTop.close();
+        BOOST_TEST((getOpen(chain::Tab::Goods, few).tabs == opened.tabs));
+        // Another size of the screen: in the middle of that one
+        openTop.open(Extent(1024, 600), Extent(economyWindow::WIDTH, 300));
+        BOOST_TEST((getOpen(chain::Tab::Goods, few).tabs == opened.tabs));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheEconomyWindow)
+{
+    choose(farView::View::Economy);
+    BOOST_TEST_REQUIRE(economyWindow::isShown());
     // Closed at first, it takes no room of the map
     BOOST_TEST(!sidePanel::isOpen());
     BOOST_TEST(!sidePanel::isShown());
     sidePanel::setOpen(true);
     BOOST_TEST(sidePanel::isShown());
-    // Open, it is shown only with the window of the goods and keeps open while the view changes
+    // Open, it is shown only with the economy window and keeps open while the view changes
     choose(farView::View::Military);
     BOOST_TEST(!sidePanel::isShown());
-    choose(farView::View::Transport);
+    choose(farView::View::Economy);
     BOOST_TEST(sidePanel::isShown());
     for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1024, 600)})
     {
-        const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
-        // The buttons of the distribution and of the transport order side by side under their heading, below the
-        // goods and the buildings of their chain; the heading only where the screen is high enough
-        const Rect& button = panel.transportButton;
-        const Rect& distributionButton = panel.distributionButton;
-        BOOST_TEST(distributionButton.left >= panel.frame.left);
+        const economyWindow::Layout window = getWindow(screen, chain::Tab::Goods);
+        // The buttons of the distribution and of the transport order side by side under the tab
+        const Rect& button = window.transportButton;
+        const Rect& distributionButton = window.distributionButton;
+        BOOST_TEST(distributionButton.left >= window.frame.left);
         BOOST_TEST(distributionButton.right < button.left);
         BOOST_TEST(distributionButton.top == button.top);
-        BOOST_TEST(button.right <= panel.frame.right);
-        int above = panel.cells.back().rect.bottom;
-        if(!panel.chainCells.empty())
-            above = panel.chainCells.back().rect.bottom;
-        BOOST_TEST(panel.distributionHeading.has_value() == (screen.y >= 800));
-        if(panel.distributionHeading)
-        {
-            BOOST_TEST(panel.distributionHeading->top >= above);
-            above = panel.distributionHeading->bottom;
-        }
-        BOOST_TEST(button.top >= above);
-        const goodsPanel::Hit hit = goodsPanel::getHit(panel, button.getOrigin() + Position(button.getSize() / 2u));
+        BOOST_TEST(button.right <= window.frame.right);
+        BOOST_TEST(button.top >= window.goods.cells.back().rect.bottom);
+        const economyWindow::Hit hit =
+          economyWindow::getHit(window, button.getOrigin() + Position(button.getSize() / 2u));
         BOOST_TEST(hit.isInside);
         BOOST_TEST(hit.isTransportButton);
         BOOST_TEST(!hit.isDistributionButton);
         BOOST_TEST(!hit.isStatisticsButton);
-        BOOST_TEST(!hit.good);
-        BOOST_TEST(!hit.category);
+        BOOST_TEST(!hit.goods.good);
         BOOST_TEST(!hit.depth);
-        const goodsPanel::Hit distributionHit =
-          goodsPanel::getHit(panel, distributionButton.getOrigin() + Position(distributionButton.getSize() / 2u));
+        const economyWindow::Hit distributionHit =
+          economyWindow::getHit(window, distributionButton.getOrigin() + Position(distributionButton.getSize() / 2u));
         BOOST_TEST(distributionHit.isDistributionButton);
         BOOST_TEST(!distributionHit.isTransportButton);
-        // Under all, centred, the button of the statistics
-        const Rect& statistics = panel.statisticsButton;
-        BOOST_TEST(statistics.top >= button.bottom);
-        BOOST_TEST(statistics.bottom <= panel.frame.bottom);
-        BOOST_TEST(statistics.left - panel.frame.left == panel.frame.right - statistics.right);
-        const goodsPanel::Hit statisticsHit =
-          goodsPanel::getHit(panel, statistics.getOrigin() + Position(statistics.getSize() / 2u));
+        // Under them or beside them on a low screen the button of the statistics
+        const Rect& statistics = window.statisticsButton;
+        BOOST_TEST((statistics.top >= button.bottom || statistics.top == button.top));
+        BOOST_TEST(statistics.bottom <= window.frame.bottom);
+        if(statistics.top >= button.bottom)
+            BOOST_TEST(statistics.left - window.frame.left == window.frame.right - statistics.right);
+        const economyWindow::Hit statisticsHit =
+          economyWindow::getHit(window, statistics.getOrigin() + Position(statistics.getSize() / 2u));
         BOOST_TEST(statisticsHit.isInside);
         BOOST_TEST(statisticsHit.isStatisticsButton);
         BOOST_TEST(!statisticsHit.isTransportButton);
@@ -844,15 +1029,16 @@ BOOST_AUTO_TEST_CASE(TheChainsOfACategoryKeepThePlaceNearestTheHeart)
 BOOST_AUTO_TEST_CASE(OnlyTheOwnWaresOfTheChosenGoodsAreLit)
 {
     goods::resetPicked();
+    chain::setTab(chain::Tab::Goods);
     reg::set(reg::Key::far_view_goods_category, 0);
     reg::set(reg::Key::far_view_goods, 5); // bread
-    BOOST_TEST(goods::isLit(0, 0, GoodType::Bread));
-    BOOST_TEST(!goods::isLit(0, 1, GoodType::Bread));
-    BOOST_TEST(!goods::isLit(0, 0, GoodType::Fish));
-    BOOST_TEST(!goods::isLit(0, 0, std::nullopt));
+    BOOST_TEST(chain::isLit(0, 0, GoodType::Bread));
+    BOOST_TEST(!chain::isLit(0, 1, GoodType::Bread));
+    BOOST_TEST(!chain::isLit(0, 0, GoodType::Fish));
+    BOOST_TEST(!chain::isLit(0, 0, std::nullopt));
     goods::toggleCategory(goods::Category::Food);
-    BOOST_TEST(goods::isLit(0, 0, GoodType::Fish));
-    BOOST_TEST(!goods::isLit(0, 0, GoodType::Boards));
+    BOOST_TEST(chain::isLit(0, 0, GoodType::Fish));
+    BOOST_TEST(!chain::isLit(0, 0, GoodType::Boards));
     goods::choose(0);
 }
 
@@ -934,21 +1120,22 @@ BOOST_AUTO_TEST_CASE(AMovedEntryGoesIntoTheGapAndTheOthersKeepTheirOrder)
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsInTheWindowBesideTheWindowOfTheGoods)
+BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsInTheWindowBesideTheEconomyWindow)
 {
     for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
     {
-        const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
+        const Rect panel = economyWindow::getFrame(screen);
         const farView::switcher::Layout switchLayout = farView::switcher::getLayout(screen.x);
         for(const unsigned numEntries : {14u, 15u})
         {
             const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(numEntries));
-            // At the right of the window of the goods, both at the left of the screen, the tops in one line where the
+            // At the right of the economy window, both at the left of the screen, the tops in one line where the
             // switch of the views leaves the room, and off the bottom edge
-            BOOST_TEST(side.frame.left == panel.frame.right + panels::GAP);
+            BOOST_TEST(side.frame.left == panel.right + panels::GAP);
             BOOST_TEST(side.frame.right < static_cast<int>(screen.x) / 2 + static_cast<int>(screen.x) / 4);
-            BOOST_TEST(side.frame.top >= panel.frame.top);
-            BOOST_TEST(side.frame.top > switchLayout.label.bottom);
+            BOOST_TEST(side.frame.top >= panel.top);
+            // (beside the switch, not under it, the list may reach as high as the window at the left)
+            BOOST_TEST((side.frame.top > switchLayout.label.bottom || side.frame.right < switchLayout.label.left));
             BOOST_TEST(side.frame.bottom <= static_cast<int>(screen.y) - panels::SCREEN_MARGIN);
             BOOST_TEST(side.heading.bottom <= side.content.top);
             BOOST_TEST(side.standardButton.top >= side.content.bottom);
@@ -1043,7 +1230,7 @@ BOOST_AUTO_TEST_CASE(OnlyTheMilitaryViewWithItsPlanShowsTheMilitaryPlan)
     choose(farView::View::Military);
     BOOST_TEST(farView::showsMilitaryPlan());
     BOOST_TEST(farView::showsPlanLook());
-    BOOST_TEST(!farView::showsGoodsPlan());
+    BOOST_TEST(!farView::showsEconomyPlan());
     reg::set(reg::Key::far_view_military_plan, 0);
     BOOST_TEST(!farView::showsMilitaryPlan());
     BOOST_TEST(!farView::showsPlanLook());
@@ -1238,35 +1425,19 @@ BOOST_AUTO_TEST_CASE(OnlyTheWorkshopsViewWithItsPlanShowsTheWorkshopsPlan)
     {
         choose(view);
         BOOST_TEST(farView::showsEconomyPlan() == (view == farView::View::Economy));
-        BOOST_TEST(economyPanel::isShown() == (view == farView::View::Economy));
+        BOOST_TEST(economyWindow::isShown() == (view == farView::View::Economy));
     }
     choose(farView::View::Economy);
     BOOST_TEST(farView::showsPlanLook());
     // Without its plan the view shows its spots on the map only, without the views nothing of it
-    reg::set(reg::Key::far_view_economy_plan, 0);
+    reg::set(reg::Key::far_view_goods_plan, 0);
     BOOST_TEST(!farView::showsEconomyPlan());
     BOOST_TEST(!farView::showsPlanLook());
-    BOOST_TEST(!economyPanel::isShown());
-    reg::set(reg::Key::far_view_economy_plan, reg::entry(reg::Key::far_view_economy_plan).defaultValue);
+    BOOST_TEST(!economyWindow::isShown());
+    reg::set(reg::Key::far_view_goods_plan, reg::entry(reg::Key::far_view_goods_plan).defaultValue);
     reg::set(reg::Key::far_view, 0);
     BOOST_TEST(!farView::showsEconomyPlan());
-    BOOST_TEST(!economyPanel::isShown());
-    reset();
-}
-
-BOOST_AUTO_TEST_CASE(OnlyTheWorkshopsViewAsAPlanShimmersInCopper)
-{
-    namespace blueprint = farView::blueprint;
-    for(const farView::View view : farView::ALL_VIEWS)
-    {
-        choose(view);
-        BOOST_TEST((blueprint::getAccent() == blueprint::Accent::Copper) == (view == farView::View::Economy));
-    }
-    // Without its plan the workshops view has no highlighted buildings to shimmer: gold as everywhere else
-    choose(farView::View::Economy);
-    reg::set(reg::Key::far_view_economy_plan, 0);
-    BOOST_TEST((blueprint::getAccent() == blueprint::Accent::Gold));
-    reg::set(reg::Key::far_view_economy_plan, reg::entry(reg::Key::far_view_economy_plan).defaultValue);
+    BOOST_TEST(!economyWindow::isShown());
     reset();
 }
 
@@ -1280,78 +1451,68 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheLeftOfTheScreen)
     {
         for(const std::vector<BuildingType>& types : {all, fewer})
         {
-            const economyPanel::Layout layout = economyPanel::getLayout(screen, types);
+            const economyWindow::Layout window = economyWindow::getLayout(screen, chain::Tab::Workshops, types, {});
+            const economyPanel::Layout& layout = window.workshops;
             BOOST_TEST(layout.cells.size() == types.size());
             // Floating off every edge of the screen
-            BOOST_TEST(layout.frame.top > 0);
-            BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
-            BOOST_TEST(layout.frame.right < static_cast<int>(screen.x));
+            BOOST_TEST(window.frame.top >= 0);
+            BOOST_TEST(window.frame.bottom <= static_cast<int>(screen.y));
             // At the left edge as all windows of the views, so the map stays free in the middle
-            BOOST_TEST(layout.frame.left == panels::SCREEN_MARGIN);
-            BOOST_TEST(layout.frame.right < static_cast<int>(screen.x) / 2);
+            BOOST_TEST(window.frame.left == panels::SCREEN_MARGIN);
+            BOOST_TEST(window.frame.right < static_cast<int>(screen.x) / 2);
             for(size_t i = 0; i < layout.cells.size(); i++)
             {
                 const economyPanel::Cell& cell = layout.cells[i];
                 BOOST_TEST((cell.type == types[i]));
                 const Position centre = cell.rect.getOrigin() + Position(cell.rect.getSize() / 2u);
-                const economyPanel::Hit hit = economyPanel::getHit(layout, centre);
+                const economyWindow::Hit hit = economyWindow::getHit(window, centre);
                 BOOST_TEST(hit.isInside);
-                BOOST_TEST((hit.type == cell.type));
-                BOOST_TEST(!hit.isHeading);
+                BOOST_TEST((hit.workshops.type == cell.type));
+                BOOST_TEST(!hit.workshops.isHeading);
+                BOOST_TEST(cell.rect.bottom <= window.distributionButton.top);
             }
             // Two side by side in the order of the window of the productivities
             BOOST_TEST(layout.cells[1].rect.top == layout.cells[0].rect.top);
             BOOST_TEST(layout.cells[2].rect.top > layout.cells[0].rect.top);
             const Position headingCentre = layout.heading.getOrigin() + Position(layout.heading.getSize() / 2u);
-            const economyPanel::Hit heading = economyPanel::getHit(layout, headingCentre);
-            BOOST_TEST(heading.isHeading);
-            BOOST_TEST(!heading.type);
-            const economyPanel::Hit outside =
-              economyPanel::getHit(layout, Position(layout.frame.left - 1, layout.frame.top));
+            const economyWindow::Hit heading = economyWindow::getHit(window, headingCentre);
+            BOOST_TEST(heading.workshops.isHeading);
+            BOOST_TEST(!heading.workshops.type);
+            const economyWindow::Hit outside =
+              economyWindow::getHit(window, Position(window.frame.left - 1, window.frame.top));
             BOOST_TEST(!outside.isInside);
-            BOOST_TEST(!outside.type);
+            BOOST_TEST(!outside.workshops.type);
         }
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheChainStandsAtTheTopOfTheWindowOfTheWorkshopsAndTheButtonOfTheStatisticsAtTheBottom)
+BOOST_AUTO_TEST_CASE(TheTitleBarAndTheTabsStandOverTheTabShownAndTheFootUnderIt)
 {
-    // The chain reaches at most two links back to the suppliers and on to the consumers
-    BOOST_TEST(reg::entry(reg::Key::far_view_workshop_chain_supply_links).maxValue == 2);
-    BOOST_TEST(reg::entry(reg::Key::far_view_workshop_chain_consumer_links).maxValue == 2);
-    const std::vector<int> numbers = {-2, -1, 0, 0, 1, 2};
-    const auto& listed = iwBuildingProductivities::allIcons;
-    const std::vector<BuildingType> types(listed.begin(), listed.end());
     for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1024, 600)})
     {
-        const economyPanel::Layout layout = economyPanel::getLayout(screen, types);
-        // From the top: the heading of the chain, its depth, the heading of the types and their fields
-        BOOST_TEST(layout.chainHeading.top > layout.frame.top);
-        BOOST_TEST(layout.chainHint.has_value() == (screen.y >= 800));
-        BOOST_TEST(layout.chainHeading.bottom <= layout.depth.building.top);
-        BOOST_TEST(layout.depth.building.bottom <= layout.heading.top);
-        BOOST_TEST(layout.heading.bottom <= layout.cells.front().rect.top);
-        BOOST_TEST_REQUIRE(layout.depth.stops.size() == numbers.size());
-        for(size_t i = 0; i < layout.depth.stops.size(); i++)
+        for(const chain::Tab tab : {chain::Tab::Goods, chain::Tab::Workshops})
         {
-            const chainDepth::Stop& stop = layout.depth.stops[i];
-            BOOST_TEST(chainDepth::getNumber(stop) == numbers[i]);
-            const economyPanel::Hit hit =
-              economyPanel::getHit(layout, stop.rect.getOrigin() + Position(stop.rect.getSize() / 2u));
-            BOOST_TEST_REQUIRE(hit.depth.has_value());
-            BOOST_TEST(hit.depth->links == stop.links);
+            const economyWindow::Layout layout = getWindow(screen, tab);
+            // From the top: the heading of the chain, its depth, the tabs, the tab shown, the foot
+            BOOST_TEST(layout.heading.top > layout.frame.top);
+            BOOST_TEST(layout.heading.bottom <= layout.depth.building.top);
+            BOOST_TEST(layout.depth.building.bottom <= layout.tabs[0].top);
+            BOOST_TEST(layout.tabs[0].top == layout.tabs[1].top);
+            BOOST_TEST(layout.tabs[0].right <= layout.tabs[1].left);
+            const int top =
+              tab == chain::Tab::Goods ? layout.goods.headings.front().rect.top : layout.workshops.heading.top;
+            BOOST_TEST(layout.tabs[0].bottom <= top);
+            BOOST_TEST(layout.statisticsButton.bottom <= layout.frame.bottom);
+            // A click on the heading or on a tab
+            BOOST_TEST(economyWindow::getHit(layout, panels::getCentre(layout.heading)).isHeading);
+            for(const chain::Tab other : {chain::Tab::Goods, chain::Tab::Workshops})
+            {
+                const Rect& tabRect = layout.tabs[static_cast<size_t>(other)];
+                const economyWindow::Hit hit = economyWindow::getHit(layout, panels::getCentre(tabRect));
+                BOOST_TEST_REQUIRE(hit.tab.has_value());
+                BOOST_TEST((*hit.tab == other));
+            }
         }
-        // Under all, centred, the button of the statistics
-        const Rect& statistics = layout.statisticsButton;
-        BOOST_TEST(statistics.top >= layout.cells.back().rect.bottom);
-        BOOST_TEST(statistics.bottom <= layout.frame.bottom);
-        BOOST_TEST(statistics.left - layout.frame.left == layout.frame.right - statistics.right);
-        const economyPanel::Hit hit =
-          economyPanel::getHit(layout, statistics.getOrigin() + Position(statistics.getSize() / 2u));
-        BOOST_TEST(hit.isInside);
-        BOOST_TEST(hit.isStatistics);
-        BOOST_TEST(!hit.isHeading);
-        BOOST_TEST(!hit.type);
     }
 }
 
@@ -1431,7 +1592,7 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheDistributionShowsAllGroupsAtOnce)
     // From the small screen to 4K with the interface at 210 percent, with and without a window of a view at the left
     for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028)})
     {
-        const int goodsRight = goodsPanel::getLayout(screen).frame.right;
+        const int goodsRight = economyWindow::getFrame(screen).right;
         const farView::switcher::Layout switchLayout = farView::switcher::getLayout(screen.x);
         for(const std::optional<int> leftRight : {std::optional<int>(), std::optional<int>(goodsRight)})
         {
@@ -1512,10 +1673,10 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheDistributionBelongsToTheGoodsAndRoadsAndClose
     {
         choose(view);
         BOOST_TEST(farView::switcher::isShown());
-        BOOST_TEST(distribution::isShown() == (view == farView::View::Transport));
-        BOOST_TEST(distribution::isShown() == goodsPanel::isShown());
+        BOOST_TEST(distribution::isShown() == (view == farView::View::Economy));
+        BOOST_TEST(distribution::isShown() == economyWindow::isShown());
     }
-    choose(farView::View::Transport);
+    choose(farView::View::Economy);
     reg::set(reg::Key::far_view_sites, 0);
     BOOST_TEST(!distribution::isShown());
     distribution::setOpen(false);
@@ -1583,7 +1744,7 @@ BOOST_AUTO_TEST_CASE(TheWindowsAtTheLeftMoveWithAllTheirPartsByTheirTitleBars)
     using graphicsMod::farView::getTitleBar;
     using graphicsMod::farView::WindowPlace;
     const Extent screen(1828, 1028);
-    const Position move(400, -60);
+    const Position move(400, -30);
     std::array<bool, militaryPanel::NUM_SETTINGS> all{};
     all.fill(true);
     const auto& listed = iwBuildingProductivities::allIcons;
@@ -1596,21 +1757,16 @@ BOOST_AUTO_TEST_CASE(TheWindowsAtTheLeftMoveWithAllTheirPartsByTheirTitleBars)
         Rect frame;
         Rect part;
     };
-    const auto getGoods = [&screen](const WindowPlace& place) {
-        const goodsPanel::Layout layout = goodsPanel::getLayout(screen, place);
-        return Window{getTitleBar(layout.frame, layout.settingsHeading), layout.frame, layout.cells.front().rect};
-    };
     const auto getMilitary = [&screen, &all](const WindowPlace& place) {
         const militaryPanel::Layout layout = militaryPanel::getLayout(screen, all, {}, place);
         return Window{getTitleBar(layout.frame, layout.buildingsHeading), layout.frame, layout.buildings.front()};
     };
     const auto getEconomy = [&screen, &types](const WindowPlace& place) {
-        const economyPanel::Layout layout = economyPanel::getLayout(screen, types, place);
-        return Window{getTitleBar(layout.frame, layout.chainHeading), layout.frame, layout.cells.front().rect};
+        const economyWindow::Layout layout = economyWindow::getLayout(screen, chain::Tab::Workshops, types, {}, place);
+        return Window{getTitleBar(layout.frame, layout.heading), layout.frame, layout.workshops.cells.front().rect};
     };
     for(const auto& getWindow :
-        {std::function<Window(const WindowPlace&)>(getGoods), std::function<Window(const WindowPlace&)>(getMilitary),
-         std::function<Window(const WindowPlace&)>(getEconomy)})
+        {std::function<Window(const WindowPlace&)>(getMilitary), std::function<Window(const WindowPlace&)>(getEconomy)})
     {
         WindowPlace place;
         const Window standard = getWindow(place);

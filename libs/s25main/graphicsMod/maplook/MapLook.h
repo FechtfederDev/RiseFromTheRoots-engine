@@ -7,6 +7,7 @@
 #include "DrawPoint.h"
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace graphicsMod::frame {
@@ -164,11 +165,18 @@ const std::vector<Light>& getLights();
 
 /// The terrain of the image starts its roads: those of the frame before are gone. True if they are collected.
 bool beginRoads(const frame::FrameContext& context);
+/// What a piece of road lies on: a waterway has no body on the water, only its light
+enum class RoadBed
+{
+    Ground,
+    Water
+};
 /// A piece of road from (x1, y1) to (x2, y2) in pixels of the map as the terrain draws it, after beginRoads returned
 /// true, with the share of the light of the roads it gets (1: the light of the stage of map_look_roads; at most
 /// roadTraffic::getLightScale of the stage of map_look_traffic) and the share of the width of that light (1: the
 /// width of the frame, above 0)
-void addRoad(float x1, float y1, float x2, float y2, float lightShare, float widthShare = 1.f);
+void addRoad(float x1, float y1, float x2, float y2, float lightShare, float widthShare = 1.f,
+             RoadBed bed = RoadBed::Ground);
 /// Number of pieces of road collected in this frame
 size_t getNumRoads();
 /// Radius of the light of the roads of roadStage in world pixels at screenPerWorld screen pixels per world pixel (zoom
@@ -176,8 +184,18 @@ size_t getNumRoads();
 float getRoadLightRadius(float screenPerWorld, unsigned roadStage);
 /// A sprite of the objects of the image is drawn from these arrays (numVertices vertices, 2 floats each; nullptr: the
 /// vertex arrays set in GL) with texture, its alpha test at minAlpha. Kept for the colour pass if what is drawn now
-/// keeps its colour (buildings, flags, figures) and the far view is shown.
-void addSprite(unsigned texture, int numVertices, float minAlpha, const frame::SpriteArrays* arrays);
+/// keeps its colour (buildings, flags, figures) and the far view is shown. fadeShare: the share of a frame of a
+/// blended sway in its crossfade (treePace::getDrawnFadeShare), empty for a sprite drawn alone.
+void addSprite(unsigned texture, int numVertices, float minAlpha, const frame::SpriteArrays* arrays,
+               std::optional<float> fadeShare = std::nullopt);
+/// The plan look gives a highlighted object its own colours by its cover: none up to KEPT_FROM, all of them
+/// 1 / KEPT_GAIN above it
+constexpr float KEPT_FROM = 0.35f;
+constexpr float KEPT_GAIN = 3.f;
+/// The cover of a frame with this share in the crossfade of two: the covers of both add up to 1, and alone its colours
+/// come in evenly with the share (but for the first and the last tenth), not only in the third of the way the gain of
+/// the plan look spans
+float getFadeCover(float fadeShare);
 /// What is drawn from now on (until it is called again with false) is highlighted: in the blueprint view it keeps its
 /// colour while the other objects are toned. pulseLevel: the level of its pulse from 0 to 1 (a workshop of the
 /// workshops view, workshops::getPulseLevel), into the blue of the cover where it is drawn. share: how much it is

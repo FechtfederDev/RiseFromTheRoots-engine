@@ -16,6 +16,7 @@
 #include <glad/glad.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -59,6 +60,9 @@ namespace {
     // The full screen quad of the object shadows
     const graphicsMod::glsl::Source VERTEX_SHADER("light/ObjectShadow.vert.glsl");
     const graphicsMod::glsl::Source FRAGMENT_SHADER("maplook/MapLook.colour.frag.glsl");
+    // The sprites of the batch with their vertex colors
+    const graphicsMod::glsl::Source FADE_VERTEX_SHADER("sprites/SoftEdge.vert.glsl");
+    const graphicsMod::glsl::Source FADE_FRAGMENT_SHADER("maplook/MapLook.fade.frag.glsl");
 
     /// Sets the program and the texture of the lights up on first use; false if they are not available
     bool ensureGl(Gl& g)
@@ -73,6 +77,8 @@ namespace {
             fallback::require(g.fb.load(glContext::getProcLoader()), "no framebuffer objects");
             g.program = glProgram::build(VERTEX_SHADER, FRAGMENT_SHADER, "map look shader", "map look shader",
                                          "map look program");
+            g.fadeProgram = glProgram::build(FADE_VERTEX_SHADER, FADE_FRAGMENT_SHADER, "map look fade shader",
+                                             "map look fade shader", "map look fade program");
         } catch(const std::exception& e)
         {
             reg::fail(reg::Key::map_look, e.what());
@@ -101,6 +107,10 @@ namespace {
         g.planStrong = glGetUniformLocation(program, "planStrong");
         g.planOrigin = glGetUniformLocation(program, "planOrigin");
         g.planScale = glGetUniformLocation(program, "planScale");
+        glUseProgram(g.fadeProgram.get());
+        glUniform1i(glGetUniformLocation(g.fadeProgram.get(), "uTex"), 0);
+        glUniform1f(glGetUniformLocation(g.fadeProgram.get(), "uColorScale"), 1.f);
+        g.fadeMinAlpha = glGetUniformLocation(g.fadeProgram.get(), "uMinAlpha");
         glUseProgram(0);
         createLightTexture(g);
         return true;
@@ -227,6 +237,9 @@ namespace {
                     break;
                 if(sprite.onlyCover && mode != SpriteMode::Alpha)
                     continue;
+                // (the cover takes the frames of a blended sway by their shares, drawFading)
+                if(sprite.fadeShare && !asLayers)
+                    continue;
                 // (in the blueprint view only the highlighted objects keep their colour)
                 if(mode == SpriteMode::Cover && farView::showsPlanLook() && !sprite.isHighlighted)
                     continue;
@@ -267,6 +280,61 @@ namespace {
         glColor4f(1.f, 1.f, 1.f, 1.f);
     }
 
+    /// The frames of the blended sways into the cover bound now, each by its share in its crossfade, added up: the two
+    /// of a tree cover like one sprite, and where only one of them has leaves the cover follows its share without a
+    /// jump. (The brightest of both would hold the whole of a frame from the first trace of it on, so the edge of the
+    /// crown would jump between its colours and the plan with every frame.)
+    void drawFading(const Gl& g, State& s)
+    {
+        glBlendEquation(GL_FUNC_ADD);
+        glBlendFunc(GL_ONE, GL_ONE);
+        glUseProgram(g.fadeProgram.get());
+        glEnableClientState(GL_COLOR_ARRAY);
+        const auto toByte = [](const float value) { return static_cast<GLubyte>(std::lround(value * 255.f)); };
+        for(size_t begin = 0; begin < s.sprites.size();)
+        {
+            const Sprite& first = s.sprites[begin];
+            size_t end = begin;
+            for(; end < s.sprites.size(); end++)
+            {
+                const Sprite& sprite = s.sprites[end];
+                if(sprite.texture != first.texture || sprite.minAlpha != first.minAlpha)
+                    break;
+                if(!sprite.fadeShare)
+                    continue;
+                const bool keepsColour = !sprite.onlyCover && (sprite.isHighlighted || !farView::showsPlanLook());
+                const float cover = keepsColour ? getFadeCover(*sprite.fadeShare) : 0.f;
+                // (a highlighted tree is no object of the plan look, which would outline the soft edge of its crown)
+                const float object = keepsColour && farView::showsPlanLook() ? 0.f : *sprite.fadeShare;
+                const std::array<GLubyte, 4> color = {toByte(cover * sprite.highlightShare), 0,
+                                                      toByte(cover * sprite.pulseLevel), toByte(object)};
+                const auto from = static_cast<std::ptrdiff_t>(sprite.first * 2u);
+                const auto to = static_cast<std::ptrdiff_t>((sprite.first + sprite.count) * 2u);
+                s.vertices.insert(s.vertices.end(), s.spriteVertices.begin() + from, s.spriteVertices.begin() + to);
+                s.texCoords.insert(s.texCoords.end(), s.spriteTexCoords.begin() + from, s.spriteTexCoords.begin() + to);
+                for(size_t i = 0; i < sprite.count; i++)
+                    s.colors.insert(s.colors.end(), color.begin(), color.end());
+            }
+            if(!s.vertices.empty())
+            {
+                glUniform1f(g.fadeMinAlpha, first.minAlpha);
+                glBindTexture(GL_TEXTURE_2D, first.texture);
+                glVertexPointer(2, GL_FLOAT, 0, s.vertices.data());
+                glTexCoordPointer(2, GL_FLOAT, 0, s.texCoords.data());
+                glColorPointer(4, GL_UNSIGNED_BYTE, 0, s.colors.data());
+                glDrawArrays(GL_QUADS, 0, static_cast<GLsizei>(s.vertices.size() / 2u));
+            }
+            s.vertices.clear();
+            s.texCoords.clear();
+            s.colors.clear();
+            begin = end;
+        }
+        glDisableClientState(GL_COLOR_ARRAY);
+        glColor4f(1.f, 1.f, 1.f, 1.f);
+        glUseProgram(0);
+        glBlendEquation(GL_MAX);
+    }
+
     /// Draws what covers the pixels and the glow into their targets in the matrices of the world
     void drawTargets(Gl& g, State& s, const Params& p, const bool colouring, const GLuint prevFbo)
     {
@@ -295,6 +363,8 @@ namespace {
                 glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
                 drawSprites(s, SpriteMode::Alpha);
             }
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, s.coverObjects ? GL_TRUE : GL_FALSE);
+            drawFading(g, s);
             glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         }
         g.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, g.glowFbo.get());

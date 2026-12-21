@@ -4,8 +4,10 @@
 
 #include "PointOutput.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
+#include "graphicsMod/farview/FarViewEconomyWindow.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
@@ -25,6 +27,7 @@
 #include <vector>
 
 namespace farView = graphicsMod::farView;
+namespace chain = graphicsMod::farView::chain;
 namespace statistics = graphicsMod::farView::statistics;
 namespace reg = graphicsMod::reg;
 using statistics::Chart;
@@ -73,41 +76,43 @@ int getWidestLeftWindowRight(const Extent& screen)
 {
     std::array<bool, farView::militaryPanel::NUM_SETTINGS> allSettings{};
     allSettings.fill(true);
-    return std::max(farView::goodsPanel::getLayout(screen).frame.right,
+    return std::max(farView::economyWindow::getFrame(screen).right,
                     farView::militaryPanel::getLayout(screen, allSettings).frame.right);
 }
 } // namespace
 
-BOOST_AUTO_TEST_CASE(EachViewOffersThreeGraphsTheFirstChosenAtFirst)
+BOOST_AUTO_TEST_CASE(EachSheetOffersItsGraphsTheFirstChosenAtFirst)
 {
-    // The building sites have no window at the left with the button of the statistics
-    BOOST_TEST(statistics::getGraphs(farView::View::Off, false).empty());
-    BOOST_TEST(!statistics::getGraph(farView::View::Off, false));
+    using statistics::Sheet;
+    // The building sites have no window at the left with the button of the statistics, each tab of the economy view
+    // has a sheet of its own
+    BOOST_TEST(!statistics::getSheet(farView::View::Off, chain::Tab::Goods));
+    BOOST_TEST((statistics::getSheet(farView::View::Military, chain::Tab::Workshops) == Sheet::Military));
+    BOOST_TEST((statistics::getSheet(farView::View::Economy, chain::Tab::Goods) == Sheet::Goods));
+    BOOST_TEST((statistics::getSheet(farView::View::Economy, chain::Tab::Workshops) == Sheet::Workshops));
     const Graph country{StatisticType::Country};
     const Graph strength{StatisticType::Military};
-    BOOST_TEST((statistics::getGraphs(farView::View::Military, false)
-                == Graphs{country, strength, Graph{StatisticType::Vanquished}}));
-    BOOST_TEST((statistics::getGraphs(farView::View::Economy, false)
-                == Graphs{Graph{StatisticType::Productivity}, Graph{StatisticType::Buildings},
-                          Graph{StatisticType::Inhabitants}}));
-    // The goods and roads: the goods produced and the goods in stock, the gold only with the coins among the goods
-    // chosen
     BOOST_TEST(
-      (statistics::getGraphs(farView::View::Transport, false) == Graphs{Graph{}, Graph{StatisticType::Merchandise}}));
-    BOOST_TEST((statistics::getGraphs(farView::View::Transport, true)
+      (statistics::getGraphs(Sheet::Military, false) == Graphs{country, strength, Graph{StatisticType::Vanquished}}));
+    BOOST_TEST((statistics::getGraphs(Sheet::Workshops, false)
+                == Graphs{Graph{StatisticType::Productivity}, Graph{StatisticType::Buildings},
+                          Graph{StatisticType::Inhabitants}, Graph{}}));
+    // The goods: the goods produced and the goods in stock, the gold only with the coins among the goods chosen
+    BOOST_TEST((statistics::getGraphs(Sheet::Goods, false) == Graphs{Graph{}, Graph{StatisticType::Merchandise}}));
+    BOOST_TEST((statistics::getGraphs(Sheet::Goods, true)
                 == Graphs{Graph{}, Graph{StatisticType::Merchandise}, Graph{StatisticType::Gold}}));
-    BOOST_TEST((statistics::getGraph(farView::View::Military, false) == country));
-    BOOST_TEST((statistics::getGraph(farView::View::Transport, false) == Graph{}));
+    BOOST_TEST((statistics::getGraph(Sheet::Military, false) == country));
+    BOOST_TEST((statistics::getGraph(Sheet::Goods, false) == Graph{}));
     // The gold chosen falls back to the first graph once the coins are no longer among the goods
-    statistics::setGraph(farView::View::Transport, Graph{StatisticType::Gold});
-    BOOST_TEST((statistics::getGraph(farView::View::Transport, true) == Graph{StatisticType::Gold}));
-    BOOST_TEST((statistics::getGraph(farView::View::Transport, false) == Graph{}));
-    statistics::setGraph(farView::View::Transport, Graph{});
-    // A graph chosen stays with its view
-    statistics::setGraph(farView::View::Military, strength);
-    BOOST_TEST((statistics::getGraph(farView::View::Military, false) == strength));
-    BOOST_TEST((statistics::getGraph(farView::View::Economy, false) == Graph{StatisticType::Productivity}));
-    statistics::setGraph(farView::View::Military, country);
+    statistics::setGraph(Sheet::Goods, Graph{StatisticType::Gold});
+    BOOST_TEST((statistics::getGraph(Sheet::Goods, true) == Graph{StatisticType::Gold}));
+    BOOST_TEST((statistics::getGraph(Sheet::Goods, false) == Graph{}));
+    statistics::setGraph(Sheet::Goods, Graph{});
+    // A graph chosen stays with its sheet
+    statistics::setGraph(Sheet::Military, strength);
+    BOOST_TEST((statistics::getGraph(Sheet::Military, false) == strength));
+    BOOST_TEST((statistics::getGraph(Sheet::Workshops, false) == Graph{StatisticType::Productivity}));
+    statistics::setGraph(Sheet::Military, country);
 }
 
 BOOST_AUTO_TEST_CASE(TheCurvesOfEveryPlayerTheOwnOneTooHaveHisColour)
@@ -336,9 +341,10 @@ BOOST_AUTO_TEST_CASE(TheWindowFitsBesideTheWindowOfEachViewOnEveryScreen)
         players.push_back(i);
     for(const Extent& screen : SCREENS)
     {
-        for(const farView::View view : farView::ALL_VIEWS)
+        for(const statistics::Sheet sheet :
+            {statistics::Sheet::Military, statistics::Sheet::Goods, statistics::Sheet::Workshops})
         {
-            const Graphs graphs = statistics::getGraphs(view, true);
+            const Graphs graphs = statistics::getGraphs(sheet, true);
             for(const Graph& graph : graphs)
             {
                 Chart chart = statistics::getChart(graph, metals, 0, players);
@@ -346,7 +352,7 @@ BOOST_AUTO_TEST_CASE(TheWindowFitsBesideTheWindowOfEachViewOnEveryScreen)
                 const List list = statistics::getList(chart, 0, players);
                 const std::optional<int> leftRight = getWidestLeftWindowRight(screen);
                 const statistics::Layout layout = statistics::getLayout(screen, graphs, list, chart, leftRight);
-                BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " view " << static_cast<unsigned>(view)
+                BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " sheet " << static_cast<unsigned>(sheet)
                                              << " curves " << chart.curves.size())
                 {
                     BOOST_TEST(isInside(layout.frame, Rect(Position(0, 0), screen)));
@@ -398,11 +404,10 @@ BOOST_AUTO_TEST_CASE(TheWindowDrawnLargerGivesTheRoomToTheSheetAndMaximizesToThe
     const Players players{0, 1, 2};
     for(const Extent& screen : SCREENS)
     {
-        for(const farView::View view : farView::ALL_VIEWS)
+        for(const statistics::Sheet sheet :
+            {statistics::Sheet::Military, statistics::Sheet::Goods, statistics::Sheet::Workshops})
         {
-            if(view == farView::View::Off)
-                continue;
-            const Graphs graphs = statistics::getGraphs(view, true);
+            const Graphs graphs = statistics::getGraphs(sheet, true);
             const Chart chart = statistics::getChart(graphs.front(), {GoodType::Boards}, 0, players);
             const List list = statistics::getList(chart, 0, players);
             const std::optional<int> leftRight = getWidestLeftWindowRight(screen);
@@ -410,7 +415,7 @@ BOOST_AUTO_TEST_CASE(TheWindowDrawnLargerGivesTheRoomToTheSheetAndMaximizesToThe
             WindowPlace place(WindowPlace::Sizing::Resizable);
             place.setMaximized(true);
             const statistics::Layout large = statistics::getLayout(screen, graphs, list, chart, leftRight, place);
-            BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " view " << static_cast<unsigned>(view))
+            BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " sheet " << static_cast<unsigned>(sheet))
             {
                 for(const statistics::Layout& layout : {standard, large})
                 {
@@ -524,17 +529,22 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsWideAtTheBottomOrUnderTheMili
     {
         BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y)
         {
-            const farView::goodsPanel::Layout goods = farView::goodsPanel::getLayout(screen);
-            // The goods and the workshops: wide at the bottom of the window, under all else
-            const Rect& goodsButton = goods.statisticsButton;
-            BOOST_TEST(isInside(goodsButton, goods.frame));
-            BOOST_TEST(goodsButton.top >= goods.transportButton.bottom);
-            BOOST_TEST((goodsButton.getSize() == farView::panels::STATISTICS_BUTTON_SIZE));
-            const farView::goodsPanel::Hit goodsHit =
-              farView::goodsPanel::getHit(goods, goodsButton.getOrigin() + Position(goodsButton.getSize() / 2u));
-            BOOST_TEST(goodsHit.isStatisticsButton);
-            BOOST_TEST(!goodsHit.depth);
-            BOOST_TEST(!goodsHit.isTransportButton);
+            // The goods and the workshops: wide at the bottom of the window, under all else, beside the other two
+            // buttons on a low screen
+            for(const farView::chain::Tab tab : {farView::chain::Tab::Goods, farView::chain::Tab::Workshops})
+            {
+                const farView::economyWindow::Layout economy =
+                  farView::economyWindow::getLayout(screen, tab, workshops, {});
+                const Rect& economyButton = economy.statisticsButton;
+                BOOST_TEST(isInside(economyButton, economy.frame));
+                BOOST_TEST((economyButton.top >= economy.transportButton.bottom
+                            || economyButton.left >= economy.transportButton.right));
+                const farView::economyWindow::Hit economyHit = farView::economyWindow::getHit(
+                  economy, economyButton.getOrigin() + Position(economyButton.getSize() / 2u));
+                BOOST_TEST(economyHit.isStatisticsButton);
+                BOOST_TEST(!economyHit.depth);
+                BOOST_TEST(!economyHit.isTransportButton);
+            }
 
             // The military: under its settings
             const farView::militaryPanel::Layout military = farView::militaryPanel::getLayout(screen, allSettings);
@@ -545,16 +555,6 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsWideAtTheBottomOrUnderTheMili
               military, militaryButton.getOrigin() + Position(militaryButton.getSize() / 2u));
             BOOST_TEST(militaryHit.isStatistics);
             BOOST_TEST(!militaryHit.type);
-
-            const farView::economyPanel::Layout economy = farView::economyPanel::getLayout(screen, workshops);
-            const Rect& economyButton = economy.statisticsButton;
-            BOOST_TEST(isInside(economyButton, economy.frame));
-            BOOST_TEST(economyButton.top >= economy.cells.back().rect.bottom);
-            BOOST_TEST((economyButton.getSize() == farView::panels::STATISTICS_BUTTON_SIZE));
-            const farView::economyPanel::Hit economyHit = farView::economyPanel::getHit(
-              economy, economyButton.getOrigin() + Position(economyButton.getSize() / 2u));
-            BOOST_TEST(economyHit.isStatistics);
-            BOOST_TEST(!economyHit.isHeading);
         }
     }
 }

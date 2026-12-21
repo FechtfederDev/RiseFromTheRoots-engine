@@ -29,6 +29,8 @@ namespace {
     std::optional<MapPoint> currentNode;
     /// Share of the frame of a blend drawn now (getDrawnShare)
     std::optional<float> drawnShare;
+    /// Its share in the crossfade (getDrawnFadeShare)
+    std::optional<float> drawnFadeShare;
 
     /// Frame of the sway of a grown tree that bmp is
     struct Frame
@@ -86,6 +88,13 @@ Blend getBlend(const unsigned step)
     return Blend{next, frame, 1.f - share};
 }
 
+float getFadeShare(const Blend& blend, const unsigned frame)
+{
+    if(frame == blend.below)
+        return 1.f - blend.aboveShare;
+    return frame == blend.above ? blend.aboveShare : 0.f;
+}
+
 TreeScope::TreeScope(const MapPoint pt) : prevNode_(currentNode)
 {
     currentNode = pt;
@@ -120,20 +129,28 @@ bool draw(glSmartBitmap& bmp, const DrawPoint& drawPt, const unsigned color, con
     if(!hdAssets::getTexture(below) || !hdAssets::getTexture(above))
         return false;
     drawnShare = 1.f;
+    drawnFadeShare = getFadeShare(blend, blend.below);
     drawWhole(below, drawPt, color, playerColor);
     const auto alpha = static_cast<unsigned>(std::lround(blend.aboveShare * static_cast<float>(MAX_ALPHA)));
     if(alpha > 0)
     {
         drawnShare = static_cast<float>(alpha) / static_cast<float>(MAX_ALPHA);
+        drawnFadeShare = getFadeShare(blend, blend.above);
         drawWhole(above, drawPt, setAlpha(color, alpha), playerColor);
     }
     drawnShare.reset();
+    drawnFadeShare.reset();
     return true;
 }
 
 std::optional<float> getDrawnShare()
 {
     return drawnShare;
+}
+
+std::optional<float> getDrawnFadeShare()
+{
+    return drawnFadeShare;
 }
 
 bool showsOriginalShadow(const float share)

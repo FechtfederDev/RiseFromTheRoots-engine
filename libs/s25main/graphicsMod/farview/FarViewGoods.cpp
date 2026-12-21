@@ -393,13 +393,16 @@ ChainRole getRole(const GoodType good, const BuildingType type, const Depth dept
     return getPlace(good, type, depth).role;
 }
 
-PlaceTable getChainPlaces(const GoodType good, const Depth depth, const std::function<bool(BuildingType)>& has)
+PlaceTable getChainPlaces(const GoodType good, const Depth depth, const std::function<bool(BuildingType)>& has,
+                          const std::vector<BuildingType>& middle)
 {
     PlaceTable places;
     for(const BuildingType type : helpers::EnumRange<BuildingType>{})
     {
         places[type] = getPlace(good, type, depth);
-        if(!has(type))
+        const bool isOutOfMiddle =
+          places[type].role == ChainRole::Producer && !middle.empty() && !helpers::contains(middle, type);
+        if(!has(type) || isOutOfMiddle)
             places[type].role = ChainRole::None;
     }
     // The suppliers link by link away from the producers: kept where a building of the link before is kept
@@ -509,7 +512,7 @@ Params getParams()
 }
 
 std::vector<ChainMember> getChainMembers(const GamePlayer& player, const GoodType good, const PlaceTable& places,
-                                         const size_t max)
+                                         const size_t max, const bool hasStores)
 {
     std::vector<ChainMember> members;
     const auto add = [&members](const noBaseBuilding& building, const ChainPlace& place) {
@@ -535,7 +538,7 @@ std::vector<ChainMember> getChainMembers(const GamePlayer& player, const GoodTyp
     }
     for(const nobBaseWarehouse* store : reg.getStorehouses())
     {
-        if(getStored(*store, good) > 0)
+        if(hasStores && getStored(*store, good) > 0)
             add(*store, getStorePlace(store->getBuildingType()));
     }
     std::stable_sort(members.begin(), members.end(), [](const ChainMember& lhs, const ChainMember& rhs) {
@@ -549,19 +552,6 @@ std::vector<ChainMember> getChainMembers(const GamePlayer& player, const GoodTyp
 bool takesCoins(const bool isGoldDisabled, const unsigned numCoins)
 {
     return !isGoldDisabled || numCoins > 0;
-}
-
-std::vector<ChainPlace> getChainTypes(const std::vector<GoodType>& goods, const Depth depth)
-{
-    PlaceTable places;
-    for(const GoodType good : goods)
-        mergePlaces(places, getChainPlaces(good, depth, [](BuildingType) { return true; }));
-    std::vector<ChainPlace> types;
-    std::copy_if(places.begin(), places.end(), std::back_inserter(types),
-                 [](const ChainPlace& place) { return place.role != ChainRole::None; });
-    std::stable_sort(types.begin(), types.end(),
-                     [](const ChainPlace& lhs, const ChainPlace& rhs) { return lhs.stage < rhs.stage; });
-    return types;
 }
 
 unsigned getRoleColor(const ChainRole role)
@@ -588,11 +578,6 @@ std::vector<Spot> GoodsRenderer::getSpots(const BuildingFacts& building) const
                        * std::min(1.f, static_cast<float>(building.stored) / static_cast<float>(STORE_FULL_PIECES)));
     return {Spot{building.x, building.y - BUILDING_CENTRE_UP, ROLE_RADIUS_NODES * NODE_WIDTH, strength,
                  getRoleColor(building.role)}};
-}
-
-bool isLit(const unsigned viewerId, const unsigned ownerId, const std::optional<GoodType> good)
-{
-    return good && isOwnLand(viewerId, ownerId + 1u) && isChosen(*good);
 }
 
 Spot getWareSpot(const float x, const float y, const bool isCarried)

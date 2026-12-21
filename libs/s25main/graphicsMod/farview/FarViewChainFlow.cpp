@@ -6,8 +6,10 @@
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewRoadLooks.h"
 #include "graphicsMod/farview/FarViewThreads.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -15,14 +17,11 @@
 #include "graphicsMod/roadglow/RoadGlow.h"
 #include "graphicsMod/ui/UiMenuTreeMotion.h"
 #include "graphicsMod/ui/UiPainter.h"
-#include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <set>
-#include <tuple>
 
 namespace graphicsMod::farView::chainFlow {
 
@@ -46,51 +45,42 @@ namespace {
     constexpr float TRAIL_FADE = 0.28f;
     /// A light fades in and out over this length at the ends of a way
     constexpr float FADE_PX = 24.f;
-    /// Lights nearer than this to one already drawn of the same direction are left out (in pixels of the world): the
-    /// ways of many workshops to the same partner share their roads and their lights
-    constexpr float SAME_LIGHT_PX = 2.f;
+    /// Share of the lights of the flow over the gold roads and their threads: a hint of the way the goods go, under
+    /// the roads of the chain
+    constexpr float FLOW_SHARE = 0.5f;
 
     tok::Rgba scaled(const tok::Rgba color, const float opacity)
     {
         return tok::withAlpha(color, std::clamp(opacity, 0.f, 1.f));
     }
 
-    /// The path of a way with the bends of the light of the roads rounded, and for each of its pieces whether the
-    /// viewer may see the lights on it
+    /// The path of a way with the bends of the light of the roads rounded, and the opacity of the lights at each of its
+    /// points
     struct Path
     {
         std::vector<PointF> points;
         std::vector<float> lengths;
-        std::vector<bool> isSeen;
+        std::vector<float> opacities;
     };
 
-    Path getPath(const GameWorldViewer& viewer, const std::vector<MapPoint>& nodes, const std::vector<PointF>& points,
-                 const float maxDeviation)
+    Path getPath(const std::vector<PointF>& points, const std::vector<float>& opacities, const float maxDeviation)
     {
-        RTTR_Assert(nodes.size() == points.size());
-        const auto isSeen = [&viewer](const MapPoint pt) {
-            return viewer.getVisibility(pt) == Visibility::Visible
-                   && isOwnLand(viewer.getPlayerId(), viewer.getWorld().getNode(pt).owner);
-        };
+        RTTR_Assert(opacities.size() == points.size());
         std::vector<std::array<roadGlow::Vec2, 2>> pieces;
-        std::vector<bool> isPieceSeen;
         for(size_t i = 0; i + 1 < points.size(); i++)
-        {
-            if(points[i].x == points[i + 1].x && points[i].y == points[i + 1].y)
-                continue;
             pieces.push_back({{{points[i].x, points[i].y}, {points[i + 1].x, points[i + 1].y}}});
-            isPieceSeen.push_back(isSeen(nodes[i]) && isSeen(nodes[i + 1]));
-        }
         Path path;
         const roadGlow::Lines lines = roadGlow::roundBends(pieces, maxDeviation);
+        RTTR_Assert(lines.ends.size() == pieces.size());
         size_t first = 0;
         for(size_t i = 0; i < lines.ends.size(); i++)
         {
+            const size_t last = lines.ends[i] - 1;
             // (each line starts where the one before it ends)
-            for(size_t k = path.points.empty() ? first : first + 1; k < lines.ends[i]; k++)
+            for(size_t k = path.points.empty() ? first : first + 1; k <= last; k++)
             {
-                if(!path.points.empty())
-                    path.isSeen.push_back(isPieceSeen[i]);
+                const float share = static_cast<float>(k - first) / static_cast<float>(last - first);
+                path.opacities.push_back(opacities[i] + ((opacities[i + 1] - opacities[i]) * share));
                 path.points.emplace_back(lines.points[k][0], lines.points[k][1]);
             }
             first = lines.ends[i];
@@ -99,12 +89,15 @@ namespace {
         return path;
     }
 
-    /// The piece of the path a length along it lies on
-    size_t getPieceAt(const Path& path, const float length)
+    /// The opacity of the lights at a length along the path
+    float getOpacityAt(const Path& path, const float length)
     {
         const auto it = std::upper_bound(path.lengths.begin(), path.lengths.end(), length);
-        const auto after = static_cast<size_t>(std::distance(path.lengths.begin(), it));
-        return std::clamp<size_t>(after, 1, path.points.size() - 1) - 1;
+        const auto after =
+          std::clamp<size_t>(static_cast<size_t>(std::distance(path.lengths.begin(), it)), 1, path.points.size() - 1);
+        const float start = path.lengths[after - 1], piece = path.lengths[after] - start;
+        const float share = piece > 0.f ? std::clamp((length - start) / piece, 0.f, 1.f) : 0.f;
+        return path.opacities[after - 1] + ((path.opacities[after] - path.opacities[after - 1]) * share);
     }
 
     void addLight(uiPainter::Batch& batch, const Path& path, const float at, const float perPixel,
@@ -126,9 +119,13 @@ namespace {
     }
 } // namespace
 
-float getSpeedPx()
+Params getParams()
 {
-    return static_cast<float>(reg::value(reg::Key::far_view_workshop_chain_speed_px));
+    const auto share = [](const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; };
+    return Params{FLOW_SHARE * share(reg::Key::far_view_workshop_chain_percent)
+                    * share(reg::Key::far_view_workshop_chain_pulse_percent),
+                  static_cast<float>(std::max(1, reg::value(reg::Key::far_view_workshop_chain_period_s))),
+                  static_cast<float>(reg::value(reg::Key::far_view_workshop_chain_speed_px))};
 }
 
 tok::Rgba getColor(const bool isSupply)
@@ -164,44 +161,47 @@ float getFade(const float position, const float length, const float fade)
     return std::min(math::smoothstep(0.f, fade, position), math::smoothstep(0.f, fade, length - position));
 }
 
-void draw(const frame::FrameContext& context, const goods::Threads& threads, const std::vector<Flow>& flows,
-          const float period)
+std::vector<float> getNodeOpacities(const std::vector<float>& lights)
 {
-    if(flows.empty() || !context.world.viewer || !mapLook::isGlowing(context))
+    if(lights.empty())
+        return {};
+    std::vector<float> opacities{lights.front()};
+    for(size_t i = 1; i < lights.size(); i++)
+        opacities.push_back(std::min(lights[i - 1], lights[i]));
+    opacities.push_back(lights.back());
+    return opacities;
+}
+
+void draw(const frame::FrameContext& context, const goods::Threads& threads)
+{
+    const Params params = getParams();
+    const std::vector<blueprint::GoldWay>& ways = blueprint::getGoldWays();
+    if(!showsEconomyPlan() || !(params.opacity > 0.f) || ways.empty() || !context.world.viewer
+       || !mapLook::isGlowing(context))
         return;
     const GameWorldViewer& viewer = *context.world.viewer;
-    const GameWorldBase& world = viewer.getWorld();
+    roads::FrameLooks looks(viewer);
     const float perPixel = workshops::getWorldPxPerInterfacePx(context);
-    const float speed = getSpeedPx() * perPixel;
-    const float spacing = speed * period;
+    const float speed = params.speedPx * perPixel;
+    const float spacing = speed * params.period;
     const float maxDeviation =
       roadGlow::getMaxDeviation(static_cast<unsigned>(reg::value(reg::Key::map_look_roads_smooth)));
     const double seconds = overlay::getSeconds();
     uiPainter::Batch batch;
-    std::set<std::tuple<bool, long, long>> isDrawn;
-    for(const Flow& flow : flows)
+    for(const blueprint::GoldWay& way : ways)
     {
-        if(!(flow.opacity > 0.f))
-            continue;
-        const std::vector<PointF> points = threads.placeWay(world, flow.nodes);
+        const std::vector<PointF> points = threads.placeWay(viewer.getWorld(), way.nodes);
         if(points.size() < 2)
             continue;
-        const Path path = getPath(viewer, flow.nodes, points, maxDeviation);
-        if(path.points.size() < 2)
-            continue;
+        const Path path = getPath(points, getNodeOpacities(looks.getLights(way.nodes)), maxDeviation);
         const float length = path.lengths.back();
         // (the goods arrive at a workshop when its own goods leave it)
-        const float phase = flow.isSupply ? 0.f : period / 2.f;
+        const float phase = way.isSupply ? 0.f : params.period / 2.f;
         for(const float at : getLightPositions(length, speed, spacing, phase, seconds))
         {
-            if(!path.isSeen[getPieceAt(path, at)])
-                continue;
-            const PointF pos = motion::getPointAt(path.points, path.lengths, at);
-            if(!isDrawn.emplace(flow.isSupply, std::lround(pos.x / SAME_LIGHT_PX), std::lround(pos.y / SAME_LIGHT_PX))
-                  .second)
-                continue;
-            addLight(batch, path, at, perPixel, getColor(flow.isSupply),
-                     flow.opacity * getFade(at, length, FADE_PX * perPixel));
+            const float light = getOpacityAt(path, at) * getFade(at, length, FADE_PX * perPixel);
+            if(light > 0.f)
+                addLight(batch, path, at, perPixel, getColor(way.isSupply), params.opacity * way.share * light);
         }
     }
     glPushAttrib(GL_COLOR_BUFFER_BIT | GL_ENABLE_BIT | GL_CURRENT_BIT);

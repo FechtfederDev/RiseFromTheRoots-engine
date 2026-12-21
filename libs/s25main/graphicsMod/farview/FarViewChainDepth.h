@@ -21,19 +21,10 @@
 /// over a stop marks the depth chosen on each side, a click on a stop chooses it. Display only.
 namespace graphicsMod::farView::chainDepth {
 
-/// The chain the control sets
-enum class Chain : uint8_t
-{
-    /// The chain of the goods and roads view around the producers (registers far_view_goods_up and _down)
-    Goods,
-    /// The chain of the chosen type of workshop in the workshops view (registers
-    /// far_view_workshop_chain_supply_links and _consumer_links)
-    Workshops
-};
-/// Most links on either side of the chain
-unsigned getMaxLinks(Chain chain);
+/// Most links on either side of the chain of the economy view (registers far_view_goods_up and _down)
+unsigned getMaxLinks();
 /// The links shown on either side of the chain
-goods::Depth getDepth(Chain chain);
+goods::Depth getDepth();
 
 /// Height of the control: the triangle over the stops, the stops and the shape of the building round them
 constexpr int HEIGHT = 44;
@@ -44,7 +35,6 @@ struct Stop
     Rect rect;
     bool isUp;
     unsigned links;
-    Chain chain;
 };
 /// Where the parts of the control stand on the screen, in pixels of the interface
 struct Layout
@@ -55,7 +45,7 @@ struct Layout
     Rect building;
 };
 /// The control of the chain in the row area of the window
-Layout getLayout(const Rect& area, Chain chain);
+Layout getLayout(const Rect& area);
 /// The number a stop shows: the links before the producers count negative
 int getNumber(const Stop& stop);
 /// The stop at pos, if any

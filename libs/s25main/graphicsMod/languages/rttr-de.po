@@ -2366,8 +2366,8 @@ msgid "Far view"
 msgstr "Weitzoom-Ansicht"
 
 #: libs/s25main/graphicsMod/farview
-msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"
-msgstr "Ansicht der Karte (0 Bauplätze, 1 Waren und Wege, 2 Militär, 3 Betriebe)"
+msgid "View of the map (0 building sites, 1 economy, 2 military; 3 as 1)"
+msgstr "Ansicht der Karte (0 Bauplätze, 1 Wirtschaft, 2 Militär; 3 wie 1)"
 
 #: libs/s25main/graphicsMod/farview
 msgid "Far view workshops radius"
@@ -2928,17 +2928,8 @@ msgstr "Ornament der Platte (0 Zahnräder, 1 Ähren)"
 msgid "Width of the plate (px)"
 msgstr "Breite der Platte (px)"
 
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Map settings"
-msgstr "Karteneinstellungen"
 
-#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
-msgid "Links of the chain shown before the producers"
-msgstr "Glieder der Kette vor den Erzeugern"
 
-#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
-msgid "Links of the chain shown after the producers"
-msgstr "Glieder der Kette nach den Erzeugern"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military as a map table"
@@ -3296,9 +3287,6 @@ msgstr "Erzeugte Waren je %1%"
 msgid "Game time (h:mm)"
 msgstr "Spielzeit (h:mm)"
 
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Goods distribution"
-msgstr "Rohstoffverteilung"
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Distribution"
@@ -3441,8 +3429,8 @@ msgid "Links of the chain shown on to the consumers"
 msgstr "Gezeigte Glieder der Kette weiter zu den Abnehmern"
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
-msgid "A click on a type shows its chain"
-msgstr "Klick auf einen Typ zeigt seine Kette"
+msgid "A click on a workshop shows its chain"
+msgstr "Klick auf einen Betrieb zeigt seine Kette"
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
 msgid "Suppliers"
@@ -4059,3 +4047,27 @@ msgstr "Dunkelheit der Schlagschatten (Prozent)"
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness in percent of that of the stage"
 msgstr "Schlagschatten: Dunkelheit in Prozent der Stufe"
+
+#: libs/s25main/graphicsMod/farview/FarViewSwitcher.cpp
+msgid "Economy"
+msgstr "Wirtschaft"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyWindow.cpp
+msgid "Goods"
+msgstr "Waren"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyWindow.cpp
+msgid "%1% goods"
+msgstr "%1% Waren"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Productivity overview on map: On"
+msgstr "Produktivitätsübersicht Karte: An"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Productivity overview on map: Off"
+msgstr "Produktivitätsübersicht Karte: Aus"
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Chosen"
+msgstr "Gewählt"

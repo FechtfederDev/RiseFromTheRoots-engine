@@ -62,6 +62,9 @@ const float OBJECT_LUMA_HIGH = 0.72;
 const vec3 OUTLINE_COLOUR = vec3(0.769, 0.831, 0.886);
 
 // ---- Highlight ----
+// Cover from which a highlighted object shows its own colours, and how fast they come in above it
+const float KEPT_FROM = 0.35;
+const float KEPT_GAIN = 3.0;
 // Gold of the shimmer and the roads, their bright middle and the pale crest of a pulse
 const vec3 GOLD = vec3(0.886, 0.706, 0.369);
 const vec3 GOLD_CORE = vec3(1.0, 0.886, 0.549);
@@ -185,6 +188,6 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     // A pulsing workshop: brighter and towards the bright copper by its level
     float lift = bpPulse * clamp(covered.b / max(kept, 0.004), 0.0, 1.0);
     colour = clamp(mix(colour, accentCore, lift * PULSE_TINT) * (1.0 + lift), 0.0, 1.0);
-    return mix(result, colour, clamp((kept - 0.35) * 3.0, 0.0, 1.0));
+    return mix(result, colour, clamp((kept - KEPT_FROM) * KEPT_GAIN, 0.0, 1.0));
 }
 #endif

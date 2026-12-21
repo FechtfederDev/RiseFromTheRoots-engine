@@ -2362,7 +2362,7 @@ msgid "Far view"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"
+msgid "View of the map (0 building sites, 1 economy, 2 military; 3 as 1)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2923,17 +2923,8 @@ msgstr ""
 msgid "Width of the plate (px)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Map settings"
-msgstr ""
 
-#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
-msgid "Links of the chain shown before the producers"
-msgstr ""
 
-#: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
-msgid "Links of the chain shown after the producers"
-msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military as a map table"
@@ -3291,9 +3282,6 @@ msgstr ""
 msgid "Game time (h:mm)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
-msgid "Goods distribution"
-msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Distribution"
@@ -3436,7 +3424,7 @@ msgid "Links of the chain shown on to the consumers"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
-msgid "A click on a type shows its chain"
+msgid "A click on a workshop shows its chain"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
@@ -4022,4 +4010,28 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness in percent of that of the stage"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewSwitcher.cpp
+msgid "Economy"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyWindow.cpp
+msgid "Goods"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyWindow.cpp
+msgid "%1% goods"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Productivity overview on map: On"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Productivity overview on map: Off"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewEconomyPanel.cpp
+msgid "Chosen"
 msgstr ""

@@ -4,14 +4,19 @@
 
 #include "GamePlayer.h"
 #include "buildings/noBaseBuilding.h"
+#include "buildings/noBuildingSite.h"
 #include "factories/BuildingFactory.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/WorldViewHook.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGame.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
-#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
+#include "world/GameWorldViewer.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
 #include <utility>
@@ -23,17 +28,20 @@ namespace {
 /// Two players, the buildings placed in the land round the headquarters of the first
 struct HighlightFixture : WorldFixture<CreateEmptyWorld, 2, 40, 40>
 {
-    /// Every switch of the register on its default, the workshops view shown as a plan with no type chosen
+    /// Every switch of the register on its default, the economy view shown as a plan with its tab of the workshops, no
+    /// type chosen and the productivity of all turned off
     HighlightFixture()
     {
         reg::resetToDefaults();
-        farView::clearChosenWorkshops();
+        farView::chain::reset();
+        farView::chain::setTab(farView::chain::Tab::Workshops);
+        farView::setAllProductivity(false);
         reg::set(reg::Key::far_view_sites, 1);
         reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Economy));
     }
     ~HighlightFixture()
     {
-        farView::clearChosenWorkshops();
+        farView::chain::reset();
         reg::resetToDefaults();
     }
 
@@ -47,9 +55,15 @@ struct HighlightFixture : WorldFixture<CreateEmptyWorld, 2, 40, 40>
         return *building;
     }
 
+    /// Whether the building is highlighted, after the chain followed the choice (as the drawing of a frame does)
+    bool isHighlighted(const noBaseBuilding& building) const
+    {
+        const GameWorldViewer viewer(VIEWER, world);
+        const farView::blueprint::GoldRoads roads(viewer);
+        return farView::isHighlightedBuilding(VIEWER, building);
+    }
+
     static constexpr unsigned char VIEWER = 0;
-    /// The chain of the workshops view, never updated: no partners
-    const farView::workshopChain::Chain chain;
 };
 
 /// Distance of a workshop from the headquarters and the next workshop in nodes, enough for large buildings
@@ -63,34 +77,121 @@ constexpr std::array<std::pair<BuildingType, int>, 3> WORKSHOPS = {{{BuildingTyp
 
 BOOST_FIXTURE_TEST_SUITE(FarViewHighlightWorldSuite, HighlightFixture)
 
-BOOST_AUTO_TEST_CASE(TheWorkshopsViewHighlightsEveryWorkshopWhateverItsClass)
+BOOST_AUTO_TEST_CASE(WithoutAChoiceOnlyTheProductivityOfAllHighlightsTheWorkshopsWhateverTheirClass)
 {
     BOOST_TEST_REQUIRE(farView::showsEconomyPlan());
     for(const auto& [type, dx] : WORKSHOPS)
     {
         const noBaseBuilding& building = build(type, dx);
         BOOST_TEST_REQUIRE(farView::isWorkshop(type));
-        BOOST_TEST(farView::isHighlightedBuilding(VIEWER, building, chain));
-        // Chosen alone, the workshop stays highlighted
+        // Nothing chosen: the whole road network, no building
+        BOOST_TEST(!isHighlighted(building));
+        // The button of the productivity of all: every workshop with its gauge
+        farView::setAllProductivity(true);
+        BOOST_TEST(isHighlighted(building));
+        farView::setAllProductivity(false);
+        // Chosen alone, the workshop is the middle of its chain
         farView::chooseWorkshop(type);
-        BOOST_TEST(farView::isHighlightedBuilding(VIEWER, building, chain));
+        BOOST_TEST(isHighlighted(building));
         farView::clearChosenWorkshops();
     }
+}
+
+BOOST_AUTO_TEST_CASE(TheEconomyViewOpensWithAllWorkshopsHighlightedInBothTabsUntilTheyAreTurnedOff)
+{
+    using farView::chain::Tab;
+    const noBaseBuilding& sawmill = build(BuildingType::Sawmill, SPACING_NODES);
+    const noBaseBuilding& well = build(BuildingType::Well, -SPACING_NODES);
+    // As the view opens: the tab of the goods, nothing chosen
+    farView::chain::reset();
+    BOOST_TEST_REQUIRE((farView::chain::getTab() == Tab::Goods));
+    for(const Tab tab : {Tab::Goods, Tab::Workshops, Tab::Goods})
+    {
+        farView::chain::setTab(tab);
+        BOOST_TEST(isHighlighted(sawmill));
+        BOOST_TEST(isHighlighted(well));
+    }
+    // A good shows its chain alone, taken out again all workshops are back
+    farView::goods::toggleGood(GoodType::Boards);
+    BOOST_TEST(isHighlighted(sawmill));
+    BOOST_TEST(!isHighlighted(well));
+    farView::goods::toggleGood(GoodType::Boards);
+    BOOST_TEST(isHighlighted(well));
+    // Turned off in the tab of the goods, off in the other one too
+    farView::setAllProductivity(false);
+    for(const Tab tab : {Tab::Goods, Tab::Workshops})
+    {
+        farView::chain::setTab(tab);
+        BOOST_TEST(!isHighlighted(sawmill));
+        BOOST_TEST(!isHighlighted(well));
+    }
+    // On again after the view was left
+    farView::chain::leave();
+    BOOST_TEST(isHighlighted(sawmill));
+    BOOST_TEST(isHighlighted(well));
 }
 
 BOOST_AUTO_TEST_CASE(AWorkshopOfAnotherTypeChosenLeavesTheTempleAndTheShipyardOut)
 {
     const noBaseBuilding& temple = build(BuildingType::Temple, -SPACING_NODES);
     const noBaseBuilding& shipyard = build(BuildingType::Shipyard, SPACING_NODES);
+    // (a fishery: its fish goes to the mines, neither to the temple nor to the shipyard)
+    farView::chooseWorkshop(BuildingType::Fishery);
+    BOOST_TEST(!isHighlighted(temple));
+    BOOST_TEST(!isHighlighted(shipyard));
+    // The shipyard needs the boards of a sawmill: a consumer of its chain, one link after it
+    farView::clearChosenWorkshops();
+    reg::set(reg::Key::far_view_goods_down, 1);
     farView::chooseWorkshop(BuildingType::Sawmill);
-    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, temple, chain));
-    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, shipyard, chain));
+    BOOST_TEST(isHighlighted(shipyard));
 }
 
 BOOST_AUTO_TEST_CASE(TheTempleOfAnotherPlayerIsNotHighlighted)
 {
     const noBaseBuilding& temple = build(BuildingType::Temple, SPACING_NODES, 1);
-    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, temple, chain));
+    farView::chooseWorkshop(BuildingType::Temple);
+    BOOST_TEST(!isHighlighted(temple));
+}
+
+BOOST_AUTO_TEST_CASE(TheChainOfTheChosenGoodHasItsProducersAndItsStores)
+{
+    // In the tab of the goods boards light the sawmill and the headquarters that holds boards
+    farView::chain::setTab(farView::chain::Tab::Goods);
+    farView::goods::toggleGood(GoodType::Boards);
+    const noBaseBuilding& sawmill = build(BuildingType::Sawmill, 2 * SPACING_NODES);
+    const noBaseBuilding& temple = build(BuildingType::Temple, -SPACING_NODES);
+    BOOST_TEST(isHighlighted(sawmill));
+    BOOST_TEST(!isHighlighted(temple));
+    const auto* hq = world.getSpecObj<noBaseBuilding>(world.getPlayer(VIEWER).getHQPos());
+    BOOST_TEST_REQUIRE(hq);
+    BOOST_TEST(isHighlighted(*hq) == (world.getPlayer(VIEWER).getInventory()[GoodType::Boards] > 0));
+    farView::goods::resetChoice();
+}
+
+BOOST_AUTO_TEST_CASE(TheViewsHideTheProductivityAndSoldiersOfTheOverlayAndNothingElse)
+{
+    const noBaseBuilding& sawmill = build(BuildingType::Sawmill, SPACING_NODES);
+    const noBaseBuilding& barracks = build(BuildingType::Barracks, 2 * SPACING_NODES);
+    const MapPoint hq = world.getPlayer(VIEWER).getHQPos();
+    const MapPoint sitePos(static_cast<MapCoord>(hq.x - SPACING_NODES), hq.y);
+    world.setNO(sitePos, new noBuildingSite(BuildingType::Sawmill, sitePos, VIEWER));
+    const auto& site = *world.getSpecObj<noBaseBuilding>(sitePos);
+    using farView::View;
+    using graphicsMod::worldViewHook::drawsProductivityOf;
+    // (the building sites again at the end: the overlay comes back with them)
+    for(const View view : {View::Off, View::Economy, View::Military, View::Off})
+    {
+        reg::set(reg::Key::far_view_mode, static_cast<int>(view));
+        const bool isShown = view == View::Off;
+        BOOST_TEST(drawsProductivityOf(sawmill) == isShown);
+        BOOST_TEST(drawsProductivityOf(barracks) == isShown);
+        BOOST_TEST(drawsProductivityOf(site));
+    }
+    // Without the building sites no view is shown
+    reg::set(reg::Key::far_view_mode, static_cast<int>(View::Military));
+    reg::set(reg::Key::far_view_sites, 0);
+    BOOST_TEST(drawsProductivityOf(sawmill));
+    BOOST_TEST(drawsProductivityOf(barracks));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

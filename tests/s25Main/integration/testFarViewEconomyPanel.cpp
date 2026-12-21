@@ -5,7 +5,10 @@
 #include "GamePlayer.h"
 #include "buildings/nobUsual.h"
 #include "factories/BuildingFactory.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
+#include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
@@ -15,6 +18,7 @@
 #include <vector>
 
 namespace economyPanel = graphicsMod::farView::economyPanel;
+namespace farView = graphicsMod::farView;
 
 namespace {
 struct SetProductivity : nobUsual
@@ -74,6 +78,38 @@ BOOST_FIXTURE_TEST_CASE(TheWindowListsTheWorkshopsOfTheWindowOfTheProductivities
         BOOST_TEST((after != listed.end()));
     }
     BOOST_TEST((std::find(types.begin(), types.end(), BuildingType::Catapult) == types.end()));
+}
+
+BOOST_FIXTURE_TEST_CASE(TheBuildingsOfTheChainAreOnlyThoseThePlayerHasBuilt, WorkshopsFixture)
+{
+    farView::chain::reset();
+    farView::goods::resetChoice();
+    farView::goods::toggleGood(GoodType::Boards);
+    const GamePlayer& own = world.getPlayer(0);
+    const auto types = [&own] {
+        std::vector<BuildingType> result;
+        for(const farView::goods::ChainPlace& place : farView::goodsPanel::getBuiltChainTypes(own))
+            result.push_back(place.type);
+        return result;
+    };
+    const auto has = [&types](const BuildingType type) {
+        const std::vector<BuildingType> all = types();
+        return std::find(all.begin(), all.end(), type) != all.end();
+    };
+    // No sawmill yet: the chain lists none, and no field shows a 0
+    BOOST_TEST(!has(BuildingType::Sawmill));
+    BOOST_TEST(!has(BuildingType::Woodcutter));
+    build(world, BuildingType::Sawmill, 0, Position(4, 0));
+    build(world, BuildingType::Woodcutter, 1, Position(4, 0));
+    BOOST_TEST(has(BuildingType::Sawmill));
+    // The woodcutter of another player does not count
+    BOOST_TEST(!has(BuildingType::Woodcutter));
+    // The stores: those that hold boards
+    const unsigned stores = farView::goodsPanel::getStoreCount(own, {GoodType::Boards});
+    BOOST_TEST(stores == (own.getInventory()[GoodType::Boards] > 0 ? 1u : 0u));
+    BOOST_TEST(has(BuildingType::Storehouse) == (stores > 0));
+    farView::goods::resetChoice();
+    farView::chain::reset();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

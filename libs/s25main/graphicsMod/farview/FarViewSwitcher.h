@@ -86,6 +86,8 @@ enum class SideWindow
 struct Window
 {
     void (*draw)(const GamePlayer& player) = nullptr;
+    /// The views are not shown: what the window keeps only while it is open goes
+    void (*close)() = nullptr;
     /// True if the window uses the press of the button (the click is used up)
     bool (*onLeftDown)(const Position& pos, GameWorldViewer& viewer) = nullptr;
     /// True if the window uses the move (then the map does not scroll)
@@ -105,7 +107,7 @@ struct Window
     bool (*coversLeftWindows)() = nullptr;
 };
 
-constexpr unsigned NUM_WINDOWS = 6;
+constexpr unsigned NUM_WINDOWS = 5;
 /// The windows of the views, named in FarViewWindows.cpp: the switcher and the windows reach each other through it
 /// without knowing each other
 extern const std::array<Window, NUM_WINDOWS> WINDOWS;

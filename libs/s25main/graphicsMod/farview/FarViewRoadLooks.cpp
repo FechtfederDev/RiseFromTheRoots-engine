@@ -5,7 +5,10 @@
 #include "graphicsMod/farview/FarViewRoadLooks.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewChain.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "helpers/EnumRange.h"
+#include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include <algorithm>
 #include <vector>
@@ -62,7 +65,7 @@ FrameLooks::FrameLooks(const GameWorldViewer& viewer)
         RTTR_Assert(!segment.nodes.empty());
         roads.push_back(wareTraffic::RoadStart{segment.nodes.front(), segment.start});
     }
-    wares_.emplace(viewer.getWorld(), goods::getGoods(), roads, blueprint::getWareHistory());
+    wares_.emplace(viewer.getWorld(), blueprint::getChoice().goods, roads, blueprint::getWareHistory());
 }
 
 Look FrameLooks::getLook(const MapPoint pt, const RoadDir dir)
@@ -85,6 +88,29 @@ Look FrameLooks::getLook(const MapPoint pt, const RoadDir dir)
         return Look{gold, 1.f};
     const Look use = getChainLook(params_, wares_->getShare(*segment), wares_->getCertainty());
     return Look{gold * use.light, use.width};
+}
+
+std::vector<float> FrameLooks::getLights(const std::vector<MapPoint>& nodes)
+{
+    const GameWorldBase& world = viewer_.getWorld();
+    const auto isSeen = [this](const MapPoint pt) { return viewer_.getVisibility(pt) == Visibility::Visible; };
+    std::vector<float> lights;
+    for(size_t i = 1; i < nodes.size(); i++)
+    {
+        float light = 0.f;
+        for(const Direction dir : helpers::EnumRange<Direction>{})
+        {
+            if(world.getNeighbour(nodes[i - 1], dir) != nodes[i])
+                continue;
+            MapPoint pt = nodes[i - 1];
+            const RoadDir roadDir = world.toRoadDir(pt, dir);
+            if(isSeen(nodes[i - 1]) && isSeen(nodes[i]))
+                light = getLook(pt, roadDir).light;
+            break;
+        }
+        lights.push_back(light);
+    }
+    return lights;
 }
 
 } // namespace graphicsMod::farView::roads

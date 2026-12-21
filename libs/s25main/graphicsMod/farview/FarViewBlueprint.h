@@ -18,6 +18,9 @@ class GameWorldBase;
 class GameWorldViewer;
 class noFlag;
 class RoadSegment;
+namespace graphicsMod::farView::chain {
+struct Choice;
+}
 namespace graphicsMod::farView::goods {
 struct ChainPlace;
 }
@@ -39,17 +42,9 @@ struct Params
 };
 Params getParams();
 
-/// The colour the highlighted buildings shimmer in and are outlined with
-enum class Accent
-{
-    Gold,  ///< the goods and roads view, as its gold roads
-    Copper ///< the workshops view as a plan
-};
-Accent getAccent();
-
 /// The edges of the roads of the viewer that lie on the shortest ways between the flags of the links of the chain of
-/// the goods and roads view as a plan, found again once a second of the game, or in the workshops view as a plan those
-/// of its chain (setChainRoads), lit the same way in copper
+/// the economy view as a plan (chain::getChoice), found again once a second of the game; without a choice the whole
+/// network of the viewer
 class GoldRoads
 {
 public:
@@ -58,10 +53,10 @@ public:
     bool isActive() const { return isActive_; }
     /// 1 for an edge of a road from pt in direction dir that is gold, else 0
     float getShare(MapPoint pt, RoadDir dir) const;
-    /// No good is chosen: the gold roads are the whole network of the viewer
+    /// Nothing is chosen: the gold roads are the whole network of the viewer
     bool isNetwork() const { return isNetwork_; }
-    /// The gold roads are those of the chain of the chosen goods
-    bool isGoodsChain() const { return hasGold_ && !isChain_ && !isNetwork_; }
+    /// The gold roads are those of the chain of the choice
+    bool isGoodsChain() const { return isActive_ && !isNetwork_; }
     /// The index in getGoldSegments of the segment of the gold edge of a road from pt in direction dir, none if it is
     /// not gold
     std::optional<size_t> getSegment(MapPoint pt, RoadDir dir) const;
@@ -78,10 +73,6 @@ private:
 
     bool isActive_ = false;
     bool isNetwork_ = false;
-    /// The view has gold roads (those of the workshops view only with a chain)
-    bool hasGold_ = false;
-    /// The roads are those of the chain of the workshops view
-    bool isChain_ = false;
     unsigned width_ = 0;
 };
 
@@ -93,11 +84,23 @@ struct GoldSegment
     Direction start;
     float share;
 };
-/// The segments of the gold roads of the last search (GoldRoads), in the workshops view those of its chain
+/// The segments of the gold roads of the last search (GoldRoads)
 const std::vector<GoldSegment>& getGoldSegments();
-/// The roads of the chain of the workshops view with their shares of the light (1 in full), laid before the terrain
-/// draws its roads; none: the view shows no chain
-void setChainRoads(const GameWorldBase& world, const std::map<const RoadSegment*, float>& segments);
+/// A way the goods of the chain take over the gold roads, the way they go: its nodes from flag to flag, whether it
+/// leads towards the middle of the chain (a supply) or away from it, and its share of the gold
+struct GoldWay
+{
+    std::vector<MapPoint> nodes;
+    bool isSupply;
+    float share;
+};
+/// The ways without the pieces another way before them goes the same way and to the same side of the middle: a way
+/// that joins another one ends there, one that leaves it starts anew. The ways with the larger share come first, of
+/// those alike the longer ones.
+std::vector<GoldWay> withoutShared(std::vector<GoldWay> ways);
+/// The ways of the goods of the last search (GoldRoads), each piece of a gold road once each way (withoutShared). They
+/// go over gold roads only, waterways among them; none while nothing is chosen.
+const std::vector<GoldWay>& getGoldWays();
 /// The shortest way over the roads to a flag: the flag before it on the way, the segment of road from that one to it
 /// and the length of the way
 struct Way
@@ -111,8 +114,10 @@ std::map<const noFlag*, Way> getWays(const noFlag& source);
 /// The roads of the player, those to its buildings too: the whole network, gold while the goods and roads view shows
 /// no good
 std::set<const RoadSegment*> getNetwork(const GameWorldBase& world, unsigned playerId);
-/// The place of a type of building in the chain of the goods and roads view of the last search (GoldRoads)
+/// The place of a type of building in the chain of the economy view of the last search (GoldRoads)
 const goods::ChainPlace& getChainPlace(BuildingType type);
+/// The choice the chain of the last search started from (GoldRoads)
+const chain::Choice& getChoice();
 /// The traffic of the chosen goods on the roads of the chain of the goods and roads view, kept with the chain
 wareTraffic::History& getWareHistory();
 

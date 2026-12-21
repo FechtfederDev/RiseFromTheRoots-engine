@@ -10,6 +10,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
 #include <optional>
+#include <vector>
 
 class GameWorldViewer;
 
@@ -48,8 +49,13 @@ class FrameLooks
 {
 public:
     explicit FrameLooks(const GameWorldViewer& viewer);
+    /// The waterways are lit as the land roads: on the gold roads, else the map shows them without a light
+    bool hasWaterways() const { return gold_.isActive(); }
     /// The look of the piece of road from pt in direction dir
     Look getLook(MapPoint pt, RoadDir dir);
+    /// The light of each piece of a way from node to neighbouring node, 0 where its road is not lit: outside of the
+    /// own land, where the viewer sees nothing and off the gold roads
+    std::vector<float> getLights(const std::vector<MapPoint>& nodes);
 
 private:
     const GameWorldViewer& viewer_;

@@ -18,6 +18,7 @@
 
 class GameWorldBase;
 class GameWorldView;
+class noBaseBuilding;
 
 /// The graphics mod in GameWorldView (adapter): the only interface the view of the world draws through. Draw opens a
 /// DrawScope and marks the terrain and the objects in it; each object it draws gets a scope of the object hook
@@ -76,6 +77,12 @@ public:
 void drawOverlayText(const DrawPoint& pos, const std::string& text, unsigned color);
 /// Distance of the lines of the texts over the buildings (name, then productivity or soldiers)
 unsigned getOverlayLineHeight();
+/// The line of the productivity overlay (GameWorldView::toggleShowProductivity) over the building is drawn: not for a
+/// workshop or a military building while a view of the far view (other than the building sites) is shown, the views
+/// tell its productivity and its soldiers by marks of their own. The progress of a building site stays.
+bool drawsProductivityOf(const noBaseBuilding& building);
+/// That line (the progress, the productivity or the soldiers of the building) as drawOverlayText, where it is drawn
+void drawStatus(const noBaseBuilding& building, const DrawPoint& pos, const std::string& text, unsigned color);
 /// The reach of a building the view shows (GameWorldView::getRadiusPreview) drawn by the interface theme round the
 /// copy of its centre nearest the middle of the view (uiRadiusPreview). False: the view draws its original outline.
 /// Without the outline under the mouse (uiRadiusPreview::showsOutlineUnderMouse) only the reach of a building to build

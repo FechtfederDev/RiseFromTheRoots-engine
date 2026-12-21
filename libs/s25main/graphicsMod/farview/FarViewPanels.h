@@ -32,6 +32,24 @@ constexpr int GAP = 8;
 
 /// The frame of a window of the size at the left edge of the screen, in the middle of its height
 Rect getFrame(const Extent& screenSize, const Extent& size);
+/// The top of a window at the left edge while it is open: it opens in the middle of the height of the screen (getFrame)
+/// and stays there while its content gets higher or lower, so what stands at its top does not move under the mouse.
+class OpenTop
+{
+public:
+    /// The frame of the window of the size: at its top, moved up only as far as a higher content needs room over the
+    /// bottom margin of the screen; as getFrame while it is not open or after the screen got another size
+    Rect getFrame(const Extent& screenSize, const Extent& size) const;
+    /// The frame the window was drawn at last, none while it is not open or after the screen got another size
+    std::optional<Rect> getDrawn(const Extent& screenSize) const;
+    /// The window of the size is drawn: it is open with this top from now on
+    void open(const Extent& screenSize, const Extent& size);
+    void close() { drawn_.reset(); }
+
+private:
+    Extent screenSize_{0, 0};
+    std::optional<Rect> drawn_;
+};
 /// The frame of a window of the size at the right of the window at frame, its top in line with that one where the
 /// switch of the views and the bottom edge of the screen leave the room
 Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& size);
@@ -47,6 +65,8 @@ constexpr float ROW_TEXT_SIZE = 13.f;
 constexpr float BUTTON_TEXT_SIZE = 13.f;
 /// The size of the small notes in the windows of the views (under a name, a slider or a heading)
 constexpr float NOTE_TEXT_SIZE = 10.f;
+/// Size of the hints and legends in the windows
+constexpr float HINT_TEXT_SIZE = 12.f;
 
 /// A text of the windows in the face of the theme, in the font of the game where the theme has no fonts
 void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,
@@ -90,6 +110,13 @@ constexpr Extent STANDARD_BUTTON_SIZE(120, 24);
 void drawCloseButton(const Rect& button);
 /// Draws the button of the standard values, lighter under the mouse; quiet where the settings cannot change
 void drawStandardButton(const Rect& button, bool isEnabled);
+/// A button with its name, made smaller where it is too long for the button: lighter under the mouse, marked while
+/// it is on (a tab shown, a window open), quiet while it does nothing
+void drawToggleButton(const Rect& button, const std::string& name, bool isOn, bool isEnabled = true);
+/// The tabs of a window, side by side without a gap
+constexpr int TAB_HEIGHT = 26;
+/// A tab: its name centred, the chosen one in the colour of the choice over a thicker line
+void drawTab(const Rect& tab, const std::string& name, bool isChosen);
 /// The picture centred in the box, made smaller to fit if it is larger (drawPicture only enlarges)
 void drawFittedPicture(ITexture& texture, const Rect& box);
 /// A button with a picture of the menu of the game in a frame like the buttons of the windows, lighter under the

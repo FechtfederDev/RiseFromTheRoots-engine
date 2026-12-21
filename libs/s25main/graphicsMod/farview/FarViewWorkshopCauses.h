@@ -11,6 +11,7 @@
 #include <vector>
 
 class GameWorldBase;
+class noBaseBuilding;
 class nobUsual;
 enum class BuildingType : unsigned char;
 namespace graphicsMod::frame {
@@ -90,14 +91,20 @@ std::string getText(const Symbol& symbol, BuildingType type);
 std::optional<size_t> getSymbolAt(const std::vector<PointF>& places, float width, const PointF& pos);
 /// The frame starts: no symbols yet, none under the mouse
 void beginFrame();
-/// A highlighted workshop drawn now, the top of its body at top in pixels of the world: its causes are shown only if
-/// the viewer owns it
+/// The middle of the top of the picture of a building drawn at pos, in the pixels of pos: its roof, whatever the
+/// margins of the picture (pos itself without the pictures of the game)
+PointF getRoof(const noBaseBuilding& building, const PointF& pos);
+/// A highlighted workshop drawn now, its roof at top in pixels of the world: the gauge of its productivity
+/// and its causes are shown only if the viewer owns it
 void add(const GameWorldBase& world, unsigned viewerId, const nobUsual& building, const PointF& top);
-/// The workshops with symbols added this frame
+/// The workshops with a gauge added this frame
 unsigned getNumShown();
-/// The symbols added this frame in a row over their workshops, after the map look, in the coordinates of the world
-/// view (their size is that of the register in pixels of the interface whatever the zoom; near they grow with the
-/// world). mouse is the mouse in those coordinates: the symbol under it gives the tooltip of the frame.
+/// Width of a symbol in pixels of the world, where a pixel of the interface covers perPixel of them: that of the
+/// register in pixels of the interface, but never so large that it dominates its workshop
+float getSymbolWidth(float perPixel);
+/// The gauges added this frame close over the roofs of their workshops (graphicsMod::farView::gauge), the symbols in a
+/// row over the gauges, after the map look, in the coordinates of the world view. mouse is the mouse in those
+/// coordinates: the symbol under it gives the tooltip of the frame.
 void draw(const frame::FrameContext& context, const PointF& mouse);
 /// The text of the symbol under the mouse beside it, as the tooltips of the windows of the views, unless the mouse is
 /// on one of those windows or of the windows of the game

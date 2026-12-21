@@ -105,15 +105,23 @@ namespace {
         castShadow::SpriteUse use_ = castShadow::SpriteUse::Draw;
     };
 
-    /// The body of a collected sprite into the batch; a rock in lava draws after what is collected before it
+    /// The body of a collected sprite into the batch (a rock in lava draws after what is collected before it) and into
+    /// the colours of the map look, under their alpha test colourMinAlpha, with the quads as they are drawn
     void addBody(const unsigned texture, const GLsizei numVertices, const Arrays& arrays, const GLfloat minAlpha,
-                 const bool shadow)
+                 const GLfloat colourMinAlpha, const bool shadow)
     {
+        const auto addToMapLook = [&](const GLsizei numDrawn, const Arrays& drawn) {
+            if(!shadow)
+                mapLook::addSprite(texture, numDrawn, colourMinAlpha, &drawn, treePace::getDrawnFadeShare());
+        };
         if(!shadow && lavaFoot::isInLava())
         {
             spriteBatch::flush();
             if(lavaFoot::draw(texture, numVertices, arrays, minAlpha))
+            {
+                addToMapLook(numVertices, arrays);
                 return;
+            }
         }
         // A tree in a gust: its body in strips that lean, with lighter leaves
         if(!shadow && numVertices == QUAD_VERTICES && forestWind::currentSway())
@@ -129,6 +137,7 @@ namespace {
                 if(arrays.colors)
                     leaning.colors = strips.colors.data();
                 const auto numStripVertices = static_cast<GLsizei>(strips.numVertices);
+                addToMapLook(numStripVertices, leaning);
                 const bool hasLight = !strips.lightColors.empty();
                 // Under the alpha test (cast shadows) with a soft edge, its cover into the shadows: an edge that
                 // moves by a part of a pixel does not switch a pixel between leaf and the bright or shaded ground
@@ -150,6 +159,7 @@ namespace {
                 return;
             }
         }
+        addToMapLook(numVertices, arrays);
         // A frame of a blended sway: its cover into the shadows, the ground behind it takes the shadow in its share.
         // Under the alpha test (cast shadows) with a soft edge, that tests the alpha of the texture alone: the frame
         // coming in with its share as the alpha would appear at once where the share passes the alpha test.
@@ -370,7 +380,8 @@ void draw(const Texture& wholeTexture, GLsizei numVertices, unsigned playerColor
         captureMask::drawShadow(GL_QUADS, 0, numVertices, texture.hd);
     else
     {
-        mapLook::addSprite(texture.texture, numVertices, getColourMinAlpha(texture, use), arrays);
+        mapLook::addSprite(texture.texture, numVertices, getColourMinAlpha(texture, use), arrays,
+                           treePace::getDrawnFadeShare());
         // Wall light: the mask pass writes the light of this sprite
         const wallLight::SpriteScope light(texture.light, texture.lightScale);
         const gbuffer::SpriteScope geometry(texture.height, texture.ground, texture.geometryScale, texture.texture,
@@ -421,15 +432,9 @@ bool collect(const Texture& wholeTexture, GLsizei numVertices, unsigned playerCo
         shadeArrays.colors = nullptr;
         shadeArrays.color = {255, 255, 255, 255};
         spriteBatch::add(texture.groundShade, QUAD_VERTICES, shadeArrays, 0.f, spriteBatch::Blend::Shade);
-        addBody(texture.groundBody, numVertices, arrays, minAlpha, shadow);
-        if(!shadow)
-            mapLook::addSprite(texture.groundBody, numVertices, getColourMinAlpha(texture, use), &arrays);
+        addBody(texture.groundBody, numVertices, arrays, minAlpha, getColourMinAlpha(texture, use), shadow);
     } else
-    {
-        addBody(texture.texture, numVertices, arrays, minAlpha, shadow);
-        if(!shadow)
-            mapLook::addSprite(texture.texture, numVertices, getColourMinAlpha(texture, use), &arrays);
-    }
+        addBody(texture.texture, numVertices, arrays, minAlpha, getColourMinAlpha(texture, use), shadow);
     if(use == castShadow::SpriteUse::DrawBody)
         captureMask::forgetState();
     return true;

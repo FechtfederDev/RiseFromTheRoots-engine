@@ -11,11 +11,14 @@
 #include "figures/nofFarmhand.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
+#include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "helpers/EnumRange.h"
 #include "helpers/containerUtils.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
@@ -223,7 +226,12 @@ void ViewState::beginFrame(const frame::FrameContext& context, const GameWorldVi
     const GameWorldViewer& viewer = *context.world.viewer;
     const GameWorldBase& world = viewer.getWorld();
     const GamePlayer& player = viewer.getPlayer();
-    std::vector<BuildingType> types = getChosenWorkshops();
+    std::vector<BuildingType> types;
+    for(const BuildingType type : helpers::EnumRange<BuildingType>{})
+    {
+        if(blueprint::getChainPlace(type).role != ChainRole::None)
+            types.push_back(type);
+    }
     if(const auto hovered = getHovered(player); hovered && !helpers::contains(types, *hovered))
         types.push_back(*hovered);
     // The drawn nodes: their middle and half their extent where the world view draws them

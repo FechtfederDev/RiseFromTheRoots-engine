@@ -16,6 +16,7 @@
 #include <glad/glad.h>
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace graphicsMod::mapLook::detail {
@@ -46,6 +47,9 @@ struct Gl
     bool tried = false;
     glFramebuffer::Functions fb;
     gl::Program program;
+    /// The frames of a blended sway into the cover (MapLook.fade.frag.glsl) and its alpha test
+    gl::Program fadeProgram;
+    GLint fadeMinAlpha = -1;
     gl::Texture image;
     int imageWidth = 0, imageHeight = 0;
     gl::Texture light;
@@ -73,16 +77,20 @@ struct Sprite
     /// How much it is highlighted and the level of its pulse (setHighlight)
     float highlightShare;
     float pulseLevel;
+    /// A frame of a blended sway: its share in the crossfade
+    std::optional<float> fadeShare;
     size_t first;
     size_t count;
 };
 
-/// A piece of road from (x1, y1) to (x2, y2), the share of the light of the roads it gets and of its width
+/// A piece of road from (x1, y1) to (x2, y2), the share of the light of the roads it gets and of its width, on the
+/// ground or on the water
 struct RoadPiece
 {
     float x1, y1, x2, y2;
     float lightShare;
     float widthShare;
+    RoadBed bed;
 };
 
 struct State

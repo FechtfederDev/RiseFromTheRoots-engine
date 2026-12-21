@@ -45,6 +45,24 @@ struct SwitchFixture
 
 BOOST_FIXTURE_TEST_SUITE(TreePaceSuite, SwitchFixture)
 
+BOOST_AUTO_TEST_CASE(TheSharesOfTheCrossfadeNeverJump)
+{
+    // (the blend itself changes the places of its frames at the half share)
+    constexpr float STEP_SHARE = 1.f / static_cast<float>(STEPS_PER_FRAME);
+    for(unsigned step = 0; step < NUM_STEPS; step++)
+    {
+        const treePace::Blend now = treePace::getBlend(step), next = treePace::getBlend((step + 1) % NUM_STEPS);
+        float sum = 0.f;
+        for(unsigned frame = 0; frame < NUM_FRAMES; frame++)
+        {
+            const float share = treePace::getFadeShare(now, frame);
+            BOOST_TEST_REQUIRE(std::abs(treePace::getFadeShare(next, frame) - share) < STEP_SHARE + TOLERANCE, step);
+            sum += share;
+        }
+        BOOST_TEST_REQUIRE(std::abs(sum - 1.f) < TOLERANCE, step);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(BlendFollowsTheSwayWithoutJumps)
 {
     for(unsigned step = 0; step < NUM_STEPS; step++)

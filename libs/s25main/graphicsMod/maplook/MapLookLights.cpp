@@ -268,12 +268,15 @@ void drawRoads(const Gl& g, State& s)
         piece.dy = (road.y2 - road.y1) / 2.f;
         if(piece.dx == 0.f && piece.dy == 0.f)
             continue;
-        piece.radius = ROAD_BODY_RADIUS;
-        const size_t body = s.texCoords.size();
-        addLightQuad(s, piece, toBytes(0.f, 1.f, 0.f));
-        // (the body has no fall off: the middle of the light all across)
-        for(size_t k = body; k < s.texCoords.size(); k += 2)
-            s.texCoords[k] = LIGHT_MIDDLE;
+        if(road.bed == RoadBed::Ground)
+        {
+            piece.radius = ROAD_BODY_RADIUS;
+            const size_t body = s.texCoords.size();
+            addLightQuad(s, piece, toBytes(0.f, 1.f, 0.f));
+            // (the body has no fall off: the middle of the light all across)
+            for(size_t k = body; k < s.texCoords.size(); k += 2)
+                s.texCoords[k] = LIGHT_MIDDLE;
+        }
         if(isRounded)
             continue;
         piece.radius = s.roadLightRadius * road.widthShare;

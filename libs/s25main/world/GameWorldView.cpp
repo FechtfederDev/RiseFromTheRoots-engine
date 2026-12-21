@@ -461,7 +461,7 @@ void GameWorldView::drawProductivity(const noBaseBuilding& no, const DrawPoint& 
         unsigned color = COLOR_GREY;
 
         unsigned short p = static_cast<const noBuildingSite&>(no).getBuildProgress();
-        graphicsMod::worldViewHook::drawOverlayText(curPos, (boost::format("(%1% %%)") % p).str(), color);
+        graphicsMod::worldViewHook::drawStatus(no, curPos, (boost::format("(%1% %%)") % p).str(), color);
     } else if(got == GO_Type::NobUsual || got == GO_Type::NobShipyard || got == GO_Type::NobTemple)
     {
         const auto& n = static_cast<const nobUsual&>(no);
@@ -487,7 +487,7 @@ void GameWorldView::drawProductivity(const noBaseBuilding& no, const DrawPoint& 
             else if(p >= 20)
                 color = COLOR_20_PERCENT;
         }
-        graphicsMod::worldViewHook::drawOverlayText(curPos, text, color);
+        graphicsMod::worldViewHook::drawStatus(no, curPos, text, color);
     } else if(got == GO_Type::NobMilitary)
     {
         // Display amount of soldiers
@@ -498,7 +498,7 @@ void GameWorldView::drawProductivity(const noBaseBuilding& no, const DrawPoint& 
         else
             sSoldiers = boost::str(boost::format(_("(%d soldiers)")) % soldiers_count);
 
-        graphicsMod::worldViewHook::drawOverlayText(curPos, sSoldiers, (soldiers_count > 0) ? COLOR_YELLOW : COLOR_RED);
+        graphicsMod::worldViewHook::drawStatus(no, curPos, sSoldiers, (soldiers_count > 0) ? COLOR_YELLOW : COLOR_RED);
     }
 }
 
