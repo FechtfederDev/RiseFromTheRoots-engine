@@ -85,6 +85,9 @@ uniform sampler2D uSurfTexture;
 // Stones at the shore (water_surf_stone, waterSurface::getStoneShore): strength, reach of the spray in node spacings,
 // share of the spray shown (the foot of each stone: the alpha channel of uSurfTexture, surf.glsl)
 uniform vec3 uStone;
+// (and where the waves come from on the ground plane where no shore tells it, an obstacle in the open water: against
+// the run of the swell, waterSurface::getWaveDirection; 0, 0 if unknown)
+uniform vec2 uObstacleSea;
 uniform vec2 uSurfTextureSize;
 // Flow of the rivers (graphicsMod::riverFlow): (no surf where the water flows, data view), 0 = as before. The field is
 // the texture uRiverTexture (riverFlow::Field::getTexture: direction times strength on red and green, the strength on
@@ -227,6 +230,12 @@ void main()
     float obstacleLee = 0.0;
     float obstacleFace = 0.0;
     float obstacleCalm = 0.0;
+    // (the crest that steepens on its side of the sea before it breaks: its slope away from the obstacle, the seam
+    // where the waves bent around it meet again in its lee, the direction to the sea there and the phase of the hit)
+    float obstacleCrest = 0.0;
+    float obstacleSeam = 0.0;
+    vec2 obstacleSeaDir = vec2(0.0);
+    float obstacleHit = 0.0;
     // (rocks break the waves even in a sheltered bay: the strength of the surf there at least ROCK_OPEN)
     // (water_river: no surf where the water flows, the more the stronger)
     float surfOpen = vSurf.y;

@@ -27,6 +27,7 @@
 #include "graphicsMod/terrain/SnowLayer.h"
 #include "graphicsMod/terrain/TerrainKinds.h"
 #include "graphicsMod/terrain/TerrainLayer.h"
+#include "gameTypes/MapTypes.h"
 #include "gameData/LandscapeDesc.h"
 #include "gameData/TerrainDesc.h"
 #include "gameData/WorldDescription.h"
@@ -162,7 +163,20 @@ private:
     /// Per node: the foot of a stone that stands there, all 0 if none (as the visible nodes showed it, the fog of war
     /// keeps the last state), and whether the shores have to take the set anew
     std::vector<waterSurface::Footprint> stoneNodes_;
+    /// Per node: the border stones in the water drawn there (a bit per BorderStonePos, as drawn, also in the fog of
+    /// war) and the foot of one, the second source of obstacles; the strength the shores took them with
+    struct BorderStones
+    {
+        waterSurface::Footprint foot;
+        uint8_t positions = 0;
+        bool operator==(const BorderStones& o) const { return positions == o.positions && foot == o.foot; }
+        bool operator!=(const BorderStones& o) const { return !(*this == o); }
+    };
+    std::vector<BorderStones> borderNodes_;
+    float borderShare_ = 0.f;
     bool stonesDirty_ = false;
+    /// Notes the border stones in the water at a node (as drawn, vis: its visibility) and adds them to the spray
+    void addBorderStones(const MapPt& pt, const MapPos& posOffset, Visibility vis);
 };
 
 /// Ground (TerrainHookGround.cpp): the terrain surface shader for land, mountains and snow (variation, materials, fine

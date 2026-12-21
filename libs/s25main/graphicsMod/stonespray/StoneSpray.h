@@ -101,15 +101,19 @@ waterSurface::Footprint getFoot(const Sprite& sprite, float reachPx);
 /// Distance from the node to the edge of the foot in the direction dirX, dirY on the screen (world pixels as drawn,
 /// y down, any length): where the spray starts on the side of the water
 float getFootReach(const waterSurface::Footprint& foot, float dirX, float dirY);
+/// Radius of the foam at the impact and of the mist along the face of an obstacle, world pixels: half the width of its
+/// foot, at most reachPx (water_surf_stone_reach_px). A stone at the shore is never narrower than that, a small border
+/// stone in the water gets short patches at its foot instead of the long ones of a rock
+float getSprayFootPx(const waterSurface::Footprint& foot, float reachPx);
 /// Where the waves break at an obstacle in the water and throw spray (graphicsMod::SurfaceObstacle, here as drawn):
 /// the spray only knows this, not what the obstacle is. The stones at the shore are the first source
 struct Source
 {
     float x, y;    ///< world position of its centre
     unsigned seed; ///< fixed to the world (the node of a stone)
-    /// direction to the sea in world pixels (x right, y down, any length; 0, 0 if unknown: towards the viewer), where
-    /// the waves come from: the spray starts at the edge of the foot on that side and is thrown back to the sea, never
-    /// towards the land behind it
+    /// direction to the sea in world pixels (x right, y down, any length; 0, 0 if unknown: against the run of the
+    /// swell, waterSurface::getWaveDirection), where the waves come from: the spray starts at the edge of the foot on
+    /// that side and is thrown back to the sea, never towards the land behind it
     float seaX = 0.f, seaY = 0.f;
     /// how exposed it is to the waves (getExposure): the spray is smaller at calm water (getSpraySize)
     float exposure = 1.f;

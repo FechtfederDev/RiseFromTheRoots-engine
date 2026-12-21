@@ -365,8 +365,10 @@ void ShoreDistance::setObstacles(const std::vector<Obstacle>& obstacles)
     for(const Obstacle& obstacle : obstacles)
     {
         const Footprint& foot = obstacle.foot;
-        if(foot == Footprint{})
+        if(foot == Footprint{} || obstacle.strength <= 0.f)
             continue;
+        // (a weaker obstacle reaches the waves over a shorter distance: its band, crest and lee are narrower)
+        const float outsideScale = 1.f / std::min(obstacle.strength, 1.f);
         if(obstacleTexture_.empty())
             obstacleTexture_.assign(surfTexture_.size(), 0);
         const float gx = obstacle.x, gy = obstacle.y;
@@ -374,7 +376,8 @@ void ShoreDistance::setObstacles(const std::vector<Obstacle>& obstacles)
         const int j0 = static_cast<int>(std::floor(gy / SURF_ROW * SURF_TEXELS));
         // (the texels within the range of the distance around the foot: its largest semi-axis plus the range)
         const float extent = static_cast<float>(std::max({foot.left, foot.right, foot.front, foot.back})) / TR_H + 1.f;
-        const int reach = static_cast<int>(std::ceil((extent + OBSTACLE_RANGE_PX / SURF_NODE_PX) * SURF_TEXELS));
+        const int reach =
+          static_cast<int>(std::ceil((extent + OBSTACLE_RANGE_PX / outsideScale / SURF_NODE_PX) * SURF_TEXELS));
         for(int dj = -reach; dj <= reach; dj++)
         {
             for(int di = -reach; di <= reach; di++)
@@ -382,7 +385,9 @@ void ShoreDistance::setObstacles(const std::vector<Obstacle>& obstacles)
                 const int i = i0 + di, j = j0 + dj;
                 const float px = (static_cast<float>(i) + 0.5f) / SURF_TEXELS;
                 const float py = (static_cast<float>(j) + 0.5f) / SURF_TEXELS * SURF_ROW;
-                const float d = getFootprintDistance(foot, px - gx, py - gy);
+                float d = getFootprintDistance(foot, px - gx, py - gy);
+                if(d > 0.f)
+                    d *= outsideScale;
                 const auto v =
                   static_cast<uint8_t>(std::lround(std::clamp(0.5f - 0.5f * d / OBSTACLE_RANGE_PX, 0.f, 1.f) * 255.f));
                 if(!v)

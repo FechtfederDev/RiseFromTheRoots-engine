@@ -2670,3 +2670,7 @@ msgstr "Radius der Flecken (Knoten)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Opacity of the spots (tenths)"
 msgstr "Deckkraft der Flecken (Zehntel)"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: strength at border stones in the water in percent"
+msgstr "Steine am Ufer: Stärke an den Grenzsteinen im Wasser in Prozent"

@@ -158,6 +158,13 @@ BOOST_AUTO_TEST_CASE(FootFollowsTheSprite)
     BOOST_TEST(ss::getFootReach(foot, -1.f, 0.f) == 51.f, boost::test_tools::tolerance(1e-3f));
     BOOST_TEST(ss::getFootReach(foot, 0.f, 1.f) == 10.f, boost::test_tools::tolerance(1e-3f));
     BOOST_TEST(ss::getFootReach(foot, 0.f, 0.f) == 0.f);
+    // The foam at the impact lies along the face: a rock and a small stone at the shore keep the setting, a narrow
+    // border stone in the water gets patches no wider than its foot
+    BOOST_TEST(ss::getSprayFootPx(foot, 20.f) == 20.f);
+    BOOST_TEST(ss::getSprayFootPx(small, 20.f) == 20.f);
+    const auto border = ss::getFoot({6.f, 6.f, 4.f}, 5.f);
+    BOOST_TEST(ss::getSprayFootPx(border, 20.f) == 0.5f * static_cast<float>(border.left + border.right));
+    BOOST_TEST(ss::getSprayFootPx(border, 20.f) < 10.f);
 }
 
 BOOST_AUTO_TEST_CASE(StonesAreCollectedPerFrame)

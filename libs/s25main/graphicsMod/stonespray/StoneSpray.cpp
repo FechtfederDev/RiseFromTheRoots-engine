@@ -291,6 +291,11 @@ waterSurface::Footprint getFoot(const Sprite& sprite, const float reachPx)
     return {px(left), px(right), px(front), px(deep)};
 }
 
+float getSprayFootPx(const waterSurface::Footprint& foot, const float reachPx)
+{
+    return std::min(reachPx, 0.5f * static_cast<float>(foot.left + foot.right));
+}
+
 float getFootReach(const waterSurface::Footprint& foot, const float dirX, const float dirY)
 {
     const float len = std::hypot(dirX, dirY);
@@ -308,9 +313,11 @@ void beginFrame()
 
 void addObstacle(const Source& source)
 {
+    // (in the open water no side is nearer to the sea: the waves come against the run of the swell)
     const float len = std::hypot(source.seaX, source.seaY);
+    const std::array<float, 2> wave = waterSurface::getWaveDirection();
     stones().push_back({source.x, source.y, std::clamp(source.strength, 0.f, 1.f), source.seed,
-                        len > 1e-3f ? source.seaX / len : 0.f, len > 1e-3f ? source.seaY / len : 0.f,
+                        len > 1e-3f ? source.seaX / len : -wave[0], len > 1e-3f ? source.seaY / len : -wave[1],
                         std::clamp(source.exposure, 0.f, 1.f), source.foot});
 }
 
@@ -358,18 +365,20 @@ void apply(const cloudShadow::View& view, unsigned width, unsigned height)
         const float tt = getBurstTime(phase, offset);
         if(tt < 0.f)
             continue;
-        const float footPx = p.reachPx;
         const SpraySize size = getSpraySize(s.exposure);
+        // (a weaker obstacle throws its spray less far: a border stone splashes at its foot, not across the water)
+        const float throwPx = p.sprayPx * size.throwShare * s.weight;
         // (the origin: at the edge of the stone as drawn on the side of the water, where the wave hits it; the spray
         // runs out from there over the water, never over the land behind the stone)
-        const waterSurface::Footprint foot = s.foot == waterSurface::Footprint{} ? getFoot({}, footPx) : s.foot;
+        const waterSurface::Footprint foot = s.foot == waterSurface::Footprint{} ? getFoot({}, p.reachPx) : s.foot;
+        const float footPx = getSprayFootPx(foot, p.reachPx);
         const Sprite drawn = getSprite(foot);
         const waterSurface::Footprint edge = {px(drawn.left), px(drawn.right), px(drawn.below), foot.back};
         const float reach = getFootReach(edge, s.waterX, s.waterY);
         const float originX = s.waterX * reach;
         const float originY = s.waterY * reach;
-        for(const Drop& d : getDrops(s.seed, wave, tt, p.sprayPx * size.throwShare, footPx,
-                                     p.density * size.densityShare, s.waterX, s.waterY / GROUND_DEPTH))
+        for(const Drop& d : getDrops(s.seed, wave, tt, throwPx, footPx, p.density * size.densityShare, s.waterX,
+                                     s.waterY / GROUND_DEPTH))
         {
             // (the stone covers what lies behind it: nothing of the spray shows over it)
             const float a = std::min(1.f, d.alpha * p.strength * p.spray * s.weight * size.alphaShare)

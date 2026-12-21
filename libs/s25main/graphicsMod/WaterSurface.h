@@ -155,7 +155,8 @@ MudBank getMudBank();
 /// of the foot of a stone in world pixels ("water_surf_stone_reach_px"), where the swash ends; sprayPx: how far the
 /// spray is thrown beyond that in world pixels ("water_surf_stone_spray_px"); density: share of the spray that
 /// shows ("water_surf_stone_grain_percent"); spray: opacity of the spray ("water_surf_stone_spray_percent" as a
-/// share). Off: on = false, the rest 0. Only with the surf (water_surf)
+/// share); border: strength at the border stones in the water ("water_surf_stone_border_percent" as a share, 0: they
+/// are no obstacle). Off: on = false, the rest 0. Only with the surf (water_surf)
 struct StoneShore
 {
     bool on;
@@ -164,6 +165,7 @@ struct StoneShore
     float sprayPx;
     float density;
     float spray;
+    float border;
 };
 StoneShore getStoneShore();
 /// World pixels per node spacing as the shader reckons them (NODE_PX in WaterSurface.frag.glsl)
@@ -710,6 +712,9 @@ const std::array<WaveLayer, NUM_SEA_LAYERS>& getSeaLayers();
 /// Wave vector of the crests of the wave trains in radians per ground pixel: a whole number of waves across the map
 /// in both directions (seamless where the map wraps around), close to the wave length and direction of the trains
 std::array<float, 2> getTrainK(const std::array<float, 2>& periodPx);
+/// Direction the wave trains and the swell run in on the ground plane (unit vector, x right, y down): they come from
+/// the opposite side, also to an obstacle in the open water where no shore tells
+std::array<float, 2> getWaveDirection();
 /// Phase of the crests at the given time in radians, kept within [0, 2 pi) with double precision
 float getTrainPhase(const std::array<float, 2>& trainK, double seconds);
 /// Swell of the open sea (water_waves SWELL_WAVES, prototype): a few long waves around the direction of the trains,

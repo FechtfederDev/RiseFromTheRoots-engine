@@ -3,17 +3,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "CaptureMask.h"
+#include "GamePlayer.h"
 #include "Loader.h"
 #include "RttrForeachPt.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/WaterFish.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/stonespray/StoneSpray.h"
+#include "helpers/EnumArray.h"
+#include "helpers/EnumRange.h"
+#include "ogl/glSmartBitmap.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
 #include "nodeObjs/noGranite.h"
 #include "nodeObjs/noStaticObject.h"
+#include "gameTypes/FoWNode.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
 #include <array>
@@ -33,6 +38,12 @@ using terrainKinds::isSwampTerrain;
 
 /// Steps from the shore up to which a stone counts for the waves (the swash runs less than a node onto the land)
 constexpr unsigned STONE_SHORE_STEPS = 3;
+/// Least radius of the foot of a border stone in world pixels: it is small and thin, the foot follows its sprite
+constexpr float BORDER_STONE_REACH_PX = 5.f;
+/// Where a border stone between two nodes stands: half the step to the neighbour, in node spacings along x and in rows
+/// along y (East, South-East, South-West of BorderStonePos)
+constexpr helpers::EnumArray<std::array<float, 2>, BorderStonePos> BORDER_HALF_STEP = {
+  {{{0.f, 0.f}}, {{0.5f, 0.f}}, {{0.25f, 0.5f}}, {{-0.25f, 0.5f}}}};
 
 TerrainHook::Water::~Water()
 {
@@ -60,6 +71,12 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
     if(stones_ && stoneNodes_.size() != view_.numNodes())
     {
         stoneNodes_.assign(view_.numNodes(), waterSurface::Footprint{});
+        borderNodes_.assign(view_.numNodes(), BorderStones{});
+        stonesDirty_ = true;
+    }
+    if(stones_ && waterSurface::getStoneShore().border != borderShare_)
+    {
+        borderShare_ = waterSurface::getStoneShore().border;
         stonesDirty_ = true;
     }
     if(stones_ && stonesDirty_)
@@ -76,6 +93,22 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
             obstacles.push_back({static_cast<float>(nx) + 0.5f * static_cast<float>(ny & 1u),
                                  static_cast<float>(ny) * waterSurface::ShoreDistance::SURF_ROW, stoneNodes_[node],
                                  1.f});
+        }
+        // (the border stones in the water are the second source: weaker, they reach the waves over a shorter
+        // distance, one per position drawn, halfway to the neighbour for the positions between the nodes)
+        for(unsigned node = 0; node < borderNodes_.size() && borderShare_ > 0.f; ++node)
+        {
+            const BorderStones& border = borderNodes_[node];
+            for(const auto bPos : helpers::EnumRange<BorderStonePos>{})
+            {
+                if(!(border.positions & (1u << static_cast<unsigned>(bPos))))
+                    continue;
+                const unsigned nx = node % width, ny = node / width;
+                const std::array<float, 2> half = BORDER_HALF_STEP[bPos];
+                obstacles.push_back({static_cast<float>(nx) + 0.5f * static_cast<float>(ny & 1u) + half[0],
+                                     (static_cast<float>(ny) + half[1]) * waterSurface::ShoreDistance::SURF_ROW,
+                                     border.foot, borderShare_});
+            }
         }
         for(waterSurface::ShoreDistance* shore : {waterShore_.get(), swampShore_.get(), floeShore_.get()})
         {
@@ -112,14 +145,102 @@ namespace {
         add(noStaticObject::getTextures(decoration.getItemFile(), decoration.getItemID()).bmp);
         return sprite;
     }
+
+    /// The side of the water at a node: whether it or a neighbour is water and the mean direction to the water nodes
+    /// around it in world pixels, x to the right and y down (0, 0 in the open water), the waves hit it from there
+    struct WaterSide
+    {
+        bool atWater;
+        float x, y;
+    };
+    WaterSide getWaterSide(const GameWorldBase& world, const MapPoint mp)
+    {
+        // (in the order of the Direction enumeration)
+        static constexpr std::array<std::array<float, 2>, 6> NEIGHBOUR_DIR = {
+          {{-1.f, 0.f}, {-0.5f, -0.5f}, {0.5f, -0.5f}, {1.f, 0.f}, {0.5f, 0.5f}, {-0.5f, 0.5f}}};
+        WaterSide side{world.isWaterPoint(mp), 0.f, 0.f};
+        unsigned i = 0;
+        for(const MapPoint nb : world.getNeighbours(mp))
+        {
+            if(world.isWaterPoint(nb))
+            {
+                side.atWater = true;
+                side.x += NEIGHBOUR_DIR[i][0];
+                side.y += NEIGHBOUR_DIR[i][1];
+            }
+            ++i;
+        }
+        return side;
+    }
 } // namespace
+
+void TerrainHook::Water::addBorderStones(const MapPt& pt, const MapPos& posOffset, const Visibility vis)
+{
+    // (where they are drawn: the visible nodes with the stones of the world, in the fog of war the last ones seen;
+    // see GameWorldView::drawBoundaryStone)
+    const MapPoint mp(pt.x, pt.y);
+    const unsigned node = static_cast<unsigned>(pt.y) * view_.size.x + pt.x;
+    RTTR_Assert(node < borderNodes_.size());
+    BorderStones border;
+    const waterSurface::ShoreDistance* const shoreNear = shore();
+    if(vis != Visibility::Invisible && shoreNear && borderShare_ > 0.f)
+    {
+        const GameWorldBase& world = viewer_->getWorld();
+        const BoundaryStones& stones = vis == Visibility::FogOfWar ? viewer_->getYoungestFOWNode(mp).boundary_stones :
+                                                                     world.getNode(mp).boundary_stones;
+        const unsigned char owner = stones[BorderStonePos::OnPoint];
+        const bool nodeInWater = world.isWaterPoint(mp);
+        for(const auto bPos : helpers::EnumRange<BorderStonePos>{})
+        {
+            if(!owner || !stones[bPos])
+                continue;
+            // (in the water: the node, or between two nodes one of them)
+            const bool inWater =
+              nodeInWater
+              || (bPos != BorderStonePos::OnPoint && world.isWaterPoint(world.getNeighbour(mp, toDirection(bPos))));
+            if(inWater)
+                border.positions |= static_cast<uint8_t>(1u << static_cast<unsigned>(bPos));
+        }
+        if(border.positions)
+        {
+            const glSmartBitmap& bmp = LOADER.boundary_stone_cache[world.getPlayer(owner - 1).nation];
+            const Position origin = bmp.getOrigin();
+            const Extent size = bmp.getSize();
+            const stoneSpray::Sprite sprite{static_cast<float>(std::max(origin.x, 0)),
+                                            static_cast<float>(std::max(static_cast<int>(size.x) - origin.x, 0)),
+                                            static_cast<float>(std::max(static_cast<int>(size.y) - origin.y, 0))};
+            border.foot = stoneSpray::getFoot(sprite, BORDER_STONE_REACH_PX);
+            // (the spray: as at a stone, weaker, its waves against the swell in the open water)
+            const MapPosF at = view_.vertexPos(pt) + MapPosF(posOffset);
+            const std::array<float, 2> surf = shoreNear->getNodeSurf(pt.x, pt.y);
+            const WaterSide side = getWaterSide(world, mp);
+            for(const auto bPos : helpers::EnumRange<BorderStonePos>{})
+            {
+                if(!(border.positions & (1u << static_cast<unsigned>(bPos))))
+                    continue;
+                const std::array<float, 2> half = BORDER_HALF_STEP[bPos];
+                stoneSpray::addObstacle({at.x + half[0] * static_cast<float>(TR_W),
+                                         at.y + half[1] * static_cast<float>(TR_H),
+                                         node * 4u + static_cast<unsigned>(bPos), side.x, side.y,
+                                         stoneSpray::getExposure(surf[0], surf[1]), border.foot, borderShare_});
+            }
+        }
+    }
+    if(borderNodes_[node] != border)
+    {
+        borderNodes_[node] = border;
+        stonesDirty_ = true;
+    }
+}
 
 void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset)
 {
     const MapView& r = view_;
     const unsigned node = firstTriangle / 2;
     const MapPt pt(static_cast<uint16_t>(node % r.size.x), static_cast<uint16_t>(node / r.size.x));
-    if(stones_ && viewer_->getVisibility(MapPoint(pt.x, pt.y)) == Visibility::Visible)
+    // (asked once per node, for the stones and the border stones)
+    const Visibility vis = stones_ ? viewer_->getVisibility(MapPoint(pt.x, pt.y)) : Visibility::Invisible;
+    if(vis == Visibility::Visible)
     {
         // (only at the water: a stone in or at the water gets the breaking wave and the spray, a stone further inland,
         // like a block of granite behind the beach, gets neither)
@@ -137,26 +258,13 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
             const auto& decoration = static_cast<const noStaticObject&>(object);
             isStone = stoneSpray::isStone(false, decoration.getItemFile(), decoration.getItemID());
         }
-        if(shoreNear && shoreNear->getNodeDistance(pt.x, pt.y) <= STONE_SHORE_STEPS && isStone)
+        // (a stone standing in the water counts however far it is from the shore)
+        if(shoreNear && isStone
+           && (world.isWaterPoint(mp) || shoreNear->getNodeDistance(pt.x, pt.y) <= STONE_SHORE_STEPS))
         {
-            // (the side of the water: the mean direction to the water nodes around the stone in world pixels, x to the
-            // right and y down, the waves hit the stone from there, in the order of the Direction enumeration)
-            static constexpr std::array<std::array<float, 2>, 6> NEIGHBOUR_DIR = {
-              {{-1.f, 0.f}, {-0.5f, -0.5f}, {0.5f, -0.5f}, {1.f, 0.f}, {0.5f, 0.5f}, {-0.5f, 0.5f}}};
-            bool atWater = world.isWaterPoint(mp);
-            float waterX = 0.f, waterY = 0.f;
-            unsigned i = 0;
-            for(const MapPoint nb : world.getNeighbours(mp))
-            {
-                if(world.isWaterPoint(nb))
-                {
-                    atWater = true;
-                    waterX += NEIGHBOUR_DIR[i][0];
-                    waterY += NEIGHBOUR_DIR[i][1];
-                }
-                ++i;
-            }
-            if(atWater)
+            const WaterSide side = getWaterSide(world, mp);
+            const float waterX = side.x, waterY = side.y;
+            if(side.atWater)
             {
                 // (the ground it stands on after its sprite: the swash and the breakers end there, the spray starts
                 // there)
@@ -166,7 +274,7 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
                 const std::array<float, 2> surf = shoreNear->getNodeSurf(pt.x, pt.y);
                 // (nearer to the shore: stronger)
                 const unsigned steps = shoreNear->getNodeDistance(pt.x, pt.y);
-                const float strength = steps <= 1 ? 1.f : (steps == 2 ? 0.65f : 0.35f);
+                const float strength = steps <= 1 || world.isWaterPoint(mp) ? 1.f : (steps == 2 ? 0.65f : 0.35f);
                 stoneSpray::addObstacle(
                   {foot.x, foot.y, node, waterX, waterY, stoneSpray::getExposure(surf[0], surf[1]), stone, strength});
             }
@@ -177,6 +285,8 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
             stonesDirty_ = true;
         }
     }
+    if(stones_)
+        addBorderStones(pt, posOffset, vis);
     if(!fish_)
         return;
     const MapPosF pos = r.vertexPos(pt) + MapPosF(posOffset);

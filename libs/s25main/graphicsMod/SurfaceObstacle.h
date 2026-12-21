@@ -9,10 +9,10 @@
 /// Obstacles on a surface that waves break at (graphics mod, prototype, setting "water_surf_stone"). An obstacle knows
 /// no medium: the surface takes the list and decides itself how it breaks there. The water (waterSurface::ShoreDistance
 /// ::setObstacles, stoneSpray::Source) ends its waves at the footprint, breaks them with white water and spray thrown
-/// back to where they came from and is calmer in the lee; a lava surface would take the same list and splash glow.
-/// Nothing assumes a shore: an obstacle in the open water gets the breaking all around, strongest on the side the
-/// waves come from. The stones at the shore are the first source (TerrainHookWater); ships, piers or harbour buildings
-/// would be a source of their own that fills the same list.
+/// back to where they came from, calmer in its lee where the waves bent around it meet again; a lava surface would
+/// take the same list and splash glow. Nothing assumes a shore: an obstacle in the open water gets the waves against
+/// the run of the swell. The stones in and at the water are the first source, the border stones in the water the
+/// second (TerrainHookWater); ships, piers or harbour buildings would be a source of their own filling the same list.
 namespace graphicsMod {
 
 /// The ground an obstacle stands on: an ellipse around its centre in world pixels as drawn, with a semi-axis per side
@@ -34,7 +34,8 @@ struct SurfaceObstacle
     /// (waterSurface::ShoreDistance::SURF_ROW)
     float x = 0.f, y = 0.f;
     Footprint foot;
-    /// how hard the waves break at it, 0 to 1
+    /// how hard the waves break at it, 0 to 1 (0: not at all): the surface feels a weaker one over a distance
+    /// shorter by that share, a narrower band of white water, crest and lee
     float strength = 1.f;
 };
 
