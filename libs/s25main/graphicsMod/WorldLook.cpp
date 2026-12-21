@@ -18,6 +18,7 @@
 #include "graphicsMod/WaterReflection.h"
 #include "graphicsMod/apron/GroundApron.h"
 #include "graphicsMod/clouds/CloudShadow.h"
+#include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/PostChain.h"
@@ -477,7 +478,7 @@ DrawScope::DrawScope(GameWorldView& view)
     s.waterReflection = false;
     // (kept as it was while the far view is full: changing it recreates the textures of the chain)
     if(!farFull)
-        chain->setMaskWanted(wallLight || gbuffer);
+        chain->setMaskWanted(wallLight || gbuffer || graphicsMod::colourBalance::isWanted());
     chain->setSourceFilter(nullptr);
     try
     {
@@ -701,6 +702,12 @@ void DrawScope::finish()
                                                 s.reflectionCenter, s.reflectionMapHeight, s.farKeep);
         }
         s.chain->finish();
+        // Colour balance of the classes of the world, after the passes of the look
+        if(graphicsMod::colourBalance::isWanted() && s.chain->hasMask())
+        {
+            const auto size = s.chain->getSize();
+            graphicsMod::colourBalance::apply(s.chain->getMaskTexture(), size[0], size[1]);
+        }
         // The chain leaves texture 0 bound on unit 0: keep the texture cache of the video driver in sync
         VIDEODRIVER.bindTexture(0);
     }

@@ -1811,3 +1811,31 @@ msgstr ""
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Colour balance: hue of the class turned in degrees"
 msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Buildings"
+msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Foliage"
+msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Ground"
+msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Lift shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Hue"
+msgstr ""

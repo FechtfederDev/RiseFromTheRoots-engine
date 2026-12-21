@@ -1811,3 +1811,31 @@ msgstr "Farbbilanz: Farbstärke der Klasse in Prozent"
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Colour balance: hue of the class turned in degrees"
 msgstr "Farbbilanz: Farbton der Klasse, gedreht in Grad"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Buildings"
+msgstr "Gebäude"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Foliage"
+msgstr "Laub"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Ground"
+msgstr "Gelände"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Lift shadows"
+msgstr "Schatten aufhellen"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Contrast"
+msgstr "Kontrast"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Saturation"
+msgstr "Sättigung"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
+msgid "Hue"
+msgstr "Farbton"
