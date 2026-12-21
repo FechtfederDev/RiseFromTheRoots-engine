@@ -1839,3 +1839,19 @@ msgstr ""
 #: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
 msgid "Hue"
 msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Colour balance"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Measured start"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Values that bring the class to the measured target: a start for fine tuning"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "All four values of the class neutral"
+msgstr ""

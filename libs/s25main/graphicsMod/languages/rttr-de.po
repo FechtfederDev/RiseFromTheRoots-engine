@@ -1839,3 +1839,19 @@ msgstr "Sättigung"
 #: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
 msgid "Hue"
 msgstr "Farbton"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Colour balance"
+msgstr "Farbbilanz"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Measured start"
+msgstr "Messvorschlag"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Values that bring the class to the measured target: a start for fine tuning"
+msgstr "Werte, die die Klasse zum gemessenen Ziel bringen: Ausgangspunkt für das Feintuning"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "All four values of the class neutral"
+msgstr "Alle vier Werte der Klasse neutral"

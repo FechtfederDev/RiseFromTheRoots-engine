@@ -9,12 +9,14 @@
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
+#include "controls/ctrlProgress.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextDeepening.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/MenuRows.h"
+#include "graphicsMod/colourbalance/ColourBalance.h"
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwGraphicsModConsole.h"
@@ -26,6 +28,7 @@
 #include <vector>
 
 namespace landscapeChoice = graphicsMod::landscapeChoice;
+namespace colourBalance = graphicsMod::colourBalance;
 namespace menu = graphicsMod::menu;
 namespace menuRows = graphicsMod::menuRows;
 namespace switches = graphicsMod::switches;
@@ -45,10 +48,20 @@ enum
     ID_grpCategory = 10, // + group
     ID_txtRow = 100,     // + index of the item
     ID_grpRow = 1000,    // + index of the item, its buttons have the value of their stage as id
-    ID_btGroup0 = 0      // + group: the buttons of the groups
+    ID_btGroup0 = 0,     // + group: the buttons of the groups
+    ID_pgBalance = 2000, // + 4 * class + parameter: slider of the colour balance
+    ID_txtBalanceName = 2100,
+    ID_txtBalanceValue = 2200,
+    ID_btBalanceSuggest = 2300, // + class
+    ID_btBalanceReset = 2310    // + class
 };
 
 constexpr unsigned rowHeight = 25;
+/// Rows of the colour balance: per class a row with its buttons and a slider for every parameter
+constexpr unsigned balanceRows = colourBalance::NUM_CLASSES * (1 + colourBalance::NUM_PARAMS);
+constexpr Extent balanceSliderSize(190, menuRows::CTRL_HEIGHT);
+constexpr Extent balanceButtonSize(110, menuRows::CTRL_HEIGHT);
+constexpr unsigned balanceResetWidth = 30;
 constexpr unsigned ctrlHeight = menuRows::CTRL_HEIGHT;
 constexpr int left = 15;
 constexpr int top = 30;
@@ -92,7 +105,8 @@ Extent getWindowSize()
             numGroups++;
     }
     const unsigned contentTop = top + (rows[topGroup] + numExtraTopRows) * rowHeight + 10;
-    const unsigned bottom = contentTop + std::max(maxRows, numGroups) * rowHeight + 8;
+    // (the group of the colour balance comes after the groups of the menu)
+    const unsigned bottom = contentTop + std::max({maxRows, numGroups + 1, balanceRows}) * rowHeight + 8;
     // Room for the widest row of stage buttons (at least 5 numbered stages)
     unsigned stagesWidth = minStageButtons * (menuRows::LEVEL_BUTTON_WIDTH + menuRows::BUTTON_SPACING);
     for(const menu::Item& item : menu::getItems())
@@ -106,6 +120,24 @@ std::string getSetLabel(const landscapeChoice::Entry& entry)
     if(entry.isOriginal())
         return _("Original");
     return entry.hdPackage ? hdSetPrefix + menuRows::getPackageLabel(*entry.hdPackage) : entry.packName;
+}
+
+/// Group of the colour balance: the one after the groups of the menu
+unsigned getBalanceGroup()
+{
+    return static_cast<unsigned>(menu::getGroups().size());
+}
+
+int getBalanceMin(colourBalance::Param param)
+{
+    return graphicsMod::reg::entry(colourBalance::getKey(colourBalance::Class::Building, param)).minValue;
+}
+
+unsigned getBalanceMax(colourBalance::Param param)
+{
+    return static_cast<unsigned>(
+      graphicsMod::reg::entry(colourBalance::getKey(colourBalance::Class::Building, param)).maxValue
+      - getBalanceMin(param));
 }
 
 ctrlOptionGroup* getRowGroup(Window& wnd, unsigned index)
@@ -190,6 +222,8 @@ iwGraphicsMod::iwGraphicsMod()
         rowPos[g].y += rowHeight;
     }
 
+    addColourBalance(groups, groupPos, DrawPoint(contentX, contentTop));
+
     const int bottom = getSize().y - ctrlHeight - 12;
     addTextButton(ID_btDefaults, DrawPoint(left, bottom), groupButtonSize, TextureColor::Red1, _("Defaults"),
                   NormalFont, _("All saved switches to their default"));
@@ -204,6 +238,88 @@ iwGraphicsMod::iwGraphicsMod()
         showGroup(shownGroup_);
     }
     updateRows();
+}
+
+void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos)
+{
+    const unsigned group = getBalanceGroup();
+    groups->addTextButton(ID_btGroup0 + group, buttonPos, groupButtonSize, TextureColor::Green2, _("Colour balance"),
+                          NormalFont);
+    ctrlGroup* page = addGroup(ID_grpCategory + group);
+    page->setVisible(false);
+    for(unsigned c = 0; c < colourBalance::NUM_CLASSES; c++)
+    {
+        const auto cls = static_cast<colourBalance::Class>(c);
+        page->addText(ID_txtBalanceName + 10 * c, pos + DrawPoint(0, 4), colourBalance::getClassName(cls), COLOR_YELLOW,
+                      FontStyle{}, NormalFont);
+        page->addTextButton(ID_btBalanceSuggest + c, DrawPoint(stagesX, pos.y), balanceButtonSize, TextureColor::Green1,
+                            _("Measured start"), NormalFont,
+                            _("Values that bring the class to the measured target: a start for fine tuning"));
+        page->addTextButton(ID_btBalanceReset + c, DrawPoint(stagesX + balanceButtonSize.x + 4, pos.y),
+                            Extent(balanceResetWidth, ctrlHeight), TextureColor::Red1, "0", NormalFont,
+                            _("All four values of the class neutral"));
+        pos.y += rowHeight;
+        for(unsigned p = 0; p < colourBalance::NUM_PARAMS; p++)
+        {
+            const auto param = static_cast<colourBalance::Param>(p);
+            const unsigned index = c * colourBalance::NUM_PARAMS + p;
+            page->addText(ID_txtBalanceName + 10 * c + 1 + p, pos + DrawPoint(12, 4),
+                          colourBalance::getParamName(param), COLOR_YELLOW, FontStyle{}, NormalFont);
+            page->addProgress(ID_pgBalance + index, DrawPoint(stagesX, pos.y), balanceSliderSize, TextureColor::Grey,
+                              139, 138, static_cast<unsigned short>(getBalanceMax(param)),
+                              graphicsMod::reg::entry(colourBalance::getKey(cls, param)).key);
+            page->addText(ID_txtBalanceValue + index, DrawPoint(stagesX + balanceSliderSize.x + 10, pos.y + 4), "",
+                          COLOR_WHITE, FontStyle{}, NormalFont);
+            pos.y += rowHeight;
+        }
+    }
+}
+
+void iwGraphicsMod::updateColourBalance()
+{
+    auto* page = getCtrl<ctrlGroup>(ID_grpCategory + getBalanceGroup());
+    for(unsigned c = 0; c < colourBalance::NUM_CLASSES; c++)
+    {
+        for(unsigned p = 0; p < colourBalance::NUM_PARAMS; p++)
+        {
+            const auto param = static_cast<colourBalance::Param>(p);
+            const unsigned index = c * colourBalance::NUM_PARAMS + p;
+            const int value = colourBalance::getValue(static_cast<colourBalance::Class>(c), param);
+            page->getCtrl<ctrlProgress>(ID_pgBalance + index)
+              ->setPosition(static_cast<unsigned short>(value - getBalanceMin(param)));
+            auto* text = page->getCtrl<ctrlText>(ID_txtBalanceValue + index);
+            text->setText(colourBalance::getValueText(param, value));
+            text->setTextColor(value == 0 ? COLOR_GREY : COLOR_YELLOW);
+        }
+    }
+}
+
+void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned short position)
+{
+    if(ctrl_id < ID_pgBalance || ctrl_id >= ID_pgBalance + colourBalance::NUM_CLASSES * colourBalance::NUM_PARAMS)
+        return;
+    const unsigned index = ctrl_id - ID_pgBalance;
+    const auto param = static_cast<colourBalance::Param>(index % colourBalance::NUM_PARAMS);
+    colourBalance::setValue(SETTINGS.getGraphicsMod(),
+                            static_cast<colourBalance::Class>(index / colourBalance::NUM_PARAMS), param,
+                            getBalanceMin(param) + position);
+    SETTINGS.save();
+    updateColourBalance();
+}
+
+void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ctrl_id)
+{
+    const bool isSuggest = ctrl_id >= ID_btBalanceSuggest && ctrl_id < ID_btBalanceSuggest + colourBalance::NUM_CLASSES;
+    const bool isReset = ctrl_id >= ID_btBalanceReset && ctrl_id < ID_btBalanceReset + colourBalance::NUM_CLASSES;
+    if(!isSuggest && !isReset)
+        return;
+    const auto cls = static_cast<colourBalance::Class>(ctrl_id - (isSuggest ? ID_btBalanceSuggest : ID_btBalanceReset));
+    if(isSuggest)
+        colourBalance::setSuggestion(SETTINGS.getGraphicsMod(), cls);
+    else
+        colourBalance::reset(SETTINGS.getGraphicsMod(), cls);
+    SETTINGS.save();
+    updateColourBalance();
 }
 
 void iwGraphicsMod::addRow(Window& parent, unsigned index, const DrawPoint& pos)
@@ -276,7 +392,7 @@ void iwGraphicsMod::selectGround(const unsigned index)
 void iwGraphicsMod::showGroup(const unsigned group)
 {
     shownGroup_ = group;
-    for(unsigned g = topGroup + 1; g < menu::getGroups().size(); g++)
+    for(unsigned g = topGroup + 1; g <= getBalanceGroup(); g++)
     {
         if(auto* grp = getCtrl<ctrlGroup>(ID_grpCategory + g))
             grp->setVisible(g == group);
@@ -294,6 +410,7 @@ void iwGraphicsMod::updateRows()
         menuRows::updateRow(*getRowText(*this, i), *getRowGroup(*this, i), items[i]);
     }
     updatePackageRows();
+    updateColourBalance();
 }
 
 void iwGraphicsMod::updatePackageRows()

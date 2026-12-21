@@ -13,6 +13,8 @@
 /// above, and the HD packages for the graphics and for the ground (hdAssets::getTexturePacks, getGroundPackages). A
 /// change acts at once in the running game (as the control channel does) and is saved in the settings file. Display
 /// only: nothing here touches game state, savegames, replays or network, and the game runs on while the window is open.
+class ctrlOptionGroup;
+
 class iwGraphicsMod : public IngameWindow
 {
 public:
@@ -22,9 +24,15 @@ public:
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgComboSelectItem(unsigned ctrl_id, unsigned selection) override;
     void msgButtonClick(unsigned ctrl_id) override;
+    void msgGroupProgressChange(unsigned group_id, unsigned ctrl_id, unsigned short position) override;
+    void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;
     void msgPaintBefore() override;
 
 private:
+    /// The group of the colour balance (graphicsMod::colourBalance): a slider per value in its unit, per class a
+    /// button for the measured start
+    void addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos);
+    void updateColourBalance();
     void addRow(Window& parent, unsigned index, const DrawPoint& pos);
     void setItem(unsigned index, unsigned value);
     void showGroup(unsigned group);
