@@ -3829,8 +3829,8 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid ""
-"Natural coast: what is left at least of the waves at the rim of ponds and "
-"calm water, in percent of those of the open coast"
+"Natural coast: how much of the small waves of the open coast still run up "
+"the shore of ponds and calm water, in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc

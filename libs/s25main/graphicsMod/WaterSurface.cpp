@@ -87,7 +87,8 @@ namespace {
         GLint swell = -1, swellK = -1, swellPhase = -1, swellDrift = -1, swellCapShift = -1;
         GLint sea = -1, seaBase = -1, seaRot = -1, seaShift = -1;
         GLint natural = -1, naturalCalm = -1, naturalStones = -1, stoneTexture = -1, stoneTextureSize = -1;
-        GLint naturalRim = -1, naturalLake = -1, naturalLevel = -1;
+        GLint naturalRim = -1, naturalLake = -1, naturalLevel = -1, naturalFetch = -1, naturalPace = -1;
+        GLint naturalLakeLog2 = -1;
         GLint bodyFetchTexture = -1, bodyFetchTextureSize = -1;
         GLint wake = -1, wakePts = -1;
     };
@@ -120,7 +121,7 @@ namespace {
         unsigned riverSerial = 0;
         gl::Texture stoneTexture;
         unsigned stoneSerial = 0;
-        /// Fetch of the wind of the whole water per node (water_natural calm) and the build of the surf it is for
+        /// Fetch of the wind of the whole water per node (water_natural calm) and the serial it is for
         gl::Texture bodyFetchTexture;
         unsigned bodyFetchSerial = 0;
         /// Baked noise of the layers 1 and 2 for the streaks of the living mud (water_toxic 4, 5) and what it was baked
@@ -263,6 +264,9 @@ namespace {
             p.naturalCalm = glGetUniformLocation(program, "uNaturalCalm");
             p.naturalRim = glGetUniformLocation(program, "uNaturalRim");
             p.naturalLake = glGetUniformLocation(program, "uNaturalLake");
+            p.naturalFetch = glGetUniformLocation(program, "uNaturalFetch");
+            p.naturalPace = glGetUniformLocation(program, "uNaturalPace");
+            p.naturalLakeLog2 = glGetUniformLocation(program, "uNaturalLakeLog2");
             p.naturalLevel = glGetUniformLocation(program, "uNaturalLevel");
             p.naturalStones = glGetUniformLocation(program, "uNaturalStones");
             p.stoneTexture = glGetUniformLocation(program, "uStoneTexture");
@@ -394,7 +398,10 @@ MudBank getMudBank()
 NaturalCoast getNaturalCoast()
 {
     if(reg::value(reg::Key::water_natural) == 0)
-        return {false, false, false, false, false, false, 0.f, 0.f};
+        return {false, false, false, false, false, false, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+    const auto nodes = [](reg::Key key) { return static_cast<float>(reg::value(key)); };
+    const float calmFetch = nodes(reg::Key::water_natural_calm_fetch_nodes);
+    const float lakeFrom = nodes(reg::Key::water_natural_lake_from_nodes);
     return {reg::value(reg::Key::water_natural_shallows) != 0,
             reg::value(reg::Key::water_natural_sea) != 0,
             reg::value(reg::Key::water_natural_surf) != 0,
@@ -402,7 +409,13 @@ NaturalCoast getNaturalCoast()
             reg::value(reg::Key::water_natural_stones) != 0,
             reg::value(reg::Key::water_natural_level) != 0,
             static_cast<float>(reg::value(reg::Key::water_natural_rim_percent)) / 100.f,
-            static_cast<float>(reg::value(reg::Key::water_natural_lake_percent)) / 100.f};
+            static_cast<float>(reg::value(reg::Key::water_natural_lake_percent)) / 100.f,
+            calmFetch,
+            std::max(nodes(reg::Key::water_natural_open_fetch_nodes), calmFetch + 1.f),
+            lakeFrom,
+            std::max(nodes(reg::Key::water_natural_lake_full_nodes), lakeFrom),
+            nodes(reg::Key::water_natural_lake_fade_nodes),
+            static_cast<float>(reg::value(reg::Key::water_natural_rim_period_s))};
 }
 
 FloePack getFloePack()
@@ -628,6 +641,13 @@ float getFlowCycle(double seconds)
     if(cycle < 0)
         cycle += SURF_LACE_WAVES;
     return static_cast<float>(cycle);
+}
+
+std::array<float, 2> getNaturalCalmPace(double seconds, float periodS)
+{
+    RTTR_Assert(periodS > 0.f);
+    const double flowSeconds = seconds * FLOW_PERIOD_S / periodS;
+    return {{getFlowPhase(flowSeconds), getFlowCycle(flowSeconds)}};
 }
 
 double getTime()
@@ -869,11 +889,11 @@ namespace {
         return s.stoneTexture.get();
     }
     /// The fetch of the wind of the whole water per node (ShoreDistance::getBodyFetchTexture), uploaded again with the
-    /// surf, filtered linearly by the hardware
+    /// surf and the reach of the lakes, filtered linearly by the hardware
     GLuint getBodyFetchTexture(const ShoreDistance& shore)
     {
         State& s = state();
-        if(s.bodyFetchTexture.isValid() && s.bodyFetchSerial == shore.getSurfSerial())
+        if(s.bodyFetchTexture.isValid() && s.bodyFetchSerial == shore.getBodyFetchSerial())
             return s.bodyFetchTexture.get();
         if(!s.bodyFetchTexture.isValid())
             s.bodyFetchTexture.create();
@@ -888,7 +908,7 @@ namespace {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, shore.getBodyFetchTexture().data());
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
-        s.bodyFetchSerial = shore.getSurfSerial();
+        s.bodyFetchSerial = shore.getBodyFetchSerial();
         return s.bodyFetchTexture.get();
     }
     /// Texels of the baked noise per lattice cell of the finer layer (the cells are smoothed, 8 keep the filtering
@@ -998,7 +1018,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         parts |= PART_SNOW;
     // (the mud of the wasteland is opaque: no ground through it, no ripple of open water)
     const NaturalCoast natural =
-      profile.mud ? NaturalCoast{false, false, false, false, false, false, 0.f, 0.f} : getNaturalCoast();
+      profile.mud ? NaturalCoast{false, false, false, false, false, false, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f} :
+                    getNaturalCoast();
     if(natural.shallows || natural.sea || natural.surf || natural.calm || natural.stones || natural.level)
         parts |= PART_NATURAL;
     const Program* prog = getProgram(parts);
@@ -1234,6 +1255,12 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         glUniform1f(prog->naturalCalm, natural.calm ? 1.f : 0.f);
         glUniform1f(prog->naturalRim, natural.calm ? natural.rim : 0.f);
         glUniform1f(prog->naturalLake, body ? natural.lake : 0.f);
+        glUniform2f(prog->naturalFetch, natural.calmFetchNodes, natural.openFetchNodes);
+        glUniform2f(prog->naturalLakeLog2, std::log2(std::max(natural.lakeFromNodes, 1.f)),
+                    std::log2(std::max(natural.lakeFullNodes, 1.f)) + 0.01f);
+        const std::array<float, 2> pace =
+          natural.calm ? getNaturalCalmPace(flowTime, natural.rimPeriodS) : std::array<float, 2>{{0.f, 0.f}};
+        glUniform2f(prog->naturalPace, pace[0], pace[1]);
         glUniform1f(prog->naturalLevel, natural.level && !shore.getCornerLevel().empty() ? 1.f : 0.f);
         if(body)
         {

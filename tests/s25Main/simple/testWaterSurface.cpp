@@ -1598,8 +1598,9 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uWake", "uWakePts"},
   {"uFloeLook", "uFloeMean", "uFloePack", "uFloeTexture", "uFloeTint", "uFloeUv"},
   {"uCoastSnow", "uSnowShore"},
-  {"uBodyFetchTexture", "uBodyFetchTextureSize", "uNatural", "uNaturalCalm", "uNaturalLake", "uNaturalLevel",
-   "uNaturalRim", "uNaturalStones", "uStoneTexture", "uStoneTextureSize"},
+  {"uBodyFetchTexture", "uBodyFetchTextureSize", "uNatural", "uNaturalCalm", "uNaturalFetch", "uNaturalLake",
+   "uNaturalLakeLog2", "uNaturalLevel", "uNaturalPace", "uNaturalRim", "uNaturalStones", "uStoneTexture",
+   "uStoneTextureSize"},
 }};
 /// vec4 per kind of shore in uCoast and in uCoastSwamp, uCoastSnow (the profile of the coast)
 constexpr unsigned VEC4_PER_COAST_PROFILE = 3;
@@ -1881,6 +1882,60 @@ BOOST_AUTO_TEST_CASE(NaturalCoastFromItsSettings)
         reg::set(keys[i], prev[i]);
 }
 
+BOOST_AUTO_TEST_CASE(BoundsOfTheCalmInNodes)
+{
+    // The bounds of the calm are numbers in nodes and seconds: by default calm up to a fetch of 3 nodes, open from 8,
+    // lakes from 100 nodes, large ones from 1000, fading over 6 nodes behind a strait, a wave at the rim every 6 s; an
+    // open fetch below the calm one and a large lake below a lake are kept apart
+    namespace ws = graphicsMod::waterSurface;
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    const std::array<K, 8> keys = {{K::water_natural, K::water_natural_calm_fetch_nodes,
+                                    K::water_natural_open_fetch_nodes, K::water_natural_lake_from_nodes,
+                                    K::water_natural_lake_full_nodes, K::water_natural_lake_fade_nodes,
+                                    K::water_natural_rim_period_s, K::water_natural_calm}};
+    std::array<int, 8> prev{};
+    for(unsigned i = 0; i < keys.size(); i++)
+        prev[i] = reg::value(keys[i]);
+    for(unsigned i = 1; i < keys.size(); i++)
+        reg::set(keys[i], reg::entry(keys[i]).defaultValue);
+    reg::set(K::water_natural, 1);
+    const ws::NaturalCoast byDefault = ws::getNaturalCoast();
+    BOOST_TEST(byDefault.calmFetchNodes == 3.f);
+    BOOST_TEST(byDefault.openFetchNodes == 8.f);
+    BOOST_TEST(byDefault.lakeFromNodes == 100.f);
+    BOOST_TEST(byDefault.lakeFullNodes == 1000.f);
+    BOOST_TEST(byDefault.lakeFadeNodes == 6.f);
+    BOOST_TEST(byDefault.rimPeriodS == 6.f);
+    reg::set(K::water_natural_calm_fetch_nodes, 10);
+    reg::set(K::water_natural_open_fetch_nodes, 5);
+    reg::set(K::water_natural_lake_from_nodes, 500);
+    reg::set(K::water_natural_lake_full_nodes, 200);
+    const ws::NaturalCoast crossed = ws::getNaturalCoast();
+    BOOST_TEST(crossed.openFetchNodes == 11.f);
+    BOOST_TEST(crossed.lakeFullNodes == 500.f);
+    reg::set(K::water_natural, 0);
+    BOOST_TEST(ws::getNaturalCoast().rimPeriodS == 0.f);
+    for(unsigned i = 0; i < keys.size(); i++)
+        reg::set(keys[i], prev[i]);
+}
+
+BOOST_AUTO_TEST_CASE(CalmWaterLapsAtItsOwnPace)
+{
+    // The calm inland water surges with a cycle of its own length: at the period of the sea the same phase and cycle
+    // as the sea, twice as long half the phase, its cycles counting on without a jump
+    namespace ws = graphicsMod::waterSurface;
+    for(const double t : {0.5, 3.0, 17.25})
+    {
+        const std::array<float, 2> same = ws::getNaturalCalmPace(t, static_cast<float>(ws::FLOW_PERIOD_S));
+        BOOST_TEST(same[0] == ws::getFlowPhase(t));
+        BOOST_TEST(same[1] == ws::getFlowCycle(t));
+        const std::array<float, 2> slow = ws::getNaturalCalmPace(t, static_cast<float>(2. * ws::FLOW_PERIOD_S));
+        BOOST_TEST(slow[0] == ws::getFlowPhase(t / 2.));
+        BOOST_TEST(slow[1] == ws::getFlowCycle(t / 2.));
+    }
+}
+
 BOOST_AUTO_TEST_CASE(FetchOfTheWindGrowsWithTheWater)
 {
     // A wide sea (rows 0..29) and a river of three rows of nodes in the land below (rows 40..42): the river gets about
@@ -1966,6 +2021,65 @@ BOOST_AUTO_TEST_CASE(APondIsSmallWaterABayIsPartOfTheSea)
     };
     BOOST_TEST(std::abs(areaTexel(42, 40) - std::log2(static_cast<float>(pondNodes))) < 0.05f);
     BOOST_TEST(areaTexel(20, 14) > 10.f);
+}
+
+BOOST_AUTO_TEST_CASE(TheWavesOfALakeFadeOutBehindAStrait)
+{
+    // A lake of 24 by 20 nodes with a strait of a single triangle to a bay of five by six nodes, and a pond of
+    // five by five nodes far from it, both below lakes of 40 nodes: the bay is a water of its own, but the share of the
+    // lake reaches into it, less the further from the strait; the pond keeps calm
+    using graphicsMod::waterSurface::ShoreDistance;
+    const unsigned w = 64, h = 64;
+    std::vector<bool> isWater = triangleFlags(w, h, false);
+    for(unsigned y = 4; y < 24; y++)
+    {
+        for(unsigned x = 4; x < 28; x++)
+            setNode(isWater, x, y, w, true);
+    }
+    // (the strait: the triangles between the nodes of a single row, no node off the shore)
+    isWater[(24u * w + 15u) * 2u] = true;
+    for(unsigned y = 25; y < 31; y++)
+    {
+        for(unsigned x = 13; x < 18; x++)
+            setNode(isWater, x, y, w, true);
+    }
+    for(unsigned y = 40; y < 45; y++)
+    {
+        for(unsigned x = 44; x < 49; x++)
+            setNode(isWater, x, y, w, true);
+    }
+    ShoreDistance shore;
+    shore.build(w, h, isWater);
+    BOOST_TEST_REQUIRE(shore.getNodeBodyArea(15, 28) < shore.getNodeBodyArea(15, 14));
+    // (before a reach is set: no lake anywhere)
+    BOOST_TEST(shore.getNodeLakeShare(15, 14) == 0.f);
+    const unsigned serial = shore.getBodyFetchSerial();
+    const float lakeArea = shore.getNodeBodyArea(15, 14);
+    // Without fading the bay keeps its own (none), the lake is a lake
+    shore.setLakeReach({40.f, lakeArea, 0.f});
+    BOOST_TEST(shore.getBodyFetchSerial() != serial);
+    BOOST_TEST(shore.getNodeLakeShare(15, 14) == 1.f);
+    BOOST_TEST(shore.getNodeLakeShare(15, 28) == 0.f);
+    // Fading over ten nodes: the bay gets a share falling off from the strait
+    shore.setLakeReach({40.f, lakeArea, 10.f});
+    const float mouth = shore.getNodeLakeShare(15, 26);
+    const float inner = shore.getNodeLakeShare(15, 30);
+    BOOST_TEST(mouth > 0.5f);
+    BOOST_TEST(mouth < 1.f);
+    BOOST_TEST(inner > 0.f);
+    BOOST_TEST(inner < mouth);
+    BOOST_TEST(shore.getNodeLakeShare(15, 14) == 1.f);
+    BOOST_TEST(shore.getNodeLakeShare(46, 42) == 0.f);
+    // (on blue of the texture)
+    const std::vector<uint8_t>& texture = shore.getBodyFetchTexture();
+    BOOST_TEST(texture[(26u * w + 15u) * 4u + 2u] == static_cast<uint8_t>(std::lround(mouth * 255.f)));
+    // The same reach again changes nothing, the texture is not uploaded again
+    const unsigned faded = shore.getBodyFetchSerial();
+    shore.setLakeReach({40.f, lakeArea, 10.f});
+    BOOST_TEST(shore.getBodyFetchSerial() == faded);
+    // A shorter fade ends inside the bay
+    shore.setLakeReach({40.f, lakeArea, 2.f});
+    BOOST_TEST(shore.getNodeLakeShare(15, 30) == 0.f);
 }
 
 BOOST_AUTO_TEST_CASE(LevelWaterTakesTheShadeOfLevelGround)

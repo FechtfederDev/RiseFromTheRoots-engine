@@ -24,7 +24,7 @@ uniform float uPondCalm;
 // the beach. 0 as before
 uniform float uSwashFollow;
 // Whole cycles of the flow phase, modulo SURF_LACE_WAVES (waterSurface::getFlowCycle): the index of a wave counts on
-// when uFlowPhase wraps, so each wave keeps its stretch of the shore
+// when uFlowPhase wraps, so each wave keeps its stretch of the shore (coastCycle)
 uniform float uSurfCycle;
 // Surf (waterSurface::SURF_WAVE_NODES, SURF_PER_CYCLE, SURF_BREAK_NODES, SURF_FROM_NODES, SURF_GRASS)
 const float SURF_WAVE = 0.42;
@@ -130,6 +130,8 @@ const float SURF_LACE_GATE = 0.1;
 const float SURF_LACE_WAVES = 16.0;
 #endif
 #if WATER_AT == WATER_AT_OPEN
+    // (whole cycles of the surge of this coast, see coastPhase)
+    float coastCycle = uSurfCycle;
     // (water_surf 4: small enclosed waters, ponds and lakes, get no surf)
     if(uSurfLace > 0.0)
         surfOpen = smoothstep(SURF_LACE_OPEN_FROM, 1.0, surfOpen);
@@ -151,7 +153,8 @@ const float SURF_LACE_WAVES = 16.0;
         if(rock > 0.004)
         {
             // (the phase of the swash: 0 when the crest of the surf reaches the water line)
-            float tauR = fract(uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE);
+            float tauR = fract(coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB)
+                               + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE);
 #if WATER_NATURAL
             // (a pond, water_natural calm: at other times along the shore)
             tauR = fract(tauR + naturalSurge.z);
@@ -267,7 +270,7 @@ const float SURF_LACE_WAVES = 16.0;
                                                  uRot[3].yx).x;
                 shift = SWASH_FRONT_BULGE_PX * swashXRate * clamp(1.6 * bulge, -1.0, 1.0);
             }
-            float tau = fract(uFlowPhase + swashX + shift);
+            float tau = fract(coastPhase + swashX + shift);
             float up = clamp(tau / SWASH_UP, 0.0, 1.0);
             float back = clamp((tau - SWASH_UP) / (SWASH_BACK - SWASH_UP), 0.0, 1.0);
             // (up fast from below the line and slowing down, back slow at first and then faster down below the line,
@@ -331,7 +334,7 @@ const float SURF_LACE_WAVES = 16.0;
                 if(hs > 0.0 && inFront > 0.0)
                 {
                     swashCrestQ = min(tau * clamp(1.0 - hs / run, 0.0, 1.0), SWASH_CREST_Q_MAX);
-                    swashCrestN = floor(uFlowPhase + swashX);
+                    swashCrestN = floor(coastPhase + swashX);
                 }
             }
             swashWet = s * (1.0 - pow(clamp(since / SWASH_DRY, 0.0, 1.0), 0.7)) * (1.0 - smoothstep(0.85, 1.0, hr));
@@ -379,7 +382,7 @@ const float SURF_LACE_WAVES = 16.0;
         float surfFrom = uSurfLace > 0.0 ? SURF_LACE_FROM : SURF_FROM;
         if(surfAmount > 0.0 && sd < surfFrom)
         {
-            float u = sd / SURF_WAVE + SURF_PER_CYCLE * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB));
+            float u = sd / SURF_WAVE + SURF_PER_CYCLE * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB));
 #if WATER_NATURAL
             u += SURF_PER_CYCLE * naturalSurge.z;
 #endif
@@ -408,7 +411,7 @@ const float SURF_LACE_WAVES = 16.0;
             if(uSurfLace > 0.0)
             {
                 // (the index of the wave goes on with the whole cycles: no wave changes its stretch when the phase wraps)
-                float k0 = mod(floor(u) + uSurfCycle, SURF_LACE_WAVES);
+                float k0 = mod(floor(u) + coastCycle, SURF_LACE_WAVES);
                 float k1 = mod(k0 + 1.0, SURF_LACE_WAVES);
                 vec2 gp = warped * uBase[1] / uPeriod;
                 float g0 = worldNoise(gp + vec2(3.7 * k0, 1.9 * k0), uBase[1], uRot[1]).x;

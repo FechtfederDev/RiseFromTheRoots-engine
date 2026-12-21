@@ -38,9 +38,41 @@ namespace {
         std::vector<float> area;
     };
 
+    /// Per node the directions (bit d for neighbour d) whose edge has water at it (node i: triangle 0 = (i, SW, SE),
+    /// 1 = (i, SE, E))
+    std::vector<uint8_t> measureWaterEdges(const std::vector<bool>& isWater, unsigned width, unsigned height)
+    {
+        const unsigned numNodes = width * height;
+        const auto neighbour = [&](unsigned node, unsigned dir) {
+            return math::neighbourIndex(node % width, node / width, dir, width, height);
+        };
+        const auto isWaterEdge = [&](unsigned node, unsigned dir) {
+            if(dir < 3)
+            {
+                node = neighbour(node, dir);
+                dir += 3;
+            }
+            if(dir == 3)
+                return isWater[node * 2 + 1] || isWater[neighbour(node, 2) * 2];
+            if(dir == 4)
+                return isWater[node * 2] || isWater[node * 2 + 1];
+            return isWater[node * 2] || isWater[neighbour(node, 0) * 2 + 1];
+        };
+        std::vector<uint8_t> edges(numNodes, 0);
+        for(unsigned node = 0; node < numNodes; node++)
+        {
+            for(unsigned dir = 0; dir < 6; dir++)
+            {
+                if(isWaterEdge(node, dir))
+                    edges[node] |= static_cast<uint8_t>(1u << dir);
+            }
+        }
+        return edges;
+    }
+
     /// Fetch of the wind and size of the whole water per node; a land node takes those of the water nearest to it (the
     /// larger on a tie, 0 on a map without water)
-    BodyMeasure measureBody(const std::vector<bool>& isWater, const std::vector<unsigned char>& steps,
+    BodyMeasure measureBody(const std::vector<uint8_t>& waterEdges, const std::vector<unsigned char>& steps,
                             const std::vector<float>& fetch, unsigned width, unsigned height)
     {
         const unsigned numNodes = width * height;
@@ -83,20 +115,7 @@ namespace {
                 area[node] = static_cast<float>(members.size());
             }
         }
-        // Through the straits: along the edges with water at them (node i: triangle 0 = (i, SW, SE), 1 = (i, SE, E)),
-        // the largest fetch first
-        const auto isWaterEdge = [&](unsigned node, unsigned dir) {
-            if(dir < 3)
-            {
-                node = neighbour(node, dir);
-                dir += 3;
-            }
-            if(dir == 3)
-                return isWater[node * 2 + 1] || isWater[neighbour(node, 2) * 2];
-            if(dir == 4)
-                return isWater[node * 2] || isWater[node * 2 + 1];
-            return isWater[node * 2] || isWater[neighbour(node, 0) * 2 + 1];
-        };
+        // Through the straits: along the edges with water at them, the largest fetch first
         std::priority_queue<std::pair<float, unsigned>> open;
         for(unsigned node = 0; node < numNodes; node++)
         {
@@ -113,7 +132,7 @@ namespace {
             reached[node] = value;
             for(unsigned dir = 0; dir < 6; dir++)
             {
-                if(!isWaterEdge(node, dir))
+                if(!(waterEdges[node] & (1u << dir)))
                     continue;
                 const unsigned nb = neighbour(node, dir);
                 const float passed = (steps[node] == 0 && steps[nb] == 0) ? value - STRAIT_FETCH_PER_EDGE : value;
@@ -491,7 +510,8 @@ void ShoreDistance::build(unsigned width, unsigned height, const std::vector<boo
     };
     rockNodes_ = nodeRock.empty() ? std::vector<float>(numNodes, 0.f) : spreadFromShore(nodeRock);
     fetchNodes_ = measureFetch(nodeDistance_, width, height);
-    BodyMeasure bodies = measureBody(isWater, nodeDistance_, fetchNodes_, width, height);
+    waterEdges_ = measureWaterEdges(isWater, width, height);
+    BodyMeasure bodies = measureBody(waterEdges_, nodeDistance_, fetchNodes_, width, height);
     bodyFetchNodes_ = std::move(bodies.fetch);
     bodyAreaNodes_ = std::move(bodies.area);
     bodyFetch_.assign(static_cast<size_t>(numNodes) * 4u, 0);
@@ -504,6 +524,9 @@ void ShoreDistance::build(unsigned width, unsigned height, const std::vector<boo
           static_cast<uint8_t>(std::lround(std::clamp(areaLog2 / BODY_AREA_LOG2_MAX, 0.f, 1.f) * 255.f));
         bodyFetch_[node * 4u + 3u] = 255;
     }
+    lakeShareNodes_.clear();
+    lakeReach_ = {0.f, 0.f, -1.f};
+    bodyFetchSerial_ = nextSerial();
     // (a node with a water triangle around it, and its neighbours: where a stone can stand at the water)
     nearWater_.assign(numNodes, 0);
     for(unsigned node = 0; node < numNodes; node++)

@@ -86,7 +86,13 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
        "water_natural",
        {
          {"water_natural_rim_percent", "Waves at the rim of calm water", "0 %", "100 %"},
+         {"water_natural_rim_period_s", "A wave at the rim of calm water every", "4 s", "16 s"},
          {"water_natural_lake_percent", "Waves on large lakes", "0 %", "100 %"},
+         {"water_natural_calm_fetch_nodes", "Calm up to a fetch of", "0 nodes", "24 nodes"},
+         {"water_natural_open_fetch_nodes", "Open from a fetch of", "1 nodes", "24 nodes"},
+         {"water_natural_lake_from_nodes", "Lakes from a size of", "10 nodes", "2000 nodes"},
+         {"water_natural_lake_full_nodes", "Large lakes from a size of", "10 nodes", "5000 nodes"},
+         {"water_natural_lake_fade_nodes", "Lake waves fade behind a strait over", "0 nodes", "16 nodes"},
        }},
       {"Sun, wall light and grass",
        "wall_light",

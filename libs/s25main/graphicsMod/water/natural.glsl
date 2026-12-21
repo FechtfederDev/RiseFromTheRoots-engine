@@ -12,10 +12,10 @@ uniform vec4 uNatural;
 // 1: the waves grow with the fetch of the wind (calm rivers and small lakes), 0 = off
 uniform float uNaturalCalm;
 // Fetch of the wind in nodes (alpha of the surf texture, 0..ShoreDistance::MAX_DISTANCE) up to which the water is calm
-// and from which it is as open as the sea; what is left of the swell and the whitecaps, of the surf, of the large wave
-// layers and of the fine ones on calm water
+// and from which it is as open as the sea (water_natural_calm_fetch_nodes, _open_fetch_nodes); what is left of the
+// swell and the whitecaps, of the surf, of the large wave layers and of the fine ones on calm water
 const float NATURAL_FETCH_MAX = 24.0;
-const vec2 NATURAL_FETCH = vec2(3.0, 8.0);
+uniform vec2 uNaturalFetch;
 const float NATURAL_CALM_SWELL = 0.15;
 const float NATURAL_CALM_SURF = 0.5;
 const float NATURAL_CALM_FOLDS = 0.5;
@@ -51,10 +51,12 @@ float naturalPond = 0.0;
 // How much of the sea the calm water is (0 inland, 1 a bay of the sea from NATURAL_SEA_FETCH.y on)
 float naturalSea = 0.0;
 vec3 naturalSurge = vec3(1.0, 1.0, 0.0);
-// The rim of calm water (water_natural rim): share of the waves of the open coast that still roll in there as low
-// crests without foam (0 = none), nodes of surf distance up to which they are full and from which gone, and their
-// weight here (the share times the closeness to the water line and how calm the water is); the crests fade in between
-// these nodes from the water line, so the line itself keeps the calm of the water
+// The rim of calm water (water_natural rim): share of the lapping of the open coast the rim keeps however calm the
+// water is (0 = as calm as the water: the water line runs up and back NATURAL_POND_LINE of it, no surf), so the small
+// waves still run up the shore: the water line, the sheet of the swash and the surf close to it; low crests without
+// foam roll in by that share too. Nodes of surf distance up to which the rim is full and from which gone, and the
+// weight of the crests here (the share times the closeness to the water line and how calm the water is); the crests
+// fade in between these nodes from the water line
 uniform float uNaturalRim;
 const vec2 NATURAL_RIM_NODES = vec2(0.4, 1.2);
 const vec2 NATURAL_LAP_FRONT = vec2(0.15, 0.4);
@@ -66,14 +68,39 @@ const float NATURAL_LAP_LIFT = 0.2;
 // brightness
 const float NATURAL_LAP_MEAN_LINE = 0.16;
 float naturalRim = 0.0;
-// Large lakes (water_natural lake): how open the largest lakes are for the wind (share of the open sea, 0 = by the
-// fetch only), the base 2 logarithm of the size of a water in nodes that is 1 on green of uBodyFetchTexture
-// (ShoreDistance::BODY_AREA_LOG2_MAX), and those of the sizes from which a water counts as a lake and from which
-// fully (100 and 1000 nodes); how open the lake is here
+// Large lakes (water_natural lake): how open the largest lakes are for the wind (share of the open sea, 0 as calm as a
+// pond); how much of a large lake the water is is the blue of uBodyFetchTexture (ShoreDistance::setLakeReach: by
+// its size, fading out behind a strait); how open the lake is here
 uniform float uNaturalLake;
-const float NATURAL_AREA_LOG2_MAX = 16.0;
-const vec2 NATURAL_LAKE_LOG2 = vec2(6.644, 9.966);
 float naturalLake = 0.0;
+// Pace of the coast of calm inland water (ponds and lakes below the large ones, not the sea and its bays): the phase
+// and whole cycles of its slower surge (waterSurface::getNaturalCalmPace), the base 2 logarithm of the size of a water
+// in nodes that is 1 on green of uBodyFetchTexture (ShoreDistance::BODY_AREA_LOG2_MAX) and those of the sizes from
+// which a water is a lake and a large one (water_natural_lake_from_nodes, _full_nodes). Where the waves of a larger water
+// reach through a strait into a smaller one (its lake share above its own, ShoreDistance::setLakeReach), they bring
+// their pace along: the paces blend while that share fades from NATURAL_PACE_REACH.y to .x, so the coast shows no seam
+// at the strait; NATURAL_PACE_ABOVE: by how much the share has to exceed the own one for that (below, the pace is that
+// of the whole water: the slow one from half the sea or half a large lake down)
+uniform vec2 uNaturalPace;
+const float NATURAL_AREA_LOG2_MAX = 16.0;
+uniform vec2 uNaturalLakeLog2;
+const vec2 NATURAL_PACE_REACH = vec2(0.2, 0.6);
+const vec2 NATURAL_PACE_ABOVE = vec2(0.04, 0.12);
+#if WATER_SURF
+// Blend the pace of the coast (phase and whole cycles) from the slow one of calm water (uNaturalPace) towards the given
+// one by the share fast (0..1): as angles, so the phase stays continuous in space; whole cycles from the nearer pace,
+// counted to the blended phase
+void naturalBlendPace(float fast, inout float phase, inout float cycle)
+{
+    vec2 slow = vec2(cos(6.2831853 * uNaturalPace.x), sin(6.2831853 * uNaturalPace.x));
+    vec2 own = vec2(cos(6.2831853 * phase), sin(6.2831853 * phase));
+    vec2 m = mix(slow, own, fast);
+    float blended = fract(atan(m.y, m.x) / 6.2831853);
+    vec2 near = fast < 0.5 ? uNaturalPace : vec2(phase, cycle);
+    cycle = mod(near.y + floor(near.x - blended + 0.5), SURF_LACE_WAVES);
+    phase = blended;
+}
+#endif
 // How much the water belongs to a large water, a bay of the sea or a large lake (0..1): its shallows look like those of
 // the open coast however narrow the bay is
 float naturalBodyOpen = 0.0;
@@ -181,7 +208,7 @@ float naturalScree(vec2 g, float coarse)
     if(uNaturalCalm > 0.0 && uSurf.x > 0.0)
     {
         float fetch = surfLinear(vSurf.zw).a * NATURAL_FETCH_MAX;
-        naturalOpen = smoothstep(NATURAL_FETCH.x, NATURAL_FETCH.y, fetch);
+        naturalOpen = smoothstep(uNaturalFetch.x, uNaturalFetch.y, fetch);
         naturalOpenWater = openWater;
         float calmSurf = NATURAL_CALM_SURF;
         float calmSwell = NATURAL_CALM_SWELL;
@@ -195,32 +222,43 @@ float naturalScree(vec2 g, float coarse)
             calmSurf = mix(NATURAL_CALM_SURF, NATURAL_BAY_SURF, naturalSea);
             calmSwell = mix(NATURAL_CALM_SWELL, NATURAL_BAY_SWELL, naturalSea);
             naturalBodyOpen = naturalSea;
-            // (a large lake is open for the wind by its size, the larger the more, below the sea; it is no pond, its
-            // shore is long enough for the phase of the coast to vary along it, and it gets a light surf)
-            if(uNaturalLake > 0.0)
+            // (the pace of the sea: the sea and its bays, the large lakes and where their waves reach behind a strait)
+            float ownLake = smoothstep(uNaturalLakeLog2.x, uNaturalLakeLog2.y, bodyW.g * NATURAL_AREA_LOG2_MAX);
+            float seaPace = step(0.5, max(naturalSea, ownLake));
+            seaPace = mix(seaPace, max(seaPace, smoothstep(NATURAL_PACE_REACH.x, NATURAL_PACE_REACH.y, bodyW.b)),
+                          smoothstep(NATURAL_PACE_ABOVE.x, NATURAL_PACE_ABOVE.y, bodyW.b - ownLake));
+            if(seaPace <= 0.0)
             {
-                float lake = smoothstep(NATURAL_LAKE_LOG2.x, NATURAL_LAKE_LOG2.y, bodyW.g * NATURAL_AREA_LOG2_MAX)
-                             * (1.0 - naturalSea);
-                naturalPond *= 1.0 - lake;
-                naturalLake = uNaturalLake * lake;
-                naturalBodyOpen = max(naturalBodyOpen, lake);
-                naturalOpen = max(naturalOpen, naturalLake);
-                surfOpen = max(surfOpen, naturalLake);
-            }
+                coastPhase = uNaturalPace.x;
+                coastCycle = uNaturalPace.y;
+            } else if(seaPace < 1.0)
+                naturalBlendPace(seaPace, coastPhase, coastCycle);
+            // (a large lake is open for the wind by its size, the larger the more, below the sea; it is no pond, its
+            // shore is long enough for the phase of the coast to vary along it, and it gets a light surf. uNaturalLake
+            // sets how open: its open middle too, 0 a large lake as calm as a pond, 1 as the sea)
+            float lake = bodyW.b * (1.0 - naturalSea);
+            naturalPond *= 1.0 - lake;
+            naturalLake = uNaturalLake * lake;
+            naturalBodyOpen = max(naturalBodyOpen, lake);
+            naturalOpen = max(naturalOpen, lake) * mix(1.0, uNaturalLake, lake);
+            surfOpen = max(surfOpen, naturalLake);
         }
         // (the coast moves as much as the waves in front of it: the calmer the water, the less the water line runs up
         // and back and the less the waves are carried; a pond also laps at other times along the shore)
         naturalStill = (1.0 - naturalSea) * (1.0 - naturalOpen);
+        // (the rim keeps uNaturalRim of the lapping of the open coast)
         if(naturalStill > 0.0 || naturalPond > 0.0)
-            naturalSurge = vec3(mix(1.0, NATURAL_POND_SURGE, naturalStill), mix(1.0, NATURAL_POND_LINE, naturalStill),
+            naturalSurge = vec3(mix(1.0, NATURAL_POND_SURGE, naturalStill),
+                                mix(1.0, max(NATURAL_POND_LINE, uNaturalRim), naturalStill),
                                 NATURAL_POND_SPREAD * naturalPond * stillB);
-        // (the low crests at the rim of calm water)
+        // (the rim of calm water: its low crests, and it keeps that share of the surf of the open coast, the more the
+        // calmer the water: open water keeps its own)
         naturalRim = uNaturalRim * naturalStill * (1.0 - smoothstep(NATURAL_RIM_NODES.x, NATURAL_RIM_NODES.y, surfD));
         if(naturalOpen < 1.0)
         {
             float calmW = 1.0 - naturalOpen;
             openWater *= 1.0 - (1.0 - calmSwell) * calmW;
-            surfOpen *= 1.0 - (1.0 - calmSurf) * calmW;
+            surfOpen *= mix(1.0 - (1.0 - calmSurf) * calmW, 1.0, naturalRim);
         }
     }
 #endif
@@ -238,7 +276,7 @@ float naturalScree(vec2 g, float coarse)
             naturalStoneCalm = max(under, field.g);
             float surfW = clamp(surfOpen, 0.0, 1.0);
             // (the water arrives with the surge: the same phase as the coast)
-            float wash = 0.5 + 0.5 * sin(6.2831853 * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB)));
+            float wash = 0.5 + 0.5 * sin(6.2831853 * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB)));
             float facing = mix(0.25, 1.0, field.b);
             float width = mix(NATURAL_SEAM_PX.x, NATURAL_SEAM_PX.y, surfW) * (0.7 + 0.6 * wash)
                           * (0.8 + 0.4 * smoothstep(-0.5, 0.5, stillB));
@@ -264,7 +302,7 @@ float naturalScree(vec2 g, float coarse)
     if(naturalStill > 0.0 || naturalPond > 0.0)
     {
         surge = naturalSurge.x
-                * sin(6.2831853 * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + naturalSurge.z));
+                * sin(6.2831853 * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + naturalSurge.z));
         carry = SURGE_PX * surge * coast * vFlow;
     }
 #endif
@@ -318,7 +356,7 @@ float naturalScree(vec2 g, float coarse)
         float lap = naturalRim * (1.0 - smoothstep(0.12, 0.3, footprint / (SURF_WAVE * NODE_PX)));
         float sd = surfD + 0.12 * stillA + 0.06 * stillB;
         float q = fract(sd / SURF_WAVE
-                        + SURF_PER_CYCLE * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + naturalSurge.z));
+                        + SURF_PER_CYCLE * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + naturalSurge.z));
         lap *= surfPieces(warped, stillB) * smoothstep(NATURAL_LAP_FRONT.x, NATURAL_LAP_FRONT.y, sd);
         vec2 seaward = surfGrad / max(length(surfGrad), 0.3);
         grad += NATURAL_LAP_HEIGHT_PX * lap * surfSlope(q) * seaward / (SURF_WAVE * NODE_PX);

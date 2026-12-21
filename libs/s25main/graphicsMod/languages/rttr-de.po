@@ -3838,11 +3838,11 @@ msgstr "Wellen am Rand ruhigen Wassers"
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid ""
-"Natural coast: what is left at least of the waves at the rim of ponds and "
-"calm water, in percent of those of the open coast"
+"Natural coast: how much of the small waves of the open coast still run up "
+"the shore of ponds and calm water, in percent"
 msgstr ""
-"Natürliche Küste: was am Rand von Tümpeln und ruhigem Wasser mindestens von "
-"den Wellen bleibt, in Prozent derer der offenen Küste"
+"Natürliche Küste: wie viel von den kleinen Wellen der offenen Küste noch am "
+"Ufer von Tümpeln und ruhigem Wasser hochläuft, in Prozent"
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Waves on large lakes"

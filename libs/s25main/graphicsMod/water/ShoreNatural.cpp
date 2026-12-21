@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Parts of the shore distance for the natural coast (water_natural): the feet of the stones at the water and the
-// shade of level ground under the water. No GL.
+// shade of level ground under the water, the reach of large lakes behind their straits. No GL.
 
+#include "RTTR_Assert.h"
 #include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -12,7 +13,9 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <queue>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace graphicsMod::waterSurface {
@@ -195,6 +198,53 @@ void ShoreDistance::setLevelShade(const std::vector<float>& heights)
     for(size_t idx = static_cast<size_t>(numNodes) * 2 * 3; idx < corners_.size(); idx++)
         levelCorners_[idx * LEVEL_FLOATS] = 1.f;
     serial_ = nextSerial();
+}
+
+void ShoreDistance::setLakeReach(const LakeReach& reach)
+{
+    if(reach == lakeReach_ && !lakeShareNodes_.empty())
+        return;
+    RTTR_Assert(reach.fromNodes >= 1.f && reach.fullNodes >= reach.fromNodes && reach.fadeNodes >= 0.f);
+    lakeReach_ = reach;
+    const unsigned width = width_, height = height_, numNodes = width * height;
+    const float fromLog2 = std::log2(reach.fromNodes);
+    // (a lake from a single size on: a step instead of a ramp)
+    const float fullLog2 = std::max(std::log2(reach.fullNodes), fromLog2 + 0.01f);
+    lakeShareNodes_.assign(numNodes, 0.f);
+    std::priority_queue<std::pair<float, unsigned>> open;
+    for(unsigned node = 0; node < numNodes; node++)
+    {
+        const float share = math::smoothstep(fromLog2, fullLog2, std::log2(std::max(bodyAreaNodes_[node], 1.f)));
+        lakeShareNodes_[node] = share;
+        if(share > 0.f && reach.fadeNodes > 0.f)
+            open.emplace(share, node);
+    }
+    // (the largest first along the edges with water at them: each edge takes 1 / fadeNodes of it)
+    const float perEdge = reach.fadeNodes > 0.f ? 1.f / reach.fadeNodes : 1.f;
+    while(!open.empty())
+    {
+        const auto [value, node] = open.top();
+        open.pop();
+        if(value < lakeShareNodes_[node])
+            continue;
+        const float passed = value - perEdge;
+        if(passed <= 0.f)
+            continue;
+        for(unsigned dir = 0; dir < 6; dir++)
+        {
+            if(!(waterEdges_[node] & (1u << dir)))
+                continue;
+            const unsigned nb = math::neighbourIndex(node % width, node / width, dir, width, height);
+            if(passed > lakeShareNodes_[nb])
+            {
+                lakeShareNodes_[nb] = passed;
+                open.emplace(passed, nb);
+            }
+        }
+    }
+    for(unsigned node = 0; node < numNodes; node++)
+        bodyFetch_[node * 4u + 2u] = static_cast<uint8_t>(std::lround(lakeShareNodes_[node] * 255.f));
+    bodyFetchSerial_ = nextSerial();
 }
 
 } // namespace graphicsMod::waterSurface

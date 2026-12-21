@@ -236,6 +236,8 @@ void main()
     // (rocks break the waves even in a sheltered bay: the strength of the surf there at least ROCK_OPEN)
     // (water_river: no surf where the water flows, the more the stronger)
     float surfOpen = vSurf.y;
+    // (the phase of the surge of this coast: uFlowPhase, slower at calm inland water, water/natural.glsl)
+    float coastPhase = uFlowPhase;
     // (how open the water is for its waves: 1, in the winter less in ponds and small lakes, see water/surf.glsl)
     float openWater = 1.0;
     float riverCalm = 0.0;
@@ -337,7 +339,7 @@ void main()
                        * breakCell(vGround, uIceBreaks[k].x);
             edgeV = mix(edgeV, 0.5 + 0.5 * (shoreSignedDistance(b) - jag), broken);
         }
-        float phase = 6.2831853 * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB));
+        float phase = 6.2831853 * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB));
         surgeUp = 0.5 + 0.5 * sin(phase);
         edgeLine = coastA.x - coastA.y * surgeUp;
         edgeD = edgeV - edgeLine;
@@ -411,7 +413,7 @@ void main()
     nodesOut -= calmNodes;
     // (no surge on the standing water of a swamp)
     float coast = (1.0 - smoothstep(COAST_FULL, COAST_END, nodesOut + 0.15 * stillA)) * (1.0 - swamp);
-    float surge = sin(6.2831853 * (uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB)));
+    float surge = sin(6.2831853 * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB)));
     // Ground pixels the water is carried towards the shore now (negative: back)
     vec2 carry = SURGE_PX * surge * coast * vFlow;
     // Flowing water (water_river 2, 3): the water runs down the river instead of surging towards its banks

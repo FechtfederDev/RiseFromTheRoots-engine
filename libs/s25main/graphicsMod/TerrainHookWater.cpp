@@ -49,9 +49,22 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
     // Fish under the water surface on the visible water nodes
     fish_ = viewer_ && waterFish::beginFrame(context);
     beginRiverFrame();
+    // Large lakes: their share reaches into the water behind their straits (water_natural calm; the shores keep it
+    // until the bounds change)
+    const waterSurface::NaturalCoast natural = waterSurface::getNaturalCoast();
+    if(natural.calm)
+    {
+        const waterSurface::ShoreDistance::LakeReach reach{natural.lakeFromNodes, natural.lakeFullNodes,
+                                                           natural.lakeFadeNodes};
+        for(waterSurface::ShoreDistance* shore : {waterShore_.get(), swampShore_.get(), floeShore_.get()})
+        {
+            if(shore)
+                shore->setLakeReach(reach);
+        }
+    }
     // Stones at the water: the feet of the stones seen on the nodes at the water, given to the shores when they changed
     // (display only, the world is only read)
-    stones_ = viewer_ && context.isLookActive() && waterSurface::getNaturalCoast().stones && shore();
+    stones_ = viewer_ && context.isLookActive() && natural.stones && shore();
     if(!stones_)
         return;
     if(stoneNodes_.size() != view_.numNodes())

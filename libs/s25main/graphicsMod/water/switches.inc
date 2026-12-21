@@ -147,8 +147,8 @@ GM_VALUE_PAGE(water_natural, 25, Listed, gettext_noop("Natural coast"))
 GM_SLIDER(water_natural_rim_percent, water_natural, gettext_noop("Waves at the rim of calm water"))
 GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
-          gettext_noop("Natural coast: what is left at least of the waves at the rim of ponds and calm water, in "
-                       "percent of those of the open coast"))
+          gettext_noop("Natural coast: how much of the small waves of the open coast still run up the shore of "
+                       "ponds and calm water, in percent"))
 GM_SLIDER(water_natural_rim_period_s, water_natural, gettext_noop("A wave at the rim of calm water every"))
 GM_SWITCH(water_natural_rim_period_s, Water, false, true, 4, 16, 0, 6, 6, Switch, Prototype, "2026-12-14",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",

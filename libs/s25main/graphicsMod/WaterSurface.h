@@ -162,7 +162,12 @@ MudBank getMudBank();
 /// rim ("water_natural_rim_percent"): what is left at least of the waves at the rim of ponds and calm water (share of
 /// the open coast, 0..1), so a calm shore still laps a little; lake ("water_natural_lake_percent"): how open a large
 /// lake is for the wind (share of the open sea, 0..1; ShoreDistance::getNodeBodyArea), the larger the lake the more of
-/// it. The mud of the wasteland stays opaque. Off: all false, rim and lake 0
+/// it. The bounds of the calm in nodes: the fetch of the wind up to which the water is calm and from which it is open
+/// ("water_natural_calm_fetch_nodes", "water_natural_open_fetch_nodes"), the sizes of a water from which it is a lake
+/// and from which a large one ("water_natural_lake_from_nodes", "water_natural_lake_full_nodes"), the nodes over which
+/// the waves of a lake fade out behind a strait ("water_natural_lake_fade_nodes"; ShoreDistance::setLakeReach); the
+/// seconds a cycle of the surge takes at calm inland water ("water_natural_rim_period_s", the sea FLOW_PERIOD_S,
+/// getNaturalCalmPace). The mud of the wasteland stays opaque. Off: all false, rim, lake, bounds and period 0
 struct NaturalCoast
 {
     bool shallows;
@@ -173,6 +178,12 @@ struct NaturalCoast
     bool level;
     float rim;
     float lake;
+    float calmFetchNodes;
+    float openFetchNodes;
+    float lakeFromNodes;
+    float lakeFullNodes;
+    float lakeFadeNodes;
+    float rimPeriodS;
 };
 NaturalCoast getNaturalCoast();
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a
@@ -522,9 +533,33 @@ public:
     /// Base 2 logarithm of the size of a water in nodes that is 1 in the texture (getBodyFetchTexture)
     static constexpr float BODY_AREA_LOG2_MAX = 16.f;
     /// The same per node as an RGBA texture (getBodyFetchTextureSize), red 0..255 for 0..MAX_DISTANCE, green 0..255
-    /// for the base 2 logarithm of the size 0..BODY_AREA_LOG2_MAX; built with the surf (getSurfSerial)
+    /// for the base 2 logarithm of the size 0..BODY_AREA_LOG2_MAX, blue 0..255 for the lake share (setLakeReach, 0
+    /// before it); built with the surf, the blue channel again with each new reach (getBodyFetchSerial)
     const std::vector<uint8_t>& getBodyFetchTexture() const { return bodyFetch_; }
     std::array<unsigned, 2> getBodyFetchTextureSize() const { return {{width_, height_}}; }
+    unsigned getBodyFetchSerial() const { return bodyFetchSerial_; }
+    /// Large lakes (water_natural lake): sizes of a water in nodes from which it counts as a lake and from which
+    /// fully, and the nodes over which the share of a lake fades out into the water behind a strait (a bay that is a
+    /// water of its own, a pond at the end of a brook); 0 keeps every water apart
+    struct LakeReach
+    {
+        float fromNodes;
+        float fullNodes;
+        float fadeNodes;
+        bool operator==(const LakeReach& other) const
+        {
+            return fromNodes == other.fromNodes && fullNodes == other.fullNodes && fadeNodes == other.fadeNodes;
+        }
+        bool operator!=(const LakeReach& other) const { return !(*this == other); }
+    };
+    /// Sets the lake share per node: how much of a large lake its water is (0..1 by the size, getNodeBodyArea,
+    /// logarithmic between the sizes of the reach), the largest along the water less 1 per fadeNodes edges, so the
+    /// share falls off gradually behind a strait instead of ending there. Does nothing if the reach is the same
+    void setLakeReach(const LakeReach& reach);
+    float getNodeLakeShare(unsigned x, unsigned y) const
+    {
+        return lakeShareNodes_.empty() ? 0.f : lakeShareNodes_[y * width_ + x];
+    }
     /// True if a node is water or a neighbour of a node with water (a stone there can stand at the water)
     bool isNearWater(unsigned x, unsigned y) const { return nearWater_[y * width_ + x] != 0; }
     /// The stones at the water (water_natural stones) as a field the shader reads, STONE_TEXELS per node spacing and
@@ -646,6 +681,11 @@ private:
     std::vector<float> bodyFetchNodes_;
     std::vector<float> bodyAreaNodes_;
     std::vector<uint8_t> bodyFetch_;
+    unsigned bodyFetchSerial_ = 0;
+    /// Per node the directions (bit d for neighbour d) whose edge has water at it
+    std::vector<uint8_t> waterEdges_;
+    std::vector<float> lakeShareNodes_;
+    LakeReach lakeReach_ = {0.f, 0.f, -1.f};
     std::vector<uint8_t> nearWater_;
     std::vector<StoneFoot> stones_;
     std::vector<uint8_t> stoneTexture_;
@@ -827,6 +867,9 @@ float getFlowPhase(double seconds);
 /// Whole cycles of the flow at the given time modulo SURF_LACE_WAVES: with getFlowPhase the index of a wave of the surf
 /// that does not jump when the phase wraps (water_surf SURF_LACE_STAGE)
 float getFlowCycle(double seconds);
+/// Phase and whole cycles (as getFlowPhase, getFlowCycle) of the slower surge of calm inland water (water_natural rim)
+/// at the given time of the flow, one cycle taking periodS seconds instead of FLOW_PERIOD_S
+std::array<float, 2> getNaturalCalmPace(double seconds, float periodS);
 /// Landscape of a water terrain: each has its own water profile (the caller decides by the landscape data of the game)
 enum class Landscape
 {
