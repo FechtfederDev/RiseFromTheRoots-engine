@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/SettingsTypes.h"
 #include "gameTypes/StatisticTypes.h"
@@ -35,7 +36,16 @@ using statistics::Graph;
 using statistics::ListEntry;
 using statistics::MerchandiseGroup;
 
-BOOST_AUTO_TEST_SUITE(FarViewStatisticsSuite)
+/// The views need the new interface: it is chosen for every test, drawn with the look and fonts of the original, which
+/// are those loaded here
+struct NewInterface
+{
+    graphicsMod::uiTheme::OriginalLookScope originalLook;
+    NewInterface() { reg::set(reg::Key::ui_theme, 1); }
+    ~NewInterface() { reg::set(reg::Key::ui_theme, reg::entry(reg::Key::ui_theme).defaultValue); }
+};
+
+BOOST_FIXTURE_TEST_SUITE(FarViewStatisticsSuite, NewInterface)
 
 namespace {
 using statistics::Curve;

@@ -70,12 +70,14 @@ float getLargestShareStep(const frame::FarViewRange& range)
 }
 
 /// Every switch of the register on its default for each test; the views of the far view off: the map look follows the
-/// zoom as it does in the interface of the original (the views take it over)
+/// zoom as it does in the interface of the original (the views take it over). The new interface the views need
+/// is chosen.
 struct SwitchDefaults
 {
     SwitchDefaults()
     {
         reg::resetToDefaults();
+        reg::set(reg::Key::ui_theme, 1);
         reg::set(reg::Key::far_view, 0);
     }
     ~SwitchDefaults() { reg::resetToDefaults(); }

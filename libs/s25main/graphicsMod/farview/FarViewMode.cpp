@@ -40,7 +40,8 @@ const char* getKey(const View view)
 
 bool isEnabled()
 {
-    return reg::value(reg::Key::far_view) != 0 && uiTheme::isShown();
+    // Their windows and panels are drawn in the theme: without it chosen there are none
+    return reg::value(reg::Key::far_view) != 0 && uiTheme::isEnabled() && uiTheme::isShown();
 }
 
 bool sitesShown()

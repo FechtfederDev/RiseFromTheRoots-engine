@@ -117,8 +117,9 @@ struct MapTableFixture : EnemyFixture
         world.getPlayer(VIEWER).color = 0xFF0079DBu;
         world.getPlayer(ENEMY).color = 0xFF9A75BEu;
         reg::resetToDefaults();
-        for(const reg::Key key : {reg::Key::far_view, reg::Key::far_view_sites, reg::Key::far_view_military_plan,
-                                  reg::Key::far_view_military_table, reg::Key::far_view_military_enemy_mark})
+        for(const reg::Key key :
+            {reg::Key::ui_theme, reg::Key::far_view, reg::Key::far_view_sites, reg::Key::far_view_military_plan,
+             reg::Key::far_view_military_table, reg::Key::far_view_military_enemy_mark})
             reg::set(key, 1);
         reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
         militaryPlan::clearChoice();

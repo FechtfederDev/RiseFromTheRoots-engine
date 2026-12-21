@@ -32,9 +32,10 @@ View before(View view);
 /// Name of a view in English (the language of the register, not translated)
 const char* getKey(View view);
 
-/// The views are on (register far_view, a game option) and shown: they belong to the new look, so the all key of the
-/// mod hides them with it (uiTheme::isShown) and the chosen view and its choices come back with it. Off or hidden,
-/// there is no switch, no window and no view but the transport view, the far map is as it is without the views
+/// The views are on (register far_view, a game option), the new interface is chosen (ui_theme) and shown: they belong
+/// to the new look, so the all key of the mod hides them with it (uiTheme::isShown) and the chosen view and its choices
+/// come back with it. Off or hidden, there is no switch, no window and no view but the transport view, the far map is
+/// as it is without the views
 bool isEnabled();
 /// The building sites are shown (register far_view_sites, set by the building site button): the switcher stands then,
 /// and only then a view is shown. No view comes of the zoom.

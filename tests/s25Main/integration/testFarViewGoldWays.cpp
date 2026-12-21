@@ -41,6 +41,7 @@ struct GoldWaysFixture : WorldFixture<CreateEmptyWorld, 2, 40, 40>
     {
         reg::resetToDefaults();
         farView::chain::reset();
+        reg::set(reg::Key::ui_theme, 1); // The views need the new interface
         reg::set(reg::Key::far_view_sites, 1);
         reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Economy));
         addStartResources();

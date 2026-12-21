@@ -59,7 +59,16 @@ namespace panels = graphicsMod::farView::panels;
 namespace distribution = graphicsMod::farView::distribution;
 using graphicsMod::farView::ChainRole;
 
-BOOST_AUTO_TEST_SUITE(FarViewSuite)
+/// The views need the new interface: it is chosen for every test, drawn with the look and fonts of the original, which
+/// are those loaded here
+struct NewInterface
+{
+    graphicsMod::uiTheme::OriginalLookScope originalLook;
+    NewInterface() { reg::set(reg::Key::ui_theme, 1); }
+    ~NewInterface() { reg::set(reg::Key::ui_theme, reg::entry(reg::Key::ui_theme).defaultValue); }
+};
+
+BOOST_FIXTURE_TEST_SUITE(FarViewSuite, NewInterface)
 
 namespace {
 /// The goods the register far_view_goods chooses: its good, none for the whole network
@@ -181,6 +190,22 @@ BOOST_AUTO_TEST_CASE(WithoutTheViewsTheFarMapIsAsBefore)
     BOOST_TEST((farView::current() == farView::View::Economy));
     BOOST_TEST(farView::showsRoadLight());
     BOOST_TEST(!farView::showsView());
+    reset();
+}
+
+BOOST_AUTO_TEST_CASE(WithoutTheNewInterfaceThereAreNoViews)
+{
+    // Their windows and panels are drawn in the theme: with the original interface the far map is as before, as the
+    // post cards and the victory screen are
+    reg::set(reg::Key::far_view, 1);
+    choose(farView::View::Military);
+    reg::set(reg::Key::ui_theme, 0);
+    BOOST_TEST(!farView::isEnabled());
+    BOOST_TEST(!farView::showsView());
+    BOOST_TEST(!farView::switcher::isShown());
+    reg::set(reg::Key::ui_theme, 1);
+    BOOST_TEST(farView::isEnabled());
+    BOOST_TEST((farView::current() == farView::View::Military));
     reset();
 }
 

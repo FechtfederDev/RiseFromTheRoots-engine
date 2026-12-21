@@ -152,6 +152,7 @@ BOOST_FIXTURE_TEST_CASE(TheWeightOfARoadIsKnownWhateverTheStage, RoadWorld)
 BOOST_FIXTURE_TEST_CASE(TheWholeNetworkShowsTheUseOfItsRoads, RoadWorld)
 {
     const GameWorldViewer viewer(0, world);
+    reg::set(reg::Key::ui_theme, 1); // The views need the new interface
     reg::set(reg::Key::far_view, 1);
     farView::setSitesShown(true);
     farView::set(farView::View::Economy);
@@ -193,6 +194,7 @@ BOOST_FIXTURE_TEST_CASE(TheWholeNetworkShowsTheUseOfItsRoads, RoadWorld)
     }
     farView::setSitesShown(false);
     farView::set(farView::View::Off);
+    reg::set(reg::Key::ui_theme, reg::entry(reg::Key::ui_theme).defaultValue);
 }
 
 BOOST_FIXTURE_TEST_CASE(TheChainShowsTheTrafficOfTheChosenGoodsOnItsRoads, SiteWorld)

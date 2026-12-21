@@ -41,6 +41,7 @@ struct HighlightFixture : WorldFixture<CreateEmptyWorld, 2, 40, 40>
         farView::chain::reset();
         farView::chain::setTab(farView::chain::Tab::Workshops);
         farView::setAllProductivity(false);
+        reg::set(reg::Key::ui_theme, 1); // The views need the new interface
         reg::set(reg::Key::far_view_sites, 1);
         reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Economy));
     }
