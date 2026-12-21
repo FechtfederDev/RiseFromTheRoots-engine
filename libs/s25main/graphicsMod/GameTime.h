@@ -12,8 +12,9 @@
 ///  - shows the same image at the same game frame in every session (comparisons in the game are reproducible),
 ///  - stands still while the game is paused, like the animated textures of the original (their clock stops too),
 ///  - runs faster with a faster game speed (at normal speed it runs at real time).
-/// With reproducible frames (devConfig::isReproducible, the capture mode) exactly the game frames (the game is held
-/// between them).
+/// The time within a game frame is the one the figures of the original are interpolated with, so with reproducible
+/// frames (the game held at a game frame) it is the time the holder asks for and the animations stay in step with the
+/// figures there too.
 namespace graphicsMod::gameTime {
 
 /// Nominal length of a game frame in seconds (normal speed)
