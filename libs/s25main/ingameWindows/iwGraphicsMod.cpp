@@ -61,6 +61,8 @@ constexpr int stagesX = contentX + 235;
 constexpr unsigned levelButtonWidth = 28;
 constexpr unsigned onOffButtonWidth = 46;
 constexpr unsigned buttonSpacing = 2;
+/// The window has room for at least this many numbered stage buttons in a row
+constexpr unsigned minStageButtons = 5;
 constexpr int right = left;
 /// Group shown above the others (Neue Optik, Farbwelt)
 constexpr unsigned topGroup = 0;
@@ -85,6 +87,23 @@ std::vector<unsigned> countRows()
     return rows;
 }
 
+std::string getStageName(const menu::Item& item, unsigned value, bool inLong = false)
+{
+    if(item.kind == menu::Kind::OnOff || (value == 0 && item.kind == menu::Kind::Stages && !item.leads.empty()))
+        return value ? _("On") : _("Off");
+    const graphicsMod::switches::Switch* sw = graphicsMod::switches::find(graphicsMod::reg::entry(item.stageKey).key);
+    if(sw && sw->stageName)
+        return sw->stageName(value, inLong);
+    return helpers::toString(value);
+}
+
+/// Width of the button of a stage: wide enough for its name
+unsigned getStageButtonWidth(const menu::Item& item, unsigned value)
+{
+    const bool onOff = item.kind == menu::Kind::OnOff;
+    return onOff || getStageName(item, value).size() > 2 ? onOffButtonWidth : levelButtonWidth;
+}
+
 Extent getWindowSize()
 {
     const auto rows = countRows();
@@ -97,24 +116,21 @@ Extent getWindowSize()
     }
     const unsigned contentTop = top + (rows[topGroup] + numExtraTopRows) * rowHeight + 10;
     const unsigned bottom = contentTop + std::max(maxRows, numGroups) * rowHeight + 8;
-    // Room for the item with the most stages (at least 5)
-    unsigned maxStages = 5;
+    // Room for the widest row of stage buttons (at least 5 numbered stages)
+    unsigned stagesWidth = minStageButtons * (levelButtonWidth + buttonSpacing);
     for(const menu::Item& item : menu::getItems())
-        maxStages = std::max(maxStages, static_cast<unsigned>(menu::getStages(item).size()));
-    const unsigned width = stagesX + maxStages * (levelButtonWidth + buttonSpacing) + right;
-    return Extent(width, bottom + ctrlHeight + 12);
-}
-
-std::string getStageName(const menu::Item& item, unsigned value)
-{
-    if(item.kind == menu::Kind::OnOff || (value == 0 && item.kind == menu::Kind::Stages && !item.leads.empty()))
-        return value ? _("On") : _("Off");
-    return helpers::toString(value);
+    {
+        unsigned rowWidth = 0;
+        for(const unsigned value : menu::getStages(item))
+            rowWidth += getStageButtonWidth(item, value) + buttonSpacing;
+        stagesWidth = std::max(stagesWidth, rowWidth);
+    }
+    return Extent(stagesX + stagesWidth + right, bottom + ctrlHeight + 12);
 }
 
 std::string getStageTooltip(const menu::Item& item, unsigned value)
 {
-    std::string tooltip = menu::getLabel(item) + ": " + getStageName(item, value);
+    std::string tooltip = menu::getLabel(item) + ": " + getStageName(item, value, true);
     // The keys of the settings file it sets (and the docs, the scenes and the control channel use)
     const int stageKeyValue = graphicsMod::reg::entry(item.stageKey).onValue;
     bool saved = false;
@@ -272,13 +288,12 @@ void iwGraphicsMod::addRow(Window& parent, unsigned index, const DrawPoint& pos)
     parent.addText(ID_txtRow + index, pos + DrawPoint(0, 4), menu::getLabel(item),
                    menu::isAvailable(item) ? COLOR_YELLOW : COLOR_GREY, FontStyle{}, NormalFont);
     ctrlOptionGroup* stages = parent.addOptionGroup(ID_grpRow + index, GroupSelectType::Check);
-    const bool onOff = item.kind == menu::Kind::OnOff;
     DrawPoint btPos(stagesX, pos.y);
     const unsigned defaultValue = getDefault(item);
     // The stages of the item, labelled with their value (the stage key in the settings, scenes and docs)
     for(const unsigned value : menu::getStages(item))
     {
-        const unsigned width = onOff || getStageName(item, value).size() > 2 ? onOffButtonWidth : levelButtonWidth;
+        const unsigned width = getStageButtonWidth(item, value);
         // The default stage is green, so it is visible without a tooltip (touch screens)
         stages->addTextButton(ID_btRowValue0 + value, btPos, Extent(width, ctrlHeight),
                               value == defaultValue ? TextureColor::Green1 : TextureColor::Grey,

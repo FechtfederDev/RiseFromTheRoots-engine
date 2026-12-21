@@ -38,6 +38,8 @@ namespace graphicsMod { namespace switches {
         bool (*toggle)();
         /// Why the switch shows nothing although it is on (the look could not be set up), nullptr: never
         std::string (*problem)();
+        /// Name of a stage in the menu (inLong: with what it means on this screen, for the tooltip), nullptr: its value
+        std::string (*stageName)(unsigned value, bool inLong) = nullptr;
     };
     const std::vector<Hooks>& getHooks();
 
@@ -60,6 +62,7 @@ namespace graphicsMod { namespace switches {
         /// See Hooks
         bool (*toggle)();
         std::string (*problem)();
+        std::string (*stageName)(unsigned value, bool inLong);
         /// Label in the menu, in English (getLabel translates it)
         const char* label;
 

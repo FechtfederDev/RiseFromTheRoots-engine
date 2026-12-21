@@ -3,14 +3,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/WorldViewHook.h"
+#include "GamePlayer.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/ViewVisibility.h"
+#include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/maplook/MapLook.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
+#include "world/GameWorldViewer.h"
+#include "gameData/MapConsts.h"
 #include <algorithm>
 
 namespace graphicsMod::worldViewHook {
@@ -56,6 +61,8 @@ void DrawScope::endObjects()
     profile_.reset();
     profile_.emplace(frameProfile::Look);
     look_.finish();
+    // The map of the far view onto the world with its look
+    mapLook::apply(frame::current());
     profile_.emplace(frameProfile::Gui);
 }
 
@@ -99,10 +106,42 @@ namespace {
             return altitude;
         return (altitude + world.getNode(world.getNeighbour(pt, toDirection(bPos))).altitude) / 2.f;
     }
+
+    /// Half the way from the neighbour a stone at bPos stands towards to node pt as drawn (across the edge of the map
+    /// the short way), 0 for a stone on the node
+    Position getHalfWayToNeighbour(const GameWorldBase& world, const MapPoint pt, const BorderStonePos bPos)
+    {
+        if(bPos == BorderStonePos::OnPoint)
+            return Position(0, 0);
+        Position way = world.getNodePos(pt) - world.getNodePos(world.getNeighbour(pt, toDirection(bPos)));
+        const Position mapSize(world.getWidth() * TR_W, world.getHeight() * TR_H);
+        if(2 * way.x > mapSize.x)
+            way.x -= mapSize.x;
+        else if(-2 * way.x > mapSize.x)
+            way.x += mapSize.x;
+        if(2 * way.y > mapSize.y)
+            way.y -= mapSize.y;
+        else if(-2 * way.y > mapSize.y)
+            way.y += mapSize.y;
+        return way / 2;
+    }
 } // namespace
 
 StoneScope::StoneScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& foot, const BorderStonePos bPos)
     : scope_(world, pt, foot, getStoneAltitude(world, pt, bPos))
-{}
+{
+    // The boundary stones glow in the colour of their player in the map of the far view: only those the viewer sees
+    // now (in the fog of war the border may have moved since)
+    const frame::FrameContext& context = frame::current();
+    if(!mapLook::isGlowing(context) || !context.world.viewer
+       || context.world.viewer->getVisibility(pt) != Visibility::Visible)
+        return;
+    const unsigned char owner = world.getNode(pt).boundary_stones[BorderStonePos::OnPoint];
+    if(owner == 0)
+        return;
+    const Position half = getHalfWayToNeighbour(world, pt, bPos);
+    mapLook::addStone(context, static_cast<float>(foot.x), static_cast<float>(foot.y), static_cast<float>(half.x),
+                      static_cast<float>(half.y), world.getPlayer(owner - 1).color);
+}
 
 } // namespace graphicsMod::worldViewHook

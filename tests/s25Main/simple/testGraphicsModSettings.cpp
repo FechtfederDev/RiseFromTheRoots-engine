@@ -336,7 +336,11 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"roads_round", 2, 2},
                                                                                  {"roads_detail", 2, 2},
                                                                                  {"roads_wild", 4, 4},
-                                                                                 {"roads_holes", 1, 1}};
+                                                                                 {"roads_holes", 1, 1},
+                                                                                 {"map_look", 0, 0},
+                                                                                 {"map_look_onset", 2, 2},
+                                                                                 {"map_look_exponent", 7, 7},
+                                                                                 {"map_look_roads", 3, 3}};
 
     libsiedler2::ArchivItem_Ini section(GraphicsModSettings::SECTION_NAME);
     for(const auto& it : USER_SECTION_20261023)
@@ -362,6 +366,22 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
     BOOST_TEST(loaded.featureKeyTarget == "shore");
     BOOST_TEST((loaded.allKey == KeyType::F5));
     BOOST_TEST(loaded.devMenu);
+}
+
+// The map look started and was full at zooms of a 4K screen (map_look_start, map_look_full), chosen per screen. Its
+// start now follows the screen by itself: those keys are not read, the onset and the exponent keep their defaults.
+BOOST_AUTO_TEST_CASE(OldZoomsOfTheMapLookLoadTheDefaultOnset)
+{
+    libsiedler2::ArchivItem_Ini old(GraphicsModSettings::SECTION_NAME);
+    old.setValue("map_look", 3);
+    old.setValue("map_look_start", 0);
+    old.setValue("map_look_full", 1);
+    const GraphicsModSettings loaded = loadSection(old);
+    BOOST_TEST(loaded.get(reg::Key::map_look) == 3);
+    BOOST_TEST(loaded.get(reg::Key::map_look_onset) == reg::entry(reg::Key::map_look_onset).defaultValue);
+    BOOST_TEST(loaded.get(reg::Key::map_look_exponent) == reg::entry(reg::Key::map_look_exponent).defaultValue);
+    BOOST_TEST(reg::find("map_look_start") == nullptr);
+    BOOST_TEST(reg::find("map_look_full") == nullptr);
 }
 
 BOOST_AUTO_TEST_CASE(OldKeysDoNotKeepTheOldLayout)

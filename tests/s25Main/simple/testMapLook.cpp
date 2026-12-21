@@ -1,0 +1,464 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "CaptureMask.h"
+#include "GlslInterface.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/frame/SpriteDraw.h"
+#include "graphicsMod/maplook/MapLook.h"
+#include "gameData/GuiConsts.h"
+#include <boost/test/unit_test.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <set>
+#include <string>
+
+namespace frame = graphicsMod::frame;
+namespace mapLook = graphicsMod::mapLook;
+namespace reg = graphicsMod::reg;
+
+namespace {
+/// Screens the far view is compared on: the reference, full HD, the screen of a handheld and a very small one
+constexpr std::array<float, 2> SCREEN_4K = {3840.f, 2160.f};
+constexpr std::array<float, 2> SCREEN_FULL_HD = {1920.f, 1080.f};
+constexpr std::array<float, 2> SCREEN_HANDHELD = {1280.f, 800.f};
+constexpr std::array<float, 2> SCREEN_TINY = {800.f, 480.f};
+constexpr std::array<std::array<float, 2>, 4> SCREENS = {SCREEN_4K, SCREEN_FULL_HD, SCREEN_HANDHELD, SCREEN_TINY};
+/// Stage of the light of the roads by default
+const unsigned ROADS = static_cast<unsigned>(reg::entry(reg::Key::map_look_roads).defaultValue);
+/// Zoom of the wheel per step of a slow zoom and the largest change of a share per step without a visible jump
+constexpr float ZOOM_STEP = 1.01f;
+constexpr float MAX_SHARE_STEP = 0.05f;
+
+float areaOf(const std::array<float, 2>& screen)
+{
+    return screen[0] * screen[1];
+}
+
+frame::FarViewRange defaultRangeOn(const std::array<float, 2>& screen)
+{
+    return frame::getFarViewRange(1.f, areaOf(screen),
+                                  frame::getFarViewExponent(reg::entry(reg::Key::map_look_exponent).defaultValue),
+                                  frame::getFarViewOnset(reg::entry(reg::Key::map_look_onset).defaultValue));
+}
+
+/// Largest change of the share between two zooms a step of ZOOM_STEP apart, from far in to below the smallest zoom
+float getLargestShareStep(const frame::FarViewRange& range)
+{
+    float largest = 0.f;
+    float before = frame::getFarViewShare(4.f, range);
+    for(float zoom = 4.f / ZOOM_STEP; zoom >= 0.25f; zoom /= ZOOM_STEP)
+    {
+        const float share = frame::getFarViewShare(zoom, range);
+        BOOST_TEST(share >= before);
+        largest = std::max(largest, share - before);
+        before = share;
+    }
+    return largest;
+}
+
+/// Every switch of the register on its default for each test
+struct SwitchDefaults
+{
+    SwitchDefaults() { reg::resetToDefaults(); }
+    ~SwitchDefaults() { reg::resetToDefaults(); }
+};
+
+/// Frame context of a view on a screen at zoom with the look shown
+frame::FrameContext contextAt(float zoom, const std::array<float, 2>& screen = SCREEN_4K)
+{
+    frame::FrameContext context;
+    context.lookOn = true;
+    context.lookLoaded = true;
+    context.world.zoom = zoom;
+    context.world.screenArea = areaOf(screen);
+    return context;
+}
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(MapLookSuite, SwitchDefaults)
+
+BOOST_AUTO_TEST_CASE(StartFollowsTheAreaOfTheScreenByTheExponent)
+{
+    // The reference screen starts at FAR_VIEW_START_ZOOM, also without a view
+    BOOST_TEST(defaultRangeOn(SCREEN_4K).start == frame::FAR_VIEW_START_ZOOM, boost::test_tools::tolerance(1e-6f));
+    BOOST_TEST(frame::getFarViewRange(1.f, 0.f, 0.35f, 1.f).start == frame::FAR_VIEW_START_ZOOM);
+    // A smaller screen shows less of the map at the same zoom: it starts further out, by default on a handheld at
+    // about half the zoom of the reference
+    const float handheld = defaultRangeOn(SCREEN_HANDHELD).start;
+    BOOST_TEST(handheld > 0.68f);
+    BOOST_TEST(handheld < 0.75f);
+    BOOST_TEST(defaultRangeOn(SCREEN_FULL_HD).start < defaultRangeOn(SCREEN_4K).start);
+    BOOST_TEST(defaultRangeOn(SCREEN_FULL_HD).start > handheld);
+    // Exponent 0.5 starts where the same part of the map is shown (a quarter of the area at half the zoom), 0 at the
+    // same zoom on every screen
+    BOOST_TEST(frame::getFarViewRange(1.f, areaOf(SCREEN_FULL_HD), 0.5f, 1.f).start == frame::FAR_VIEW_START_ZOOM / 2.f,
+               boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(frame::getFarViewRange(1.f, areaOf(SCREEN_HANDHELD), 0.f, 1.f).start == frame::FAR_VIEW_START_ZOOM);
+    BOOST_TEST(frame::getFarViewExponent(10) == 0.5f, boost::test_tools::tolerance(1e-6f));
+    BOOST_TEST(frame::getFarViewExponent(0) == 0.f);
+    // A high DPI screen draws more screen pixels per pixel of the view: it starts further out
+    BOOST_TEST(frame::getFarViewRange(2.f, areaOf(SCREEN_4K), 0.35f, 1.f).start == frame::FAR_VIEW_START_ZOOM / 2.f,
+               boost::test_tools::tolerance(1e-6f));
+}
+
+BOOST_AUTO_TEST_CASE(FullShortlyBeforeTheSmallestZoom)
+{
+    // On every screen where it starts far enough in, full a little before the smallest zoom of the game
+    for(const auto& screen : {SCREEN_4K, SCREEN_FULL_HD, SCREEN_HANDHELD})
+    {
+        const frame::FarViewRange range = defaultRangeOn(screen);
+        BOOST_TEST(range.full > ZOOM_FACTORS.front());
+        BOOST_TEST(range.full < ZOOM_FACTORS[1]);
+        BOOST_TEST(frame::getFarViewShare(ZOOM_FACTORS.front(), range) == 1.f);
+    }
+    // Where it would start near the smallest zoom, the range keeps its least width: full beyond the smallest zoom
+    const frame::FarViewRange late = frame::getFarViewRange(1.f, areaOf(SCREEN_TINY), 0.5f, frame::getFarViewOnset(0));
+    BOOST_TEST(late.start / late.full == frame::FAR_VIEW_MIN_RANGE, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(late.full < ZOOM_FACTORS.front());
+}
+
+BOOST_AUTO_TEST_CASE(OnsetMovesTheStart)
+{
+    BOOST_TEST(frame::getFarViewOnset(frame::FAR_VIEW_MIDDLE_ONSET_STAGE) == 1.f);
+    const reg::Entry& onset = reg::entry(reg::Key::map_look_onset);
+    for(int stage = onset.minValue + 1; stage <= onset.maxValue; stage++)
+    {
+        // Each higher stage starts earlier (further in), by the same factor
+        BOOST_TEST(frame::getFarViewOnset(stage) > frame::getFarViewOnset(stage - 1));
+        BOOST_TEST(frame::getFarViewOnset(stage) / frame::getFarViewOnset(stage - 1) == frame::FAR_VIEW_ONSET_STEP,
+                   boost::test_tools::tolerance(1e-5f));
+        BOOST_TEST(onset.isMenuStage(stage));
+    }
+    // The setting moves the start in the frame context, the full zoom stays
+    reg::set(reg::Key::map_look, 2);
+    const frame::FarViewRange normal = contextAt(1.f).farViewRange();
+    reg::set(reg::Key::map_look_onset, frame::FAR_VIEW_MIDDLE_ONSET_STAGE + 1);
+    BOOST_TEST(contextAt(1.f).farViewRange().start == normal.start * frame::FAR_VIEW_ONSET_STEP,
+               boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(contextAt(1.f).farViewRange().full == normal.full);
+    // And the exponent the start on a smaller screen
+    const float handheld = contextAt(1.f, SCREEN_HANDHELD).farViewRange().start;
+    reg::set(reg::Key::map_look_exponent, reg::entry(reg::Key::map_look_exponent).maxValue);
+    BOOST_TEST(contextAt(1.f, SCREEN_HANDHELD).farViewRange().start < handheld);
+}
+
+BOOST_AUTO_TEST_CASE(ShareRisesSmoothlyFromStartToFull)
+{
+    frame::FarViewRange range;
+    range.start = 1.f;
+    range.full = 0.5f;
+    BOOST_TEST(frame::getFarViewShare(1.5f, range) == 0.f);
+    BOOST_TEST(frame::getFarViewShare(1.f, range) == 0.f);
+    BOOST_TEST(frame::getFarViewShare(0.5f, range) == 1.f);
+    BOOST_TEST(frame::getFarViewShare(0.4f, range) == 1.f);
+    // Half in the middle of the logarithms of the zooms
+    BOOST_TEST(frame::getFarViewShare(std::sqrt(0.5f), range) == 0.5f, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(getLargestShareStep(range) < MAX_SHARE_STEP);
+}
+
+BOOST_AUTO_TEST_CASE(NeverAJumpAtAnySettingOnAnyScreen)
+{
+    // Every onset and exponent of the menu on every screen: the colours and the glow rise smoothly, also where the
+    // start would lie at or below the smallest zoom (a start at the full zoom switched at once before)
+    const reg::Entry& onset = reg::entry(reg::Key::map_look_onset);
+    const reg::Entry& exponent = reg::entry(reg::Key::map_look_exponent);
+    for(const auto& screen : SCREENS)
+    {
+        for(int o = onset.minValue; o <= onset.maxValue; o++)
+        {
+            for(int e = exponent.minValue; e <= exponent.maxValue; e++)
+            {
+                const frame::FarViewRange range =
+                  frame::getFarViewRange(1.f, areaOf(screen), frame::getFarViewExponent(e), frame::getFarViewOnset(o));
+                BOOST_TEST(range.start >= range.full * frame::FAR_VIEW_MIN_RANGE * 0.999f);
+                BOOST_TEST(getLargestShareStep(range) < MAX_SHARE_STEP);
+                BOOST_TEST(getLargestShareStep(frame::getFarViewGlowRange(range)) < MAX_SHARE_STEP);
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(OffByDefault)
+{
+    const frame::FrameContext context = contextAt(0.5f);
+    BOOST_TEST(context.farViewStage() == 0u);
+    BOOST_TEST(context.farViewShare() == 0.f);
+    BOOST_TEST(context.farViewKeep() == 1.f);
+    BOOST_TEST(!mapLook::isGlowing(context));
+    BOOST_TEST(!mapLook::isColouring(context));
+    // The far zoom simplification of before stays as it was
+    BOOST_TEST(context.farZoomKeep(1) == 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(StagesOfTheMapLook)
+{
+    reg::set(reg::Key::map_look, 1);
+    BOOST_TEST(contextAt(2.f).farViewShare() == 0.f);
+    BOOST_TEST(contextAt(0.5f).farViewShare() == 1.f);
+    // Every level of the far zoom simplification follows the far view
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(1) == 0.f);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(2) == 0.f);
+    BOOST_TEST(contextAt(0.8f).farZoomKeep(2) == contextAt(0.8f).farViewKeep());
+    // Stage 1 leaves out the features only, the map starts with stage 2
+    BOOST_TEST(!mapLook::isColouring(contextAt(1.f)));
+    BOOST_TEST(!mapLook::isGlowing(contextAt(1.f)));
+    reg::set(reg::Key::map_look, 2);
+    BOOST_TEST(mapLook::isColouring(contextAt(1.f)));
+    BOOST_TEST(!mapLook::isColouring(contextAt(2.f)));
+}
+
+BOOST_AUTO_TEST_CASE(GlowSetsInFurtherIn)
+{
+    reg::set(reg::Key::map_look, 3);
+    const frame::FarViewRange range = contextAt(1.f).farViewRange();
+    const float glowOnly = range.start * std::sqrt(frame::FAR_VIEW_GLOW_LEAD);
+    BOOST_TEST(contextAt(range.start * frame::FAR_VIEW_GLOW_LEAD).farViewGlowShare() == 0.f);
+    BOOST_TEST(contextAt(glowOnly).farViewShare() == 0.f);
+    BOOST_TEST(contextAt(glowOnly).farViewGlowShare() > 0.f);
+    BOOST_TEST(mapLook::isGlowing(contextAt(glowOnly)));
+    BOOST_TEST(!mapLook::isColouring(contextAt(glowOnly)));
+    BOOST_TEST(contextAt(range.full * frame::FAR_VIEW_GLOW_LEAD).farViewGlowShare() == 1.f);
+    BOOST_TEST(contextAt(range.full * frame::FAR_VIEW_GLOW_LEAD).farViewShare() < 1.f);
+    // Never less glow than colour on every screen, the glow full at the smallest zoom where the map look starts far
+    // enough in
+    for(const auto& screen : SCREENS)
+    {
+        for(float zoom = 3.f; zoom >= 0.4f; zoom /= ZOOM_STEP)
+            BOOST_TEST(contextAt(zoom, screen).farViewGlowShare() >= contextAt(zoom, screen).farViewShare());
+    }
+    for(const auto& screen : {SCREEN_4K, SCREEN_FULL_HD, SCREEN_HANDHELD})
+        BOOST_TEST(contextAt(ZOOM_FACTORS.front(), screen).farViewGlowShare() == 1.f);
+    // The glow alone changes no colour
+    const mapLook::Params glowOnlyParams = mapLook::getParams(3, ROADS, 0.f, 1.f);
+    BOOST_TEST(glowOnlyParams.colour == 1.f);
+    BOOST_TEST(glowOnlyParams.contrast == 1.f);
+    BOOST_TEST(glowOnlyParams.roadGlow == 0.f);
+    BOOST_TEST(glowOnlyParams.glow == mapLook::getParams(3, ROADS).glow);
+}
+
+BOOST_AUTO_TEST_CASE(LightsOfStonesAndFlags)
+{
+    reg::set(reg::Key::map_look, 3);
+    const frame::FrameContext context = contextAt(0.5f);
+    mapLook::beginObjects(context, DrawPoint(0, 0));
+    mapLook::addStone(context, 10.f, 20.f, 0.f, 0.f, 0xFF0079DB);
+    mapLook::addStone(context, 38.f, 20.f, 14.f, -7.f, 0xFF0079DB);
+    mapLook::addFlag(context, 30.f, 40.f, 0xFFD70000);
+    BOOST_TEST_REQUIRE(mapLook::getLights().size() == 3u);
+    BOOST_TEST(mapLook::getLights()[0].radius == mapLook::STONE_RADIUS);
+    BOOST_TEST(mapLook::getLights()[0].color == 0xFF0079DBu);
+    // A stone on a node is a point, one between two nodes a line from one to the other
+    BOOST_TEST(mapLook::getLights()[0].dx == 0.f);
+    BOOST_TEST(mapLook::getLights()[0].dy == 0.f);
+    BOOST_TEST(mapLook::getLights()[1].dx == 14.f);
+    BOOST_TEST(mapLook::getLights()[1].dy == -7.f);
+    BOOST_TEST(mapLook::getLights()[1].strength == mapLook::getLights()[0].strength);
+    // The light of a flag sits on its banner, right of the pole and above its foot, and is weaker
+    BOOST_TEST(mapLook::getLights()[2].x > 30.f);
+    BOOST_TEST(mapLook::getLights()[2].y < 40.f - mapLook::FLAG_RADIUS);
+    BOOST_TEST(mapLook::getLights()[2].dx == 0.f);
+    BOOST_TEST(mapLook::getLights()[2].strength < mapLook::getLights()[0].strength);
+    // The band of a border is narrow: less than a node wide
+    BOOST_TEST(2.f * mapLook::STONE_RADIUS < 56.f);
+    // The next frame starts without them; near nothing is collected
+    const frame::FrameContext near = contextAt(2.f);
+    mapLook::beginObjects(near, DrawPoint(0, 0));
+    mapLook::addStone(near, 10.f, 20.f, 0.f, 0.f, 0xFF0079DB);
+    BOOST_TEST(mapLook::getLights().empty());
+}
+
+BOOST_AUTO_TEST_CASE(RoadsAreCollectedOnlyWithTheColours)
+{
+    reg::set(reg::Key::map_look, 3);
+    const frame::FrameContext far = contextAt(0.5f);
+    BOOST_TEST_REQUIRE(mapLook::beginRoads(far));
+    mapLook::addRoad(0.f, 0.f, 56.f, 0.f);
+    mapLook::addRoad(56.f, 0.f, 84.f, 28.f);
+    BOOST_TEST(mapLook::getNumRoads() == 2u);
+    // The mask pass draws them again: the roads of the image stay
+    frame::FrameContext mask = far;
+    mask.lookDrawing = true;
+    mask.maskActive = true;
+    BOOST_TEST(!mapLook::beginRoads(mask));
+    BOOST_TEST(mapLook::getNumRoads() == 2u);
+    // Near (or with the glow only) none are collected
+    BOOST_TEST(!mapLook::beginRoads(contextAt(frame::FAR_VIEW_START_ZOOM * 1.1f)));
+    BOOST_TEST(mapLook::getNumRoads() == 0u);
+    // The light of the roads keeps its width in world pixels near, far out at least its width on the screen
+    BOOST_TEST(mapLook::getRoadLightRadius(2.f, ROADS) == mapLook::ROAD_LIGHT_RADIUS);
+    BOOST_TEST(mapLook::getRoadLightRadius(0.25f, ROADS) * 0.25f == mapLook::getRoadLight(ROADS).screenRadius);
+    BOOST_TEST(mapLook::getRoadLightRadius(0.25f, ROADS) > mapLook::getRoadLightRadius(0.5f, ROADS));
+    // Sprites outside of a frame of the far view are not kept
+    mapLook::beginObjects(contextAt(2.f), DrawPoint(0, 0));
+    const std::array<float, 8> quad = {0.f, 0.f, 0.f, 1.f, 1.f, 1.f, 1.f, 0.f};
+    frame::SpriteArrays arrays;
+    arrays.vertices = quad.data();
+    arrays.texCoords = quad.data();
+    mapLook::addSprite(1u, 4, 0.f, &arrays);
+    BOOST_TEST(mapLook::getNumSprites() == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ObjectsAreKeptWithTheirLayersAtEveryStageOfTheFarView)
+{
+    const std::array<float, 8> quad = {0.f, 0.f, 0.f, 1.f, 1.f, 1.f, 1.f, 0.f};
+    frame::SpriteArrays arrays;
+    arrays.vertices = quad.data();
+    arrays.texCoords = quad.data();
+    // Also where only the features fade out: the look keeps treating buildings, flags and figures as such
+    reg::set(reg::Key::map_look, 1);
+    mapLook::beginObjects(contextAt(0.5f), DrawPoint(0, 0));
+    {
+        const captureMask::ScopedLayer building(captureMask::Layer::Building);
+        mapLook::addSprite(1u, 4, 0.f, &arrays);
+    }
+    {
+        const captureMask::ScopedLayer figure(captureMask::Layer::Figure);
+        mapLook::addSprite(2u, 4, 0.f, &arrays);
+    }
+    {
+        // Trees and nature grow paler with the ground
+        const captureMask::ScopedLayer tree(captureMask::Layer::Tree);
+        mapLook::addSprite(3u, 4, 0.f, &arrays);
+    }
+    BOOST_TEST(mapLook::getNumSprites() == 2u);
+    // Without the far view none are kept
+    reg::set(reg::Key::map_look, 0);
+    mapLook::beginObjects(contextAt(0.5f), DrawPoint(0, 0));
+    {
+        const captureMask::ScopedLayer building(captureMask::Layer::Building);
+        mapLook::addSprite(1u, 4, 0.f, &arrays);
+    }
+    BOOST_TEST(mapLook::getNumSprites() == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(StagesOfTheLightOfTheRoads)
+{
+    const mapLook::Colours players = {{0.f, 0.475f, 0.86f}};
+    const std::array<float, 3> road = {0.55f, 0.45f, 0.3f};
+    mapLook::Cover onRoad;
+    onRoad.road = 1.f;
+    onRoad.roadLight = 1.f;
+    const auto brightness = [](const std::array<float, 3>& rgb) { return rgb[0] + rgb[1] + rgb[2]; };
+    // Stage 0 adds no light, each stage above more and wider
+    BOOST_TEST(mapLook::getParams(3, 0).roadGlow == 0.f);
+    for(unsigned stage = 1; stage <= mapLook::MAX_ROAD_STAGE; stage++)
+    {
+        BOOST_TEST(mapLook::getRoadLight(stage).strength > mapLook::getRoadLight(stage - 1).strength);
+        BOOST_TEST(mapLook::getRoadLight(stage).screenRadius >= mapLook::getRoadLight(stage - 1).screenRadius);
+        BOOST_TEST(
+          brightness(mapLook::applyColour(road, mapLook::getParams(3, stage, 1.f, 1.f), players, onRoad))
+          > brightness(mapLook::applyColour(road, mapLook::getParams(3, stage - 1, 1.f, 1.f), players, onRoad)));
+    }
+    // The strongest stands out at first sight: the middle of a road far brighter than without light, its halo
+    // reaches across more than a few pixels of the screen
+    const std::array<float, 3> dark = mapLook::applyColour(road, mapLook::getParams(3, 0, 1.f, 1.f), players, onRoad);
+    const std::array<float, 3> lit =
+      mapLook::applyColour(road, mapLook::getParams(3, mapLook::MAX_ROAD_STAGE, 1.f, 1.f), players, onRoad);
+    BOOST_TEST(brightness(lit) - brightness(dark) > 1.f);
+    BOOST_TEST(mapLook::getRoadLight(mapLook::MAX_ROAD_STAGE).screenRadius
+               >= 2.f * mapLook::getRoadLight(1).screenRadius);
+    // The subtle map lights the roads less than the strong one, the light grows with the share of the far view
+    BOOST_TEST(mapLook::getParams(2, ROADS).roadGlow < mapLook::getParams(3, ROADS).roadGlow);
+    BOOST_TEST(mapLook::getParams(3, ROADS, 0.5f, 1.f).roadGlow < mapLook::getParams(3, ROADS).roadGlow);
+}
+
+BOOST_AUTO_TEST_CASE(ColoursGrowPalerPlayerColoursKeepMore)
+{
+    const mapLook::Colours players = {{0.f, 0.475f, 0.86f}, {0.255f, 0.765f, 0.443f}, {0.3f, 0.3f, 0.3f}};
+    const std::array<float, 3> grass = {0.35f, 0.75f, 0.15f};
+    const std::array<float, 3> blue = {0.f, 0.4f, 0.75f};
+    // Share 0 changes nothing
+    const std::array<float, 3> same = mapLook::applyColour(grass, mapLook::getParams(3, ROADS, 0.f, 0.f), players);
+    for(unsigned i = 0; i < 3; i++)
+        BOOST_TEST(same[i] == grass[i], boost::test_tools::tolerance(1e-6f));
+    // The darker blue of a player is in its colour, the grass is not (also not in that of the green player)
+    BOOST_TEST(mapLook::getPlayerShare(blue, players) == 1.f);
+    BOOST_TEST(mapLook::getPlayerShare(grass, players) == 0.f);
+    // Grey has no hue
+    BOOST_TEST(mapLook::getPlayerShare({0.3f, 0.3f, 0.3f}, players) == 0.f);
+    const mapLook::Params full = mapLook::getParams(3, ROADS, 1.f, 1.f);
+    const std::array<float, 3> paleGrass = mapLook::applyColour(grass, full, players);
+    const std::array<float, 3> paleBlue = mapLook::applyColour(blue, full, players);
+    BOOST_TEST(mapLook::getSaturation(paleGrass) < mapLook::getSaturation(grass));
+    BOOST_TEST(mapLook::getSaturation(paleBlue) / mapLook::getSaturation(blue)
+               > mapLook::getSaturation(paleGrass) / mapLook::getSaturation(grass));
+    // Without player colours nothing keeps more
+    BOOST_TEST(mapLook::getPlayerShare(blue, {}) == 0.f);
+    // The strong stage is paler than the subtle one, stage 1 changes no colour
+    BOOST_TEST(mapLook::getParams(3, ROADS).colour < mapLook::getParams(2, ROADS).colour);
+    BOOST_TEST(mapLook::getParams(1, ROADS).colour == 1.f);
+    BOOST_TEST(mapLook::getParams(1, ROADS).glow == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(ObjectsKeepTheirColoursRoadsMostAndLightUp)
+{
+    const mapLook::Colours players = {{0.f, 0.475f, 0.86f}};
+    const mapLook::Params full = mapLook::getParams(3, ROADS, 1.f, 1.f);
+    const std::array<float, 3> roof = {0.62f, 0.3f, 0.18f};
+    const std::array<float, 3> road = {0.55f, 0.45f, 0.3f};
+    // A building, flag or figure keeps its colour as it is
+    mapLook::Cover object;
+    object.object = 1.f;
+    const std::array<float, 3> keptRoof = mapLook::applyColour(roof, full, players, object);
+    for(unsigned i = 0; i < 3; i++)
+        BOOST_TEST(keptRoof[i] == roof[i], boost::test_tools::tolerance(1e-5f));
+    // A road keeps more of its colour than the ground around it, its light makes it brighter and warmer
+    mapLook::Cover onRoad;
+    onRoad.road = 1.f;
+    const std::array<float, 3> paleRoad = mapLook::applyColour(road, full, players);
+    const std::array<float, 3> keptRoad = mapLook::applyColour(road, full, players, onRoad);
+    BOOST_TEST(mapLook::getSaturation(keptRoad) > mapLook::getSaturation(paleRoad));
+    BOOST_TEST(mapLook::getSaturation(keptRoad) >= full.roadKept * mapLook::getSaturation(road) - 0.02f);
+    onRoad.roadLight = 1.f;
+    const std::array<float, 3> litRoad = mapLook::applyColour(road, full, players, onRoad);
+    BOOST_TEST(mapLook::getSaturation(litRoad) > mapLook::getSaturation(paleRoad));
+    BOOST_TEST(litRoad[0] + litRoad[1] + litRoad[2] > keptRoad[0] + keptRoad[1] + keptRoad[2]);
+    BOOST_TEST(litRoad[0] - litRoad[2] > paleRoad[0] - paleRoad[2]);
+    // The glow adds its light
+    mapLook::Cover glowing;
+    glowing.glow = {0.f, 0.2f, 0.4f};
+    const std::array<float, 3> lit = mapLook::applyColour(road, full, players, glowing);
+    BOOST_TEST(lit[2] > paleRoad[2] + 0.3f);
+    // Without the map look nothing changes, also under a road
+    const std::array<float, 3> same =
+      mapLook::applyColour(road, mapLook::getParams(3, ROADS, 0.f, 0.f), players, onRoad);
+    for(unsigned i = 0; i < 3; i++)
+        BOOST_TEST(same[i] == road[i], boost::test_tools::tolerance(1e-5f));
+}
+
+BOOST_AUTO_TEST_CASE(ColourShaderInterface)
+{
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.version == glslTest::MOD_VERSION);
+    BOOST_TEST(fs.getUniformNames()
+                 == (std::set<std::string>{"colour", "colourKept", "contrast", "cover", "glow", "hue", "image",
+                                           "invSize", "numPlayerTints", "paper", "pivot", "playerTints", "roadKept",
+                                           "roadLight", "saturation"}),
+               boost::test_tools::per_element());
+    for(const char* sampler : {"image", "cover", "glow"})
+        BOOST_TEST(fs.uniforms.at(sampler).type == "sampler2D", sampler);
+    BOOST_TEST(fs.uniforms.at("playerTints").count == mapLook::MAX_PLAYER_COLOURS);
+}
+
+BOOST_AUTO_TEST_CASE(PalerWorldTurnsWarmNotCool)
+{
+    const mapLook::Params full = mapLook::getParams(3, ROADS, 1.f, 1.f);
+    // Grey turns a warm grey: red over green over blue, about as bright as before
+    const std::array<float, 3> grey = {0.45f, 0.45f, 0.45f};
+    const std::array<float, 3> paleGrey = mapLook::applyColour(grey, full, {});
+    BOOST_TEST(paleGrey[0] > paleGrey[1]);
+    BOOST_TEST(paleGrey[1] > paleGrey[2]);
+    BOOST_TEST(paleGrey[1] == grey[1], boost::test_tools::tolerance(0.05f));
+    // Yellowish grass keeps more of its yellow than of its green: blue rises less than red falls behind green
+    const std::array<float, 3> grass = {0.33f, 0.39f, 0.18f};
+    const std::array<float, 3> paleGrass = mapLook::applyColour(grass, full, {});
+    BOOST_TEST(paleGrass[0] - paleGrass[2] > (grass[0] - grass[2]) * full.colour);
+}
+
+BOOST_AUTO_TEST_SUITE_END()

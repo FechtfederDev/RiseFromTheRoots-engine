@@ -185,10 +185,10 @@ public:
         void drawQuads(GLsizei count) const { captureMask::drawSurface(GL_QUADS, 0, count); }
         /// After all roads
         void finish() const;
-
-    private:
+        /// True if the roads of this index are waterways
         static bool isWaterway(unsigned index);
 
+    private:
         captureMask::ScopedLayer maskLayer_;
         const TerrainHook* hook_;
         bool lines_;

@@ -45,7 +45,7 @@ float getFarViewExponent(const int stage)
 
 float getFarViewOnset(const int stage)
 {
-    return std::pow(FAR_VIEW_ONSET_STEP, static_cast<float>(FAR_VIEW_MIDDLE_ONSET_STAGE - stage));
+    return std::pow(FAR_VIEW_ONSET_STEP, static_cast<float>(stage - FAR_VIEW_MIDDLE_ONSET_STAGE));
 }
 
 FarViewRange getFarViewRange(const float screenPerView, const float screenArea, const float exponent, const float onset)

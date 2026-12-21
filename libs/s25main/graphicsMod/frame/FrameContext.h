@@ -88,7 +88,8 @@ constexpr float FAR_ZOOM_GONE = 0.6f;
 constexpr float FAR_VIEW_REFERENCE_AREA = 3840.f * 2160.f;
 /// Zoom of the reference screen where the far view starts with the onset in the middle of the menu
 constexpr float FAR_VIEW_START_ZOOM = 1.5f;
-/// Factor of that zoom per stage of the setting map_look_onset from its middle stage, earlier stages start further in
+/// Factor of that zoom per stage of the setting map_look_onset from its middle stage, higher stages start earlier
+/// (further in)
 constexpr float FAR_VIEW_ONSET_STEP = 1.25f;
 /// The middle stage of map_look_onset, its default
 constexpr int FAR_VIEW_MIDDLE_ONSET_STAGE = 2;

@@ -21,6 +21,7 @@
 #include "graphicsMod/core/PostChain.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/Pass.h"
+#include "graphicsMod/maplook/MapLook.h"
 #include "helpers/containerUtils.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
@@ -517,10 +518,12 @@ void DrawScope::drawMask(const Mask& mask)
     const GameWorldBase& world = view.getWorld();
     if(mask.farShare >= 1.f)
     {
-        // Far view in full: the mask is neutral ground, the world is not drawn again
+        // Far view in full: the mask is neutral ground, the world is not drawn again (the objects of the image keep
+        // their layers)
         const graphicsMod::frameProfile::Scope profileClear(graphicsMod::frameProfile::MaskClear);
         chain->bindMask();
         drawNeutralMask(mask.farShare, mask.width, mask.height);
+        graphicsMod::mapLook::drawObjectLayers();
         chain->endMask();
         return;
     }
@@ -605,6 +608,7 @@ void DrawScope::drawMask(const Mask& mask)
                   {
                       filtered->continueMask();
                       drawNeutralMask(farShare, width, height);
+                      graphicsMod::mapLook::drawObjectLayers();
                       filtered->endMask();
                   }
               });

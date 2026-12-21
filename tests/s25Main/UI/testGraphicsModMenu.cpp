@@ -66,8 +66,12 @@ BOOST_AUTO_TEST_CASE(EveryItemHasARow)
         {
             const auto* button = it->second->getCtrl<ctrlTextButton>(value);
             BOOST_TEST_REQUIRE(button, item.name << " has no button " << value);
+            // (a switch may name its stages, e.g. by the zoom they stand for)
+            const switches::Switch* sw = switches::find(graphicsMod::reg::entry(item.stageKey).key);
             if(item.kind != menu::Kind::OnOff && value != 0)
-                BOOST_TEST(button->getText() == std::to_string(value), item.name);
+                BOOST_TEST(button->getText()
+                             == (sw && sw->stageName ? sw->stageName(value, false) : std::to_string(value)),
+                           item.name);
         }
         const unsigned current = menu::getCurrent(item);
         if(std::find(stages.begin(), stages.end(), current) != stages.end())

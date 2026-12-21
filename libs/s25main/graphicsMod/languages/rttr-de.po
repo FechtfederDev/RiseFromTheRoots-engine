@@ -555,6 +555,66 @@ msgstr "Weitzoom vereinfachen"
 msgid "Simplify far zoom (0 off, 1 subtle, 2 strong)"
 msgstr "Weitzoom vereinfachen (0 aus, 1 dezent, 2 kräftig)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look far out"
+msgstr "Kartenlook weit draußen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look far out (0 off, 1 effects left out, 2 subtle map, 3 strong map)"
+msgstr "Kartenlook weit draußen (0 aus, 1 Effekte weglassen, 2 Karte dezent, 3 Karte kräftig)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look starts"
+msgstr "Kartenlook beginnt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look starts (0 much later, 2 normal, 4 much earlier)"
+msgstr "Kartenlook beginnt (0 viel später, 2 normal, 4 viel früher)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look by screen size"
+msgstr "Kartenlook nach Bildschirmgröße"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look by screen size (exponent of the area: 0 same zoom, 9 almost the same map part)"
+msgstr "Kartenlook nach Bildschirmgröße (Exponent der Fläche: 0 gleicher Zoom, 9 fast gleicher Kartenausschnitt)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look roads"
+msgstr "Kartenlook Wege"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of the roads in the map look (0 none, 1 faint, 2 clear, 3 strong, 4 very strong)"
+msgstr "Licht der Wege im Kartenlook (0 keins, 1 schwach, 2 deutlich, 3 kräftig, 4 sehr kräftig)"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "much earlier"
+msgstr "viel früher"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "earlier"
+msgstr "früher"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "normal"
+msgstr "normal"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "later"
+msgstr "später"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "much later"
+msgstr "viel später"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "%1%: starts at zoom %2% and is full at %3% on this screen"
+msgstr "%1%: beginnt bei Zoom %2% und ist voll bei %3% auf diesem Bildschirm"
+
+#: libs/s25main/graphicsMod/SwitchHooks.cpp
+msgid "Exponent %1%: starts at zoom %2% on this screen"
+msgstr "Exponent %1%: beginnt bei Zoom %2% auf diesem Bildschirm"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Snow"
 msgstr "Schnee"

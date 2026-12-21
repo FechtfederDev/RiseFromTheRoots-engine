@@ -21,6 +21,7 @@
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/core/FrameProfile.h"
+#include "graphicsMod/maplook/MapLook.h"
 #include "hd/HdAssets.h"
 #include "network/GameClient.h"
 #include "ogl/glArchivItem_Bitmap.h"
@@ -31,6 +32,7 @@
 #include "nodeObjs/noBase.h"
 #include "nodeObjs/noCoordBase.h"
 #include "nodeObjs/noFire.h"
+#include "nodeObjs/noFlag.h"
 #include "nodeObjs/noShip.h"
 #include "nodeObjs/noTree.h"
 #include "gameTypes/GO_Type.h"
@@ -377,6 +379,7 @@ bool beginObjects(const GameWorldView& view)
         castShadow::beginObjects(frameContext());
     }
     objectEffects().beginObjects();
+    mapLook::beginObjects(frameContext(), view.getOffset());
     hdAssets::setVariantsShown(variantsSwitchedOn());
     numTreeVariants = countTreeVariants();
     decoVariants = hdAssets::isActive() && hdAssets::areVariantsShown();
@@ -541,6 +544,12 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     {
         objectEffects().beginFire(world, *checkedCast<const noFire*>(&obj), pos);
         effects_.emplace(objectEffects());
+    }
+    // The flags glow in the colour of their player in the map of the far view
+    if(obj.getGOT() == GO_Type::Flag && mapLook::isGlowing(frameContext()))
+    {
+        const unsigned color = world.getPlayer(checkedCast<const noFlag*>(&obj)->getPlayer()).color;
+        mapLook::addFlag(frameContext(), static_cast<float>(pos.x), static_cast<float>(pos.y), color);
     }
     if(!castShadow::isActive())
         return;

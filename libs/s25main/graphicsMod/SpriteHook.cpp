@@ -13,6 +13,7 @@
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/maplook/MapLook.h"
 #include "hd/HdAssets.h"
 #include "ogl/glArchivItem_BitmapBase.h"
 #include "ogl/glBitmapItem.h"
@@ -27,6 +28,12 @@ namespace {
     constexpr GLsizei QUAD_VERTICES = 4;
     Replacement* currentReplacement = nullptr;
     std::optional<Position> currentFoot;
+
+    /// Alpha test of a sprite in the colours of the map look: without the shadow of the original drawn into it
+    float getColourMinAlpha(const Texture& texture, const castShadow::SpriteUse use)
+    {
+        return (use == castShadow::SpriteUse::DrawBody || texture.bakedShadow) ? castShadow::BODY_MIN_ALPHA : 0.f;
+    }
 } // namespace
 
 Texture getTexture(glArchivItem_BitmapBase& bmp, const Position& origin)
@@ -145,6 +152,7 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, boo
         captureMask::drawShadow(GL_QUADS, 0, numVertices, texture.hd);
     else
     {
+        mapLook::addSprite(texture.texture, numVertices, getColourMinAlpha(texture, use), arrays);
         // Wall light: the mask pass writes the light of this sprite
         const wallLight::SpriteScope light(texture.light, texture.lightScale);
         const gbuffer::SpriteScope geometry(texture.height, texture.ground, texture.geometryScale, texture.texture,
@@ -185,8 +193,14 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
         shadeArrays.color = {255, 255, 255, 255};
         spriteBatch::add(texture.groundShade, QUAD_VERTICES, shadeArrays, 0.f, spriteBatch::Blend::Shade);
         spriteBatch::add(texture.groundBody, numVertices, arrays, minAlpha);
+        if(!shadow)
+            mapLook::addSprite(texture.groundBody, numVertices, getColourMinAlpha(texture, use), &arrays);
     } else
+    {
         spriteBatch::add(texture.texture, numVertices, arrays, minAlpha);
+        if(!shadow)
+            mapLook::addSprite(texture.texture, numVertices, getColourMinAlpha(texture, use), &arrays);
+    }
     if(use == castShadow::SpriteUse::DrawBody)
         captureMask::forgetState();
     return true;

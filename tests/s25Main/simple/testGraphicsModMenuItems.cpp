@@ -47,6 +47,10 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
     using Items = std::vector<std::pair<std::string, std::string>>;
     const Items expected = {{"Top level", "New look"},
                             {"Top level", "New interface"},
+                            {"Top level", "Map look far out"},
+                            {"Top level", "Map look starts"},
+                            {"Top level", "Map look by screen size"},
+                            {"Top level", "Map look roads"},
                             {"Top level", "Colour world"},
                             {"Sprites", "HD graphics"},
                             {"Sprites", "HD in the world"},

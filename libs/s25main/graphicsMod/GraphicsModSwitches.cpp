@@ -22,7 +22,7 @@ namespace graphicsMod { namespace switches {
             {
                 table.push_back(Switch{e.key, e.tab, static_cast<unsigned>(e.minValue),
                                        static_cast<unsigned>(e.maxValue), reg::keyOf(e), nullptr, nullptr, nullptr,
-                                       nullptr, nullptr, e.text});
+                                       nullptr, nullptr, nullptr, e.text});
                 for(const Hooks& h : getHooks())
                 {
                     if(h.key == table.back().regKey)
@@ -32,6 +32,7 @@ namespace graphicsMod { namespace switches {
                         table.back().available = h.available;
                         table.back().toggle = h.toggle;
                         table.back().problem = h.problem;
+                        table.back().stageName = h.stageName;
                     }
                 }
             }
