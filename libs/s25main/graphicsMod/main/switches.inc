@@ -188,7 +188,7 @@ GM_SWITCH(far_view_military_band_rim, Main, false, true, 0, 1, 0, 1, 1, Switch, 
           gettext_noop("Top level"), "", gettext_noop("Reach of the catapults as a rim"), "far_view_military_plan",
           gettext_noop("Military view as a plan: the reach of a catapult as a strong edge with a glow inwards instead "
                        "of an even band (0 band, 1 rim)"))
-GM_SWITCH(far_view_military_pulse_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-11-28",
+GM_SWITCH(far_view_military_pulse_percent, Main, false, true, 0, 200, 0, 15, 15, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Pulse of the catapults (percent)"), "far_view_military_table",
           gettext_noop("Military view as a plan: brightness in percent of a pulse of light running out from a "
                        "catapult and flaring at the rim of its reach, the rim between two pulses a faint line (0 the "
@@ -197,94 +197,94 @@ GM_SWITCH(far_view_military_troops_percent, Main, false, true, 0, 300, 0, 100, 1
           gettext_noop("Top level"), "", gettext_noop("Symbols of the troops"), "far_view_military_plan",
           gettext_noop("Military view as a plan: size of the symbols of the soldiers over a military building in "
                        "percent of their size in the window of the building (0 none)"))
-GM_SWITCH(far_view_military_table, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_table, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Military as a map table"), "far_view_military_plan",
           gettext_noop("Military view as a plan like a map table: a circle pulsing under the military buildings by "
                        "the power of their troops (0 off)"))
-GM_SWITCH(far_view_military_rune_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_rune_percent, Main, false, true, 0, 200, 0, 51, 51, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Circle of the troops"), "far_view_military_table",
           gettext_noop("Military view as a map table: brightness of the pulsing circle under a military building in "
                        "percent (0 the plain light of the plan)"))
-GM_SWITCH(far_view_military_rune_slow_ms, Main, false, true, 500, 20000, 0, 5000, 5000, Switch, Prototype,
-          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Loop of the weakest"), "far_view_military_table",
+GM_SWITCH(far_view_military_rune_slow_ms, Main, false, true, 500, 20000, 0, 5902, 5902, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Loop of the weakest"), "far_view_military_table",
           gettext_noop("Military view as a map table: milliseconds of a loop of the circle under a building with a "
                        "single private"))
-GM_SWITCH(far_view_military_rune_fast_ms, Main, false, true, 500, 20000, 0, 2500, 2500, Switch, Prototype,
-          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Loop of the strongest"), "far_view_military_table",
+GM_SWITCH(far_view_military_rune_fast_ms, Main, false, true, 500, 20000, 0, 4716, 4716, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Loop of the strongest"), "far_view_military_table",
           gettext_noop("Military view as a map table: milliseconds of a loop of the circle under a building at its "
                        "full troops (the stronger the faster)"))
-GM_SWITCH(far_view_military_grid_percent, Main, false, true, 0, 100, 0, 20, 20, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_grid_percent, Main, false, true, 0, 100, 0, 9, 9, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Grid of the map table"), "far_view_military_table",
           gettext_noop("Military view as a map table: opacity of the lines of the grid of hexagons, a cell round a "
                        "node as the triangles of the terrain meet at it, in percent (0 none)"))
-GM_SWITCH(far_view_military_grid_nodes, Main, false, true, 1, 6, 0, 1, 1, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_grid_nodes, Main, false, true, 1, 6, 0, 2, 2, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Cell of the grid"), "far_view_military_table",
           gettext_noop("Military view as a map table: nodes across a cell of the grid"))
-GM_SWITCH(far_view_military_grid_width_percent, Main, false, true, 20, 300, 0, 70, 70, Switch, Prototype,
-          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Width of the lines of the grid"),
+GM_SWITCH(far_view_military_grid_width_percent, Main, false, true, 20, 300, 0, 70, 70, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Width of the lines of the grid"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: width of a line of the grid in percent of a pixel of the "
                        "interface, the same at every zoom (cells smaller than at zoom 1 fade by their size)"))
-GM_SWITCH(far_view_military_borders, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_borders, Main, false, true, 0, 1, 0, 0, 0, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Borders of the map table"), "far_view_military_table",
           gettext_noop("Military view as a map table: the own border strong, those of others dashed where they are "
                        "seen (0 off, 1 on)"))
-GM_SWITCH(far_view_military_enemy_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_enemy_percent, Main, false, true, 0, 100, 0, 90, 90, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Highlight of enemies"), "far_view_military_table",
           gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
                        "seen now keep their colours, nothing of their troops, in percent of the highlight of the own "
                        "(0 none)"))
-GM_SWITCH(far_view_military_enemy_mark, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-25",
+GM_SWITCH(far_view_military_enemy_mark, Main, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Mark of enemies"), "far_view_military_table",
           gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
                        "seen now bear a plain mark on the ground in the colour of their owner besides their "
                        "highlight, its opacity that of the highlight (0 off, 1 on)"))
-GM_SWITCH(far_view_military_enemy_soldier_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype,
-          "2026-11-25", gettext_noop("Top level"), "", gettext_noop("Light of enemy soldiers"),
+GM_SWITCH(far_view_military_enemy_soldier_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Light of enemy soldiers"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: the soldiers of enemies where they are seen now keep their "
                        "colours and glow in the colour of their owner, walking and fighting, in percent of the light "
                        "of the own (0 none)"))
-GM_SWITCH(far_view_military_zones_percent, Main, false, true, 0, 100, 0, 30, 30, Switch, Prototype, "2026-11-28",
+GM_SWITCH(far_view_military_zones_percent, Main, false, true, 0, 100, 0, 25, 25, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Zones of the own land (percent)"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: opacity in percent of the hatching of the own land by the "
                        "distance of the military buildings holding it to the enemy, as their flags show it: crossed "
                        "at the border, single in the middle, none inland (0 none)"))
-GM_SWITCH(far_view_military_enemy_land_percent, Main, false, true, 0, 100, 0, 30, 30, Switch, Prototype,
-          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Land of enemies seen (percent)"),
+GM_SWITCH(far_view_military_enemy_land_percent, Main, false, true, 0, 100, 0, 30, 30, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Land of enemies seen (percent)"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: opacity in percent of the dots in the colour of their owner on "
                        "the land of enemies where it is seen now or remembered under the fog of war (0 none)"))
-GM_SWITCH(far_view_military_zones_line_percent, Main, false, true, 25, 400, 0, 100, 100, Switch, Prototype,
-          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Lines of the zones (percent of a pixel)"),
+GM_SWITCH(far_view_military_zones_line_percent, Main, false, true, 25, 400, 0, 34, 34, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Lines of the zones (percent of a pixel)"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: width of a line of the hatching of the own land in percent of a "
                        "pixel of the interface, the same at every zoom"))
-GM_SWITCH(far_view_military_zones_spacing_px, Main, false, true, 6, 80, 0, 20, 20, Switch, Prototype,
-          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Spacing of the zones (pixels of the map)"),
+GM_SWITCH(far_view_military_zones_spacing_px, Main, false, true, 6, 80, 0, 10, 10, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Spacing of the zones (pixels of the map)"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: pixels of the map at zoom 1 from a line of the hatching of the "
                        "own land to the next; the pattern lies on the map and grows with the zoom"))
-GM_SWITCH(far_view_military_enemy_land_dot_percent, Main, false, true, 50, 600, 0, 200, 200, Switch, Prototype,
-          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Dots of the land of enemies (percent of a pixel)"),
+GM_SWITCH(far_view_military_enemy_land_dot_percent, Main, false, true, 50, 600, 0, 91, 91, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Dots of the land of enemies (percent of a pixel)"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: width of a dot on the land of enemies in percent of a pixel of "
                        "the interface, the same at every zoom"))
-GM_SWITCH(far_view_military_enemy_land_spacing_px, Main, false, true, 6, 80, 0, 20, 20, Switch, Prototype,
-          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Spacing of the dots (pixels of the map)"),
+GM_SWITCH(far_view_military_enemy_land_spacing_px, Main, false, true, 6, 80, 0, 10, 10, Switch, Accepted,
+          "2026-12-13", gettext_noop("Top level"), "", gettext_noop("Spacing of the dots (pixels of the map)"),
           "far_view_military_table",
           gettext_noop("Military view as a map table: pixels of the map at zoom 1 from a dot on the land of enemies "
                        "to the next in its row; the rows lie as far apart, every other half a step aside"))
-GM_SWITCH(far_view_military_rune_nation, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_rune_nation, Main, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Ornament of the nations"), "far_view_military_table",
           gettext_noop("Military view as a map table: the circle under a military building bears an ornament of the "
                        "nation of the building instead of the ticks, far away only plain rings (0 ticks, 1 ornament)"))
-GM_SWITCH(far_view_military_rune_rise_px, Main, false, true, 0, 30, 0, 10, 10, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_rune_rise_px, Main, false, true, 0, 30, 0, 10, 10, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Rise of the strong circles"), "far_view_military_table",
           gettext_noop("Military view as a map table: pixels of the world the ornament of the circle under a strong "
                        "military building rises into the air (0 none)"))
-GM_SWITCH(far_view_military_rune_motes, Main, false, true, 0, 16, 0, 8, 8, Switch, Prototype, "2026-11-24",
+GM_SWITCH(far_view_military_rune_motes, Main, false, true, 0, 16, 0, 8, 8, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Motes of the strong circles"), "far_view_military_table",
           gettext_noop("Military view as a map table: motes of light rising from the ornament of the circle under a "
                        "strong military building (0 none)"))

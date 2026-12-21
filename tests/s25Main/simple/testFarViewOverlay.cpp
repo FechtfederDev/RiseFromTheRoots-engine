@@ -590,7 +590,7 @@ BOOST_AUTO_TEST_CASE(TheZonesNeedTheGroundOnlyOnTheMapTableWithAShareOfThem)
 
 BOOST_AUTO_TEST_SUITE_END()
 
-BOOST_AUTO_TEST_CASE(TheRegisterSetsThePatternOfTheZonesAsBeforeByDefault)
+BOOST_AUTO_TEST_CASE(TheRegisterSetsThePatternOfTheZonesInItsUnits)
 {
     namespace reg = graphicsMod::reg;
     const auto defaultOf = [](const reg::Key key) { return static_cast<float>(reg::entry(key).defaultValue); };
@@ -599,10 +599,13 @@ BOOST_AUTO_TEST_CASE(TheRegisterSetsThePatternOfTheZonesAsBeforeByDefault)
     params.zoneSpacing = defaultOf(reg::Key::far_view_military_zones_spacing_px);
     params.landDot = defaultOf(reg::Key::far_view_military_enemy_land_dot_percent) / 100.f;
     params.landSpacing = defaultOf(reg::Key::far_view_military_enemy_land_spacing_px);
-    // The defaults draw the pattern as it was fixed in the shader: lines of a pixel 20 apart, dots of two 20 apart
+    // Spacings in pixels of the map, widths in pixels of the interface: lines of a third of a pixel 10 apart, dots of
+    // nearly a pixel 10 apart
     const std::array<float, 4> pattern = mapTable::getZonePattern(params);
-    BOOST_TEST(pattern == (std::array<float, 4>{20.f, 1.f, 20.f, 2.f}), boost::test_tools::per_element());
-    BOOST_TEST(mapTable::getZonePattern(mapTable::Params{}) == pattern, boost::test_tools::per_element());
+    BOOST_TEST(pattern == (std::array<float, 4>{10.f, 0.34f, 10.f, 0.91f}), boost::test_tools::per_element());
+    // Without settings lines of a pixel 20 apart, dots of two 20 apart
+    BOOST_TEST(mapTable::getZonePattern(mapTable::Params{}) == (std::array<float, 4>{20.f, 1.f, 20.f, 2.f}),
+               boost::test_tools::per_element());
     // A spacing below a pixel is a pixel, the shader divides by it
     params.zoneSpacing = 0.f;
     params.landSpacing = 0.5f;

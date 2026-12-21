@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 73 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 74 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -97,6 +97,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Views of the far map"},
                             {"Top level", "Far view"},
                             {"Top level", "Military as a plan"},
+                            {"Top level", "Military as a map table"},
                             {"Top level", "Goods and roads as a plan"},
                             {"Top level", "Workshops as a plan"},
                             {"Top level", "Colour world"},
@@ -375,6 +376,33 @@ BOOST_AUTO_TEST_CASE(MilitaryPlanOnItsPageOfValues)
                        {K::far_view_military_band_percent, 18},
                        {K::far_view_military_troops_percent, 100},
                        {K::far_view_military_band_rim, 1}});
+}
+
+// The map table of the military view is accepted with values in units: sliders of its page, the further values of
+// the register that need the map table among them
+BOOST_AUTO_TEST_CASE(MapTableOnItsPageOfValues)
+{
+    checkPageOfValues("Far view map table", K::far_view_military_table,
+                      {{K::far_view_military_rune_percent, 51},
+                       {K::far_view_military_rune_slow_ms, 5902},
+                       {K::far_view_military_rune_fast_ms, 4716},
+                       {K::far_view_military_grid_percent, 9},
+                       {K::far_view_military_grid_nodes, 2},
+                       {K::far_view_military_grid_width_percent, 70},
+                       {K::far_view_military_borders, 0},
+                       {K::far_view_military_enemy_percent, 90},
+                       {K::far_view_military_enemy_mark, 1},
+                       {K::far_view_military_rune_nation, 1},
+                       {K::far_view_military_rune_rise_px, 10},
+                       {K::far_view_military_rune_motes, 8},
+                       {K::far_view_military_enemy_soldier_percent, 80},
+                       {K::far_view_military_pulse_percent, 15},
+                       {K::far_view_military_zones_percent, 25},
+                       {K::far_view_military_enemy_land_percent, 30},
+                       {K::far_view_military_zones_line_percent, 34},
+                       {K::far_view_military_zones_spacing_px, 10},
+                       {K::far_view_military_enemy_land_dot_percent, 91},
+                       {K::far_view_military_enemy_land_spacing_px, 10}});
 }
 
 // The goods and roads view: its plan an item of the menu, its values on its page, the chosen good none by default (the
