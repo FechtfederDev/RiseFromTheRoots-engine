@@ -136,6 +136,9 @@ constexpr float ROAD_LIGHT_RADIUS = 8.f;
 /// The world view starts the objects of a frame: the lights and the objects of the frame before are gone. The terrain
 /// is drawn at the pixels of the map, the objects mapOffset before them (the offset of the view).
 void beginObjects(const frame::FrameContext& context, const DrawPoint& mapOffset);
+/// The world view ends the objects of a frame: no sprite drawn after is collected until the next beginObjects (the
+/// sprites of windows and menus would else pile up, after the game for good)
+void endObjects();
 /// The glow of the far view is shown in this frame: the lights of the stones and flags drawn are collected
 bool isGlowing(const frame::FrameContext& context);
 /// The colours of the far view are shown in this frame: the roads and the objects that keep their colours are

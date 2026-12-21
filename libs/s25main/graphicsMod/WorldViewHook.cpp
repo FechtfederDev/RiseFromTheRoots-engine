@@ -79,6 +79,7 @@ void DrawScope::endObjects()
     mapLook::apply(frame::current());
     // The threads of the goods and roads view over the map
     farView::goods::drawThreads(frame::current(), view_.getWorld());
+    mapLook::endObjects();
     profile_.emplace(frameProfile::Gui);
 }
 

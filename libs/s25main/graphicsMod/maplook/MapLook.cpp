@@ -123,6 +123,8 @@ namespace {
         /// The objects of this frame are kept for the colours and the mask of the far view (isFarView at beginObjects
         /// of the image)
         bool spritesCollected = false;
+        /// Sprites are collected now: from beginObjects to endObjects of a frame with spritesCollected
+        bool isCollectingSprites = false;
         /// The objects that do not keep their colour are collected too, for the cover of the ground (the overlay of the
         /// views of the far view lies on the ground only)
         bool coverObjects = false;
@@ -946,10 +948,16 @@ void beginObjects(const frame::FrameContext& context, const DrawPoint& mapOffset
     s.spriteVertices.clear();
     s.spriteTexCoords.clear();
     s.spritesCollected = isFarView(context);
+    s.isCollectingSprites = s.spritesCollected;
     s.coverObjects = farView::isEnabled() && farView::current() != farView::View::Off;
     s.isHighlighting = false;
     s.mapOffset = mapOffset;
     farView::overlay::begin();
+}
+
+void endObjects()
+{
+    state().isCollectingSprites = false;
 }
 
 void addStone(const frame::FrameContext& context, const float x, const float y, const float dx, const float dy,
@@ -1036,7 +1044,7 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
     State& s = state();
     const captureMask::Layer layer = captureMask::getLayer();
     const bool onlyCover = !keepsColour(layer);
-    if(!s.spritesCollected || numVertices <= 0 || (onlyCover && !(s.coverObjects && coversGround(layer)))
+    if(!s.isCollectingSprites || numVertices <= 0 || (onlyCover && !(s.coverObjects && coversGround(layer)))
        || frame::current().isMaskPass())
         return;
     const GLfloat* vertices = arrays ? arrays->vertices : nullptr;

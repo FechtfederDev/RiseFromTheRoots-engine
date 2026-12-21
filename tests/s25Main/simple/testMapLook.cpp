@@ -377,6 +377,31 @@ BOOST_AUTO_TEST_CASE(ObjectsAreKeptWithTheirLayersAtEveryStageOfTheFarView)
     BOOST_TEST(mapLook::getNumSprites() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(NoSpritesAreCollectedAfterTheObjectsOfTheWorld)
+{
+    const std::array<float, 8> quad = {0.f, 0.f, 0.f, 1.f, 1.f, 1.f, 1.f, 0.f};
+    frame::SpriteArrays arrays;
+    arrays.vertices = quad.data();
+    arrays.texCoords = quad.data();
+    reg::set(reg::Key::map_look, 1);
+    mapLook::beginObjects(contextAt(0.5f), DrawPoint(0, 0));
+    const captureMask::ScopedLayer building(captureMask::Layer::Building);
+    mapLook::addSprite(1u, 4, 0.f, &arrays);
+    BOOST_TEST(mapLook::getNumSprites() == 1u);
+    mapLook::endObjects();
+    // The windows of the frame and the menus after the game draw many frames without a world: nothing piles up
+    for(unsigned i = 0; i < 1000u; i++)
+        mapLook::addSprite(1u, 4, 0.f, &arrays);
+    BOOST_TEST(mapLook::getNumSprites() == 1u);
+    // The next frame of the world collects again, from nothing
+    mapLook::beginObjects(contextAt(0.5f), DrawPoint(0, 0));
+    BOOST_TEST(mapLook::getNumSprites() == 0u);
+    mapLook::addSprite(1u, 4, 0.f, &arrays);
+    BOOST_TEST(mapLook::getNumSprites() == 1u);
+    mapLook::endObjects();
+    reg::set(reg::Key::map_look, 0);
+}
+
 BOOST_AUTO_TEST_CASE(StagesOfTheLightOfTheRoads)
 {
     const mapLook::Colours players = {{0.f, 0.475f, 0.86f}};
