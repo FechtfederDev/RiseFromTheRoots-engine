@@ -86,7 +86,7 @@ namespace {
     StatisticTime time_ = StatisticTime::T15Minutes;
     bool isOpen_ = false;
     std::array<std::optional<StatisticType>, NUM_VIEWS> focus_{};
-    WindowPlace place_;
+    WindowPlace place_(WindowPlace::Sizing::Resizable);
     /// The button drawn in this frame, for its tooltip over the other windows: shown state of the interface
     std::optional<Rect> buttonDrawn_;
 
@@ -214,6 +214,14 @@ namespace {
         const Extent screenSize = VIDEODRIVER.getRenderSize();
         return getLayout(screenSize, content.categories, content.chart, panels::getLeftWindowRight(screenSize), place_);
     }
+    /// The size of the window where the player has not drawn it larger: the smallest it gets
+    Extent getStandardSize(const Content& content)
+    {
+        const Extent screenSize = VIDEODRIVER.getRenderSize();
+        return getLayout(screenSize, content.categories, content.chart, panels::getLeftWindowRight(screenSize))
+          .frame.getSize();
+    }
+    Rect getTitleBarOf(const Layout& layout) { return getTitleBar(layout.frame, layout.heading); }
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
@@ -586,7 +594,6 @@ std::vector<DrawPoint> getCurve(const std::vector<unsigned>& values, const Rect&
 Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
                  const std::optional<int> leftWindowRight, const WindowPlace& place)
 {
-    const int innerWidth = WIDTH - 2 * PAD;
     const auto numCurves = static_cast<int>(chart.curves.size());
     int height = PAD + panels::CLOSE_SIZE + HEADING_GAP + TIME_BUTTON_HEIGHT + TIME_GAP;
     if(!categories.empty())
@@ -603,14 +610,19 @@ Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& cat
           panels::getFrameBeside(screenSize, Rect(Position(*leftWindowRight, layout.frame.top), Extent(0, 0)), size);
     }
     layout.frame = place.getFrame(screenSize, layout.frame);
+    // A window drawn larger gives the room to the sheet, the buttons keep their size
+    const int innerWidth = static_cast<int>(layout.frame.getSize().x) - 2 * PAD;
+    const int sheetHeight = SHEET_HEIGHT + static_cast<int>(layout.frame.getSize().y) - height;
     const int left = layout.frame.left + PAD;
     int y = layout.frame.top + PAD;
     layout.closeButton = Rect(Position(left, y), Extent(panels::CLOSE_SIZE, panels::CLOSE_SIZE));
+    layout.maximizeButton =
+      Rect(Position(left + innerWidth - panels::CLOSE_SIZE, y), Extent(panels::CLOSE_SIZE, panels::CLOSE_SIZE));
     layout.heading =
-      Rect(Position(layout.closeButton.right, y), Extent(innerWidth - panels::CLOSE_SIZE, panels::CLOSE_SIZE));
+      Rect(Position(layout.closeButton.right, y), Extent(innerWidth - 2 * panels::CLOSE_SIZE, panels::CLOSE_SIZE));
     y += panels::CLOSE_SIZE + HEADING_GAP;
     const int buttonWidth =
-      (innerWidth - static_cast<int>(TIMES.size() - 1) * TIME_BUTTON_GAP) / static_cast<int>(TIMES.size());
+      (WIDTH - 2 * PAD - static_cast<int>(TIMES.size() - 1) * TIME_BUTTON_GAP) / static_cast<int>(TIMES.size());
     for(size_t i = 0; i < TIMES.size(); ++i)
     {
         layout.timeButtons[i] = Rect(Position(left + static_cast<int>(i) * (buttonWidth + TIME_BUTTON_GAP), y),
@@ -631,8 +643,8 @@ Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& cat
         y += CATEGORY_BUTTON_HEIGHT + TIME_GAP;
     }
     layout.chart = chart;
-    layout.sheet = Rect(Position(left, y), Extent(innerWidth, SHEET_HEIGHT));
-    y += SHEET_HEIGHT + LEGEND_GAP;
+    layout.sheet = Rect(Position(left, y), Extent(innerWidth, sheetHeight));
+    y += sheetHeight + LEGEND_GAP;
     for(int i = 0; i < numCurves; ++i)
     {
         layout.legend.push_back(Rect(Position(left, y), Extent(innerWidth, LEGEND_ROW_HEIGHT)));
@@ -692,6 +704,11 @@ void draw(const GamePlayer& player)
     goodsPanel::drawFrame(layout.frame);
     goodsPanel::drawHeadingLine(layout.heading, _("Statistics"), true);
     panels::drawCloseButton(layout.closeButton);
+    drawMaximizeButton(layout.maximizeButton, place_.isMaximized());
+    const Grip grip = place_.isDragging() ?
+                        place_.getDragged() :
+                        place_.getGrip(layout.frame, getTitleBarOf(layout), VIDEODRIVER.getMousePos());
+    drawResizeGrip(layout.frame, grip != Grip::None && grip != Grip::Move);
     for(size_t i = 0; i < TIMES.size(); ++i)
         drawTextButton(layout.timeButtons[i], getTimeName(TIMES[i]), TIMES[i] == time_);
     const std::optional<StatisticType> focus = getFocusOf(current(), layout.categories);
@@ -729,7 +746,8 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
 {
     if(!isShown())
         return false;
-    const Layout layout = getLayoutFor(getContent(player));
+    const Content content = getContent(player);
+    const Layout layout = getLayoutFor(content);
     if(!isPointInRect(pos, layout.frame))
         return false;
     if(isPointInRect(pos, layout.closeButton))
@@ -737,7 +755,12 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
         setOpen(false);
         return true;
     }
-    if(place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.heading), pos))
+    if(isPointInRect(pos, layout.maximizeButton))
+    {
+        place_.setMaximized(!place_.isMaximized());
+        return true;
+    }
+    if(place_.startDrag(layout.frame, getTitleBarOf(layout), pos, getStandardSize(content)))
         return true;
     for(size_t i = 0; i < TIMES.size(); ++i)
     {
@@ -771,9 +794,18 @@ bool onMouseMove(const Position& pos)
     return followMouse(place_, pos, isShown());
 }
 
-bool onLeftUp()
+bool onLeftUp(const Position& pos, const bool isDoubleClick, const GamePlayer& player)
 {
-    return place_.stopDrag();
+    const bool wasMoved = place_.getDragged() == Grip::Move;
+    const bool wasDragged = place_.stopDrag();
+    // A double click on the title bar draws the window as large as it gets and back, as the windows of many systems
+    if(!wasMoved || !isDoubleClick || !isShown())
+        return wasDragged;
+    const Layout layout = getLayoutFor(getContent(player));
+    if(isPointInRect(pos, getTitleBarOf(layout)) && !isPointInRect(pos, layout.closeButton)
+       && !isPointInRect(pos, layout.maximizeButton))
+        place_.setMaximized(!place_.isMaximized());
+    return true;
 }
 
 HeadingRow getHeadingRow(const Rect& row)

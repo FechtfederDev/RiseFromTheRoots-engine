@@ -86,4 +86,106 @@ BOOST_AUTO_TEST_CASE(AWindowStaysOnTheScreenWhenMovedAndWhenTheScreenGetsSmaller
     BOOST_TEST(place.getFrame(Extent(200, 300), STANDARD).getOrigin() == Position(0, 0));
 }
 
+BOOST_AUTO_TEST_CASE(AResizableWindowDrawsLargerAtItsEdgesAndCornersUpToTheScreenLessTheMargin)
+{
+    using graphicsMod::farView::MAXIMIZED_MARGIN;
+    WindowPlace place(WindowPlace::Sizing::Resizable);
+    const Rect titleBar = getTitleBar(STANDARD);
+    const Extent minSize = STANDARD.getSize();
+    // The bands along the edges and the squares in the corners grip, inside them the title bar moves
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.right - 1, STANDARD.bottom - 1))
+               == Grip::BottomRight);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.right - 10, STANDARD.bottom - 10))
+               == Grip::BottomRight);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.left + 1, STANDARD.bottom - 2)) == Grip::BottomLeft);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.left + 2, STANDARD.top + 1)) == Grip::TopLeft);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.right - 2, STANDARD.top + 1)) == Grip::TopRight);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.left + 1, 400)) == Grip::Left);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(STANDARD.right - 1, 400)) == Grip::Right);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(400, STANDARD.top + 1)) == Grip::Top);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(400, STANDARD.bottom - 1)) == Grip::Bottom);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(400, STANDARD.top + 15)) == Grip::Move);
+    BOOST_TEST(place.getGrip(STANDARD, titleBar, Position(400, 400)) == Grip::None);
+    // A fixed window has no grips at its edges
+    BOOST_TEST(WindowPlace().getGrip(STANDARD, titleBar, Position(STANDARD.right - 1, STANDARD.bottom - 1))
+               == Grip::None);
+
+    // The bottom right corner draws it larger, the top left one stays
+    BOOST_TEST(place.startDrag(STANDARD, titleBar, Position(STANDARD.right - 2, STANDARD.bottom - 2), minSize));
+    place.drag(Position(STANDARD.right + 98, STANDARD.bottom + 48), SCREEN);
+    place.stopDrag();
+    const Rect larger(STANDARD.getOrigin(), Extent(400, 450));
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == larger);
+    // Not smaller than the standard size: the left edge dragged to the right stops there
+    BOOST_TEST(place.startDrag(larger, titleBar, Position(larger.left + 1, 400), minSize));
+    place.drag(Position(larger.left + 500, 400), SCREEN);
+    place.stopDrag();
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == Rect(Position(400, 200), Extent(300, 450)));
+    // Not larger than the screen less the margin: the top edge dragged far up stops at the screen
+    const Rect atRight = place.getFrame(SCREEN, STANDARD);
+    BOOST_TEST(place.startDrag(atRight, titleBar, Position(500, atRight.top + 1), minSize));
+    place.drag(Position(500, -5000), SCREEN);
+    place.stopDrag();
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == Rect(Position(400, 0), Extent(300, 650)));
+    BOOST_TEST(place.startDrag(Rect(Position(400, 0), Extent(300, 650)), titleBar, Position(401, 300), minSize));
+    place.drag(Position(-5000, 300), SCREEN);
+    place.stopDrag();
+    const Rect atLeft(Position(0, 0), Extent(700, 650));
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == atLeft);
+    BOOST_TEST(place.startDrag(atLeft, titleBar, Position(atLeft.right - 1, 300), minSize));
+    place.drag(Position(5000, 300), SCREEN);
+    place.stopDrag();
+    const auto maxWidth = static_cast<unsigned>(SCREEN.x - 2 * MAXIMIZED_MARGIN);
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == Rect(Position(0, 0), Extent(maxWidth, 650)));
+
+    // A smaller screen makes it smaller, but not below the standard size
+    const Extent small(800, 600);
+    const Rect onSmall = place.getFrame(small, STANDARD);
+    BOOST_TEST(onSmall.getSize() == Extent(800 - 2 * MAXIMIZED_MARGIN, 600 - 2 * MAXIMIZED_MARGIN));
+    BOOST_TEST(onSmall.right <= 800);
+    BOOST_TEST(place.getFrame(Extent(200, 300), STANDARD).getSize() == minSize);
+}
+
+BOOST_AUTO_TEST_CASE(AMaximizedWindowFillsTheScreenLessTheMarginAndSwitchesBackToItsSize)
+{
+    using graphicsMod::farView::MAXIMIZED_MARGIN;
+    WindowPlace place(WindowPlace::Sizing::Resizable);
+    const Rect titleBar = getTitleBar(STANDARD);
+    BOOST_TEST(place.startDrag(STANDARD, titleBar, Position(400, 215)));
+    place.drag(Position(450, 215), SCREEN);
+    place.stopDrag();
+    const Rect moved(Position(350, 200), STANDARD.getSize());
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == moved);
+
+    place.setMaximized(true);
+    BOOST_TEST(place.isMaximized());
+    const Rect maximized(Position::all(MAXIMIZED_MARGIN), SCREEN - Extent::all(2 * MAXIMIZED_MARGIN));
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == maximized);
+    // It follows the screen
+    BOOST_TEST(
+      place.getFrame(Extent(800, 600), STANDARD)
+      == Rect(Position::all(MAXIMIZED_MARGIN), Extent(800 - 2 * MAXIMIZED_MARGIN, 600 - 2 * MAXIMIZED_MARGIN)));
+    // A press on the title bar without a move keeps it maximized (the first click of a double click)
+    BOOST_TEST(place.startDrag(maximized, getTitleBar(maximized), Position(400, 30)));
+    place.stopDrag();
+    BOOST_TEST(place.isMaximized());
+    place.setMaximized(false);
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == moved);
+
+    // Dragging the maximized window goes on from its maximized frame
+    place.setMaximized(true);
+    BOOST_TEST(
+      place.startDrag(maximized, titleBar, Position(maximized.right - 2, maximized.bottom - 2), STANDARD.getSize()));
+    place.drag(Position(maximized.right - 102, maximized.bottom - 52), SCREEN);
+    place.stopDrag();
+    BOOST_TEST(!place.isMaximized());
+    BOOST_TEST(place.getFrame(SCREEN, STANDARD) == Rect(maximized.getOrigin(), maximized.getSize() - Extent(100, 50)));
+
+    // A fixed window does not maximize
+    WindowPlace fixed;
+    fixed.setMaximized(true);
+    BOOST_TEST(!fixed.isMaximized());
+    BOOST_TEST(fixed.getFrame(SCREEN, STANDARD) == STANDARD);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

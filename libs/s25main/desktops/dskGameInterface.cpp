@@ -787,7 +787,7 @@ bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 
 bool dskGameInterface::msgLeftUp(const MouseCoords& mc)
 {
-    if(graphicsMod::farView::switcher::onLeftUp(mc.pos, worldViewer.getPlayer()))
+    if(graphicsMod::farView::switcher::onLeftUp(mc, worldViewer.getPlayer()))
         return true;
     if(isScrolling)
     {

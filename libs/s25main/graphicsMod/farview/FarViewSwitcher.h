@@ -10,6 +10,7 @@
 #include <string>
 
 class GamePlayer;
+struct MouseCoords;
 class GameWorldViewer;
 
 namespace graphicsMod::farView::switcher {
@@ -56,7 +57,7 @@ bool onClick(const Position& pos, GameWorldViewer& viewer);
 /// dskGameInterface::msgMouseMove: true if a part of the switcher uses the move (then the map does not scroll)
 bool onMouseMove(const Position& pos, const GamePlayer& player);
 /// dskGameInterface::msgLeftUp: true if a part of the switcher uses the release of the button
-bool onLeftUp(const Position& pos, const GamePlayer& player);
+bool onLeftUp(const MouseCoords& mc, const GamePlayer& player);
 /// dskGameInterface::msgKeyDown: switches on the key or on Tab (true if so). Does nothing while the switcher is not
 /// shown, so the key goes on to the game as without the mod. Tab only while the game screen itself has the keys
 /// (isScreenActive: no window, where Tab may move between fields or a chat takes it) and without Alt and Ctrl, which

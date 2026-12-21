@@ -5,6 +5,7 @@
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "CollisionDetection.h"
 #include "Loader.h"
+#include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
@@ -186,10 +187,11 @@ bool onMouseMove(const Position& pos, const GamePlayer& player)
                || statistics::onMouseMove(pos));
 }
 
-bool onLeftUp(const Position& pos, const GamePlayer& player)
+bool onLeftUp(const MouseCoords& mc, const GamePlayer& player)
 {
     return isShown()
-           && (distribution::onLeftUp(pos, player) || sidePanel::onLeftUp(pos, player) || statistics::onLeftUp());
+           && (distribution::onLeftUp(mc.pos, player) || sidePanel::onLeftUp(mc.pos, player)
+               || statistics::onLeftUp(mc.pos, mc.dbl_click, player));
 }
 
 bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)

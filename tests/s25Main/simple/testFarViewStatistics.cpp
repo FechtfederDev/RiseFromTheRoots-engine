@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "PointOutput.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
@@ -235,6 +236,57 @@ BOOST_AUTO_TEST_CASE(TheWindowFitsBesideTheWindowOfEachViewOnEveryScreen)
                     }
                     BOOST_TEST_REQUIRE(layout.note.has_value());
                     BOOST_TEST(isInside(*layout.note, layout.frame));
+                }
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowDrawnLargerGivesTheRoomToTheSheetAndMaximizesToTheScreenLessTheMargin)
+{
+    using farView::MAXIMIZED_MARGIN;
+    using farView::WindowPlace;
+    const std::vector<GoodType> metals = farView::goods::getGoodsOf(farView::goods::Category::Metal);
+    for(const Extent& screen : SCREENS)
+    {
+        for(const farView::View view : farView::ALL_VIEWS)
+        {
+            if(view == farView::View::Off)
+                continue;
+            const Categories categories = statistics::getCategories(view, metals);
+            const Chart chart = statistics::getChart(view, metals, std::nullopt, 0, {0});
+            const std::optional<int> leftRight = farView::goodsPanel::getLayout(screen).frame.right;
+            const statistics::Layout standard = statistics::getLayout(screen, categories, chart, leftRight);
+            WindowPlace place(WindowPlace::Sizing::Resizable);
+            place.setMaximized(true);
+            const statistics::Layout large = statistics::getLayout(screen, categories, chart, leftRight, place);
+            BOOST_TEST_CONTEXT("screen " << screen.x << "x" << screen.y << " view " << static_cast<unsigned>(view))
+            {
+                for(const statistics::Layout& layout : {standard, large})
+                {
+                    // The button that maximizes at the right end of the heading, the cross at its left
+                    BOOST_TEST(isInside(layout.maximizeButton, layout.frame));
+                    BOOST_TEST(isApart(layout.maximizeButton, layout.heading));
+                    BOOST_TEST(isApart(layout.maximizeButton, layout.closeButton));
+                    BOOST_TEST(layout.maximizeButton.top == layout.heading.top);
+                    BOOST_TEST(layout.maximizeButton.left >= layout.heading.right);
+                    for(const Rect& row : layout.legend)
+                    {
+                        BOOST_TEST(isInside(row, layout.frame));
+                        BOOST_TEST(row.top >= layout.sheet.bottom);
+                    }
+                }
+                BOOST_TEST(large.frame.getOrigin() == Position::all(MAXIMIZED_MARGIN));
+                BOOST_TEST(large.frame.getSize()
+                           == elMax(standard.frame.getSize(), screen - Extent::all(2 * MAXIMIZED_MARGIN)));
+                // All the room won goes to the sheet, the buttons keep their size and place in the window
+                BOOST_TEST(large.sheet.getSize() - standard.sheet.getSize()
+                           == large.frame.getSize() - standard.frame.getSize());
+                for(size_t i = 0; i < large.timeButtons.size(); ++i)
+                {
+                    BOOST_TEST(large.timeButtons[i].getSize() == standard.timeButtons[i].getSize());
+                    BOOST_TEST(large.timeButtons[i].getOrigin() - large.frame.getOrigin()
+                               == standard.timeButtons[i].getOrigin() - standard.frame.getOrigin());
                 }
             }
         }

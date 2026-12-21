@@ -124,6 +124,8 @@ struct Layout
     Rect frame;
     /// The cross in the top left corner that closes the window, as in the windows of the game
     Rect closeButton;
+    /// The button at the right end of the heading that draws the window as large as it gets and back
+    Rect maximizeButton;
     Rect heading;
     std::array<Rect, TIMES.size()> timeButtons;
     /// The button of all graphs of the view and one per category of the view, with the picture of the statistics
@@ -141,7 +143,7 @@ struct Layout
 };
 /// The window for the chart and the categories on a screen of this size, right of a window of the views whose right
 /// edge is at leftWindowRight (none: at the left edge of the screen), in the middle of the height, unless the player
-/// moved it to place
+/// moved it to place or drew it larger (the room goes to the sheet, at least the size of the content)
 Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
                  std::optional<int> leftWindowRight, const WindowPlace& place = WindowPlace());
 /// The category the chart of a view shows for each player, none for all graphs of the view: shown state of the
@@ -162,13 +164,15 @@ void setOpen(bool open);
 bool isShown();
 /// Draws the window with the figures of player, if it is shown
 void draw(const GamePlayer& player);
-/// Closes the window (its cross), begins to move it by its title bar, chooses the time or the category of a button or
-/// of a row of the legend; true if the press is inside the window (it is used up)
+/// Closes the window (its cross), maximizes it (its button) or switches back, begins to move it by its title bar or to
+/// draw it larger at an edge or a corner, chooses the time or the category of a button or of a row of the legend; true
+/// if the press is inside the window (it is used up)
 bool onLeftDown(const Position& pos, const GamePlayer& player);
-/// Moves the window with the mouse while it is dragged by its title bar; true while it is
+/// Moves the window or its edge with the mouse while it is dragged; true while it is
 bool onMouseMove(const Position& pos);
-/// Lets go of the window; true if it was dragged
-bool onLeftUp();
+/// Lets go of the window; the second click of a double click on the title bar maximizes it or switches back. True if
+/// the window was dragged.
+bool onLeftUp(const Position& pos, bool isDoubleClick, const GamePlayer& player);
 
 /// The small button that opens and closes the window: at the right end of the first heading of the window at the left
 /// of each view, as high as that heading
