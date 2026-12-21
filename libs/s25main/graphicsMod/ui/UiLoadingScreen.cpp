@@ -265,9 +265,10 @@ namespace {
         const RectF visible = uiMenuTree::getVisible(loader.getSize());
         const float scale = uiPainter::getScale();
         {
-            // The tree stands still while the rest enters
+            // The tree stands still while the rest enters, and without sap, mist and wave: the loading blocks the
+            // thread, so the screen is drawn only a few times per second and any motion would stutter
             const uiTheme::SteadyScope steady;
-            uiMenuTree::draw(visible, 1.f);
+            uiMenuTree::draw(visible, 1.f, true);
             uiSettingsPage::drawTreeFooter(loader);
         }
         const uiTheme::EntranceScope entrance;

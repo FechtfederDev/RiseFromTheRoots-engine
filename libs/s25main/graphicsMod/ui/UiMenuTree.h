@@ -33,8 +33,9 @@ uiPainter::RectF getButtonRect(const uiPainter::RectF& visible, int originalTop)
 uiPainter::RectF getChronicleRoom(const uiPainter::RectF& visible);
 
 /// Draws the tree with its roots and the subtitle onto the visible part of the desktop with the opacity alpha, false if
-/// it is not shown
-bool draw(const uiPainter::RectF& visible, float alpha);
+/// it is not shown. isStill draws the still of the reproducible frames (roots grown, no wave, sap and mist) for screens
+/// that are drawn too rarely to move smoothly
+bool draw(const uiPainter::RectF& visible, float alpha, bool isStill = false);
 
 /// A tree drawn at lastDrawn is still on the screen at now, so a menu made now continues it instead of fading it in
 bool isContinued(std::optional<std::chrono::steady_clock::time_point> lastDrawn,

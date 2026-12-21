@@ -441,8 +441,10 @@ namespace {
 
     /// Seconds since the tree was first shown; nothing for the still of reproducible frames (grown, the wave at
     /// phase 0, no sap and no mist)
-    std::optional<float> getSeconds()
+    std::optional<float> getSeconds(const bool isStill)
     {
+        if(isStill)
+            return std::nullopt;
         const int frame = reg::value(reg::Key::ui_menu_tree_at);
         if(frame > 0)
             return static_cast<float>(frame) / STILL_FRAMES_PER_SECOND;
@@ -644,7 +646,7 @@ bool wasDrawnJustNow()
     return isContinued(state().lastDrawn, Clock::now());
 }
 
-bool draw(const RectF& visible, const float alpha)
+bool draw(const RectF& visible, const float alpha, const bool isStill)
 {
     if(!isShown())
         return false;
@@ -653,7 +655,7 @@ bool draw(const RectF& visible, const float alpha)
     if(!pictures)
         return false;
     const unsigned height = state().loadedHeight;
-    const std::optional<float> seconds = getSeconds();
+    const std::optional<float> seconds = getSeconds(isStill);
     const float phase =
       seconds ?
         static_cast<float>(std::fmod(static_cast<double>(*seconds), d.wavePeriod) / d.wavePeriod * math::TWO_PI) :
