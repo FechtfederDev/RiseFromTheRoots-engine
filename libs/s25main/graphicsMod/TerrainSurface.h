@@ -82,7 +82,8 @@ bool isCoastShown(const graphicsMod::frame::FrameContext& context);
 enum class Material : uint8_t
 {
     Plain,    ///< drawn with the shader, but without variation (e.g. terrain the shader should not tint)
-    Land,     ///< meadow, steppe, desert, swamp...: lighter, darker and dry (yellowish) patches
+    Land,     ///< meadow, steppe, swamp...: lighter, darker and dry (yellowish) patches
+    Sand,     ///< desert and beach (land only walked on): the patches of the land, none with beach_flecks 0
     Mountain, ///< rock: lighter and darker, a little warm
     Snow,     ///< only slightly lighter and darker
     Ice       ///< frozen water: texture structure, fine noise, frost grain, a matte sheen, no dry tint
@@ -95,6 +96,9 @@ struct MaterialParams
     float dryness;    ///< weight of the yellowish tint in dry patches (0..1)
     float ice;        ///< strength of the material of ice: sheen, noise, grain (0..1)
 };
+/// Setting "beach_flecks", looked up by its key (1 without it): 0 the sand and the desert have no large scale
+/// variation, 1 they vary like the land
+bool hasSandPatches();
 MaterialParams getMaterialParams(Material material, unsigned variation);
 
 /// Noise layer on a rotated lattice that still wraps around with the map: lattice coordinates are q = B * p with

@@ -63,6 +63,13 @@ namespace terrainKinds {
         return td.kind == MapTerrainKind::Land && ls.s2Id == 0 && !ls.isWinter && td.s2Id == 3;
     }
 
+    /// Land only walked on, not built on or mined (desert, beach; the walkable wasteland; ice, see isIceTerrain)
+    inline bool isWalkOnly(const MapTerrain& td)
+    {
+        return td.kind == MapTerrainKind::Land && td.is(MapTerrainFlag::Walkable) && !td.is(MapTerrainFlag::Buildable)
+               && !td.is(MapTerrainFlag::Mineable);
+    }
+
     /// Sandy terrains: land with the edges of a beach (ground only walked on, e.g. desert, savannah, steppe)
     inline std::vector<bool> getSandyTerrains(const MapView& desc)
     {
@@ -75,9 +82,8 @@ namespace terrainKinds {
             for(const auto u : desc.terrainIndices())
             {
                 const MapTerrain& ud = desc.get(u);
-                if(ud.kind == MapTerrainKind::Land && !isIceTerrain(desc, u) && ud.edgeType == td.edgeType
-                   && ud.landscape == td.landscape && ud.is(MapTerrainFlag::Walkable)
-                   && !ud.is(MapTerrainFlag::Buildable) && !ud.is(MapTerrainFlag::Mineable))
+                if(isWalkOnly(ud) && !isIceTerrain(desc, u) && ud.edgeType == td.edgeType
+                   && ud.landscape == td.landscape)
                 {
                     sandy[t.value] = true;
                     break;

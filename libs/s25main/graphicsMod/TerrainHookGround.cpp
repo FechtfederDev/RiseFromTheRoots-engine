@@ -36,6 +36,7 @@ using terrainKinds::isFloeTerrain;
 using terrainKinds::isIceTerrain;
 using terrainKinds::isRockTerrain;
 using terrainKinds::isSwampTerrain;
+using terrainKinds::isWalkOnly;
 
 /// Data of the terrain surface shader (graphicsMod/TerrainSurface)
 struct TerrainSurfaceData
@@ -577,8 +578,12 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
         switch(desc.get(t).kind)
         {
             case MapTerrainKind::Land:
-                data->materials[t.value] =
-                  isIceTerrain(desc, t) ? terrainSurface::Material::Ice : terrainSurface::Material::Land;
+                if(isIceTerrain(desc, t))
+                    data->materials[t.value] = terrainSurface::Material::Ice;
+                else if(isWalkOnly(desc.get(t)))
+                    data->materials[t.value] = terrainSurface::Material::Sand;
+                else
+                    data->materials[t.value] = terrainSurface::Material::Land;
                 break;
             case MapTerrainKind::Mountain: data->materials[t.value] = terrainSurface::Material::Mountain; break;
             case MapTerrainKind::Snow: data->materials[t.value] = terrainSurface::Material::Snow; break;
@@ -622,8 +627,7 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
         soft[t.value] = data->materials[t.value].has_value()
                         && (td.is(MapTerrainFlag::Buildable) || td.is(MapTerrainFlag::Mineable)
                             || (snowLook && data->materials[t.value] == terrainSurface::Material::Snow));
-        if(desertEdge && data->materials[t.value] && td.kind == MapTerrainKind::Land && td.is(MapTerrainFlag::Walkable)
-           && !td.is(MapTerrainFlag::Buildable) && !td.is(MapTerrainFlag::Mineable))
+        if(desertEdge && data->materials[t.value] && isWalkOnly(td))
         {
             soft[t.value] = true;
             data->walkOnly[t.value] = true;

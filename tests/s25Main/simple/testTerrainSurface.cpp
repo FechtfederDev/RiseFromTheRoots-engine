@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GlslInterface.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/TerrainDetail.h"
 #include "graphicsMod/TerrainLavaGround.h"
 #include "graphicsMod/TerrainMountain.h"
@@ -329,7 +330,8 @@ BOOST_AUTO_TEST_CASE(NoiseWrapsWithTheMapAndIsRotated)
 BOOST_AUTO_TEST_CASE(MaterialsAndSwitch)
 {
     using graphicsMod::terrainSurface::Material;
-    for(const Material m : {Material::Plain, Material::Land, Material::Mountain, Material::Snow, Material::Ice})
+    for(const Material m :
+        {Material::Plain, Material::Land, Material::Sand, Material::Mountain, Material::Snow, Material::Ice})
     {
         BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(m, 0).brightness == 0.f);
         BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(m, 0).dryness == 0.f);
@@ -340,6 +342,28 @@ BOOST_AUTO_TEST_CASE(MaterialsAndSwitch)
     }
     BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(Material::Snow, 2).dryness == 0.f);
     BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(Material::Land, 1).dryness > 0.f);
+    // Sand varies like the land; with beach_flecks 0 it has no patches, the land keeps them
+    namespace reg = graphicsMod::reg;
+    const reg::Entry* const flecksEntry = reg::find("beach_flecks");
+    const std::vector<int> flecksLevels = flecksEntry ? std::vector<int>{1, 0} : std::vector<int>{1};
+    const int prevFlecks = flecksEntry ? reg::value(reg::keyOf(*flecksEntry)) : 1;
+    BOOST_TEST((!flecksEntry || flecksEntry->defaultValue == 1));
+    for(const int flecks : flecksLevels)
+    {
+        if(flecksEntry)
+            reg::set(reg::keyOf(*flecksEntry), flecks);
+        BOOST_TEST(graphicsMod::terrainSurface::hasSandPatches() == (flecks != 0));
+        for(unsigned level = 0; level <= 2; level++)
+        {
+            const auto sand = graphicsMod::terrainSurface::getMaterialParams(Material::Sand, level);
+            const auto land = graphicsMod::terrainSurface::getMaterialParams(Material::Land, level);
+            BOOST_TEST(sand.brightness == (flecks ? land.brightness : 0.f));
+            BOOST_TEST(sand.dryness == (flecks ? land.dryness : 0.f));
+        }
+        BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(Material::Land, 2).brightness > 0.f);
+    }
+    if(flecksEntry)
+        reg::set(reg::keyOf(*flecksEntry), prevFlecks);
     // Ice: no dry tint, its material (sheen, noise, grain) at every level, only ice has it
     BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(Material::Ice, 1).dryness == 0.f);
     BOOST_TEST(graphicsMod::terrainSurface::getMaterialParams(Material::Ice, 0).ice == 1.f);
