@@ -69,12 +69,6 @@ std::array<float, 2> getTrainK(const std::array<float, 2>& periodPx)
     return k;
 }
 
-std::array<float, 2> getWaveDirection()
-{
-    const float len = std::sqrt(TRAIN_DIR[0] * TRAIN_DIR[0] + TRAIN_DIR[1] * TRAIN_DIR[1]);
-    return {{TRAIN_DIR[0] / len, TRAIN_DIR[1] / len}};
-}
-
 std::array<float, 2 * NUM_SWELL_WAVES> getSwellK(const std::array<float, 2>& periodPx)
 {
     std::array<float, 2 * NUM_SWELL_WAVES> k;

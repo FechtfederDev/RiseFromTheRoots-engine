@@ -76,8 +76,7 @@ namespace {
         GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
         GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, floePack = -1, floeTexture = -1, floeUv = -1,
               floeTint = -1, floeMean = -1, snowShore = -1, coastSnow = -1;
-        GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1, mudBank = -1, mudBankLook = -1, stone = -1,
-              obstacleSea = -1;
+        GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1, mudBank = -1, mudBankLook = -1;
         GLint surf = -1, seaColor = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1,
               swashEdge = -1, swashFollow = -1, surfLace = -1, pondCalm = -1;
         GLint surfCycle = -1;
@@ -93,7 +92,6 @@ namespace {
         /// Texture of the surf distance and the build of the shore it was uploaded for
         gl::Texture surfTexture;
         unsigned surfSerial = 0;
-        unsigned obstacleSerial = 0;
         /// Texture of the flow of the rivers (graphicsMod::riverFlow) and the build it was uploaded for
         gl::Texture riverTexture;
         unsigned riverSerial = 0;
@@ -128,7 +126,6 @@ namespace {
         s.mudNoiseKey = {{0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}};
         s.textureUnits = -1;
         s.surfSerial = 0;
-        s.obstacleSerial = 0;
         s.riverSerial = 0;
         s.colors.clear();
     }
@@ -190,8 +187,6 @@ namespace {
             p.toxic = glGetUniformLocation(program, "uToxic");
             p.mudBank = glGetUniformLocation(program, "uMudBank");
             p.mudBankLook = glGetUniformLocation(program, "uMudBankLook");
-            p.stone = glGetUniformLocation(program, "uStone");
-            p.obstacleSea = glGetUniformLocation(program, "uObstacleSea");
             p.mudSize = glGetUniformLocation(program, "uMudSize");
             p.mudShore = glGetUniformLocation(program, "uMudShore");
             p.mudLife = glGetUniformLocation(program, "uMudLife");
@@ -350,19 +345,6 @@ MudBank getMudBank()
             static_cast<float>(reg::value(reg::Key::water_mud_bank_lip_percent)) / 100.f,
             static_cast<float>(reg::value(reg::Key::water_mud_bank_soft_px)),
             static_cast<float>(reg::value(reg::Key::water_mud_bank_vary_percent)) / 100.f};
-}
-
-StoneShore getStoneShore()
-{
-    if(reg::value(reg::Key::water_surf_stone) == 0 || reg::value(reg::Key::water_surf) == 0)
-        return {false, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
-    return {true,
-            static_cast<float>(reg::value(reg::Key::water_surf_stone_percent)) / 100.f,
-            static_cast<float>(reg::value(reg::Key::water_surf_stone_reach_px)),
-            static_cast<float>(reg::value(reg::Key::water_surf_stone_spray_px)),
-            static_cast<float>(reg::value(reg::Key::water_surf_stone_grain_percent)) / 100.f,
-            static_cast<float>(reg::value(reg::Key::water_surf_stone_spray_percent)) / 100.f,
-            static_cast<float>(reg::value(reg::Key::water_surf_stone_border_percent)) / 100.f};
 }
 
 FloePack getFloePack()
@@ -574,15 +556,6 @@ float getRiverPhase(double seconds)
     return static_cast<float>(phase);
 }
 
-namespace {
-    double lastFlowTime = 0.;
-} // namespace
-
-double getLastFlowTime()
-{
-    return lastFlowTime;
-}
-
 float getFlowPhase(double seconds)
 {
     double phase = std::fmod(seconds / FLOW_PERIOD_S, 1.);
@@ -677,8 +650,7 @@ namespace {
     GLuint getSurfTexture(const ShoreDistance& shore)
     {
         State& s = state();
-        if(s.surfTexture.isValid() && s.surfSerial == shore.getSurfSerial()
-           && s.obstacleSerial == shore.getObstacleSerial())
+        if(s.surfTexture.isValid() && s.surfSerial == shore.getSurfSerial())
             return s.surfTexture.get();
         if(!s.surfTexture.isValid())
             s.surfTexture.create();
@@ -695,21 +667,18 @@ namespace {
         const std::vector<uint16_t>& values = shore.getSurfTexture();
         // (blue: the rock of the nearest shore, water_surf_rock)
         const std::vector<uint8_t>& rock = shore.getSurfRockTexture();
-        // (alpha: the stones at the shore, water_surf_stone)
-        const std::vector<uint8_t>& stone = shore.getObstacleTexture();
         std::vector<uint8_t> texels(values.size() * 4u);
         for(size_t i = 0; i < values.size(); i++)
         {
             texels[i * 4] = static_cast<uint8_t>(values[i] >> 8);
             texels[i * 4 + 1] = static_cast<uint8_t>(values[i] & 0xFFu);
             texels[i * 4 + 2] = i < rock.size() ? rock[i] : 0;
-            texels[i * 4 + 3] = i < stone.size() ? stone[i] : 0;
+            texels[i * 4 + 3] = 255;
         }
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
         s.surfSerial = shore.getSurfSerial();
-        s.obstacleSerial = shore.getObstacleSerial();
         return s.surfTexture.get();
     }
     /// Texture unit of the flow of the rivers (graphicsMod::riverFlow::Field::getTexture)
@@ -890,7 +859,6 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glUniform3f(prog->color, color[0], color[1], color[2]);
     glUniform1f(prog->shadeScale, shadeScale);
     const double flowTime = getTime() * profile.speed * profile.flow;
-    lastFlowTime = flowTime;
     glUniform1f(prog->flowPhase, getFlowPhase(flowTime));
     glUniform1f(prog->mud, profile.mud ? 1.f : 0.f);
     glUniform1f(prog->waveHeight, profile.waveHeight);
@@ -997,15 +965,6 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         glUniform3f(prog->mudBankLook, bank.lipShare, bank.softPx, bank.vary);
     }
     glUniform4f(prog->surf, surf.surf, surf.spray, surf.ripple, surf.color);
-    // (water_surf_stone: strength, the reach of the spray in node spacings, its density; the foot of each stone is in
-    // the alpha channel of the surf texture)
-    {
-        const StoneShore stone = surf.surf > 0.f ? getStoneShore() : StoneShore{false, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f};
-        glUniform3f(prog->stone, stone.on ? stone.strength : 0.f, stone.sprayPx / SURF_NODE_PX, stone.density);
-        // (an obstacle in the open water gets the waves against the run of the swell)
-        const std::array<float, 2> wave = getWaveDirection();
-        glUniform2f(prog->obstacleSea, stone.on ? -wave[0] : 0.f, stone.on ? -wave[1] : 0.f);
-    }
     glUniform3fv(prog->seaColor, NUM_SEA_COLORS, getSeaColors(landscape)[0].data());
     glUniform1f(prog->surfLace, surfStage >= SURF_LACE_STAGE ? 1.f : 0.f);
     // (the winter: cold ponds and small lakes stay calm, also at rock)

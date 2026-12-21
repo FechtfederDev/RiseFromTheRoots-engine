@@ -7,7 +7,6 @@
 
 #include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/core/MathHelpers.h"
-#include "gameData/MapConsts.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -336,67 +335,6 @@ void ShoreDistance::appendTriangles(const std::vector<float>& cornerValues, cons
         attributes_.push_back(0.f);
         attributes_.push_back(0.f);
         attributes_.push_back(landValues.empty() ? cornerValues[i] : landValues[i]);
-    }
-}
-
-float getFootprintDistance(const Footprint& foot, const float dx, const float dy)
-{
-    // (the semi-axes of the quarter the point lies in, from world pixels as drawn to node spacings of the ground plane:
-    // a node spacing is TR_W wide, a row TR_H high and ShoreDistance::SURF_ROW deep)
-    const float ax = std::max(static_cast<float>(dx < 0.f ? foot.left : foot.right), 1.f) / TR_W;
-    const float ay =
-      std::max(static_cast<float>(dy < 0.f ? foot.back : foot.front), 1.f) / TR_H * ShoreDistance::SURF_ROW;
-    // (the distance to an ellipse to first order: its implicit function over the length of its gradient)
-    const float qx = dx / ax, qy = dy / ay;
-    const float k = std::hypot(qx, qy);
-    const float g = std::hypot(qx / ax, qy / ay);
-    const float d = g > 1e-6f ? k * (k - 1.f) / g : -std::min(ax, ay);
-    return d * SURF_NODE_PX;
-}
-
-void ShoreDistance::setObstacles(const std::vector<Obstacle>& obstacles)
-{
-    static unsigned serial = 0;
-    obstacleSerial_ = ++serial;
-    obstacleTexture_.clear();
-    if(surfTextureSize_[0] == 0)
-        return;
-    const int tw = static_cast<int>(surfTextureSize_[0]), th = static_cast<int>(surfTextureSize_[1]);
-    for(const Obstacle& obstacle : obstacles)
-    {
-        const Footprint& foot = obstacle.foot;
-        if(foot == Footprint{} || obstacle.strength <= 0.f)
-            continue;
-        // (a weaker obstacle reaches the waves over a shorter distance: its band, crest and lee are narrower)
-        const float outsideScale = 1.f / std::min(obstacle.strength, 1.f);
-        if(obstacleTexture_.empty())
-            obstacleTexture_.assign(surfTexture_.size(), 0);
-        const float gx = obstacle.x, gy = obstacle.y;
-        const int i0 = static_cast<int>(std::floor(gx * SURF_TEXELS));
-        const int j0 = static_cast<int>(std::floor(gy / SURF_ROW * SURF_TEXELS));
-        // (the texels within the range of the distance around the foot: its largest semi-axis plus the range)
-        const float extent = static_cast<float>(std::max({foot.left, foot.right, foot.front, foot.back})) / TR_H + 1.f;
-        const int reach =
-          static_cast<int>(std::ceil((extent + OBSTACLE_RANGE_PX / outsideScale / SURF_NODE_PX) * SURF_TEXELS));
-        for(int dj = -reach; dj <= reach; dj++)
-        {
-            for(int di = -reach; di <= reach; di++)
-            {
-                const int i = i0 + di, j = j0 + dj;
-                const float px = (static_cast<float>(i) + 0.5f) / SURF_TEXELS;
-                const float py = (static_cast<float>(j) + 0.5f) / SURF_TEXELS * SURF_ROW;
-                float d = getFootprintDistance(foot, px - gx, py - gy);
-                if(d > 0.f)
-                    d *= outsideScale;
-                const auto v =
-                  static_cast<uint8_t>(std::lround(std::clamp(0.5f - 0.5f * d / OBSTACLE_RANGE_PX, 0.f, 1.f) * 255.f));
-                if(!v)
-                    continue;
-                const size_t idx = static_cast<size_t>(((j % th) + th) % th) * static_cast<size_t>(tw)
-                                   + static_cast<size_t>(((i % tw) + tw) % tw);
-                obstacleTexture_[idx] = std::max(obstacleTexture_[idx], v);
-            }
-        }
     }
 }
 

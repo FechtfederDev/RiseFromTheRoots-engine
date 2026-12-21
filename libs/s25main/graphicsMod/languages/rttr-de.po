@@ -2507,50 +2507,6 @@ msgstr "Plan-Look: die hervorgehobenen Gebäude haben eine goldene Kontur und di
 msgid "Outline of the highlighted (0 off, 1 on)"
 msgstr "Kontur der Hervorgehobenen (0 aus, 1 an)"
 
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Foot radius"
-msgstr "Fußradius"
-
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Spray reach"
-msgstr "Reichweite der Gischt"
-
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Spray share"
-msgstr "Anteil Gischt"
-
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Spray opacity"
-msgstr "Deckkraft Gischt"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore"
-msgstr "Steine am Ufer"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: the swash does not run under a stone, the waves break at its foot and throw spray"
-msgstr "Steine am Ufer: die Brandung läuft nicht unter einem Stein durch, die Wellen brechen an seinem Fuß und werfen Gischt"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: strength of the breaking in percent"
-msgstr "Steine am Ufer: Stärke des Brechens in Prozent"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: radius of the foot of a stone in world pixels"
-msgstr "Steine am Ufer: Radius des Fußes eines Steins in Weltpixeln"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: how far the spray is thrown in world pixels"
-msgstr "Steine am Ufer: wie weit die Gischt geworfen wird in Weltpixeln"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: share of the spray that shows in percent"
-msgstr "Steine am Ufer: Anteil der sichtbaren Gischt in Prozent"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: opacity of the spray in percent"
-msgstr "Steine am Ufer: Deckkraft der Gischt in Prozent"
-
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Military as a plan"
 msgstr "Militär als Plan"
@@ -2646,10 +2602,6 @@ msgstr "Radius der Flecken (Knoten)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Opacity of the spots (tenths)"
 msgstr "Deckkraft der Flecken (Zehntel)"
-
-#: libs/s25main/graphicsMod/water/switches.inc
-msgid "Stones at the shore: strength at border stones in the water in percent"
-msgstr "Steine am Ufer: Stärke an den Grenzsteinen im Wasser in Prozent"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Pulse of the workshops"

@@ -1524,12 +1524,10 @@ namespace ws = graphicsMod::waterSurface;
 
 /// Uniforms of the water shader whatever the parts
 const std::set<std::string> BASE_UNIFORMS = {
-  "uBase",        "uCoast",           "uColor",      "uDark",         "uDepth",
-  "uEdge",        "uFloes",           "uFlowPhase",  "uFoam",         "uIceBreaks",
-  "uIceEdge",     "uObstacleSea",     "uPeriod",     "uRiver",        "uRiverFlow",
-  "uRot",         "uSeaColor",        "uShadeScale", "uShift",        "uSurf",
-  "uSurfTexture", "uSurfTextureSize", "uStone",      "uSwampShallow", "uSwampShift",
-  "uTexture",     "uWaveHeight"};
+  "uBase",         "uCoast",      "uColor",      "uDark",      "uDepth",  "uEdge",        "uFloes",
+  "uFlowPhase",    "uFoam",       "uIceBreaks",  "uIceEdge",   "uPeriod", "uRiver",       "uRiverFlow",
+  "uRot",          "uSeaColor",   "uShadeScale", "uShift",     "uSurf",   "uSurfTexture", "uSurfTextureSize",
+  "uSwampShallow", "uSwampShift", "uTexture",    "uWaveHeight"};
 /// Uniforms each part brings (bit i of the parts): only the variants with the part declare them
 const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uSwell", "uSwellCapShift", "uSwellDrift", "uSwellK", "uSwellPhase", "uTrainBase", "uTrainK", "uTrainPhase",
@@ -1823,123 +1821,6 @@ BOOST_AUTO_TEST_CASE(MudBankFromItsSettings)
     BOOST_TEST(fs.uniforms.count("uSurfTexture") == 1u);
 }
 
-BOOST_AUTO_TEST_CASE(StonesAtTheShore)
-{
-    // Off by default; on, the values in world pixels become what the program takes: the line of the foot of a stone
-    // in the disc of its node (1 at the node, 0 one node spacing away), the reach of the spray in node spacings. Not
-    // without the surf
-    namespace ws = graphicsMod::waterSurface;
-    namespace reg = graphicsMod::reg;
-    using K = reg::Key;
-    BOOST_TEST(reg::entry(K::water_surf_stone).defaultValue == 0);
-    // (the border stones in the water: a modest share by default)
-    BOOST_TEST(reg::entry(K::water_surf_stone_border_percent).defaultValue == 35);
-    const std::array<K, 6> keys = {{K::water_surf_stone, K::water_surf_stone_percent, K::water_surf_stone_reach_px,
-                                    K::water_surf_stone_spray_px, K::water_surf_stone_grain_percent,
-                                    K::water_surf_stone_border_percent}};
-    std::array<int, 6> prev{};
-    for(unsigned i = 0; i < keys.size(); i++)
-        prev[i] = reg::value(keys[i]);
-    const int surf = reg::value(K::water_surf);
-    reg::set(K::water_surf, 2);
-    reg::set(K::water_surf_stone, 0);
-    BOOST_TEST(!ws::getStoneShore().on);
-    BOOST_TEST(ws::getStoneShore().strength == 0.f);
-    reg::set(K::water_surf_stone, 1);
-    reg::set(K::water_surf_stone_percent, 50);
-    reg::set(K::water_surf_stone_reach_px, 26);
-    reg::set(K::water_surf_stone_spray_px, 13);
-    reg::set(K::water_surf_stone_grain_percent, 80);
-    reg::set(K::water_surf_stone_border_percent, 40);
-    BOOST_TEST(ws::getStoneShore().on);
-    BOOST_TEST(ws::getStoneShore().border == 0.4f);
-    BOOST_TEST(ws::getStoneShore().strength == 0.5f);
-    BOOST_TEST(ws::getStoneShore().reachPx == 26.f);
-    BOOST_TEST(ws::getStoneShore().sprayPx == 13.f);
-    BOOST_TEST(ws::getStoneShore().density == 0.8f);
-    reg::set(K::water_surf, 0);
-    BOOST_TEST(!ws::getStoneShore().on);
-    reg::set(K::water_surf, surf);
-    for(unsigned i = 0; i < keys.size(); i++)
-        reg::set(keys[i], prev[i]);
-    const glslTest::Interface fs = glslTest::parse(ws::getFragmentShader(ws::PART_SURF));
-    BOOST_TEST_REQUIRE(fs.uniforms.count("uStone") == 1u);
-    BOOST_TEST((fs.uniforms.at("uStone") == glslTest::Variable{"vec3", 0}));
-    // (an obstacle in the open water: the waves come against the run of the swell, a unit vector)
-    BOOST_TEST((fs.uniforms.at("uObstacleSea") == glslTest::Variable{"vec2", 0}));
-    const std::array<float, 2> wave = ws::getWaveDirection();
-    BOOST_TEST(std::hypot(wave[0], wave[1]) == 1.f, boost::test_tools::tolerance(1e-5f));
-
-    // The footprint of an obstacle in the texture of the surf distance: the signed distance to its edge, more than half
-    // inside, less outside, 0 beyond the range, nothing without obstacles; a wide foot covers more than a small one
-    const unsigned w = 12, h = 12;
-    ws::ShoreDistance shore;
-    shore.build(w, h, triangleFlags(w, h, true));
-    shore.setObstacles({});
-    BOOST_TEST(shore.getObstacleTexture().empty());
-    shore.setObstacles({ws::Obstacle{6.5f, 5.f * ws::ShoreDistance::SURF_ROW, ws::Footprint{}, 1.f}});
-    BOOST_TEST(shore.getObstacleTexture().empty());
-    const auto size = shore.getSurfTextureSize();
-    const auto texel = [&](float x, float y) {
-        const std::vector<uint8_t>& tex = shore.getObstacleTexture();
-        const auto i = static_cast<unsigned>(x * ws::ShoreDistance::SURF_TEXELS);
-        const auto j = static_cast<unsigned>(y / ws::ShoreDistance::SURF_ROW * ws::ShoreDistance::SURF_TEXELS);
-        return tex[j * size[0] + i];
-    };
-    const auto inside = [&](const ws::Footprint& foot) {
-        // (the stones are one source: an obstacle at a node, odd row shifted by half a node spacing)
-        shore.setObstacles({ws::Obstacle{6.5f, 5.f * ws::ShoreDistance::SURF_ROW, foot, 1.f}});
-        const std::vector<uint8_t>& tex = shore.getObstacleTexture();
-        BOOST_TEST_REQUIRE(tex.size() == size_t(size[0]) * size[1]);
-        unsigned in = 0, lit = 0;
-        for(const uint8_t v : tex)
-        {
-            in += v > 128 ? 1u : 0u;
-            lit += v ? 1u : 0u;
-        }
-        BOOST_TEST(lit < tex.size() / 2); // around the obstacle, not the map
-        return in;
-    };
-    const unsigned small = inside({20, 20, 12, 12});
-    const unsigned wide = inside({60, 60, 20, 35});
-    BOOST_TEST(small >= 1u);
-    BOOST_TEST(wide > 2 * small);
-    // An obstacle that is no stone and stands on no node (like a ship between the nodes, long and narrow): the same
-    // field, around its own centre; two obstacles overlap to the nearer edge
-    const ws::Obstacle ship{3.3f, 7.4f * ws::ShoreDistance::SURF_ROW, ws::Footprint{50, 50, 10, 10}, 0.5f};
-    shore.setObstacles({ship});
-    BOOST_TEST(texel(3.3f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u);
-    BOOST_TEST(texel(3.3f + 0.6f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u); // along the hull: inside
-    BOOST_TEST(texel(3.3f, 8.4f * ws::ShoreDistance::SURF_ROW) < 128u);        // a row in front: outside
-    BOOST_TEST(texel(3.3f, 8.4f * ws::ShoreDistance::SURF_ROW) > 0u);          // within the range
-    BOOST_TEST(texel(9.3f, 7.4f * ws::ShoreDistance::SURF_ROW) == 0u);         // far away: nothing
-    const unsigned serial = shore.getObstacleSerial();
-    shore.setObstacles({ship, ws::Obstacle{9.3f, 7.4f * ws::ShoreDistance::SURF_ROW, ws::Footprint{20, 20, 12, 12}}});
-    BOOST_TEST(shore.getObstacleSerial() != serial);
-    BOOST_TEST(texel(9.3f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u);
-    BOOST_TEST(texel(3.3f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u);
-    // A weaker obstacle (like a border stone) reaches the waves over a shorter distance: the same inside, less outside;
-    // one without strength is none
-    const float row5 = 5.f * ws::ShoreDistance::SURF_ROW;
-    shore.setObstacles({ws::Obstacle{6.5f, row5, ws::Footprint{20, 20, 12, 12}, 1.f}});
-    const uint8_t fullCentre = texel(6.5f, row5), fullOut = texel(7.3f, row5);
-    BOOST_TEST(fullOut > 0u);
-    shore.setObstacles({ws::Obstacle{6.5f, row5, ws::Footprint{20, 20, 12, 12}, 0.35f}});
-    BOOST_TEST(texel(6.5f, row5) == fullCentre);
-    BOOST_TEST(texel(7.3f, row5) < fullOut);
-    shore.setObstacles({ws::Obstacle{6.5f, row5, ws::Footprint{20, 20, 12, 12}, 0.f}});
-    BOOST_TEST(shore.getObstacleTexture().empty());
-    // The distance of the ellipse: negative inside, 0 on its edge, positive outside, per side its own semi-axis
-    const ws::Footprint foot{56, 28, 14, 28};
-    BOOST_TEST(ws::getFootprintDistance(foot, 0.f, 0.f) < 0.f);
-    BOOST_TEST(ws::getFootprintDistance(foot, -1.f, 0.f) == 0.f, boost::test_tools::tolerance(1e-3f));
-    BOOST_TEST(ws::getFootprintDistance(foot, 0.5f, 0.f) == 0.f, boost::test_tools::tolerance(1e-3f));
-    BOOST_TEST(ws::getFootprintDistance(foot, 0.f, 0.5f * ws::ShoreDistance::SURF_ROW) == 0.f,
-               boost::test_tools::tolerance(1e-3f));
-    BOOST_TEST(ws::getFootprintDistance(foot, 1.f, 0.f) == 0.5f * ws::SURF_NODE_PX,
-               boost::test_tools::tolerance(1e-2f));
-}
-
 BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
 {
     using namespace graphicsMod::waterSurface;
@@ -1952,7 +1833,6 @@ BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
       {"ICE_CALM", ICE_CALM_NODES},
       {"ICE_CALM_FADE", ICE_CALM_FADE_NODES},
       {"MUD_BRIGHTNESS", MUD_BRIGHTNESS},
-      {"OBSTACLE_RANGE_PX", OBSTACLE_RANGE_PX},
       {"SURF_GRASS", SURF_GRASS},
       {"SURF_PER_CYCLE", SURF_PER_CYCLE},
       {"SURF_WAVE", SURF_WAVE_NODES},

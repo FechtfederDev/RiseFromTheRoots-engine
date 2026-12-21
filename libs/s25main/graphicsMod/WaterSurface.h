@@ -4,8 +4,6 @@
 
 #pragma once
 
-#include "graphicsMod/SurfaceObstacle.h"
-
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -150,36 +148,6 @@ struct MudBank
     float vary;
 };
 MudBank getMudBank();
-/// Waves at the stones of the shore (setting "water_surf_stone": the swash does not run under a stone, it breaks at
-/// its foot and throws spray). strength: share of the effect ("water_surf_stone_percent" as a share); reachPx: radius
-/// of the foot of a stone in world pixels ("water_surf_stone_reach_px"), where the swash ends; sprayPx: how far the
-/// spray is thrown beyond that in world pixels ("water_surf_stone_spray_px"); density: share of the spray that
-/// shows ("water_surf_stone_grain_percent"); spray: opacity of the spray ("water_surf_stone_spray_percent" as a
-/// share); border: strength at the border stones in the water ("water_surf_stone_border_percent" as a share, 0: they
-/// are no obstacle). Off: on = false, the rest 0. Only with the surf (water_surf)
-struct StoneShore
-{
-    bool on;
-    float strength;
-    float reachPx;
-    float sprayPx;
-    float density;
-    float spray;
-    float border;
-};
-StoneShore getStoneShore();
-/// World pixels per node spacing as the shader reckons them (NODE_PX in WaterSurface.frag.glsl)
-constexpr float SURF_NODE_PX = 52.f;
-/// Obstacles the waves break at (graphicsMod/SurfaceObstacle.h): the water takes the list, breaks with foam and spray
-using Footprint = graphicsMod::Footprint;
-using Obstacle = graphicsMod::SurfaceObstacle;
-/// Range of the signed distance to the edge of the nearest footprint that the surf texture holds, in world pixels of
-/// the ground (OBSTACLE_RANGE_PX in surf.glsl): alpha 0.5 on the edge, 0 at this distance outside, 1 inside. Also how
-/// far the lee of an obstacle reaches beyond its footprint
-constexpr float OBSTACLE_RANGE_PX = 96.f;
-/// Signed distance of a point of the ground to the edge of a foot in world pixels of the ground (SURF_NODE_PX per node
-/// spacing), negative inside; dx, dy from the centre in node spacings of the ground plane (x right, y to the viewer)
-float getFootprintDistance(const Footprint& foot, float dx, float dy);
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a
 /// small fountain of gas appears, rare, random, fixed to the world, no noise in a still image, no effect on the game.
 /// 0 as before (bit identical), 1 subtle, 2 clear, 3 strong. Events: the ground is divided into cells
@@ -490,12 +458,6 @@ public:
     /// The same per texel of the surf distance (getSurfTextureSize, interpolated between the nodes), 0..255: the
     /// shader reads it from the blue channel of that texture
     const std::vector<uint8_t>& getSurfRockTexture() const { return surfRock_; }
-    /// Obstacles in the water (water_surf_stone): the signed distance to the edge of the nearest footprint on the grid
-    /// of the surf texture, 0..255 (the shader reads it from the alpha channel of that texture: 128 on the edge, more
-    /// inside, 0 OBSTACLE_RANGE_PX or more outside). Empty without obstacles. Changes of the set bump getObstacleSerial
-    void setObstacles(const std::vector<Obstacle>& obstacles);
-    const std::vector<uint8_t>& getObstacleTexture() const { return obstacleTexture_; }
-    unsigned getObstacleSerial() const { return obstacleSerial_; }
     /// Exact signed distance at a point of the ground plane (node spacings, x across, y down from node (0, 0))
     float getSurfDistanceAt(const std::vector<bool>& isWater, float px, float py) const;
     /// The distance as the shader samples it from the texture at a point of the ground plane
@@ -574,8 +536,6 @@ private:
     std::vector<uint16_t> surfTexture_;
     std::vector<float> rockNodes_;
     std::vector<uint8_t> surfRock_;
-    std::vector<uint8_t> obstacleTexture_;
-    unsigned obstacleSerial_ = 0;
     std::array<unsigned, 2> surfTextureSize_ = {{0, 0}};
     unsigned surfSerial_ = 0;
     void buildSurfDistance(const std::vector<bool>& isWater);
@@ -712,9 +672,6 @@ const std::array<WaveLayer, NUM_SEA_LAYERS>& getSeaLayers();
 /// Wave vector of the crests of the wave trains in radians per ground pixel: a whole number of waves across the map
 /// in both directions (seamless where the map wraps around), close to the wave length and direction of the trains
 std::array<float, 2> getTrainK(const std::array<float, 2>& periodPx);
-/// Direction the wave trains and the swell run in on the ground plane (unit vector, x right, y down): they come from
-/// the opposite side, also to an obstacle in the open water where no shore tells
-std::array<float, 2> getWaveDirection();
 /// Phase of the crests at the given time in radians, kept within [0, 2 pi) with double precision
 float getTrainPhase(const std::array<float, 2>& trainK, double seconds);
 /// Swell of the open sea (water_waves SWELL_WAVES, prototype): a few long waves around the direction of the trains,
@@ -752,9 +709,6 @@ constexpr float ICE_CALM_FADE_NODES = 0.08f;
 constexpr float MUD_BRIGHTNESS = 1.12f;
 /// Phase of the flow at the given time, kept within [0, 1) with double precision
 float getFlowPhase(double seconds);
-/// Flow time in seconds of the water drawn last (speed and flow of its landscape included), for what is drawn on the
-/// waves after the sprites (the spray at the stones, stonespray/StoneSpray.h)
-double getLastFlowTime();
 /// Whole cycles of the flow at the given time modulo SURF_LACE_WAVES: with getFlowPhase the index of a wave of the surf
 /// that does not jump when the phase wraps (water_surf SURF_LACE_STAGE)
 float getFlowCycle(double seconds);

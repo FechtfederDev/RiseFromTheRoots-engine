@@ -29,15 +29,15 @@ namespace {
     constexpr unsigned MAX_LAG = 600;
 
     constexpr std::array<const char*, NumSections> NAMES = {
-      "world",       "t_prep",     "t_draw",     "overlays",   "deco",       "plants",    "edges",    "roads",
-      "objects",     "look_begin", "look_setup", "mask_clear", "clear",      "mask",      "look",     "pass0",
-      "pass1",       "pass2",      "pass3",      "pass4",      "pass5",      "pass6",     "pass7",    "gui",
-      "shadow",      "other",      "m_t_prep",   "m_t_draw",   "m_overlays", "m_deco",    "m_plants", "m_edges",
-      "m_roads",     "m_objects",  "m_shadow",   "m_sprites",  "m_soft",     "m_light",   "o_shadow", "m_gb_flush",
-      "m_gb_margin", "w_refl",     "l_glow",     "c_cloud",    "g_apron",    "spray",     "balance",  "tl_water",
-      "tl_ground",   "tl_snow",    "tl_lava",    "tl_deco",    "tl_plants",  "tl_grass",  "tl_roads", "tl_shadow",
-      "tl_begin",    "tl_nodes",   "s_ground",   "s_build",    "s_sharp",    "s_heights", "s_blur",   "s_received",
-      "s_comp",      "s_rcv_build"};
+      "world",       "t_prep",     "t_draw",     "overlays",   "deco",       "plants",   "edges",      "roads",
+      "objects",     "look_begin", "look_setup", "mask_clear", "clear",      "mask",     "look",       "pass0",
+      "pass1",       "pass2",      "pass3",      "pass4",      "pass5",      "pass6",    "pass7",      "gui",
+      "shadow",      "other",      "m_t_prep",   "m_t_draw",   "m_overlays", "m_deco",   "m_plants",   "m_edges",
+      "m_roads",     "m_objects",  "m_shadow",   "m_sprites",  "m_soft",     "m_light",  "o_shadow",   "m_gb_flush",
+      "m_gb_margin", "w_refl",     "l_glow",     "c_cloud",    "g_apron",    "balance",  "tl_water",   "tl_ground",
+      "tl_snow",     "tl_lava",    "tl_deco",    "tl_plants",  "tl_grass",   "tl_roads", "tl_shadow",  "tl_begin",
+      "tl_nodes",    "s_ground",   "s_build",    "s_sharp",    "s_heights",  "s_blur",   "s_received", "s_comp",
+      "s_rcv_build"};
 
     /// The section recorded for a section opened inside the mask pass, -1: none
     int maskSection(int section)

@@ -117,10 +117,10 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 11>& getSliderPages()
+const std::array<SliderPage, 10>& getSliderPages()
 {
     // Built on the first call, so a failing allocation does not throw during the static initialization
-    static const std::array<SliderPage, 11> pages = {{
+    static const std::array<SliderPage, 10> pages = {{
       {gettext_noop("Mud bank"),
        graphicsMod::reg::Key::water_mud_bank,
        {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -191,14 +191,6 @@ const std::array<SliderPage, 11>& getSliderPages()
          graphicsMod::reg::Key::far_view_goods_threads_percent, graphicsMod::reg::Key::far_view_goods_tint_percent}},
        {{gettext_noop("Good (key W)"), gettext_noop("Category (window of the goods)"), gettext_noop("Threads"),
          gettext_noop("Tint of the roles")}}},
-      {gettext_noop("Stones at the shore"),
-       graphicsMod::reg::Key::water_surf_stone,
-       {{graphicsMod::reg::Key::water_surf_stone_percent, graphicsMod::reg::Key::water_surf_stone_reach_px,
-         graphicsMod::reg::Key::water_surf_stone_spray_px, graphicsMod::reg::Key::water_surf_stone_grain_percent,
-         graphicsMod::reg::Key::water_surf_stone_spray_percent,
-         graphicsMod::reg::Key::water_surf_stone_border_percent}},
-       {{gettext_noop("Strength"), gettext_noop("Foot radius"), gettext_noop("Spray reach"),
-         gettext_noop("Spray share"), gettext_noop("Spray opacity"), gettext_noop("Border stones")}}},
       {gettext_noop("Far view workshops"),
        graphicsMod::reg::Key::far_view_economy_plan,
        {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity,

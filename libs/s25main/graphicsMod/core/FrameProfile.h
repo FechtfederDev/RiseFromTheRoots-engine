@@ -68,7 +68,6 @@ enum Section
     LavaGlow,          ///< glow of the lava on its surroundings (after the passes of the look)
     CloudShadow,       ///< shadows of the clouds over the world (after the object shadows, before the reflections)
     GroundApron,       ///< calm ground at the foot of the buildings (before the object shadows)
-    StoneSpray,        ///< spray of the waves at the stones of the shore (after the passes of the look)
     ColourBalance,     ///< colour balance of the classes of the world (last pass of the look)
     /// Inside t_prep, CPU only and outside the mask pass (addCpu, the terrain hook): per layer of the terrain its start
     /// of the frame (with a build) and its share of the visible nodes

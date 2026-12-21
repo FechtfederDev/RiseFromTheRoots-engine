@@ -27,7 +27,6 @@
 #include "graphicsMod/terrain/SnowLayer.h"
 #include "graphicsMod/terrain/TerrainKinds.h"
 #include "graphicsMod/terrain/TerrainLayer.h"
-#include "gameTypes/MapTypes.h"
 #include "gameData/LandscapeDesc.h"
 #include "gameData/TerrainDesc.h"
 #include "gameData/WorldDescription.h"
@@ -117,7 +116,7 @@ public:
     ~Water() override;
     void build() override;
     void beginFrame(const frame::FrameContext& context) override;
-    bool wantsNodes() const override { return fish_ || stones_; }
+    bool wantsNodes() const override { return fish_; }
     void addNode(unsigned firstTriangle, const MapPos& posOffset) override;
     bool hasOverlays() const override { return fish_; }
     void draw(Stage stage) override;
@@ -158,25 +157,6 @@ private:
     std::unique_ptr<riverFlow::Field> waterRiver_;
     /// This frame: the fish under the water surface are drawn (graphicsMod::waterFish)
     bool fish_ = false;
-    /// This frame: the stones near the shore of the visible nodes are noted (water_surf_stone, see addNode)
-    bool stones_ = false;
-    /// Per node: the foot of a stone that stands there, all 0 if none (as the visible nodes showed it, the fog of war
-    /// keeps the last state), and whether the shores have to take the set anew
-    std::vector<waterSurface::Footprint> stoneNodes_;
-    /// Per node: the border stones in the water drawn there (a bit per BorderStonePos, as drawn, also in the fog of
-    /// war) and the foot of one, the second source of obstacles; the strength the shores took them with
-    struct BorderStones
-    {
-        waterSurface::Footprint foot;
-        uint8_t positions = 0;
-        bool operator==(const BorderStones& o) const { return positions == o.positions && foot == o.foot; }
-        bool operator!=(const BorderStones& o) const { return !(*this == o); }
-    };
-    std::vector<BorderStones> borderNodes_;
-    float borderShare_ = 0.f;
-    bool stonesDirty_ = false;
-    /// Notes the border stones in the water at a node (as drawn, vis: its visibility) and adds them to the spray
-    void addBorderStones(const MapPt& pt, const MapPos& posOffset, Visibility vis);
 };
 
 /// Ground (TerrainHookGround.cpp): the terrain surface shader for land, mountains and snow (variation, materials, fine
