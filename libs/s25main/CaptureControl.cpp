@@ -171,6 +171,31 @@ namespace {
         return *view;
     }
 
+    /// Input of the frame profiler as the driver sends it, points in the space of the GUI
+    void applyProfilerInput(const graphicsMod::frameProfile::InputWish& input)
+    {
+        using Kind = graphicsMod::frameProfile::InputWish::Kind;
+        MouseCoords mc(VIDEODRIVER.getGuiScale().screenToView(Position(input.x, input.y)));
+        switch(input.kind)
+        {
+            case Kind::Move:
+                // The world view takes the point under the mouse of the driver when it draws (the point of a click)
+                VIDEODRIVER.setMouseWarping(true);
+                VIDEODRIVER.setMousePos(mc.pos);
+                VIDEODRIVER.setMouseWarping(SETTINGS.global.smartCursor);
+                WINDOWMANAGER.msgMouseMove(mc);
+                break;
+            case Kind::Click:
+                mc.ldown = true;
+                WINDOWMANAGER.msgLeftDown(mc);
+                mc.ldown = false;
+                WINDOWMANAGER.msgLeftUp(mc);
+                break;
+            case Kind::Escape: WINDOWMANAGER.msgKeyDown(KeyEvent(KeyType::Escape)); break;
+            case Kind::Key: WINDOWMANAGER.msgKeyDown(KeyEvent(input.key)); break;
+        }
+    }
+
     /// The frame profiler holds the zoom level, scrolls the world view and presses the all key of the mod for its
     /// measurement, also without the control socket (nothing without its environment, graphicsMod::devConfig)
     void applyProfilerCamera()
@@ -189,6 +214,10 @@ namespace {
             view->moveBy(DrawPoint(pan->dx, pan->dy));
         if(frameProfile::takeAllKeyWish())
             WINDOWMANAGER.msgKeyDown(KeyEvent(SETTINGS.getGraphicsMod().allKey));
+        if(const auto offset = frameProfile::takeCameraWish())
+            view->moveTo(DrawPoint(offset->first, offset->second));
+        if(const auto input = frameProfile::takeInputWish())
+            applyProfilerInput(*input);
     }
 
     json::array toArray(int x, int y) { return json::array{x, y}; }
@@ -1566,6 +1595,15 @@ bool skipDraw()
 
 void afterDraw()
 {
+    if(const auto shot = graphicsMod::frameProfile::takeShotWish())
+    {
+        // The frame the profiler measures, to see it (PROFILE_SHOT)
+        const auto size = VIDEODRIVER.getWindowSize();
+        std::vector<uint8_t> rgba(static_cast<size_t>(size.width) * size.height * 4);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, size.width, size.height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        writePng(*shot, size.width, size.height, rgba);
+    }
     if(!server || !server->pending)
         return;
     Pending& pending = *server->pending;

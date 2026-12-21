@@ -87,6 +87,40 @@ namespace {
         }
     }
 
+    /// Two integers "x,y", none if the text is not that
+    std::optional<std::pair<int, int>> readPoint(const char* v)
+    {
+        char* end = nullptr;
+        const long x = std::strtol(v, &end, 10);
+        if(end == v || *end != ',')
+            return std::nullopt;
+        const char* rest = end + 1;
+        const long y = std::strtol(rest, &end, 10);
+        if(end == rest)
+            return std::nullopt;
+        return std::pair<int, int>(static_cast<int>(x), static_cast<int>(y));
+    }
+
+    void readInput(const std::string& v, Profile& profile)
+    {
+        size_t start = 0;
+        while(start <= v.size())
+        {
+            const size_t stop = std::min(v.find(';', start), v.size());
+            const std::string item = v.substr(start, stop - start);
+            using Kind = Profile::Input::Kind;
+            if(item == "esc")
+                profile.input.push_back(Profile::Input{Kind::Escape, 0, 0, 0});
+            else if(item == "space")
+                profile.input.push_back(Profile::Input{Kind::Key, U' ', 0, 0});
+            else if(const auto pt = readPoint(item.c_str()))
+                profile.input.push_back(Profile::Input{Kind::Click, 0, pt->first, pt->second});
+            else if(item.size() == 1)
+                profile.input.push_back(Profile::Input{Kind::Key, static_cast<char32_t>(item[0]), 0, 0});
+            start = stop + 1;
+        }
+    }
+
     Profile readProfile(const Reader& env)
     {
         Profile profile;
@@ -101,6 +135,11 @@ namespace {
             readPan(pan, profile);
         if(const char* zoom = env.raw("PROFILE_ZOOM"))
             readZoom(zoom, profile);
+        if(const char* camera = env.raw("PROFILE_CAMERA"))
+            profile.camera = readPoint(camera);
+        if(const char* input = env.raw("PROFILE_INPUT"))
+            readInput(input, profile);
+        profile.shotFile = env.text("PROFILE_SHOT");
         profile.framesFile = env.text("PROFILE_FRAMES");
         profile.glCountFile = env.text("PROFILE_GLCOUNT");
         profile.glTime = env.isSet("PROFILE_GLTIME");

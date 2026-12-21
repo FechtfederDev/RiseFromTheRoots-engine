@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 /// Frame profiler of the graphics mod (Steam Deck performance). Measures where the time of a frame goes, on the
@@ -117,6 +118,31 @@ std::optional<PanWish> getPanWish(float zoom);
 /// True once every PROFILE_ALL_KEY seconds of the world frames: the driver of the game presses the all key of the mod
 /// then (to measure its fade)
 bool takeAllKeyWish();
+
+/// Offset of the world view in pixels of the world the profiler wants (PROFILE_CAMERA): once, at the first world frame
+std::optional<std::pair<int, int>> takeCameraWish();
+
+/// Input the profiler wants now (PROFILE_INPUT), from 1 s after the first world frame one item every 0.3 s, at most one
+/// per call: a click is a move of the mouse to the point (pixels of the window) and a left click there in a later
+/// frame, after the world view has drawn the point under the mouse
+struct InputWish
+{
+    enum class Kind
+    {
+        Move,
+        Click,
+        Escape,
+        Key
+    };
+    Kind kind;
+    char32_t key;
+    int x, y;
+};
+std::optional<InputWish> takeInputWish();
+
+/// File for the frame just drawn (PROFILE_SHOT): once, 0.5 s after the last input (1 s after the first world frame
+/// without input), so that a run shows what it measured
+std::optional<std::string> takeShotWish();
 
 /// Sections reported together under one name (the passes of the frame, graphicsMod::frame::getPasses). Per group the
 /// GPU times of its sections are summed (exclusive) and their CPU times without the sections nested in them

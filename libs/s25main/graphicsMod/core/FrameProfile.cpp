@@ -126,8 +126,13 @@ namespace {
         double lastPan = -1.;
         double panRestX = 0., panRestY = 0.;
         unsigned long panFrame = 0;
-        double allKey = 0.;      ///< ms between presses of the all key, 0: none
-        double lastAllKey = -1.; ///< time of the last press
+        double allKey = 0.;                        ///< ms between presses of the all key, 0: none
+        double lastAllKey = -1.;                   ///< time of the last press
+        std::optional<std::pair<int, int>> camera; ///< offset of the view still to be set
+        std::vector<devConfig::Profile::Input> input;
+        size_t nextInput = 0;
+        bool inputMoved = false; ///< the mouse is at the point of the next click
+        std::string shotFile;    ///< empty: no shot (anymore)
         double zoom = 1.;        ///< zoom factor of the view in this frame
 
         std::FILE* frames = nullptr;
@@ -241,6 +246,9 @@ namespace {
             s.panY = config.panY;
             s.hold = config.holdS * 1000.;
             s.allKey = config.allKeyS * 1000.;
+            s.camera = config.camera;
+            s.input = config.input;
+            s.shotFile = config.shotFile;
             s.maskSprites = config.maskSprites;
             s.layers = config.layers;
             s.zoomSweep = config.zoomSweep;
@@ -637,6 +645,64 @@ bool takeAllKeyWish()
         return false;
     s.lastAllKey = now;
     return true;
+}
+
+namespace {
+    /// The first input waits until the wishes of camera and zoom are applied and drawn
+    constexpr double INPUT_START_MS = 1000.;
+    /// Time between two inputs: a window opened by one is there for the next
+    constexpr double INPUT_STEP_MS = 300.;
+    /// Time from the move of the mouse to the click: the world view has drawn the point under the mouse by then
+    constexpr double INPUT_MOVE_MS = 150.;
+    /// The shot waits until the state the last input caused is drawn
+    constexpr double SHOT_DELAY_MS = 500.;
+
+    /// Time of the input with this index from the first world frame
+    double getInputTime(size_t index) { return INPUT_START_MS + INPUT_STEP_MS * static_cast<double>(index); }
+} // namespace
+
+std::optional<std::pair<int, int>> takeCameraWish()
+{
+    State& s = st();
+    if(!s.on || !s.worldSeen)
+        return std::nullopt;
+    return std::exchange(s.camera, std::nullopt);
+}
+
+std::optional<InputWish> takeInputWish()
+{
+    State& s = st();
+    if(!s.on || !s.worldSeen || s.nextInput >= s.input.size() || nowMs() - s.firstWorld < getInputTime(s.nextInput))
+        return std::nullopt;
+    const devConfig::Profile::Input& item = s.input[s.nextInput];
+    using Kind = devConfig::Profile::Input::Kind;
+    if(item.kind == Kind::Click && !s.inputMoved)
+    {
+        s.inputMoved = true;
+        return InputWish{InputWish::Kind::Move, 0, item.x, item.y};
+    }
+    if(item.kind == Kind::Click && nowMs() - s.firstWorld < getInputTime(s.nextInput) + INPUT_MOVE_MS)
+        return std::nullopt;
+    s.inputMoved = false;
+    ++s.nextInput;
+    switch(item.kind)
+    {
+        case Kind::Click: return InputWish{InputWish::Kind::Click, 0, item.x, item.y};
+        case Kind::Escape: return InputWish{InputWish::Kind::Escape, 0, 0, 0};
+        case Kind::Key: return InputWish{InputWish::Kind::Key, item.key, 0, 0};
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> takeShotWish()
+{
+    State& s = st();
+    if(!s.on || !s.worldSeen || s.shotFile.empty())
+        return std::nullopt;
+    const double due = s.input.empty() ? getInputTime(0) : getInputTime(s.input.size() - 1) + SHOT_DELAY_MS;
+    if(nowMs() - s.firstWorld < due)
+        return std::nullopt;
+    return std::exchange(s.shotFile, std::string());
 }
 
 std::optional<PanWish> getPanWish(float zoom)

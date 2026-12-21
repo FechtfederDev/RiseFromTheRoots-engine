@@ -92,6 +92,27 @@ BOOST_FIXTURE_TEST_CASE(PanTakesOneOrTwoSpeeds, Environment)
     BOOST_TEST(read().profile.panY == 40.5);
 }
 
+BOOST_FIXTURE_TEST_CASE(CameraIsAPointAndInputAListOfClicksAndEscape, Environment)
+{
+    BOOST_TEST(!read().profile.camera);
+    BOOST_TEST(read().profile.input.empty());
+    set("PROFILE_CAMERA", "7206,394");
+    BOOST_TEST((read().profile.camera == std::pair<int, int>(7206, 394)));
+    set("PROFILE_CAMERA", "7206");
+    BOOST_TEST(!read().profile.camera);
+    set("PROFILE_INPUT", "space;1920,1080;esc;xy;a;-3,40");
+    const auto input = read().profile.input;
+    BOOST_TEST_REQUIRE(input.size() == 5u);
+    using Kind = graphicsMod::devConfig::Profile::Input::Kind;
+    BOOST_TEST((input[0].kind == Kind::Key && input[0].key == U' '));
+    BOOST_TEST((input[1].kind == Kind::Click && input[1].x == 1920 && input[1].y == 1080));
+    BOOST_TEST((input[2].kind == Kind::Escape));
+    BOOST_TEST((input[3].kind == Kind::Key && input[3].key == U'a'));
+    BOOST_TEST((input[4].kind == Kind::Click && input[4].x == -3 && input[4].y == 40));
+    set("PROFILE_SHOT", "/tmp/shot.png");
+    BOOST_TEST(read().profile.shotFile == "/tmp/shot.png");
+}
+
 BOOST_FIXTURE_TEST_CASE(ZoomIsAListOfClampedLevelsOrSweep, Environment)
 {
     set("PROFILE_ZOOM", "0,2,9,-1");

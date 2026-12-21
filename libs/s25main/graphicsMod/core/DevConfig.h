@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 /// Settings of the development tools of the graphics mod: the frame profiler, the diagnosis fallbacks of single
@@ -31,6 +32,14 @@
 ///                          "sweep" (every 4 s the next level, up and down, smooth like the mouse wheel)
 ///   PROFILE_ALL_KEY=<s>    Press the all key of the mod every this many seconds from the first world frame, to measure
 ///                          its fade (graphicsMod::lookFade)
+///   PROFILE_CAMERA=<x>,<y> Move the world view to this offset in pixels of the world at the first world frame
+///   PROFILE_INPUT=<list>   Input from 1 s after the first world frame, one item every 0.3 s, ";" between them:
+///                          "<x>,<y>" a left click at this point of the screen (pixels of the window, as without a
+///                          GUI scale),
+///                          "esc" the escape key, "space" the space key, one other character that key; to measure a
+///                          state that needs input, such as the building sites shown or a chosen building
+///   PROFILE_SHOT=<file>    The frame drawn 0.5 s after the last input (or 1 s after the first world frame) as a PNG,
+///                          to see what was measured
 ///   PROFILE_FRAMES=<file>  One CSV line per recorded frame (frame, CPU and GPU time, CPU and GPU time of every
 ///                          section, zoom level and time since the last zoom change), for percentiles and spikes
 ///   PROFILE_GLCOUNT=<file> GL calls per section and zoom level (core/GlCallCount), written at the end of the recording
@@ -65,8 +74,25 @@ struct Profile
     std::string file; ///< empty: profiler off
     bool gpu = true;
     double intervalS = 3., skipS = 5., recordS = 0., holdS = 8.;
-    double panX = 0., panY = 0.; ///< screen pixels per second
-    double allKeyS = 0.;         ///< seconds between presses of the all key, 0: none
+    double panX = 0., panY = 0.;               ///< screen pixels per second
+    double allKeyS = 0.;                       ///< seconds between presses of the all key, 0: none
+    std::optional<std::pair<int, int>> camera; ///< offset of the world view at the first world frame
+    /// Input after the first world frame: a left click at a point of the screen, the escape key or the key of a
+    /// character
+    struct Input
+    {
+        enum class Kind
+        {
+            Click,
+            Escape,
+            Key
+        };
+        Kind kind = Kind::Click;
+        char32_t key = 0;
+        int x = 0, y = 0;
+    };
+    std::vector<Input> input;
+    std::string shotFile;
     bool zoomSweep = false;
     std::vector<int> zoomLevels; ///< indices into ZOOM_FACTORS (clamped to 0..6), empty: the zoom is not held
     std::string framesFile, glCountFile;
