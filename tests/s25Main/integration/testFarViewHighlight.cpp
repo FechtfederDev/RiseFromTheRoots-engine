@@ -5,7 +5,12 @@
 #include "GamePlayer.h"
 #include "buildings/noBaseBuilding.h"
 #include "buildings/noBuildingSite.h"
+#include "buildings/nobUsual.h"
 #include "factories/BuildingFactory.h"
+#include "figures/nofCarrier.h"
+#include "figures/nofCatapultMan.h"
+#include "figures/nofFarmer.h"
+#include "figures/nofMiller.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/WorldViewHook.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
@@ -144,6 +149,43 @@ BOOST_AUTO_TEST_CASE(AWorkshopOfAnotherTypeChosenLeavesTheTempleAndTheShipyardOu
     reg::set(reg::Key::far_view_goods_down, 1);
     farView::chooseWorkshop(BuildingType::Sawmill);
     BOOST_TEST(isHighlighted(shipyard));
+}
+
+BOOST_AUTO_TEST_CASE(AWorkerInItsBuildingIsHighlightedWithIt)
+{
+    const MapPoint millPos = build(BuildingType::Mill, SPACING_NODES).getPos();
+    auto& mill = *world.getSpecObj<nobUsual>(millPos);
+    // The sails of the mill turn only as long as the miller works, he draws them
+    const nofMiller miller(millPos, VIEWER, &mill);
+    const noBase& shown = farView::getShownObject(world, miller, millPos);
+    BOOST_TEST(&shown == &mill);
+    farView::chooseWorkshop(BuildingType::Mill);
+    BOOST_TEST_REQUIRE(isHighlighted(mill));
+    BOOST_TEST(farView::isHighlightedBuilding(VIEWER, shown));
+    farView::clearChosenWorkshops();
+    BOOST_TEST(!isHighlighted(mill));
+    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, shown));
+    // On his way he is a figure as any other
+    BOOST_TEST(&farView::getShownObject(world, miller, MapPoint::invalid()) == &miller);
+
+    // The catapult turns on the roof as its man draws it
+    const MapPoint catapultPos = build(BuildingType::Catapult, -SPACING_NODES).getPos();
+    auto& catapult = *world.getSpecObj<nobUsual>(catapultPos);
+    const nofCatapultMan catapultMan(catapultPos, VIEWER, &catapult);
+    BOOST_TEST(&farView::getShownObject(world, catapultMan, catapultPos) == &catapult);
+}
+
+BOOST_AUTO_TEST_CASE(FiguresOutsideTheirBuildingAreNotHighlightedWithIt)
+{
+    const MapPoint farmPos = build(BuildingType::Farm, SPACING_NODES).getPos();
+    auto& farm = *world.getSpecObj<nobUsual>(farmPos);
+    const nofFarmer farmer(farmPos, VIEWER, &farm);
+    const MapPoint field(farmPos.x, static_cast<MapCoord>(farmPos.y + 2));
+    BOOST_TEST(&farView::getShownObject(world, farmer, field) == &farmer);
+    // Nobody else on the node of a building belongs to it, and an object of the map is itself
+    const nofCarrier carrier(CarrierType::Normal, farmPos, VIEWER, nullptr, nullptr);
+    BOOST_TEST(&farView::getShownObject(world, carrier, farmPos) == &carrier);
+    BOOST_TEST(&farView::getShownObject(world, farm, farmPos) == &farm);
 }
 
 BOOST_AUTO_TEST_CASE(TheTempleOfAnotherPlayerIsNotHighlighted)

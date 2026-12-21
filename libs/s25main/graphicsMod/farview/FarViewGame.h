@@ -45,7 +45,7 @@ namespace graphicsMod::farView {
 /// While it lives, what is drawn of an object at node pt (MapPoint::Invalid() for a figure that knows its own) is
 /// highlighted for the colour pass of the map look if the plan look shows it so: a building of the viewer the view
 /// highlights (isHighlightedBuilding), in the economy view also a resource lit in a work area of workshopView
-/// (workshops::ViewState::isLit)
+/// (workshops::ViewState::isLit). A worker at work in its building is highlighted with it (getShownObject)
 class HighlightScope
 {
 public:
@@ -179,6 +179,11 @@ private:
 /// workshop while nothing is chosen and the productivity of all is shown, or an own military building in the military
 /// view as a plan
 bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
+
+/// The object whose highlight the sprites of object, drawn at node pt, take: for a worker standing in its building the
+/// building, as it draws parts of it (the turning sails of the mill, the catapult on the roof, the work in the
+/// windows), otherwise the object itself. pt is invalid for a figure on its way.
+const noBase& getShownObject(const GameWorldBase& world, const noBase& object, MapPoint pt);
 
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
 /// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves

@@ -14,6 +14,7 @@
 #include "buildings/nobUsual.h"
 #include "figures/noFigure.h"
 #include "figures/nofActiveSoldier.h"
+#include "figures/nofBuildingWorker.h"
 #include "figures/nofCarrier.h"
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
@@ -378,12 +379,25 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
     return false;
 }
 
-HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object, const MapPoint pt,
+const noBase& getShownObject(const GameWorldBase& world, const noBase& object, const MapPoint pt)
+{
+    // (called for every object drawn: the cheap tests first. The object belongs to the world, it is never a temporary)
+    if(object.getType() != NodalObjectType::Figure || !pt.isValid())
+        return object; // NOLINT(bugprone-return-const-ref-from-parameter)
+    const noBase* const nodeObject = world.getNO(pt);
+    if(!nodeObject || nodeObject->getType() != NodalObjectType::Building
+       || !dynamic_cast<const nofBuildingWorker*>(&object))
+        return object; // NOLINT(bugprone-return-const-ref-from-parameter)
+    return *nodeObject;
+}
+
+HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& drawnObject, const MapPoint pt,
                                const workshops::ViewState& workshopView)
 {
     // (called for every object drawn: the cheap tests first)
     if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
+    const noBase& object = getShownObject(context.world.viewer->getWorld(), drawnObject, pt);
     if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object))
     {
         isHighlighted_ = true;
