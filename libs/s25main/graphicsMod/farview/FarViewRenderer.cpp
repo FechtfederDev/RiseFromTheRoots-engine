@@ -29,7 +29,8 @@ const Renderer* getRenderer(const View view)
             economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity());
             return &economy;
         case View::Off:
-        case View::Transport: break;
+        case View::Transport:
+        case View::Blueprint: break;
     }
     return nullptr;
 }
