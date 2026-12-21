@@ -5,6 +5,7 @@
 #include "RttrConfig.h"
 #include "controls/ctrlImage.h"
 #include "controls/ctrlTextButton.h"
+#include "desktops/dskDirectIP.h"
 #include "desktops/dskMultiPlayer.h"
 #include "desktops/dskReturnToFuture.h"
 #include "desktops/dskSinglePlayer.h"
@@ -218,6 +219,8 @@ BOOST_AUTO_TEST_CASE(SubMenusPutTheirColumnBesideTheTreeAndBackInTheLayoutOfRttR
     check(multiPlayer, "Internet Lobby", 180, 290);
     dskReturnToFuture modOptions;
     check(modOptions, "Graphics", 180, 390);
+    dskDirectIP directIp;
+    check(directIp, "Create Game", 180, 250);
 }
 
 BOOST_AUTO_TEST_CASE(ChronicleKeepsTheRightMarginOfTheCanvasOnANarrowerScreen)

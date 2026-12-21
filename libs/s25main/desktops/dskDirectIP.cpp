@@ -7,6 +7,7 @@
 #include "Settings.h"
 #include "WindowManager.h"
 #include "dskMultiPlayer.h"
+#include "graphicsMod/ui/UiMenuTree.h"
 #include "ingameWindows/iwDirectIPConnect.h"
 #include "ingameWindows/iwDirectIPCreate.h"
 #include "ingameWindows/iwMsgbox.h"
@@ -17,23 +18,23 @@ enum
     ID_btCreateGame = dskMenuBase::ID_FIRST_FREE,
     ID_btJoinGame,
     ID_btBack,
-    ID_imgLogo
+    ID_imgLogo,
+    ID_tree
 };
 }
 
 dskDirectIP::dskDirectIP()
 {
-    addTextButton(ID_btCreateGame, DrawPoint(BUTTON_COLUMN_LEFT, 180), Extent(220, 22), TextureColor::Green2,
-                  _("Create Game"), NormalFont);
-    addTextButton(ID_btJoinGame, DrawPoint(BUTTON_COLUMN_LEFT, 210), Extent(220, 22), TextureColor::Green2,
-                  _("Join Game"), NormalFont);
+    using graphicsMod::uiMenuTree::Symbol;
+    AddColumnButton(ID_btCreateGame, 180, TextureColor::Green2, _("Create Game"), Symbol::Flag);
+    AddColumnButton(ID_btJoinGame, 210, TextureColor::Green2, _("Join Game"), Symbol::Link);
 
-    addTextButton(ID_btBack, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Red1, _("Back"),
-                  NormalFont);
+    AddColumnButton(ID_btBack, 250, TextureColor::Red1, _("Back"), Symbol::Back);
 
     SetButtonColumn(ID_btCreateGame, ID_btBack);
 
     addImage(ID_imgLogo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
+    AddMenuTree(ID_tree, ID_imgLogo, _("Direct IP"));
 }
 
 void dskDirectIP::msgButtonClick(const unsigned ctrl_id)

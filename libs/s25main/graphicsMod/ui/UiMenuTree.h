@@ -85,7 +85,9 @@ enum class Symbol
     /// Magnifier: asset viewer
     Magnifier,
     /// Stacked tiles of the terrain: texture packs
-    Tiles
+    Tiles,
+    /// Flag set on a pole: create a game
+    Flag
 };
 /// Width of the symbol and the gap before the text, in units of the desktop
 float getSymbolWidth(const uiPainter::RectF& visible);
