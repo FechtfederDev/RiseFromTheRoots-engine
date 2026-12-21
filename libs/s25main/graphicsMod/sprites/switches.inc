@@ -45,7 +45,7 @@ GM_SLIDER(construction_aid_height_px, construction_aid_float, gettext_noop("Heig
 GM_SLIDER(construction_aid_shadow_percent, construction_aid_float, gettext_noop("Shadow against the pulse"))
 GM_SLIDER(construction_aid_phase_percent, construction_aid_float, gettext_noop("Spread of the pulses"))
 GM_SLIDER(construction_aid_shadow_opacity_percent, construction_aid_float, gettext_noop("Opacity of the shadow"))
-GM_SWITCH(construction_aid_pulse_percent, Hd, false, true, 0, 20, 0, 5, 5, Switch, Prototype, "2026-12-14",
+GM_SWITCH(construction_aid_pulse_percent, Hd, false, true, 0, 20, 0, 3, 3, Switch, Prototype, "2026-12-14",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
           "construction_aid_float",
           gettext_noop("Floating construction aid: change of the size of the symbols in the pulse in percent"))
@@ -62,7 +62,7 @@ GM_SWITCH(construction_aid_shadow_percent, Hd, false, true, -100, 100, 0, 50, 50
           "construction_aid_float",
           gettext_noop("Floating construction aid: the shadow gets smaller and fainter while its symbol grows, in "
                        "percent of the pulse of the symbol (negative: it grows with it)"))
-GM_SWITCH(construction_aid_phase_percent, Hd, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-12-14",
+GM_SWITCH(construction_aid_phase_percent, Hd, false, true, 0, 100, 0, 0, 0, Switch, Prototype, "2026-12-14",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Floating construction aid"),
           "construction_aid_float",
           gettext_noop("Floating construction aid: spread of the pulses of the building sites over a period in "

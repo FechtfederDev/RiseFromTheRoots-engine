@@ -32,11 +32,11 @@ BOOST_AUTO_TEST_CASE(PrototypeOnWithItsValues)
     BOOST_TEST((reg::entry(reg::Key::construction_aid_float).status == reg::Status::Prototype));
     BOOST_TEST(reg::value(reg::Key::construction_aid_float) == 1);
     const fa::Params params = fa::getParams();
-    BOOST_TEST(params.pulse == 0.05f, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(params.pulse == 0.03f, boost::test_tools::tolerance(TOLERANCE));
     BOOST_TEST(params.periodS == 2.4f, boost::test_tools::tolerance(TOLERANCE));
     BOOST_TEST(params.heightPx == 4.f);
     BOOST_TEST(params.shadowAnswer == 0.5f, boost::test_tools::tolerance(TOLERANCE));
-    BOOST_TEST(params.phaseSpread == 1.f);
+    BOOST_TEST(params.phaseSpread == 0.f);
     BOOST_TEST(params.shadowOpacity == 0.62f, boost::test_tools::tolerance(TOLERANCE));
 }
 
