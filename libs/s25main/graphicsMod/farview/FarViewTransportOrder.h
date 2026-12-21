@@ -16,7 +16,8 @@ class GamePlayer;
 
 /// The transport order as a list in the window at the right (FarViewSidePanel): the groups of goods with their
 /// pictures in the order the carriers take them, as the transport window shows them. An entry is dragged with the
-/// mouse to its new place; dropping it sends the new order with the same game command as the transport window
+/// mouse to its new place, a grip at its right end and its frame under the mouse tell so where the player may change
+/// the order; dropping it sends the new order with the same game command as the transport window
 /// (GameCommandFactory::ChangeTransport), so the game, the network and the replay see nothing else.
 namespace graphicsMod::farView::transportOrder {
 
