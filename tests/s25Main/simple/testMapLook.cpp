@@ -16,6 +16,7 @@
 #include <cmath>
 #include <set>
 #include <string>
+#include <utility>
 
 namespace frame = graphicsMod::frame;
 namespace mapLook = graphicsMod::mapLook;
@@ -437,13 +438,84 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
       glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{"colour", "colourKept", "contrast", "cover", "glow", "hue", "image",
-                                           "invSize", "numPlayerTints", "paper", "pivot", "playerTints", "roadKept",
-                                           "roadLight", "saturation"}),
+                 == (std::set<std::string>{"colour",      "colourKept", "contrast",  "cover",          "glow",
+                                           "hue",         "image",      "invSize",   "numPlayerTints", "paper",
+                                           "pivot",       "planOrigin", "planScale", "planShare",      "planStrong",
+                                           "playerTints", "roadKept",   "roadLight", "saturation",     "style"}),
                boost::test_tools::per_element());
     for(const char* sampler : {"image", "cover", "glow"})
         BOOST_TEST(fs.uniforms.at(sampler).type == "sampler2D", sampler);
     BOOST_TEST(fs.uniforms.at("playerTints").count == mapLook::MAX_PLAYER_COLOURS);
+    BOOST_TEST(fs.uniforms.at("style").type == "int");
+    for(const char* place : {"planOrigin", "planScale"})
+        BOOST_TEST(fs.uniforms.at(place).type == "vec2", place);
+    BOOST_TEST(fs.functions.count("sepiaPlan") == 1u);
+}
+
+BOOST_AUTO_TEST_CASE(SepiaPlanOnlyWithItsStyle)
+{
+    // By default only the glow is added onto the world
+    BOOST_TEST((mapLook::getStyle() == mapLook::Style::GlowOnly));
+    reg::set(reg::Key::map_look_style, 1);
+    BOOST_TEST((mapLook::getStyle() == mapLook::Style::SepiaPlan));
+    // The style changes only how the map looks, not where it is drawn: no map without a map stage
+    BOOST_TEST(!mapLook::isColouring(contextAt(0.5f)));
+    reg::set(reg::Key::map_look, 3);
+    BOOST_TEST(mapLook::isColouring(contextAt(0.5f)));
+}
+
+BOOST_AUTO_TEST_CASE(EveryStageOfTheStyleIsSepiaOrGlowOnly)
+{
+    // The stage 0 of a settings file draws as the default, the paler world is no style of the setting
+    for(int stage = reg::entry(reg::Key::map_look_style).minValue;
+        stage <= reg::entry(reg::Key::map_look_style).maxValue; stage++)
+    {
+        reg::set(reg::Key::map_look_style, stage);
+        BOOST_TEST((mapLook::getStyle() == (stage == 1 ? mapLook::Style::SepiaPlan : mapLook::Style::GlowOnly)), stage);
+    }
+    // The menu offers the two styles only
+    BOOST_TEST(!reg::entry(reg::Key::map_look_style).isMenuStage(0));
+    BOOST_TEST(reg::entry(reg::Key::map_look_style).isMenuStage(1));
+    BOOST_TEST(reg::entry(reg::Key::map_look_style).isMenuStage(2));
+}
+
+BOOST_AUTO_TEST_CASE(GlowOnlyKeepsTheColoursAndAddsTheLight)
+{
+    const mapLook::Colours players = {{0.f, 0.475f, 0.86f}};
+    const std::array<float, 3> grass = {0.35f, 0.55f, 0.15f};
+    const mapLook::Params full = mapLook::getParams(3, ROADS, 1.f, 1.f);
+    // The world grows paler in the other style but stays as it is in the style GlowOnly
+    const auto paler = mapLook::applyColour(grass, full, players);
+    const auto kept = mapLook::applyColour(grass, full, players, {}, mapLook::Style::GlowOnly);
+    BOOST_TEST(paler[1] != grass[1]);
+    for(unsigned i = 0; i < 3; i++)
+        BOOST_TEST(kept[i] == grass[i], boost::test_tools::tolerance(1e-6f));
+    // The glow and the light of the roads are added all the same
+    mapLook::Cover lit;
+    lit.glow = {0.1f, 0.f, 0.f};
+    lit.roadLight = 1.f;
+    const auto glowing = mapLook::applyColour(grass, full, players, lit, mapLook::Style::GlowOnly);
+    BOOST_TEST(glowing[0] > grass[0] + 0.1f);
+    BOOST_TEST(glowing[1] > grass[1]);
+    // The style is chosen by its setting
+    reg::set(reg::Key::map_look_style, 2);
+    BOOST_TEST((mapLook::getStyle() == mapLook::Style::GlowOnly));
+}
+
+BOOST_AUTO_TEST_CASE(SepiaPlanEdgesOfItsStepsInOrder)
+{
+    // The values of the sepia plan are tuned by hand: smoothstep is undefined unless its first edge lies below the
+    // second
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    for(const auto& [from, full] :
+        std::array<std::pair<const char*, const char*>, 4>{{{"TONE_DARK", "TONE_LIGHT"},
+                                                            {"STONE_SATURATION_FULL", "STONE_SATURATION"},
+                                                            {"SLOPE_FROM", "SLOPE_FULL"},
+                                                            {"WATER_BLUE_FROM", "WATER_BLUE_FULL"}}})
+    {
+        BOOST_TEST(fs.constants.at(from) < fs.constants.at(full), from);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(PalerWorldTurnsWarmNotCool)

@@ -651,6 +651,14 @@ msgstr ""
 msgid "Light of the roads by their traffic (0 all alike, 1 slight, 2 clear, 3 strong difference)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look style"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Style of the map look (1 sepia plan drawn in ink, 2 only the glow; 0 as 2)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/SwitchHooks.cpp
 msgid "much earlier"
 msgstr ""

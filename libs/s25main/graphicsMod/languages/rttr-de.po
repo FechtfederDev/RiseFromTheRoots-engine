@@ -651,6 +651,14 @@ msgstr "Kartenlook Verkehr"
 msgid "Light of the roads by their traffic (0 all alike, 1 slight, 2 clear, 3 strong difference)"
 msgstr "Licht der Wege nach ihrem Verkehr (0 alle gleich, 1 leichter, 2 deutlicher, 3 starker Unterschied)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look style"
+msgstr "Stil des Kartenlooks"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Style of the map look (1 sepia plan drawn in ink, 2 only the glow; 0 as 2)"
+msgstr "Stil des Kartenlooks (1 Sepia-Plan in Tinte gezeichnet, 2 nur Leuchten; 0 wie 2)"
+
 #: libs/s25main/graphicsMod/SwitchHooks.cpp
 msgid "much earlier"
 msgstr "viel früher"
