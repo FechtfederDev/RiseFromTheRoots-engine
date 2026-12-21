@@ -105,6 +105,8 @@ protected:
 private:
     /// Entry under the point (units of the screen)
     std::optional<unsigned> getEntryAt(const Layout& layout, const Position& pos) const;
+    /// Puts the pointer on the middle of the first entry of a list (mouse only)
+    void warpToFirstEntry();
     void drawEntry(const Choices& choices, const Layout& layout, unsigned index) const;
 
     Source source_;

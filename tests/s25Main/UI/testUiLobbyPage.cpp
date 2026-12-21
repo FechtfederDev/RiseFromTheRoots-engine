@@ -14,6 +14,7 @@
 #include "desktops/dskGameLobby.h"
 #include "driver/KeyEvent.h"
 #include "driver/MouseCoords.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiLobbyPage.h"
 #include "graphicsMod/ui/UiLookPicker.h"
@@ -403,6 +404,36 @@ BOOST_AUTO_TEST_CASE(EscapeOrAClickBesideClosesWithoutAChange)
     click(*desktop, Position(static_cast<int>(layout.frame.left) - 2, static_cast<int>(layout.frame.top) - 2));
     BOOST_TEST(!modPicker->isOpen());
     BOOST_TEST(lobby->getPlayer(0).color == PLAYER_COLORS[0]);
+}
+
+BOOST_AUTO_TEST_CASE(AListOpensWithThePointerOnItsFirstEntryOtherChoicesLeaveIt)
+{
+    set("ui_menu_tree", 1);
+    auto lobby = makeLobby(3);
+    auto desktop = showLobby(lobby);
+    auto* modPicker = desktop->getCtrls<picker::Picker>().front();
+    BOOST_TEST_REQUIRE(modPicker);
+    const Rect anchor(Position(200, 100), Extent(180, 22));
+    const auto texts = [](const picker::Kind kind) {
+        return [kind]() {
+            picker::Choices choices{kind, "Player", {}, {}, std::nullopt, {}};
+            for(const char* text : {"Computer 1 (easy)", "Computer 1 (medium)", "Closed"})
+                choices.entries.push_back(picker::Entry{text});
+            return choices;
+        };
+    };
+
+    VIDEODRIVER.setMousePos(Position(3, 4));
+    modPicker->open(anchor, texts(picker::Kind::Swatches), [](unsigned) {});
+    BOOST_TEST((VIDEODRIVER.getMousePos() == Position(3, 4)));
+    modPicker->close();
+
+    modPicker->open(anchor, texts(picker::Kind::List), [](unsigned) {});
+    const picker::Layout layout = modPicker->getCurrentLayout(modPicker->getChoices());
+    BOOST_TEST_REQUIRE(!layout.cells.empty());
+    const Position middle = getCentre(layout.cells.front());
+    BOOST_TEST((VIDEODRIVER.getMousePos() == middle));
+    modPicker->close();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

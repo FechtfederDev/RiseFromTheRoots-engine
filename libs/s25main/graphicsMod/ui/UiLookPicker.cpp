@@ -12,6 +12,7 @@
 #include "UiTokens.h"
 #include "driver/KeyEvent.h"
 #include "driver/MouseCoords.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
@@ -194,6 +195,25 @@ void Picker::open(const Rect& anchor, Source source, Choose choose)
     setVisible(true);
     // Every click goes to the window while it is open, also the ones beside it
     desktop.lockRegion(this, desktop.getDrawRect());
+    warpToFirstEntry();
+}
+
+void Picker::warpToFirstEntry()
+{
+    // A list is chosen from with the mouse on its first entry: that saves the way across the window for each of the
+    // many slots of a game with computer players. Touch has no pointer to move.
+    const Choices choices = getChoices();
+    if(choices.kind != Kind::List || VIDEODRIVER.isTouch())
+        return;
+    const Layout layout = getCurrentLayout(choices);
+    if(layout.cells.empty())
+        return;
+    const RectF& cell = layout.cells.front();
+    const DrawPoint origin = getParent()->getDrawPos();
+    const Position middle(static_cast<int>(std::lround((cell.left + cell.right) / 2.f)) + origin.x,
+                          static_cast<int>(std::lround((cell.top + cell.bottom) / 2.f)) + origin.y);
+    VIDEODRIVER.setMousePos(middle);
+    hover_ = 0u;
 }
 
 void Picker::close()
