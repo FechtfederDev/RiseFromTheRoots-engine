@@ -23,6 +23,9 @@ GM_SWITCH(terrain_ice_rim, Terrain, false, true, 0, 1, 0x03, 1, 1, Stages, Accep
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Bank of the ice"), "terrain",
           gettext_noop("Bank between land and ice: a sharp border, the ice shaded along it where the land lies towards "
                        "the sun"))
+GM_VALUE_PAGE(terrain_ice_rim, 60, Listed, gettext_noop("Bank of the ice"))
+GM_SLIDER(terrain_ice_rim_px, terrain_ice_rim, gettext_noop("Width of the shade on the ice (world pixels)"))
+GM_SLIDER(terrain_ice_rim_shade, terrain_ice_rim, gettext_noop("Darkness of the ice at the border (percent)"))
 GM_SWITCH(terrain_ice_rim_px, Terrain, false, true, 1, 16, 0, 16, 16, Switch, Accepted, "2026-12-13",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Bank of the ice"), "terrain_ice_rim",
           gettext_noop("Bank between land and ice: width of the shade on the ice in world pixels"))
@@ -62,6 +65,19 @@ GM_SWITCH(mountain_look, Terrain, false, true, 0, 6, 0x7F, 6, 6, Stages, Prototy
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Mountain look"), "terrain",
           gettext_noop("Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light, 6 by "
                        "landscape)"))
+GM_VALUE_PAGE(mountain_look, 40, Listed, gettext_noop("Colour of the mountains"))
+GM_SLIDER(mountain_colour_hue_deg, mountain_look, gettext_noop("Greenland: hue"))
+GM_SLIDER(mountain_colour_saturation_percent, mountain_look, gettext_noop("Greenland: saturation"))
+GM_SLIDER(mountain_colour_brightness_percent, mountain_look, gettext_noop("Greenland: brightness"))
+GM_SLIDER(mountain_colour_contrast_percent, mountain_look, gettext_noop("Greenland: contrast"))
+GM_SLIDER(mountain_colour_wasteland_hue_deg, mountain_look, gettext_noop("Wasteland: hue"))
+GM_SLIDER(mountain_colour_wasteland_saturation_percent, mountain_look, gettext_noop("Wasteland: saturation"))
+GM_SLIDER(mountain_colour_wasteland_brightness_percent, mountain_look, gettext_noop("Wasteland: brightness"))
+GM_SLIDER(mountain_colour_wasteland_contrast_percent, mountain_look, gettext_noop("Wasteland: contrast"))
+GM_SLIDER(mountain_colour_winter_hue_deg, mountain_look, gettext_noop("Winter world: hue"))
+GM_SLIDER(mountain_colour_winter_saturation_percent, mountain_look, gettext_noop("Winter world: saturation"))
+GM_SLIDER(mountain_colour_winter_brightness_percent, mountain_look, gettext_noop("Winter world: brightness"))
+GM_SLIDER(mountain_colour_winter_contrast_percent, mountain_look, gettext_noop("Winter world: contrast"))
 GM_SWITCH(mountain_colour_hue_deg, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-12-11",
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Greenland: hue"), "mountain_look",
           gettext_noop("Colour of the mountains in the greenland: hue turned in degrees"))
@@ -114,6 +130,8 @@ GM_SWITCH(lava_look, Lava, false, true, 0, 3, 0x0F, 3, 1, Stages, Accepted, "202
 GM_SWITCH(lava_foot, Lava, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13", gettext_noop("Mountains"),
           gettext_noop("Lava"), gettext_noop("Rocks in the lava"), "lava",
           gettext_noop("Lava: rocks in it darker and glowing from below, ring of melt at the foot"))
+GM_VALUE_PAGE(lava_foot, 70, Listed, gettext_noop("Rocks in the lava"))
+GM_SLIDER(lava_foot_ring, lava_foot, gettext_noop("Ring of melt at the foot (percent)"))
 GM_SWITCH(lava_foot_ring, Lava, false, true, 0, 100, 0, 80, 80, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Rocks in the lava"), "lava_foot",
           gettext_noop("Rocks in the lava: strength of the ring of melt at the foot in percent"))
@@ -121,6 +139,11 @@ GM_SWITCH(lava_glow, Lava, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "202
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava",
           gettext_noop("Lava glow: ground, rocks, buildings and figures near the lava take on a warm, slowly "
                        "flickering light"))
+GM_VALUE_PAGE(lava_glow, 80, Listed, gettext_noop("Lava glow"))
+GM_SLIDER(lava_glow_reach_nodes, lava_glow, gettext_noop("Reach"))
+GM_SLIDER(lava_glow_strength_percent, lava_glow, gettext_noop("Strength"))
+GM_SLIDER(lava_glow_flicker_percent, lava_glow, gettext_noop("Flicker depth"))
+GM_SLIDER(lava_glow_period_s, lava_glow, gettext_noop("Flicker period"))
 GM_SWITCH(lava_glow_reach_nodes, Lava, false, true, 2, 16, 0, 6, 6, Switch, Accepted, "2026-12-13",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava glow"), "lava_glow",
           gettext_noop("Lava glow: reach of the light from the lava in nodes"))
@@ -167,6 +190,12 @@ GM_SWITCH(deco_clusters, Deco, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "20
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco",
           gettext_noop("Shore and swamp plants in a few small groups with free ground between them instead of evenly "
                        "spread"))
+GM_VALUE_PAGE(deco_clusters, 100, Listed, gettext_noop("Plants in groups"))
+GM_SLIDER(deco_clusters_amount_percent, deco_clusters, gettext_noop("Amount (percent)"))
+GM_SLIDER(deco_clusters_single_percent, deco_clusters, gettext_noop("Standing alone (percent)"))
+GM_SLIDER(deco_clusters_radius_nodes, deco_clusters, gettext_noop("Radius of a group (nodes)"))
+GM_SLIDER(deco_clusters_spacing_nodes, deco_clusters, gettext_noop("Distance of the groups (nodes)"))
+GM_SLIDER(deco_clusters_keep_off, deco_clusters, gettext_noop("Free next to map decoration (0 off, 1 on)"))
 GM_SWITCH(deco_clusters_amount_percent, Deco, false, true, 5, 100, 0, 50, 50, Switch, Prototype, "2026-11-30",
           gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco_clusters",
           gettext_noop("Plants in groups: amount in percent of the plants spread evenly"))

@@ -59,8 +59,12 @@ namespace graphicsMod { namespace reg {
     enum class Key : unsigned
     {
 #define GM_SWITCH(key, ...) key,
+#define GM_VALUE_PAGE(...)
+#define GM_SLIDER(...)
 #include "graphicsMod/RegisterFamilies.inc"
 #undef GM_SWITCH
+#undef GM_VALUE_PAGE
+#undef GM_SLIDER
     };
 
     struct Entry
@@ -112,8 +116,12 @@ namespace graphicsMod { namespace reg {
                   group, subgroup, menuItem, dependsOn, text)                                                       \
     Entry{#key,     Tab::tab,       onOff, saved, minValue, maxValue, menuStages, defaultValue, onValue,            \
           Art::art, Status::status, date,  group, subgroup, menuItem, dependsOn,  text},
+#define GM_VALUE_PAGE(...)
+#define GM_SLIDER(...)
 #include "graphicsMod/RegisterFamilies.inc"
 #undef GM_SWITCH
+#undef GM_VALUE_PAGE
+#undef GM_SLIDER
     };
     constexpr unsigned NUM_KEYS = ENTRIES.size();
 

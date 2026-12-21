@@ -178,51 +178,51 @@ msgstr ""
 msgid "Colour world (0 Europ., 1 autumnal, 2 orig., 3 autumn 1, 4 orig., green land closer to S2)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Sun, wall light and grass"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Direction of the sun (degrees)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Height of the sun (degrees)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Width of the shade on the ice (world pixels)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Darkness of the ice at the border (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Ring of melt at the foot (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Shadows of rocks, buildings and decoration"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Length of the shadow of rocks (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Length of the shadow of buildings (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Length of the shadow of low decoration (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Darkness of the shadow of buildings (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Blur of the shadow of buildings (world pixels)"
 msgstr ""
 
@@ -477,7 +477,7 @@ msgstr ""
 msgid "Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light, 6 by landscape)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Colour of the mountains"
 msgstr ""
 
@@ -785,19 +785,19 @@ msgstr ""
 msgid "Power saving: frame rate while another window is used in frames per second (0: as always)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Highest frame rate (fps)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Without input (fps)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Without input after (s)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "In the background (fps)"
 msgstr ""
 
@@ -2615,23 +2615,23 @@ msgstr ""
 msgid "Width of the busy roads"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Threads (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Tint of the roles (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Light of the quiet roads (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Width of the quiet roads (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Width of the busy roads (percent)"
 msgstr ""
 
@@ -3647,7 +3647,7 @@ msgstr ""
 msgid "Wind in the forests: share of the height of a tree from its foot that stays rigid in percent, the crown above it bends"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Rigid trunk"
 msgstr ""
 
@@ -3675,27 +3675,27 @@ msgstr ""
 msgid "Plants in groups: none next to the bushes, reeds and stones placed on the map (0 off, 1 on)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Plants in groups"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Amount (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Standing alone (percent)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Radius of a group (nodes)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Distance of the groups (nodes)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Free next to map decoration (0 off, 1 on)"
 msgstr ""
 

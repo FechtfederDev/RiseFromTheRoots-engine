@@ -31,6 +31,14 @@ GM_SWITCH(water_mud_bank, Water, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water",
           gettext_noop("Mud bank: the mud of the wasteland lies below the land, a narrow bank with a light lip and "
                        "lines of former levels"))
+GM_VALUE_PAGE(water_mud_bank, 20, Listed, gettext_noop("Mud bank"))
+GM_SLIDER(water_mud_bank_width_px, water_mud_bank, gettext_noop("Bank width"))
+GM_SLIDER(water_mud_bank_shade_percent, water_mud_bank, gettext_noop("Shading"))
+GM_SLIDER(water_mud_bank_rings, water_mud_bank, gettext_noop("Former levels"))
+GM_SLIDER(water_mud_bank_ring_spacing_px, water_mud_bank, gettext_noop("Level spacing"))
+GM_SLIDER(water_mud_bank_lip_percent, water_mud_bank, gettext_noop("Lip"))
+GM_SLIDER(water_mud_bank_soft_px, water_mud_bank, gettext_noop("Softness"))
+GM_SLIDER(water_mud_bank_vary_percent, water_mud_bank, gettext_noop("Variation"))
 GM_SWITCH(water_mud_bank_width_px, Water, false, true, 2, 10, 0, 9, 9, Switch, Accepted, "2026-12-11",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
           gettext_noop("Mud bank: width of the bank facing the viewer in world pixels"))

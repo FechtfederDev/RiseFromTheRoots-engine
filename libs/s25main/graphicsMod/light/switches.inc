@@ -10,6 +10,12 @@
 GM_SWITCH(cast_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "",
           gettext_noop("Cast shadows (0 original)"))
+GM_VALUE_PAGE(cast_shadow, 50, Listed, gettext_noop("Shadows of rocks, buildings and decoration"))
+GM_SLIDER(cast_shadow_rock_length, cast_shadow, gettext_noop("Length of the shadow of rocks (percent)"))
+GM_SLIDER(cast_shadow_building_length, cast_shadow, gettext_noop("Length of the shadow of buildings (percent)"))
+GM_SLIDER(cast_shadow_deco_length, cast_shadow, gettext_noop("Length of the shadow of low decoration (percent)"))
+GM_SLIDER(cast_shadow_building_strength, cast_shadow, gettext_noop("Darkness of the shadow of buildings (percent)"))
+GM_SLIDER(cast_shadow_building_soft, cast_shadow, gettext_noop("Blur of the shadow of buildings (world pixels)"))
 GM_SWITCH(object_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "",
           gettext_noop("Objects shade each other (0 off, G-buffer)"))
@@ -61,6 +67,13 @@ GM_SWITCH(sun_elevation, Light, false, true, 15, 80, 0, 40, 40, Switch, Accepted
 GM_SWITCH(wall_light, Light, false, true, 0, 7, 0, 5, 5, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light"), "",
           gettext_noop("Wall light (0 off, 4 flatter, 5 level 2.5)"))
+GM_VALUE_PAGE(wall_light, 30, Listed, gettext_noop("Sun, wall light and grass"))
+GM_SLIDER(sun_azimuth, wall_light, gettext_noop("Direction of the sun (degrees)"))
+GM_SLIDER(sun_elevation, wall_light, gettext_noop("Height of the sun (degrees)"))
+GM_SLIDER(wall_light_percent, wall_light, gettext_noop("Wall light strength"))
+GM_SLIDER(wall_light_slope_foot, wall_light, gettext_noop("Foot on a shaded slope"))
+GM_SLIDER(look_grass_match, wall_light, gettext_noop("Grass colour of the colour world"))
+GM_SLIDER(terrain_hd_mip_bias_percent, wall_light, gettext_noop("HD ground: sharpness"))
 GM_SWITCH(wall_light_slope, Light, false, false, 0, 3, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light: fine values"), "wall_light",
           gettext_noop("Wall light: buildings on a shaded slope (0 off)"))

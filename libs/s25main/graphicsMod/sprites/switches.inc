@@ -31,6 +31,8 @@ GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted,
           gettext_noop("Soft player color"))
 GM_SWITCH(overlay_font_shown, Font, true, false, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Font"), gettext_noop("Overlay font"), "", gettext_noop("Overlay font"))
+GM_VALUE_PAGE(overlay_font_shown, 180, Listed, gettext_noop("Overlay font"))
+GM_SLIDER(overlay_font_min_zoom_percent, overlay_font_shown, gettext_noop("Smallest zoom of the font (percent)"))
 GM_SWITCH(overlay_font_min_zoom_percent, Font, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-11-27",
           gettext_noop("Sprites"), gettext_noop("Font"), gettext_noop("Smallest zoom of the font"),
           "overlay_font_shown",
@@ -40,6 +42,14 @@ GM_SWITCH(wind_forest, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "202
           gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "hd",
           gettext_noop("Wind in the forests: gusts run over the trees, the crowns lean and swing back, the leaves "
                        "turn lighter"))
+GM_VALUE_PAGE(wind_forest, 90, Listed, gettext_noop("Wind in the forests"))
+GM_SLIDER(wind_forest_tilt_deg, wind_forest, gettext_noop("Lean"))
+GM_SLIDER(wind_forest_trunk_percent, wind_forest, gettext_noop("Rigid trunk"))
+GM_SLIDER(wind_forest_speed_nodes_s, wind_forest, gettext_noop("Speed of the gusts"))
+GM_SLIDER(wind_forest_width_nodes, wind_forest, gettext_noop("Width of a gust"))
+GM_SLIDER(wind_forest_recoil_percent, wind_forest, gettext_noop("Swing back"))
+GM_SLIDER(wind_forest_brighten_percent, wind_forest, gettext_noop("Lighter leaves"))
+GM_SLIDER(wind_forest_gust_gap_s, wind_forest, gettext_noop("Gust gap"))
 GM_SWITCH(wind_forest_tilt_deg, Hd, false, true, 0, 15, 0, 2, 2, Switch, Accepted, "2026-12-11",
           gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "wind_forest",
           gettext_noop("Wind in the forests: largest lean of the crowns in degrees"))

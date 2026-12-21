@@ -40,6 +40,9 @@ GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Acc
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle effects"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: borders grow out of new military buildings, finished buildings light up, "
                        "threads sway between the flags (0 off, 1 on)"))
+GM_VALUE_PAGE(ui_menu_chronicle_fx, 170, Listed, gettext_noop("Chronicle of the main menu"))
+GM_SLIDER(ui_menu_chronicle_light_ms, ui_menu_chronicle_fx, gettext_noop("Light of a finished building (ms)"))
+GM_SLIDER(ui_menu_chronicle_light_percent, ui_menu_chronicle_fx, gettext_noop("Strength of the light (percent)"))
 GM_SWITCH(ui_menu_chronicle_light_ms, Main, false, true, 0, 3000, 0, 1500, 1500, Switch, Prototype, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Light of a finished building"), "ui_menu_chronicle_fx",
           gettext_noop("Main menu chronicle: milliseconds the light on a finished building lasts, its rings "
@@ -104,6 +107,11 @@ GM_SWITCH(power_saving, Main, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "202
           gettext_noop("Top level"), "", gettext_noop("Power saving"), "",
           gettext_noop("Power saving: no more frames than the display shows, fewer while another window is used or "
                        "the paused game stands still"))
+GM_VALUE_PAGE(power_saving, 10, Listed, gettext_noop("Power saving"))
+GM_SLIDER(power_saving_max_fps, power_saving, gettext_noop("Highest frame rate (fps)"))
+GM_SLIDER(power_saving_idle_fps, power_saving, gettext_noop("Without input (fps)"))
+GM_SLIDER(power_saving_idle_s, power_saving, gettext_noop("Without input after (s)"))
+GM_SLIDER(power_saving_background_fps, power_saving, gettext_noop("In the background (fps)"))
 GM_SWITCH(power_saving_max_fps, Main, false, true, 0, 240, 0, 60, 60, Switch, Prototype, "2026-12-11",
           gettext_noop("Top level"), "", gettext_noop("Highest frame rate"), "power_saving",
           gettext_noop("Power saving: highest frame rate with vertical sync in frames per second (0: the display)"))
@@ -132,6 +140,9 @@ GM_SWITCH(far_zoom_shadows, Main, false, true, 0, 3, 0x0F, 3, 3, Stages, Accepte
           gettext_noop("Top level"), "", gettext_noop("Far zoom shadows"), "far_view",
           gettext_noop("Far zoom shadows with the views on and none chosen and the map look on: 0 all effects as near, "
                        "1 effects left out, 2 cast shadows without the mask pass, 3 cast shadows on the ground only"))
+GM_VALUE_PAGE(far_zoom_shadows, 110, Listed, gettext_noop("Far zoom shadows"))
+GM_SLIDER(far_zoom_cast_shadow, far_zoom_shadows, gettext_noop("Darkness far out"))
+GM_SLIDER(cast_shadow_receive_batch, far_zoom_shadows, gettext_noop("Sorted at every zoom (0 off, 1 on)"))
 GM_SWITCH(map_look, Main, false, true, 0, 3, 0x0F, 0, 2, Stages, Accepted, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Map look far out"), "",
           gettext_noop("Map look far out (0 off, 1 effects left out, 2 subtle map, 3 strong map)"))
@@ -159,6 +170,12 @@ GM_SWITCH(map_look_roads_smooth, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Ac
 GM_SWITCH(far_view, Main, true, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Views of the far map"), "",
           gettext_noop("Views of the far map with the switch at the top (0 off: the far map as without views, 1 on)"))
+GM_VALUE_PAGE(far_view, 140, Listed, gettext_noop("Far view blueprint"))
+GM_SLIDER(far_view_blueprint_opacity_percent, far_view, gettext_noop("Opacity of objects"))
+GM_SLIDER(far_view_blueprint_outline_percent, far_view, gettext_noop("Outline strength"))
+GM_SLIDER(far_view_blueprint_outline_px, far_view, gettext_noop("Outline width"))
+GM_SLIDER(far_view_blueprint_glow_percent, far_view, gettext_noop("Gold"))
+GM_SLIDER(far_view_blueprint_highlight_outline, far_view, gettext_noop("Outline of the highlighted (0 off, 1 on)"))
 GM_SWITCH(far_view_sites, Main, false, false, 0, 1, 0, 0, 0, Internal, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Building sites shown"), "far_view",
           gettext_noop("The building sites are shown (the building site button or the space key): the switcher of the "
@@ -176,6 +193,11 @@ GM_SWITCH(far_view_military_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, A
           gettext_noop("Top level"), "", gettext_noop("Military as a plan"), "far_view_mode",
           gettext_noop("Military view on the slate blue plan: the own military buildings highlighted, glowing by "
                        "their troops, the reach of the catapults and the troops over the buildings (0 the aura only)"))
+GM_VALUE_PAGE(far_view_military_plan, 120, Listed, gettext_noop("Far view military plan"))
+GM_SLIDER(far_view_military_glow_percent, far_view_military_plan, gettext_noop("Glow at full troops"))
+GM_SLIDER(far_view_military_band_percent, far_view_military_plan, gettext_noop("Band of the catapults"))
+GM_SLIDER(far_view_military_troops_percent, far_view_military_plan, gettext_noop("Size of the symbols"))
+GM_SLIDER(far_view_military_band_rim, far_view_military_plan, gettext_noop("Catapults as a rim (0 band, 1 rim)"))
 GM_SWITCH(far_view_military_glow_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Glow of the troops"), "far_view_military_plan",
           gettext_noop("Military view as a plan: strength of the white light under a military building at its full "
@@ -201,6 +223,21 @@ GM_SWITCH(far_view_military_table, Main, false, true, 0, 1, 0x03, 1, 1, Stages, 
           gettext_noop("Top level"), "", gettext_noop("Military as a map table"), "far_view_military_plan",
           gettext_noop("Military view as a plan like a map table: a circle pulsing under the military buildings by "
                        "the power of their troops (0 off)"))
+GM_VALUE_PAGE(far_view_military_table, 130, WithDependents, gettext_noop("Far view map table"))
+GM_SLIDER(far_view_military_rune_percent, far_view_military_table, gettext_noop("Circle"))
+GM_SLIDER(far_view_military_rune_slow_ms, far_view_military_table, gettext_noop("Loop of a single private"))
+GM_SLIDER(far_view_military_rune_fast_ms, far_view_military_table, gettext_noop("Loop at full troops"))
+GM_SLIDER(far_view_military_grid_percent, far_view_military_table, gettext_noop("Grid"))
+GM_SLIDER(far_view_military_grid_nodes, far_view_military_table, gettext_noop("Nodes across a cell"))
+GM_SLIDER(far_view_military_grid_width_percent, far_view_military_table, gettext_noop("Width of the lines"))
+GM_SLIDER(far_view_military_borders, far_view_military_table, gettext_noop("Own border strong, others dashed"))
+GM_SLIDER(far_view_military_enemy_percent, far_view_military_table, gettext_noop("Highlight of enemies seen"))
+GM_SLIDER(far_view_military_enemy_mark, far_view_military_table, gettext_noop("Mark of enemies (0 off, 1 on)"))
+GM_SLIDER(far_view_military_rune_nation, far_view_military_table, gettext_noop("Ornament of the nations (0 off, 1 on)"))
+GM_SLIDER(far_view_military_rune_rise_px, far_view_military_table, gettext_noop("Rise of the strong (px)"))
+GM_SLIDER(far_view_military_rune_motes, far_view_military_table, gettext_noop("Motes of the strong"))
+GM_SLIDER(far_view_military_enemy_soldier_percent, far_view_military_table,
+          gettext_noop("Light of enemy soldiers seen"))
 GM_SWITCH(far_view_military_rune_percent, Main, false, true, 0, 200, 0, 51, 51, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Circle of the troops"), "far_view_military_table",
           gettext_noop("Military view as a map table: brightness of the pulsing circle under a military building in "
@@ -309,6 +346,16 @@ GM_SWITCH(far_view_goods_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Acce
           gettext_noop("Top level"), "", gettext_noop("Goods and roads as a plan"), "far_view_mode",
           gettext_noop("Goods and roads view on the slate blue plan: the chain of a chosen good in the own land, the "
                        "roads between its buildings in gold with threads (0 the light of the roads only)"))
+GM_VALUE_PAGE(far_view_goods_plan, 150, Listed, gettext_noop("Far view goods and roads"))
+GM_SLIDER(far_view_goods, far_view_goods_plan, gettext_noop("Good (key W)"))
+GM_SLIDER(far_view_goods_category, far_view_goods_plan, gettext_noop("Category (window of the goods)"))
+GM_SLIDER(far_view_goods_up, far_view_goods_plan, gettext_noop("Suppliers of the chain (links)"))
+GM_SLIDER(far_view_goods_down, far_view_goods_plan, gettext_noop("Consumers of the chain (links)"))
+GM_SLIDER(far_view_goods_threads_percent, far_view_goods_plan, gettext_noop("Threads (percent)"))
+GM_SLIDER(far_view_goods_tint_percent, far_view_goods_plan, gettext_noop("Tint of the roles (percent)"))
+GM_SLIDER(far_view_goods_quiet_light_percent, far_view_goods_plan, gettext_noop("Light of the quiet roads (percent)"))
+GM_SLIDER(far_view_goods_quiet_width_percent, far_view_goods_plan, gettext_noop("Width of the quiet roads (percent)"))
+GM_SLIDER(far_view_goods_busy_width_percent, far_view_goods_plan, gettext_noop("Width of the busy roads (percent)"))
 GM_SWITCH(far_view_goods, Main, false, true, 0, 16, 0, 16, 16, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Chosen good"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the good whose chain is shown, in the order of the chooser under the "
@@ -348,6 +395,23 @@ GM_SWITCH(far_view_economy_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Ac
           gettext_noop("Top level"), "", gettext_noop("Workshops as a plan"), "far_view_mode",
           gettext_noop("Workshops view on the slate blue plan: the own workshops highlighted, a window at the right "
                        "lists their types with number and productivity (0 the spots on the map only)"))
+GM_VALUE_PAGE(far_view_economy_plan, 160, WithDependents, gettext_noop("Far view workshops"))
+GM_SLIDER(far_view_spot_radius, far_view_economy_plan, gettext_noop("Radius of the spots (nodes)"))
+GM_SLIDER(far_view_opacity, far_view_economy_plan, gettext_noop("Opacity of the spots (tenths)"))
+GM_SLIDER(far_view_workshop_pulse_percent, far_view_economy_plan, gettext_noop("Pulse (percent)"))
+GM_SLIDER(far_view_workshop_pulse_period_s, far_view_economy_plan, gettext_noop("Period of the pulse (s)"))
+GM_SLIDER(far_view_workshop_area_percent, far_view_economy_plan, gettext_noop("Work areas (percent)"))
+GM_SLIDER(far_view_workshop_look, far_view_economy_plan, gettext_noop("Look of the productivity (0 to 3)"))
+GM_SLIDER(far_view_workshop_plinth_ornament, far_view_economy_plan,
+          gettext_noop("Ornament of the plate (0 gears, 1 ears)"))
+GM_SLIDER(far_view_workshop_plinth_px, far_view_economy_plan, gettext_noop("Width of the plate (px)"))
+GM_SLIDER(far_view_workshop_cause_below_percent, far_view_economy_plan, gettext_noop("Causes below (percent)"))
+GM_SLIDER(far_view_workshop_cause_px, far_view_economy_plan, gettext_noop("Size of the causes (px)"))
+GM_SLIDER(far_view_workshop_chain_percent, far_view_economy_plan, gettext_noop("Chain (percent)"))
+GM_SLIDER(far_view_workshop_chain_pulse_percent, far_view_economy_plan, gettext_noop("Pulse of the chain (percent)"))
+GM_SLIDER(far_view_workshop_chain_period_s, far_view_economy_plan, gettext_noop("Period of the chain (s)"))
+GM_SLIDER(far_view_workshop_chain_supply_links, far_view_economy_plan, gettext_noop("Suppliers of the chain (links)"))
+GM_SLIDER(far_view_workshop_chain_consumer_links, far_view_economy_plan, gettext_noop("Consumers of the chain (links)"))
 GM_SWITCH(far_view_workshop_pulse_percent, Main, false, true, 0, 100, 0, 31, 31, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Pulse of the workshops"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: a highlighted workshop at full productivity pulses brighter by up "

@@ -83,11 +83,9 @@ namespace graphicsMod { namespace menu {
         reg::Key toggle;
         std::vector<reg::Key> values;
         std::vector<const char*> names;
-        /// Also a slider for each further value of the register that needs the switch of the page (its dependsOn),
-        /// named by its item of the menu, so a new value of the prototype needs no line here
-        bool withDependents = false;
     };
-    /// The pages of values, shown in the developer menu below "All settings"
+    /// The pages of values, shown in the developer menu below "All settings": from the rows GM_VALUE_PAGE and GM_SLIDER
+    /// of the register (graphicsMod/RegisterFamilies.inc)
     const std::vector<ValuePage>& getValuePages();
     /// Text of a value of a slider in the unit of its row of the register: the key of the row ends in the unit, the
     /// units read the same in every language but the nodes
