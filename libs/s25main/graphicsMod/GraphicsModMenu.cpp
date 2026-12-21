@@ -384,6 +384,12 @@ namespace graphicsMod { namespace menu {
     const std::vector<ValuePage>& getValuePages()
     {
         static const std::vector<ValuePage> listed = {
+          {gettext_noop("Power saving"),
+           Key::power_saving,
+           {{Key::power_saving_max_fps, Key::power_saving_idle_fps, Key::power_saving_idle_s,
+             Key::power_saving_background_fps}},
+           {{gettext_noop("Highest frame rate (fps)"), gettext_noop("Without input (fps)"),
+             gettext_noop("Without input after (s)"), gettext_noop("In the background (fps)")}}},
           {gettext_noop("Mud bank"),
            Key::water_mud_bank,
            {{Key::water_mud_bank_width_px, Key::water_mud_bank_shade_percent, Key::water_mud_bank_rings,

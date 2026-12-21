@@ -19,6 +19,7 @@
 #include "files.h"
 #include "graphicsMod/GlslWatch.h"
 #include "graphicsMod/core/FrameProfile.h"
+#include "graphicsMod/frame/DrawPace.h"
 #include "network/GameClient.h"
 #include "network/GameServer.h"
 #include "ogl/glArchivItem_Bitmap.h"
@@ -147,7 +148,7 @@ bool GameManager::run()
                 log_.write(_("jump to gf %1% complete\n")) % targetSkipGF;
             }
         }
-    } else if(!capture::skipDraw())
+    } else if(!capture::skipDraw() && graphicsMod::drawPace::isFrameDue(videoDriver_, settings_))
     {
         // Development: changed GLSL files of the graphics mod are read again before the frame (switch glsl_reload)
         graphicsMod::glslWatch::poll();
