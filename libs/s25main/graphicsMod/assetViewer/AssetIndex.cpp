@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <exception>
 #include <map>
+#include <set>
 #include <stdexcept>
 
 namespace bfs = boost::filesystem;
@@ -235,6 +236,30 @@ Status PackageView::getStatus(const Group& group) const
         shared = status;
     }
     return shared.value_or(Status::Missing);
+}
+
+std::vector<Coverage> getCoverage(const Catalog& catalog, const PackageView& view)
+{
+    std::map<std::string, std::set<ImageId>> imagesOfCategory;
+    for(const Group& group : catalog.groups)
+        imagesOfCategory[group.category].insert(group.images.begin(), group.images.end());
+    std::vector<Coverage> result;
+    result.reserve(catalog.categories.size());
+    for(const Category& category : catalog.categories)
+    {
+        Coverage coverage;
+        for(const ImageId& id : imagesOfCategory[category.id])
+        {
+            const Status status = view.getImage(id).status;
+            coverage.numImages++;
+            if(status == Status::Converted || status == Status::ConvertedCrafted)
+                coverage.numConverted++;
+            if(status == Status::ConvertedCrafted || status == Status::Crafted)
+                coverage.numCrafted++;
+        }
+        result.push_back(coverage);
+    }
+    return result;
 }
 
 std::vector<const Group*> filterGroups(const Catalog& catalog, const std::string& category,

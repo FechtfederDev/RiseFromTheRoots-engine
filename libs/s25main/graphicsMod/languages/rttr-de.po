@@ -1142,6 +1142,14 @@ msgid "The set has its own version, the game shows that of RttF: < and > show bo
 msgstr "Das Set hat eine eigene Fassung, das Spiel zeigt die von RttF: < und > zeigen beide."
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "%1% %2%/%3%"
+msgstr "%1% %2%/%3%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "%1% %2%/%3% (+%4% RttF)"
+msgstr "%1% %2%/%3% (+%4% RttF)"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "partly"
 msgstr "teilweise"
 

@@ -239,6 +239,29 @@ BOOST_AUTO_TEST_CASE(GroupHasTheStatusItsImagesShare)
     BOOST_TEST((statusOf({}) == av::Status::Missing));
 }
 
+BOOST_AUTO_TEST_CASE(CoverageCountsEachImageOfACategoryOnce)
+{
+    const av::ImageId a(ARCHIVE_A, 1u), b(ARCHIVE_A, 2u), c(ARCHIVE_A, 3u), d(ARCHIVE_A, 4u), e(ARCHIVE_A, 5u);
+    av::Catalog catalog;
+    catalog.categories = {{"gebaeude", "Buildings"}, {"ware", "Wares"}, {"leer", "Empty"}};
+    // The image a is in two groups of the buildings and in the wares
+    catalog.groups = {{"gebaeude/1", "gebaeude", "Romans", {a, b}},
+                      {"gebaeude/2", "gebaeude", "Vikings", {a, c, d}},
+                      {"ware/1", "ware", "", {a, e}}};
+    const av::PackageImages package = makeImages({a, b, d});
+    const av::PackageImages crafted = makeImages({c, d});
+    const std::vector<av::Coverage> coverage = av::getCoverage(catalog, av::PackageView(package, false, &crafted));
+    BOOST_TEST_REQUIRE(coverage.size() == 3u);
+    // The set has a, b and d (that crafted too), c is only crafted
+    BOOST_TEST(coverage[0].numImages == 4u);
+    BOOST_TEST(coverage[0].numConverted == 3u);
+    BOOST_TEST(coverage[0].numCrafted == 2u);
+    BOOST_TEST(coverage[1].numImages == 2u);
+    BOOST_TEST(coverage[1].numConverted == 1u);
+    BOOST_TEST(coverage[1].numCrafted == 0u);
+    BOOST_TEST(coverage[2].numImages == 0u);
+}
+
 BOOST_AUTO_TEST_CASE(GroupsAreFilteredByCategoryAndPeople)
 {
     rttr::test::TmpFolder dir;

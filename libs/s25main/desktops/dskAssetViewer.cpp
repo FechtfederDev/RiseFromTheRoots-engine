@@ -41,7 +41,7 @@ enum
     ID_txtTitle,
     ID_txtSet,
     ID_cbSet,
-    ID_txtSetInfo,
+    ID_mlSetInfo,
     ID_txtCategory,
     ID_cbCategory,
     ID_txtPeople,
@@ -58,11 +58,14 @@ enum
     ID_btNext,
     ID_dpInfo,
     ID_mlInfo,
-    ID_btBack
+    ID_btBack,
+    /// Texts of the coverage of the categories, one for each
+    ID_txtCoverage
 };
 
-/// Layout in the units of the menus (800 x 600): the choice of the set and what is known of it at the top, below the
-/// list on the left, the two pictures and the information on the right
+/// Layout in the units of the menus (800 x 600): the choice of the set and what is known of it at the top, beside it
+/// the coverage of the categories by the set, below the list on the left, the two pictures and the information on the
+/// right
 constexpr int LIST_LEFT = 20;
 constexpr int LIST_WIDTH = 290;
 constexpr int COMBO_LEFT = 110;
@@ -71,9 +74,11 @@ constexpr Extent COMBO_SIZE(200, 20);
 constexpr Extent SET_COMBO_SIZE(420, 20);
 /// Height of the opened list of a combo box
 constexpr unsigned short COMBO_LIST_HEIGHT = 200;
-constexpr int SET_TOP = 70;
+constexpr int SET_TOP = 60;
 constexpr int ROW_HEIGHT = 26;
-constexpr int ROW_TOP = SET_TOP + 2 * ROW_HEIGHT;
+/// What is known of the set takes up to two lines
+constexpr int SET_INFO_HEIGHT = 36;
+constexpr int ROW_TOP = SET_TOP + ROW_HEIGHT + SET_INFO_HEIGHT;
 constexpr int TABLE_TOP = ROW_TOP + 3 * ROW_HEIGHT + 2;
 constexpr int CONTENT_BOTTOM = 540;
 constexpr int VIEW_LEFT = 330;
@@ -89,6 +94,13 @@ constexpr Extent NAVIGATION_BUTTON_SIZE(30, 20);
 constexpr int INFO_TOP = NAVIGATION_TOP + 28;
 /// Free space between the frame of the information and its text
 constexpr int INFO_INSET = 5;
+/// The coverage in columns right of the choice of the set and what is known of it, above the pictures
+constexpr int COVERAGE_LEFT = 550;
+constexpr int COVERAGE_TOP = 30;
+constexpr int COVERAGE_BOTTOM = ROW_TOP - 4;
+constexpr unsigned COVERAGE_COLUMNS = 2;
+constexpr int COVERAGE_COLUMN_WIDTH = (VIEW_RIGHT + LIST_LEFT / 2 - COVERAGE_LEFT) / COVERAGE_COLUMNS;
+constexpr int SET_INFO_WIDTH = COVERAGE_LEFT - LIST_LEFT / 2 - LIST_LEFT;
 /// Columns of the table: the mark of an entry with parts, its name and status, and hidden the index of the entry in
 /// entries_ and of the part in it (empty for the entry itself), as the table may sort its rows
 enum
@@ -242,7 +254,9 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
     addText(ID_txtSet, DrawPoint(LIST_LEFT, SET_TOP + 3), _("Asset set:"), COLOR_YELLOW, FontStyle{}, NormalFont);
     addComboBox(ID_cbSet, DrawPoint(COMBO_LEFT, SET_TOP), SET_COMBO_SIZE, TextureColor::Grey, NormalFont,
                 COMBO_LIST_HEIGHT);
-    addText(ID_txtSetInfo, DrawPoint(LIST_LEFT, SET_TOP + ROW_HEIGHT + 3), "", COLOR_WHITE, FontStyle{}, NormalFont);
+    addMultiline(ID_mlSetInfo, DrawPoint(LIST_LEFT, SET_TOP + ROW_HEIGHT), Extent(SET_INFO_WIDTH, SET_INFO_HEIGHT),
+                 TextureColor::Grey, NormalFont)
+      ->showBackground(false);
     const std::array<Choice, 2> choices{{{ID_txtCategory, ID_cbCategory, gettext_noop("Category:")},
                                          {ID_txtPeople, ID_cbPeople, gettext_noop("People:")}}};
     int top = ROW_TOP;
@@ -301,9 +315,26 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
             cbCategory->addItem(_(category.title));
         if(!catalog_->categories.empty())
             cbCategory->setSelection(0);
+        addCoverage();
     }
     showSet();
     fillPeople();
+}
+
+void dskAssetViewer::addCoverage()
+{
+    const auto numCategories = static_cast<unsigned>(catalog_->categories.size());
+    const unsigned numRows = (numCategories + COVERAGE_COLUMNS - 1u) / COVERAGE_COLUMNS;
+    if(numRows == 0u)
+        return;
+    const int rowHeight = (COVERAGE_BOTTOM - COVERAGE_TOP) / static_cast<int>(numRows);
+    const auto maxWidth = static_cast<unsigned short>(scaleIf(Extent(COVERAGE_COLUMN_WIDTH - LIST_LEFT / 2, 0)).x);
+    for(unsigned i = 0; i < numCategories; ++i)
+    {
+        const DrawPoint pos(COVERAGE_LEFT + static_cast<int>(i / numRows) * COVERAGE_COLUMN_WIDTH,
+                            COVERAGE_TOP + static_cast<int>(i % numRows) * rowHeight);
+        addText(ID_txtCoverage + i, pos, "", COLOR_WHITE, FontStyle{}, SmallFont)->setMaxWidth(maxWidth);
+    }
 }
 
 dskAssetViewer::~dskAssetViewer() = default;
@@ -435,7 +466,10 @@ void dskAssetViewer::msgComboSelectItem(const unsigned ctrl_id, const unsigned s
             showSet();
             fillGroups();
             break;
-        case ID_cbCategory: fillPeople(); break;
+        case ID_cbCategory:
+            showCoverage();
+            fillPeople();
+            break;
         case ID_cbPeople: fillGroups(); break;
     }
 }
@@ -691,7 +725,33 @@ void dskAssetViewer::showSet()
     if(set && !set->package)
         text =
           text.empty() ? _("Only for viewing, not in the game") : helpers::format(_("%1% | only for viewing"), text);
-    getCtrl<ctrlText>(ID_txtSetInfo)->setText(text);
+    auto* setInfo = getCtrl<ctrlMultiline>(ID_mlSetInfo);
+    setInfo->clear();
+    setInfo->addString(text, COLOR_WHITE, false);
+    coverage_ = catalog_ && view_ ? av::getCoverage(*catalog_, *view_) : std::vector<av::Coverage>{};
+    showCoverage();
+}
+
+void dskAssetViewer::showCoverage()
+{
+    if(!catalog_)
+        return;
+    const auto& chosen = getCtrl<ctrlComboBox>(ID_cbCategory)->getSelection();
+    for(unsigned i = 0; i < catalog_->categories.size(); ++i)
+    {
+        auto* text = getCtrl<ctrlText>(ID_txtCoverage + i);
+        const std::string title = _(catalog_->categories[i].title);
+        if(i >= coverage_.size())
+            text->setText(title);
+        else if(coverage_[i].numCrafted == 0u)
+            text->setText(helpers::format(_("%1% %2%/%3%"), title, coverage_[i].numConverted, coverage_[i].numImages));
+        else
+        {
+            text->setText(helpers::format(_("%1% %2%/%3% (+%4% RttF)"), title, coverage_[i].numConverted,
+                                          coverage_[i].numImages, coverage_[i].numCrafted));
+        }
+        text->setTextColor(chosen == i ? COLOR_ORANGE : COLOR_WHITE);
+    }
 }
 
 void dskAssetViewer::fillPeople()

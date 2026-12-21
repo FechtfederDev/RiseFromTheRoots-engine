@@ -147,6 +147,18 @@ private:
     std::set<ImageId> craftedUnits_;
 };
 
+/// Number of images of a category of the catalog, each counted once
+struct Coverage
+{
+    unsigned numImages = 0;
+    /// Images the set has (also those the game shows crafted instead)
+    unsigned numConverted = 0;
+    /// Images the crafted graphics have
+    unsigned numCrafted = 0;
+};
+/// The coverage of each category of the catalog by the view, in the order of the categories
+std::vector<Coverage> getCoverage(const Catalog& catalog, const PackageView& view);
+
 /// The groups of the category in the order of the catalog, only those of the people if one is given
 std::vector<const Group*> filterGroups(const Catalog& catalog, const std::string& category,
                                        const std::optional<std::string>& people);

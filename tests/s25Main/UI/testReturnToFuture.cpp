@@ -145,12 +145,19 @@ const ctrlText* findText(Window& desktop, const std::string& text)
     return nullptr;
 }
 
-/// The information of the asset viewer below the pictures
+/// The information of the asset viewer below the pictures, after what is known of the set
 const ctrlMultiline& getInfo(Window& desktop)
 {
     const auto multilines = desktop.getCtrls<ctrlMultiline>();
-    BOOST_TEST_REQUIRE(multilines.size() == 1u);
+    BOOST_TEST_REQUIRE(multilines.size() == 2u);
     return *multilines.back();
+}
+
+/// What the asset viewer knows of the set
+std::string getSetInfo(Window& desktop)
+{
+    const ctrlMultiline& setInfo = *desktop.getCtrls<ctrlMultiline>().front();
+    return setInfo.getNumLines() == 0u ? "" : setInfo.getLine(0);
 }
 
 /// Click the button with this text on the desktop
@@ -343,12 +350,12 @@ BOOST_AUTO_TEST_CASE(EachSetShowsOnlyItsOwnGraphics)
     BOOST_TEST(sets->getText(1) == "RealVisXL (in the game)");
     BOOST_TEST(sets->getText(2) == "Crafted");
     BOOST_TEST((sets->getSelection() == 1u));
-    BOOST_TEST(hasText(getTexts<ctrlText>(desktop), "Model: RealVisXL V5.0"));
+    BOOST_TEST(getSetInfo(desktop) == "Model: RealVisXL V5.0");
 
     // The set for viewing has the well but not the mill; the crafted graphics do not stand in for it
     static_cast<Window&>(desktop).msgComboSelectItem(sets->getID(), probe);
     const std::string details = "Model: Model X 1.0 | License: Apache-2.0 | Needs: 16 GB VRAM | State: sample";
-    BOOST_TEST(hasText(getTexts<ctrlText>(desktop), details + " | only for viewing"));
+    BOOST_TEST(getSetInfo(desktop) == details + " | only for viewing");
     ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
     BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"missing", "converted"}));
     const ctrlMultiline& info = getInfo(desktop);
@@ -663,6 +670,27 @@ BOOST_AUTO_TEST_CASE(MissingCrossesOutTheVersion)
     BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
     BOOST_TEST(findText(desktop, "Open Source HD"));
     BOOST_TEST(!findText(desktop, "RttF"));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(CoverageCountsTheImagesOfEachCategoryForTheChosenSet)
+{
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    // The set has the first image of the mill and the well, the crafted graphics the second image of the mill
+    const ctrlText* buildings = findText(desktop, "Buildings 2/3 (+1 RttF)");
+    BOOST_TEST_REQUIRE(buildings);
+    BOOST_TEST(buildings->getTextColor() == COLOR_ORANGE);
+    const ctrlText* wares = findText(desktop, "Wares 0/1");
+    BOOST_TEST_REQUIRE(wares);
+    BOOST_TEST(wares->getTextColor() == COLOR_WHITE);
+
+    // Counted again for another set, the chosen category marked
+    const auto [sets, crafted] = findPackage(desktop, "Crafted");
+    static_cast<Window&>(desktop).msgComboSelectItem(sets->getID(), crafted);
+    BOOST_TEST(findText(desktop, "Buildings 1/3 (+1 RttF)"));
+    chooseItem(desktop, "Wares");
+    BOOST_TEST(wares->getTextColor() == COLOR_ORANGE);
     logAcc.clearLog();
 }
 

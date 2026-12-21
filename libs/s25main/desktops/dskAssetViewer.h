@@ -20,12 +20,13 @@ struct PackageInfo;
 /// of the catalog by category and people, marks which of them the set has and which the game shows crafted (converted,
 /// converted - RttF, missing - RttF, missing) and shows the original beside the version the game shows with what is
 /// known of how it was made (model, prompt, seed, method); where the game shows a crafted version instead of that of
-/// the set, the buttons of the images show both, a missing version is marked as not converted. A building of a people
-/// is one entry of the list for both seasons, named as in the game; a click on it opens its winter and its other states
-/// (construction, door) below it, the winter of a state only where it looks different, and closes those of another
-/// building; a click on it again closes them. Only shows files, nothing is made or changed. A search keeps the entries
-/// whose name or that of a part has its text. The keys left and right close and open the chosen building, left on a
-/// part goes to its building. Offered while the theme of the interface is.
+/// the set, the buttons of the images show both, a missing version is marked as not converted. At the top right it
+/// counts the images of each category the set has and those that are crafted. A building of a people is one entry of
+/// the list for both seasons, named as in the game; a click on it opens its winter and its other states (construction,
+/// door) below it, the winter of a state only where it looks different, and closes those of another building; a click
+/// on it again closes them. Only shows files, nothing is made or changed. A search keeps the entries whose name or that
+/// of a part has its text. The keys left and right close and open the chosen building, left on a part goes to its
+/// building. Offered while the theme of the interface is.
 class dskAssetViewer : public Desktop
 {
 public:
@@ -60,8 +61,12 @@ private:
     Rect getPictureRect(unsigned frameId) const;
     /// The sets in the order of the list of sets, then the packages it does not name
     void addSets();
-    /// Show what is known of the chosen set
+    /// Texts of the coverage of each category of the catalog
+    void addCoverage();
+    /// Show what is known of the chosen set and its coverage
     void showSet();
+    /// Coverage of each category by the chosen set, the chosen category marked
+    void showCoverage();
     /// The next or previous image of the group, or version of it
     void browse(bool isForward);
     void fillPeople();
@@ -90,6 +95,8 @@ private:
     std::optional<unsigned> setIdx_;
     /// The view of the chosen set, nullopt without one or without its list
     std::optional<graphicsMod::assetViewer::PackageView> view_;
+    /// Coverage of the categories by the chosen set
+    std::vector<graphicsMod::assetViewer::Coverage> coverage_;
     /// People of the entries of the combo box after "All"
     std::vector<std::string> people_;
     std::vector<graphicsMod::assetViewer::ListEntry> entries_;
