@@ -81,8 +81,12 @@ namespace {
         GLfloat footX, footY;
         /// Flat (the pad of a ship, collectPad): not sheared, darkness given
         bool flat;
-        /// Length of the shadow relative to Params::length (a rock, getRockLength)
+        /// Length of the shadow relative to Params::length (a rock, getRockLength; a building, getBuildingLength)
         float lengthScale = 1.f;
+        /// Darkness relative to Params::strength (a building, getBuildingStrength)
+        float strengthScale = 1.f;
+        /// Cast into the shadow buffer of the buildings (getBuildingBlurRadius above 0)
+        bool ownBuffer = false;
         float darkness;
         /// Stands on the lower edge of its body (Foot::Body): nothing below the foot in place
         bool body;
@@ -104,6 +108,7 @@ namespace {
         GLuint texture;
         bool pad;
         GLuint ground;
+        bool ownBuffer;
         unsigned count;
     };
 
@@ -131,29 +136,35 @@ namespace {
         PointF groundScale = PointF(1.f, 1.f);
     };
 
+    /// Vertices of the first quad of a sprite: its body (a quad of its player color may follow)
+    constexpr GLsizei QUAD_VERTICES = 4;
+
     struct Vertex
     {
         GLfloat x, y, u, v;
         GLubyte r, g, b, a;
     };
-    /// Vertices of the first quad of a sprite: its body (a quad of its player color may follow)
-    constexpr GLsizei QUAD_VERTICES = 4;
 
     struct Gl
     {
         glFramebuffer::Functions fb;
         bool tried = false;
         gl::Program blurProgram, compositeProgram;
+        /// Draws the texels of a ground mask into the snapshot (ReceiverKind::Ground), built on first use
+        gl::Program receiverProgram;
+        bool receiverTried = false;
+        GLint recTex = -1, recGround = -1, recGroundScale = -1, recAlphaMin = -1;
         GLint blurTex = -1, blurStep = -1;
         GLint compFrame = -1, compGround = -1, compSharp = -1, compSoft = -1, compSoftOn = -1, compTexel = -1,
               compPadEdge = -1;
         gl::Texture ground, frame, sharp, blurA, blurB;
         gl::Framebuffer sharpFbo, blurAFbo, blurBFbo, groundFbo;
-        /// Draws the texels of a ground mask into the snapshot (ReceiverKind::Ground), built on first use
-        gl::Program receiverProgram;
-        bool receiverTried = false;
-        GLint recTex = -1, recGround = -1, recGroundScale = -1, recAlphaMin = -1;
         int width = 0, height = 0;
+        /// Shadow buffer of the buildings (getBuildingBlurRadius), made on first use in the size of the others
+        GLint compBuildingOn = -1, compBuildingSharp = -1, compBuildingSoft = -1;
+        gl::Texture buildingSharp, buildingBlurA, buildingBlurB;
+        gl::Framebuffer buildingSharpFbo, buildingBlurAFbo, buildingBlurBFbo;
+        int buildingWidth = 0, buildingHeight = 0;
     };
 
     struct State
@@ -216,11 +227,14 @@ namespace {
 
     void deleteTargets(Gl& gl)
     {
-        for(gl::Framebuffer* fbo : {&gl.sharpFbo, &gl.blurAFbo, &gl.blurBFbo, &gl.groundFbo})
+        for(gl::Framebuffer* fbo : {&gl.sharpFbo, &gl.blurAFbo, &gl.blurBFbo, &gl.groundFbo, &gl.buildingSharpFbo,
+                                    &gl.buildingBlurAFbo, &gl.buildingBlurBFbo})
             fbo->reset();
-        for(gl::Texture* texture : {&gl.ground, &gl.frame, &gl.sharp, &gl.blurA, &gl.blurB})
+        for(gl::Texture* texture : {&gl.ground, &gl.frame, &gl.sharp, &gl.blurA, &gl.blurB, &gl.buildingSharp,
+                                    &gl.buildingBlurA, &gl.buildingBlurB})
             texture->reset();
         gl.width = gl.height = 0;
+        gl.buildingWidth = gl.buildingHeight = 0;
     }
 
     /// The GL context goes away: delete the objects (if it is still current) and create them again on the next use
@@ -310,6 +324,9 @@ namespace {
                 gl.compSoftOn = glGetUniformLocation(gl.compositeProgram.get(), "uSoftOn");
                 gl.compTexel = glGetUniformLocation(gl.compositeProgram.get(), "uTexel");
                 gl.compPadEdge = glGetUniformLocation(gl.compositeProgram.get(), "uPadEdge");
+                gl.compBuildingOn = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingOn");
+                gl.compBuildingSharp = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingSharp");
+                gl.compBuildingSoft = glGetUniformLocation(gl.compositeProgram.get(), "uBuildingSoft");
             }
             if(gl.width != width || gl.height != height)
             {
@@ -339,6 +356,36 @@ namespace {
             LOG.write("Cast shadows are not available, drawing the shadows of the original: %1%\n") % e.what();
             return false;
         }
+    }
+
+    /// The shadow buffer of the buildings in the size of the others (ensureGl). False if it cannot be made (then the
+    /// buildings cast into the buffer of the others).
+    bool ensureBuildingTargets(Gl& gl)
+    {
+        if(gl.buildingWidth == gl.width && gl.buildingHeight == gl.height)
+            return true;
+        GLint prevFbo = 0;
+        glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
+        try
+        {
+            const int halfW = (gl.width + 1) / 2, halfH = (gl.height + 1) / 2;
+            gl.buildingSharp = makeTexture(gl.width, gl.height, GL_LINEAR);
+            gl.buildingBlurA = makeTexture(halfW, halfH, GL_LINEAR);
+            gl.buildingBlurB = makeTexture(halfW, halfH, GL_LINEAR);
+            gl.buildingSharpFbo = makeFramebuffer(gl.fb, gl.buildingSharp.get());
+            gl.buildingBlurAFbo = makeFramebuffer(gl.fb, gl.buildingBlurA.get());
+            gl.buildingBlurBFbo = makeFramebuffer(gl.fb, gl.buildingBlurB.get());
+            gl.buildingWidth = gl.width;
+            gl.buildingHeight = gl.height;
+        } catch(const std::exception& e)
+        {
+            LOG.write("Cast shadows: the buildings cast with the blur of the others: %1%\n") % e.what();
+            gl.buildingWidth = gl.buildingHeight = 0;
+        }
+        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+        glBindTexture(GL_TEXTURE_2D, 0);
+        VIDEODRIVER.bindTexture(0);
+        return gl.buildingWidth == gl.width && gl.buildingHeight == gl.height;
     }
 
     unsigned fine(unsigned value) { return std::min(value, MAX_FINE); }
@@ -481,6 +528,12 @@ namespace {
         q.lengthScale = s.lengthScale;
         q.darkness = darkness;
         q.body = body;
+        if(body)
+        {
+            q.lengthScale = getBuildingLength();
+            q.strengthScale = getBuildingStrength();
+            q.ownBuffer = getBuildingBlurRadius() > 0.f;
+        }
         if(!flat && texture.ground && isGroundLeftOut())
         {
             q.ground = texture.ground;
@@ -696,7 +749,7 @@ namespace {
             {
                 h = std::max(h, 0.f);
                 far = std::min(h / fadeHeight, 1.f);
-                darkness = p.strength * (1.f - p.fade * far);
+                darkness = p.strength * q.strengthScale * (1.f - p.fade * far);
             }
             const float yOut = q.flat || y >= q.footY ? y : q.footY - shearY * h;
             const float dx = q.flat ? 0.f : shearX * h;
@@ -721,14 +774,14 @@ namespace {
         const float vTop = q.tc[1], vBottom = q.tc[3];
         const float fadeHeight = std::max(q.footY - top, MIN_FADE_HEIGHT);
         const frame::Sun sun = frame::getSun();
-        const float shearX = sun.x * p.length, shearY = sun.y * p.length;
+        const float shearX = sun.x * p.length * q.lengthScale, shearY = sun.y * p.length * q.lengthScale;
         const auto corner = [&](size_t point, bool upper) {
             const float t = static_cast<float>(foot.columns[point]) / static_cast<float>(foot.width);
             const float footY = std::min(q.originY - foot.raises[point], bottom);
             const float y = upper ? std::min(top, footY) : footY;
             const float h = footY - y;
             const float far = std::min(h / fadeHeight, 1.f);
-            const float darkness = p.strength * (1.f - p.fade * far);
+            const float darkness = p.strength * q.strengthScale * (1.f - p.fade * far);
             const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * far / COLOR_SCALE);
             return Vertex{left + (right - left) * t + shearX * h,
                           footY - shearY * h,
@@ -783,8 +836,9 @@ namespace {
         }
     }
 
-    /// s.order: the indices of the quads sorted by texture and pad, quads of equal ones in the order they were
-    /// collected (as a stable sort): counting sort over the bytes of the key, the lowest byte first
+    /// s.order: the indices of the quads sorted by buffer (those of the buildings last), texture and pad, quads of
+    /// equal ones in the order they were collected (as a stable sort): counting sort over the bytes of the key, the
+    /// lowest byte first
     void sortQuads(State& s)
     {
         const size_t n = s.quads.size();
@@ -793,7 +847,8 @@ namespace {
         for(size_t i = 0; i < n; i++)
         {
             const Quad& q = s.quads[i];
-            s.sortKeys[i] = (static_cast<uint64_t>(q.texture) << 1) | (q.pad ? 1u : 0u);
+            s.sortKeys[i] = (static_cast<uint64_t>(q.ownBuffer ? 1u : 0u) << 63u)
+                            | (static_cast<uint64_t>(q.texture) << 1u) | (q.pad ? 1u : 0u);
             maxKey = std::max(maxKey, s.sortKeys[i]);
         }
         s.order.resize(n);
@@ -864,8 +919,8 @@ namespace {
                 }
             }
             if(runs.empty() || runs.back().texture != q.texture || runs.back().pad != q.pad
-               || runs.back().ground != q.ground)
-                runs.push_back(Run{q.texture, q.pad, q.ground, added});
+               || runs.back().ground != q.ground || runs.back().ownBuffer != q.ownBuffer)
+                runs.push_back(Run{q.texture, q.pad, q.ground, q.ownBuffer, added});
             else
                 runs.back().count += added;
         }
@@ -966,6 +1021,23 @@ namespace {
         return scale > 0.f ? scale : 1.f;
     }
 
+    /// Blurs the shadow buffer source (full size width x height) into targetB at half size, the blur program and
+    /// the half viewport set: horizontally into targetA, then vertically
+    void blur(Gl& gl, const GLuint source, const GLuint fboA, const GLuint targetA, const GLuint fboB,
+              const float radius, const int width, const int height)
+    {
+        // The 9 taps reach about 3.5 steps
+        const float step = std::max(radius / 3.5f, 1.f);
+        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, fboA);
+        glBindTexture(GL_TEXTURE_2D, source);
+        glUniform2f(gl.blurStep, step / static_cast<float>(width), 0.f);
+        drawFullScreen();
+        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, fboB);
+        glBindTexture(GL_TEXTURE_2D, targetA);
+        glUniform2f(gl.blurStep, 0.f, step / static_cast<float>(height));
+        drawFullScreen();
+    }
+
     void renderShadows(State& s, const GLint* viewport)
     {
         Gl& gl = s.gl;
@@ -983,9 +1055,16 @@ namespace {
         // 1. Silhouettes into the shadow buffer: r = darkness, g = darkness * relative height, maximum of all
         std::vector<Run> runs;
         buildVertices(s, p, runs);
-        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.sharpFbo.get());
+        // The buildings into a buffer of their own if they have a blur of their own (their runs come last)
+        const bool buildingBuffer = !runs.empty() && runs.back().ownBuffer && ensureBuildingTargets(gl);
         glDisable(GL_SCISSOR_TEST);
         glClearColor(0.f, 0.f, 0.f, 0.f);
+        if(buildingBuffer)
+        {
+            gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.buildingSharpFbo.get());
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.sharpFbo.get());
         glClear(GL_COLOR_BUFFER_BIT);
         glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
         if(scissor)
@@ -1014,8 +1093,14 @@ namespace {
             unsigned first = 0;
             bool padTest = false;
             GLuint ground = 0;
+            bool inBuildingBuffer = false;
             for(const Run& run : runs)
             {
+                if(buildingBuffer && run.ownBuffer && !inBuildingBuffer)
+                {
+                    inBuildingBuffer = true;
+                    gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.buildingSharpFbo.get());
+                }
                 if(run.pad != padTest)
                 {
                     padTest = run.pad;
@@ -1047,24 +1132,21 @@ namespace {
         // 2. Blur at half resolution (radius in world pixels, scaled to the screen)
         const float radius = BLUR_RADIUS * p.softness * worldScale(viewport);
         const bool soft = radius >= 1.f;
+        const float buildingRadius = getBuildingBlurRadius() * worldScale(viewport);
+        const bool buildingSoft = buildingBuffer && buildingRadius >= 1.f;
         glDisable(GL_BLEND);
         glDisable(GL_ALPHA_TEST);
-        if(soft)
+        if(soft || buildingSoft)
         {
             glDisable(GL_SCISSOR_TEST);
             glViewport(0, 0, (width + 1) / 2, (height + 1) / 2);
             glUseProgram(gl.blurProgram.get());
             glUniform1i(gl.blurTex, 0);
-            // The 9 taps reach about 3.5 steps
-            const float step = std::max(radius / 3.5f, 1.f);
-            gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.blurAFbo.get());
-            glBindTexture(GL_TEXTURE_2D, gl.sharp.get());
-            glUniform2f(gl.blurStep, step / static_cast<float>(width), 0.f);
-            drawFullScreen();
-            gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.blurBFbo.get());
-            glBindTexture(GL_TEXTURE_2D, gl.blurA.get());
-            glUniform2f(gl.blurStep, 0.f, step / static_cast<float>(height));
-            drawFullScreen();
+            if(soft)
+                blur(gl, gl.sharp.get(), gl.blurAFbo.get(), gl.blurA.get(), gl.blurBFbo.get(), radius, width, height);
+            if(buildingSoft)
+                blur(gl, gl.buildingSharp.get(), gl.buildingBlurAFbo.get(), gl.buildingBlurA.get(),
+                     gl.buildingBlurBFbo.get(), buildingRadius, width, height);
             glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
             if(scissor)
                 glEnable(GL_SCISSOR_TEST);
@@ -1082,6 +1164,16 @@ namespace {
         glUniform1f(gl.compSoftOn, soft ? 1.f : 0.f);
         glUniform2f(gl.compTexel, 1.f / static_cast<float>(width), 1.f / static_cast<float>(height));
         glUniform1f(gl.compPadEdge, HULL_PAD_EDGE);
+        glUniform1f(gl.compBuildingOn, buildingBuffer ? 1.f : 0.f);
+        glUniform1i(gl.compBuildingSharp, 4);
+        glUniform1i(gl.compBuildingSoft, 5);
+        if(buildingBuffer)
+        {
+            glActiveTexture(GL_TEXTURE4);
+            glBindTexture(GL_TEXTURE_2D, gl.buildingSharp.get());
+            glActiveTexture(GL_TEXTURE5);
+            glBindTexture(GL_TEXTURE_2D, buildingSoft ? gl.buildingBlurB.get() : gl.buildingSharp.get());
+        }
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, gl.ground.get());
         glActiveTexture(GL_TEXTURE2);
@@ -1091,7 +1183,7 @@ namespace {
         glActiveTexture(GL_TEXTURE0);
         drawFullScreen();
         glUseProgram(0);
-        for(const GLenum unit : {GL_TEXTURE3, GL_TEXTURE2, GL_TEXTURE1, GL_TEXTURE0})
+        for(const GLenum unit : {GL_TEXTURE5, GL_TEXTURE4, GL_TEXTURE3, GL_TEXTURE2, GL_TEXTURE1, GL_TEXTURE0})
         {
             glActiveTexture(unit);
             glBindTexture(GL_TEXTURE_2D, 0);
@@ -1332,6 +1424,23 @@ float getRockLength()
 {
     constexpr float percent = 100.f;
     return static_cast<float>(reg::value(reg::Key::cast_shadow_rock_length)) / percent;
+}
+
+float getBuildingLength()
+{
+    constexpr float percent = 100.f;
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_building_length)) / percent;
+}
+
+float getBuildingStrength()
+{
+    constexpr float percent = 100.f;
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_building_strength)) / percent;
+}
+
+float getBuildingBlurRadius()
+{
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_building_soft));
 }
 
 RockScope::RockScope() : prevLength_(state().lengthScale)

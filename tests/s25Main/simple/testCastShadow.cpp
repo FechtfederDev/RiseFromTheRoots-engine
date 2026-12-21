@@ -10,6 +10,7 @@
 #include "hd/HdAssets.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -210,6 +211,51 @@ BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysW
     reg::set(reg::Key::cast_shadow_rock_length, before);
 }
 
+BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
+{
+    namespace reg = graphicsMod::reg;
+    constexpr std::array<reg::Key, 3> keys = {reg::Key::cast_shadow_building_length,
+                                              reg::Key::cast_shadow_building_strength,
+                                              reg::Key::cast_shadow_building_soft};
+    std::array<int, keys.size()> before{};
+    std::transform(keys.begin(), keys.end(), before.begin(), [](reg::Key key) { return reg::value(key); });
+    // By default as other objects
+    for(const reg::Key key : keys)
+        reg::set(key, reg::entry(key).defaultValue);
+    BOOST_TEST(cs::getBuildingLength() == 1.f);
+    BOOST_TEST(cs::getBuildingStrength() == 1.f);
+    BOOST_TEST(cs::getBuildingBlurRadius() == 0.f);
+    reg::set(reg::Key::cast_shadow_building_length, 175);
+    reg::set(reg::Key::cast_shadow_building_strength, 130);
+    reg::set(reg::Key::cast_shadow_building_soft, 12);
+    BOOST_TEST(cs::getBuildingLength() == 1.75f);
+    BOOST_TEST(cs::getBuildingStrength() == 1.3f);
+    BOOST_TEST(cs::getBuildingBlurRadius() == 12.f);
+    // Clamped to the range of the register
+    reg::set(reg::Key::cast_shadow_building_length, 1000);
+    reg::set(reg::Key::cast_shadow_building_strength, 0);
+    reg::set(reg::Key::cast_shadow_building_soft, 99);
+    BOOST_TEST(cs::getBuildingLength() == 4.f);
+    BOOST_TEST(cs::getBuildingStrength() == 0.25f);
+    BOOST_TEST(cs::getBuildingBlurRadius() == 32.f);
+    // Without the world look (tests) a building is drawn as in the original, the ground shade of its HD graphic too
+    cs::beginObjects(graphicsMod::frame::current());
+    graphicsMod::spriteHook::Texture hd;
+    hd.hd = true;
+    hd.bakedShadow = true;
+    hd.ground = 1;
+    hd.groundShade = 2;
+    hd.groundBody = 3;
+    {
+        const cs::Caster building(DrawPoint(10, 20), cs::Foot::Body);
+        BOOST_TEST((cs::onSprite(hd, 4, false, nullptr, true) == cs::SpriteUse::Draw));
+    }
+    cs::endObjects();
+    BOOST_TEST(!cs::isActive());
+    for(size_t i = 0; i < keys.size(); ++i)
+        reg::set(keys[i], before[i]);
+}
+
 BOOST_AUTO_TEST_CASE(ShaderOfTheGroundOfBuildings)
 {
     namespace glsl = graphicsMod::glsl;
@@ -223,6 +269,17 @@ BOOST_AUTO_TEST_CASE(ShaderOfTheGroundOfBuildings)
     BOOST_TEST_REQUIRE(fragment.constants.count("GROUND_MIN") == 1u);
     BOOST_TEST(fragment.constants.at("GROUND_MIN") * 255. == static_cast<double>(hdAssets::GBUFFER_GROUND_MIN),
                boost::test_tools::tolerance(1e-9));
+}
+
+BOOST_AUTO_TEST_CASE(CompositeReadsTheBufferOfTheBuildings)
+{
+    namespace glsl = graphicsMod::glsl;
+    const glslTest::Interface composite = glslTest::parse(glsl::Source("light/CastShadow.composite.frag.glsl").text());
+    BOOST_TEST(composite.getUniformNames()
+                 == (std::set<std::string>{"uBuildingOn", "uBuildingSharp", "uBuildingSoft", "uFrame", "uGround",
+                                           "uPadEdge", "uSharp", "uSoft", "uSoftOn", "uTexel"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(composite.uniforms.at("uBuildingSoft").type == "sampler2D");
 }
 
 BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)

@@ -206,6 +206,16 @@ private:
     float prevLength_;
 };
 
+/// Settings "cast_shadow_building_length" and "cast_shadow_building_strength": length and darkness of the shadow of a
+/// building (everything cast standing on its body, Foot::Body) relative to that of other objects, in percent. A house
+/// is low and wide: at the length of a tree its sheared silhouette lies mostly behind it.
+float getBuildingLength();
+float getBuildingStrength();
+/// Setting "cast_shadow_building_soft": blur radius of the far end of the shadow of a building in pixels of the world,
+/// 0 that of other objects (BLUR_RADIUS times Params::softness). With a radius of their own the buildings cast into a
+/// shadow buffer of their own, blurred apart from the others (the blur of one buffer has one radius).
+float getBuildingBlurRadius();
+
 /// The image of a building at a node (noBaseBuilding::getBuildingImage, set by the object hook of the adapter around
 /// the building): while an instance exists and cast shadows are active, the sprites of this bitmap cast as under a
 /// Caster(foot, Foot::Body). Everything else the building draws (door, smoke, flags, animals) stays as it is, so the
