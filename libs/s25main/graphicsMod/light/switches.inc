@@ -52,6 +52,9 @@ GM_SWITCH(wall_light_slope_objects, Light, false, false, 0, 1, 0, 1, 1, Internal
 GM_SWITCH(wall_light_sun_height, Light, false, false, 0, 3, 0, 1, 1, Internal, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light: fine values"), "wall_light",
           gettext_noop("Wall light: objects in the mountain shadow by height (0 off, 1 soft, 2/3 steps)"))
+GM_SWITCH(wall_light_slope_foot, Light, false, true, 0, 64, 0, 0, 0, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Foot on a shaded slope"), "wall_light",
+          gettext_noop("Wall light: foot on a shaded slope in its shade up to this height (world pixels, 0 off)"))
 GM_SWITCH(look_mood, Light, false, true, 0, 4, 0x1f, 1, 1, Stages, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("Colour world"), "",
           gettext_noop("Colour world (0 Europ., 1 autumnal, 2 orig., 3 autumn 1, 4 orig., green land closer to S2)"))

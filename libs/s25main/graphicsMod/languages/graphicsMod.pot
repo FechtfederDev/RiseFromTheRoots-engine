@@ -1010,6 +1010,14 @@ msgid "Wall light: objects in the mountain shadow by height (0 off, 1 soft, 2/3 
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Foot on a shaded slope"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: foot on a shaded slope in its shade up to this height (world pixels, 0 off)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Wall light: stones and decoration on a shaded slope (0 off)"
 msgstr ""
 

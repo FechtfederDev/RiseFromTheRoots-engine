@@ -1010,6 +1010,14 @@ msgid "Wall light: objects in the mountain shadow by height (0 off, 1 soft, 2/3 
 msgstr "Wandlicht: Objekte im Bergschatten nach Höhe (0 aus, 1 weich, 2/3 Stufen)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Foot on a shaded slope"
+msgstr "Fuß am Schatthang"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Wall light: foot on a shaded slope in its shade up to this height (world pixels, 0 off)"
+msgstr "Wandlicht: Fuß am Schatthang in dessen Schatten bis zu dieser Höhe (Weltpixel, 0 aus)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Wall light: stones and decoration on a shaded slope (0 off)"
 msgstr "Wandlicht: Steine und Deko am Schatthang (0 aus)"
 
