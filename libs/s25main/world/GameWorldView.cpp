@@ -69,6 +69,15 @@ void GameWorldView::setNextZoomFactor()
     if(zoomFactor_ == targetZoomFactor_) // == with float is ok here, is explicitly set in last step //-V550
         return;
 
+    if(const auto smoothZoom = graphicsMod::worldViewHook::getNextZoom(zoomFactor_, targetZoomFactor_))
+    {
+        zoomFactor_ = *smoothZoom;
+        zoomSpeed_ = 0;
+        updateEffectiveZoomFactor();
+        calcFxLx();
+        return;
+    }
+
     float remainingZoomDiff = targetZoomFactor_ - zoomFactor_;
 
     if(std::abs(remainingZoomDiff) <= 0.5 * zoomSpeed_ * zoomSpeed_ / ZOOM_ACCELERATION)

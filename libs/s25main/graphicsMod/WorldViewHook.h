@@ -8,6 +8,7 @@
 #include "graphicsMod/ObjectHook.h"
 #include "graphicsMod/WorldLook.h"
 #include "graphicsMod/core/FrameProfile.h"
+#include "graphicsMod/zoom/SmoothZoom.h"
 #include "hd/HdAssets.h"
 #include "gameTypes/FoWNode.h"
 #include "gameTypes/MapCoordinates.h"
@@ -83,6 +84,10 @@ public:
 private:
     objectHook::StoneScope scope_;
 };
+
+/// GameWorldView::setNextZoomFactor: the zoom of this frame on the way to the target of the view while the smooth zoom
+/// is active (graphicsMod::smoothZoom), nothing for the original animation
+using smoothZoom::getNextZoom;
 
 using objectHook::BorderScope;
 using objectHook::CatapultScope;

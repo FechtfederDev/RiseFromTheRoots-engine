@@ -29,6 +29,7 @@
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
 #include "graphicsMod/ui/UiTheme.h"
+#include "graphicsMod/zoom/SmoothZoom.h"
 #include "helpers/format.hpp"
 #include "helpers/strUtils.h"
 #include "helpers/toString.h"
@@ -998,19 +999,25 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
     return false;
 }
 
-bool dskGameInterface::msgWheelUp(const MouseCoords&)
+bool dskGameInterface::msgWheelUp(const MouseCoords& mc)
 {
-    wheelZoom(ZOOM_WHEEL_INCREMENT);
+    wheelZoom(ZOOM_WHEEL_INCREMENT, mc.time);
     return true;
 }
-bool dskGameInterface::msgWheelDown(const MouseCoords&)
+bool dskGameInterface::msgWheelDown(const MouseCoords& mc)
 {
-    wheelZoom(-ZOOM_WHEEL_INCREMENT);
+    wheelZoom(-ZOOM_WHEEL_INCREMENT, mc.time);
     return true;
 }
 
-void dskGameInterface::wheelZoom(const float step)
+void dskGameInterface::wheelZoom(const float step, const unsigned eventTime)
 {
+    if(const auto smoothTarget = graphicsMod::smoothZoom::getWheelTarget(
+         gwv.getCurrentTargetZoomFactor(), step > 0, ZOOM_FACTORS.front(), ZOOM_FACTORS.back(), eventTime))
+    {
+        gwv.setZoomFactor(*smoothTarget);
+        return;
+    }
     auto targetZoomFactor = gwv.getCurrentTargetZoomFactor() * (1 + step);
     targetZoomFactor = std::clamp(targetZoomFactor, ZOOM_FACTORS.front(), ZOOM_FACTORS.back());
     if(targetZoomFactor > 1 - ZOOM_WHEEL_INCREMENT && targetZoomFactor < 1 + ZOOM_WHEEL_INCREMENT)

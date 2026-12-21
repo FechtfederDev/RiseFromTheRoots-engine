@@ -135,7 +135,8 @@ protected:
 
     bool msgWheelUp(const MouseCoords& mc) override;
     bool msgWheelDown(const MouseCoords& mc) override;
-    void wheelZoom(float step);
+    /// eventTime: MouseCoords::time of the event of the wheel
+    void wheelZoom(float step, unsigned eventTime);
 
     void msgWindowClosed(IngameWindow& wnd) override;
 

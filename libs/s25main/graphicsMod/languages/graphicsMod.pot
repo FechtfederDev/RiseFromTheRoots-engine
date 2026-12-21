@@ -413,6 +413,54 @@ msgstr ""
 msgid "New interface (0 off, 1 Roman plan)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom step"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: step of a single tick up to zoom 1 (0 to 4: 5, 6, 7, 8, 10 percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom speed-up"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: largest step of quick ticks (0 none, 1 to 3: 15, 22, 30 percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom glide"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: glide of the view (0 short, 1 medium, 2 long, 3 very long)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom near step"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: single tick at zoom 3 in percent of the step (0 to 3: 100, 80, 60, 45)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom soft start"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"

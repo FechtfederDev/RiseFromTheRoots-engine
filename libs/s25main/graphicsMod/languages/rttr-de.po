@@ -413,6 +413,54 @@ msgstr "Neue Oberfläche"
 msgid "New interface (0 off, 1 Roman plan)"
 msgstr "Neue Oberfläche (0 aus, 1 Bauplan römisch)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom"
+msgstr "Weicher Mausrad-Zoom"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom (0 off, 1 on: quick ticks zoom faster, the view glides)"
+msgstr "Weicher Mausrad-Zoom (0 aus, 1 an: schnelle Rasten zoomen schneller, die Ansicht gleitet)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom step"
+msgstr "Mausrad-Zoom: Schritt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: step of a single tick up to zoom 1 (0 to 4: 5, 6, 7, 8, 10 percent)"
+msgstr "Weicher Mausrad-Zoom: Schritt einer einzelnen Raste bis Zoom 1 (0 bis 4: 5, 6, 7, 8, 10 Prozent)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom speed-up"
+msgstr "Mausrad-Zoom: Beschleunigung"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: largest step of quick ticks (0 none, 1 to 3: 15, 22, 30 percent)"
+msgstr "Weicher Mausrad-Zoom: größter Schritt schneller Rasten (0 keine, 1 bis 3: 15, 22, 30 Prozent)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom glide"
+msgstr "Mausrad-Zoom: Gleiten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: glide of the view (0 short, 1 medium, 2 long, 3 very long)"
+msgstr "Weicher Mausrad-Zoom: Gleiten der Ansicht (0 kurz, 1 mittel, 2 lang, 3 sehr lang)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom near step"
+msgstr "Mausrad-Zoom: Schritt nah"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: single tick at zoom 3 in percent of the step (0 to 3: 100, 80, 60, 45)"
+msgstr "Weicher Mausrad-Zoom: einzelne Raste bei Zoom 3 in Prozent des Schritts (0 bis 3: 100, 80, 60, 45)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Wheel zoom soft start"
+msgstr "Mausrad-Zoom: sanfter Anlauf"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
+msgstr "Weicher Mausrad-Zoom: Anlauf des Gleitens (0 sofort, 1 sanft)"
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "New look"

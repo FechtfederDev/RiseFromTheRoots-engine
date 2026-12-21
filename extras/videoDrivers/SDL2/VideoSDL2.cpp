@@ -463,6 +463,8 @@ bool VideoSDL2::messageLoop()
                 break;
             case SDL_MOUSEWHEEL:
             {
+                // Several events of a fast turn are often read in one frame: the time of the event keeps their gaps
+                mouse_xy.time = ev.wheel.timestamp;
                 int y = ev.wheel.y;
                 if(ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED)
                     y = -y;
@@ -520,6 +522,7 @@ bool VideoSDL2::messageLoop()
             {
                 if(std::fabs(ev.mgesture.dDist) > 0.001)
                 {
+                    mouse_xy.time = ev.mgesture.timestamp;
                     if(ev.mgesture.dDist > 0)
                         CallBack->msgWheelUp(mouse_xy);
                     else

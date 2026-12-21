@@ -19,6 +19,8 @@ struct MouseCoords
     bool mdown = false;        /// middle button down
     bool dbl_click = false;    /// double-click (left button)
     unsigned num_tfingers = 0; /// Count of fingers currently on touchscreen
+    /// Time of the event in milliseconds of the driver's clock (GetTickCount), 0 if the driver does not tell it
+    unsigned time = 0;
 };
 
 /// Maximum interval between two clicks to be considered a double-click (in milliseconds)
