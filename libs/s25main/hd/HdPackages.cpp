@@ -220,13 +220,15 @@ bool loadPackages(const std::string& dir, const std::string& wantedId, const std
     }
     if(!wantedId.empty() && (!texturePack || texturePack->id != wantedId))
         LOG.write("HD assets: no package %1%, using %2%\n") % wantedId % (texturePack ? texturePack->id : "none");
-    if(wantedGroundId.empty())
+    if(wantedGroundId != ORIGINAL_GROUND_ID && (wantedGroundId.empty() || !selectGroundPackage(wantedGroundId)))
     {
         if(helpers::containsIf(
              packages, [](const PackageInfo& info) { return info.id == DEFAULT_GROUND_PACKAGE_ID && hasGround(info); }))
             selectGroundPackage(DEFAULT_GROUND_PACKAGE_ID);
-    } else if(wantedGroundId != ORIGINAL_GROUND_ID && !selectGroundPackage(wantedGroundId))
-        LOG.write("HD assets: the ground stays original\n");
+        if(!wantedGroundId.empty())
+            LOG.write("HD assets: no ground package %1%, using %2%\n") % wantedGroundId
+              % (groundPackageId.empty() ? ORIGINAL_GROUND_ID : groundPackageId);
+    }
     if(load(getDirsToLoad(texturePack)))
         return true;
     // Nothing of the folder is shown, also not its ground

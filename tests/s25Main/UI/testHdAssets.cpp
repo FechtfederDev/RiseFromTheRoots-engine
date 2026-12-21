@@ -1732,14 +1732,14 @@ BOOST_AUTO_TEST_CASE(PackagesOfAFolderAreItsSubFolders)
 
 BOOST_AUTO_TEST_CASE(WallLightStrengthOfThePackage)
 {
-    addPackage("a", "testarch", head("flux-exp", "FLUX", true) + "\"wandlicht_prozent\": 25, ");
+    addPackage("a", "testarch", head("rfr_flux", "FLUX", true) + "\"wandlicht_prozent\": 25, ");
     addPackage("b", "testarch", head("uhd-exp", "UHD", true) + "\"wandlicht_prozent\": 250, ");
     addPackage("c", "testarch", head("oshd", "Open Source HD", false));
     const auto packages = hdAssets::findPackages(dir.get().string());
     BOOST_TEST_REQUIRE(packages.size() == 3u);
-    // Sorted by id: flux-exp, oshd, uhd-exp; without the field and above the range 100
-    BOOST_TEST(packages[0].wallLightPercent == 25);
-    BOOST_TEST(packages[1].wallLightPercent == 100);
+    // Sorted by id: oshd, rfr_flux, uhd-exp; without the field and above the range 100
+    BOOST_TEST(packages[0].wallLightPercent == 100);
+    BOOST_TEST(packages[1].wallLightPercent == 25);
     BOOST_TEST(packages[2].wallLightPercent == 100);
 }
 
@@ -1936,11 +1936,12 @@ BOOST_AUTO_TEST_CASE(GroundIsChosenApartFromTheTexturePack)
     BOOST_TEST(hdAssets::selectGroundPackage(""));
     BOOST_TEST(!hdAssets::getGroundPackage());
 
-    // The ground of the settings when loading, an unknown one leaves the ground original
+    // The ground of the settings when loading, an unknown one without the official ground package leaves the ground
+    // original
     BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "both"));
     BOOST_TEST(hdAssets::getGroundPackage()->id == "both");
     BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "unknown"));
-    RTTR_REQUIRE_LOG_CONTAINS_SOME("the ground stays original", false);
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("no ground package unknown, using original", false);
     BOOST_TEST(!hdAssets::getGroundPackage());
 }
 
@@ -1962,6 +1963,10 @@ BOOST_AUTO_TEST_CASE(GroundOfTheNewLookWithoutAChoice)
     // Another one when chosen, the original ground only when chosen as such
     BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "boden-a"));
     BOOST_TEST(hdAssets::getGroundPackage()->id == "boden-a");
+    // A choice of a package the folder does not have (renamed or removed) gets the official ground
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "boden-old"));
+    BOOST_TEST_REQUIRE(hdAssets::getGroundPackage());
+    BOOST_TEST(hdAssets::getGroundPackage()->id == hdAssets::DEFAULT_GROUND_PACKAGE_ID);
     BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", hdAssets::ORIGINAL_GROUND_ID));
     BOOST_TEST(!hdAssets::getGroundPackage());
 }
