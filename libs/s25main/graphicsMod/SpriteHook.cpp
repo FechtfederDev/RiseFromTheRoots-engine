@@ -14,6 +14,7 @@
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/flagpace/FlagPace.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "hd/HdAssets.h"
 #include "ogl/glArchivItem_BitmapBase.h"
@@ -34,6 +35,19 @@ namespace {
     float getColourMinAlpha(const Texture& texture, const castShadow::SpriteUse use)
     {
         return (use == castShadow::SpriteUse::DrawBody || texture.bakedShadow) ? castShadow::BODY_MIN_ALPHA : 0.f;
+    }
+
+    /// The body of a collected sprite into the batch; a rock in lava draws after what is collected before it
+    void addBody(const unsigned texture, const GLsizei numVertices, const Arrays& arrays, const GLfloat minAlpha,
+                 const bool shadow)
+    {
+        if(!shadow && lavaFoot::isInLava())
+        {
+            spriteBatch::flush();
+            if(lavaFoot::draw(texture, numVertices, arrays, minAlpha))
+                return;
+        }
+        spriteBatch::add(texture, numVertices, arrays, minAlpha);
     }
 } // namespace
 
@@ -200,12 +214,12 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
         shadeArrays.colors = nullptr;
         shadeArrays.color = {255, 255, 255, 255};
         spriteBatch::add(texture.groundShade, QUAD_VERTICES, shadeArrays, 0.f, spriteBatch::Blend::Shade);
-        spriteBatch::add(texture.groundBody, numVertices, arrays, minAlpha);
+        addBody(texture.groundBody, numVertices, arrays, minAlpha, shadow);
         if(!shadow)
             mapLook::addSprite(texture.groundBody, numVertices, getColourMinAlpha(texture, use), &arrays);
     } else
     {
-        spriteBatch::add(texture.texture, numVertices, arrays, minAlpha);
+        addBody(texture.texture, numVertices, arrays, minAlpha, shadow);
         if(!shadow)
             mapLook::addSprite(texture.texture, numVertices, getColourMinAlpha(texture, use), &arrays);
     }

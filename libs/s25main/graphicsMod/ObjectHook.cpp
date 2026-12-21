@@ -546,6 +546,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
             && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject
                 || obj.getGOT() == GO_Type::Granite))
         decoVariant_.emplace(pt);
+    if(captureMask::layerOf(obj) == captureMask::Layer::Nature)
+        lavaFoot_.emplace(world, pt);
     if(canSmoke(obj))
     {
         objectEffects().beginSmoke(checkedCast<const noCoordBase*>(&obj)->getPos());

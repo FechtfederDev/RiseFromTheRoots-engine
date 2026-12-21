@@ -12,6 +12,7 @@
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/core/UnwindCheck.h"
+#include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/millsails/MillSails.h"
 #include "hd/HdAssets.h"
 #include "gameTypes/MapCoordinates.h"
@@ -42,7 +43,8 @@ class noBase;
 /// - the HD variant of a tree and of the decoration of the map (environment and static objects, granite), chosen by
 ///   their node (hdAssets::VariantScope and hdAssets::NodeVariantScope, switch hd_variants),
 /// - the object list of the mask pass (objectList): the image records its objects, the mask pass of the same frame
-///   draws the list instead of going through the objects again (beginObjects).
+///   draws the list instead of going through the objects again (beginObjects),
+/// - whether granite and the decoration of the map stand in lava (lavaFoot).
 ///
 /// Display only: the scopes read the objects, never change them, and do nothing while the parts are switched off. The
 /// objects themselves know nothing of the mod.
@@ -95,6 +97,8 @@ private:
     std::optional<hdAssets::VariantScope> variant_;
     /// HD variant of the decoration of the map and of granite, each of its graphics among its own variants
     std::optional<hdAssets::NodeVariantScope> decoVariant_;
+    /// Granite and the decoration of the map standing in lava
+    std::optional<lavaFoot::NodeScope> lavaFoot_;
     UnwindCheck unwind_;
 };
 
