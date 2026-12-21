@@ -13,6 +13,11 @@
 // http://stackoverflow.com/questions/32444520/how-to-handle-destructors-in-dll-exported-interfaces
 IVideoDriver::~IVideoDriver() = default;
 
+namespace {
+/// Smallest GUI the game supports: the frame of the game interface needs 640x480 (CustomBorderBuilder::buildBorder)
+constexpr Extent minGuiSize(640, 480);
+} // namespace
+
 /**
  *  Konstruktor von @p VideoDriver.
  *
@@ -20,7 +25,7 @@ IVideoDriver::~IVideoDriver() = default;
  */
 VideoDriver::VideoDriver(VideoDriverLoaderInterface* CallBack)
     : CallBack(CallBack), initialized(false), displayMode_(DisplayMode::Windowed), renderSize_(0, 0),
-      scaledRenderSize_(0, 0), dpiScale_(1.f), guiScale_(100), autoGuiScale_(false)
+      scaledRenderSize_(0, 0), dpiScale_(1.f), guiScale_(100), autoGuiScale_(false), requestedGuiScale_(100)
 {
     std::fill(keyboard.begin(), keyboard.end(), false);
 }
@@ -89,10 +94,25 @@ void VideoDriver::setNewSize(VideoMode windowSize, Extent renderSize)
     const auto ratioXY = PointF(renderSize_) / PointF(windowSize_.width, windowSize_.height);
     dpiScale_ = (ratioXY.x + ratioXY.y) / 2.f; // use the average ratio of both axes
 
-    if(autoGuiScale_)
-        guiScale_ = GuiScale(getGuiScaleRange().recommendedPercent);
+    guiScale_ = fitGuiScale(autoGuiScale_ ? getGuiScaleRange().recommendedPercent : requestedGuiScale_);
 
     scaledRenderSize_ = guiScale_.screenToView<Extent>(renderSize);
+}
+
+GuiScale VideoDriver::fitGuiScale(unsigned percent) const
+{
+    // A GUI scale chosen for a large screen (e.g. 250% for 4K) must not shrink the GUI of a small window below the
+    // minimum, the game interface has no frame then. Only lowered where it would be too small, never below 100%.
+    if(renderSize_.x == 0 || renderSize_.y == 0)
+        return GuiScale(percent);
+    while(percent > 100u)
+    {
+        const auto guiSize = GuiScale(percent).screenToView<Extent>(renderSize_);
+        if(guiSize.x >= minGuiSize.x && guiSize.y >= minGuiSize.y)
+            break;
+        --percent;
+    }
+    return GuiScale(percent);
 }
 
 void VideoDriver::setGuiScalePercent(unsigned percent)
@@ -100,14 +120,16 @@ void VideoDriver::setGuiScalePercent(unsigned percent)
     autoGuiScale_ = (percent == 0);
     if(autoGuiScale_)
         percent = getGuiScaleRange().recommendedPercent;
+    requestedGuiScale_ = percent;
 
-    if(guiScale_.percent() == percent)
+    const GuiScale newGuiScale = fitGuiScale(percent);
+    if(guiScale_.percent() == newGuiScale.percent())
         return;
 
     // translate current mouse position to screen space
     const auto screenPos = guiScale_.viewToScreen(mouse_xy.pos);
 
-    guiScale_ = GuiScale(percent);
+    guiScale_ = newGuiScale;
     scaledRenderSize_ = guiScale_.screenToView<Extent>(renderSize_);
     CallBack->windowResized();
 

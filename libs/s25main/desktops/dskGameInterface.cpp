@@ -362,11 +362,14 @@ void dskGameInterface::msgPaintBefore()
     /// Padding of the figures
     const DrawPoint figPadding(12, 12);
     const DrawPoint screenSize(VIDEODRIVER.getRenderSize());
-    // Rahmen zeichnen
-    borders[0]->drawFull(DrawPoint(0, 0));                                      // oben (mit Ecken)
-    borders[1]->drawFull(DrawPoint(0, screenSize.y - figPadding.y));            // unten (mit Ecken)
-    borders[2]->drawFull(DrawPoint(0, figPadding.y));                           // links
-    borders[3]->drawFull(DrawPoint(screenSize.x - figPadding.x, figPadding.y)); // rechts
+    // Draw the frame (missing if the GUI is smaller than 640x480, see CustomBorderBuilder::buildBorder)
+    if(std::all_of(borders.begin(), borders.end(), [](const auto* border) { return border != nullptr; }))
+    {
+        borders[0]->drawFull(DrawPoint(0, 0));                                      // oben (mit Ecken)
+        borders[1]->drawFull(DrawPoint(0, screenSize.y - figPadding.y));            // unten (mit Ecken)
+        borders[2]->drawFull(DrawPoint(0, figPadding.y));                           // links
+        borders[3]->drawFull(DrawPoint(screenSize.x - figPadding.x, figPadding.y)); // rechts
+    }
 
     // The figure/statues and the button bar
     glArchivItem_Bitmap& imgFigLeftTop = *LOADER.getImageN("resource", 17);

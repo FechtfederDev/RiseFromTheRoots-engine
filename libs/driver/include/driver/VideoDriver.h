@@ -61,7 +61,11 @@ private:
     Extent renderSize_;       ///< Size of the renderable surface
     Extent scaledRenderSize_; ///< Size of the projection clipping area
 
-    float dpiScale_;    ///< Scale factor required to convert "normal" DPI to the display DPI
-    GuiScale guiScale_; ///< Scale factor applied to the user interface
-    bool autoGuiScale_; ///< Whether the recommended GUI scale is used
+    /// GUI scale for the requested percentage, lowered so the GUI keeps its minimum size in the current window
+    GuiScale fitGuiScale(unsigned percent) const;
+
+    float dpiScale_;             ///< Scale factor required to convert "normal" DPI to the display DPI
+    GuiScale guiScale_;          ///< Scale factor applied to the user interface
+    bool autoGuiScale_;          ///< Whether the recommended GUI scale is used
+    unsigned requestedGuiScale_; ///< GUI scale in percent as set, before fitting it to the window
 };
