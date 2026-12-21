@@ -11,6 +11,7 @@
 #include "graphicsMod/ObjectList.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/WallLight.h"
+#include "graphicsMod/millsails/MillSails.h"
 #include "hd/HdAssets.h"
 #include "gameTypes/MapCoordinates.h"
 #include <optional>
@@ -106,6 +107,8 @@ private:
     captureMask::ScopedLayer maskLayer_;
     gbuffer::FigureScope gbuffer_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
+    /// The sails of the mill of a working miller turn smoothly
+    std::optional<millSails::SailsScope> sails_;
 };
 
 /// GameWorldView::Draw: the object in the fog of war at node pt, drawn at pos

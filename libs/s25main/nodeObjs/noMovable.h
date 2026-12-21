@@ -44,6 +44,9 @@ public:
 
     void serialize(SerializedGameData& sgd) const override;
 
+    /// The event of the current walk or work step, nullptr if there is none
+    const GameEvent* getCurrentEvent() const { return current_ev; }
+
     /// Sets the position. Usually not required as all position changes are done by the walk functions
     void setPos(const MapPoint& pos) { this->pos = pos; }
 

@@ -1524,6 +1524,11 @@ unsigned getNumVariants(const glSmartBitmap& bmp)
     return numVariants(bmp, state().currentArea);
 }
 
+unsigned getNumVariants(const libsiedler2::ArchivItem_BitmapBase& bmp)
+{
+    return numVariants(bmp, state().currentArea);
+}
+
 unsigned chooseVariant(const MapPoint pt, const unsigned numVariants)
 {
     RTTR_Assert(numVariants > 0);

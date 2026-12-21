@@ -51,6 +51,8 @@ namespace {
 
     /// Steps of the animation of a fire per step of the original, for the fraction of its frame (fire::draw)
     constexpr unsigned FIRE_FRAME_STEPS = 16;
+    /// Fractions of a step of the work animation of the miller for the turn of the sails (millSails)
+    constexpr unsigned MILL_STEP_FRACTIONS = 64;
 
     /// Nodes the strips of the G-buffer margin reach beyond the sprites: one for the remainder of the division, one
     /// for the shift of the nodes (odd rows by half a node, walking figures by up to a node)
@@ -98,7 +100,7 @@ namespace {
             fire_ = nullptr;
         }
 
-        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin) override
+        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned /*color*/) override
         {
             const ITexture* texture = &bmp;
             if(!fire_)
@@ -601,6 +603,16 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
 {
     if(castShadow::isActive())
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
+    if(figure.getGOT() != GO_Type::NofMiller || millSails::getStage() == 0 || !hdAssets::isActive())
+        return;
+    const auto& miller = *checkedCast<const nofBuildingWorker*>(&figure);
+    if(miller.getState() == nofBuildingWorker::State::Work && miller.getCurrentEvent())
+    {
+        const unsigned step =
+          GAMECLIENT.interpolate(millSails::WORK_STEPS * MILL_STEP_FRACTIONS, miller.getCurrentEvent());
+        sails_.emplace(millSails::SailImages::of(world.getPlayer(miller.getPlayer()).nation),
+                       static_cast<float>(step) / static_cast<float>(MILL_STEP_FRACTIONS));
+    }
 }
 
 FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos)

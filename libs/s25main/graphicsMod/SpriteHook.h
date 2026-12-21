@@ -49,8 +49,8 @@ private:
 class Replacement
 {
 public:
-    /// True if the effect was drawn instead of bmp, whose origin is drawn at origin: the bitmap is left out
-    virtual bool replace(const glArchivItem_Bitmap& bmp, const Position& origin) = 0;
+    /// True if the effect was drawn instead of bmp, whose origin is drawn at origin in color: the bitmap is left out
+    virtual bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) = 0;
 
 protected:
     ~Replacement() = default;
@@ -68,7 +68,7 @@ private:
     Replacement* prev_;
 };
 /// glArchivItem_Bitmap::Draw, before anything else: true if an effect was drawn instead of bmp (see Replacement)
-bool replace(const glArchivItem_Bitmap& bmp, const Position& origin);
+bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color);
 /// Extends the areas of a single bitmap (size) drawn with this texture by its margin at the edges of the bitmap and
 /// moves the source area into the texture. Without margin nothing changes.
 void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea);

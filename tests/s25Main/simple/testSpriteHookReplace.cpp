@@ -14,7 +14,7 @@ class RecordingReplacement final : public graphicsMod::spriteHook::Replacement
 public:
     explicit RecordingReplacement(const glArchivItem_Bitmap& replaced) : replaced_(replaced) {}
 
-    bool replace(const glArchivItem_Bitmap& bmp, const Position& origin) override
+    bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned /*color*/) override
     {
         numAsked++;
         lastOrigin = origin;
@@ -36,17 +36,17 @@ BOOST_AUTO_TEST_CASE(OnlyAnOpenScopeReplacesItsBitmaps)
     namespace sh = graphicsMod::spriteHook;
     const glArchivItem_Bitmap_Raw smoke, other;
     const Position origin(12, -7);
-    BOOST_TEST(!sh::replace(smoke, origin));
+    BOOST_TEST(!sh::replace(smoke, origin, COLOR_WHITE));
 
     RecordingReplacement replacement(smoke);
     {
         const sh::ReplaceScope scope(replacement);
-        BOOST_TEST(sh::replace(smoke, origin));
-        BOOST_TEST(!sh::replace(other, origin));
+        BOOST_TEST(sh::replace(smoke, origin, COLOR_WHITE));
+        BOOST_TEST(!sh::replace(other, origin, COLOR_WHITE));
         BOOST_TEST(replacement.numAsked == 2u);
         BOOST_TEST(replacement.lastOrigin == origin);
     }
-    BOOST_TEST(!sh::replace(smoke, origin));
+    BOOST_TEST(!sh::replace(smoke, origin, COLOR_WHITE));
     BOOST_TEST(replacement.numAsked == 2u);
 }
 
@@ -59,11 +59,11 @@ BOOST_AUTO_TEST_CASE(InnerScopeHidesTheOuterOneUntilItEnds)
     const sh::ReplaceScope outerScope(outer);
     {
         const sh::ReplaceScope innerScope(inner);
-        BOOST_TEST(!sh::replace(outerBmp, origin));
-        BOOST_TEST(sh::replace(innerBmp, origin));
+        BOOST_TEST(!sh::replace(outerBmp, origin, COLOR_WHITE));
+        BOOST_TEST(sh::replace(innerBmp, origin, COLOR_WHITE));
         BOOST_TEST(outer.numAsked == 0u);
     }
-    BOOST_TEST(sh::replace(outerBmp, origin));
+    BOOST_TEST(sh::replace(outerBmp, origin, COLOR_WHITE));
     BOOST_TEST(outer.numAsked == 1u);
 }
 

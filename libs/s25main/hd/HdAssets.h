@@ -59,6 +59,8 @@ constexpr unsigned MAX_VARIANT = 15;
 /// Number of variants of the sprite in the current area: 1 + the highest variant of an entry bound to one of its
 /// layers (1 if it has none)
 unsigned getNumVariants(const glSmartBitmap& bmp);
+/// The same for a single bitmap drawn directly (glArchivItem_Bitmap)
+unsigned getNumVariants(const libsiedler2::ArchivItem_BitmapBase& bmp);
 /// Variant of the object at the node pt if numVariants (> 0) are there: fixed by the position and well spread, so
 /// neighbours differ without a pattern
 unsigned chooseVariant(MapPoint pt, unsigned numVariants);

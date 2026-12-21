@@ -291,6 +291,14 @@ msgstr ""
 msgid "HD variants by position (0 variant 0 everywhere)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Smooth mill sails"
+msgstr ""
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Mill sails with HD in-between images (0 original, 1 same speed, 2 slower, 3 half speed)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Holes in the middle"
 msgstr ""

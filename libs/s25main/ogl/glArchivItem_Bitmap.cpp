@@ -43,7 +43,7 @@ void glArchivItem_Bitmap::draw(Rect dstArea, Rect srcArea, unsigned color /*= CO
 
     // Graphics mod: an effect drawn instead of the sprite (smoke, fire)
     const Position origin = dstArea.getOrigin() - srcArea.getOrigin();
-    if(graphicsMod::spriteHook::replace(*this, origin))
+    if(graphicsMod::spriteHook::replace(*this, origin, color))
         return;
 
     std::array<Point<GLfloat>, 4> texCoords, vertices;

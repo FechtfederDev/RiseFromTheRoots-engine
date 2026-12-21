@@ -63,9 +63,9 @@ ReplaceScope::~ReplaceScope()
     currentReplacement = prev_;
 }
 
-bool replace(const glArchivItem_Bitmap& bmp, const Position& origin)
+bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, const unsigned color)
 {
-    return currentReplacement && currentReplacement->replace(bmp, origin);
+    return currentReplacement && currentReplacement->replace(bmp, origin, color);
 }
 
 Texture getTexture(glArchivItem_BitmapBase& bmp)
