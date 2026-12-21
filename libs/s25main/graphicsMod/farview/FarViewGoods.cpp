@@ -19,6 +19,7 @@
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/EnumRange.h"
 #include "helpers/containerUtils.h"
@@ -658,6 +659,7 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     glEnable(GL_BLEND);
     // The threads shine: their light is added to the map
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    uiPainter::Batch batch;
     for(const blueprint::GoldSegment& segment : blueprint::getGoldSegments())
     {
         if(segment.nodes.size() < 2)
@@ -680,10 +682,11 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
         {
             const PointF next = pos + getWay(a, b);
             for(const chronicleEffects::Strand& strand : strands)
-                chronicleEffects::drawStrand(strand, pos, next, time, same, THREAD_SIZE, color, scale);
+                chronicleEffects::addStrand(batch, strand, pos, next, time, same, THREAD_SIZE, color, scale);
             pos = next;
         }
     }
+    batch.draw();
     glPopAttrib();
 }
 

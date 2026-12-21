@@ -303,8 +303,8 @@ std::vector<Strand> getStrands(const Chronicle& c, float gf, float seconds)
     return strands;
 }
 
-void drawStrand(const Strand& strand, const PointF from, const PointF to, float seconds, const Transform& toDesktop,
-                float size, tok::Rgba color, float scale)
+void addStrand(uiPainter::Batch& batch, const Strand& strand, const PointF from, const PointF to, float seconds,
+               const Transform& toDesktop, float size, tok::Rgba color, float scale)
 {
     const PointF along = to - from;
     const float length = getDistance(from, to);
@@ -335,18 +335,19 @@ void drawStrand(const Strand& strand, const PointF from, const PointF to, float 
         const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(PIECES);
         const float dist = std::abs(t - light);
         const float gain = 1.f + (THREAD_LIGHT_GAIN * std::max(0.f, 1.f - (dist / THREAD_LIGHT_LENGTH)));
-        uiPainter::taperedLine({points[i], points[i + 1]}, {widths[i], widths[i + 1]},
-                               tok::withAlpha(color, std::min(1.f, gain * std::sin(math::PI * t) * strand.alpha)),
-                               scale);
+        batch.taperedLine({points[i], points[i + 1]}, {widths[i], widths[i + 1]},
+                          tok::withAlpha(color, std::min(1.f, gain * std::sin(math::PI * t) * strand.alpha)), scale);
     }
 }
 
 void drawThreads(const Chronicle& c, float gf, float seconds, const Transform& toDesktop, float size, tok::Rgba color,
                  float scale)
 {
+    uiPainter::Batch batch;
     for(const Strand& strand : getStrands(c, gf, seconds))
-        drawStrand(strand, chronicle::getWorldPos(strand.from), chronicle::getWorldPos(strand.to), seconds, toDesktop,
-                   size, color, scale);
+        addStrand(batch, strand, chronicle::getWorldPos(strand.from), chronicle::getWorldPos(strand.to), seconds,
+                  toDesktop, size, color, scale);
+    batch.draw();
 }
 
 } // namespace graphicsMod::chronicleEffects

@@ -348,29 +348,44 @@ namespace {
         return offsets;
     }
 
+    /// The triangles a strip of GL draws through the vertices, in the order and winding it draws them
+    void addStrip(Batch& batch, const std::vector<PointF>& vertices, const std::vector<uiTokens::Rgba>& colors)
+    {
+        RTTR_Assert(vertices.size() == colors.size());
+        for(size_t i = 0; i + 2 < vertices.size(); ++i)
+        {
+            const size_t first = (i % 2 == 0) ? i : i + 1;
+            const size_t second = (i % 2 == 0) ? i + 1 : i;
+            batch.addTriangle({vertices[first], vertices[second], vertices[i + 2]},
+                              {colors[first], colors[second], colors[i + 2]});
+        }
+    }
+
     /// A line through the points along the offsets of unit width: per point half the width inside the soft edges
     /// (inner) and up to their outside (outer). Three strips across the line: the soft left edge, the core, the soft
     /// right edge
     template<typename T_Point>
-    void drawLine(const std::vector<T_Point>& points, const std::vector<PointF>& offsets,
-                  const std::vector<float>& inner, const std::vector<float>& outer, uiTokens::Rgba color)
+    void addLine(Batch& batch, const std::vector<T_Point>& points, const std::vector<PointF>& offsets,
+                 const std::vector<float>& inner, const std::vector<float>& outer, uiTokens::Rgba color)
     {
         const uiTokens::Rgba clear = uiTokens::withAlpha(color, 0.f);
-        const UntexturedScope untextured;
         const auto strip = [&](float fromSign, const std::vector<float>& from, uiTokens::Rgba fromColor, float toSign,
                                const std::vector<float>& to, uiTokens::Rgba toColor) {
-            glBegin(GL_TRIANGLE_STRIP);
+            std::vector<PointF> vertices;
+            std::vector<uiTokens::Rgba> colors;
+            vertices.reserve(2 * points.size());
+            colors.reserve(2 * points.size());
             for(size_t i = 0; i < points.size(); ++i)
             {
                 const auto x = static_cast<float>(points[i].x);
                 const auto y = static_cast<float>(points[i].y);
                 const float f = fromSign * from[i], t = toSign * to[i];
-                setColor(fromColor);
-                glVertex2f(x + (offsets[i].x * f), y + (offsets[i].y * f));
-                setColor(toColor);
-                glVertex2f(x + (offsets[i].x * t), y + (offsets[i].y * t));
+                vertices.emplace_back(x + (offsets[i].x * f), y + (offsets[i].y * f));
+                colors.push_back(fromColor);
+                vertices.emplace_back(x + (offsets[i].x * t), y + (offsets[i].y * t));
+                colors.push_back(toColor);
             }
-            glEnd();
+            addStrip(batch, vertices, colors);
         };
         strip(1.f, outer, clear, 1.f, inner, color);
         strip(1.f, inner, color, -1.f, inner, color);
@@ -391,10 +406,27 @@ void polyline(const std::vector<DrawPoint>& points, float width, uiTokens::Rgba 
     const float edge = 1.f / scale;
     const std::vector<float> inner(points.size(), std::max(0.f, (width - edge) / 2.f));
     const std::vector<float> outer(points.size(), (width + edge) / 2.f);
-    drawLine(points, getOffsets(points, 1.f), inner, outer, color);
+    Batch batch;
+    addLine(batch, points, getOffsets(points, 1.f), inner, outer, color);
+    batch.draw();
 }
 
 void taperedLine(const std::vector<PointF>& points, const std::vector<float>& widths, uiTokens::Rgba color, float scale)
+{
+    Batch batch;
+    batch.taperedLine(points, widths, color, scale);
+    batch.draw();
+}
+
+void glow(const PointF& centre, float radius, uiTokens::Rgba color)
+{
+    Batch batch;
+    batch.glow(centre, radius, color);
+    batch.draw();
+}
+
+void Batch::taperedLine(const std::vector<PointF>& points, const std::vector<float>& widths, uiTokens::Rgba color,
+                        float scale)
 {
     RTTR_Assert(widths.size() == points.size());
     if(points.size() < 2 || color.a == 0)
@@ -408,24 +440,54 @@ void taperedLine(const std::vector<PointF>& points, const std::vector<float>& wi
         inner[i] = std::max(0.f, (width - edge) / 2.f);
         outer[i] = std::max(width, edge) / 2.f + (edge / 2.f);
     }
-    drawLine(points, getOffsets(points, 1.f), inner, outer, color);
+    addLine(*this, points, getOffsets(points, 1.f), inner, outer, color);
 }
 
-void glow(const PointF& centre, float radius, uiTokens::Rgba color)
+void Batch::glow(const PointF& centre, float radius, uiTokens::Rgba color)
 {
     if(radius <= 0.f || color.a == 0)
         return;
-    const UntexturedScope untextured;
-    glBegin(GL_TRIANGLE_FAN);
-    setColor(color);
-    glVertex2f(centre.x, centre.y);
-    setColor(uiTokens::withAlpha(color, 0.f));
-    for(unsigned i = 0; i <= CIRCLE_SEGMENTS; ++i)
-    {
+    // The triangles of a fan round the centre
+    const uiTokens::Rgba clear = uiTokens::withAlpha(color, 0.f);
+    const auto getRim = [&](unsigned i) {
         const float angle = static_cast<float>(i) * 2.f * math::PI / CIRCLE_SEGMENTS;
-        glVertex2f(centre.x + (radius * std::cos(angle)), centre.y + (radius * std::sin(angle)));
-    }
-    glEnd();
+        return PointF(centre.x + (radius * std::cos(angle)), centre.y + (radius * std::sin(angle)));
+    };
+    for(unsigned i = 0; i < CIRCLE_SEGMENTS; ++i)
+        addTriangle({centre, getRim(i), getRim(i + 1)}, {color, clear, clear});
+}
+
+void Batch::addTriangle(const std::array<PointF, 3>& corners, const std::array<uiTokens::Rgba, 3>& colors)
+{
+    for(unsigned i = 0; i < corners.size(); ++i)
+        addVertex(corners[i], colors[i]);
+}
+
+void Batch::addVertex(const PointF& pos, const uiTokens::Rgba color)
+{
+    positions_.push_back(pos.x);
+    positions_.push_back(pos.y);
+    colors_.insert(colors_.end(), {color.r, color.g, color.b, color.a});
+}
+
+void Batch::draw()
+{
+    if(positions_.empty())
+        return;
+    const UntexturedScope untextured;
+    // The vertices come from memory: no buffer bound, the arrays of the caller back after the draw
+    glPushClientAttrib(GL_CLIENT_VERTEX_ARRAY_BIT);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    glDisableClientState(GL_NORMAL_ARRAY);
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glEnableClientState(GL_COLOR_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 0, positions_.data());
+    glColorPointer(4, GL_UNSIGNED_BYTE, 0, colors_.data());
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(positions_.size() / 2));
+    glPopClientAttrib();
+    positions_.clear();
+    colors_.clear();
 }
 
 void fillGradientQuad(const std::array<PointF, 4>& corners, const std::array<uiTokens::Rgba, 4>& colors)

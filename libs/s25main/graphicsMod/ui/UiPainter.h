@@ -9,6 +9,7 @@
 #include "Rect.h"
 #include "UiTokens.h"
 #include <array>
+#include <cstdint>
 #include <vector>
 
 /// Shapes of the interface theme drawn with the fixed function of GL in units of the interface. Edges are put on whole
@@ -85,6 +86,28 @@ void taperedLine(const std::vector<PointF>& points, const std::vector<float>& wi
                  float scale);
 /// Round light from the colour in the centre to nothing at the radius
 void glow(const PointF& centre, float radius, uiTokens::Rgba color);
+
+/// Shapes collected to be drawn in one call of GL instead of vertex by vertex: many threads or roads of a view cost
+/// one draw. The triangles are those the shapes draw alone, in the same order, so the image is the same.
+class Batch
+{
+public:
+    /// taperedLine into the batch
+    void taperedLine(const std::vector<PointF>& points, const std::vector<float>& widths, uiTokens::Rgba color,
+                     float scale);
+    /// glow into the batch
+    void glow(const PointF& centre, float radius, uiTokens::Rgba color);
+    /// Triangle with a colour per corner
+    void addTriangle(const std::array<PointF, 3>& corners, const std::array<uiTokens::Rgba, 3>& colors);
+    /// Draws the triangles collected with the state of GL set (blending, matrices) and forgets them
+    void draw();
+
+private:
+    void addVertex(const PointF& pos, uiTokens::Rgba color);
+
+    std::vector<float> positions_;
+    std::vector<uint8_t> colors_;
+};
 /// Quadrilateral with a colour per corner, blended between them (beams of light)
 void fillGradientQuad(const std::array<PointF, 4>& corners, const std::array<uiTokens::Rgba, 4>& colors);
 

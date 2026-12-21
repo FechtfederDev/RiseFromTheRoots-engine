@@ -11,6 +11,10 @@
 
 /// Effects of the chronicle of the title pages on top of its line drawing: the border growing out of a new military
 /// building, a beam of light on a finished building and faint threads flowing between neighbouring flags
+namespace graphicsMod::uiPainter {
+class Batch;
+}
+
 namespace graphicsMod::chronicleEffects {
 
 /// A point of the border with its opacity (0..1) while the border grows or shrinks
@@ -52,9 +56,10 @@ float getDistance(PointF a, PointF b);
 /// getStrands)
 std::vector<Strand> getStrandsBetween(MapPoint a, MapPoint b, float seconds);
 /// A strand from the point from to the point to (pixels of the world, as the flags of the strand stand) as it sways and
-/// carries its light at the time in seconds; size scales its width, scale is the pixels of the screen per unit
-void drawStrand(const Strand& strand, PointF from, PointF to, float seconds, const Transform& toDesktop, float size,
-                uiTokens::Rgba color, float scale);
+/// carries its light at the time in seconds, into the batch; size scales its width, scale is the pixels of the screen
+/// per unit
+void addStrand(uiPainter::Batch& batch, const Strand& strand, PointF from, PointF to, float seconds,
+               const Transform& toDesktop, float size, uiTokens::Rgba color, float scale);
 
 /// Faint threads between neighbouring flags that sway and carry a wandering light at the time in seconds
 void drawThreads(const chronicle::Chronicle& chronicle, float gf, float seconds, const Transform& toDesktop, float size,
