@@ -16,6 +16,7 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/wind/ForestWind.h"
 #include "hd/HdAssets.h"
 #include "ogl/glArchivItem_BitmapBase.h"
 #include "ogl/glBitmapItem.h"
@@ -46,6 +47,28 @@ namespace {
             spriteBatch::flush();
             if(lavaFoot::draw(texture, numVertices, arrays, minAlpha))
                 return;
+        }
+        // A tree in a gust: its body in strips that lean, the lighter leaves added on top
+        if(!shadow && numVertices == QUAD_VERTICES && forestWind::currentSway())
+        {
+            forestWind::Strips strips;
+            if(forestWind::shear(arrays, numVertices, strips))
+            {
+                Arrays leaning = arrays;
+                leaning.vertices = strips.vertices.data();
+                leaning.texCoords = strips.texCoords.data();
+                // (a constant color stays one, the batch leaves it as the current color)
+                if(arrays.colors)
+                    leaning.colors = strips.colors.data();
+                spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha);
+                if(!strips.lightColors.empty() && spriteBatch::canShade())
+                {
+                    leaning.colors = strips.lightColors.data();
+                    spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, 0.f,
+                                     spriteBatch::Blend::add);
+                }
+                return;
+            }
         }
         spriteBatch::add(texture, numVertices, arrays, minAlpha);
     }

@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/millsails/MillSails.h"
+#include "graphicsMod/wind/ForestWind.h"
 #include "hd/HdAssets.h"
 #include "gameTypes/MapCoordinates.h"
 #include <optional>
@@ -102,6 +103,8 @@ private:
     std::optional<hdAssets::NodeVariantScope> decoVariant_;
     /// Granite and the decoration of the map standing in lava
     std::optional<lavaFoot::NodeScope> lavaFoot_;
+    /// A tree leaning in the gusts
+    std::optional<forestWind::TreeScope> wind_;
     UnwindCheck unwind_;
 };
 

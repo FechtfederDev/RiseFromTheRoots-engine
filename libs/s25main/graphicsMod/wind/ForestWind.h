@@ -1,0 +1,105 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "graphicsMod/frame/SpriteDraw.h"
+#include <glad/glad.h>
+#include <optional>
+#include <vector>
+
+/// Gusts running through the forests (graphics mod, prototype): a wide field of gusts moves over the map with the wind
+/// of the clouds (cloudShadow::WIND_DIRECTION); the crowns of the trees lean with the wind while a gust passes, swing
+/// back a little after it, and the leaves show their lighter underside in it. The trunks stay where they are: a
+/// sprite is cut into strips across and each strip moves the more the higher it is (the move grows with the square of
+/// the height above the foot).
+///
+/// The field is a pure function of the position of the node on the ground plane (x, y * frame::GROUND_Y_SCALE) and the
+/// time, a sum of three travelling waves whose wave numbers fit the map a whole number of times, so the gusts run on
+/// over the border of the map without a seam, and no tree has a phase of its own: one sees a wave go through the
+/// forest. Time as the clouds (cloudShadow::getSeconds: real time, with reproducible frames the time of the game).
+///
+/// Display only: the sprites of the trees keep their texture, only the corners of the quads of the body move (the mask
+/// pass, shadows and the object list keep the sprite as the original draws it). Without the setting "wind_forest" (the
+/// default 0) nothing changes.
+namespace graphicsMod::forestWind {
+
+/// The values of the settings in their units
+struct Params
+{
+    /// Largest lean of the crown against the vertical (degrees)
+    float tiltDeg = 9.f;
+    /// Speed of the gusts over the ground (nodes per second)
+    float speedNodesPerSec = 4.f;
+    /// Width of a gust across its way (nodes); the gusts follow each other at twice this distance
+    float widthNodes = 9.f;
+    /// Share of the lean the crown swings back beyond upright after the gust (0 .. 1)
+    float recoil = 0.3f;
+    /// Brightening of the leaves in the middle of a gust (0 .. 1: share of their colour added at the top)
+    float brighten = 0.5f;
+};
+/// The settings now; unchanged defaults without register entries are the values above
+Params getParams();
+/// True if the setting is on
+bool isOn();
+
+/// Time the swing back lags behind the gust (seconds)
+constexpr double RECOIL_LAG_S = 0.8;
+/// Strips a sprite is cut into across, and the exponent of the weight of the height of a strip
+constexpr unsigned NUM_STRIPS = 4;
+constexpr float HEIGHT_EXPONENT = 2.f;
+/// Gusts weaker than this brighten nothing
+constexpr float MIN_BRIGHT = 0.04f;
+/// Tint of the added light (display colour: a little yellow, the underside of leaves)
+constexpr GLubyte TINT[3] = {255, 252, 210};
+
+/// The position of a node on the ground plane in world pixels and the size of the map the same way
+PointF getGroundPos(int nodeX, int nodeY);
+PointF getGroundSize(unsigned width, unsigned height);
+
+/// What a tree gets at a time: gust (0 .. 1, strength of the gust at the node) and lean (-recoil .. 1, the lean in
+/// units of the largest lean, negative while it swings back)
+struct Sway
+{
+    float gust = 0.f;
+    float lean = 0.f;
+};
+/// The field at a point of the ground plane at a time; mapSize in the same plane (period of the waves)
+Sway getSway(const PointF& groundPos, const PointF& mapSize, double seconds, const Params& params);
+
+/// The sprite of the body as a strip of quads leaning to the side of the wind
+struct Strips
+{
+    std::vector<GLfloat> vertices, texCoords;
+    std::vector<GLubyte> colors;
+    /// The same quads with the tint for the added light (alpha: brightening)
+    std::vector<GLubyte> lightColors;
+    unsigned numVertices = 0;
+};
+/// Cuts the quad (4 vertices, upright rectangle as the sprite classes draw them) into NUM_STRIPS strips and moves them
+/// by the lean; false if the quad is no upright rectangle (nothing changes). lightAlpha: brightening at the top (0 ..
+/// 1), rising with the height. direction: +1 right, -1 left.
+bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& params, float direction, Strips& out);
+
+/// While an instance exists, the quads of the bodies collected (spriteHook::collect) lean in the wind of the node. Set
+/// around trees by the object hook.
+class TreeScope
+{
+public:
+    TreeScope(int nodeX, int nodeY, unsigned mapWidth, unsigned mapHeight);
+    ~TreeScope();
+    TreeScope(const TreeScope&) = delete;
+    TreeScope& operator=(const TreeScope&) = delete;
+
+private:
+    std::optional<Sway> prev_;
+};
+/// The sway of the tree being drawn (nullopt: outside a tree or switched off)
+const std::optional<Sway>& currentSway();
+/// Strips for the sprite of the tree being drawn if it sways in this gust: its quads and the quads of the added light
+/// (empty lightColors: no brightening). false: draw the sprite as it is.
+bool shear(const frame::SpriteArrays& in, GLsizei numVertices, Strips& out);
+
+} // namespace graphicsMod::forestWind

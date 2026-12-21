@@ -110,7 +110,7 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 5> sliderPages = {{
+const std::array<SliderPage, 6> sliderPages = {{
   {gettext_noop("Mud bank"),
    graphicsMod::reg::Key::water_mud_bank,
    {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -128,6 +128,13 @@ const std::array<SliderPage, 5> sliderPages = {{
    {{graphicsMod::reg::Key::lava_glow_reach_nodes, graphicsMod::reg::Key::lava_glow_strength_percent,
      graphicsMod::reg::Key::lava_glow_flicker_percent, graphicsMod::reg::Key::lava_glow_period_s}},
    {{gettext_noop("Reach"), gettext_noop("Strength"), gettext_noop("Flicker depth"), gettext_noop("Flicker period")}}},
+  {gettext_noop("Wind in the forests"),
+   graphicsMod::reg::Key::wind_forest,
+   {{graphicsMod::reg::Key::wind_forest_tilt_deg, graphicsMod::reg::Key::wind_forest_speed_nodes_s,
+     graphicsMod::reg::Key::wind_forest_width_nodes, graphicsMod::reg::Key::wind_forest_recoil_percent,
+     graphicsMod::reg::Key::wind_forest_brighten_percent}},
+   {{gettext_noop("Lean"), gettext_noop("Speed of the gusts"), gettext_noop("Width of a gust"),
+     gettext_noop("Swing back"), gettext_noop("Lighter leaves")}}},
   {gettext_noop("Far view military"),
    graphicsMod::reg::Key::far_view,
    {{graphicsMod::reg::Key::far_view_military_look, graphicsMod::reg::Key::far_view_aura_edge_px,
@@ -295,6 +302,10 @@ std::string getSliderText(const graphicsMod::reg::Key key, const int value)
     };
     if(endsWith("_px"))
         return helpers::toString(value) + " px";
+    if(endsWith("_deg"))
+        return helpers::toString(value) + " \u00b0";
+    if(endsWith("_nodes_s"))
+        return helpers::toString(value) + " " + _("nodes") + "/s";
     if(endsWith("_ms"))
         return helpers::toString(value) + " ms";
     if(endsWith("_percent"))
