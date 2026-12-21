@@ -11,6 +11,7 @@
 #include "graphicsMod/ObjectList.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/WallLight.h"
+#include "graphicsMod/core/UnwindCheck.h"
 #include "graphicsMod/millsails/MillSails.h"
 #include "hd/HdAssets.h"
 #include "gameTypes/MapCoordinates.h"
@@ -65,7 +66,8 @@ void endObjects();
 /// (the margin pass moves the projection only)
 void drawGBufferMargin(const GameWorldView& view);
 
-/// GameWorldView::drawObject: the object at node pt, drawn at pos
+/// GameWorldView::drawObject: the object at node pt, drawn at pos. Left by an exception, the effects of the mod that
+/// follow the object (the flames of a fire) are not drawn.
 class NodeScope
 {
 public:
@@ -91,6 +93,7 @@ private:
     std::optional<hdAssets::VariantScope> variant_;
     /// HD variant of the decoration of the map, each of its graphics among its own variants
     std::optional<hdAssets::NodeVariantScope> decoVariant_;
+    UnwindCheck unwind_;
 };
 
 /// GameWorldView::drawFigures and the objects drawn between the rows: the figure (settler, animal, ship, fight) drawn

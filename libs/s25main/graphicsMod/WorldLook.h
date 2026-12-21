@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "graphicsMod/core/UnwindCheck.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -105,7 +106,8 @@ bool readMask(std::vector<uint8_t>& rgba, unsigned& width, unsigned& height);
 /// Brackets the drawing of the game world in GameWorldView::Draw: while the look is shown, finish() applies the
 /// shaders to what was drawn since construction (the mask, if the look needs it, is drawn in the constructor).
 /// Inactive in the mask pass of the capture mode, while suppressed and when drawn recursively. While it exists, the
-/// viewer of the view is the viewer of the frame context (graphicsMod::frame::World::viewer).
+/// viewer of the view is the viewer of the frame context (graphicsMod::frame::World::viewer). Left by an exception, it
+/// applies nothing (UnwindCheck).
 class DrawScope
 {
 public:
@@ -132,6 +134,8 @@ private:
         std::array<float, 16> projection, modelview;
     };
     void drawMask(const Mask& mask);
+    /// Ends the scope without applying the look
+    void abandon();
 
     GameWorldView& view_;
     bool active_;
@@ -139,6 +143,7 @@ private:
     /// View of the frame context before this scope (graphicsMod::frame::World): restored by the destructor
     float prevZoom_, prevScreenArea_, prevScreenPerView_;
     std::optional<Mask> mask_;
+    UnwindCheck unwind_;
 };
 
 /// True if what is drawn of the world now gets the new look: the look is shown, not suppressed and this is not a

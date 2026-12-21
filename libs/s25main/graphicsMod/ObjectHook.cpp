@@ -85,11 +85,16 @@ namespace {
             pt_ = fire.getPos();
             pos_ = pos;
         }
-        /// After the object (its sprites are not replaced anymore): the flames of the fire on its heap
-        void endObject()
+        /// After the object (its sprites are not replaced anymore): the flames of the fire on its heap, if isDrawn
+        void endObject(const bool isDrawn)
         {
             if(!fire_)
                 return;
+            if(!isDrawn)
+            {
+                fire_ = nullptr;
+                return;
+            }
             const unsigned duration = fire_->getAnimationDuration();
             const unsigned progress = GAMECLIENT.interpolate(duration, fire_->getDeadEvent());
             const float frame =
@@ -590,7 +595,7 @@ NodeScope::~NodeScope()
     if(effects_)
     {
         effects_.reset();
-        objectEffects().endObject();
+        objectEffects().endObject(!unwind_.isUnwinding());
     }
     // Smoke from a shader instead of its sprite: the mask pass draws the object again (with the sprite)
     if(plumes_ && smoke::getDrawCount() != *plumes_)

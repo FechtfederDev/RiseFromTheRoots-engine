@@ -15,19 +15,58 @@
 #include "rttr/test/random.hpp"
 #include <glad/glad.h>
 #include <boost/test/unit_test.hpp>
+#include <stdexcept>
 
 BOOST_AUTO_TEST_SUITE(GameWorldViewTests)
 
 namespace {
 using EmptyWorldFixture1P = WorldFixture<CreateEmptyWorld, 1>;
 
-// GL state calls of captureMask::end, not provided by the dummy renderer of the tests
+// GL state calls of captureMask::end and of the draws of the mask pass, not provided by the dummy renderer of the tests
 void APIENTRY noTexEnvi(GLenum, GLenum, GLint) {}
 void APIENTRY noTexEnvf(GLenum, GLenum, GLfloat) {}
 void APIENTRY noTexEnvfv(GLenum, GLenum, const GLfloat*) {}
 void APIENTRY noColorMask(GLboolean, GLboolean, GLboolean, GLboolean) {}
 void APIENTRY noAlphaFunc(GLenum, GLfloat) {}
 void APIENTRY noEnable(GLenum) {}
+void APIENTRY noDisable(GLenum) {}
+
+void stubMaskGl()
+{
+    if(glTexEnvi)
+        return;
+    glTexEnvi = noTexEnvi;
+    glTexEnvf = noTexEnvf;
+    glTexEnvfv = noTexEnvfv;
+    glColorMask = noColorMask;
+    glAlphaFunc = noAlphaFunc;
+    glEnable = noEnable;
+    glDisable = noDisable;
+}
+
+unsigned numDrawArrays = 0;
+void APIENTRY countDrawArrays(GLenum, GLint, GLsizei)
+{
+    numDrawArrays++;
+}
+
+/// Number of draws of a surface batch of the mask pass with one run, left by an exception if isThrown
+unsigned drawSurfaceBatch(const bool isThrown)
+{
+    const auto prevDrawArrays = glDrawArrays;
+    glDrawArrays = countDrawArrays;
+    numDrawArrays = 0;
+    try
+    {
+        captureMask::SurfaceBatch batch(GL_TRIANGLES);
+        batch.add(0, 3);
+        if(isThrown)
+            throw std::runtime_error("fault in drawing");
+    } catch(const std::runtime_error&)
+    {}
+    glDrawArrays = prevDrawArrays;
+    return numDrawArrays;
+}
 } // namespace
 
 BOOST_FIXTURE_TEST_CASE(HasCorrectDrawCoords, EmptyWorldFixture1P)
@@ -135,15 +174,7 @@ BOOST_FIXTURE_TEST_CASE(TreesCountOnceWithMaskPass, EmptyWorldFixture1P)
     tree.draw(DrawPoint(10, 10));
     BOOST_TEST(noTree::queryDrawCounter() == 1u);
 
-    if(!glTexEnvi)
-    {
-        glTexEnvi = noTexEnvi;
-        glTexEnvf = noTexEnvf;
-        glTexEnvfv = noTexEnvfv;
-        glColorMask = noColorMask;
-        glAlphaFunc = noAlphaFunc;
-        glEnable = noEnable;
-    }
+    stubMaskGl();
     captureMask::begin({});
     graphicsMod::objectHook::beginObjects(view);
     tree.draw(DrawPoint(10, 10));
@@ -153,6 +184,17 @@ BOOST_FIXTURE_TEST_CASE(TreesCountOnceWithMaskPass, EmptyWorldFixture1P)
 
     tree.draw(DrawPoint(10, 10));
     BOOST_TEST(noTree::queryDrawCounter() == 2u);
+}
+
+BOOST_AUTO_TEST_CASE(SurfaceBatchLeftByExceptionDrawsNothing)
+{
+    // The runs of the mask pass are drawn at the end of the batch, but not while an exception leaves it (the crash
+    // handler of the game after a fault in drawing)
+    stubMaskGl();
+    captureMask::begin({});
+    BOOST_TEST(drawSurfaceBatch(false) == 1u);
+    BOOST_TEST(drawSurfaceBatch(true) == 0u);
+    captureMask::end();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -633,13 +633,26 @@ void DrawScope::drawMask(const Mask& mask)
 
 DrawScope::~DrawScope()
 {
-    finish();
+    // Left by an exception: neither the mask pass (it draws the world again) nor the passes over what was drawn
+    if(unwind_.isUnwinding())
+        abandon();
+    else
+        finish();
     // (the mask pass draws the world again in a scope of its own: the view of this scope stays for what follows it)
     graphicsMod::frame::World& world = context().world;
     world.viewer = prevViewer_;
     world.zoom = prevZoom_;
     world.screenArea = prevScreenArea_;
     world.screenPerView = prevScreenPerView_;
+}
+
+void DrawScope::abandon()
+{
+    if(!active_)
+        return;
+    active_ = false;
+    mask_.reset();
+    context().lookDrawing = false;
 }
 
 void DrawScope::finish()

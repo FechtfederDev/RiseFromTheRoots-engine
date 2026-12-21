@@ -975,7 +975,8 @@ StripScope::~StripScope()
 {
     if(!set_)
         return;
-    flushBodies();
+    if(!unwind_.isUnwinding())
+        flushBodies();
     const State& s = state();
     glScissor(s.scissor[0], s.scissor[1], s.scissor[2], s.scissor[3]);
 }

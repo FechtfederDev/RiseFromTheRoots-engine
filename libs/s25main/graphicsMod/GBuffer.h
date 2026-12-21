@@ -6,6 +6,7 @@
 
 #include "DrawPoint.h"
 #include "Point.h"
+#include "graphicsMod/core/UnwindCheck.h"
 #include "gameTypes/MapCoordinates.h"
 #include <array>
 #include <cstdint>
@@ -221,7 +222,8 @@ enum class Strip
     Left,
     Top
 };
-/// In the margin pass: what is drawn is cut to the strip. Outside of it nothing happens.
+/// In the margin pass: what is drawn is cut to the strip. Outside of it nothing happens. Left by an exception, the
+/// bodies recorded in the strip are not drawn.
 class StripScope
 {
 public:
@@ -232,6 +234,7 @@ public:
 
 private:
     bool set_;
+    UnwindCheck unwind_;
 };
 
 /// The G-buffer of the last mask pass as a texture, for the passes of the same frame that read it (objectShadow).

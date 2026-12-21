@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "graphicsMod/core/UnwindCheck.h"
 #include <glad/glad.h>
 #include <cstdint>
 #include <vector>
@@ -119,12 +120,17 @@ void multiDrawArrays(GLenum mode, const GLint* firsts, const GLsizei* counts, GL
 /// Consecutive surface draws with the same state (the runs of one terrain texture at one offset): replaces
 /// glDrawArrays as drawSurface. Outside of the mask pass each run is drawn at once. In the mask pass the runs are
 /// collected and drawn with one call (glMultiDrawArrays) and the state is set once: at small zoom the terrain has
-/// thousands of runs per frame, each with the state of a draw of the mask pass.
+/// thousands of runs per frame, each with the state of a draw of the mask pass. Left by an exception, the collected
+/// runs are not drawn.
 class SurfaceBatch
 {
 public:
     explicit SurfaceBatch(GLenum mode) : mode_(mode) {}
-    ~SurfaceBatch() { flush(); }
+    ~SurfaceBatch()
+    {
+        if(!unwind_.isUnwinding())
+            flush();
+    }
     SurfaceBatch(const SurfaceBatch&) = delete;
     SurfaceBatch& operator=(const SurfaceBatch&) = delete;
 
@@ -136,6 +142,7 @@ private:
     GLenum mode_;
     std::vector<GLint> firsts_;
     std::vector<GLsizei> counts_;
+    graphicsMod::UnwindCheck unwind_;
 };
 /// Sprite of numQuads quads from the current vertex arrays. The first quad is the body, whose semi-transparent
 /// pixels are its shadow; a second quad is the player color layer (numQuads == 8). Replaces glDrawArrays.
