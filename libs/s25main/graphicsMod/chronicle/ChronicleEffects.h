@@ -1,0 +1,41 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Chronicle.h"
+#include "graphicsMod/ui/UiTokens.h"
+#include <functional>
+#include <vector>
+
+/// Effects of the chronicle of the title pages on top of its line drawing: the border growing out of a new military
+/// building, a beam of light on a finished building and faint threads flowing between neighbouring flags
+namespace graphicsMod::chronicleEffects {
+
+/// A point of the border with its opacity (0..1) while the border grows or shrinks
+struct BorderDot
+{
+    MapPoint pt;
+    float alpha;
+};
+
+/// The border at the game frame: a new sample grows within growFrames from the military building finished since the
+/// sample before (from the HQ if there is none), the points it lost fade out in that time
+std::vector<BorderDot> getGrowingBorder(const chronicle::Chronicle& chronicle, float gf, float growFrames);
+
+/// Maps a point in pixels of the world to the desktop
+using Transform = std::function<PointF(PointF)>;
+
+/// Beams of light on the buildings finished within lightFrames before the game frame; size is the scale of the world
+void drawLights(const chronicle::Chronicle& chronicle, float gf, float lightFrames, const Transform& toDesktop,
+                float size, float alpha);
+
+/// Pairs of placed flags close enough to be joined by a thread, each pair once
+std::vector<std::pair<MapPoint, MapPoint>> getThreadPairs(const chronicle::Chronicle& chronicle, float gf);
+
+/// Faint threads between neighbouring flags that sway and carry a wandering light at the time in seconds
+void drawThreads(const chronicle::Chronicle& chronicle, float gf, float seconds, const Transform& toDesktop, float size,
+                 uiTokens::Rgba color, float scale);
+
+} // namespace graphicsMod::chronicleEffects
