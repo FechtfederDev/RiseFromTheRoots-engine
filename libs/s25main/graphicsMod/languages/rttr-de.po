@@ -3843,3 +3843,15 @@ msgid ""
 msgstr ""
 "Natürliche Küste: was am Rand von Tümpeln und ruhigem Wasser mindestens von "
 "den Wellen bleibt, in Prozent derer der offenen Küste"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Waves on large lakes"
+msgstr "Wellen auf großen Seen"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: how open a large lake is for the wind, in percent of the open "
+"sea; the larger the lake, the more of it, ponds keep calm"
+msgstr ""
+"Natürliche Küste: wie offen ein großer See für den Wind ist, in Prozent der "
+"offenen See; je größer der See, desto mehr davon, Tümpel bleiben ruhig"

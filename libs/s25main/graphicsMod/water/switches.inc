@@ -149,3 +149,8 @@ GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 70, 70, Swit
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: what is left at least of the waves at the rim of ponds and calm water, in "
                        "percent of those of the open coast"))
+GM_SLIDER(water_natural_lake_percent, water_natural, gettext_noop("Waves on large lakes"))
+GM_SWITCH(water_natural_lake_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: how open a large lake is for the wind, in percent of the open sea; the larger "
+                       "the lake, the more of it, ponds keep calm"))

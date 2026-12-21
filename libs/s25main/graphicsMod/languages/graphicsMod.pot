@@ -3832,3 +3832,13 @@ msgid ""
 "Natural coast: what is left at least of the waves at the rim of ponds and "
 "calm water, in percent of those of the open coast"
 msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Waves on large lakes"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: how open a large lake is for the wind, in percent of the open "
+"sea; the larger the lake, the more of it, ponds keep calm"
+msgstr ""
