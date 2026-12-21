@@ -2498,3 +2498,7 @@ msgstr "Ansicht Waren und Wege: die Kategorie, deren Waren alle zugleich gezeigt
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Category (window of the goods)"
 msgstr "Kategorie (Warenfenster)"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Transport order"
+msgstr "Transportreihenfolge"

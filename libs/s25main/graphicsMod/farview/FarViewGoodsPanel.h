@@ -4,19 +4,26 @@
 
 #pragma once
 
+#include "DrawPoint.h"
 #include "Point.h"
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/ui/UiFont.h"
+#include "graphicsMod/ui/UiTokens.h"
+#include "ogl/FontStyle.h"
 #include "gameTypes/GoodTypes.h"
 #include <optional>
+#include <string>
 #include <vector>
 
 class GamePlayer;
+class ITexture;
 
 /// The window of the goods at the left of the goods and roads view as a plan: all goods of goods::GOODS by their
 /// categories with the amounts in the stock of the player, as the window of the stock shows them. A click on a good or
 /// on the name of a category chooses it (goods::chooseGood, goods::chooseCategory). Display only: it reads the stock of
-/// the own player and nothing else.
+/// the own player and nothing else. The line under the goods opens the list of the transport order beside the window
+/// (FarViewTransportOrder).
 namespace graphicsMod::farView::goodsPanel {
 
 /// The heading of a category
@@ -37,6 +44,8 @@ struct Layout
     Rect frame;
     std::vector<Heading> headings;
     std::vector<Cell> cells;
+    /// The line under the goods that opens and closes the list of the transport order
+    Rect orderLine;
 };
 /// The window for a screen of this size, floating a little off its left edge and centred in its height
 Layout getLayout(const Extent& screenSize);
@@ -47,6 +56,7 @@ struct Hit
     bool isInside = false;
     std::optional<GoodType> good;
     std::optional<goods::Category> category;
+    bool isOrderLine = false;
 };
 Hit getHit(const Layout& layout, const Position& pos);
 
@@ -56,7 +66,23 @@ bool isShown();
 unsigned getAmount(const GamePlayer& player, GoodType good);
 /// Draws the window with the stock of player, if it is shown
 void draw(const GamePlayer& player);
-/// Chooses what a click hits; true if it is inside the window (the click is used up)
-bool onClick(const Position& pos);
+/// Chooses what a click hits; true if it is inside the window or the list of the transport order (the click is used
+/// up)
+bool onClick(const Position& pos, const GamePlayer& player);
+/// Hands the move to the list of the transport order; true while it drags an entry
+bool onMouseMove(const Position& pos, const GamePlayer& player);
+/// Hands the release to the list of the transport order; true if it dragged an entry
+bool onLeftUp(const Position& pos, const GamePlayer& player);
+
+/// Parts of the drawing the window shares with the list of the transport order
+void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,
+              uiTokens::Rgba color);
+/// The picture centred in the box, enlarged by a whole factor as far as it fits (the texture draws itself shifted by
+/// its origin)
+void drawPicture(ITexture& texture, const Rect& box);
+/// The frame of a floating window with its shadow
+void drawFrame(const Rect& frame);
+/// A heading in capitals over a line, in the colour of the choice if chosen
+void drawHeadingLine(const Rect& rect, const std::string& name, bool isChosen);
 
 } // namespace graphicsMod::farView::goodsPanel

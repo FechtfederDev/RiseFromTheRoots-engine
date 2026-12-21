@@ -149,11 +149,11 @@ void draw(const GamePlayer& player)
     goodsPanel::draw(player);
 }
 
-bool onClick(const Position& pos, const GamePlayer& /*player*/)
+bool onClick(const Position& pos, const GamePlayer& player)
 {
     if(!isShown())
         return false;
-    if(goodsPanel::onClick(pos))
+    if(goodsPanel::onClick(pos, player))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
     {
@@ -164,14 +164,14 @@ bool onClick(const Position& pos, const GamePlayer& /*player*/)
     return false;
 }
 
-bool onMouseMove(const Position& /*pos*/, const GamePlayer& /*player*/)
+bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
-    return false;
+    return isShown() && goodsPanel::onMouseMove(pos, player);
 }
 
-bool onLeftUp(const Position& /*pos*/, const GamePlayer& /*player*/)
+bool onLeftUp(const Position& pos, const GamePlayer& player)
 {
-    return false;
+    return isShown() && goodsPanel::onLeftUp(pos, player);
 }
 
 bool onKeyDown(const KeyEvent& ke)

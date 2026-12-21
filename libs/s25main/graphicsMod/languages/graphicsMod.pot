@@ -2497,3 +2497,7 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Category (window of the goods)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Transport order"
+msgstr ""
