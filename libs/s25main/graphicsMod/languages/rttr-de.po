@@ -418,6 +418,22 @@ msgstr "Neue Optik (F5)"
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr "Objekte beschatten einander (0 aus, G-Buffer)"
 
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cloud shadows"
+msgstr "Wolkenschatten"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Shadows of clouds drifting over the world (0 off, 1 subtle, 2 stronger)"
+msgstr "Schatten von Wolken, die über die Welt ziehen (0 aus, 1 dezent, 2 kräftiger)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cloud shadows: fine values"
+msgstr "Wolkenschatten: Feinwerte"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cloud shadows: clouds stand still (measurements)"
+msgstr "Wolkenschatten: Wolken stehen still (Messungen)"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "On sand and desert (0 off)"
 msgstr "Auf Sand und Wüste (0 aus)"

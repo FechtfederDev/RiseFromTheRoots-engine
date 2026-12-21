@@ -15,6 +15,7 @@
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/WaterReflection.h"
+#include "graphicsMod/clouds/CloudShadow.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/PostChain.h"
@@ -24,6 +25,7 @@
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "gameTypes/RoadBuildState.h"
+#include "gameData/MapConsts.h"
 #include "gameData/WorldDescription.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
@@ -120,6 +122,23 @@ namespace {
         constexpr float percentOfWay = 100.f;
         static const reg::Entry* const entry = reg::find("look_grass_match");
         return entry ? static_cast<float>(reg::value(reg::keyOf(*entry))) / percentOfWay : GRASS_COLOR_MATCH;
+    }
+
+    /// Where the world of view lies in a framebuffer of the given height (the projection of GameWorldView::Draw: the
+    /// world pixel offset + size / 2 sits at the centre of the view, zoom times DPI scale screen pixels per world
+    /// pixel)
+    graphicsMod::cloudShadow::View getCloudView(const GameWorldView& view, unsigned height)
+    {
+        const PointF viewCenter = PointF(view.getPos()) + PointF(view.getSize()) / 2.f;
+        const auto screenCenter = VIDEODRIVER.getGuiScale().viewToScreen<PointF>(viewCenter);
+        const GameWorldBase& world = view.getWorld();
+        graphicsMod::cloudShadow::View cloudView;
+        cloudView.worldCenter = PointF(view.getOffset()) + PointF(view.getSize()) / 2.f;
+        cloudView.screenCenter = PointF(screenCenter.x, static_cast<float>(height) - screenCenter.y);
+        cloudView.screenPerWorld = view.getZoomFactor() * VIDEODRIVER.getDpiScale();
+        cloudView.mapSize =
+          PointF(static_cast<float>(world.getWidth() * TR_W), static_cast<float>(world.getHeight() * TR_H));
+        return cloudView;
     }
 
     /// Show the mood wanted (or the highest the package has): load its description, the chain is set up on first use
@@ -517,6 +536,13 @@ void DrawScope::finish()
             s.objectShadow = false;
             const graphicsMod::frameProfile::Scope profileObjectShadow(graphicsMod::frameProfile::ObjectShadow);
             graphicsMod::objectShadow::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1]);
+        }
+        // Shadows of the clouds over the whole world, with its objects and their shadows
+        if(graphicsMod::cloudShadow::isWanted())
+        {
+            const graphicsMod::frameProfile::Scope profileClouds(graphicsMod::frameProfile::ObjectShadow);
+            const auto size = s.chain->getSize();
+            graphicsMod::cloudShadow::apply(getCloudView(view_, size[1]), size[0], size[1]);
         }
         // Reflections of the shore in the water (after the object shadows, they are part of what is mirrored)
         if(s.waterReflection)

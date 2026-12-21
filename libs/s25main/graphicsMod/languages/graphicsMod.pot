@@ -418,6 +418,22 @@ msgstr ""
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cloud shadows"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Shadows of clouds drifting over the world (0 off, 1 subtle, 2 stronger)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cloud shadows: fine values"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cloud shadows: clouds stand still (measurements)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "On sand and desert (0 off)"
 msgstr ""
