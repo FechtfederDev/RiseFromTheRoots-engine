@@ -1535,7 +1535,7 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uSea", "uSeaBase", "uSeaRot", "uSeaShift"},
   {"uPondCalm", "uSurfCycle", "uSurfLace", "uSurfRock", "uSwashEdge", "uSwashFollow", "uSwashLook"},
   {"uCoastSwamp", "uSwamp", "uSwampDeep"},
-  {"uMud", "uMudBank", "uMudLife", "uMudNoise", "uMudNoiseOn", "uMudShore", "uMudSize", "uToxic"},
+  {"uMud", "uMudBank", "uMudBankLook", "uMudLife", "uMudNoise", "uMudNoiseOn", "uMudShore", "uMudSize", "uToxic"},
   {"uRiverTexture", "uRiverTextureSize"},
   {"uWake", "uWakePts"},
   {"uFloeLook", "uFloeMean", "uFloePack", "uFloeTexture", "uFloeTint", "uFloeUv"},
@@ -1780,9 +1780,11 @@ BOOST_AUTO_TEST_CASE(MudBankFromItsSettings)
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
     BOOST_TEST(reg::entry(K::water_mud_bank).defaultValue == 0);
-    const std::array<K, 5> keys = {{K::water_mud_bank, K::water_mud_bank_width_px, K::water_mud_bank_shade_percent,
-                                    K::water_mud_bank_rings, K::water_mud_bank_ring_spacing_px}};
-    std::array<int, 5> prev{};
+    const std::array<K, 8> keys = {{K::water_mud_bank, K::water_mud_bank_width_px, K::water_mud_bank_shade_percent,
+                                    K::water_mud_bank_rings, K::water_mud_bank_ring_spacing_px,
+                                    K::water_mud_bank_lip_percent, K::water_mud_bank_soft_px,
+                                    K::water_mud_bank_vary_percent}};
+    std::array<int, 8> prev{};
     for(unsigned i = 0; i < keys.size(); i++)
         prev[i] = reg::value(keys[i]);
     reg::set(K::water_mud_bank, 0);
@@ -1790,21 +1792,31 @@ BOOST_AUTO_TEST_CASE(MudBankFromItsSettings)
     BOOST_TEST(ws::getMudBank().widthPx == 0.f);
     BOOST_TEST(ws::getMudBank().shade == 0.f);
     BOOST_TEST(ws::getMudBank().rings == 0.f);
+    BOOST_TEST(ws::getMudBank().lipShare == 0.f);
+    BOOST_TEST(ws::getMudBank().softPx == 0.f);
+    BOOST_TEST(ws::getMudBank().vary == 0.f);
     reg::set(K::water_mud_bank, 1);
     reg::set(K::water_mud_bank_width_px, 8);
     reg::set(K::water_mud_bank_shade_percent, 30);
     reg::set(K::water_mud_bank_rings, 3);
     reg::set(K::water_mud_bank_ring_spacing_px, 2);
+    reg::set(K::water_mud_bank_lip_percent, 20);
+    reg::set(K::water_mud_bank_soft_px, 3);
+    reg::set(K::water_mud_bank_vary_percent, 50);
     BOOST_TEST(ws::getMudBank().on);
     BOOST_TEST(ws::getMudBank().widthPx == 8.f);
     BOOST_TEST(ws::getMudBank().shade == 0.3f);
     BOOST_TEST(ws::getMudBank().rings == 3.f);
     BOOST_TEST(ws::getMudBank().ringSpacingPx == 2.f);
+    BOOST_TEST(ws::getMudBank().lipShare == 0.2f);
+    BOOST_TEST(ws::getMudBank().softPx == 3.f);
+    BOOST_TEST(ws::getMudBank().vary == 0.5f);
     for(unsigned i = 0; i < keys.size(); i++)
         reg::set(keys[i], prev[i]);
     const glslTest::Interface fs = glslTest::parse(ws::getFragmentShader(ws::PART_MUD));
     BOOST_TEST_REQUIRE(fs.uniforms.count("uMudBank") == 1u);
     BOOST_TEST((fs.uniforms.at("uMudBank") == glslTest::Variable{"vec4", 0}));
+    BOOST_TEST((fs.uniforms.at("uMudBankLook") == glslTest::Variable{"vec3", 0}));
     // (the bank reads the surf distance: the program of the mud has it without the surf)
     BOOST_TEST(fs.uniforms.count("uSurfTexture") == 1u);
 }

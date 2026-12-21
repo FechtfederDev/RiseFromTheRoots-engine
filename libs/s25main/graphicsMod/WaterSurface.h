@@ -132,7 +132,10 @@ unsigned getMudShore();
 /// the mud and lit by the sun, with a light lip at its top and thin lines of former levels; the mud at its foot is
 /// shaded. widthPx: width of the bank facing the viewer in world pixels ("water_mud_bank_width_px"); shade: shading
 /// ("water_mud_bank_shade_percent" as a share); rings: number of lines ("water_mud_bank_rings"); ringSpacingPx: their
-/// spacing in world pixels ("water_mud_bank_ring_spacing_px"). Off: on = false, the rest 0
+/// spacing in world pixels ("water_mud_bank_ring_spacing_px"); lipShare: share of the dry lip toned over the ground
+/// ("water_mud_bank_lip_percent", 0 = no lip); softPx: softness of the transition from the bank to the ground in world
+/// pixels ("water_mud_bank_soft_px"); vary: variation of width, shading and lip along the shore as a share
+/// ("water_mud_bank_vary_percent"). Off: on = false, the rest 0
 struct MudBank
 {
     bool on;
@@ -140,6 +143,9 @@ struct MudBank
     float shade;
     float rings;
     float ringSpacingPx;
+    float lipShare;
+    float softPx;
+    float vary;
 };
 MudBank getMudBank();
 /// Toxic look of the mud of the wasteland (setting "water_toxic"): now and then a bubble bursts on the surface or a

@@ -26,6 +26,9 @@ uniform float uMudNoiseOn;
 // pixels, 0 = off; shading of the bank and of the mud at its foot; number of lines of former levels; their spacing in
 // world pixels)
 uniform vec4 uMudBank;
+// Look of the lip and the edge of the bank (water_mud_bank_lip_percent, _soft_px, _vary_percent): (share of the lip
+// toned over the ground, softness of the edge in world pixels, variation along the shore as a share)
+uniform vec3 uMudBankLook;
 // Mud: brightness of the whole mud (waterSurface::MUD_BRIGHTNESS)
 const float MUD_BRIGHTNESS = 1.12;
 // Toxic mud (waterSurface::TOXIC_STAGES): the ground is divided into cells fixed to the world (a whole number across
@@ -325,9 +328,16 @@ const float MUD_BANK_RING_PX = 0.5;
 const float MUD_BANK_NEAR_NODES = 1.0;
 // Colors: the dark earth of the bank, the dry lip, the pale mineral of the former levels (times the light of the
 // terrain)
-const vec3 MUD_BANK_EARTH = vec3(0.18, 0.13, 0.085);
-const vec3 MUD_BANK_LIP = vec3(0.96, 0.9, 0.78);
+const vec3 MUD_BANK_EARTH = vec3(0.22, 0.16, 0.105);
+const vec3 MUD_BANK_EARTH_TOP = vec3(0.42, 0.31, 0.2);
+// (dry earth, warm like the sand, toned over the ground by the share of the lip: never a white line)
+const vec3 MUD_BANK_LIP = vec3(0.94, 0.8, 0.62);
 const vec3 MUD_BANK_RING = vec3(0.78, 0.74, 0.6);
+// Share of the earth of the bank the lines of former levels tone, and the share the contact line darkens the mud
+const float MUD_BANK_RING_TONE = 0.22;
+const float MUD_BANK_CONTACT = 0.12;
+// Share of the shading of the bank the mud at its foot takes (never black: at most 65 % darker)
+const float MUD_BANK_FOOT_DARK = 0.75;
 // Surf distance and its gradient over the node spacings at a position (surfDistance, the same 4 x 4 texels once):
 // the gradient over the screen would change at every edge of a triangle (the heights of the terrain bend the ground
 // there), the bank would jump
@@ -374,15 +384,22 @@ float mudBankDistance(float meander, out float facing, out vec2 toMud, out float
 // out (zoomed out), so nothing flickers
 vec4 mudBank(float s, float facing, vec2 toMud, float px, float meander)
 {
-    float width = uMudBank.x * mix(MUD_BANK_AWAY, 1.0, 0.5 + 0.5 * facing);
+    // Width and strength vary along the shore with the still noise (fixed to the world), so the bank is no even frame
+    float vary = uMudBankLook.z;
+    float grain = vary > 0.0 ? worldNoise(vGround * uBase[4] / uPeriod + vec2(5.0, 11.0), uBase[4], uRot[4]).x : 0.0;
+    float width = uMudBank.x * mix(MUD_BANK_AWAY, 1.0, 0.5 + 0.5 * facing) * (1.0 + 0.5 * vary * clamp(meander, -1.0, 1.0));
+    float soft = clamp(uMudBankLook.y, 0.0, width);
+    float lipHalf = 0.5 * MUD_BANK_LIP_PX + 0.8 * uMudBankLook.y;
     float up = -s;
     float aa = 0.75 * px;
-    if(up <= -aa || up >= width + MUD_BANK_LIP_PX + aa)
+    if(up <= -aa || up >= width + lipHalf + aa)
         return vec4(0.0);
     float lit = clamp(dot(normalize(vec3(toMud, 0.9)), normalize(SUN_LIGHT)), 0.0, 1.0);
-    float slope = smoothstep(-aa, aa, up) * (1.0 - smoothstep(width - aa, width + aa, up));
+    // (the wall fades into the ground over the soft part of its width instead of ending in a line)
+    float slope = smoothstep(-aa, aa, up) * (1.0 - smoothstep(width - soft - aa, width + aa, up));
     float deep = 1.0 - clamp(up / width, 0.0, 1.0);
-    float a = min(2.0 * uMudBank.y, 0.95) * slope * mix(0.6, 1.0, deep) * mix(1.0, 0.7, lit);
+    float a = min(2.0 * uMudBank.y, 0.8) * slope * mix(0.6, 1.0, deep) * mix(1.0, 0.7, lit);
+    a *= 1.0 - 0.35 * vary * (0.5 + 0.5 * clamp(grain, -1.0, 1.0));
     float fade = 1.0 - smoothstep(1.0, 2.0, px / MUD_BANK_RING_PX);
     float ring = 0.0;
     for(int k = 1; k <= 3; k++)
@@ -393,19 +410,23 @@ vec4 mudBank(float s, float facing, vec2 toMud, float px, float meander)
                                * (1.0 - smoothstep(width - MUD_BANK_LIP_PX, width, h)));
     }
     ring *= fade * (0.7 + 0.3 * meander);
-    vec3 color = mix(MUD_BANK_EARTH, MUD_BANK_RING, 0.4 * ring);
+    // (dark and damp at the foot, drier and lighter towards the top: the wall meets the ground without a dark line)
+    vec3 earth = mix(MUD_BANK_EARTH, MUD_BANK_EARTH_TOP, smoothstep(0.0, 1.0, up / width));
+    vec3 color = mix(earth, MUD_BANK_RING, MUD_BANK_RING_TONE * ring);
     float lipFade = 1.0 - smoothstep(1.5, 3.0, px / MUD_BANK_LIP_PX);
-    float lip = (1.0 - smoothstep(0.5 * MUD_BANK_LIP_PX, 0.5 * MUD_BANK_LIP_PX + aa, abs(up - width))) * lipFade;
-    float lipA = 0.4 * lip * (0.7 + 0.3 * lit);
+    float lip = (1.0 - smoothstep(0.0, lipHalf + aa, abs(up - width))) * lipFade;
+    float lipA = uMudBankLook.x * lip * (0.7 + 0.3 * lit) * (1.0 + 0.5 * vary * clamp(grain, -1.0, 1.0));
     return vec4(MUD_BANK_LIP * lipA, lipA) + vec4(color * a, a) * (1.0 - lipA);
 }
 // Shade of the mud at the foot of the bank (s > 0): times this, and a narrow dark contact at the line
 float mudBankFoot(float s, float facing, float px)
 {
+    // (the contact line widens with the softness of the edge)
+    float softContact = 0.5 * uMudBankLook.y;
     float width = uMudBank.x * mix(MUD_BANK_FOOT_AWAY, MUD_BANK_FOOT_FACING, 0.5 + 0.5 * facing);
     float foot = 1.0 - smoothstep(0.0, width + px, s);
-    float contact = 1.0 - smoothstep(0.0, 1.0 + px, s);
-    return 1.0 - uMudBank.y * (0.7 * foot * foot + 0.3 * contact);
+    float contact = 1.0 - smoothstep(0.0, 1.0 + softContact + px, s);
+    return 1.0 - min(MUD_BANK_FOOT_DARK * uMudBank.y, 0.65) * ((1.0 - MUD_BANK_CONTACT) * foot * foot + MUD_BANK_CONTACT * contact);
 }
 #endif
 #if WATER_AT == WATER_AT_VIEW
