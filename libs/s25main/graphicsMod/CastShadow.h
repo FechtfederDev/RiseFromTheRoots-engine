@@ -68,6 +68,12 @@ Params getParams();
 /// Blur radius of the far end at full softness, in pixels of the original sprites
 constexpr float BLUR_RADIUS = 7.f;
 
+/// Setting "cast_shadow_ground", looked up by its key (0 without it): 0 every opaque texel of a sprite casts, 1 the
+/// texels of the ground mask of its HD graphic (hdAssets::Texture::groundTexture: the yard of a farm, the mound of
+/// a fortress) cast none. Else the texels of a yard just above its front edge cast a dark shadow at no height, which
+/// shows through the gaps of its frayed HD edge.
+bool isGroundLeftOut();
+
 /// True if cast shadows are drawn now: switched on, the world look applies, not in the mask pass
 bool isShown(const frame::FrameContext& context);
 /// True between beginObjects and endObjects while shown: shadow bitmaps are left out and silhouettes collected

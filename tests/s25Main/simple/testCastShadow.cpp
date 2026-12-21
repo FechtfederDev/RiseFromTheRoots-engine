@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/CastShadow.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/SpriteHook.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
@@ -179,6 +180,25 @@ BOOST_AUTO_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows)
     BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
     cs::endObjects();
     BOOST_TEST(!cs::isActive());
+}
+
+BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)
+{
+    namespace reg = graphicsMod::reg;
+    const reg::Entry* const entry = reg::find("cast_shadow_ground");
+    if(!entry)
+    {
+        BOOST_TEST(!cs::isGroundLeftOut());
+        return;
+    }
+    const reg::Key key = reg::keyOf(*entry);
+    BOOST_TEST(entry->defaultValue == 0);
+    const int before = reg::value(key);
+    reg::set(key, 0);
+    BOOST_TEST(!cs::isGroundLeftOut());
+    reg::set(key, 1);
+    BOOST_TEST(cs::isGroundLeftOut());
+    reg::set(key, before);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

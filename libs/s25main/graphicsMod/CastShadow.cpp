@@ -84,6 +84,9 @@ namespace {
         GLfloat originY;
         /// The shadow bitmap of a ship (Foot::Hull): flat, only its rows at the waterline (getHullPad), soft
         bool pad = false;
+        /// Ground mask of the texture (isGroundLeftOut, 0: none): its ground parts cast no shadow
+        GLuint ground = 0;
+        PointF groundScale;
         /// Collected under an OwnShadowScope: kept at its end only if its object drew a shadow bitmap on its foot
         bool needsOwnShadow = false;
     };
@@ -93,6 +96,7 @@ namespace {
     {
         GLuint texture;
         bool pad;
+        GLuint ground;
         unsigned count;
     };
 
@@ -147,6 +151,8 @@ namespace {
         std::vector<GLubyte> receiverColors;
         std::vector<Quad> quads;
         std::vector<Vertex> vertices;
+        /// Texture coordinates of the vertices in their ground mask (Quad::ground), filled only if ground is left out
+        std::vector<GLfloat> groundCoords;
         std::vector<unsigned> order, sorted;
         std::vector<uint64_t> sortKeys;
         Gl gl;
@@ -422,6 +428,11 @@ namespace {
         q.flat = flat;
         q.darkness = darkness;
         q.body = body;
+        if(!flat && texture.ground && isGroundLeftOut())
+        {
+            q.ground = texture.ground;
+            q.groundScale = texture.geometryScale;
+        }
         if(body && texture.smartBitmap)
         {
             q.bodyFoot = bodyFoot(*texture.smartBitmap);
@@ -665,6 +676,8 @@ namespace {
         sortQuads(s);
         s.vertices.clear();
         s.vertices.reserve(s.quads.size() * 8);
+        s.groundCoords.clear();
+        const bool groundLeftOut = isGroundLeftOut();
         runs.clear();
         for(const unsigned i : s.order)
         {
@@ -688,11 +701,55 @@ namespace {
             const auto added = static_cast<unsigned>((s.vertices.size() - before) / 4);
             if(!added)
                 continue;
-            if(runs.empty() || runs.back().texture != q.texture || runs.back().pad != q.pad)
-                runs.push_back(Run{q.texture, q.pad, added});
+            if(groundLeftOut)
+            {
+                for(size_t v = before; v < s.vertices.size(); ++v)
+                {
+                    s.groundCoords.push_back(s.vertices[v].u * q.groundScale.x);
+                    s.groundCoords.push_back(s.vertices[v].v * q.groundScale.y);
+                }
+            }
+            if(runs.empty() || runs.back().texture != q.texture || runs.back().pad != q.pad
+               || runs.back().ground != q.ground)
+                runs.push_back(Run{q.texture, q.pad, q.ground, added});
             else
                 runs.back().count += added;
         }
+    }
+
+    /// The second texture unit of the silhouette pass: the darkness times 1 - the ground mask of the texel (0 or 255),
+    /// so the ground parts add nothing to the maximum. Its texture coordinates are State::groundCoords.
+    void setGroundUnit(const State& s, bool on)
+    {
+        glActiveTexture(GL_TEXTURE1);
+        glClientActiveTexture(GL_TEXTURE1);
+        if(on)
+        {
+            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_PREVIOUS);
+            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_TEXTURE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_ONE_MINUS_SRC_COLOR);
+            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_REPLACE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_PREVIOUS);
+            glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+            glTexCoordPointer(2, GL_FLOAT, 0, s.groundCoords.data());
+        } else
+        {
+            // Defaults of the texture environment
+            glDisable(GL_TEXTURE_2D);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_TEXTURE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_PREVIOUS);
+            glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_SRC_COLOR);
+            glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_MODULATE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_TEXTURE);
+            glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+            glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        }
+        glClientActiveTexture(GL_TEXTURE0);
+        glActiveTexture(GL_TEXTURE0);
     }
 
     void drawFullScreen()
@@ -754,8 +811,12 @@ namespace {
             glVertexPointer(2, GL_FLOAT, sizeof(Vertex), &base->x);
             glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), &base->u);
             glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), &base->r);
+            const bool groundUnit = !s.groundCoords.empty();
+            if(groundUnit)
+                setGroundUnit(s, true);
             unsigned first = 0;
             bool padTest = false;
+            GLuint ground = 0;
             for(const Run& run : runs)
             {
                 if(run.pad != padTest)
@@ -763,10 +824,26 @@ namespace {
                     padTest = run.pad;
                     glAlphaFunc(GL_GREATER, padTest ? HULL_PAD_MIN_ALPHA : BODY_MIN_ALPHA);
                 }
+                if(run.ground != ground)
+                {
+                    ground = run.ground;
+                    glActiveTexture(GL_TEXTURE1);
+                    if(ground)
+                    {
+                        glEnable(GL_TEXTURE_2D);
+                        glBindTexture(GL_TEXTURE_2D, ground);
+                    } else
+                    {
+                        glDisable(GL_TEXTURE_2D);
+                    }
+                    glActiveTexture(GL_TEXTURE0);
+                }
                 glBindTexture(GL_TEXTURE_2D, run.texture);
                 glDrawArrays(GL_QUADS, static_cast<GLint>(first * 4), static_cast<GLsizei>(run.count * 4));
                 first += run.count;
             }
+            if(groundUnit)
+                setGroundUnit(s, false);
             glDisableClientState(GL_COLOR_ARRAY);
         }
         glBlendEquation(GL_FUNC_ADD);
@@ -838,6 +915,13 @@ namespace {
             glEnable(GL_CULL_FACE);
     }
 } // namespace
+
+bool isGroundLeftOut()
+{
+    // The switch is looked up by its key, without it every texel casts
+    static const reg::Entry* const entry = reg::find("cast_shadow_ground");
+    return entry && reg::value(reg::keyOf(*entry)) > 0;
+}
 
 float getHullPad(float heightAboveFoot)
 {
