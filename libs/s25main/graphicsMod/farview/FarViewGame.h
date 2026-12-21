@@ -82,6 +82,10 @@ bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
 /// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves
 bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer);
+
+/// The flags glow in the colour of their player only where the far map shows the roads: in the view of the goods and
+/// roads (and without the views, where the far map is the light of the roads alone), not over the other views
+bool glowsFlags();
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos);
 

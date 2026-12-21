@@ -262,6 +262,11 @@ CarrierScope::~CarrierScope()
         mapLook::setHighlight(false);
 }
 
+bool glowsFlags()
+{
+    return showsRoadLight();
+}
+
 bool hidesObject(const frame::FrameContext& context, const captureMask::Layer layer)
 {
     return (layer == captureMask::Layer::Tree || layer == captureMask::Layer::Nature) && showsPlanLook()

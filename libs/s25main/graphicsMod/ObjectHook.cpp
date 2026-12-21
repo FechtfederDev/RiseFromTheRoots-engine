@@ -565,7 +565,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         effects_.emplace(objectEffects());
     }
     // The flags glow in the colour of their player in the map of the far view
-    if(obj.getGOT() == GO_Type::Flag && mapLook::isGlowing(frameContext()))
+    if(obj.getGOT() == GO_Type::Flag && farView::glowsFlags() && mapLook::isGlowing(frameContext()))
     {
         const unsigned color = world.getPlayer(checkedCast<const noFlag*>(&obj)->getPlayer()).color;
         mapLook::addFlag(frameContext(), static_cast<float>(pos.x), static_cast<float>(pos.y), color);
