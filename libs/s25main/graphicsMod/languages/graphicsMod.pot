@@ -3199,3 +3199,31 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Tributes (0 none, 1 foot, 2 below the title, 3 corners)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of a finished building"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: milliseconds the light on a finished building lasts, its rays, rings and embers and the gilding of its outline (0 no light)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Strength of the light"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: size and opacity of the light on a finished building in percent of the full light (0 no light)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Chronicle of the main menu"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Light of a finished building (ms)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Strength of the light (percent)"
+msgstr ""

@@ -3200,3 +3200,31 @@ msgstr "Startbild"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Tributes (0 none, 1 foot, 2 below the title, 3 corners)"
 msgstr "Würdigungen (0 keine, 1 Fuß, 2 unter dem Titel, 3 Ecken)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of a finished building"
+msgstr "Licht eines fertigen Gebäudes"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: milliseconds the light on a finished building lasts, its rays, rings and embers and the gilding of its outline (0 no light)"
+msgstr "Hauptmenü-Chronik: Millisekunden, die das Licht auf einem fertigen Gebäude dauert, seine Strahlen, Ringe und Funken und die Vergoldung seines Umrisses (0 kein Licht)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Strength of the light"
+msgstr "Stärke des Lichts"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Main menu chronicle: size and opacity of the light on a finished building in percent of the full light (0 no light)"
+msgstr "Hauptmenü-Chronik: Größe und Deckkraft des Lichts auf einem fertigen Gebäude in Prozent des vollen Lichts (0 kein Licht)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Chronicle of the main menu"
+msgstr "Chronik des Hauptmenüs"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Light of a finished building (ms)"
+msgstr "Licht eines fertigen Gebäudes (ms)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Strength of the light (percent)"
+msgstr "Stärke des Lichts (Prozent)"

@@ -35,6 +35,14 @@ GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Acc
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle effects"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: borders grow out of new military buildings, finished buildings light up, "
                        "threads sway between the flags (0 off, 1 on)"))
+GM_SWITCH(ui_menu_chronicle_light_ms, Main, false, true, 0, 3000, 0, 1500, 1500, Switch, Prototype, "2026-11-27",
+          gettext_noop("Top level"), "", gettext_noop("Light of a finished building"), "ui_menu_chronicle_fx",
+          gettext_noop("Main menu chronicle: milliseconds the light on a finished building lasts, its rays, rings "
+                       "and embers and the gilding of its outline (0 no light)"))
+GM_SWITCH(ui_menu_chronicle_light_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Prototype, "2026-11-27",
+          gettext_noop("Top level"), "", gettext_noop("Strength of the light"), "ui_menu_chronicle_fx",
+          gettext_noop("Main menu chronicle: size and opacity of the light on a finished building in percent of the "
+                       "full light (0 no light)"))
 GM_SWITCH(ui_splash_tributes, Main, false, true, 0, 3, 0, 1, 1, Switch, Prototype, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Tributes on the splash screen"), "ui_theme",
           gettext_noop("Splash screen of the new interface: the logo of Return to the Roots and a paw print in memory "
