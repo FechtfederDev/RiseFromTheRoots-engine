@@ -157,6 +157,7 @@ Config read(const std::function<const char*(const std::string&)>& getVariable)
     config.glState = env.mode("GLSTATE");
     config.streamArrays = env.isNotZero("STREAM_ARRAYS");
     config.nodeCache = env.mode("NODE_CACHE");
+    config.clumpCache = env.mode("CLUMP_CACHE");
     config.mudNoise = env.isNotZero("MUD_NOISE");
     return config;
 }

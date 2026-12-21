@@ -268,12 +268,30 @@ constexpr unsigned OBSTACLE_STEPS = 24;
 /// clump (the root minus the node of the object, dy > 0: the clump grows in front of it): clump.scale, smaller in front
 /// of the object, 0 on its foot or where it would be tiny
 float getScaleAtObstacle(const Clump& clump, Obstacle obstacle, float dx, float dy, Profile profile = Profile::Meadow);
+/// The objects on the three corners of the triangle of a clump and the root of the clump minus each corner (dx, dy as
+/// in getScaleAtObstacle; 0 where no object stands)
+struct CornerObstacles
+{
+    std::array<Obstacle, 3> obstacles;
+    std::array<float, 3> dx, dy;
+    /// The same objects at the same distances, bit for bit
+    bool isSame(const CornerObstacles& other) const;
+};
+/// The scale a clump grows at between the objects on its corners: the smallest of getScaleAtObstacle over them
+float getScaleAtCorners(const Clump& clump, const CornerObstacles& corners, Profile profile = Profile::Meadow);
 
 /// Wind: the bend of the trees of the original (8 frames per cycle; the bend of the 3D trees
 /// with the harmonics 1 and 2) at the phase of a tree at node (x, y). phases: the share of the cycle of the frame for
 /// the six rhythms of the trees, index (x % 2) * 3 + y % 3. Returns the sway (offset of the tip by its height)
 constexpr float WIND_SWAY = 0.045f;
 float getSway(const std::array<float, 6>& phases, unsigned x, unsigned y, float strength);
+/// The bends of the wind of one frame for every rhythm of the trees (the phases of getSway and the offset of the node):
+/// the same for all clumps of the frame, so the sway of each clump needs no sine
+constexpr unsigned NUM_BENDS = 6 * 8;
+using Bends = std::array<float, NUM_BENDS>;
+Bends getBends(const std::array<float, 6>& phases);
+/// getSway with the bends of the frame (the same value)
+float getSway(const Bends& bends, unsigned x, unsigned y, float strength);
 /// The rhythm of a tree at node (x, y): numerator and denominator of the 630 ms unit of the game, the offset in frames
 /// (noTree::Draw with a tree type of 1)
 std::array<unsigned, 3> getTreeRhythm(unsigned x, unsigned y);

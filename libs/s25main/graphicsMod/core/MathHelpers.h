@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <type_traits>
 
 /// Small numeric helpers shared by the features of the graphics mod (textures baked on the CPU, motion, the node grid
 /// of the map). They follow the GLSL functions of the same name, so CPU and shader code read alike.
@@ -18,6 +20,16 @@ namespace graphicsMod::math {
 constexpr float PI = 3.14159265f;
 /// A full turn in double precision, for the phases of the effects driven by the game time
 constexpr double TWO_PI = 6.283185307179586;
+
+/// count values at a and b the same bit for bit, unlike ==: -0 is not 0 and a NaN equals itself. For the keys of
+/// caches that hold a result as long as its input stays the very same. T: no padding between its bytes.
+template<typename T>
+bool isSameBits(const T* a, const T* b, size_t count)
+{
+    static_assert(std::is_trivially_copyable_v<T>, "compared as bytes");
+    // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): the bytes are what is compared
+    return count == 0 || std::memcmp(a, b, count * sizeof(T)) == 0;
+}
 
 /// Hermite step as GLSL smoothstep: 0 up to e0, 1 from e1 on, smooth in between
 inline float smoothstep(float e0, float e1, float x)

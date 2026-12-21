@@ -7,6 +7,7 @@
 #include "graphicsMod/GroundDecoration.h"
 #include "graphicsMod/TallGrass.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/terrain/ClumpScales.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
@@ -274,6 +275,15 @@ BOOST_AUTO_TEST_CASE(WindInTheRhythmOfTheTrees)
     phases.fill(0.f);
     phases[1] = 0.3f;
     BOOST_TEST(tg::getSway(phases, 4, 3, 1.f) == s0);
+    // The bends of a frame give every node the same sway, bit for bit
+    for(unsigned k = 0; k < 6; k++)
+        phases[k] = 0.13f * static_cast<float>(k) + 0.05f;
+    const tg::Bends bends = tg::getBends(phases);
+    for(unsigned y = 0; y < 12; y++)
+    {
+        for(unsigned x = 0; x < 12; x++)
+            BOOST_TEST(tg::getSway(bends, x, y, 0.7f) == tg::getSway(phases, x, y, 0.7f));
+    }
 }
 
 BOOST_AUTO_TEST_CASE(AtlasPremultipliedLitAndShadowed)
@@ -469,6 +479,36 @@ BOOST_AUTO_TEST_CASE(GrowsAroundObjects)
         }
         clump.variant = 0;
     }
+}
+
+BOOST_AUTO_TEST_CASE(ScalesAtObjectsKeptOverFrames)
+{
+    using tg::Obstacle;
+    // The smallest scale over the objects on the corners, none without objects
+    const tg::Clump clump{0, 0.3f, 0.3f, 0, 1.f, 0.f, 1.f, 0.f, 1.f, 0};
+    const float ry = tg::getFootprint(Obstacle::Tree).ry;
+    tg::CornerObstacles at{};
+    BOOST_TEST(tg::getScaleAtCorners(clump, at) == 1.f);
+    at.obstacles = {{Obstacle::None, Obstacle::Tree, Obstacle::Tree}};
+    at.dy = {{0.f, ry + 3.f, ry + tg::CELL_PX}};
+    const float inFront = tg::getScaleAtObstacle(clump, Obstacle::Tree, 0.f, ry + 3.f);
+    BOOST_TEST(inFront < 1.f);
+    BOOST_TEST(tg::getScaleAtCorners(clump, at) == inFront);
+    // Kept: the same as fitted in every frame, fitted again when an object or a distance changed
+    graphicsMod::clumpScales::ClumpScales scales(2, tg::Profile::Meadow);
+    for(unsigned frame = 0; frame < 3; frame++)
+        BOOST_TEST(scales.get(1, clump, at) == inFront);
+    tg::CornerObstacles moved = at;
+    moved.dy[1] = ry + 1.f;
+    BOOST_TEST(!moved.isSame(at));
+    BOOST_TEST(scales.get(1, clump, moved) == tg::getScaleAtCorners(clump, moved));
+    tg::CornerObstacles felled = at;
+    felled.obstacles[1] = Obstacle::None;
+    BOOST_TEST(scales.get(1, clump, felled) == 1.f);
+    BOOST_TEST(scales.get(1, clump, at) == inFront);
+    // Each clump keeps its own
+    BOOST_TEST(scales.get(0, clump, felled) == 1.f);
+    BOOST_TEST(scales.get(1, clump, at) == inFront);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

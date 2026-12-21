@@ -24,6 +24,17 @@ BOOST_AUTO_TEST_CASE(SmoothstepAndFractFollowGlsl)
     BOOST_TEST(math::fract(-0.25f) == 0.75f);
 }
 
+BOOST_AUTO_TEST_CASE(SameBitsTellsZeroSignsAndFindsNanEqual)
+{
+    const std::array<float, 3> a = {{1.f, 0.f, std::nanf("")}};
+    std::array<float, 3> b = a;
+    BOOST_TEST(math::isSameBits(a.data(), b.data(), a.size()));
+    b[1] = -0.f;
+    BOOST_TEST(!math::isSameBits(a.data(), b.data(), a.size()));
+    BOOST_TEST(math::isSameBits(a.data(), b.data(), 1u));
+    BOOST_TEST(math::isSameBits(a.data(), b.data(), 0u));
+}
+
 BOOST_AUTO_TEST_CASE(WrapRepeats)
 {
     constexpr unsigned size = 5;

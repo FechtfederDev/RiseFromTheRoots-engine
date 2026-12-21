@@ -1206,19 +1206,61 @@ float getScaleAtObstacle(const Clump& clump, Obstacle obstacle, float dx, float 
     return 0.f;
 }
 
+bool CornerObstacles::isSame(const CornerObstacles& other) const
+{
+    return obstacles == other.obstacles && math::isSameBits(dx.data(), other.dx.data(), dx.size())
+           && math::isSameBits(dy.data(), other.dy.data(), dy.size());
+}
+
+float getScaleAtCorners(const Clump& clump, const CornerObstacles& corners, Profile profile)
+{
+    float scale = clump.scale;
+    for(unsigned i = 0; i < 3 && scale > 0.f; i++)
+    {
+        if(corners.obstacles[i] != Obstacle::None)
+            scale =
+              std::min(scale, getScaleAtObstacle(clump, corners.obstacles[i], corners.dx[i], corners.dy[i], profile));
+    }
+    return scale;
+}
+
 std::array<unsigned, 3> getTreeRhythm(unsigned x, unsigned y)
 {
     return {{7u - x % 2u, 3u + y % 3u, (x * y * 10u) % 8u}};
 }
 
+namespace {
+    /// The bend of the trees at a phase of the cycle: the fundamental and the first harmonic of the
+    /// bend of the 3D trees, normalised to 1
+    float getBend(const std::array<float, 6>& phases, unsigned phase, unsigned offset)
+    {
+        const float cycle = phases[phase] + (static_cast<float>(offset) / 8.f);
+        const float phi = 2.f * math::PI * cycle;
+        return (std::sin(phi) + (0.35f * std::sin((2.f * phi) + 1.1f))) / 1.334f;
+    }
+    unsigned getBendIndex(unsigned x, unsigned y)
+    {
+        return ((((x % 2u) * 3u) + (y % 3u)) * 8u) + getTreeRhythm(x, y)[2];
+    }
+} // namespace
+
 float getSway(const std::array<float, 6>& phases, unsigned x, unsigned y, float strength)
 {
-    const auto rhythm = getTreeRhythm(x, y);
-    const float cycle = phases[(x % 2u) * 3u + y % 3u] + static_cast<float>(rhythm[2]) / 8.f;
-    const float phi = 2.f * math::PI * cycle;
-    // (the bend of the trees: the fundamental and the first harmonic, the bend of the 3D trees, normalised to 1)
-    const float g = (std::sin(phi) + 0.35f * std::sin(2.f * phi + 1.1f)) / 1.334f;
-    return WIND_SWAY * strength * g;
+    const unsigned index = getBendIndex(x, y);
+    return WIND_SWAY * strength * getBend(phases, index / 8u, index % 8u);
+}
+
+Bends getBends(const std::array<float, 6>& phases)
+{
+    Bends bends{};
+    for(unsigned i = 0; i < NUM_BENDS; i++)
+        bends[i] = getBend(phases, i / 8u, i % 8u);
+    return bends;
+}
+
+float getSway(const Bends& bends, unsigned x, unsigned y, float strength)
+{
+    return WIND_SWAY * strength * bends[getBendIndex(x, y)];
 }
 
 void appendQuad(std::vector<Vertex>& out, const Clump& clump, float x, float y, float sway, float shade, float opacity)

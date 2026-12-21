@@ -7,9 +7,11 @@
 #include "graphicsMod/TallGrass.h"
 #include "graphicsMod/TerrainSurface.h"
 #include "graphicsMod/core/ColorMatrix.h"
+#include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/ClumpOrder.h"
+#include "graphicsMod/terrain/ClumpScales.h"
 #include "graphicsMod/terrain/GroundState.h"
 #include "graphicsMod/terrain/MapGame.h"
 #include "graphicsMod/terrain/MountainLook.h"
@@ -95,6 +97,8 @@ struct TallGrassData
     std::vector<std::pair<unsigned, MapPos>> builtFor;
     unsigned builtStage = 0;
     std::unique_ptr<clumpOrder::ClumpOrder> order;
+    /// The scales of the clumps at the objects on their corners, kept over the frames
+    std::unique_ptr<clumpScales::ClumpScales> scales;
     std::vector<tallGrass::Vertex> vertices;
     /// The tint of the patches is drawn with the vertices of the ground decoration (one per visible node, its shading
     /// and whether the game shows something there): the coverage per vertex, for this build of them and this stage
@@ -531,6 +535,7 @@ void GrassLayer::buildTallGrass(const MapView& desc)
         return;
     data->profile = profile;
     data->order = std::make_unique<clumpOrder::ClumpOrder>(size.x, static_cast<unsigned>(terrain.size() * 2));
+    data->scales = std::make_unique<clumpScales::ClumpScales>(static_cast<unsigned>(data->clumps.size()), profile);
     if(wasteland)
         data->nodePatch = std::move(patch);
     grassData_ = std::move(data);
@@ -637,9 +642,11 @@ void GrassLayer::drawTallGrass()
             g.builtStage = stage;
         }
         // The wind in the rhythm of the trees (noTree::Draw: getGlobalAnimation(8, 7 - x % 2, 3 + y % 3, ...)): the
-        // share of the cycle of each of the six rhythms in this frame, from the same clock
+        // share of the cycle of each of the six rhythms in this frame, from the same clock, and the bend of each rhythm
         std::array<float, 6> phases{};
         const bool wind = groundDecoration::getWind();
+        tallGrass::Bends bends{};
+        const bool keep = devConfig::get().clumpCache != devConfig::Mode::Off;
         if(wind)
         {
             constexpr unsigned STEPS = 10000;
@@ -649,6 +656,8 @@ void GrassLayer::drawTallGrass()
                       static_cast<float>(game_.getGlobalAnimation(STEPS, static_cast<unsigned char>(7 - i),
                                                                   static_cast<unsigned char>(3 + j), 0))
                       / static_cast<float>(STEPS);
+            if(keep)
+                bends = tallGrass::getBends(phases);
         }
         for(const auto& it : g.order->getOrder())
         {
@@ -667,21 +676,27 @@ void GrassLayer::drawTallGrass()
             const float opacity = clumpFade * tallGrass::getFreeFade(free + freeShift);
             if(opacity <= 0.f)
                 continue;
-            // (objects on the corners: none on their foot, shorter in front of them, so none seems to stand on it)
-            tallGrass::Clump grown = clump;
-            for(unsigned i = 0; i < 3 && grown.scale > 0.f; i++)
+            // (objects on the corners: none on their foot, shorter in front of them, so none seems to stand on it;
+            //  fitted again only where the objects or the heights changed)
+            tallGrass::CornerObstacles at{};
+            for(unsigned i = 0; i < 3; i++)
             {
-                const tallGrass::Obstacle obstacle = deco.obstacles[corners[i]];
-                if(obstacle != tallGrass::Obstacle::None)
-                    grown.scale =
-                      std::min(grown.scale, tallGrass::getScaleAtObstacle(
-                                              clump, obstacle, x - static_cast<float>(it.second.x) - r.corner(tri, i).x,
-                                              y - static_cast<float>(it.second.y) - r.corner(tri, i).y, g.profile));
+                at.obstacles[i] = deco.obstacles[corners[i]];
+                if(at.obstacles[i] != tallGrass::Obstacle::None)
+                {
+                    at.dx[i] = x - static_cast<float>(it.second.x) - r.corner(tri, i).x;
+                    at.dy[i] = y - static_cast<float>(it.second.y) - r.corner(tri, i).y;
+                }
             }
+            tallGrass::Clump grown = clump;
+            grown.scale = g.scales->get(it.first, clump, at);
             if(grown.scale <= 0.f)
                 continue;
             const unsigned node = corners[clump.corner];
-            const float sway = wind ? tallGrass::getSway(phases, node % r.size.x, node / r.size.x, clump.sway) : 0.f;
+            const float sway = wind ?
+                                 (keep ? tallGrass::getSway(bends, node % r.size.x, node / r.size.x, clump.sway) :
+                                         tallGrass::getSway(phases, node % r.size.x, node / r.size.x, clump.sway)) :
+                                 0.f;
             tallGrass::appendQuad(g.vertices, grown, x, y, sway, shade, opacity);
         }
     }

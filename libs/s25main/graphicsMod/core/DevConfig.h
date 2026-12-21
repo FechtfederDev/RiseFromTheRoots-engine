@@ -52,6 +52,9 @@
 ///   STREAM_ARRAYS=0        Vertices drawn from client arrays instead of a stream buffer (core/StreamArrays)
 ///   NODE_CACHE=0|check     0: the terrain layers build their vertices in every frame (terrain/NodeCache); check:
 ///                          every prepare also builds them again and reports each difference on stderr
+///   CLUMP_CACHE=0|check    0: the tall grass fits its clumps at the objects (terrain/ClumpScales) and bends them in
+///                          the wind clump by clump in every frame; check: also fits the kept ones again and reports
+///                          each difference on stderr
 ///   MUD_NOISE=0            The streaks of the mud hash their noise for every tap instead of the baked texture
 /// and without the prefix:
 ///   RTTR_GLSL_DIR=<folder> Source folder of the .glsl files that glsl_reload reads (default: the one of the build)
@@ -105,6 +108,7 @@ struct Config
     Mode glState = Mode::On;
     bool streamArrays = true;
     Mode nodeCache = Mode::On;
+    Mode clumpCache = Mode::On;
     bool mudNoise = true;
 };
 
