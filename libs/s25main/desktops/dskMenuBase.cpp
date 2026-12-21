@@ -15,6 +15,7 @@
 #include "s25util/colors.h"
 #include <array>
 #include <limits>
+#include <optional>
 
 namespace {
 /// Columns of the footer (left, centred, right) and its bottom edge in the units of the layout of RttR (800 x 600)
@@ -87,26 +88,33 @@ void dskMenuBase::PlaceBottomTexts()
                      std::array<graphicsMod::uiFooter::Line, 2>{graphicsMod::uiFooter::getModLine(), {}};
     const graphicsMod::uiFooter::TreeFooterPlacement tree =
       graphicsMod::uiFooter::getTreeFooterPlacement(size, static_cast<int>(NormalFont->getHeight()));
+    // The page of the mod moves or leaves where the window is too narrow for it between the other two texts
+    const int modLeft = isTreeFooter ? tree.left : 0;
+    const int modRight = isTreeFooter ? tree.right : static_cast<int>(size.x);
+    std::array<std::optional<int>, 2> centers;
+    for(unsigned line = 0; line < lines.size(); ++line)
+        centers[line] = graphicsMod::uiFooter::getCenterMiddle(modLeft, modRight, lines[line], *NormalFont);
     for(unsigned i = 0; i < FOOTER_COLUMNS.size(); ++i)
     {
         const int left = ScaleWindowPropUp::scale(DrawPoint(FOOTER_COLUMNS[i], 0), size).x;
         auto* rttrText = getCtrl<Window>(RTTR_FOOTER_IDS[i]);
         rttrText->setPos(DrawPoint(left, rttrBottom));
         rttrText->setVisible(!isTreeFooter);
-        const std::array<int, 3> treeColumns{tree.left, left, tree.right};
         for(unsigned line = 0; line < lines.size(); ++line)
         {
             const std::array<const std::string*, 3> texts{&lines[line].left, &lines[line].center, &lines[line].right};
             auto* modText = getCtrl<ctrlText>(MOD_FOOTER_FIRST_ID + line * FOOTER_COLUMNS.size() + i);
             modText->setText(*texts[i]);
-            modText->setVisible(isShown && !texts[i]->empty());
+            modText->setVisible(isShown && !texts[i]->empty()
+                                && (FOOTER_ALIGNS[i] != FontStyle::CENTER || centers[line]));
+            const int x = std::array<int, 3>{modLeft, centers[line].value_or(left), modRight}[i];
             if(isTreeFooter)
             {
-                modText->setPos(DrawPoint(treeColumns[i], tree.bottom[line]));
+                modText->setPos(DrawPoint(x, tree.bottom[line]));
                 modText->setTextColor(tree.color);
             } else
             {
-                modText->setPos(DrawPoint(left, placement.modBottom));
+                modText->setPos(DrawPoint(x, placement.modBottom));
                 modText->setTextColor(MOD_FOOTER_COLORS[i]);
             }
         }

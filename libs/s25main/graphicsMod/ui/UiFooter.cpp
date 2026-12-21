@@ -12,6 +12,7 @@
 #include "graphicsMod/Register.h"
 #include "graphicsModBuild.h"
 #include "helpers/format.hpp"
+#include "ogl/glFont.h"
 #include <cmath>
 #include <mygettext/mygettext.h>
 #include <string>
@@ -29,6 +30,8 @@ namespace {
     constexpr const char* DASH = " \xE2\x80\x93 ";
     constexpr const char* COPYRIGHT_SIGN = "\xC2\xA9 ";
     constexpr int RTTR_FIRST_YEAR = 2005;
+    /// Least space between two texts of a line
+    constexpr int TEXT_GAP = 8;
     /// The time of the build to the minute as in ISO 8601 (s25util::Time::formatTime), the same in every language
     constexpr const char* BUILD_TIME_FORMAT = "%Y-%m-%d %H:%i";
 
@@ -39,7 +42,12 @@ namespace {
         return std::to_string(firstYear) + dash + std::to_string(lastYear);
     }
 
-    std::string getBuild() { return helpers::format(_("Build #%1% of %2%"), getBuildNumber(), getBuildTimeText()); }
+    /// Name, build and version of the mod
+    std::string getModText(const std::string& dash)
+    {
+        return MOD_NAME + dash + helpers::format(_("Build #%1% of %2%"), getBuildNumber(), getBuildTimeText()) + dash
+               + MOD_VERSION;
+    }
 } // namespace
 
 std::string getWindowTitle()
@@ -62,13 +70,30 @@ std::string getBuildTimeText()
 Line getModLine()
 {
     const int buildYear = std::stoi(rttr::version::getYear());
-    return {std::string(MOD_NAME) + " - " + getBuild(), PROJECT_URL,
-            "\xC2\xA9 " + getCopyrightYears(FIRST_YEAR, buildYear) + " " + AUTHOR};
+    return {getModText(" - "), PROJECT_URL, "\xC2\xA9 " + getCopyrightYears(FIRST_YEAR, buildYear) + " " + AUTHOR};
 }
 
 std::string getCopyrightYears(const int firstYear, const int lastYear)
 {
     return getYears(firstYear, lastYear, " - ");
+}
+
+std::optional<int> getCenterMiddle(const int left, const int right, const std::array<unsigned, 3>& widths)
+{
+    const int roomLeft = left + static_cast<int>(widths[0]) + TEXT_GAP;
+    const int roomRight = right - static_cast<int>(widths[2]) - TEXT_GAP;
+    const auto width = static_cast<int>(widths[1]);
+    if(roomRight - roomLeft < width)
+        return std::nullopt;
+    const int middle = (left + right) / 2;
+    const bool isFree = middle - ((width + 1) / 2) >= roomLeft && middle + ((width + 1) / 2) <= roomRight;
+    return isFree ? middle : (roomLeft + roomRight) / 2;
+}
+
+std::optional<int> getCenterMiddle(const int left, const int right, const Line& line, const glFont& font)
+{
+    return getCenterMiddle(left, right,
+                           {font.getWidth(line.left), font.getWidth(line.center), font.getWidth(line.right)});
 }
 
 bool isShown()
@@ -84,7 +109,7 @@ bool isTreeFooter()
 std::array<Line, 2> getTreeLines()
 {
     const int buildYear = std::stoi(rttr::version::getYear());
-    const Line modLine{std::string(MOD_NAME) + DASH + getBuild(), PROJECT_URL,
+    const Line modLine{getModText(DASH), PROJECT_URL,
                        COPYRIGHT_SIGN + getYears(FIRST_YEAR, buildYear, DASH) + " " + AUTHOR};
     const Line rttrLine{"Return to the Roots" + std::string(DASH) + rttr::version::getReadableVersion(),
                         "http://www.siedler25.org",

@@ -538,8 +538,11 @@ void drawTreeFooter(const Window& desktop)
         const int bottom = footer.bottom[line];
         NormalFont->draw(offset + DrawPoint(footer.left, bottom), lines[line].left, FontStyle::LEFT | FontStyle::BOTTOM,
                          footer.color);
-        NormalFont->draw(offset + DrawPoint(static_cast<int>(size.x) / 2, bottom), lines[line].center,
-                         FontStyle::CENTER | FontStyle::BOTTOM, footer.color);
+        if(const auto middle = uiFooter::getCenterMiddle(footer.left, footer.right, lines[line], *NormalFont))
+        {
+            NormalFont->draw(offset + DrawPoint(*middle, bottom), lines[line].center,
+                             FontStyle::CENTER | FontStyle::BOTTOM, footer.color);
+        }
         NormalFont->draw(offset + DrawPoint(footer.right, bottom), lines[line].right,
                          FontStyle::RIGHT | FontStyle::BOTTOM, footer.color);
     }

@@ -16,15 +16,19 @@
 #include "graphicsMod/ui/UiFooter.h"
 #include "graphicsMod/ui/UiMenuTreeControls.h"
 #include "graphicsMod/ui/UiTheme.h"
+#include "languages.h"
 #include "mockupDrivers/MockupVideoDriver.h"
 #include "ogl/glFont.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "s25util/MyTime.h"
 #include "s25util/colors.h"
+#include <rttr/test/LocaleResetter.hpp>
+#include <boost/algorithm/string/predicate.hpp>
 #include <boost/test/unit_test.hpp>
 #include <array>
 #include <cctype>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -102,7 +106,7 @@ BOOST_AUTO_TEST_CASE(ModLineNamesTheBuildThePageAndTheCopyrightUpToTheBuildYear)
     const footer::Line line = footer::getModLine();
     BOOST_TEST(line.left
                == "Rise from the Roots - Build #" + std::to_string(footer::getBuildNumber()) + " of "
-                    + footer::getBuildTimeText());
+                    + footer::getBuildTimeText() + " - Alpha v0.1");
     BOOST_TEST(line.center == footer::PROJECT_URL);
     const int buildYear = std::stoi(rttr::version::getYear());
     const std::string years = buildYear > footer::FIRST_YEAR ? "2026 - " + rttr::version::getYear() : "2026";
@@ -117,7 +121,7 @@ BOOST_AUTO_TEST_CASE(TreeLinesNameTheModAboveRttRAndJoinThePartsWithAnEnDash)
     const bool isAfterFirstYear = std::stoi(year) > footer::FIRST_YEAR;
     BOOST_TEST(lines[0].left
                == std::string(footer::MOD_NAME) + dash + "Build #" + std::to_string(footer::getBuildNumber()) + " of "
-                    + footer::getBuildTimeText());
+                    + footer::getBuildTimeText() + dash + footer::MOD_VERSION);
     BOOST_TEST(lines[0].center == footer::PROJECT_URL);
     BOOST_TEST(lines[0].right == "\xC2\xA9 2026" + (isAfterFirstYear ? dash + year : std::string()) + " FechtfederDev");
     BOOST_TEST(lines[1].left == "Return to the Roots" + dash + rttr::version::getReadableVersion());
@@ -141,6 +145,74 @@ BOOST_AUTO_TEST_CASE(TreeFooterKeepsTheInsetOfTheDesignOnEveryHeightWithTheSecon
     // One quiet bronze for both lines, not a colour the theme maps to its texts
     BOOST_TEST(getAlpha(fullHd.color) < 0xFFu);
     BOOST_TEST(graphicsMod::uiTheme::mapTextColor(fullHd.color) == fullHd.color);
+}
+
+BOOST_AUTO_TEST_CASE(CentredTextMakesRoomForTheOthersAndLeavesOnlyWithoutRoom)
+{
+    // Wide: in the middle of the line, also between edges with an inset
+    BOOST_TEST((footer::getCenterMiddle(0, 1280, {390, 255, 123}) == std::optional<int>(640)));
+    BOOST_TEST((footer::getCenterMiddle(22, 1258, {390, 255, 123}) == std::optional<int>(640)));
+    // Narrow: between the other two texts with the same space to both
+    const std::optional<int> moved = footer::getCenterMiddle(0, 800, {390, 250, 120});
+    BOOST_TEST_REQUIRE(moved.has_value());
+    BOOST_TEST(*moved == (390 + 800 - 120) / 2);
+    // A long text at the right moves it to the left
+    BOOST_TEST((footer::getCenterMiddle(0, 800, {120, 250, 390}) == std::optional<int>((120 + 800 - 390) / 2)));
+    // Too narrow: no place
+    BOOST_TEST(!footer::getCenterMiddle(17, 783, {390, 255, 123}).has_value());
+    BOOST_TEST(!footer::getCenterMiddle(0, 800, {500, 255, 400}).has_value());
+}
+
+BOOST_AUTO_TEST_CASE(TextsOfTheModLineNeverTouchInAnyLanguageAndKeepVersionAndCopyright)
+{
+    choose(true);
+    const rttr::test::LocaleResetter resetter("C");
+    auto* driver = uiHelper::getVideoDriver();
+    for(const char* const language : {"en", "de"})
+    {
+        LANGUAGES.setLanguage(language);
+        dskMainMenu desktop;
+        Extent size = VIDEODRIVER.getRenderSize();
+        for(const Extent newSize : {Extent(800, 600), Extent(1280, 800), Extent(3840, 2160)})
+        {
+            BOOST_TEST_CONTEXT(language << " " << newSize)
+            {
+                driver->resizeScreen(VideoMode(newSize.x, newSize.y), DisplayMode::Windowed);
+                desktop.msgScreenResize(ScreenResizeEvent(size, newSize));
+                size = newSize;
+                desktop.msgPaintBefore();
+                const footer::Line line = footer::getModLine();
+                const ctrlText* left = findText(desktop, line.left);
+                const ctrlText* center = findText(desktop, line.center);
+                const ctrlText* right = findText(desktop, line.right);
+                BOOST_TEST_REQUIRE((left && center && right));
+                BOOST_TEST(left->isVisible());
+                BOOST_TEST(right->isVisible());
+                BOOST_TEST(boost::algorithm::contains(line.left, footer::MOD_VERSION));
+                const int leftEnd = left->getPos().x + static_cast<int>(NormalFont->getWidth(line.left));
+                const int rightStart = right->getPos().x - static_cast<int>(NormalFont->getWidth(line.right));
+                BOOST_TEST(leftEnd < rightStart);
+                if(center->isVisible())
+                {
+                    const int halfWidth = static_cast<int>(NormalFont->getWidth(line.center) + 1) / 2;
+                    BOOST_TEST(center->getPos().x - halfWidth > leftEnd);
+                    BOOST_TEST(center->getPos().x + halfWidth < rightStart);
+                }
+                // The lines beside the tree have an inset at both sides
+                const footer::TreeFooterPlacement tree =
+                  footer::getTreeFooterPlacement(newSize, static_cast<int>(NormalFont->getHeight()));
+                const footer::Line treeLine = footer::getTreeLines()[0];
+                if(const auto middle = footer::getCenterMiddle(tree.left, tree.right, treeLine, *NormalFont))
+                {
+                    const int halfWidth = static_cast<int>(NormalFont->getWidth(treeLine.center) + 1) / 2;
+                    BOOST_TEST(*middle - halfWidth > tree.left + static_cast<int>(NormalFont->getWidth(treeLine.left)));
+                    BOOST_TEST(*middle + halfWidth
+                               < tree.right - static_cast<int>(NormalFont->getWidth(treeLine.right)));
+                }
+            }
+        }
+    }
+    driver->resizeScreen(VideoMode(800, 600), DisplayMode::Windowed);
 }
 
 BOOST_AUTO_TEST_CASE(WindowHasTheNameOfTheModOnlyIfTheSettingsChooseTheTheme)
@@ -245,6 +317,9 @@ BOOST_AUTO_TEST_CASE(FooterOfTheModEntersWithTheMenuUnlessTheTreeWasOnTheScreenB
 
 BOOST_AUTO_TEST_CASE(ThemeTurnedOffPutsTheFooterOfRttRBack)
 {
+    // Wide enough for all three texts of the mod
+    auto* driver = uiHelper::getVideoDriver();
+    driver->resizeScreen(VideoMode(1920, 1080), DisplayMode::Windowed);
     dskMainMenu desktop;
     const auto original = getVisibleTexts(desktop);
     choose(true);
@@ -253,6 +328,7 @@ BOOST_AUTO_TEST_CASE(ThemeTurnedOffPutsTheFooterOfRttRBack)
     choose(false);
     desktop.msgPaintBefore();
     BOOST_TEST(getVisibleTexts(desktop) == original, boost::test_tools::per_element());
+    driver->resizeScreen(VideoMode(800, 600), DisplayMode::Windowed);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

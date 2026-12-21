@@ -7,7 +7,10 @@
 #include "Point.h"
 #include "s25util/MyTime.h"
 #include <array>
+#include <optional>
 #include <string>
+
+class glFont;
 
 /// Footer of the menus in the interface theme: below the version texts of RttR a line of the graphics mod with its
 /// name and build, its project page and its copyright, in the same three columns. Both lines sit on the bottom edge of
@@ -18,12 +21,14 @@ namespace graphicsMod::uiFooter {
 
 /// Name of the graphics mod
 constexpr const char* MOD_NAME = "Rise from the Roots";
+/// Version of the mod, the same in every language
+constexpr const char* MOD_VERSION = "Alpha v0.1";
 /// Author, the holder of the copyright
 constexpr const char* AUTHOR = "FechtfederDev";
 /// Year of the first version, the start of the years of the copyright
 constexpr int FIRST_YEAR = 2026;
-/// Project page; a placeholder until the project is published
-constexpr const char* PROJECT_URL = "https://github.com/TBD/return-to-the-future";
+/// Project page
+constexpr const char* PROJECT_URL = "https://github.com/FechtfederDev/RiseFromTheRoots";
 
 /// Title of the window: the name of the mod if the saved settings choose the theme of the interface (the window is
 /// made before the switches are applied), otherwise that of RttR
@@ -41,11 +46,18 @@ struct Line
 {
     std::string left, center, right;
 };
-/// The line of the mod: name, number and time of the build, project page, copyright from FIRST_YEAR to the year of the
-/// build
+/// The line of the mod: name, number and time of the build and version, project page, copyright from FIRST_YEAR to the
+/// year of the build
 Line getModLine();
 /// Years of the copyright: the first year alone, or the first and the last as RttR writes them ("2026 - 2027")
 std::string getCopyrightYears(int firstYear, int lastYear);
+
+/// Middle of the centred text of a line between the edges left and right, for the widths of its three texts: the middle
+/// of the line, where the text would touch one of the others the middle of the room between them, nothing where it does
+/// not fit there either. The other two texts always stay.
+std::optional<int> getCenterMiddle(int left, int right, const std::array<unsigned, 3>& widths);
+/// The same for the texts of a line in the font
+std::optional<int> getCenterMiddle(int left, int right, const Line& line, const glFont& font);
 
 /// The footer has the line of the mod: the interface theme is active
 bool isShown();
