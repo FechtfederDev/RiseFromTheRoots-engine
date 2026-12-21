@@ -298,7 +298,7 @@ std::vector<Link> getChainLinks(const GameWorldBase& world, const GamePlayer& pl
                     found.link.stage = linkNo;
                     links.push_back(std::move(found.link));
                     // (stores end the chain)
-                    if(found.partner->getGOT() == GO_Type::NobUsual && isFollowed.insert(found.partner).second)
+                    if(isUsualBuilding(found.partner->getGOT()) && isFollowed.insert(found.partner).second)
                         next.push_back(static_cast<const nobUsual*>(found.partner));
                 }
             }

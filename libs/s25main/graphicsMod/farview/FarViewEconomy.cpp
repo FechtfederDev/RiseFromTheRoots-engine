@@ -8,6 +8,7 @@
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "helpers/containerUtils.h"
 #include "ingameWindows/iwBuildingProductivities.h"
+#include "gameTypes/GO_Type.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -92,6 +93,17 @@ bool isWorkshop(const BuildingType type)
 {
     const auto& types = iwBuildingProductivities::allIcons;
     return std::find(types.begin(), types.end(), type) != types.end();
+}
+
+bool isUsualBuilding(const GO_Type got)
+{
+    switch(got)
+    {
+        case GO_Type::NobUsual:
+        case GO_Type::NobShipyard:
+        case GO_Type::NobTemple: return true;
+        default: return false;
+    }
 }
 
 namespace {

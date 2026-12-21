@@ -181,6 +181,24 @@ BOOST_FIXTURE_TEST_CASE(TheChainReachesAsManyLinksBackAndOnAsSet, ChainFixture)
     BOOST_TEST(chain::getChainLinks(world, player, {BuildingType::Mill}, 0, 0, MAX_CONSUMERS, 100).empty());
 }
 
+BOOST_FIXTURE_TEST_CASE(TheChainGoesOnPastATemple, ChainFixture)
+{
+    addStartResources();
+    const nobUsual& winery = buildConnected(*this, BuildingType::Winery, -5);
+    const nobUsual& temple = buildConnected(*this, BuildingType::Temple, 4);
+    const nobUsual& mint = buildConnected(*this, BuildingType::Mint, 8, 4);
+    const std::vector<chain::Link> links =
+      chain::getChainLinks(world, world.getPlayer(VIEWER), {BuildingType::Winery}, 0, 2, MAX_CONSUMERS, 100);
+    const std::optional<chain::Link> wine = findLink(links, false, GoodType::Wine, winery.getPos());
+    BOOST_TEST_REQUIRE(wine.has_value());
+    BOOST_TEST((wine->nodes.back() == temple.getPos()));
+    // The temple is a workshop as any other: the chain follows it on to the mint taking its gold
+    const std::optional<chain::Link> gold = findLink(links, false, GoodType::Gold, temple.getPos());
+    BOOST_TEST_REQUIRE(gold.has_value());
+    BOOST_TEST(gold->stage == 2u);
+    BOOST_TEST((gold->nodes.back() == mint.getPos()));
+}
+
 BOOST_FIXTURE_TEST_CASE(TheChainOfTwoTypesHoldsTheLinksOfBoth, ChainFixture)
 {
     addStartResources();

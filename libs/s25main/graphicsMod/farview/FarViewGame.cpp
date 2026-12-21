@@ -123,11 +123,10 @@ namespace {
         switch(got)
         {
             case GO_Type::NobMilitary:
-            case GO_Type::NobUsual:
             case GO_Type::NobHq:
             case GO_Type::NobStorehouse:
             case GO_Type::NobHarborbuilding: return true;
-            default: return false;
+            default: return isUsualBuilding(got);
         }
     }
 
@@ -226,7 +225,7 @@ namespace {
     void observeMilitary(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                          const DrawPoint& pos)
     {
-        if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+        if(object.getGOT() != GO_Type::NobMilitary && !isUsualBuilding(object.getGOT()))
             return;
         const auto& building = static_cast<const noBaseBuilding&>(object);
         const unsigned viewerId = context.world.viewer->getPlayerId();
@@ -369,7 +368,7 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
         // (the partners of the chain keep their colours with the workshops of the chosen types)
         const auto& building = static_cast<const noBaseBuilding&>(object);
         return isOwnLand(viewerId, building.getPlayer() + 1u)
-               && ((object.getGOT() == GO_Type::NobUsual && isHighlightedWorkshop(building.getBuildingType()))
+               && ((isUsualBuilding(object.getGOT()) && isHighlightedWorkshop(building.getBuildingType()))
                    || workshopChain::isPartner(building.getPos()));
     }
     return false;
@@ -384,7 +383,7 @@ HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase&
     {
         isHighlighted_ = true;
         // (the workshops view lets its workshops pulse by their productivity, not the stores of the chain)
-        const bool isPulsing = showsEconomyPlan() && object.getGOT() == GO_Type::NobUsual;
+        const bool isPulsing = showsEconomyPlan() && isUsualBuilding(object.getGOT());
         mapLook::setHighlight(true, isPulsing ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
         return;
     }
@@ -687,7 +686,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
             goods::addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
         return;
     }
-    if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+    if(object.getGOT() != GO_Type::NobMilitary && !isUsualBuilding(object.getGOT()))
         return;
     const Renderer* renderer = getRenderer(current());
     if(!renderer || !context.world.viewer)
@@ -704,6 +703,8 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
             break;
         }
         case GO_Type::NobUsual:
+        case GO_Type::NobShipyard:
+        case GO_Type::NobTemple:
         {
             const auto& building = static_cast<const nobUsual&>(object);
             owner = building.getPlayer();
@@ -721,7 +722,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     // Only what the viewer owns: the strength and the productivity of others are no business of the viewer
     if(!isOwnLand(context.world.viewer->getPlayerId(), owner + 1u))
         return;
-    if(object.getGOT() == GO_Type::NobUsual && showsEconomyPlan())
+    if(isUsualBuilding(object.getGOT()) && showsEconomyPlan())
     {
         const auto& building = static_cast<const nobUsual&>(object);
         if(isHighlightedWorkshop(building.getBuildingType()))

@@ -6,7 +6,10 @@
 
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "gameTypes/BuildingType.h"
+#include <cstdint>
 #include <vector>
+
+enum class GO_Type : uint16_t;
 
 namespace graphicsMod::farView {
 
@@ -53,6 +56,9 @@ unsigned getProductivityColor(unsigned productivity, EconomyLook look = EconomyL
 /// A building of this type is a workshop: one of the types the window of the productivities of the game lists (the
 /// catapult, the lookout tower, the military buildings and the stores are none)
 bool isWorkshop(BuildingType type);
+/// An object of this type is a building of the class nobUsual or of one derived from it (the shipyard, the temple):
+/// every workshop is one, and the catapult and the lookout tower
+bool isUsualBuilding(GO_Type got);
 
 /// The types of workshops chosen in the window of the workshops view (economyPanel), in the order they were chosen.
 /// The choice lasts while the game runs, it is not saved.
