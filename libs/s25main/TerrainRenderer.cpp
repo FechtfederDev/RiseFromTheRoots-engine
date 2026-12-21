@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "TerrainRenderer.h"
+#include "CaptureMask.h"
 #include "Loader.h"
 #include "RttrForeachPt.h"
 #include "Settings.h"
@@ -781,6 +782,7 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
     }
 
     lastOffset = Position(0, 0);
+    const WorldDescription& worldDesc = gwv.getWorld().getDescription();
 
     glEnableClientState(GL_COLOR_ARRAY);
 
@@ -827,6 +829,7 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
             animationFrame = 0;
 
         VIDEODRIVER.bindTexture(terrainTextures[t].textures[animationFrame].getTextureNoCreate());
+        const captureMask::ScopedLayer maskLayer(captureMask::layerOf(worldDesc.get(t).kind));
 
         for(const auto& texture : sorted_textures[t])
         {
@@ -838,8 +841,8 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
             }
 
             RTTR_Assert(texture.tileOffset + texture.count <= size_.x * size_.y * 2u);
-            glDrawArrays(GL_TRIANGLES, texture.tileOffset * 3,
-                         texture.count * 3); // Arguments are in Elements. 1 triangle has 3 values
+            captureMask::drawSurface(GL_TRIANGLES, texture.tileOffset * 3,
+                                     texture.count * 3); // Arguments are in Elements. 1 triangle has 3 values
         }
     }
     glPopMatrix();
@@ -853,6 +856,14 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
         if(sorted_borders[i].empty())
             continue;
         VIDEODRIVER.bindTexture(edgeTextures[i]->getTextureNoCreate());
+        // An edge shows the terrain it belongs to
+        captureMask::Layer edgeLayer = captureMask::Layer::Terrain;
+        for(const auto t : sorted_textures.indices())
+        {
+            if(worldDesc.get(t).edgeType == i)
+                edgeLayer = captureMask::layerOf(worldDesc.get(t).kind);
+        }
+        const captureMask::ScopedLayer maskLayer(edgeLayer);
 
         for(const auto& texture : sorted_borders[i])
         {
@@ -863,8 +874,8 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
                 lastOffset = texture.posOffset;
             }
             RTTR_Assert(texture.tileOffset + texture.count <= gl_vertices.size());
-            glDrawArrays(GL_TRIANGLES, texture.tileOffset * 3,
-                         texture.count * 3); // Arguments are in elements. 1 triangle has 3 values
+            captureMask::drawSurface(GL_TRIANGLES, texture.tileOffset * 3,
+                                     texture.count * 3); // Arguments are in elements. 1 triangle has 3 values
         }
     }
     glPopMatrix();
@@ -1042,7 +1053,8 @@ void TerrainRenderer::drawWays(const PreparedRoads& sorted_roads) const
         }
 
         VIDEODRIVER.bindTexture(texture.getTextureNoCreate());
-        glDrawArrays(GL_QUADS, 0, itRoad.value().size() * 4);
+        const captureMask::ScopedLayer maskLayer(captureMask::Layer::Road);
+        captureMask::drawSurface(GL_QUADS, 0, itRoad.value().size() * 4);
     }
     // Note: No glDisableClientState as we did not enable it
 }

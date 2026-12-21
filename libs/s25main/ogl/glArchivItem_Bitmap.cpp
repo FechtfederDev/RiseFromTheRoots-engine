@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glArchivItem_Bitmap.h"
+#include "CaptureMask.h"
 #include "Point.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "libsiedler2/PixelBufferBGRA.h"
@@ -60,7 +61,10 @@ void glArchivItem_Bitmap::draw(Rect dstArea, Rect srcArea, unsigned color /*= CO
     glTexCoordPointer(2, GL_FLOAT, 0, texCoords.data());
     VIDEODRIVER.bindTexture(getTexture());
     glColor4ub(getRed(color), getGreen(color), getBlue(color), getAlpha(color));
-    glDrawArrays(GL_QUADS, 0, 4);
+    if(getBobType() == libsiedler2::BobType::BitmapShadow)
+        captureMask::drawShadow(GL_QUADS, 0, 4);
+    else
+        captureMask::drawSprite(4);
 }
 
 void glArchivItem_Bitmap::drawFull(const Rect& destArea, unsigned color)

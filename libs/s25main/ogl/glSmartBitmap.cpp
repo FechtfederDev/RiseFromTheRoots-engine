@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glSmartBitmap.h"
+#include "CaptureMask.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "helpers/mathFuncs.h"
@@ -332,6 +333,6 @@ void glSmartBitmap::drawRect(Rect dstArea, Rect srcArea, unsigned color /*= 0xFF
     glTexCoordPointer(2, GL_FLOAT, 0, curTexCoords.data());
     glColorPointer(4, GL_UNSIGNED_BYTE, 0, colors.data());
     VIDEODRIVER.bindTexture(texture);
-    glDrawArrays(GL_QUADS, 0, numQuads);
+    captureMask::drawSprite(numQuads, player_color);
     glDisableClientState(GL_COLOR_ARRAY);
 }

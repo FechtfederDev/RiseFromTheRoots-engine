@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "world/GameWorldView.h"
+#include "CaptureMask.h"
 #include "CatapultStone.h"
 #include "Cheats.h"
 #include "FOWObjects.h"
@@ -196,7 +197,10 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
 
             const Visibility visibility = gwv.getVisibility(curPt);
 
-            drawBoundaryStone(curPt, curPos, visibility);
+            {
+                const captureMask::ScopedLayer maskLayer(captureMask::Layer::Border);
+                drawBoundaryStone(curPt, curPos, visibility);
+            }
 
             if(visibility == Visibility::Visible)
             {
@@ -212,7 +216,10 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
             {
                 const FOWObject* fowobj = gwv.getYoungestFOWObject(MapPoint(curPt));
                 if(fowobj)
+                {
+                    const captureMask::ScopedLayer maskLayer(captureMask::layerOf(fowobj->getType()));
                     fowobj->draw(curPos);
+                }
             }
 
             for(IDrawNodeCallback* callback : drawNodeCallbacks)
@@ -221,7 +228,10 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
 
         // Draw objects that are between rows now
         for(auto& betweenLine : objsBetweenRows)
+        {
+            const captureMask::ScopedLayer maskLayer(captureMask::layerOf(betweenLine.obj.getGOT()));
             betweenLine.obj.draw(betweenLine.pos);
+        }
     }
 
     if(show_names || show_productivity)
@@ -241,7 +251,10 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
     {
         if(gwv.getVisibility(catapultStone->dest_building) == Visibility::Visible
            || gwv.getVisibility(catapultStone->dest_map) == Visibility::Visible)
+        {
+            const captureMask::ScopedLayer maskLayer(captureMask::Layer::Other);
             catapultStone->draw(offset);
+        }
     }
 
     if(effectiveZoomFactor_ != 1.f) //-V550
@@ -489,7 +502,10 @@ void GameWorldView::drawFigures(const MapPoint& pt, const DrawPoint& curPos,
         } else if(figure.getGOT() == GO_Type::Ship)
             objsBetweenRows.push_back(ObjectBetweenLines(figure, curPos)); // TODO: Why special handling for ships?
         else
+        {
+            const captureMask::ScopedLayer maskLayer(captureMask::layerOf(figure.getGOT()));
             figure.draw(curPos); // Draw normally
+        }
     }
 }
 
@@ -551,6 +567,7 @@ void GameWorldView::drawObject(const MapPoint& pt, const DrawPoint& curPos) cons
     if(!obj)
         return;
 
+    const captureMask::ScopedLayer maskLayer(captureMask::layerOf(obj->getGOT()));
     obj->draw(curPos);
 }
 

@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "CaptureControl.h"
+#include "CaptureMask.h"
+#include "GamePlayer.h"
 #include "GlobalVars.h"
 #include "WindowManager.h"
 #include "desktops/dskGameInterface.h"
@@ -57,6 +59,8 @@ namespace {
         std::string path;
         /// World: size of the image
         Extent size;
+        /// World: path of the mask image, empty for none
+        std::string maskPath;
     };
 
     struct Server
@@ -285,7 +289,7 @@ namespace {
     /// Draws only the game world (no UI, no mouse cursor, no road building) into an offscreen buffer of the given
     /// size, independent of the window size. The current camera offset is the top left corner of the image.
     /// Returns the pixels bottom-up as RGBA.
-    std::vector<uint8_t> renderWorld(GameWorldView& view, const Extent& size)
+    std::vector<uint8_t> renderWorld(GameWorldView& view, const Extent& size, bool mask = false)
     {
         GLint prevFramebuffer = 0;
         glGetIntegerv(fbo::FRAMEBUFFER_BINDING, &prevFramebuffer);
@@ -308,7 +312,17 @@ namespace {
         view.resize(size);
         RoadBuildState road;
         road.mode = RoadBuildMode::Disabled;
-        view.draw(road, MapPoint::invalid(), false);
+        if(mask)
+        {
+            const GameWorldBase& world = view.getWorld();
+            std::vector<unsigned> playerColors;
+            for(unsigned i = 0; i < world.getNumPlayers(); i++)
+                playerColors.push_back(world.getPlayer(i).isUsed() ? world.getPlayer(i).color : 0u);
+            captureMask::begin(playerColors);
+            view.draw(road, MapPoint::invalid(), false);
+            captureMask::end();
+        } else
+            view.draw(road, MapPoint::invalid(), false);
         view.setPos(oldPos);
         view.resize(oldSize);
 
@@ -328,13 +342,18 @@ namespace {
         return rgba;
     }
 
-    void captureWorld(json::object& res, const std::string& path, const Extent& size)
+    void captureWorld(json::object& res, const std::string& path, const Extent& size, const std::string& maskPath)
     {
         GameWorldView* view = getView();
         if(!view)
             throw CommandError("game ended");
         writePng(path, size.x, size.y, renderWorld(*view, size));
         res["path"] = path;
+        if(!maskPath.empty())
+        {
+            writePng(maskPath, size.x, size.y, renderWorld(*view, size, true));
+            res["mask"] = maskPath;
+        }
         res["size"] = toArray(size.x, size.y);
         addGameInfo(res, *view);
     }
@@ -457,7 +476,7 @@ namespace {
                 throw CommandError("'draw' must be a bool");
             const unsigned target = GAMECLIENT.getGFNumber() + static_cast<unsigned>(n);
             GAMECLIENT.setCaptureHold(target);
-            server->pending = Pending{Pending::Kind::Step, res, target, !draw || draw->as_bool(), {}, {}};
+            server->pending = Pending{Pending::Kind::Step, res, target, !draw || draw->as_bool(), {}, {}, {}};
             return false;
         } else if(cmd == "camera")
         {
@@ -500,7 +519,7 @@ namespace {
             const json::value* path = req.if_contains("path");
             if(!path || !path->is_string() || path->as_string().empty())
                 throw CommandError("missing 'path'");
-            server->pending = Pending{Pending::Kind::Frame, res, 0, true, std::string(path->as_string()), {}};
+            server->pending = Pending{Pending::Kind::Frame, res, 0, true, std::string(path->as_string()), {}, {}};
             return false;
         } else if(cmd == "world")
         {
@@ -516,7 +535,15 @@ namespace {
                     throw CommandError("'size' must be in [1, 8192]");
                 size = Extent(reqSize->first, reqSize->second);
             }
-            server->pending = Pending{Pending::Kind::World, res, 0, true, std::string(path->as_string()), size};
+            std::string maskPath;
+            if(const json::value* mask = req.if_contains("mask"))
+            {
+                if(!mask->is_string() || mask->as_string().empty())
+                    throw CommandError("'mask' must be a path");
+                maskPath = std::string(mask->as_string());
+            }
+            server->pending =
+              Pending{Pending::Kind::World, res, 0, true, std::string(path->as_string()), size, maskPath};
             return false;
         } else if(cmd == "quit")
             GLOBALVARS.notdone = false;
@@ -685,7 +712,7 @@ void afterDraw()
             }
             addGameInfo(res, *view);
         } else if(pending.kind == Pending::Kind::World)
-            captureWorld(res, pending.path, pending.size);
+            captureWorld(res, pending.path, pending.size, pending.maskPath);
         else
             captureFrame(res, pending.path);
     } catch(const std::exception& e)

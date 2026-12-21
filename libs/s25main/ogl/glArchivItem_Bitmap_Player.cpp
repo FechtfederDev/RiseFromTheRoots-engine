@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "glArchivItem_Bitmap_Player.h"
+#include "CaptureMask.h"
 #include "Loader.h"
 #include "Point.h"
 #include "drivers/VideoDriverWrapper.h"
@@ -111,7 +112,7 @@ void glArchivItem_Bitmap_Player::draw(Rect dstArea, Rect srcArea, unsigned color
     glTexCoordPointer(2, GL_FLOAT, 0, texCoords.data());
     glColorPointer(4, GL_UNSIGNED_BYTE, 0, colors.data());
     VIDEODRIVER.bindTexture(getTexture());
-    glDrawArrays(GL_QUADS, 0, 8);
+    captureMask::drawSprite(8, player_color);
     glDisableClientState(GL_COLOR_ARRAY);
 }
 
