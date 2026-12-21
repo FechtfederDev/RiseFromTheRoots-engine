@@ -247,6 +247,39 @@ BOOST_AUTO_TEST_CASE(TheCircleOfTheMapTableTakesThePowerOfTheTroops)
     BOOST_TEST(withPhase - std::floor(withPhase) == 0.25f, boost::test_tools::tolerance(0.01f));
 }
 
+BOOST_AUTO_TEST_CASE(TheCircleLiesInTheMiddleOfTheGroundOfItsBuilding)
+{
+    militaryPlan::Params params{1.f, 0.2f, 1.f};
+    params.hasRuneCircle = true;
+    farView::BuildingFacts fortress = makeFortress(11, 1);
+    fortress.x = 100.f;
+    fortress.y = 200.f;
+    fortress.size = BuildingQuality::Castle;
+    farView::BuildingFacts hut = fortress;
+    hut.size = BuildingQuality::Hut;
+    // The circle and the plain light round the middle of the ground behind the foot, whatever the power
+    for(const bool isTable : {true, false})
+    {
+        params.hasRuneCircle = isTable;
+        const militaryPlan::PlanRenderer renderer(params);
+        for(const farView::BuildingFacts& building : {fortress, hut})
+        {
+            const PointF middle = PointF(building.x, building.y) + militaryPlan::getGroundMiddle(building.size);
+            const farView::Spot spot = renderer.getSpots(building).at(0);
+            BOOST_TEST(spot.x == middle.x);
+            BOOST_TEST(spot.y == middle.y);
+            BOOST_TEST(spot.y < building.y);
+        }
+    }
+    // A castle covers the nodes west and behind its own: its middle lies further back and west than that of a hut
+    const PointF castle = militaryPlan::getGroundMiddle(BuildingQuality::Castle);
+    const PointF small = militaryPlan::getGroundMiddle(BuildingQuality::Hut);
+    BOOST_TEST(castle.y < small.y);
+    BOOST_TEST(castle.x < small.x);
+    BOOST_TEST(castle.x == militaryPlan::getGroundMiddle(BuildingQuality::Harbor).x);
+    BOOST_TEST(small.x == militaryPlan::getGroundMiddle(BuildingQuality::House).x);
+}
+
 BOOST_AUTO_TEST_CASE(TheStrongerCircleLoopsFaster)
 {
     const mapTable::Params params{true, 1.f, 5.f, 2.5f};

@@ -28,8 +28,12 @@ namespace {
     constexpr unsigned GLOW_COLOR = 0xFFFFFFFF;
     /// The circle of the map table: pale bronze, engraved light on the slate
     constexpr unsigned RUNE_COLOR = 0xFFF2D49A;
-    /// The light rises from the ground round the foot (a little above it: the middle of the base)
-    constexpr float GLOW_UP = 6.f;
+    /// The middle of the ground behind the foot in world pixels: a hut and a house stand on their node, the middle of
+    /// their ground a little above the foot; a castle covers its node and those west, north-west and north-east of it,
+    /// its walls reach further west than the nodes (measured on the fortresses drawn at zoom 2)
+    constexpr float SMALL_GROUND_UP = 6.f;
+    constexpr float LARGE_GROUND_UP = 12.f;
+    constexpr float LARGE_GROUND_WEST = 22.f;
     /// The band of a catapult: brick red, it is the reach of danger
     constexpr unsigned BAND_COLOR = 0xFFD2643C;
     /// A soldier walking: a light the size of a carried ware (FarViewGoods) round his body
@@ -142,11 +146,11 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
             if(power <= 0.f || params_.glow <= 0.f)
                 return {};
             const float radius = (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH;
+            const PointF middle = PointF(building.x, building.y) + getGroundMiddle(building.size);
             if(params_.hasRuneCircle)
-                return {Spot{building.x, building.y - GLOW_UP,
-                             mapTable::packRadiusAndPhase(radius, building.pulsePhase), power, RUNE_COLOR,
-                             SpotKind::RuneCircle}};
-            return {Spot{building.x, building.y - GLOW_UP, radius,
+                return {Spot{middle.x, middle.y, mapTable::packRadiusAndPhase(radius, building.pulsePhase), power,
+                             RUNE_COLOR, SpotKind::RuneCircle}};
+            return {Spot{middle.x, middle.y, radius,
                          params_.glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)),
                          GLOW_COLOR}};
         }
@@ -192,6 +196,21 @@ void beginFrame()
 {
     frameTroops().clear();
     mapTable::forgetPulses();
+}
+
+PointF getGroundMiddle(const BuildingQuality size)
+{
+    switch(size)
+    {
+        case BuildingQuality::Castle:
+        case BuildingQuality::Harbor: return PointF(-LARGE_GROUND_WEST, -LARGE_GROUND_UP);
+        case BuildingQuality::Nothing:
+        case BuildingQuality::Flag:
+        case BuildingQuality::Mine:
+        case BuildingQuality::Hut:
+        case BuildingQuality::House: return PointF(0.f, -SMALL_GROUND_UP);
+    }
+    return PointF(0.f, -SMALL_GROUND_UP);
 }
 
 float getTopHeight(const BuildingQuality size)

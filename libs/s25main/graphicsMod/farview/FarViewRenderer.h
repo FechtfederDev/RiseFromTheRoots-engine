@@ -5,6 +5,7 @@
 #pragma once
 
 #include "graphicsMod/farview/FarViewMode.h"
+#include "gameTypes/BuildingQuality.h"
 #include <array>
 #include <string>
 #include <vector>
@@ -40,6 +41,8 @@ struct BuildingFacts
     Kind kind = Kind::Production;
     /// Foot of the building in world pixels as the objects draw it
     float x = 0.f, y = 0.f;
+    /// Size of the building: how much ground it covers behind its foot
+    BuildingQuality size = BuildingQuality::Hut;
     /// Colour of the owner (0xAARRGGBB)
     unsigned color = 0;
     std::array<unsigned, NUM_RANKS> soldiersByRank{};
