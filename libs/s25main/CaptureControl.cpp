@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "CaptureControl.h"
+#include "CaptureChronicle.h"
 #include "CaptureMask.h"
 #include "GamePlayer.h"
 #include "GlobalVars.h"
@@ -12,6 +13,7 @@
 #include "WindowManager.h"
 #include "desktops/dskGameInterface.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "enum_cast.hpp"
 #include "graphicsMod/CastShadow.h"
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/Fire.h"
@@ -760,9 +762,9 @@ namespace {
     void send(json::object&) {}
 #endif
 
-    constexpr std::array COMMANDS = {"hello", "status",     "pause",       "resume", "step",        "camera", "zoom",
-                                     "fow",   "set",        "get",         "water",  "terrain",     "frame",  "world",
-                                     "quit",  "wall_light", "glsl_reload", "hd",     "texture_pack"};
+    constexpr std::array COMMANDS = {
+      "hello", "status",  "pause", "resume", "step", "camera",     "zoom",        "fow", "set",          "get",
+      "water", "terrain", "frame", "world",  "quit", "wall_light", "glsl_reload", "hd",  "texture_pack", "chronicle"};
 
     /// The graphics set chosen for each landscape and what applies to the landscape of the game
     json::object texturePackChoiceInfo()
@@ -991,6 +993,41 @@ namespace {
         }
     }
 
+    json::array toArray(const std::vector<MapPoint>& points)
+    {
+        json::array result;
+        for(const MapPoint pt : points)
+            result.push_back(toArray(pt.x, pt.y));
+        return result;
+    }
+
+    /// The settlement of a player at this game frame
+    void addChronicle(json::object& res, const GameWorldBase& world, const json::object& req)
+    {
+        const int player = getInt(req, "player");
+        if(player < 0 || static_cast<unsigned>(player) >= world.getNumPlayers()
+           || !world.getPlayer(static_cast<unsigned>(player)).isUsed())
+            throw CommandError("'player' is no player of the game");
+        const capture::ChronicleSnapshot snapshot =
+          capture::takeChronicleSnapshot(world, static_cast<unsigned char>(player));
+        json::array buildings;
+        for(const auto& building : snapshot.buildings)
+        {
+            buildings.push_back(
+              json::array{building.pos.x, building.pos.y, rttr::enumCast(building.type), building.isSite ? 1 : 0});
+        }
+        json::array roads;
+        for(const auto& road : snapshot.roads)
+            roads.push_back(toArray(road));
+        res["gf"] = GAMECLIENT.getGFNumber();
+        res["player"] = player;
+        res["buildings"] = std::move(buildings);
+        res["flags"] = toArray(snapshot.flags);
+        res["paths"] = std::move(roads);
+        res["carriers"] = toArray(snapshot.carriers);
+        res["border_nodes"] = toArray(snapshot.border);
+    }
+
     /// Executes a request. Returns true if the response is complete, false if it is pending (step, frame).
     bool execute(const json::object& req, json::object& res)
     {
@@ -1087,6 +1124,10 @@ namespace {
                 }
                 res["fights"] = std::move(fights);
             }
+        } else if(cmd == "chronicle")
+        {
+            requireOnly(req, {"player"});
+            addChronicle(res, requireView().getWorld(), req);
         } else if(cmd == "pause")
         {
             addGameInfo(res, requireView());
