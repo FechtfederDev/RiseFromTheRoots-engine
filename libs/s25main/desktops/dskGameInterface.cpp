@@ -33,6 +33,7 @@
 #include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
 #include "graphicsMod/zoom/WheelSteps.h"
+#include "graphicsMod/zoom/ZoomLens.h"
 #include "helpers/format.hpp"
 #include "helpers/strUtils.h"
 #include "helpers/toString.h"
@@ -96,6 +97,7 @@
 #include "gameData/const_gui_ids.h"
 #include "liblobby/LobbyClient.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <utility>
 
@@ -507,7 +509,12 @@ void dskGameInterface::msgPaintAfter()
     }
 
     // Draw zoom level indicator icon
-    if(gwv.getCurrentTargetZoomFactor() != 1.f) //-V550
+    float lensWidth = 0.f;
+    if(gwv.getCurrentTargetZoomFactor() != 1.f //-V550
+       && graphicsMod::zoomLens::draw(static_cast<float>(iconPos.x) + 4.f, gwv.getCurrentTargetZoomFactor(),
+                                      lensWidth))
+        iconPos -= DrawPoint(static_cast<int>(std::lround(lensWidth)), 0);
+    else if(gwv.getCurrentTargetZoomFactor() != 1.f) //-V550
     {
         glArchivItem_Bitmap* magnifierImg = LOADER.getImageN("io", 36);
 
