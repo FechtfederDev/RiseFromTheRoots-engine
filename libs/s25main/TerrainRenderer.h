@@ -22,6 +22,9 @@ class glArchivItem_Bitmap;
 struct EdgeDesc;
 struct TerrainDesc;
 struct WorldDescription;
+namespace graphicsMod {
+class TerrainHook;
+}
 
 glArchivItem_Bitmap* new_clone(const glArchivItem_Bitmap& bmp);
 
@@ -39,6 +42,8 @@ public:
 
     /// Draws the map between the given points. Optionally returns percentage of water drawn
     void draw(const Position& firstPt, const Position& lastPt, const GameWorldViewer& gwv, unsigned* water) const;
+    /// Graphics mod: heights of the terrain into the G-buffer (margin pass of graphicsMod::gbuffer)
+    void DrawGBufferHeights(const Position& firstPt, const Position& lastPt) const;
 
     /// Converts given point into a MapPoint (0 <= x < width and 0 <= y < height)
     /// Optionally returns offset of returned point to original point in pixels (for drawing)
@@ -143,6 +148,9 @@ private:
     DescriptionVector<BmpPtr, EdgeDesc> edgeTextures;
     /// Flat 2D array: [Landscape][RoadType]
     std::vector<BmpPtr> roadTextures;
+    /// Graphics mod: its shaders and mask layers for this map (reads the data above), null without them
+    std::unique_ptr<graphicsMod::TerrainHook> hook_;
+    friend class graphicsMod::TerrainHook;
 
     /// Returns the index of a vertex. Used to access vertices and borders
     unsigned getVertexIdx(const MapPoint pt) const

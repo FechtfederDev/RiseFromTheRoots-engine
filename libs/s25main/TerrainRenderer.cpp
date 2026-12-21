@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "TerrainRenderer.h"
-#include "CaptureMask.h"
 #include "Loader.h"
 #include "RttrForeachPt.h"
 #include "Settings.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/TerrainHook.h"
 #include "helpers/EnumArray.h"
 #include "helpers/Range.h"
 #include "helpers/containerUtils.h"
@@ -368,6 +368,9 @@ void TerrainRenderer::generateOpenGL(const GameWorldViewer& gwv)
         // Unbind VBO to not interfere with other program parts
         vbo_colors.unbind();
     }
+
+    // Graphics mod: data of its shaders for this map
+    hook_ = graphicsMod::TerrainHook::create(*this, desc, numTriangles, TEXTURE_COLOR_DIVISOR);
 }
 
 void TerrainRenderer::updateTrianglePos(const MapPoint pt, bool updateVBO)
@@ -383,6 +386,8 @@ void TerrainRenderer::updateTrianglePos(const MapPoint pt, bool updateVBO)
     gl_vertices[pos][0] = getVertexPos(pt);
     gl_vertices[pos][1] = getNeighbourVertexPos(pt, Direction::SouthEast);
     gl_vertices[pos][2] = getNeighbourVertexPos(pt, Direction::East);
+    if(hook_)
+        hook_->trianglesChanged(pt);
 
     if(updateVBO && vbo_vertices.isValid())
     {
@@ -410,6 +415,8 @@ void TerrainRenderer::updateTriangleColor(const MapPoint pt, bool updateVBO)
     clr3.r = clr3.g = clr3.b = getColor(pt);
     clr4.r = clr4.g = clr4.b = getColor(getNeighbour(pt, Direction::SouthEast));
     clr5.r = clr5.g = clr5.b = getColor(getNeighbour(pt, Direction::East));
+    if(hook_)
+        hook_->trianglesChanged(pt);
 
     if(updateVBO && vbo_colors.isValid())
     {
@@ -427,6 +434,8 @@ void TerrainRenderer::updateTriangleTerrain(const MapPoint pt, bool updateVBO)
     const unsigned triangleIdx = getTriangleIdx(pt);
     gl_texcoords[triangleIdx] = terrainTextures[t1].rsuCoords;
     gl_texcoords[triangleIdx + 1] = terrainTextures[t2].usdCoords;
+    if(hook_)
+        hook_->trianglesChanged(pt);
 
     if(updateVBO && vbo_texcoords.isValid())
     {
@@ -690,6 +699,8 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
 
     Position lastOffset(0, 0);
 
+    graphicsMod::TerrainHook::FrameScope modFrame(hook_.get(), gwv, firstPt, lastPt, sorted_roads);
+
     // Only draw visible area
     for(auto const y : helpers::range(firstPt.y, lastPt.y + 1))
     {
@@ -725,6 +736,7 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
             }
 
             lastTerrain = t;
+            modFrame.addNode(getTriangleIdx(tP), posOffset);
 
             const Borders& curBorders = borders[getVertexIdx(tP)];
             helpers::EnumArray<DescIdx<EdgeDesc>, Direction> tiles = {
@@ -739,6 +751,8 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
             for(const auto dir : helpers::EnumRange<Direction>{})
             {
                 if(!tiles[dir])
+                    continue;
+                if(modFrame.isEdgeReplaced(offsets[dir]))
                     continue;
                 if(tiles[dir] == lastBorder)
                 {
@@ -755,7 +769,8 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
                 sorted_borders[lastBorder].push_back(tmp);
             }
 
-            prepareWaysPoint(sorted_roads, gwv, tP, posOffset);
+            if(!modFrame.hasRoads())
+                prepareWaysPoint(sorted_roads, gwv, tP, posOffset);
 
             lastOffset = posOffset;
         }
@@ -816,6 +831,7 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
     // Disable alpha blending
     glDisable(GL_BLEND);
 
+    modFrame.beginTerrains();
     glPushMatrix();
     for(const auto t : sorted_textures.indices())
     {
@@ -829,25 +845,27 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
             animationFrame = 0;
 
         VIDEODRIVER.bindTexture(terrainTextures[t].textures[animationFrame].getTextureNoCreate());
-        const captureMask::ScopedLayer maskLayer(captureMask::layerOf(worldDesc.get(t).kind));
+        graphicsMod::TerrainHook::TerrainScope modScope(*this, hook_.get(), worldDesc, t);
 
         for(const auto& texture : sorted_textures[t])
         {
             if(texture.posOffset != lastOffset)
             {
+                modScope.flush();
                 Position trans = texture.posOffset - lastOffset;
                 glTranslatef(float(trans.x), float(trans.y), 0.0f);
                 lastOffset = texture.posOffset;
             }
 
             RTTR_Assert(texture.tileOffset + texture.count <= size_.x * size_.y * 2u);
-            captureMask::drawSurface(GL_TRIANGLES, texture.tileOffset * 3,
-                                     texture.count * 3); // Arguments are in Elements. 1 triangle has 3 values
+            modScope.drawTriangles(texture.tileOffset * 3,
+                                   texture.count * 3); // Arguments are in Elements. 1 triangle has 3 values
         }
     }
     glPopMatrix();
 
     glEnable(GL_BLEND);
+    modFrame.drawOverlays(worldDesc);
 
     lastOffset = Position(0, 0);
     glPushMatrix();
@@ -856,26 +874,20 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
         if(sorted_borders[i].empty())
             continue;
         VIDEODRIVER.bindTexture(edgeTextures[i]->getTextureNoCreate());
-        // An edge shows the terrain it belongs to
-        captureMask::Layer edgeLayer = captureMask::Layer::Terrain;
-        for(const auto t : sorted_textures.indices())
-        {
-            if(worldDesc.get(t).edgeType == i)
-                edgeLayer = captureMask::layerOf(worldDesc.get(t).kind);
-        }
-        const captureMask::ScopedLayer maskLayer(edgeLayer);
+        graphicsMod::TerrainHook::EdgeScope modScope(*this, hook_.get(), worldDesc, i);
 
         for(const auto& texture : sorted_borders[i])
         {
             if(texture.posOffset != lastOffset)
             {
+                modScope.flush();
                 Position trans = texture.posOffset - lastOffset;
                 glTranslatef(float(trans.x), float(trans.y), 0.0f);
                 lastOffset = texture.posOffset;
             }
             RTTR_Assert(texture.tileOffset + texture.count <= gl_vertices.size());
-            captureMask::drawSurface(GL_TRIANGLES, texture.tileOffset * 3,
-                                     texture.count * 3); // Arguments are in elements. 1 triangle has 3 values
+            modScope.drawTriangles(texture.tileOffset * 3,
+                                   texture.count * 3); // Arguments are in elements. 1 triangle has 3 values
         }
     }
     glPopMatrix();
@@ -884,11 +896,19 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
     if(vbo_vertices.isValid())
         vbo_vertices.unbind();
 
+    modFrame.beginRoads();
     drawWays(sorted_roads);
+    modFrame.drawOverRoads(worldDesc);
 
     glDisableClientState(GL_COLOR_ARRAY);
     // Switch back to modulation
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+}
+
+void TerrainRenderer::DrawGBufferHeights(const Position& firstPt, const Position& lastPt) const
+{
+    if(hook_)
+        hook_->drawGBufferHeights(firstPt, lastPt);
 }
 
 MapPoint TerrainRenderer::convertCoords(const Position pt, Position* offset) const
@@ -910,7 +930,7 @@ void TerrainRenderer::prepareWaysPoint(PreparedRoads& sorted_roads, const GameWo
     const WorldDescription& desc = gwViewer.getWorld().getDescription();
     Position startPos = Position(Position::Truncate, getVertexPos(pt)) + offset;
 
-    Visibility visibility = gwViewer.getVisibility(pt);
+    Visibility visibility = graphicsMod::TerrainHook::getVisibility(gwViewer, pt);
 
     int totalWidth = size_.x * TR_W;
     int totalHeight = size_.y * TR_H;
@@ -1006,6 +1026,7 @@ void TerrainRenderer::drawWays(const PreparedRoads& sorted_roads) const
     glTexCoordPointer(2, GL_FLOAT, sizeof(Tex2C3Ver2), &vertexData[0].tx);
     glColorPointer(3, GL_FLOAT, sizeof(Tex2C3Ver2), &vertexData[0].r);
 
+    graphicsMod::TerrainHook::WaysScope modWays(hook_.get());
     for(const auto itRoad : sorted_roads | boost::adaptors::indexed())
     {
         if(itRoad.value().empty())
@@ -1013,6 +1034,8 @@ void TerrainRenderer::drawWays(const PreparedRoads& sorted_roads) const
         Tex2C3Ver2* curVertexData = vertexData.get();
         const glArchivItem_Bitmap& texture = *roadTextures[itRoad.index()];
         PointF scaledTexSize = texture.getSize() / PointF(texture.getTexSize());
+        if(modWays.takeWaterways(itRoad.index(), itRoad.value()))
+            continue;
 
         for(const auto& it : itRoad.value())
         {
@@ -1053,9 +1076,9 @@ void TerrainRenderer::drawWays(const PreparedRoads& sorted_roads) const
         }
 
         VIDEODRIVER.bindTexture(texture.getTextureNoCreate());
-        const captureMask::ScopedLayer maskLayer(captureMask::Layer::Road);
-        captureMask::drawSurface(GL_QUADS, 0, itRoad.value().size() * 4);
+        modWays.drawQuads(itRoad.value().size() * 4);
     }
+    modWays.finish();
     // Note: No glDisableClientState as we did not enable it
 }
 
@@ -1101,6 +1124,10 @@ void TerrainRenderer::altitudeChanged(const MapPoint pt, const GameWorldViewer& 
 
     for(unsigned i = 0; i < 12; ++i)
         updateBorderTriangleColor(gwv.getWorld().getNeighbour2(pt, i), true);
+
+    // Graphics mod: the cast shadow of the terrain behind this node
+    if(hook_)
+        hook_->altitudeChanged(pt);
 }
 
 void TerrainRenderer::visibilityChanged(const MapPoint pt, const GameWorldViewer& gwv)
