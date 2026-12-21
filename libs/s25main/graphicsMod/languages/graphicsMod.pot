@@ -486,6 +486,30 @@ msgid "Zoom keys held: whole zoom range in 1.5, 1, 0.7 or 0.5 seconds (0 to 3)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Fade of the all key"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "All key (F5): the looks fade into each other (0 at once, 1 blurred fade)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Fade time of the all key"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Fade of the all key: length (0 to 2: 150, 250, 350 ms)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Fade of the all key still"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Fade of the all key: still at this part of its time (per cent, 0 runs)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Settlement chronicle"
 msgstr ""
 

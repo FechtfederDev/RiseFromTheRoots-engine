@@ -16,6 +16,7 @@
 #include "drivers/ScreenResizeEvent.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
+#include "graphicsMod/fade/LookFade.h"
 #include "helpers/pointerContainerUtils.h"
 #include "helpers/reverse.h"
 #include "ingameWindows/IngameWindow.h"
@@ -101,7 +102,10 @@ void WindowManager::draw()
     }
 
     drawToolTip();
+    // Fade of the all key of the graphics mod: over the frame, or the frame kept before the held key goes on
+    graphicsMod::lookFade::drawOverlay();
     drawCursor();
+    graphicsMod::lookFade::sendHeldKeys([this](const KeyEvent& ke) { relayKeyboardMessage(&Window::msgKeyDown, ke); });
 }
 
 bool WindowManager::isDesktopActive() const
@@ -391,7 +395,7 @@ void WindowManager::msgKeyDown(const KeyEvent& ke)
         SETTINGS.video.displayMode = VIDEODRIVER.getDisplayMode();
     } else if(ke.kt == KeyType::Print)
         takeScreenshot();
-    else
+    else if(!curDesktop || !graphicsMod::lookFade::holdsKey(ke, SETTINGS.getGraphicsMod()))
         relayKeyboardMessage(&Window::msgKeyDown, ke);
 }
 

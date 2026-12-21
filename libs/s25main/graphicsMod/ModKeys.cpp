@@ -120,6 +120,12 @@ namespace graphicsMod { namespace modKeys {
             return on;
         }
 
+        unsigned& numLookChanges()
+        {
+            static unsigned count = 0;
+            return count;
+        }
+
         std::string perform(Action action, const GraphicsModSettings& settings)
         {
             // A texture pack or the original files hold the new look back, its parts have nothing to switch
@@ -217,7 +223,10 @@ namespace graphicsMod { namespace modKeys {
 
     std::string onKey(const KeyEvent& ke, const GraphicsModSettings& settings)
     {
-        const std::string notice = perform(getAction(ke, settings), settings);
+        const Action action = getAction(ke, settings);
+        const std::string notice = perform(action, settings);
+        if(action == Action::All && !notice.empty())
+            numLookChanges()++;
         if(!notice.empty())
             LOG.write("Graphics mod key %1%: %2%\n") % GraphicsModSettings::getKeyName(ke.kt) % notice;
         return notice;
@@ -229,7 +238,10 @@ namespace graphicsMod { namespace modKeys {
             return false;
         switches::set(getSwitch(reg::entry(reg::Key::ui_theme).key), settings, 1u);
         uiTheme::setShown(true);
+        numLookChanges()++;
         return true;
     }
+
+    unsigned getNumLookChanges() { return numLookChanges(); }
 
 }} // namespace graphicsMod::modKeys

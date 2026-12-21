@@ -171,8 +171,8 @@ namespace {
         return *view;
     }
 
-    /// The frame profiler holds the zoom level and scrolls the world view for its measurement, also without the
-    /// control socket (nothing without its environment, graphicsMod::devConfig)
+    /// The frame profiler holds the zoom level, scrolls the world view and presses the all key of the mod for its
+    /// measurement, also without the control socket (nothing without its environment, graphicsMod::devConfig)
     void applyProfilerCamera()
     {
         namespace frameProfile = graphicsMod::frameProfile;
@@ -187,6 +187,8 @@ namespace {
         }
         if(const auto pan = frameProfile::getPanWish(view->getEffectiveZoomFactor()))
             view->moveBy(DrawPoint(pan->dx, pan->dy));
+        if(frameProfile::takeAllKeyWish())
+            WINDOWMANAGER.msgKeyDown(KeyEvent(SETTINGS.getGraphicsMod().allKey));
     }
 
     json::array toArray(int x, int y) { return json::array{x, y}; }

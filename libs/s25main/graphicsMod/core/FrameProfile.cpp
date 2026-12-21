@@ -126,7 +126,9 @@ namespace {
         double lastPan = -1.;
         double panRestX = 0., panRestY = 0.;
         unsigned long panFrame = 0;
-        double zoom = 1.; ///< zoom factor of the view in this frame
+        double allKey = 0.;      ///< ms between presses of the all key, 0: none
+        double lastAllKey = -1.; ///< time of the last press
+        double zoom = 1.;        ///< zoom factor of the view in this frame
 
         std::FILE* frames = nullptr;
         bool framesHeader = false;
@@ -238,6 +240,7 @@ namespace {
             s.panX = config.panX;
             s.panY = config.panY;
             s.hold = config.holdS * 1000.;
+            s.allKey = config.allKeyS * 1000.;
             s.maskSprites = config.maskSprites;
             s.layers = config.layers;
             s.zoomSweep = config.zoomSweep;
@@ -622,6 +625,18 @@ std::optional<ZoomWish> getZoomWish()
         s.levelSince = nowMs();
     }
     return ZoomWish{static_cast<unsigned>(level), false};
+}
+
+bool takeAllKeyWish()
+{
+    State& s = st();
+    if(!s.on || !s.worldSeen || s.allKey <= 0.)
+        return false;
+    const double now = nowMs();
+    if(now - (s.lastAllKey < 0. ? s.firstWorld : s.lastAllKey) < s.allKey)
+        return false;
+    s.lastAllKey = now;
+    return true;
 }
 
 std::optional<PanWish> getPanWish(float zoom)

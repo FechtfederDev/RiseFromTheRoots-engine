@@ -114,6 +114,10 @@ struct PanWish
 };
 std::optional<PanWish> getPanWish(float zoom);
 
+/// True once every PROFILE_ALL_KEY seconds of the world frames: the driver of the game presses the all key of the mod
+/// then (to measure its fade)
+bool takeAllKeyWish();
+
 /// Sections reported together under one name (the passes of the frame, graphicsMod::frame::getPasses). Per group the
 /// GPU times of its sections are summed (exclusive) and their CPU times without the sections nested in them
 /// (exclusive, so nested sections of the same group are not counted twice): columns p_<name>_cpu and p_<name>_gpu of

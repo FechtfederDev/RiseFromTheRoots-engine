@@ -55,6 +55,15 @@ GM_SWITCH(hold_zoom, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "202
 GM_SWITCH(hold_zoom_speed, Main, false, true, 0, 3, 0x0F, 1, 1, Stages, Accepted, "2026-11-09",
           gettext_noop("Top level"), "", gettext_noop("Zoom keys speed"), "hold_zoom",
           gettext_noop("Zoom keys held: whole zoom range in 1.5, 1, 0.7 or 0.5 seconds (0 to 3)"))
+GM_SWITCH(look_fade, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-11-11",
+          gettext_noop("Top level"), "", gettext_noop("Fade of the all key"), "",
+          gettext_noop("All key (F5): the looks fade into each other (0 at once, 1 blurred fade)"))
+GM_SWITCH(look_fade_time, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Accepted, "2026-11-11",
+          gettext_noop("Top level"), "", gettext_noop("Fade time of the all key"), "look_fade",
+          gettext_noop("Fade of the all key: length (0 to 2: 150, 250, 350 ms)"))
+GM_SWITCH(look_fade_at, Main, false, false, 0, 100, 0, 0, 0, Internal, Accepted, "2026-11-11",
+          gettext_noop("Top level"), "", gettext_noop("Fade of the all key still"), "look_fade",
+          gettext_noop("Fade of the all key: still at this part of its time (per cent, 0 runs)"))
 GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("Shaders without look package"), "",
           gettext_noop("Shaders without look package"))

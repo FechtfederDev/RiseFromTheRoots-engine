@@ -79,4 +79,8 @@ namespace graphicsMod { namespace modKeys {
     /// saved) and shows it. Returns false for another key and while the theme is on, then the key acts as onKey.
     bool turnsInterfaceOn(const KeyEvent& ke, GraphicsModSettings& settings);
 
+    /// Number of changes of the look by the all key so far (onKey and turnsInterfaceOn): the fade of the key
+    /// (graphicsMod::lookFade) tells whether a key changed something
+    unsigned getNumLookChanges();
+
 }} // namespace graphicsMod::modKeys

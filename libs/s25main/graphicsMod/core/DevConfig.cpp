@@ -96,6 +96,7 @@ namespace {
         profile.skipS = env.number("PROFILE_SKIP", profile.skipS);
         profile.recordS = env.number("PROFILE_SECONDS", profile.recordS);
         profile.holdS = env.number("PROFILE_HOLD", profile.holdS);
+        profile.allKeyS = env.number("PROFILE_ALL_KEY", profile.allKeyS);
         if(const char* pan = env.raw("PROFILE_PAN"))
             readPan(pan, profile);
         if(const char* zoom = env.raw("PROFILE_ZOOM"))

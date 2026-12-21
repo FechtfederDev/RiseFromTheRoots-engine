@@ -29,6 +29,8 @@
 ///   PROFILE_ZOOM=<v>       Zoom level 0..6 (ZOOM_FACTORS) held from the first world frame, a list of levels ("0,2,6":
 ///                          each held PROFILE_HOLD seconds of the recording, default 8, the first one also before), or
 ///                          "sweep" (every 4 s the next level, up and down, smooth like the mouse wheel)
+///   PROFILE_ALL_KEY=<s>    Press the all key of the mod every this many seconds from the first world frame, to measure
+///                          its fade (graphicsMod::lookFade)
 ///   PROFILE_FRAMES=<file>  One CSV line per recorded frame (frame, CPU and GPU time, CPU and GPU time of every
 ///                          section, zoom level and time since the last zoom change), for percentiles and spikes
 ///   PROFILE_GLCOUNT=<file> GL calls per section and zoom level (core/GlCallCount), written at the end of the recording
@@ -64,6 +66,7 @@ struct Profile
     bool gpu = true;
     double intervalS = 3., skipS = 5., recordS = 0., holdS = 8.;
     double panX = 0., panY = 0.; ///< screen pixels per second
+    double allKeyS = 0.;         ///< seconds between presses of the all key, 0: none
     bool zoomSweep = false;
     std::vector<int> zoomLevels; ///< indices into ZOOM_FACTORS (clamped to 0..6), empty: the zoom is not held
     std::string framesFile, glCountFile;
