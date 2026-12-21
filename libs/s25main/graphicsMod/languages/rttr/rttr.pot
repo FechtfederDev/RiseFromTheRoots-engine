@@ -1,0 +1,342 @@
+# Copyright (C) 2005 - 2026 Settlers Freaks <sf-team at siedler25.org>
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Texts of RttR without a translation in every language of external/languages or missing in its template (Translations.cmake).
+msgid ""
+msgstr ""
+"Project-Id-Version: Return To The Roots\n"
+"Report-Msgid-Bugs-To: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Save"
+msgstr ""
+
+msgid "Load"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Skins"
+msgstr ""
+
+msgid "Leather"
+msgstr ""
+
+msgid "Armor"
+msgstr ""
+
+msgid "Skinner"
+msgstr ""
+
+msgid "Tanner"
+msgstr ""
+
+msgid "Tannery"
+msgstr ""
+
+msgid "Leatherworks"
+msgstr ""
+
+msgid "Leatherworker"
+msgstr ""
+
+msgid "Leatherworking"
+msgstr ""
+
+msgid "Armor delivery"
+msgstr ""
+
+msgid "with armor)"
+msgstr ""
+
+msgid "Portrait:"
+msgstr ""
+
+msgid "No preview"
+msgstr ""
+
+msgid "Bird sounds"
+msgstr ""
+
+msgid "Auto (%u%%)"
+msgstr ""
+
+msgid "Ships/Boats"
+msgstr ""
+
+msgid "Preset Name"
+msgstr ""
+
+msgid "Save Failed"
+msgstr ""
+
+msgid "Load Failed"
+msgstr ""
+
+msgid "Delete Failed"
+msgstr ""
+
+msgid "Delete Preset"
+msgstr ""
+
+msgid "Overwrite Preset"
+msgstr ""
+
+msgid "Invalid Name"
+msgstr ""
+
+msgid "Invalid Filename"
+msgstr ""
+
+msgid "Save Addon Preset"
+msgstr ""
+
+msgid "Load Addon Preset"
+msgstr ""
+
+msgid "Window size:"
+msgstr ""
+
+msgid "Lock window size:"
+msgstr ""
+
+msgid "Borderless window"
+msgstr ""
+
+msgid "Window pinning"
+msgstr ""
+
+msgid "Map scroll mode:"
+msgstr ""
+
+msgid "by GameFrames:"
+msgstr ""
+
+msgid "Output mineral"
+msgstr ""
+
+msgid "Work everywhere"
+msgstr ""
+
+msgid "S4-like exhaustion"
+msgstr ""
+
+msgid "Missing game files"
+msgstr ""
+
+msgid "\nRange: %1% tiles"
+msgstr ""
+
+msgid "Build headquarters"
+msgstr ""
+
+msgid "Produce granite 25%"
+msgstr ""
+
+msgid "Produce granite 50%"
+msgstr ""
+
+msgid "Produce granite 100%"
+msgstr ""
+
+msgid "Produce lower grade resource"
+msgstr ""
+
+msgid "Show building radius"
+msgstr ""
+
+msgid "Enable leather economy"
+msgstr ""
+
+msgid "Adjust forester's range"
+msgstr ""
+
+msgid "Adjust stonemason's range"
+msgstr ""
+
+msgid "Adjust woodcutter's range"
+msgstr ""
+
+msgid "Mine No-Output Fallback"
+msgstr ""
+
+msgid "Disable armor by default"
+msgstr ""
+
+msgid "Armor on captured buildings"
+msgstr ""
+
+msgid "Please enter a filename."
+msgstr ""
+
+msgid "Please enter a valid filename."
+msgstr ""
+
+msgid "Please enter a preset name."
+msgstr ""
+
+msgid "Please enter a valid preset name."
+msgstr ""
+
+msgid "Default search range (1x)"
+msgstr ""
+
+msgid "Extended search range (2x)"
+msgstr ""
+
+msgid "Reduced search range (0.5x)"
+msgstr ""
+
+msgid "Very large search range (4x)"
+msgstr ""
+
+msgid "Coal Mine Resource Behavior"
+msgstr ""
+
+msgid "Iron Mine Resource Behavior"
+msgstr ""
+
+msgid "Gold Mine Resource Behavior"
+msgstr ""
+
+msgid "Granite Mine Resource Behavior"
+msgstr ""
+
+msgid "Foresters avoid harbor spots"
+msgstr ""
+
+msgid "Foresters avoid farm field spots"
+msgstr ""
+
+msgid "Coins train only one soldier"
+msgstr ""
+
+msgid "Enabled AI for current player"
+msgstr ""
+
+msgid "Disabled AI for current player"
+msgstr ""
+
+msgid "Stranded soldier return search"
+msgstr ""
+
+msgid "Failed to delete the selected preset."
+msgstr ""
+
+msgid "Invalid path '%1%': Must be alpha-numeric"
+msgstr ""
+
+msgid "Map and mission mask have different sizes."
+msgstr ""
+
+msgid "Are you sure you want to delete preset '%1%'?"
+msgstr ""
+
+msgid "Allows to build the leather economy buildings."
+msgstr ""
+
+msgid "Loading of images %s for map selection failed."
+msgstr ""
+
+msgid "Notice: The replay was out of sync from GF %u on."
+msgstr ""
+
+msgid "Wrong lua script version: %1%. Current version: %2%.\n"
+msgstr ""
+
+msgid "Number of players (%1%) exceeds maximum allowed of %2%!"
+msgstr ""
+
+msgid "Increase the radius in which the forester plants trees."
+msgstr ""
+
+msgid "Increase the radius in which the stonemason searches for stone."
+msgstr ""
+
+msgid "Increase the radius in which the woodcutter searches for trees."
+msgstr ""
+
+msgid "Change the armor setting for captured military buildings."
+msgstr ""
+
+msgid "Receiving armor is disabled for military buildings by default."
+msgstr ""
+
+msgid "Configures how coal mines consume and exhaust coal deposits."
+msgstr ""
+
+msgid "Configures how iron mines consume and exhaust iron deposits."
+msgstr ""
+
+msgid "Configures how gold mines consume and exhaust gold deposits."
+msgstr ""
+
+msgid "Configures how granite mines consume and exhaust stone deposits."
+msgstr ""
+
+msgid "Configures what mines produce when S4-like exhaustion would produce nothing."
+msgstr ""
+
+msgid "Failed to save the preset. Check application logs for details."
+msgstr ""
+
+msgid "A preset named '%1%' already exists. Do you want to overwrite it?"
+msgstr ""
+
+msgid "The selected preset could not be loaded. The file may be corrupted or have an invalid format."
+msgstr ""
+
+msgid "Grab and drag (Map moves with your cursor when scrolling/panning.)"
+msgstr ""
+
+msgid "Scroll same (Map moves in the same direction the mouse is moved when scrolling/panning.)"
+msgstr ""
+
+msgid "Scroll opposite (Map moves in the opposite direction the mouse is moved when scrolling/panning.)"
+msgstr ""
+
+msgid "Overlay override idx %1% is invalid: Overlay %2% does not exist!\n"
+msgstr ""
+
+msgid "Prevents foresters from planting trees on spots that a harbor could be built on."
+msgstr ""
+
+msgid "Prevents foresters from planting trees on spots that own farms could use for new fields."
+msgstr ""
+
+msgid "Cannot play replay created with a more recent version (Current: %1%, Replay: %2%)"
+msgstr ""
+
+msgid "Cannot play replay created with a more recent GC version (Current: %1%, Replay: %2%)"
+msgstr ""
+
+msgid "File has an old version and cannot be used (version: %1%.%2%, expected: %3%.%4%)!"
+msgstr ""
+
+msgid "File was created with more recent program and cannot be used (version: %1%.%2%, expected: %3%.%4%)!"
+msgstr ""
+
+msgid "Gold coins promote only one lowest-rank soldier instead of all eligible lower-rank soldiers."
+msgstr ""
+
+msgid "Controls the search radius used by stranded soldiers when looking for a way back to a warehouse."
+msgstr ""
+
+msgid "Replace minimize button on windows by pin button avoiding closing the window with ESC.\nMinimize by double-clicking the title bar."
+msgstr ""
+
+msgid "Shows the working radius of buildings in the build menu tooltip and as an overlay on the map when hovering over a building icon or selecting a building."
+msgstr ""
+
+msgid "Skins are gathered from animal carcasses by the skinner. They are sent to the tannery for leather production. The skinner can also be supplied with pigs for extra skins."
+msgstr ""
+
+msgid "The tanner works animal skins to form leather. Before tanning; the skins are cured, scraped and stretched on wooden frames made from boards. Leather is used to produce armor at the leatherworks."
+msgstr ""
+
+msgid "The leatherworker crafts armor from finely tanned leather. The armor is then transported to military buildings to bolster your soldiers defense. An armored soldier can withstand an additional hit in battle and sometimes survives a catapult strike, but the armor is lost once struck."
+msgstr ""

@@ -35,6 +35,22 @@ BOOST_AUTO_TEST_CASE(RegisterTextsHaveAGermanTranslation)
         BOOST_TEST(catalog.count(group) == 1u, group);
 }
 
+// Texts of RttR its own catalog leaves open (graphicsMod/languages/rttr): an entry that is only a guess (fuzzy) or
+// missing in the template does not hide them, a translation there wins
+BOOST_AUTO_TEST_CASE(OpenTextsOfRttRHaveAGermanTranslation)
+{
+    const std::map<std::string, std::string> catalog =
+      mygettext::readCatalog((RTTRCONFIG.expandPath(s25::folders::languages) / "rttr-de.mo").string(), "UTF-8");
+    const auto translate = [&catalog](const std::string& text) {
+        const auto it = catalog.find(text);
+        return it == catalog.end() ? std::string() : it->second;
+    };
+    BOOST_TEST(translate("Tannery") == "Gerberei");
+    BOOST_TEST(translate("Skinner") == "Abdecker");
+    BOOST_TEST(translate("Show building radius") == "Reichweite der Geb\xC3\xA4ude anzeigen");
+    BOOST_TEST(translate("Options") == "Einstellungen");
+}
+
 BOOST_AUTO_TEST_CASE(NoticesInGerman)
 {
     namespace sn = graphicsMod::switchNotice;

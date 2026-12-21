@@ -4039,3 +4039,7 @@ msgstr ""
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "The symbols of the building sites of the graphics set (0 those of the original)"
 msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Show the sliders of the class"
+msgstr ""
