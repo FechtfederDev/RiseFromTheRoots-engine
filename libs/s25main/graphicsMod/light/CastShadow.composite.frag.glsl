@@ -14,6 +14,10 @@ uniform float uPadEdge;
 uniform float uBuildingOn;
 uniform sampler2D uBuildingSharp;
 uniform sampler2D uBuildingSoft;
+// The shadows of other objects on the objects (1, uReceived r: darkness, a: cover of the effects over them, which
+// keep out of it; CastShadow.receive.frag.glsl)
+uniform float uReceivedOn;
+uniform sampler2D uReceived;
 varying vec2 vUv;
 float isGround(vec2 uv)
 {
@@ -53,5 +57,11 @@ void main()
                   + isGround(vUv + vec2(0.0, uTexel.y)) + isGround(vUv - vec2(0.0, uTexel.y));
         edge = n > 0.5 ? uPadEdge : 0.0;
     }
-    gl_FragColor = vec4(frame.rgb * (1.0 - shadow * max(ground, edge)), frame.a);
+    float dark = shadow * max(ground, edge);
+    if(uReceivedOn > 0.5 && ground < 0.5)
+    {
+        vec4 received = texture2D(uReceived, vUv);
+        dark = max(dark, received.r * (1.0 - received.a));
+    }
+    gl_FragColor = vec4(frame.rgb * (1.0 - dark), frame.a);
 }

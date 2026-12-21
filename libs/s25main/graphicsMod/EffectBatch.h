@@ -46,6 +46,17 @@ struct Kind
     void (*clear)();
 };
 
+/// A second target the effects are drawn into after the frame: bind makes it the target, blend sets the blending after
+/// each kind set its own (begin), unbind makes the frame the target again
+struct Cover
+{
+    void (*bind)();
+    void (*blend)();
+    void (*unbind)();
+};
+/// Draws the effects into cover as well until set again (nullptr: none). cover is not owned and outlives its use.
+void setCover(const Cover* cover);
+
 /// The objects of the image start: collect the effects from now on
 void begin();
 /// The objects are drawn: draw the collected effects, then draw at once again

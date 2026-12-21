@@ -29,6 +29,7 @@ namespace {
     struct State
     {
         bool collecting = false;
+        const Cover* cover = nullptr;
         std::vector<Item> items;
         std::vector<GLfloat> vertices, coords;
         std::array<uint16_t, GRID * GRID> grid{};
@@ -148,6 +149,11 @@ std::vector<unsigned> makeRuns(const std::vector<unsigned>& kinds, const std::ve
     return runOf;
 }
 
+void setCover(const Cover* cover)
+{
+    state().cover = cover;
+}
+
 void begin()
 {
     State& s = state();
@@ -219,22 +225,33 @@ void flush()
         glDisable(GL_ALPHA_TEST);
     glVertexPointer(2, GL_FLOAT, 0, s.vertices.data());
     glTexCoordPointer(2, GL_FLOAT, 0, s.coords.data());
-    for(unsigned r = 0; r < numRuns; r++)
-    {
-        const Kind* kind = nullptr;
-        for(unsigned i = 0; i < s.items.size(); i++)
+    const auto drawRuns = [&](void (*blend)()) {
+        for(unsigned r = 0; r < numRuns; r++)
         {
-            if(runOf[i] != r)
-                continue;
-            if(!kind)
+            const Kind* kind = nullptr;
+            for(unsigned i = 0; i < s.items.size(); i++)
             {
-                kind = s.items[i].kind;
-                kind->begin();
+                if(runOf[i] != r)
+                    continue;
+                if(!kind)
+                {
+                    kind = s.items[i].kind;
+                    kind->begin();
+                    if(blend)
+                        blend();
+                }
+                kind->draw(s.items[i].index, static_cast<GLint>(i * 4u));
             }
-            kind->draw(s.items[i].index, static_cast<GLint>(i * 4u));
+            if(kind)
+                kind->end();
         }
-        if(kind)
-            kind->end();
+    };
+    drawRuns(nullptr);
+    if(s.cover)
+    {
+        s.cover->bind();
+        drawRuns(s.cover->blend);
+        s.cover->unbind();
     }
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if(alphaTest)

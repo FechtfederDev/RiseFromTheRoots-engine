@@ -22,6 +22,7 @@ namespace glFramebuffer {
     constexpr GLenum COLOR_ATTACHMENT0 = 0x8CE0;
     constexpr GLenum FRAMEBUFFER_COMPLETE = 0x8CD5;
     constexpr GLenum FRAMEBUFFER_BINDING = 0x8CA6;
+    constexpr GLenum DEPTH_ATTACHMENT = 0x8D00;
 
     struct Functions
     {

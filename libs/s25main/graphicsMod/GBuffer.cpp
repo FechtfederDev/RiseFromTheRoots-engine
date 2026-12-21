@@ -46,7 +46,6 @@ namespace {
     /// Texture units of the height map and of the ground mask of the bodies
     constexpr GLint HEIGHT_UNIT = 2;
     constexpr GLint GROUND_UNIT = 3;
-    constexpr GLenum DEPTH_ATTACHMENT = 0x8D00;
     constexpr GLenum DEPTH_COMPONENT24 = 0x81A6;
     constexpr GLenum RG = 0x8227;
     constexpr GLenum RG16 = 0x822C;
@@ -284,8 +283,8 @@ namespace {
         gl.fb.bindRenderbuffer(glFramebuffer::RENDERBUFFER, gl.depthBuffer.get());
         gl.fb.renderbufferStorage(glFramebuffer::RENDERBUFFER, DEPTH_COMPONENT24, gl.marginWidth, gl.marginHeight);
         gl.fb.bindRenderbuffer(glFramebuffer::RENDERBUFFER, 0);
-        gl.fb.framebufferRenderbuffer(glFramebuffer::FRAMEBUFFER, DEPTH_ATTACHMENT, glFramebuffer::RENDERBUFFER,
-                                      gl.depthBuffer.get());
+        gl.fb.framebufferRenderbuffer(glFramebuffer::FRAMEBUFFER, glFramebuffer::DEPTH_ATTACHMENT,
+                                      glFramebuffer::RENDERBUFFER, gl.depthBuffer.get());
         glDrawBuffer(glFramebuffer::COLOR_ATTACHMENT0);
         glReadBuffer(glFramebuffer::COLOR_ATTACHMENT0);
         const bool complete = isComplete(gl);

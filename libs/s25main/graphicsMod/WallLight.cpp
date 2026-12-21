@@ -27,7 +27,7 @@ namespace {
         bool tried = false;
         gl::Program filterProgram;
         GLint filterInvSize = -1, filterK = -1, filterKBright = -1, filterShoulder = -1, filterRange = -1,
-              filterView = -1;
+              filterView = -1, filterReceivedOn = -1;
         /// 1x1 map of the neutral value 128 for objects without a map on a shaded slope (created on first use)
         gl::Texture neutralTexture;
     };
@@ -101,12 +101,14 @@ namespace {
             glUseProgram(s.gl.filterProgram.get());
             glUniform1i(glGetUniformLocation(s.gl.filterProgram.get(), "image"), 0);
             glUniform1i(glGetUniformLocation(s.gl.filterProgram.get(), "mask"), 1);
+            glUniform1i(glGetUniformLocation(s.gl.filterProgram.get(), "received"), 2);
             s.gl.filterInvSize = glGetUniformLocation(s.gl.filterProgram.get(), "invSize");
             s.gl.filterK = glGetUniformLocation(s.gl.filterProgram.get(), "k");
             s.gl.filterKBright = glGetUniformLocation(s.gl.filterProgram.get(), "kBright");
             s.gl.filterShoulder = glGetUniformLocation(s.gl.filterProgram.get(), "shoulder");
             s.gl.filterRange = glGetUniformLocation(s.gl.filterProgram.get(), "range");
             s.gl.filterView = glGetUniformLocation(s.gl.filterProgram.get(), "view");
+            s.gl.filterReceivedOn = glGetUniformLocation(s.gl.filterProgram.get(), "receivedOn");
             glUseProgram(0);
         } catch(const std::exception& e)
         {
@@ -543,7 +545,7 @@ bool getMaskBody(uint8_t layer, GLfloat minAlpha, maskProgram::Values& values, G
     return true;
 }
 
-void filterImage(unsigned imageTexture, unsigned maskTexture, unsigned width, unsigned height)
+void filterImage(unsigned imageTexture, unsigned maskTexture, unsigned receivedTexture, unsigned width, unsigned height)
 {
     State& s = state();
     if(!s.recorded || !s.gl.filterProgram.isValid() || !width || !height)
@@ -557,6 +559,12 @@ void filterImage(unsigned imageTexture, unsigned maskTexture, unsigned width, un
     glUniform1f(s.gl.filterShoulder, curve.shoulder);
     glUniform1f(s.gl.filterRange, hdAssets::getLightRange());
     glUniform1f(s.gl.filterView, s.view ? 1.f : 0.f);
+    glUniform1f(s.gl.filterReceivedOn, receivedTexture ? 1.f : 0.f);
+    if(receivedTexture)
+    {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, receivedTexture);
+    }
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, maskTexture);
     glActiveTexture(GL_TEXTURE0);
@@ -567,6 +575,11 @@ void filterImage(unsigned imageTexture, unsigned maskTexture, unsigned width, un
     glVertex2f(1.f, 1.f);
     glVertex2f(-1.f, 1.f);
     glEnd();
+    if(receivedTexture)
+    {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);

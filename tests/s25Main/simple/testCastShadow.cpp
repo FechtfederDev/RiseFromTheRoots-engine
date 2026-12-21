@@ -275,11 +275,79 @@ BOOST_AUTO_TEST_CASE(CompositeReadsTheBufferOfTheBuildings)
 {
     namespace glsl = graphicsMod::glsl;
     const glslTest::Interface composite = glslTest::parse(glsl::Source("light/CastShadow.composite.frag.glsl").text());
-    BOOST_TEST(composite.getUniformNames()
-                 == (std::set<std::string>{"uBuildingOn", "uBuildingSharp", "uBuildingSoft", "uFrame", "uGround",
-                                           "uPadEdge", "uSharp", "uSoft", "uSoftOn", "uTexel"}),
-               boost::test_tools::per_element());
+    BOOST_TEST(
+      composite.getUniformNames()
+        == (std::set<std::string>{"uBuildingOn", "uBuildingSharp", "uBuildingSoft", "uFrame", "uGround", "uPadEdge",
+                                  "uReceived", "uReceivedOn", "uSharp", "uSoft", "uSoftOn", "uTexel"}),
+      boost::test_tools::per_element());
     BOOST_TEST(composite.uniforms.at("uBuildingSoft").type == "sampler2D");
+    BOOST_TEST(composite.uniforms.at("uReceived").type == "sampler2D");
+}
+
+BOOST_AUTO_TEST_CASE(ObjectsTakeOnTheShadowOfOthersOnlyBySwitch)
+{
+    namespace reg = graphicsMod::reg;
+    const int before = reg::value(reg::Key::cast_shadow_receive);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_receive).defaultValue == 0);
+    reg::set(reg::Key::cast_shadow_receive, 0);
+    BOOST_TEST(cs::getReceiveRamp() == 0.f);
+    reg::set(reg::Key::cast_shadow_receive, 16);
+    BOOST_TEST(cs::getReceiveRamp() == 16.f);
+    reg::set(reg::Key::cast_shadow_receive, 99);
+    BOOST_TEST(cs::getReceiveRamp() == 64.f);
+    // Without the world look (tests) nothing is collected and there is no shadow on the objects
+    cs::beginObjects(graphicsMod::frame::current());
+    BOOST_TEST(!cs::isActive());
+    // and the effects draw into nothing else
+    BOOST_TEST(cs::getEffectCover() == nullptr);
+    cs::endObjects();
+    BOOST_TEST(cs::getReceivedTexture() == 0u);
+    reg::set(reg::Key::cast_shadow_receive, before);
+}
+
+BOOST_AUTO_TEST_CASE(ShadowOfOthersOnAPointByTheHeightOfTheCaster)
+{
+    constexpr float lengthPerHeight = 1.5f, margin = 4.f, ramp = 16.f;
+    constexpr float height = 20.f;
+    const float own = height * lengthPerHeight;
+    // Its own silhouette lands where its sun ray meets the ground with its own length: no shadow, also a little higher
+    BOOST_TEST(cs::getReceivedShare(own, height, lengthPerHeight, margin, ramp) == 0.f);
+    BOOST_TEST(cs::getReceivedShare(own + margin, height, lengthPerHeight, margin, ramp) == 0.f);
+    // A caster rising the ramp above it: full shadow, in between a share growing with its height
+    BOOST_TEST(cs::getReceivedShare(own + margin + ramp * lengthPerHeight, height, lengthPerHeight, margin, ramp)
+               == 1.f);
+    BOOST_TEST(cs::getReceivedShare(own + 1000.f, height, lengthPerHeight, margin, ramp) == 1.f);
+    float last = 0.f;
+    for(int step = 1; step <= 4; ++step)
+    {
+        const float share =
+          cs::getReceivedShare(own + margin + static_cast<float>(step) * 5.f, height, lengthPerHeight, margin, ramp);
+        BOOST_TEST(share > last);
+        last = share;
+    }
+    // The higher the point, the higher the caster has to rise
+    BOOST_TEST(cs::getReceivedShare(own + 20.f, 2.f * height, lengthPerHeight, margin, ramp) == 0.f);
+    // No caster at the place (length 0): no shadow
+    BOOST_TEST(cs::getReceivedShare(0.f, 0.f, lengthPerHeight, margin, ramp) == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
+{
+    namespace glsl = graphicsMod::glsl;
+    // The silhouettes into the height buffer: the uniforms drawHeights sets
+    const glslTest::Interface heightVertex = glslTest::parse(glsl::Source("light/CastShadow.height.vert.glsl").text());
+    const glslTest::Interface height = glslTest::parse(glsl::Source("light/CastShadow.height.frag.glsl").text());
+    BOOST_TEST(glslTest::getLinkErrors(heightVertex, height).empty(), boost::test_tools::per_element());
+    BOOST_TEST(height.getUniformNames() == (std::set<std::string>{"uAlphaMin", "uGround", "uGroundOn", "uTex"}),
+               boost::test_tools::per_element());
+    // The visible sprites: the uniforms drawReceived sets, the casters read from the height buffer only
+    const glslTest::Interface vertex = glslTest::parse(glsl::Source("light/CastShadow.receive.vert.glsl").text());
+    const glslTest::Interface receive = glslTest::parse(glsl::Source("light/CastShadow.receive.frag.glsl").text());
+    BOOST_TEST(glslTest::getLinkErrors(vertex, receive).empty(), boost::test_tools::per_element());
+    BOOST_TEST(receive.getUniformNames()
+                 == (std::set<std::string>{"uAlphaMin", "uDarknessScale", "uHeight", "uHeightScale", "uMargin", "uRamp",
+                                           "uTex"}),
+               boost::test_tools::per_element());
 }
 
 BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)

@@ -8,6 +8,7 @@
 #include "GlobalVars.h"
 #include "Register.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/CastShadow.h"
 #include "graphicsMod/GBuffer.h"
 #include "graphicsMod/ObjectHook.h"
 #include "graphicsMod/ObjectList.h"
@@ -606,7 +607,8 @@ void DrawScope::drawMask(const Mask& mask)
             chain->setSourceFilter(
               [recordLight, farDither, farShare, width, height](unsigned image, unsigned maskTexture) {
                   if(recordLight)
-                      graphicsMod::wallLight::filterImage(image, maskTexture, width, height);
+                      graphicsMod::wallLight::filterImage(image, maskTexture,
+                                                          graphicsMod::castShadow::getReceivedTexture(), width, height);
                   graphicsMod::PostChain* const filtered = state().chain.get();
                   if(farDither && filtered)
                   {

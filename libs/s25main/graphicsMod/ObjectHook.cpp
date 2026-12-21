@@ -397,6 +397,8 @@ bool beginObjects(const GameWorldView& view)
     {
         objectList::beginImage(key);
         effectBatch::begin();
+        // (fire and smoke stay out of the shadows of other objects)
+        effectBatch::setCover(castShadow::getEffectCover());
         // The sprites from one buffer object, with HD graphics or the look shown (the original draws them one by one)
         if(hdAssets::isActive() || frameContext().isLookShown())
             spriteBatch::begin();
@@ -422,6 +424,7 @@ void endObjects()
     // (the sprites, the rendered fire and smoke before anything reads the image)
     spriteBatch::end();
     effectBatch::end();
+    effectBatch::setCover(nullptr);
     objectList::endImage();
     {
         const frameProfile::Scope profileShadow(frameProfile::Shadow);

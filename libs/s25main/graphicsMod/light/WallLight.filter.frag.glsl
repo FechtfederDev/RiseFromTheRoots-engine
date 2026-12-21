@@ -11,6 +11,10 @@ uniform float kBright;
 uniform float shoulder;
 uniform float range;
 uniform float view;
+// Share of the shadow of other objects on a pixel (receivedOn 1: the green channel without the cover of the effects in
+// alpha, castShadow): no sunny side there
+uniform sampler2D received;
+uniform float receivedOn;
 #include "core/glsl/color.glsl"
 void main()
 {
@@ -30,7 +34,9 @@ void main()
     }
     float w = clamp(2.0 * (a - 63.0) / 127.0 * range, -range, range);
     // k on the shadow side, kBright on the sunny side (Curve)
-    float e = w < 0.0 ? k * w : kBright * w;
+    vec4 rec = receivedOn > 0.5 ? texture2D(received, uv) : vec4(0.0);
+    float sun = 1.0 - rec.g * (1.0 - rec.a);
+    float e = w < 0.0 ? k * w : kBright * w * sun;
     vec3 lin = toLinear(c.rgb);
     float g = exp2(e);
     if(e > 0.0 && shoulder > 0.0)

@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "CaptureMask.h"
+#include "GlslInterface.h"
 #include "graphicsMod/TerrainShadow.h"
 #include "graphicsMod/WallLight.h"
+#include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "hd/HdAssets.h"
 #include <boost/test/unit_test.hpp>
@@ -346,7 +348,7 @@ BOOST_AUTO_TEST_CASE(NothingHappensWithoutLightMaps)
     GLuint light = 0;
     BOOST_TEST(!wl::getMaskBody(5, 0.5f, values, light));
     wl::endMask();
-    wl::filterImage(1, 2, 16, 16);
+    wl::filterImage(1, 2, 0, 16, 16);
     BOOST_TEST(!wl::getStats().shown);
     BOOST_TEST(wl::getStats().sprites == 0u);
     wl::setView(true);
@@ -364,6 +366,17 @@ BOOST_AUTO_TEST_CASE(SpriteScopeRestores)
     }
     // Not recording: the scope has no effect on drawing
     BOOST_TEST(!wl::isRecording());
+}
+
+BOOST_AUTO_TEST_CASE(FilterTakesTheSunnySideBackInTheShadowOfOthers)
+{
+    // The shadow of other objects on the objects (castShadow::getReceivedTexture) as the unit filterImage binds
+    const glslTest::Interface filter =
+      glslTest::parse(graphicsMod::glsl::Source("light/WallLight.filter.frag.glsl").text());
+    BOOST_TEST_REQUIRE(filter.uniforms.count("received") == 1u);
+    BOOST_TEST(filter.uniforms.at("received").type == "sampler2D");
+    BOOST_TEST_REQUIRE(filter.uniforms.count("receivedOn") == 1u);
+    BOOST_TEST(filter.uniforms.at("receivedOn").type == "float");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

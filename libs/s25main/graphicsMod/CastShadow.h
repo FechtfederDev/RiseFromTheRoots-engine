@@ -12,6 +12,10 @@
 #include <limits>
 #include <vector>
 
+namespace graphicsMod::effectBatch {
+struct Cover;
+} // namespace graphicsMod::effectBatch
+
 /// Cast shadows of the objects in the world instead of the shadow bitmaps of the original (graphics mod).
 ///
 /// The original draws a flat shadow bitmap (black, alpha 0x40) with every building, tree, figure and static object:
@@ -23,8 +27,9 @@
 /// The silhouettes of one frame are collected while the objects are drawn and rendered into a shadow buffer with the
 /// maximum blend (overlapping shadows do not darken twice). After the objects the buffer is blurred (the far end is
 /// softer) and multiplied once onto the pixels that are still ground: a snapshot of the frame taken after the terrain
-/// and roads tells which pixels the objects left untouched. So shadows lie on ground and roads, never on objects.
-/// Flat objects on the ground (fields, see Receiver) are drawn into the snapshot as well and receive shadows too.
+/// and roads tells which pixels the objects left untouched. So shadows lie on ground and roads, on objects only with
+/// getReceiveRamp. Flat objects on the ground (fields, see Receiver) are drawn into the snapshot as well and receive
+/// shadows too.
 ///
 /// Display only: no game state, nothing in the mask pass of the capture mode (the mask keeps the
 /// shadows of the original), only while the world look is shown and the switch (setting "cast_shadow") is on. Without
@@ -215,6 +220,26 @@ float getBuildingStrength();
 /// 0 that of other objects (BLUR_RADIUS times Params::softness). With a radius of their own the buildings cast into a
 /// shadow buffer of their own, blurred apart from the others (the blur of one buffer has one radius).
 float getBuildingBlurRadius();
+
+/// Setting "cast_shadow_receive": the objects (buildings, trees, figures) take on the cast shadows of the others, not
+/// only the ground. A point of an object at a height h above its foot lies in the shadow where its sun ray meets the
+/// ground in the shadow of a caster that rises higher on that ray: a height buffer keeps per place the length of the
+/// shadow of the highest silhouette ending there (as sheared into the shadow buffer). Its own silhouette lands there
+/// with the length of the point itself and never shades it. The darkness is that of the ground where the ray lands; the
+/// wall light takes the sunny side back by the same share. The value: height in world pixels over which the shadow
+/// fades out at its upper edge on the object, 0 off (only the ground takes the shadows).
+float getReceiveRamp();
+/// Share of the shadow of other objects on a point (0..1): casterLength the length of the shadow of the highest
+/// caster where the sun ray of the point lands, height its height above its foot (world pixels), lengthPerHeight the
+/// length of its shadow per pixel of height, margin the spread of its own silhouette in the height buffer (length),
+/// ramp as getReceiveRamp (above 0). As the receive shader computes it.
+float getReceivedShare(float casterLength, float height, float lengthPerHeight, float margin, float ramp);
+/// Texture of the shadow of other objects on the objects of this frame (red: darkness, green: share of the shadow,
+/// alpha: cover of the effects drawn over them, which keep out of it), in the size of the frame; 0 if there is none
+GLuint getReceivedTexture();
+/// Target for the effects of the objects (effectBatch::setCover) while the objects take on the shadows of others:
+/// their alpha into that of getReceivedTexture. nullptr if they do not.
+const effectBatch::Cover* getEffectCover();
 
 /// The image of a building at a node (noBaseBuilding::getBuildingImage, set by the object hook of the adapter around
 /// the building): while an instance exists and cast shadows are active, the sprites of this bitmap cast as under a
