@@ -167,13 +167,6 @@ namespace {
     /// The decoration of the map shows the HD variants of its nodes in the image drawn now (set by beginObjects)
     bool decoVariants = false;
 
-    /// Switch hd_variants, looked up by its key: without it (prototype removed) the variants are shown
-    bool variantsSwitchedOn()
-    {
-        static const reg::Entry* const entry = reg::find("hd_variants");
-        return !entry || reg::value(reg::keyOf(*entry)) != 0;
-    }
-
     /// The highest number of HD variants of a sprite of the trees (hdAssets::getNumVariants). The variant of a tree
     /// stays the same in all its states; a tree type with fewer variants than this shows variant 0 for the others.
     unsigned countTreeVariants()
@@ -456,7 +449,7 @@ bool beginObjects(const GameWorldView& view)
     }
     objectEffects().beginObjects();
     mapLook::beginObjects(frameContext(), view.getOffset());
-    hdAssets::setVariantsShown(variantsSwitchedOn());
+    hdAssets::setVariantsShown(reg::value(reg::Key::hd_variants) != 0);
     numTreeVariants = countTreeVariants();
     decoVariants = hdAssets::isActive() && hdAssets::areVariantsShown();
     const objectList::Key key = keyOf(view);

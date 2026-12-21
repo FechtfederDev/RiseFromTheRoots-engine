@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "Loader.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/flagpace/FlagPace.h"
 #include "ogl/glSmartBitmap.h"
 #include "s25util/colors.h"
@@ -10,7 +11,24 @@
 
 namespace fp = graphicsMod::flagPace;
 
-BOOST_AUTO_TEST_SUITE(FlagPaceSuite)
+namespace reg = graphicsMod::reg;
+
+namespace {
+struct SwitchFixture
+{
+    SwitchFixture() { reg::resetToDefaults(); }
+    ~SwitchFixture() { reg::resetToDefaults(); }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(FlagPaceSuite, SwitchFixture)
+
+BOOST_AUTO_TEST_CASE(FasterByDefault)
+{
+    const reg::Entry& entry = reg::entry(reg::Key::flag_pace);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
+    BOOST_TEST(entry.defaultValue == 1);
+}
 
 BOOST_AUTO_TEST_CASE(FlagsKeepTheirOffsetToEachOtherAtTheFasterPace)
 {

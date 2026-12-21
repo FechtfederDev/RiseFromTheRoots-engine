@@ -13,13 +13,13 @@ GM_SWITCH(hd_world, Hd, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24
 GM_SWITCH(hd_ui, Hd, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("HD in windows and menus"), "hd",
           gettext_noop("HD in windows and menus"))
-GM_SWITCH(hd_variants, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-10-31", gettext_noop("Sprites"),
+GM_SWITCH(hd_variants, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-11", gettext_noop("Sprites"),
           gettext_noop("HD"), gettext_noop("HD variants"), "hd",
           gettext_noop("HD variants by position (0 variant 0 everywhere)"))
-GM_SWITCH(mill_sails_smooth, Hd, false, true, 0, 3, 0x0f, 0, 3, Stages, Prototype, "2026-11-09",
+GM_SWITCH(mill_sails_smooth, Hd, false, true, 0, 3, 0x0f, 3, 3, Stages, Accepted, "2026-12-11",
           gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("Smooth mill sails"), "hd_variants",
           gettext_noop("Mill sails with HD in-between images (0 original, 1 same speed, 2 slower, 3 half speed)"))
-GM_SWITCH(flag_pace, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-14", gettext_noop("Sprites"),
+GM_SWITCH(flag_pace, Hd, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-11", gettext_noop("Sprites"),
           gettext_noop("HD"), gettext_noop("Faster flags"), "hd",
           gettext_noop("Road flags with HD images wave a little faster (0 pace of the original)"))
 GM_SWITCH(tree_smooth, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-28", gettext_noop("Sprites"),

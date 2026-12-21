@@ -79,15 +79,23 @@ struct NationSails
     }
 };
 
-/// The smooth sails at their highest stage during a test, as the original before and after
-struct HighestStage
+struct SwitchFixture
 {
-    HighestStage() { graphicsMod::reg::set(graphicsMod::reg::Key::mill_sails_smooth, millSails::MAX_STAGE); }
-    ~HighestStage() { graphicsMod::reg::set(graphicsMod::reg::Key::mill_sails_smooth, 0); }
+    SwitchFixture() { graphicsMod::reg::resetToDefaults(); }
+    ~SwitchFixture() { graphicsMod::reg::resetToDefaults(); }
 };
 } // namespace
 
-BOOST_AUTO_TEST_SUITE(MillSailsSuite)
+BOOST_FIXTURE_TEST_SUITE(MillSailsSuite, SwitchFixture)
+
+BOOST_AUTO_TEST_CASE(HalfTheSpeedByDefault)
+{
+    const graphicsMod::reg::Entry& entry = graphicsMod::reg::entry(graphicsMod::reg::Key::mill_sails_smooth);
+    BOOST_TEST((entry.status == graphicsMod::reg::Status::Accepted));
+    BOOST_TEST(millSails::getStage() == millSails::MAX_STAGE);
+    BOOST_TEST(measureTurn(millSails::getStage()).images == measureTurn(1).images / 2.f,
+               boost::test_tools::tolerance(0.01f));
+}
 
 BOOST_AUTO_TEST_CASE(SailsStandStillOutsideTheTurningSteps)
 {
@@ -169,7 +177,6 @@ BOOST_AUTO_TEST_CASE(SailsLeaveTheImagesOfOtherNationsAlone)
 {
     // Only the images of the miller's nation are given: no nation archive is loaded here, as for the nations that do
     // not play in a game
-    const HighestStage stage;
     NationSails own, other;
     const glArchivItem_Bitmap_Raw unrelated;
     millSails::Sails sails(own.images(), 60.f);

@@ -283,6 +283,9 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
     // Values after load and after menu::toItems, for every switch of the settings file and every internal or fixed one
     const std::vector<std::tuple<const char*, int, int>> USER_VALUES_20261023 = {{"hd_world", 1, 1},
                                                                                  {"hd_ui", 1, 1},
+                                                                                 {"hd_variants", 1, 1},
+                                                                                 {"mill_sails_smooth", 3, 3},
+                                                                                 {"flag_pace", 1, 1},
                                                                                  {"new_look", 1, 1},
                                                                                  {"ui_theme", 0, 0},
                                                                                  {"ui_menu_chronicle", 1, 1},
