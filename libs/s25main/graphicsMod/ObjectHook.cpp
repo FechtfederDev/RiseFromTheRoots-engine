@@ -478,10 +478,10 @@ namespace {
                     // after what the batch of the mask pass collected so far
                     captureMask::flushBatch();
                     objectList::unbindData();
-                    RTTR_Assert(e.scope == Kind::Fow ? e.fow != nullptr : e.world && e.object);
+                    RTTR_Assert(e.world && (e.scope == Kind::Fow ? e.fow != nullptr : e.object != nullptr));
                     if(e.scope == Kind::Fow)
                     {
-                        const FowScope scope(*e.fow, e.pt, e.pos);
+                        const FowScope scope(*e.world, *e.fow, e.pt, e.pos);
                         e.fow->draw(e.pos);
                     } else if(e.scope == Kind::Node)
                     {
@@ -527,8 +527,8 @@ namespace {
                 }
                 case Kind::Fow:
                 {
-                    RTTR_Assert(e.fow != nullptr);
-                    const FowScope scope(*e.fow, e.pt, e.pos);
+                    RTTR_Assert(e.world && e.fow);
+                    const FowScope scope(*e.world, *e.fow, e.pt, e.pos);
                     i = drawList(list, i);
                     break;
                 }
@@ -935,12 +935,16 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
     }
 }
 
-FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos)
-    : list_(objectList::Kind::Fow, nullptr, nullptr, &obj, pt, pos), maskLayer_(captureMask::layerOf(obj.getType())),
+FowScope::FowScope(const GameWorldBase& world, const FOWObject& obj, const MapPoint pt, const DrawPoint& pos)
+    : list_(objectList::Kind::Fow, &world, nullptr, &obj, pt, pos), maskLayer_(captureMask::layerOf(obj.getType())),
+      wallLight_(frameContext(), world, pt, static_cast<float>(pos.y)), gbuffer_(world, pt, static_cast<float>(pos.y)),
       isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj.getType())))
 {
     if(numTreeVariants > 1 && obj.getType() == FoW_Type::Tree)
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
+    // Granite keeps the variant of its node in the fog, as NodeScope gives it while it is visible
+    else if(decoVariants && obj.getType() == FoW_Type::Granite)
+        decoVariant_.emplace(pt);
     if(!castShadows().isActive())
         return;
     switch(obj.getType())
@@ -951,6 +955,7 @@ FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos
             caster_.emplace(castShadows(), pos, castShadow::Foot::Body);
             break;
         case FoW_Type::Tree: caster_.emplace(castShadows(), pos); break;
+        case FoW_Type::Granite: rock_.emplace(castShadows()); break;
         default: break;
     }
 }

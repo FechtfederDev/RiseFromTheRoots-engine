@@ -205,7 +205,7 @@ private:
 class FowScope
 {
 public:
-    FowScope(const FOWObject& obj, MapPoint pt, const DrawPoint& pos);
+    FowScope(const GameWorldBase& world, const FOWObject& obj, MapPoint pt, const DrawPoint& pos);
     FowScope(const FowScope&) = delete;
     FowScope& operator=(const FowScope&) = delete;
     /// GameWorldView draws the object (as NodeScope::isObjectDrawn)
@@ -214,9 +214,15 @@ public:
 private:
     objectList::Scope list_;
     captureMask::ScopedLayer maskLayer_;
+    /// Light of the walls and G-buffer as for a visible object: the fog only darkens it
+    wallLight::NodeScope wallLight_;
+    gbuffer::NodeScope gbuffer_;
     std::optional<castShadow::Caster> caster_;
+    std::optional<castShadow::RockScope> rock_;
     /// HD variant of a tree (the same as when it is visible)
     std::optional<hdAssets::VariantScope> variant_;
+    /// HD variant of granite (the same as when it is visible)
+    std::optional<hdAssets::NodeVariantScope> decoVariant_;
     bool isObjectDrawn_;
 };
 

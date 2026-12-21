@@ -229,7 +229,7 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
                 const FOWObject* fowobj = gwv.getYoungestFOWObject(MapPoint(curPt));
                 if(fowobj)
                 {
-                    const graphicsMod::worldViewHook::FowScope objectScope(*fowobj, curPt, curPos);
+                    const graphicsMod::worldViewHook::FowScope objectScope(getWorld(), *fowobj, curPt, curPos);
                     if(objectScope.isObjectDrawn())
                         fowobj->draw(curPos);
                 }
