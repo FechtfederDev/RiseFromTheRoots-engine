@@ -30,6 +30,8 @@ struct Params
     float fastestSeconds;    ///< "far_view_military_rune_fast_ms" in seconds: the loop at the full power
     float grid = 0.f;        ///< "far_view_military_grid_percent" as a share: opacity of the lines of the grid
     unsigned gridNodes = 1;  ///< "far_view_military_grid_nodes": nodes across a cell of the grid
+    float gridWidth = 1.f;   ///< "far_view_military_grid_width_percent" as a share: width of a line in pixels of the
+                             ///< interface
     bool hasBorders = false; ///< "far_view_military_borders": the own border strong, those of others dashed
     float enemies = 0.f;     ///< "far_view_military_enemy_percent" as a share: opacity of the mark of an enemy
 };
@@ -68,6 +70,9 @@ Spot getEnemyMark(const Params& params, float x, float y, unsigned color);
 
 /// The grid follows the ground: the grid is shown (the map table and a share above 0)
 bool needsGround(const Params& params);
+/// Width of a line of the grid in pixels of the screen at the scale of the interface guiScale (1 at 100 %): as wide at
+/// every zoom, wider only with the scale of the interface
+float getGridLinePx(const Params& params, float guiScale);
 /// The altitudes of the nodes for the grid of this frame, rows of columns nodes from the node (firstX, firstY) as the
 /// world view counts them (beyond the edge of the map as it repeats); empty for none, the grid then lies flat
 void setGround(int firstX, int firstY, unsigned columns, std::vector<uint8_t> altitudes);

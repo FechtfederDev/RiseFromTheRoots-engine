@@ -4,6 +4,8 @@
 
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "RTTR_Assert.h"
+#include "driver/GuiScale.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
@@ -62,6 +64,7 @@ Params getParams()
                   static_cast<float>(reg::value(reg::Key::far_view_military_rune_fast_ms)) / MS_PER_SECOND,
                   static_cast<float>(reg::value(reg::Key::far_view_military_grid_percent)) / 100.f,
                   static_cast<unsigned>(reg::value(reg::Key::far_view_military_grid_nodes)),
+                  static_cast<float>(reg::value(reg::Key::far_view_military_grid_width_percent)) / 100.f,
                   reg::value(reg::Key::far_view_military_borders) > 0,
                   static_cast<float>(reg::value(reg::Key::far_view_military_enemy_percent)) / 100.f};
 }
@@ -120,6 +123,12 @@ bool needsGround(const Params& params)
     return params.isShown && params.grid > 0.f;
 }
 
+float getGridLinePx(const Params& params, const float guiScale)
+{
+    RTTR_Assert(guiScale > 0.f);
+    return params.gridWidth * guiScale;
+}
+
 void setGround(const int firstX, const int firstY, const unsigned columns, std::vector<uint8_t> altitudes)
 {
     RTTR_Assert(columns > 0u || altitudes.empty());
@@ -161,7 +170,9 @@ void upload(const unsigned program)
     const float rune = hasRuneCircle(p) ? p.rune * militaryPlan::getParams().glow : 0.f;
     glUniform1f(glGetUniformLocation(program, "fvRune"), rune);
     glUniform1f(glGetUniformLocation(program, "bpBorderGain"), getBorderGain(p));
-    glUniform2f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes));
+    const float guiScale = static_cast<float>(VIDEODRIVER.getGuiScale().percent()) / 100.f;
+    glUniform4f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes),
+                getGridLinePx(p, guiScale), guiScale);
     Ground& g = ground();
     const bool hasGround = needsGround(p) && uploadGround(g);
     glUniform1i(glGetUniformLocation(program, "fvGround"), GROUND_UNIT);

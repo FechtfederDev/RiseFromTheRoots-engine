@@ -320,6 +320,21 @@ BOOST_AUTO_TEST_CASE(AnEnemyIsMarkedOnlyWhereTheViewerSeesItNow)
     BOOST_TEST(mark.radius == mapTable::getEnemyMark(params, 500.f, 900.f, 0xFF405060).radius);
 }
 
+BOOST_AUTO_TEST_CASE(TheLinesOfTheGridAreAsWideAtEveryZoomAndGrowWithTheInterface)
+{
+    mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    params.grid = 0.2f;
+    params.gridWidth = 0.7f;
+    // The width is in pixels of the interface: at 100 % as set, at 210 % that much wider, nothing of the zoom
+    BOOST_TEST(mapTable::getGridLinePx(params, 1.f) == 0.7f, boost::test_tools::tolerance(1e-6f));
+    BOOST_TEST(mapTable::getGridLinePx(params, 2.1f) == 1.47f, boost::test_tools::tolerance(1e-5f));
+    // The shader gets the width and the scale of the interface with the opacity and the cell
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.uniforms.at("fvGrid").type == "vec4");
+    BOOST_TEST(fs.functions.count("fvGridLine") == 1u);
+}
+
 BOOST_AUTO_TEST_CASE(TheGridFollowsTheNodesOfTheGround)
 {
     const glslTest::Interface fs =

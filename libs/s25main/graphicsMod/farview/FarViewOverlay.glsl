@@ -138,8 +138,9 @@ const float FV_RUNE_SPARK_S = 3.0;
 // The engraved lines are this many pixels of the map wide, at least a pixel of the screen
 const float FV_RUNE_LINE = 0.9;
 
-// The grid of the map table (FarViewMapTable): opacity of its lines (0 none), nodes across a cell
-uniform vec2 fvGrid;
+// The grid of the map table (FarViewMapTable): opacity of its lines (0 none), nodes across a cell, width of a line in
+// pixels of the screen, pixels of the screen per pixel of the interface
+uniform vec4 fvGrid;
 // A cell of the grid round a node is the hexagon whose corners are the middles of the six triangles of the terrain at
 // the node, pointed at the top: 56 pixels wide, two thirds of a row high at the corners. In a space with the height
 // stretched by FV_GRID_STRETCH the cells are regular.
@@ -224,7 +225,14 @@ float fvGridLine(vec2 flat, float screenPx)
     float edge = 28.0 - max(q.x, side);
     float perMap = q.x >= side ? 1.0 : length(vec2(slanted.x, slanted.y * FV_GRID_STRETCH));
     float px = edge * nodes / perMap / screenPx;
-    return fvGrid.x * (1.0 - smoothstep(0.3, 1.1, px));
+    // A line fvGrid.z pixels wide on its edge as much of a pixel at px as it covers (a box filter: a thin line stays a
+    // faint pixel wide instead of breaking up while the map scrolls)
+    float width = max(fvGrid.z, 0.01);
+    float covered = clamp((1.0 + width) * 0.5 - px, 0.0, min(width, 1.0));
+    // (a cell as wide in pixels of the interface as a node at zoom 1 or wider has the full opacity, smaller ones at a
+    // far zoom fade by their width, so that the lines of the many cells do not cover the map)
+    float cellZoom = nodes / (screenPx * max(fvGrid.w, 0.01));
+    return fvGrid.x * covered * min(cellZoom, 1.0);
 }
 
 // Layer over: premultiplied top over the layers below
