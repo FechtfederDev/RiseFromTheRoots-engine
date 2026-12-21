@@ -5,6 +5,7 @@
 #include "graphicsMod/farview/FarViewChainDepth.h"
 #include "CollisionDetection.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
@@ -59,39 +60,53 @@ namespace {
         return PointF((r.left + r.right) / 2.f, (r.top + r.bottom) / 2.f);
     }
 
+    /// Most times a shape is enlarged for its engraving: enough for the room of the building at the largest scale of
+    /// the interface
+    constexpr unsigned MAX_ENGRAVING_FACTOR = 8;
+
     /// The shapes of the pictures of the buildings, made on first use
-    const chronicleGhosts::Picture* getPicture(const Nation nation, const BuildingType type)
+    const chronicleGhosts::Picture* getShape(const Nation nation, const BuildingType type)
     {
-        static std::map<std::pair<Nation, BuildingType>, chronicleGhosts::Picture> pictures;
+        static std::map<std::pair<Nation, BuildingType>, chronicleGhosts::Picture> shapes;
         const auto key = std::make_pair(nation, type);
-        if(const auto it = pictures.find(key); it != pictures.end())
+        if(const auto it = shapes.find(key); it != shapes.end())
             return &it->second;
         const auto* bitmap =
           dynamic_cast<const libsiedler2::ArchivItem_BitmapBase*>(LOADER.getBuildingTex(nation, type));
         if(!bitmap || bitmap->getWidth() == 0 || bitmap->getHeight() == 0)
             return nullptr;
-        chronicleGhosts::Picture picture = chronicleGhosts::makePicture(*bitmap);
-        for(uint8_t& alpha : picture.alpha)
-            alpha = getEngravingAlpha(alpha);
-        return &pictures.emplace(key, std::move(picture)).first->second;
+        return &shapes.emplace(key, chronicleGhosts::makePicture(*bitmap)).first->second;
     }
 
-    /// The shape of the building in bronze, as large as fits the room, across the line
+    /// The engravings of the shapes for each factor, made on first use
+    const chronicleGhosts::Picture& getEngraving(const chronicleGhosts::Picture& shape, const unsigned factor)
+    {
+        static std::map<std::pair<const chronicleGhosts::Picture*, unsigned>, chronicleGhosts::Picture> engravings;
+        const auto key = std::make_pair(&shape, factor);
+        if(const auto it = engravings.find(key); it != engravings.end())
+            return it->second;
+        return engravings.emplace(key, makeEngraving(shape, factor)).first->second;
+    }
+
+    /// The shape of the building in bronze, as large as fits the room, across the line; engraved at the size it has on
+    /// the screen
     void drawBuilding(const Rect& room, const Nation nation, const BuildingType type, const float lineY)
     {
-        const chronicleGhosts::Picture* picture = getPicture(nation, type);
-        if(!picture)
+        const chronicleGhosts::Picture* shape = getShape(nation, type);
+        if(!shape)
             return;
-        const auto width = static_cast<float>(picture->width), height = static_cast<float>(picture->height);
+        const auto width = static_cast<float>(shape->width), height = static_cast<float>(shape->height);
         const uiPainter::RectF r = uiPainter::toRectF(room);
         const float scale = std::min((r.right - r.left) / width, (r.bottom - r.top) / height);
         const float drawnWidth = width * scale, drawnHeight = height * scale;
         const float left = (r.left + r.right - drawnWidth) / 2.f;
         // (its middle on the line, as far as the room lets it)
         const float top = std::clamp(lineY - (drawnHeight / 2.f), r.top, r.bottom - drawnHeight);
+        const float screenScale = scale * VIDEODRIVER.getGuiScale().scaleFactor();
+        const auto factor = std::clamp(static_cast<unsigned>(std::ceil(screenScale)), 1u, MAX_ENGRAVING_FACTOR);
         uiPainter::texturedRect(uiPainter::RectF(left, top, left + drawnWidth, top + drawnHeight),
-                                uiPainter::RectF(0.f, 0.f, 1.f, 1.f), chronicleGhosts::getTexture(*picture),
-                                tok::ORNAMENT);
+                                uiPainter::RectF(0.f, 0.f, 1.f, 1.f),
+                                chronicleGhosts::getTexture(getEngraving(*shape, factor)), tok::ORNAMENT);
     }
 
     void drawStop(const Stop& stop, const float lineY, const bool isChosen, const bool isHovered)
@@ -151,6 +166,46 @@ uint8_t getEngravingAlpha(const uint8_t shapeAlpha)
 {
     const float opacity = static_cast<float>(shapeAlpha) / 255.f;
     return static_cast<uint8_t>(std::lround(255.f * math::smoothstep(ENGRAVING_DARK, ENGRAVING_LIGHT, opacity)));
+}
+
+chronicleGhosts::Picture makeEngraving(const chronicleGhosts::Picture& shape, const unsigned factor)
+{
+    RTTR_Assert(factor >= 1u);
+    RTTR_Assert(shape.alpha.size() == static_cast<size_t>(shape.width) * shape.height);
+    chronicleGhosts::Picture engraving;
+    engraving.width = shape.width * factor;
+    engraving.height = shape.height * factor;
+    engraving.origin = shape.origin * static_cast<float>(factor);
+    engraving.alpha.resize(static_cast<size_t>(engraving.width) * engraving.height);
+    if(shape.width == 0 || shape.height == 0)
+        return engraving;
+    const auto at = [&shape](const unsigned x, const unsigned y) {
+        return static_cast<float>(shape.alpha[(static_cast<size_t>(y) * shape.width) + x]);
+    };
+    // (the centre of a pixel of the engraving in the pixels of the shape, held inside it at the edges)
+    const auto toShape = [factor](const unsigned pos, const unsigned size) {
+        const float p = ((static_cast<float>(pos) + 0.5f) / static_cast<float>(factor)) - 0.5f;
+        return std::clamp(p, 0.f, static_cast<float>(size - 1));
+    };
+    for(unsigned y = 0; y < engraving.height; ++y)
+    {
+        const float sy = toShape(y, shape.height);
+        const auto y0 = static_cast<unsigned>(sy);
+        const unsigned y1 = std::min(y0 + 1, shape.height - 1);
+        const float ty = sy - static_cast<float>(y0);
+        for(unsigned x = 0; x < engraving.width; ++x)
+        {
+            const float sx = toShape(x, shape.width);
+            const auto x0 = static_cast<unsigned>(sx);
+            const unsigned x1 = std::min(x0 + 1, shape.width - 1);
+            const float tx = sx - static_cast<float>(x0);
+            const float top = std::lerp(at(x0, y0), at(x1, y0), tx);
+            const float bottom = std::lerp(at(x0, y1), at(x1, y1), tx);
+            engraving.alpha[(static_cast<size_t>(y) * engraving.width) + x] =
+              getEngravingAlpha(static_cast<uint8_t>(std::lround(std::lerp(top, bottom, ty))));
+        }
+    }
+    return engraving;
 }
 
 int getNumber(const Stop& stop)

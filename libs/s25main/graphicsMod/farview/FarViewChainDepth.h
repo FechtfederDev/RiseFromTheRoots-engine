@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include "Rect.h"
+#include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/GoodTypes.h"
@@ -50,6 +51,9 @@ bool isChosen(const Stop& stop, goods::Depth depth);
 /// The opacity of the engraving of a building in the middle for the opacity of its shape (chronicleGhosts::Picture):
 /// none in its dark parts, full in its bright ones
 uint8_t getEngravingAlpha(uint8_t shapeAlpha);
+/// The engraving of a shape enlarged factor times: the opacity of the shape between its pixels (bilinear), then that
+/// of the engraving (getEngravingAlpha), so its edges stay smooth however large the interface draws it
+chronicleGhosts::Picture makeEngraving(const chronicleGhosts::Picture& shape, unsigned factor);
 /// The building that leads a category of goods in the middle while just its goods are shown: the sawmill for the
 /// building materials, the farm for the food, the iron smelter for the metal, the metalworks for the tools and the
 /// armory for the weapons; none for the other goods, that have no building in common

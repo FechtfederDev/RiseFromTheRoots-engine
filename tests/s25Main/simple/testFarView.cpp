@@ -6,6 +6,7 @@
 #include "factories/GameCommandFactory.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewChainDepth.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
@@ -594,6 +595,26 @@ BOOST_AUTO_TEST_CASE(TheBuildingOfTheChainControlIsAProducerOfTheGoods)
     BOOST_TEST(chainDepth::getEngravingAlpha(100) == 0u);
     BOOST_TEST(chainDepth::getEngravingAlpha(255) == 255u);
     BOOST_TEST(chainDepth::getEngravingAlpha(150) < chainDepth::getEngravingAlpha(170));
+    // Enlarged, the engraving keeps the pixels of the shape and turns the hard step between them into a smooth one
+    graphicsMod::chronicleGhosts::Picture shape;
+    shape.width = 2;
+    shape.height = 1;
+    shape.alpha = {0, 255};
+    const graphicsMod::chronicleGhosts::Picture same = chainDepth::makeEngraving(shape, 1);
+    BOOST_TEST((same.alpha == std::vector<uint8_t>{0, 255}));
+    constexpr unsigned factor = 4;
+    const graphicsMod::chronicleGhosts::Picture enlarged = chainDepth::makeEngraving(shape, factor);
+    BOOST_TEST_REQUIRE(enlarged.width == shape.width * factor);
+    BOOST_TEST_REQUIRE(enlarged.height == shape.height * factor);
+    BOOST_TEST(enlarged.alpha.front() == 0u);
+    BOOST_TEST(enlarged.alpha[factor * 2 - 1] == 255u);
+    bool hasStepBetween = false;
+    for(unsigned x = 1; x < enlarged.width; x++)
+    {
+        BOOST_TEST(enlarged.alpha[x - 1] <= enlarged.alpha[x]);
+        hasStepBetween = hasStepBetween || (enlarged.alpha[x] > 0u && enlarged.alpha[x] < 255u);
+    }
+    BOOST_TEST(hasStepBetween);
 }
 
 BOOST_AUTO_TEST_CASE(TheGoodPickedLastIsTheLastClickedThatIsStillShown)
