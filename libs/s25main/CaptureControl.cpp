@@ -892,9 +892,10 @@ namespace {
     json::value objectShadowInfo()
     {
         namespace os = graphicsMod::objectShadow;
-        const os::Stats stats = os::getStats();
+        const os::Pass& pass = graphicsMod::worldLook::getObjectShadow();
+        const os::Stats& stats = pass.getStats();
         return json::object{
-          {"level", os::getLevel()}, {"shown", stats.shown}, {"strength", stats.strength}, {"error", os::getError()}};
+          {"level", os::getLevel()}, {"shown", stats.shown}, {"strength", stats.strength}, {"error", pass.getError()}};
     }
 
     /// Rendered smoke and fire: plumes and CPU time drawn since the last call, effects, runs and batches of their batch

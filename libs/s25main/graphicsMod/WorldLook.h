@@ -15,6 +15,10 @@
 class GameWorldView;
 class GameWorldViewer;
 
+namespace graphicsMod::objectShadow {
+class Pass;
+}
+
 /// New look of the game world: after drawing the world, a chain of GLSL shaders from a look package (--look <dir>,
 /// graphicsMod::PostChainDesc) processes it on the GPU and writes the result back. Overlays of the world view
 /// (names, build marks, mouse) and the user interface are drawn afterwards, unchanged.
@@ -102,6 +106,8 @@ struct Info
     unsigned numMoods = 0;
 };
 Info getInfo();
+/// The pass of the shadows the objects cast on each other, drawn by finish() (its statistics for the control channel)
+const objectShadow::Pass& getObjectShadow();
 
 /// The mask of the last frame drawn with the look (control channel, diagnosis): rows bottom-up as glReadPixels, RGBA.
 /// False without mask.

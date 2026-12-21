@@ -26,9 +26,13 @@ BOOST_AUTO_TEST_CASE(LevelsAndStrengths)
     os::setLevel(9);
     BOOST_TEST(os::getLevel() == os::MAX_LEVEL);
     os::setLevel(0);
-    // Off: no pass, no statistics
-    os::apply(1, 64, 64, 1.f);
-    BOOST_TEST(!os::getStats().shown);
+    // Off: no pass and no statistics, also after the pass released its GL objects
+    os::Pass pass;
+    pass.apply(1, 64, 64, 1.f);
+    BOOST_TEST(!pass.getStats().shown);
+    pass.release();
+    pass.apply(1, 64, 64, 1.f);
+    BOOST_TEST(!pass.getStats().shown);
 }
 
 BOOST_AUTO_TEST_CASE(RayGoesLeftAndUp)

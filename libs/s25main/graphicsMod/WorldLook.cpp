@@ -54,6 +54,8 @@ namespace {
         /// The mask pass of this frame drew the G-buffer for the object shadows: size of the world
         bool objectShadow = false;
         unsigned objectShadowSize[2] = {0, 0};
+        /// The passes of the light after the objects, with their GL objects
+        graphicsMod::objectShadow::Pass objectShadowPass;
         /// Water reflections in this frame and the world position at the centre of the view
         bool waterReflection = false;
         PointF reflectionCenter;
@@ -76,6 +78,16 @@ namespace {
         static State s;
         return s;
     }
+    /// A new GL context gets a new chain and new passes (programs, textures and framebuffers belong to the old one)
+    void releaseGl(bool contextCurrent) noexcept
+    {
+        State& s = state();
+        if(contextCurrent)
+            s.chain.reset();
+        else
+            (void)s.chain.release(); // NOLINT(bugprone-unused-return-value): its context is gone, only forget it
+        s.objectShadowPass.release();
+    }
     /// What the features read of the look (shown, suppressed, drawing, mood)
     graphicsMod::frame::FrameContext& context() { return graphicsMod::frame::detail::edit(); }
 
@@ -85,16 +97,7 @@ namespace {
         State& s = state();
         if(s.chain || reg::isFailed(reg::Key::look) || !s.desc)
             return s.chain.get();
-        // A new GL context gets a new chain (programs, textures and framebuffers belong to the old one)
-        static const bool registered = [] {
-            graphicsMod::glContext::addReleaser([](bool contextCurrent) noexcept {
-                if(contextCurrent)
-                    state().chain.reset();
-                else
-                    (void)state().chain.release();
-            });
-            return true;
-        }();
+        static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
         (void)registered;
         try
         {
@@ -450,6 +453,11 @@ bool arePassesEnabled()
     return state().passesEnabled;
 }
 
+const graphicsMod::objectShadow::Pass& getObjectShadow()
+{
+    return state().objectShadowPass;
+}
+
 Info getInfo()
 {
     const State& s = state();
@@ -764,8 +772,8 @@ void DrawScope::finish()
                                                 s.farKeep);
             }
             const graphicsMod::frameProfile::Scope profileObjectShadow(graphicsMod::frameProfile::ObjectShadow);
-            graphicsMod::objectShadow::apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
-                                             s.farKeep);
+            s.objectShadowPass.apply(s.chain->getMaskTexture(), s.objectShadowSize[0], s.objectShadowSize[1],
+                                     s.farKeep);
         }
         // Shadows of the clouds over the whole world, with its objects and their shadows
         if(graphicsMod::cloudShadow::isWanted())
