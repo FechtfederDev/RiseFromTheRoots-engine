@@ -5,6 +5,7 @@
 #include "dskMenuBase.h"
 #include "Loader.h"
 #include "RTTR_Version.h"
+#include "graphicsMod/chronicle/ChronicleMenu.h"
 #include "ogl/FontStyle.h"
 #include "s25util/colors.h"
 
@@ -30,4 +31,26 @@ void dskMenuBase::addBottomTexts()
                      " 2005 - %s Settlers Freaks",
                      COLOR_YELLOW, FontStyle::RIGHT | FontStyle::BOTTOM, NormalFont)
       % rttr::version::getYear();
+}
+
+void dskMenuBase::SetButtonColumn(unsigned firstId, unsigned lastId)
+{
+    columnFirstId_ = firstId;
+    columnLastId_ = lastId;
+}
+
+void dskMenuBase::msgPaintBefore()
+{
+    Desktop::msgPaintBefore();
+    // The graphics mod moves the column to the left edge while it draws the settlement chronicle beside it
+    const int columnLeft = graphicsMod::chronicleMenu::getButtonColumnLeft(BUTTON_COLUMN_LEFT);
+    if(columnLeft == columnLeft_)
+        return;
+    columnLeft_ = columnLeft;
+    const int left = scaleIf(DrawPoint(columnLeft, 0)).x;
+    for(unsigned id = columnFirstId_; id <= columnLastId_; ++id)
+    {
+        auto* button = getCtrl<Window>(id);
+        button->setPos(DrawPoint(left, button->getPos().y));
+    }
 }

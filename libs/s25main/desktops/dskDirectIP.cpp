@@ -23,12 +23,15 @@ enum
 
 dskDirectIP::dskDirectIP()
 {
-    addTextButton(ID_btCreateGame, DrawPoint(115, 180), Extent(220, 22), TextureColor::Green2, _("Create Game"),
-                  NormalFont);
-    addTextButton(ID_btJoinGame, DrawPoint(115, 210), Extent(220, 22), TextureColor::Green2, _("Join Game"),
+    addTextButton(ID_btCreateGame, DrawPoint(BUTTON_COLUMN_LEFT, 180), Extent(220, 22), TextureColor::Green2,
+                  _("Create Game"), NormalFont);
+    addTextButton(ID_btJoinGame, DrawPoint(BUTTON_COLUMN_LEFT, 210), Extent(220, 22), TextureColor::Green2,
+                  _("Join Game"), NormalFont);
+
+    addTextButton(ID_btBack, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Red1, _("Back"),
                   NormalFont);
 
-    addTextButton(ID_btBack, DrawPoint(115, 250), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+    SetButtonColumn(ID_btCreateGame, ID_btBack);
 
     addImage(ID_imgLogo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
 }

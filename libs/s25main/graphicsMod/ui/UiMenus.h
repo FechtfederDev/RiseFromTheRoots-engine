@@ -42,7 +42,9 @@ constexpr float PLAN_HEIGHT = 92.f;
 /// The lines of the drawing (front of a temple with its dimensions) in the order they are drawn
 const std::vector<PlanLine>& getPlanLines();
 
-/// Plan drawing beside the buttons of the title page, traced up to the progress (0..1), with the opacity alpha
-void drawPlan(const uiPainter::RectF& desktop, float progress, float alpha);
+/// Room of the plan drawing on a desktop: beside the buttons of the title page, between the title and the status line
+uiPainter::RectF getPlanRoom(const uiPainter::RectF& desktop);
+/// Plan drawing as large as it fits into the room, centred, traced up to the progress (0..1), with the opacity alpha
+void drawPlan(const uiPainter::RectF& room, float progress, float alpha);
 
 } // namespace graphicsMod::uiMenus

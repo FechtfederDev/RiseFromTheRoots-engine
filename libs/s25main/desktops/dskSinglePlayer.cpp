@@ -37,16 +37,22 @@ dskSinglePlayer::dskSinglePlayer()
 {
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
-    addTextButton(3, DrawPoint(115, 180), Extent(220, 22), TextureColor::Green2, _("Resume last game"), NormalFont);
-    addTextButton(7, DrawPoint(115, 210), Extent(220, 22), TextureColor::Green2, _("Load game"), NormalFont);
-
-    addTextButton(5, DrawPoint(115, 250), Extent(220, 22), TextureColor::Green2, std::string(_("Campaigns")),
+    addTextButton(3, DrawPoint(BUTTON_COLUMN_LEFT, 180), Extent(220, 22), TextureColor::Green2, _("Resume last game"),
                   NormalFont);
-    addTextButton(6, DrawPoint(115, 280), Extent(220, 22), TextureColor::Green2, _("Unlimited Play"), NormalFont);
+    addTextButton(7, DrawPoint(BUTTON_COLUMN_LEFT, 210), Extent(220, 22), TextureColor::Green2, _("Load game"),
+                  NormalFont);
 
-    addTextButton(4, DrawPoint(115, 320), Extent(220, 22), TextureColor::Green2, _("Play Replay"), NormalFont);
+    addTextButton(5, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Green2,
+                  std::string(_("Campaigns")), NormalFont);
+    addTextButton(6, DrawPoint(BUTTON_COLUMN_LEFT, 280), Extent(220, 22), TextureColor::Green2, _("Unlimited Play"),
+                  NormalFont);
 
-    addTextButton(8, DrawPoint(115, 390), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+    addTextButton(4, DrawPoint(BUTTON_COLUMN_LEFT, 320), Extent(220, 22), TextureColor::Green2, _("Play Replay"),
+                  NormalFont);
+
+    addTextButton(8, DrawPoint(BUTTON_COLUMN_LEFT, 390), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+
+    SetButtonColumn(3, 8);
 
     addImage(11, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
 }

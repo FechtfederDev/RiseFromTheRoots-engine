@@ -36,16 +36,23 @@ dskMainMenu::dskMainMenu()
 {
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
-    addTextButton(ID_btSingleplayer, DrawPoint(115, 180), Extent(220, 22), TextureColor::Green2, _("Singleplayer"),
+    addTextButton(ID_btSingleplayer, DrawPoint(BUTTON_COLUMN_LEFT, 180), Extent(220, 22), TextureColor::Green2,
+                  _("Singleplayer"), NormalFont);
+    addTextButton(ID_btMultiplayer, DrawPoint(BUTTON_COLUMN_LEFT, 210), Extent(220, 22), TextureColor::Green2,
+                  _("Multiplayer"), NormalFont);
+    addTextButton(ID_btOptions, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Green2, _("Options"),
                   NormalFont);
-    addTextButton(ID_btMultiplayer, DrawPoint(115, 210), Extent(220, 22), TextureColor::Green2, _("Multiplayer"),
-                  NormalFont);
-    addTextButton(ID_btOptions, DrawPoint(115, 250), Extent(220, 22), TextureColor::Green2, _("Options"), NormalFont);
-    addTextButton(ID_btIntro, DrawPoint(115, 280), Extent(220, 22), TextureColor::Green2, _("Intro"), NormalFont)
+    addTextButton(ID_btIntro, DrawPoint(BUTTON_COLUMN_LEFT, 280), Extent(220, 22), TextureColor::Green2, _("Intro"),
+                  NormalFont)
       ->setEnabled(false);
-    addTextButton(ID_btReadme, DrawPoint(115, 310), Extent(220, 22), TextureColor::Green2, _("Readme"), NormalFont);
-    addTextButton(ID_btCredits, DrawPoint(115, 340), Extent(220, 22), TextureColor::Green2, _("Credits"), NormalFont);
-    addTextButton(ID_btQuit, DrawPoint(115, 390), Extent(220, 22), TextureColor::Red1, _("Quit program"), NormalFont);
+    addTextButton(ID_btReadme, DrawPoint(BUTTON_COLUMN_LEFT, 310), Extent(220, 22), TextureColor::Green2, _("Readme"),
+                  NormalFont);
+    addTextButton(ID_btCredits, DrawPoint(BUTTON_COLUMN_LEFT, 340), Extent(220, 22), TextureColor::Green2, _("Credits"),
+                  NormalFont);
+    addTextButton(ID_btQuit, DrawPoint(BUTTON_COLUMN_LEFT, 390), Extent(220, 22), TextureColor::Red1, _("Quit program"),
+                  NormalFont);
+
+    SetButtonColumn(ID_btSingleplayer, ID_btQuit);
 
     addImage(ID_logo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
 

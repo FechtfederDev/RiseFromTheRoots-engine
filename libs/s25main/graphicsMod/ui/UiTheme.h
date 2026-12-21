@@ -30,8 +30,9 @@ class WorldScope;
 /// Theme of the user interface ("Roman plan"): menus, windows and controls drawn from design tokens (uiTokens) at the
 /// resolution of the screen, the texts with TrueType fonts (uiFont). Chosen with the switch ui_theme of the developer
 /// menu and shown with the new look (newLook, all key F5), independent of the HD graphics.
-/// Display only: positions, sizes, order and ids of all windows and controls stay those of RttR, nothing in game
-/// state, savegames, replays or network changes. Every draw function draws nothing and returns false while the theme
+/// Display only: positions, sizes, order and ids of all windows and controls stay those of RttR (except the column of
+/// buttons of the main menu beside the settlement chronicle, chronicleMenu), nothing in game state, savegames,
+/// replays or network changes. Every draw function draws nothing and returns false while the theme
 /// is not active: the caller draws the original then.
 namespace graphicsMod::uiTheme {
 

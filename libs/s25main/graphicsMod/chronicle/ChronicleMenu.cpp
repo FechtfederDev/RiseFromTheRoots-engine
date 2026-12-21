@@ -13,6 +13,7 @@
 #include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/ui/UiMenus.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/EnumArray.h"
 #include "helpers/EnumRange.h"
@@ -47,11 +48,13 @@ namespace {
     constexpr float CHRONICLE_HOLD = 4.f;
     constexpr float CHRONICLE_FADE = 2.5f;
 
-    /// Same room as the plan of the temple (parts of the desktop)
-    constexpr float ROOM_LEFT = 0.47f;
-    constexpr float ROOM_RIGHT = 0.96f;
-    constexpr float ROOM_TOP = 0.25f;
-    constexpr float ROOM_BOTTOM = 0.84f;
+    /// Room of the temple and the chronicle in parts of the desktop: right of the buttons at the left edge, which end
+    /// at 240 of 800 (220 wide), from below the frame at the top to above the frieze of the status line; the title
+    /// stays left of it
+    constexpr float ROOM_LEFT = 0.34f;
+    constexpr float ROOM_RIGHT = 0.975f;
+    constexpr float ROOM_TOP = 0.05f;
+    constexpr float ROOM_BOTTOM = 0.92f;
     /// Free nodes around the largest extent of the border
     constexpr float MARGIN_NODES = 2.f;
 
@@ -342,6 +345,27 @@ Phase getPhase(float seconds)
     return p;
 }
 
+bool isShown()
+{
+    if(!uiTheme::isActive() || !isEnabled())
+        return false;
+    State& s = state();
+    if(!s.isLoaded)
+        load(s);
+    return !s.chronicles.empty();
+}
+
+int getButtonColumnLeft(int originalLeft)
+{
+    return isShown() ? BUTTON_COLUMN_LEFT : originalLeft;
+}
+
+RectF getRoom(const RectF& desktop)
+{
+    return RectF(desktop.left + (desktop.getWidth() * ROOM_LEFT), desktop.top + (desktop.getHeight() * ROOM_TOP),
+                 desktop.left + (desktop.getWidth() * ROOM_RIGHT), desktop.top + (desktop.getHeight() * ROOM_BOTTOM));
+}
+
 std::vector<Segment> getSegments(const Chronicle& chronicle, float gf, const RectF& room, float alpha, float scale)
 {
     return makeSegments(chronicle, Outlines{}, gf, room, alpha, scale);
@@ -349,13 +373,9 @@ std::vector<Segment> getSegments(const Chronicle& chronicle, float gf, const Rec
 
 bool draw(const RectF& desktop, float alpha)
 {
-    if(!isEnabled())
+    if(!isShown())
         return false;
     State& s = state();
-    if(!s.isLoaded)
-        load(s);
-    if(s.chronicles.empty())
-        return false;
 
     // Seconds into the cycle: fixed for still frames, the whole chronicle for reproducible frames
     const int still = getStill();
@@ -380,13 +400,11 @@ bool draw(const RectF& desktop, float alpha)
     }
 
     const Phase phase = getPhase(seconds);
+    const RectF room = getRoom(desktop);
     if(phase.templeAlpha > 0.f)
-        uiMenus::drawPlan(desktop, phase.templeProgress, phase.templeAlpha * alpha);
+        uiMenus::drawPlan(room, phase.templeProgress, phase.templeAlpha * alpha);
     if(phase.chronicleAlpha > 0.f)
     {
-        const RectF room(
-          desktop.left + (desktop.getWidth() * ROOM_LEFT), desktop.top + (desktop.getHeight() * ROOM_TOP),
-          desktop.left + (desktop.getWidth() * ROOM_RIGHT), desktop.top + (desktop.getHeight() * ROOM_BOTTOM));
         const Chronicle& c = s.chronicles[s.current];
         uiPainter::lines(makeSegments(c, s.outlines[s.current], phase.chronicleProgress * static_cast<float>(c.endGf),
                                       room, phase.chronicleAlpha * alpha, uiPainter::getScale()));

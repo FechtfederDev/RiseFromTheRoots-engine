@@ -258,13 +258,15 @@ const std::vector<PlanLine>& getPlanLines()
     return lines;
 }
 
-void drawPlan(const RectF& desktop, float progress, float alpha)
+RectF getPlanRoom(const RectF& desktop)
+{
+    return RectF(desktop.left + (desktop.getWidth() * PLAN_LEFT), desktop.top + (desktop.getHeight() * PLAN_TOP),
+                 desktop.left + (desktop.getWidth() * PLAN_RIGHT), desktop.top + (desktop.getHeight() * PLAN_BOTTOM));
+}
+
+void drawPlan(const RectF& room, float progress, float alpha)
 {
     const float scale = uiPainter::getScale();
-    const RectF room(desktop.left + (desktop.getWidth() * PLAN_LEFT), desktop.top + (desktop.getHeight() * PLAN_TOP),
-                     desktop.left + (desktop.getWidth() * PLAN_RIGHT),
-                     desktop.top + (desktop.getHeight() * PLAN_BOTTOM));
-    // The drawing as large as it fits, centred in its room
     const float size = std::min(room.getWidth() / PLAN_WIDTH, room.getHeight() / PLAN_HEIGHT);
     const float left = (room.left + room.right - (PLAN_WIDTH * size)) / 2.f;
     const float top = (room.top + room.bottom - (PLAN_HEIGHT * size)) / 2.f;
@@ -392,7 +394,8 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
         planStart = Clock::now();
     const uiPainter::RectF desktop = uiPainter::toRectF(Rect(Position(0, 0), VIDEODRIVER.getRenderSize()));
     if(!chronicleMenu::draw(desktop, getEntranceAlpha()))
-        uiMenus::drawPlan(desktop, easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)), getEntranceAlpha());
+        uiMenus::drawPlan(uiMenus::getPlanRoom(desktop), easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)),
+                          getEntranceAlpha());
     return true;
 }
 

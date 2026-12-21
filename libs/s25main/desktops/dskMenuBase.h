@@ -27,6 +27,19 @@ public:
         ID_FIRST_FREE
     };
 
+    /// Left edge of the column of buttons in the units of the layout of RttR (800 x 600)
+    static constexpr int BUTTON_COLUMN_LEFT = 115;
+
+    void msgPaintBefore() override;
+
+protected:
+    /// The buttons with the IDs first to last form the column of buttons at BUTTON_COLUMN_LEFT. The graphics mod moves
+    /// it as a whole, so that all menus keep it where the main menu has it
+    void SetButtonColumn(unsigned firstId, unsigned lastId);
+
 private:
     void addBottomTexts();
+
+    unsigned columnFirstId_ = 1, columnLastId_ = 0;
+    int columnLeft_ = BUTTON_COLUMN_LEFT;
 };
