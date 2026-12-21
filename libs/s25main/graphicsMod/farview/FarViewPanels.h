@@ -45,6 +45,8 @@ constexpr float AMOUNT_TEXT_SIZE = 13.f;
 constexpr float ROW_TEXT_SIZE = 13.f;
 /// The size of the text of the buttons of the windows of the views
 constexpr float BUTTON_TEXT_SIZE = 13.f;
+/// The size of the small notes in the windows of the views (under a name, a slider or a heading)
+constexpr float NOTE_TEXT_SIZE = 10.f;
 
 /// A text of the windows in the face of the theme, in the font of the game where the theme has no fonts
 void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,

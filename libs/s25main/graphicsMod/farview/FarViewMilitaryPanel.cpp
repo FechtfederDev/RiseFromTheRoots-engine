@@ -72,7 +72,7 @@ namespace {
     constexpr float SUMMARY_TEXT_SIZE = 11.f;
     /// Small texts under a slider or a heading
     constexpr int NOTE_HEIGHT = 14;
-    constexpr float NOTE_TEXT_SIZE = 10.f;
+    using panels::NOTE_TEXT_SIZE;
     /// A row of the occupation of a zone: the symbol, the name over its meaning, the places over the slider, the
     /// number of soldiers
     constexpr int ZONE_ROW_HEIGHT = 34;

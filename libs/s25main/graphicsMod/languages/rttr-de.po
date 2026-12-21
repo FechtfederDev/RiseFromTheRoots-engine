@@ -2863,16 +2863,36 @@ msgid "Consumers of the chain (links)"
 msgstr "Abnehmer der Kette (Glieder)"
 
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
-msgid "All"
-msgstr "Alle"
+msgid "Produced"
+msgstr "Erzeugt"
 
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
-msgid "All graphs of the own player"
-msgstr "Alle Kurven des eigenen Spielers"
+msgid "Country"
+msgstr "Land"
 
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
-msgid "all players"
-msgstr "alle Spieler"
+msgid "Vanquished"
+msgstr "Besiegte"
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "In stock"
+msgstr "Bestand"
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "No player is switched on"
+msgstr "Kein Spieler eingeschaltet"
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "The game counts the goods produced only for the own player"
+msgstr "Erzeugte Waren zählt das Spiel nur für den eigenen Spieler"
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Choose goods in the window of the goods"
+msgstr "Waren im Warenfenster wählen"
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "No good chosen is counted by the statistics"
+msgstr "Für keine der gewählten Waren führt das Spiel eine Statistik"
 
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
 msgid "Some goods chosen are counted by no statistics"
@@ -2909,10 +2929,6 @@ msgstr "Produktivität (%)"
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
 msgid "Vanquished enemies (soldiers)"
 msgstr "Besiegte Gegner (Soldaten)"
-
-#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
-msgid "Each curve over its own range, values in the legend"
-msgstr "Jede Kurve über ihre eigene Spanne, Werte in der Legende"
 
 #: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
 msgid "Goods produced per %1%"

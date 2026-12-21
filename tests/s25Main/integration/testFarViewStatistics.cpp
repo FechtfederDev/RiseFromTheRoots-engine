@@ -89,10 +89,9 @@ BOOST_FIXTURE_TEST_CASE(TheChartComparesThePlayersTheStatisticsWindowShowsAndNoM
     // A replay shows all, as the statistics window does
     BOOST_TEST((statistics::getShownPlayers(world, 1, true) == Players{0, 1, 2}));
 
-    // The focus on a category: its curve for each player shown, the own one first, on one scale
-    const statistics::Chart chart =
-      statistics::getChart(graphicsMod::farView::View::Military, {}, StatisticType::Country, 1, Players{0, 1, 2});
-    BOOST_TEST(chart.isShared);
+    // A graph of a category: its curve for each player shown, the own one first, on one scale
+    const statistics::Chart chart = statistics::getChart(statistics::Graph{StatisticType::Country}, {}, 1,
+                                                         statistics::getShownPlayers(world, 1, true));
     BOOST_TEST_REQUIRE(chart.curves.size() == 3u);
     BOOST_TEST(chart.curves[0].player == 1u);
     BOOST_TEST(chart.curves[1].player == 0u);

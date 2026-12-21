@@ -21,13 +21,14 @@
 class GamePlayer;
 class GameWorldBase;
 
-/// The statistics as one window of the far view, opened by a small button in the first heading of the window at the
-/// left of each view (goods, military, workshops; the building sites alone have none). Each view draws all its graphs
-/// into one chart out of the statistics the game keeps for the statistics window (iwStatistics) and the merchandise
-/// statistics (iwMerchandiseStatistics): the military the size of the country, the military strength and the enemies
-/// vanquished, the goods and roads the goods produced of the goods chosen in the window of the goods, the workshops the
-/// productivity, the buildings and the inhabitants. A button per category shows that category for each player the
-/// statistics window shows too. Read through the const getters of the players: the window changes nothing of the game.
+/// The statistics as one window of the far view, opened by a button in the window at the left of each view (goods,
+/// military, workshops; the building sites alone have none). At its left a list of the players the statistics window
+/// of the game (iwStatistics) shows, each switched on and off by a click; at its right a chart of one of the three
+/// graphs of the view out of the statistics the game keeps for the statistics window and the merchandise statistics
+/// (iwMerchandiseStatistics): the military the size of the country, the military strength and the enemies vanquished,
+/// the workshops the productivity, the buildings and the inhabitants, the goods and roads the goods produced of the
+/// goods chosen in the window of the goods, the goods in stock and the gold; under the chart the time it covers. Read
+/// through the const getters of the players: the window changes nothing of the game.
 namespace graphicsMod::farView::statistics {
 
 /// The groups of goods the merchandise statistics of the game counts, in its order
@@ -61,6 +62,21 @@ std::vector<MerchandiseGroup> getMerchandiseGroups(const std::vector<GoodType>& 
 /// groups: the metals)
 constexpr unsigned MAX_CURVES = 5;
 
+/// A graph of a view to choose over its chart: a category of the statistics window (iwStatistics) for each player
+/// switched on, or without a category the goods the own player produced of the groups of the goods chosen (the
+/// merchandise statistics, iwMerchandiseStatistics, which the game shows only to the own player)
+struct Graph
+{
+    std::optional<StatisticType> category;
+    bool operator==(const Graph& rhs) const { return category == rhs.category; }
+    bool operator!=(const Graph& rhs) const { return !(*this == rhs); }
+};
+/// The graphs of a view, in the order of their buttons: the military the size of the country, the military strength
+/// and the enemies vanquished, the workshops the productivity, the buildings and the inhabitants, the goods and roads
+/// the goods produced and the goods in stock, and with the coins among the goods chosen the gold; none for the building
+/// sites, which have no window at the left
+std::vector<Graph> getGraphs(View view, bool hasCoins);
+
 /// A curve of the chart: a category of the statistics window (iwStatistics) for a player, or the goods of a group the
 /// player produced (the merchandise statistics, iwMerchandiseStatistics, which the game shows only to the own player)
 struct Curve
@@ -74,35 +90,39 @@ struct Curve
     }
     bool operator!=(const Curve& rhs) const { return !(*this == rhs); }
 };
-/// The one chart of a view with all its curves
+/// The chart of a graph with all its curves on one scale
 struct Chart
 {
     std::vector<Curve> curves;
-    /// All curves count the same thing and share one scale; else each curve runs over its own range, so their forms
-    /// can be compared, and the values stand in the legend
-    bool isShared = true;
     /// Some goods chosen are counted by no statistics of the game (flour, grain, ham, ...)
     bool hasUncountedGoods = false;
     bool operator==(const Chart& rhs) const
     {
-        return curves == rhs.curves && isShared == rhs.isShared && hasUncountedGoods == rhs.hasUncountedGoods;
+        return curves == rhs.curves && hasUncountedGoods == rhs.hasUncountedGoods;
     }
     bool operator!=(const Chart& rhs) const { return !(*this == rhs); }
 };
-/// The categories of the statistics window a view compares between the players, each with a button over the chart:
-/// the military the size of the country, the military strength and the enemies vanquished, the workshops the
-/// productivity, the buildings and the inhabitants, the goods and roads the goods in stock and, with the coins among
-/// the goods chosen, the gold; none for the building sites, which have no window at the left
-std::vector<StatisticType> getCategories(View view, const std::vector<GoodType>& goods);
 /// The players whose statistics the statistics window shows to the player viewer, in their order: all players in a
 /// replay, else as the addon of the visibility of the statistics says (all, the allies, the own player alone)
 std::vector<unsigned char> getShownPlayers(const GameWorldBase& world, unsigned char viewer, bool isReplay);
-/// The chart of a view. Without a focus all graphs of the view of the own player in one chart: the categories of the
-/// view, for the goods and roads the goods produced of the groups of the goods chosen (at most MAX_CURVES; the goods in
-/// stock if none of them counts) and the gold if the coins are chosen. With the focus on a category of the view its
-/// curve for each of the players shown, the own player first, on one scale.
-Chart getChart(View view, const std::vector<GoodType>& goods, std::optional<StatisticType> focus,
-               unsigned char ownPlayer, const std::vector<unsigned char>& shownPlayers);
+/// The chart of a graph for the players switched on, in their order. A category: its curve for each of them, the own
+/// player first. The goods produced: a curve for each group of the goods chosen (at most MAX_CURVES), if the own player
+/// is switched on.
+Chart getChart(const Graph& graph, const std::vector<GoodType>& goods, unsigned char ownPlayer,
+               const std::vector<unsigned char>& players);
+
+/// A row of the list at the right of the window: a player shown, under the own player the groups of the goods it
+/// produced while the chart shows them
+struct ListEntry
+{
+    unsigned char player = 0;
+    std::optional<MerchandiseGroup> group;
+    bool operator==(const ListEntry& rhs) const { return player == rhs.player && group == rhs.group; }
+    bool operator!=(const ListEntry& rhs) const { return !(*this == rhs); }
+};
+/// The list of the players shown, the own player first, and under it the groups of the curves of the goods produced
+std::vector<ListEntry> getList(const Chart& chart, unsigned char ownPlayer,
+                               const std::vector<unsigned char>& shownPlayers);
 
 /// The places of the steps of a series of the statistics from the oldest to the newest, the newest at currentIndex as
 /// the statistics window reads them
@@ -169,29 +189,35 @@ struct Layout
     /// The button at the right end of the heading that draws the window as large as it gets and back
     Rect maximizeButton;
     Rect heading;
-    std::array<Rect, TIMES.size()> timeButtons;
-    /// The button of all graphs of the view and one per category of the view, with the picture of the statistics
-    /// window; a category shows its curve for each player shown
-    Rect allButton;
-    std::vector<StatisticType> categories;
-    std::vector<Rect> categoryButtons;
+    /// The list at the right of the chart: a row per entry with the stroke in the colour of its curve, its name and its
+    /// value now
+    std::vector<ListEntry> list;
+    std::vector<Rect> rows;
+    /// A button per graph of the view over the chart
+    std::vector<Graph> graphs;
+    std::vector<Rect> graphButtons;
     Chart chart;
-    /// The sheet with the curves
+    /// The sheet with the curves, left of the list
     Rect sheet;
-    /// A row under the sheet for each curve: the stroke in its colour, its picture or player, its name and its value
-    std::vector<Rect> legend;
-    /// The note under the legend that some goods chosen have no statistics
+    /// The note under the sheet that some goods chosen have no statistics
     std::optional<Rect> note;
+    /// The buttons of the time under the sheet
+    std::array<Rect, TIMES.size()> timeButtons;
 };
-/// The window for the chart and the categories on a screen of this size, right of a window of the views whose right
-/// edge is at leftWindowRight (none: at the left edge of the screen), in the middle of the height, unless the player
-/// moved it to place or drew it larger (the room goes to the sheet, at least the size of the content)
-Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& categories, const Chart& chart,
-                 std::optional<int> leftWindowRight, const WindowPlace& place = WindowPlace());
-/// The category the chart of a view shows for each player, none for all graphs of the view: shown state of the
-/// interface for the session, none at first
-std::optional<StatisticType> getFocus(View view);
-void setFocus(View view, std::optional<StatisticType> focus);
+/// The window for the list, the graphs and the chart on a screen of this size, right of a window of the views whose
+/// right edge is at leftWindowRight (none: at the left edge of the screen), in the middle of the height, unless the
+/// player moved it to place or drew it larger (the room goes to the sheet, at least the size of the content)
+Layout getLayout(const Extent& screenSize, const std::vector<Graph>& graphs, const std::vector<ListEntry>& list,
+                 const Chart& chart, std::optional<int> leftWindowRight, const WindowPlace& place = WindowPlace());
+/// The graph the chart of a view shows: shown state of the interface for the session, the first graph of the view at
+/// first; none for the building sites
+std::optional<Graph> getGraph(View view, bool hasCoins);
+/// Chooses one of the graphs of the view
+void setGraph(View view, const Graph& graph);
+/// The player has his curves in the chart: shown state of the interface for the session, all players at first; a click
+/// on his row in the list switches them on and off
+bool isPlayerOn(unsigned char player);
+void setPlayerOn(unsigned char player, bool isOn);
 
 /// How far the window has unfolded from its title bar since it opened, from 0 to 1, slowing down to the end
 float getOpening(std::chrono::milliseconds sinceOpened);
@@ -216,8 +242,8 @@ bool coversLeftWindows();
 /// Draws the window with the figures of player, if it is shown
 void draw(const GamePlayer& player);
 /// Closes the window (its cross), maximizes it (its button) or switches back, begins to move it by its title bar or to
-/// draw it larger at an edge or a corner, chooses the time or the category of a button or of a row of the legend; true
-/// if the press is inside the window (it is used up)
+/// draw it larger at an edge or a corner, chooses the graph or the time of a button, switches a player of the list on
+/// or off; true if the press is inside the window (it is used up)
 bool onLeftDown(const Position& pos, const GamePlayer& player);
 /// Moves the window or its edge with the mouse while it is dragged; true while it is
 bool onMouseMove(const Position& pos);
