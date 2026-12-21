@@ -25,6 +25,15 @@ const float SURF_PER_CYCLE = 1.0;
 const float SURF_BREAK = 0.5;
 const float SURF_FROM = 1.7;
 const float SURF_GRASS = 0.45;
+// Strength of the surf at a shore of land (not a beach): grass, at the snow shores of the winter uSnowShore.x; share of
+// the shore over which the swash runs as far as on a beach: the beach, also the snow shores (water/snowShore.glsl)
+#if WATER_SNOW
+#define SURF_LAND uSnowShore.x
+#define SWASH_BEACH max(kind.x, snowLand)
+#else
+#define SURF_LAND SURF_GRASS
+#define SWASH_BEACH kind.x
+#endif
 // Swash (waterSurface::SWASH_RUN, SWASH_DOWN, SWASH_LOBES, SWASH_UP, SWASH_BACK, SWASH_DRY, SWASH_FILM,
 // SWASH_SHARE_PER_NODE, SWASH_DRAIN, SWASH_LAYER_GUARD, SWASH_LAND, SWASH_LAND_FADE, SWASH_FRONT_BULGE_PX)
 const float SWASH_RUN = 0.36;
@@ -118,9 +127,9 @@ const float SURF_LACE_WAVES = 16.0;
 #if WATER_AT == WATER_AT_EDGE_LINE
         if(uSurf.x > 0.0)
             swashAmount =
-              uSurf.x * surfOpen * mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)) * (1.0 - swamp) * (1.0 - edgeIce);
+              uSurf.x * surfOpen * mix(SURF_LAND, 1.0, clamp(vSurf.x, 0.0, 1.0)) * (1.0 - swamp) * (1.0 - edgeIce);
         if(rock > 0.0)
-            swashAmount = uSurf.x * rockOpen * mix(mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)), uSurfRock.x, rock)
+            swashAmount = uSurf.x * rockOpen * mix(mix(SURF_LAND, 1.0, clamp(vSurf.x, 0.0, 1.0)), uSurfRock.x, rock)
                           * (1.0 - swamp) * (1.0 - edgeIce);
         // Water line under the swash (water_swash_edge: "a visible edge under the water"): where the
         // layer keeps a lonely triangle or an edge in (keep, inner), its lines of equal value run along the triangle
@@ -159,8 +168,8 @@ const float SURF_LACE_WAVES = 16.0;
         if(swashAmount > 0.0)
         {
             float lobes = 1.0 + (SWASH_LOBES - 1.0) * clamp(0.7 * stillB + 0.6 * f10 + 0.3 * fine, -1.0, 1.0);
-            float reach = SWASH_RUN * uSurf.x * mix(0.5, 1.0, kind.x) * lobes;
-            float down = SWASH_DOWN * uSurf.x * mix(0.5, 1.0, kind.x);
+            float reach = SWASH_RUN * uSurf.x * mix(0.5, 1.0, SWASH_BEACH) * lobes;
+            float down = SWASH_DOWN * uSurf.x * mix(0.5, 1.0, SWASH_BEACH);
             // (0 when the crest of the surf arrives at the water line: same phase and offsets as the surf below)
             // Bulges of its front, fixed to the world and the same in pixels on the ground on every beach (without
             // them a straight edge runs across a flat spit of sand: there the height hardly rises and the front
@@ -248,9 +257,9 @@ const float SURF_LACE_WAVES = 16.0;
     float laceFine = 0.3;
     if(uSurf.x > 0.0)
     {
-        surfAmount = uSurf.x * surfOpen * mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)) * (1.0 - swamp) * (1.0 - ice);
+        surfAmount = uSurf.x * surfOpen * mix(SURF_LAND, 1.0, clamp(vSurf.x, 0.0, 1.0)) * (1.0 - swamp) * (1.0 - ice);
         if(rock > 0.0)
-            surfAmount = uSurf.x * rockOpen * mix(mix(SURF_GRASS, 1.0, clamp(vSurf.x, 0.0, 1.0)), uSurfRock.x, rock)
+            surfAmount = uSurf.x * rockOpen * mix(mix(SURF_LAND, 1.0, clamp(vSurf.x, 0.0, 1.0)), uSurfRock.x, rock)
                          * (1.0 - swamp) * (1.0 - ice);
         // (zoomed far out the lines would get thinner than a few screen pixels)
         surfAmount *= 1.0 - smoothstep(0.12, 0.3, footprint / (SURF_WAVE * NODE_PX));

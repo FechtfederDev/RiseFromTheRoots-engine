@@ -732,6 +732,10 @@ BOOST_AUTO_TEST_CASE(CoastProfilesPerShore)
             BOOST_TEST(c.line <= 0.55f);
         }
     }
+    // The snow shore of the winter (water_surf_winter) is mixed in over the land profile: the same bounds
+    BOOST_TEST(getShoreReach(COAST_SNOW) <= SHORE_EDGE_MAX_REACH + 1e-6f);
+    BOOST_TEST(COAST_SNOW.soft > 0.f);
+    BOOST_TEST(COAST_SNOW.broken == 0.f);
     // Greenland: the beach flat and scattered with a wide wet band and a far surge, grass steep and
     // short with a bank; winter keeps its base shores of land and gets the lip of ice
     const CoastProfile& sand = getCoastProfile(Landscape::Greenland, ShoreKind::Sand);
@@ -1534,8 +1538,9 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uRiverTexture", "uRiverTextureSize"},
   {"uWake", "uWakePts"},
   {"uFloeLook"},
+  {"uCoastSnow", "uSnowShore"},
 }};
-/// vec4 per kind of shore in uCoast and in uCoastSwamp (the profile of the coast)
+/// vec4 per kind of shore in uCoast and in uCoastSwamp, uCoastSnow (the profile of the coast)
 constexpr unsigned VEC4_PER_COAST_PROFILE = 3;
 
 std::set<std::string> without(const std::set<std::string>& from, const std::set<std::string>& names)
@@ -1609,6 +1614,7 @@ BOOST_AUTO_TEST_CASE(ArraysHoldWhatTheCodeUploads)
       {"uSwampShift", {"vec2", NUM_WAVE_LAYERS}},
       {"uCoast", {"vec4", VEC4_PER_COAST_PROFILE * NUM_SHORE_KINDS}},
       {"uCoastSwamp", {"vec4", VEC4_PER_COAST_PROFILE}},
+      {"uCoastSnow", {"vec4", VEC4_PER_COAST_PROFILE}},
       {"uIceBreaks", {"vec2", NUM_ICE_BREAKS}},
       {"uTrainBase", {"vec2", NUM_TRAIN_LAYERS}},
       {"uTrainRot", {"vec2", NUM_TRAIN_LAYERS}},

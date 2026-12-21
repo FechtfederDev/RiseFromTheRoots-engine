@@ -73,7 +73,7 @@ namespace {
         GLint texture = -1, dark = -1, depth = -1, flowPhase = -1, mud = -1, waveHeight = -1, foam = -1, floes = -1;
         GLint edge = -1, coast = -1, iceEdge = -1, iceBreaks = -1;
         GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
-        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1;
+        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, snowShore = -1, coastSnow = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
         GLint surf = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1, swashEdge = -1,
               surfLace = -1;
@@ -167,6 +167,8 @@ namespace {
             p.foam = glGetUniformLocation(program, "uFoam");
             p.floes = glGetUniformLocation(program, "uFloes");
             p.floeLook = glGetUniformLocation(program, "uFloeLook");
+            p.snowShore = glGetUniformLocation(program, "uSnowShore");
+            p.coastSnow = glGetUniformLocation(program, "uCoastSnow");
             p.edge = glGetUniformLocation(program, "uEdge");
             p.coast = glGetUniformLocation(program, "uCoast");
             p.iceEdge = glGetUniformLocation(program, "uIceEdge");
@@ -353,6 +355,7 @@ unsigned getToxic()
 }
 
 static_assert(static_cast<int>(MAX_SURF) == reg::entry(reg::Key::water_surf).maxValue);
+static_assert(static_cast<int>(SNOW_SHORE_STAGE) == reg::entry(reg::Key::water_surf_winter).maxValue);
 void setSurf(unsigned stage)
 {
     reg::set(reg::Key::water_surf, static_cast<int>(std::min(stage, MAX_SURF)));
@@ -543,7 +546,7 @@ const char* getPartDefine(unsigned i)
 {
     static constexpr std::array<const char*, NUM_PARTS> DEFINES = {{"WATER_WAVES", "WATER_SEA", "WATER_SURF",
                                                                     "WATER_SWAMP", "WATER_MUD", "WATER_RIVER",
-                                                                    "WATER_WAKE", "WATER_FLOES"}};
+                                                                    "WATER_WAKE", "WATER_FLOES", "WATER_SNOW"}};
     return i < NUM_PARTS ? DEFINES[i] : "";
 }
 
@@ -720,6 +723,13 @@ namespace {
         s.mudNoiseKey = key;
         return s.mudNoiseTexture.get();
     }
+
+    /// Floats of a coast profile in the shader: three vec4 (uCoast per kind of shore, uCoastSwamp, uCoastSnow)
+    constexpr unsigned COAST_UNIFORM_FLOATS = 12;
+    std::array<float, COAST_UNIFORM_FLOATS> getCoastUniform(const CoastProfile& c)
+    {
+        return {{c.line, c.run, c.amp, c.soft, c.wet, c.wetDark, c.film, c.scatter, c.bank, c.lip, c.foam, c.broken}};
+    }
 } // namespace
 
 DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const ShoreDistance& shore,
@@ -737,7 +747,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     // Ice floes drawn by the shader where the shore distance carries their share (water_floes)
     const bool floeShare = shore.hasSwamp() && shore.isFloeShare() && getFloes() > 0 && !profile.mud;
     // Surf and open sea: greenland; winter with water_surf_winter (1: the surf on the colors of the winter water,
-    // 2: also the shallows and the deep sea of the open sea); the wasteland keeps its water
+    // 2: also the shallows and the deep sea of the open sea, 3: also the snow shores); the wasteland keeps its water
     const int surfWinter = reg::value(reg::Key::water_surf_winter);
     const bool hasSurf = landscape == Landscape::Greenland || (landscape == Landscape::Winter && surfWinter > 0);
     const unsigned surfStage = hasSurf && !profile.mud && (!floes || floeShare) ? getSurf() : 0;
@@ -766,6 +776,10 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         parts |= PART_WAKE;
     if(floeShare)
         parts |= PART_FLOES;
+    const bool snowShore =
+      landscape == Landscape::Winter && surfWinter >= static_cast<int>(SNOW_SHORE_STAGE) && surf.surf > 0.f;
+    if(snowShore)
+        parts |= PART_SNOW;
     const Program* prog = getProgram(parts);
     if(!prog)
         return;
@@ -810,10 +824,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     std::array<float, 4 * 3 * NUM_SHORE_KINDS> coast;
     for(unsigned k = 0; k < NUM_SHORE_KINDS; k++)
     {
-        const CoastProfile c = getDrawnCoastProfile(landscape, static_cast<ShoreKind>(k));
-        const std::array<float, 12> values = {
-          {c.line, c.run, c.amp, c.soft, c.wet, c.wetDark, c.film, c.scatter, c.bank, c.lip, c.foam, c.broken}};
-        std::copy(values.begin(), values.end(), coast.begin() + 12 * k);
+        const auto values = getCoastUniform(getDrawnCoastProfile(landscape, static_cast<ShoreKind>(k)));
+        std::copy(values.begin(), values.end(), coast.begin() + COAST_UNIFORM_FLOATS * k);
     }
     glUniform4fv(prog->coast, 3 * NUM_SHORE_KINDS, coast.data());
     glUniform2f(prog->iceEdge, ICE_EDGE_BIAS, ICE_NODE_RADIUS);
@@ -838,10 +850,14 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
             swampShifts[2 * k + 1] = sh[1];
         }
         glUniform2fv(prog->swampShift, NUM_WAVE_LAYERS, swampShifts.data());
-        const CoastProfile& c = COAST_SWAMP;
-        const std::array<float, 12> values = {
-          {c.line, c.run, c.amp, c.soft, c.wet, c.wetDark, c.film, c.scatter, c.bank, c.lip, c.foam, c.broken}};
+        const auto values = getCoastUniform(COAST_SWAMP);
         glUniform4fv(prog->coastSwamp, 3, values.data());
+    }
+    if(snowShore)
+    {
+        glUniform4f(prog->snowShore, SNOW_SURF, SNOW_SLUSH, 0.f, 0.f);
+        const auto values = getCoastUniform(COAST_SNOW);
+        glUniform4fv(prog->coastSnow, 3, values.data());
     }
     // Wasteland mud: wet band at the shore and toxic events (only where the profile is mud: other landscapes keep 0)
     {

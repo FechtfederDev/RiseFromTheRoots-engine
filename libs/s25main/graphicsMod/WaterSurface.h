@@ -718,8 +718,21 @@ constexpr CoastProfile COAST_ICE = {0.5f, 0.f, 0.08f, 0.006f, 0.f, 0.f, 0.f, 0.f
 // Swamp shore (mixed in by the share of swamp of the water): standing water without surge and foam, a soft, irregular
 // muddy edge with thin water over the ground, a wide wet band with wet patches; flat (no bank, no stones or tufts)
 constexpr CoastProfile COAST_SWAMP = {0.52f, 0.f, 0.09f, 0.03f, 0.26f, 0.35f, 0.05f, 0.8f, 0.f, 0.f, 0.f, 0.f};
+// Snow shore (the land shores of the winter at SNOW_SHORE_STAGE, mixed in where the shore is not rock): a wide,
+// irregular band of wet snow with wet patches above it, the surge running up a little, foam at the front and a faint
+// rim of ice at the water line
+constexpr CoastProfile COAST_SNOW = {0.52f, 0.07f, 0.1f, 0.03f, 0.26f, 0.45f, 0.f, 0.6f, 0.f, 0.35f, 1.4f, 0.f};
 // END COAST PROFILES
 const CoastProfile& getCoastProfile(Landscape landscape, ShoreKind kind);
+/// Snow shores (water_surf_winter, prototype): from this stage on the land shores of the winter that are not rock
+/// (tundra, taiga, snow) get the surf and the swash of a beach (SNOW_SURF instead of SURF_GRASS) and the coast profile
+/// COAST_SNOW, the band of wet snow tinted as slush (SNOW_SLUSH). The rocky shores of the mountains keep their surf.
+constexpr unsigned SNOW_SHORE_STAGE = 3;
+/// Strength of the surf at a snow shore (a beach: 1, grass: SURF_GRASS): flat shores of snow and frozen ground, the
+/// waves roll in as onto a beach and the swash runs as far up
+constexpr float SNOW_SURF = 1.f;
+/// How much the band of wet snow takes the grey blue of slush instead of only getting darker (0 only darker)
+constexpr float SNOW_SLUSH = 0.8f;
 /// Width of the wet band (CoastProfile::wet) of the greenland shores per stage of water_wet: grass, sand. Stage 0 is
 /// the narrow band; winter and wasteland keep theirs.
 struct WetStage
@@ -759,8 +772,9 @@ enum Part : unsigned
     PART_RIVER = 1u << 5, ///< flow of the rivers and its data view (water_river, water_river_view)
     PART_WAKE = 1u << 6,  ///< wake of the ships (water_wake)
     PART_FLOES = 1u << 7, ///< drifting ice floes (water_floes)
+    PART_SNOW = 1u << 8,  ///< snow shores of the winter (water_surf_winter SNOW_SHORE_STAGE)
 };
-constexpr unsigned NUM_PARTS = 8;
+constexpr unsigned NUM_PARTS = 9;
 constexpr unsigned ALL_PARTS = (1u << NUM_PARTS) - 1u;
 /// Name of the #define of part i (bit 1 << i), e.g. "WATER_SURF"
 const char* getPartDefine(unsigned i);

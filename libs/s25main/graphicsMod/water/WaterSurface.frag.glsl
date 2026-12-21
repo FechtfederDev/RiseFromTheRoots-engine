@@ -18,6 +18,7 @@
 #define WATER_RIVER 1
 #define WATER_WAKE 1
 #define WATER_FLOES 1
+#define WATER_SNOW 1
 #endif
 // Docking points of the parts: while the core includes their files, WATER_AT names the point (the order
 // is the core's, a part cannot change it)
@@ -170,6 +171,7 @@ void waveLayers(vec2 p, float drift, float footprint, float w, float height, flo
 #include "water/river.glsl"
 #include "water/wake.glsl"
 #include "water/floes.glsl"
+#include "water/snowShore.glsl"
 #undef WATER_AT
 
 void main()
@@ -259,6 +261,7 @@ void main()
         coastC = kind.x * uCoast[2] + kind.y * uCoast[5] + kind.z * uCoast[8];
 #define WATER_AT WATER_AT_EDGE_KIND
 #include "water/swamp.glsl"
+#include "water/snowShore.glsl"
 #undef WATER_AT
         float middle = 27.0 * vEdge.z * vEdge.w * max(1.0 - vEdge.z - vEdge.w, 0.0);
         float fine = worldNoise(vGround * uBase[2] / uPeriod + vec2(3.0, 11.0), uBase[2], uRot[2].yx).x;
@@ -558,6 +561,7 @@ void main()
         }
 #define WATER_AT WATER_AT_EDGE_SWASH_PASS
 #include "water/surf.glsl"
+#include "water/snowShore.glsl"
 #undef WATER_AT
         if(uEdge > 1.5)
             discard;
