@@ -85,4 +85,12 @@ bool togglePack(const GraphicsModSettings& settings);
 /// Name of the pack that could not be read on the last try, empty if there is none
 const std::string& getFailedPack();
 
+/// The new look as far as the choice holds it back (isHeldBack): the HD graphics, the look with its shaders and the
+/// overlay font. Defined by the adapter (SwitchHooks.cpp), which knows these parts, so the choice knows none.
+struct LookHooks
+{
+    void (*setHeldBack)(bool heldBack);
+};
+const LookHooks& getLookHooks();
+
 } // namespace graphicsMod::landscapeChoice

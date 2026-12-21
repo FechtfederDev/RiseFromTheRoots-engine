@@ -4,9 +4,7 @@
 
 #include "LandscapeChoice.h"
 #include "GraphicsModSettings.h"
-#include "OverlayFont.h"
 #include "RTTR_Assert.h"
-#include "WorldLook.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
@@ -76,13 +74,6 @@ namespace {
     bool isPackKeyOn(const GraphicsModSettings& settings)
     {
         return packKey.value_or(settings.get(reg::Key::new_look) != 0);
-    }
-
-    void holdBackNewLook(const bool heldBack)
-    {
-        hdAssets::setHeldBack(heldBack);
-        worldLook::setHeldBack(heldBack);
-        overlayFont::setHeldBack(heldBack);
     }
 } // namespace
 
@@ -268,7 +259,7 @@ bool sync(const GraphicsModSettings& settings)
     if(!pack || !isWanted)
         texturePacks::deactivate();
     // First the new look: filling the caches makes the HD textures only if it is not held back
-    holdBackNewLook(pack || isOriginalChosen(settings));
+    getLookHooks().setHeldBack(pack || isOriginalChosen(settings));
     texturePacks::syncObjects();
     std::string active = getActiveName();
     if(active == terrainPack)
@@ -279,7 +270,7 @@ bool sync(const GraphicsModSettings& settings)
 
 void leaveGame()
 {
-    holdBackNewLook(false);
+    getLookHooks().setHeldBack(false);
     gameLandscape.reset();
     arePacksFound = false;
     failedPack.clear();

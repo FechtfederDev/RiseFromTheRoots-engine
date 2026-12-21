@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GraphicsModSwitches.h"
+#include "LandscapeChoice.h"
 #include "NewLook.h"
 #include "OverlayFont.h"
 #include "RiverFlow.h"
@@ -21,8 +22,9 @@
 #include <cmath>
 #include <mygettext/mygettext.h>
 
-// The functions of the switches that act on more than their value in the register (graphicsMod::switches::Hooks) and
-// of the theme of the interface as a part of the new look (graphicsMod::newLook::InterfaceHooks). Part of the adapter:
+// The functions of the switches that act on more than their value in the register (graphicsMod::switches::Hooks), of
+// the theme of the interface as a part of the new look (graphicsMod::newLook::InterfaceHooks) and of the parts of the
+// new look the choice of the graphics set holds back (graphicsMod::landscapeChoice::LookHooks). Part of the adapter:
 // it knows the features, so the register, the menu and the keys of the mod need not.
 namespace graphicsMod { namespace switches {
 
@@ -154,3 +156,22 @@ const InterfaceHooks& getInterfaceHooks()
 }
 
 } // namespace graphicsMod::newLook
+
+namespace graphicsMod::landscapeChoice {
+
+namespace {
+    void setLookHeldBack(const bool heldBack)
+    {
+        hdAssets::setHeldBack(heldBack);
+        worldLook::setHeldBack(heldBack);
+        overlayFont::setHeldBack(heldBack);
+    }
+} // namespace
+
+const LookHooks& getLookHooks()
+{
+    static const LookHooks hooks{setLookHeldBack};
+    return hooks;
+}
+
+} // namespace graphicsMod::landscapeChoice
