@@ -330,7 +330,7 @@ BOOST_FIXTURE_TEST_CASE(LookMoodGrassCloser, LookFixture)
         BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
     wl::setMood(wl::MOOD_GRASS_CLOSER);
     for(const char* terrain : grass)
-        BOOST_TEST(wl::getGroundColorMatch(terrain) == wl::GRASS_COLOR_MATCH);
+        BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.5f);
     for(const char* terrain : others)
         BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
     if(loaded)
@@ -362,17 +362,9 @@ BOOST_FIXTURE_TEST_CASE(LookGrassMatch, LookFixture)
     namespace wl = graphicsMod::worldLook;
     namespace reg = graphicsMod::reg;
     wl::setMood(wl::MOOD_GRASS_CLOSER);
-    // The switch is optional: without it half way
-    const reg::Entry* const entry = reg::find("look_grass_match");
-    if(!entry)
-    {
-        BOOST_TEST(wl::getGroundColorMatch("gl_meadow1") == wl::GRASS_COLOR_MATCH);
-        wl::setMood(0);
-        return;
-    }
-    const reg::Key key = reg::keyOf(*entry);
+    const reg::Key key = reg::Key::look_grass_match;
     const int prev = reg::value(key);
-    BOOST_TEST(entry->defaultValue == 50);
+    BOOST_TEST(reg::entry(key).defaultValue == 50);
     // The ground drawn: HD texture with this mean color, the original texture with that one
     graphicsMod::hdGround::Tile tile;
     tile.meanColor = {{0.3f, 0.6f, 0.2f}};
@@ -390,8 +382,8 @@ BOOST_FIXTURE_TEST_CASE(LookGrassMatch, LookFixture)
     for(unsigned c = 0; c < 3; c++)
         BOOST_TEST(drawnMean("gl_steppe")[c] == original[c], boost::test_tools::tolerance(1e-5f));
     // 50, the default: half way
-    reg::set(key, entry->defaultValue);
-    BOOST_TEST(wl::getGroundColorMatch("gl_meadow2") == wl::GRASS_COLOR_MATCH);
+    reg::set(key, reg::entry(key).defaultValue);
+    BOOST_TEST(wl::getGroundColorMatch("gl_meadow2") == 0.5f);
     for(unsigned c = 0; c < 3; c++)
     {
         BOOST_TEST(drawnMean("gl_savannah")[c] == 0.5f * (tile.meanColor[c] + original[c]),

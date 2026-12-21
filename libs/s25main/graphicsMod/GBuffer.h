@@ -45,9 +45,9 @@ bool isWanted();
 /// True if the G-buffer can be drawn (not failed): passes that read it (objectShadow) switch it on with them
 bool isAvailable();
 
-/// Margin left of and above the visible area in world pixels: the longest shadow (highest caster, Roman harbour
-/// 117 pixels, times 0.55 of the sun used by the ray marching)
-constexpr unsigned MARGIN_WORLD = 65;
+/// Margin left of and above the visible area in world pixels: the reach of the ray marching (objectShadow::T_MAX) with
+/// the sun of the default settings
+constexpr unsigned MARGIN_WORLD = 68;
 /// Reach of a sprite above its foot and to the sides (world pixels), for the objects of the margin pass
 constexpr int SPRITE_UP = 140;
 constexpr int SPRITE_SIDE = 80;

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GlslInterface.h"
+#include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/TerrainMountain.h"
 #include "graphicsMod/TerrainShadow.h"
@@ -10,6 +11,7 @@
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -18,12 +20,29 @@ namespace frame = graphicsMod::frame;
 namespace reg = graphicsMod::reg;
 
 namespace {
-/// Every switch at its default before and after each test, the GLSL library with them
+/// Sets the sun of the settings
+void setSun(const int azimuthDeg, const int elevationDeg)
+{
+    reg::set(reg::Key::sun_azimuth, azimuthDeg);
+    reg::set(reg::Key::sun_elevation, elevationDeg);
+}
+
+/// Sets the measured sun: the GLSL library as in its file
+void setMeasuredSun()
+{
+    setSun(frame::SUN_AZIMUTH_DEG, frame::SUN_ELEVATION_DEG);
+    frame::detail::followSun();
+}
+
+/// Every switch at its default before and after each test but the measured sun in it
 struct SunFixture
 {
-    SunFixture() { reset(); }
-    ~SunFixture() { reset(); }
-    static void reset()
+    SunFixture()
+    {
+        reg::resetToDefaults();
+        setMeasuredSun();
+    }
+    ~SunFixture()
     {
         reg::resetToDefaults();
         frame::detail::followSun();
@@ -33,24 +52,6 @@ struct SunFixture
 float groundLength(const frame::Sun& sun)
 {
     return std::hypot(sun.x, sun.y * frame::GROUND_Y_SCALE);
-}
-
-/// The setting of the sun by its key, nullptr without it
-const reg::Entry* findSetting(const char* key)
-{
-    return reg::find(key);
-}
-
-/// Sets the sun of the settings; false without them (the measured sun stays)
-bool setSun(const int azimuthDeg, const int elevationDeg)
-{
-    const reg::Entry* azimuth = findSetting("sun_azimuth");
-    const reg::Entry* elevation = findSetting("sun_elevation");
-    if(!azimuth || !elevation)
-        return false;
-    reg::set(reg::keyOf(*azimuth), azimuthDeg);
-    reg::set(reg::keyOf(*elevation), elevationDeg);
-    return true;
 }
 
 /// Shear written into the GLSL library of the sun now
@@ -70,13 +71,24 @@ frame::Sun getGlslSun()
 
 BOOST_FIXTURE_TEST_SUITE(SunSuite, SunFixture)
 
-BOOST_AUTO_TEST_CASE(DefaultsAreTheMeasuredSun)
+BOOST_AUTO_TEST_CASE(DefaultIsALowerSunFurtherRound)
 {
-    if(const reg::Entry* azimuth = findSetting("sun_azimuth"))
-        BOOST_TEST(azimuth->defaultValue == frame::SUN_AZIMUTH_DEG);
-    if(const reg::Entry* elevation = findSetting("sun_elevation"))
-        BOOST_TEST(elevation->defaultValue == frame::SUN_ELEVATION_DEG);
-    // Exactly the measured shear: the original look keeps every bit
+    reg::resetToDefaults();
+    const frame::Sun sun = frame::getSun(), measured;
+    BOOST_TEST((sun == frame::getSun(220, 40)));
+    // A little more from the front than the sun of the original, about one and a half times as long shadows
+    const float azimuth = std::atan2(-sun.x, -sun.y * frame::GROUND_Y_SCALE) * 180.f / graphicsMod::math::PI + 360.f;
+    BOOST_TEST(std::abs(azimuth - 220.f) < 0.5f);
+    BOOST_TEST(groundLength(sun) == 1.525f * groundLength(measured), boost::test_tools::tolerance(0.01f));
+    // The shaders take it over at the first frame
+    frame::detail::followSun();
+    BOOST_TEST(getGlslSun().x == sun.x, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(getGlslSun().y == sun.y, boost::test_tools::tolerance(1e-5f));
+}
+
+BOOST_AUTO_TEST_CASE(TheMeasuredSunIsThatOfTheOriginal)
+{
+    // Exactly the measured shear
     const frame::Sun sun = frame::getSun();
     BOOST_TEST(sun.x == frame::SUN_X);
     BOOST_TEST(sun.y == frame::SUN_Y);
@@ -94,11 +106,7 @@ BOOST_AUTO_TEST_CASE(DefaultsAreTheMeasuredSun)
 
 BOOST_AUTO_TEST_CASE(SettingsAreClamped)
 {
-    const reg::Entry* azimuth = findSetting("sun_azimuth");
-    const reg::Entry* elevation = findSetting("sun_elevation");
-    if(!azimuth || !elevation)
-        return;
-    const reg::Key azimuthKey = reg::keyOf(*azimuth), elevationKey = reg::keyOf(*elevation);
+    const reg::Key azimuthKey = reg::Key::sun_azimuth, elevationKey = reg::Key::sun_elevation;
     reg::set(azimuthKey, 400);
     BOOST_TEST(reg::value(azimuthKey) == 359);
     reg::set(azimuthKey, -10);
@@ -107,11 +115,11 @@ BOOST_AUTO_TEST_CASE(SettingsAreClamped)
     BOOST_TEST(reg::value(elevationKey) == 15);
     reg::set(elevationKey, 90);
     BOOST_TEST(reg::value(elevationKey) == 80);
-    // (no menu item: set in the settings file or by the control channel, not in stages)
-    for(const reg::Entry* e : {azimuth, elevation})
+    // Values in units, no item of the menu: by a slider, in the settings file or by the control channel
+    for(const reg::Key key : {azimuthKey, elevationKey})
     {
-        BOOST_TEST(e->saved);
-        BOOST_TEST(e->menuStages == 0u);
+        BOOST_TEST(reg::entry(key).saved);
+        BOOST_TEST(!graphicsMod::menu::findItem(key));
     }
 }
 
@@ -152,8 +160,7 @@ BOOST_AUTO_TEST_CASE(ALowerSunCastsLongerShadows)
 
 BOOST_AUTO_TEST_CASE(TheConsumersFollowTheSettings)
 {
-    if(!setSun(270, 30))
-        return;
+    setSun(270, 30);
     const frame::Sun sun = frame::getSun();
     BOOST_TEST((sun == frame::getSun(270, 30)));
     // Towards the sun: to the left
@@ -165,7 +172,7 @@ BOOST_AUTO_TEST_CASE(TheConsumersFollowTheSettings)
     const std::array<float, 3> light = graphicsMod::terrainMountain::getLight();
     BOOST_TEST(light[0] < 0.f);
     BOOST_TEST(std::abs(light[1]) < 0.01f);
-    reg::resetToDefaults();
+    setMeasuredSun();
     const std::array<float, 3> measured = graphicsMod::terrainMountain::getLight();
     const float tanLow = light[2] / std::hypot(light[0], light[1]);
     const float tanMeasured = measured[2] / std::hypot(measured[0], measured[1]);
@@ -179,8 +186,6 @@ BOOST_AUTO_TEST_CASE(TheTerrainCastsAlongTheSun)
     std::vector<float> heights(w * h, 50.f);
     for(unsigned y = 0; y < h; y++)
         heights[y * w + wallX] += 60.f;
-    if(!setSun(frame::SUN_AZIMUTH_DEG, frame::SUN_ELEVATION_DEG))
-        return;
     const auto shadowAt = [&](const int azimuth, const unsigned x) {
         setSun(azimuth, frame::SUN_ELEVATION_DEG);
         graphicsMod::terrainShadow::Field field;
@@ -198,8 +203,7 @@ BOOST_AUTO_TEST_CASE(TheShadersFollowTheSettings)
     // The measured sun is the text of the file
     BOOST_TEST((getGlslSun() == frame::Sun{}));
     const std::string measuredText = graphicsMod::glsl::Source("core/glsl/sun.glsl").text();
-    if(!setSun(300, 25))
-        return;
+    setSun(300, 25);
     // Not before the start of the next frame
     BOOST_TEST((getGlslSun() == frame::Sun{}));
     const unsigned generation = graphicsMod::glsl::getGeneration();
@@ -213,9 +217,8 @@ BOOST_AUTO_TEST_CASE(TheShadersFollowTheSettings)
     frame::detail::followSun();
     BOOST_TEST(getGlslSun().y == frame::getSun().y, boost::test_tools::tolerance(1e-5f));
     BOOST_TEST(getGlslSun().y < 0.f);
-    // Back to the defaults: the text of the file again, every character
-    reg::resetToDefaults();
-    frame::detail::followSun();
+    // Back to the measured sun: the text of the file again, every character
+    setMeasuredSun();
     BOOST_TEST(graphicsMod::glsl::Source("core/glsl/sun.glsl").text() == measuredText);
 }
 

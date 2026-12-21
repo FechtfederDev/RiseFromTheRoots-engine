@@ -127,8 +127,7 @@ namespace {
     {
         // The switch is in percent of the whole way
         constexpr float percentOfWay = 100.f;
-        static const reg::Entry* const entry = reg::find("look_grass_match");
-        return entry ? static_cast<float>(reg::value(reg::keyOf(*entry))) / percentOfWay : GRASS_COLOR_MATCH;
+        return static_cast<float>(reg::value(reg::Key::look_grass_match)) / percentOfWay;
     }
 
     /// Where the world of view lies in a framebuffer of the given height (the projection of GameWorldView::Draw: the

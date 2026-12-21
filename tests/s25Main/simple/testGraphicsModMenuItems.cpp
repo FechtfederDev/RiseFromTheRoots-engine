@@ -154,7 +154,9 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 
     // No item: internal and fixed rows and values in units
     for(const K key : {K::hd_player_smooth, K::terrain_detail_style, K::cast_shadow_length, K::terrain_mountain_meadow,
-                       K::water_mud_bank_width_px, K::water_mud_bank_shade_percent, K::lava_rim, K::deco, K::gbuffer, K::deco_density, K::wall_light_slope})
+                       K::water_mud_bank_width_px, K::water_mud_bank_shade_percent, K::lava_rim, K::deco, K::gbuffer,
+                       K::deco_density, K::wall_light_slope, K::sun_azimuth, K::sun_elevation, K::wall_light_percent,
+                       K::wall_light_slope_foot, K::look_grass_match})
         BOOST_TEST(!menu::findItem(key), reg::entry(key).key);
 }
 

@@ -35,8 +35,8 @@ constexpr float SUN_Y = 0.45f;
 /// The measured sun in degrees, rounded: its azimuth on the ground plane as seen from above (clockwise from the back
 /// of the map, so 90 is from the right, 180 from the front, 270 from the left) and its elevation (the shadow of
 /// SUN_X, SUN_Y lies 0.95 pixels of the ground plane away per pixel of height on the screen, a pixel of height is 1.22
-/// pixels of the ground as the map is seen from 35.3 degrees: tan 52 degrees). Defaults of the settings sun_azimuth
-/// and sun_elevation.
+/// pixels of the ground as the map is seen from 35.3 degrees: tan 52 degrees). The settings sun_azimuth and
+/// sun_elevation turn it, their defaults a little further round and lower.
 constexpr int SUN_AZIMUTH_DEG = 215;
 constexpr int SUN_ELEVATION_DEG = 52;
 
@@ -75,7 +75,7 @@ struct Sun
 };
 /// The sun at these angles in degrees (see SUN_AZIMUTH_DEG): the measured one turned on the ground plane by
 /// azimuthDeg - SUN_AZIMUTH_DEG and its shadows longer by getSunLengthScale(elevationDeg); the measured one exactly
-/// at the defaults
+/// at its own angles
 Sun getSun(int azimuthDeg, int elevationDeg);
 /// The sun of the settings sun_azimuth and sun_elevation, one for the shadows of the objects, the terrain, the tall
 /// grass, the ground detail, the light of the mountains and the light of the shaders (core/glsl/sun.glsl)

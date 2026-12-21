@@ -287,8 +287,16 @@ BOOST_AUTO_TEST_CASE(ObjectInTheSunOnOpenGround)
 
 BOOST_AUTO_TEST_CASE(FootOnAShadedSlope)
 {
-    // Off without the setting and for a height of 0; flat ground and sunny slopes stay as they are
-    BOOST_TEST(wl::getSlopeFootHeight() == 0.f);
+    // Height of its setting in world pixels; off for a height of 0, flat ground and sunny slopes stay as they are
+    namespace reg = graphicsMod::reg;
+    BOOST_TEST(reg::entry(reg::Key::wall_light_slope_foot).defaultValue == 24);
+    const int height = reg::value(reg::Key::wall_light_slope_foot);
+    for(const int px : {0, 24})
+    {
+        reg::set(reg::Key::wall_light_slope_foot, px);
+        BOOST_TEST(wl::getSlopeFootHeight() == static_cast<float>(px));
+    }
+    reg::set(reg::Key::wall_light_slope_foot, height);
     const float shaded = wl::groundStops(wl::groundShade(0));
     BOOST_TEST(wl::getSlopeFoot(shaded, 2, 0.f).effect.offset == 0.f);
     BOOST_TEST(wl::getSlopeFoot(0.f, 2, 24.f).effect.offset == 0.f);

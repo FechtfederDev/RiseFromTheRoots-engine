@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/GBuffer.h"
 #include "graphicsMod/ObjectShadow.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
 #include <cmath>
 
@@ -30,6 +33,13 @@ BOOST_AUTO_TEST_CASE(LevelsAndStrengths)
 
 BOOST_AUTO_TEST_CASE(RayGoesLeftAndUp)
 {
+    namespace reg = graphicsMod::reg;
+    // The margin of the G-buffer holds the longest step with the sun of the settings
+    reg::resetToDefaults();
+    BOOST_TEST(-os::stepOffset(os::STEPS, 1.f).x <= static_cast<int>(graphicsMod::gbuffer::MARGIN_WORLD));
+    BOOST_TEST(-os::stepOffset(os::STEPS, 1.f).y <= static_cast<int>(graphicsMod::gbuffer::MARGIN_WORLD));
+    reg::set(reg::Key::sun_azimuth, graphicsMod::frame::SUN_AZIMUTH_DEG);
+    reg::set(reg::Key::sun_elevation, graphicsMod::frame::SUN_ELEVATION_DEG);
     // Per world pixel of height (-0.55, -0.55) * zoom on the screen (x, 1 - y of the sun of the original)
     for(const float zoom : {0.5f, 1.f, 2.f, 3.f})
     {
@@ -43,8 +53,9 @@ BOOST_AUTO_TEST_CASE(RayGoesLeftAndUp)
             BOOST_TEST(std::abs(off.y + 0.55f * zoom * t) <= 0.5f + 1e-3f);
         }
     }
-    // Longest step = the margin of the G-buffer for trees (72 * 0.55 = 39.6 world pixels)
+    // Longest step: 72 * 0.55 = 39.6 world pixels
     BOOST_TEST(os::stepOffset(os::STEPS, 1.f).x == -40);
+    reg::resetToDefaults();
 }
 
 BOOST_AUTO_TEST_CASE(OcclusionNeedsAHigherThinCaster)

@@ -170,6 +170,18 @@ msgstr "Farbwelt"
 msgid "Colour world (0 Europ., 1 autumnal, 2 orig., 3 autumn 1, 4 orig., green land closer to S2)"
 msgstr "Farbwelt (0 Europ., 1 Herbstl., 2 Orig., 3 Herbst 1, 4 Orig., Grünland näher an S2)"
 
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Sun, wall light and grass"
+msgstr "Sonne, Wandlicht und Gras"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Direction of the sun (degrees)"
+msgstr "Richtung der Sonne (Grad)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Height of the sun (degrees)"
+msgstr "Höhe der Sonne (Grad)"
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Grass colour of the colour world"
 msgstr "Grasfarbe der Farbwelt"

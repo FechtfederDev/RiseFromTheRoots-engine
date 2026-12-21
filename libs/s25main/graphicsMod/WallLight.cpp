@@ -397,8 +397,7 @@ SlopeEffect getFullShadowEffect(unsigned slopeLevel)
 
 float getSlopeFootHeight()
 {
-    static const reg::Entry* const entry = reg::find("wall_light_slope_foot");
-    return entry ? static_cast<float>(reg::value(reg::keyOf(*entry))) : 0.f;
+    return static_cast<float>(reg::value(reg::Key::wall_light_slope_foot));
 }
 
 SlopeFoot getSlopeFoot(const float groundStops, const unsigned slopeLevel, const float height)

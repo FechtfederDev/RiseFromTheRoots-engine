@@ -26,17 +26,8 @@ namespace {
     constexpr const char* GLSL_SUN_X = "GRAPHICS_MOD_SUN_X";
     constexpr const char* GLSL_SUN_Y = "GRAPHICS_MOD_SUN_Y";
 
-    // (the settings are looked up by their keys: the measured sun without them)
-    int getAzimuthSetting()
-    {
-        static const reg::Entry* const entry = reg::find("sun_azimuth");
-        return entry ? reg::value(reg::keyOf(*entry)) : SUN_AZIMUTH_DEG;
-    }
-    int getElevationSetting()
-    {
-        static const reg::Entry* const entry = reg::find("sun_elevation");
-        return entry ? reg::value(reg::keyOf(*entry)) : SUN_ELEVATION_DEG;
-    }
+    int getAzimuthSetting() { return reg::value(reg::Key::sun_azimuth); }
+    int getElevationSetting() { return reg::value(reg::Key::sun_elevation); }
     /// Number of a sun by its angles (elevations below 100 degrees)
     constexpr unsigned toKey(const int azimuthDeg, const int elevationDeg)
     {

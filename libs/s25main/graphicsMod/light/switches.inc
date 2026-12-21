@@ -52,10 +52,10 @@ GM_SWITCH(cast_shadow_deco_length, Light, false, true, 100, 400, 0, 100, 100, Sw
 GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Shadow softness"), "cast_shadow",
           gettext_noop("Cast shadows: softness (0 preset)"))
-GM_SWITCH(sun_azimuth, Light, false, true, 0, 359, 0, 215, 215, Switch, Prototype, "2026-11-15",
+GM_SWITCH(sun_azimuth, Light, false, true, 0, 359, 0, 220, 220, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
           gettext_noop("Sun: where the light comes from in degrees (90 right, 180 front, 270 left, 215 original)"))
-GM_SWITCH(sun_elevation, Light, false, true, 15, 80, 0, 52, 52, Switch, Prototype, "2026-11-15",
+GM_SWITCH(sun_elevation, Light, false, true, 15, 80, 0, 40, 40, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Sun"), "",
           gettext_noop("Sun: height above the horizon in degrees (lower: longer shadows, 52 original)"))
 GM_SWITCH(wall_light, Light, false, true, 0, 7, 0, 5, 5, Switch, Accepted, "2026-10-24",
@@ -70,17 +70,17 @@ GM_SWITCH(wall_light_slope_objects, Light, false, false, 0, 1, 0, 1, 1, Internal
 GM_SWITCH(wall_light_sun_height, Light, false, false, 0, 3, 0, 1, 1, Internal, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light: fine values"), "wall_light",
           gettext_noop("Wall light: objects in the mountain shadow by height (0 off, 1 soft, 2/3 steps)"))
-GM_SWITCH(wall_light_slope_foot, Light, false, true, 0, 64, 0, 0, 0, Switch, Prototype, "2026-11-15",
+GM_SWITCH(wall_light_slope_foot, Light, false, true, 0, 64, 0, 24, 24, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Foot on a shaded slope"), "wall_light",
           gettext_noop("Wall light: foot on a shaded slope in its shade up to this height (world pixels, 0 off)"))
-GM_SWITCH(wall_light_percent, Light, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-11-17",
+GM_SWITCH(wall_light_percent, Light, false, true, 0, 100, 0, 35, 35, Switch, Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light strength"), "wall_light",
           gettext_noop("Wall light: strength in percent (100 as the level of wall_light, 0 none; the graphics set "
                        "sets its own default)"))
 GM_SWITCH(look_mood, Light, false, true, 0, 4, 0x1f, 1, 1, Stages, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("Colour world"), "",
           gettext_noop("Colour world (0 Europ., 1 autumnal, 2 orig., 3 autumn 1, 4 orig., green land closer to S2)"))
-GM_SWITCH(look_grass_match, Light, false, true, 0, 100, 0, 50, 50, Switch, Prototype, "2026-11-02",
+GM_SWITCH(look_grass_match, Light, false, true, 0, 100, 0, 50, 50, Switch, Accepted, "2026-12-11",
           gettext_noop("Top level"), "", gettext_noop("Grass colour of the colour world"), "look_mood",
           gettext_noop("Colour world 4: grass of the green land to S2 (0 as orig., 100 colours of S2, in percent)"))
 GM_SWITCH(smoke_render, Smoke, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",

@@ -69,11 +69,8 @@ unsigned getMood();
 unsigned getNumMoods();
 /// How far the HD ground of the terrain with this name (in the game data) moves its mean color towards that of its
 /// original texture by the mood wanted (hdGround::getTint): for the grass of the greenland with MOOD_GRASS_CLOSER the
-/// switch "look_grass_match" in percent of the whole way (looked up by its key, without it GRASS_COLOR_MATCH), else 0
+/// switch "look_grass_match" in percent of the whole way, else 0
 float getGroundColorMatch(const std::string& terrain);
-/// Share of the move of the grass with MOOD_GRASS_CLOSER without the switch: about half way, the HD ground keeps its
-/// own look
-constexpr float GRASS_COLOR_MATCH = 0.5f;
 
 /// State for status displays
 struct Info
