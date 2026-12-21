@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GameManager.h"
+#include "CaptureControl.h"
 #include "GlobalVars.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "Settings.h"
-#include "CaptureControl.h"
 #include "WindowManager.h"
 #include "desktops/dskLobby.h"
 #include "desktops/dskMainMenu.h"
