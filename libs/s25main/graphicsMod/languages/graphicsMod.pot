@@ -486,6 +486,14 @@ msgid "Colour of the mountains in the greenland: brightness change in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: contrast change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Wasteland: hue"
 msgstr ""
 
@@ -510,6 +518,14 @@ msgid "Colour of the mountains in the wasteland: brightness change in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: contrast change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Winter world: hue"
 msgstr ""
 
@@ -531,6 +547,14 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Colour of the mountains in the winter world: brightness change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: contrast"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: contrast change in percent"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
