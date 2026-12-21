@@ -19,6 +19,8 @@ uniform float uOverlay;
 uniform float uIce;
 uniform float uIceSurface;
 uniform vec2 uTexel;
+// Bank between land and ice: width of the shade on the ice in world pixels (0: off) and the darkening at the border
+uniform vec2 uIceRim;
 // Amplitude of the noise mask and half width of the soft border (in units of the transition value)
 uniform float uMaskAmp;
 uniform float uSoft;
@@ -49,6 +51,12 @@ const float ROCK_WIDEN = 1.0;
 const float ROCK_PATCHES = 0.9;
 const float ROCK_FLECKS = 0.15;
 const vec2 ROCK_OPEN = vec2(0.6, 0.95);
+// Bank of the ice: the shade on the ice starts where the direction to the land is this cosine away from the sun and
+// is full from the second (the bank throws no shade where the land lies away from the sun)
+const vec2 ICE_RIM_SUN = vec2(-0.2, 0.7);
+// Mean change of the transition value per world pixel across the border of the ice: the shade fades by the value, not
+// by a distance from its gradient (that jumps at the triangle edges and would show them as seams)
+const float ICE_RIM_SLOPE = 0.03;
 
 void main()
 {
@@ -87,12 +95,15 @@ void main()
     }
     vec3 color = min(tex.rgb * vColor * uShadeScale * shade, 1.0);
     float alpha = tex.a;
+    float iceRim = 0.0;
     if(uOverlay > 0.5)
     {
         // Noise mask: three rotated layers, the border meanders around the triangle edges
         float n = 0.55 * lnoise(vGround, 7) + 0.3 * lnoise(vGround, 8) + 0.15 * lnoise(vGround, 9);
         // (more contrast: the sum of the layers stays close to 0, then a border between strips one triangle wide
         // hardly left the node row and showed as a straight cut; the extremes stay)
+        // (the same without the contrast for the slope of the bank of the ice: the contrast is infinitely steep at 0)
+        float nLinear = clamp(1.25 * n, -1.0, 1.0);
         n = sign(n) * pow(min(abs(n) * 1.25, 1.0), 0.6);
         vec3 b = vec3(vFieldBary.zw, max(1.0 - vFieldBary.z - vFieldBary.w, 0.0));
         // Lonely triangles keep their own family in the middle (0 at the edges, so still continuous)
@@ -108,13 +119,15 @@ void main()
         // Coverage of the family over the families below (1 where none of them is present), then the share of the
         // terrain within its family (terrainSurface::getLayerAlpha)
         float share = tot > 1e-4 ? fam / tot : 1.0;
-        float x = share + 0.65 * vColorKeep.a * middle + uMaskAmp * n;
+        float amp = uMaskAmp;
+        float x = share + 0.65 * vColorKeep.a * middle + amp * n;
         float soft = uSoft;
         // Ground only walked on (desert): a narrower border, beaches keep theirs
         if(uNarrow < 1.0)
         {
             float k = mix(uNarrow, 1.0, clamp(vBorder.x, 0.0, 1.0));
-            x = share + 0.65 * vColorKeep.a * middle + k * uMaskAmp * n;
+            amp = k * uMaskAmp;
+            x = share + 0.65 * vColorKeep.a * middle + amp * n;
             soft *= k;
         }
         // Snow on top: a wider border that drifts (the same in every triangle, so no seam)
@@ -142,6 +155,26 @@ void main()
             x += vBorder.y * (ROCK_FLECKS * smoothstep(0.1, 0.4, t) - ROCK_PATCHES * open * smoothstep(0.1, 0.4, -t));
         }
         float c = smoothstep(0.5 - soft, 0.5 + soft, x);
+        // Bank of the ice: the border one screen pixel wide, the ice along it shaded where the land lies towards the
+        // sun. The direction of the land from the gradient of the transition value (its noise without the contrast),
+        // in the ground by the inverse of the derivatives of the ground position (independent of the orientation of
+        // the screen)
+        if(uIceRim.x > 0.0)
+        {
+            c = clamp(0.5 + (x - 0.5) / max(length(vec2(dFdx(x), dFdy(x))), 1e-5), 0.0, 1.0);
+            float xSmooth = x + amp * (nLinear - n);
+            vec2 dx = dFdx(vGround), dy = dFdy(vGround);
+            vec2 onScreen = vec2(dFdx(xSmooth), dFdy(xSmooth));
+            float det = dx.x * dy.y - dx.y * dy.x;
+            vec2 inGround = abs(det) > 1e-8 ? vec2(dy.y * onScreen.x - dx.y * onScreen.y,
+                                                   dx.x * onScreen.y - dy.x * onScreen.x) / det : vec2(0.0);
+            // (per world pixel on the screen: x right, y down)
+            vec2 perPx = vec2(inGround.x, inGround.y * GROUND_Y_SCALE);
+            float worldPx = (x - 0.5) / ICE_RIM_SLOPE;
+            float sun = dot(-perPx / max(length(perPx), 1e-5), normalize(SUN_ON_SCREEN));
+            iceRim = uIceRim.y * smoothstep(ICE_RIM_SUN.x, ICE_RIM_SUN.y, sun)
+                     * (1.0 - smoothstep(0.0, uIceRim.x, worldPx));
+        }
         float den = fam * (1.0 - c) + s * c;
         alpha *= den > 1e-5 ? min(w * c / den, 1.0) : (tot > 1e-4 ? 0.0 : 1.0);
         if(alpha <= 0.0)
@@ -200,5 +233,6 @@ void main()
             color = mix(color, vec3(0.95, 0.98, 1.0), GLINT_STRENGTH * uIce * glint);
         }
     }
+    color *= 1.0 - iceRim;
     gl_FragColor = vec4(color, alpha);
 }

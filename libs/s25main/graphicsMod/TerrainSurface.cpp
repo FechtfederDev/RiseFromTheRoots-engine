@@ -72,7 +72,7 @@ namespace {
         gl::Program program;
         GLint period = -1, cells = -1, lattice = -1, groundY = -1, warp = -1, texture = -1, shadeScale = -1;
         GLint bright = -1, dry = -1, overlay = -1, maskAmp = -1, soft = -1, ice = -1, iceSurface = -1, texel = -1,
-              narrow = -1;
+              narrow = -1, iceRim = -1;
     };
 
     struct State
@@ -126,6 +126,7 @@ namespace {
             p.ice = glGetUniformLocation(program, "uIce");
             p.iceSurface = glGetUniformLocation(program, "uIceSurface");
             p.texel = glGetUniformLocation(program, "uTexel");
+            p.iceRim = glGetUniformLocation(program, "uIceRim");
             LOG.write("Terrain surface shader ready\n");
         } catch(const std::exception& e)
         {
@@ -191,6 +192,14 @@ void setDesertEdge(unsigned level)
 unsigned getDesertEdge()
 {
     return static_cast<unsigned>(reg::value(reg::Key::terrain_desert_edge));
+}
+
+IceRim getIceRim()
+{
+    if(reg::value(reg::Key::terrain_ice_rim) == 0)
+        return {0.f, 0.f};
+    return {static_cast<float>(reg::value(reg::Key::terrain_ice_rim_px)) * frame::getSunLengthScale(),
+            static_cast<float>(reg::value(reg::Key::terrain_ice_rim_shade)) / 100.f};
 }
 
 float getDesertEdgeNarrowing(unsigned level)
@@ -696,6 +705,8 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
     glUniform1f(prog->dry, params.dryness);
     glUniform1f(prog->ice, params.ice);
     glUniform1f(prog->iceSurface, edges ? 0.f : 1.f);
+    const IceRim rim = params.ice > 0.f && !edges ? getIceRim() : IceRim{0.f, 0.f};
+    glUniform2f(prog->iceRim, rim.widthPx, rim.shade);
     // (texel of the texture bound on unit 0, for smoothing the ice)
     GLint texW = 0, texH = 0;
     if(params.ice > 0.f)

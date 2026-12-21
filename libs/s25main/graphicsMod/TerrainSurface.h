@@ -64,6 +64,17 @@ bool isIceMaterialOn();
 constexpr unsigned MAX_DESERT_EDGE = 3;
 void setDesertEdge(unsigned level);
 unsigned getDesertEdge();
+/// Bank between land and ice (setting "terrain_ice_rim", a prototype): the border of the ice one screen pixel wide and
+/// the ice along it shaded where the land lies towards the sun (graphicsMod::frame::getSun). widthPx: width of the
+/// shade in world pixels ("terrain_ice_rim_px" at the measured sun, longer with a lower one by
+/// frame::getSunLengthScale; 0: off, the border as the other ground), shade: darkening of the ice at the border
+/// ("terrain_ice_rim_shade", 0..1)
+struct IceRim
+{
+    float widthPx;
+    float shade;
+};
+IceRim getIceRim();
 /// Factor of the noise amplitude and the half width of the border of these terrains at a level (1 at level 0 and 3).
 /// Beaches keep their border (the shader fades the factor to 1 with their beach attribute)
 float getDesertEdgeNarrowing(unsigned level);

@@ -427,6 +427,34 @@ BOOST_AUTO_TEST_CASE(MaterialsAndSwitch)
                < 1e-6f);
 }
 
+BOOST_AUTO_TEST_CASE(IceRimFromItsSettings)
+{
+    // The bank between land and ice is off without its switch (the default); on, its width in world pixels and the
+    // darkening in percent of the settings, as a share; the width as long as the shadows of the sun. The program takes
+    // both in one uniform
+    namespace ts = graphicsMod::terrainSurface;
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    BOOST_TEST(reg::entry(K::terrain_ice_rim).defaultValue == 0);
+    const std::array<K, 3> keys = {{K::terrain_ice_rim, K::terrain_ice_rim_px, K::terrain_ice_rim_shade}};
+    std::array<int, 3> prev{};
+    for(unsigned i = 0; i < keys.size(); i++)
+        prev[i] = reg::value(keys[i]);
+    reg::set(K::terrain_ice_rim, 0);
+    BOOST_TEST(ts::getIceRim().widthPx == 0.f);
+    BOOST_TEST(ts::getIceRim().shade == 0.f);
+    reg::set(K::terrain_ice_rim, 1);
+    reg::set(K::terrain_ice_rim_px, 6);
+    reg::set(K::terrain_ice_rim_shade, 25);
+    BOOST_TEST(ts::getIceRim().widthPx == 6.f * graphicsMod::frame::getSunLengthScale());
+    BOOST_TEST(ts::getIceRim().shade == 0.25f);
+    for(unsigned i = 0; i < keys.size(); i++)
+        reg::set(keys[i], prev[i]);
+    const glslTest::Interface fs = glslTest::parse(ts::getFragmentShader());
+    BOOST_TEST_REQUIRE(fs.uniforms.count("uIceRim") == 1u);
+    BOOST_TEST((fs.uniforms.at("uIceRim") == glslTest::Variable{"vec2", 0}));
+}
+
 BOOST_AUTO_TEST_CASE(DesertEdgeNarrowOnTop)
 {
     // terrain_desert_edge: the ground only walked on (terrain 3, e.g. desert) blends softly as a layer above the other
