@@ -35,6 +35,10 @@ option(RTTR_TERRAIN_SHADER "Build the terrain surface shader (shown with the wor
 # Off: lava is always drawn with the original texture and edges.
 option(RTTR_LAVA_SHADER "Build the lava surface shader (shown with the world look)" OFF)
 
+# Ground decoration (graphicsMod/GroundDecoration): fine tufts of grass, flowers, pebbles, cracks drawn procedurally by a
+# GLSL shader on top of the terrain, shown together with the world look. Needs no library and no graphics.
+# Off: the terrain is drawn without decoration.
+option(RTTR_GROUND_DECORATION "Build the ground decoration shader (shown with the world look)" OFF)
 
 
 set(SOURCES_SUBDIRS )
@@ -139,6 +143,9 @@ if(RTTR_TERRAIN_SHADER)
 endif()
 if(RTTR_LAVA_SHADER)
     target_compile_definitions(s25Main PRIVATE RTTR_LAVA_SHADER)
+endif()
+if(RTTR_GROUND_DECORATION)
+    target_compile_definitions(s25Main PRIVATE RTTR_GROUND_DECORATION)
 endif()
 if(RTTR_HD_ASSETS)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)

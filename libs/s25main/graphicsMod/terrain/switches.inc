@@ -49,3 +49,47 @@ GM_SWITCH(lava_bright, Lava, false, false, 0, 2, 0, 1, 1, Internal, Accepted, "2
           gettext_noop("Brightness"))
 GM_SWITCH(lava_rim, Lava, false, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava rim"), "lava", gettext_noop("Rim"))
+GM_SWITCH(deco, Deco, true, false, 0, 1, 0, 1, 1, Fixed, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details overall"), "",
+          gettext_noop("Ground decoration"))
+GM_SWITCH(deco_density, Deco, false, false, 0, 2, 0, 1, 1, Internal, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details: fine values"), "deco",
+          gettext_noop("Density"))
+GM_SWITCH(deco_wind, Deco, true, false, 0, 1, 0, 1, 1, Internal, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details: fine values"), "deco",
+          gettext_noop("Blades in the wind"))
+GM_SWITCH(deco_variation, Deco, false, false, 0, 3, 0, 3, 3, Internal, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details: fine values"), "deco",
+          gettext_noop("Variation"))
+GM_SWITCH(deco_bare, Deco, false, false, 0, 3, 0, 2, 2, Internal, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details: fine values"), "deco",
+          gettext_noop("Bare patches without pattern"))
+GM_SWITCH(deco_greenland, Deco, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
+          gettext_noop("In the greenland"))
+GM_SWITCH(deco_wasteland, Deco, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
+          gettext_noop("In the wasteland"))
+GM_SWITCH(deco_winter, Deco, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
+          gettext_noop("In the winter world"))
+GM_SWITCH(deco_wasteland_look, Deco, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
+          gettext_noop("Wasteland look"))
+GM_SWITCH(deco_swamp, Deco, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco",
+          gettext_noop("Swamp plants"))
+GM_SWITCH(deco_coast, Deco, false, true, 0, 4, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Greenland"), gettext_noop("Shore and swamp plants"), "deco",
+          gettext_noop("Reeds at the coast"))
+GM_SWITCH(deco_grass, Deco, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "", gettext_noop("Tall grass"))
+GM_SWITCH(deco_grass_fill, Deco, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "deco_grass",
+          gettext_noop("Tall grass without large gaps"))
+GM_SWITCH(deco_grass_free, Deco, false, true, 0, 3, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "deco_grass",
+          gettext_noop("Tall grass at borders"))
+GM_SWITCH(deco_wasteland_grass, Deco, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Tall grass"), "",
+          gettext_noop("Bunch grass in the wasteland"))
