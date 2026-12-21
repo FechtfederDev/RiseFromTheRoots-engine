@@ -691,7 +691,7 @@ void DrawScope::finish()
         // Shadows of the clouds over the whole world, with its objects and their shadows
         if(graphicsMod::cloudShadow::isWanted())
         {
-            const graphicsMod::frameProfile::Scope profileClouds(graphicsMod::frameProfile::ObjectShadow);
+            const graphicsMod::frameProfile::Scope profileClouds(graphicsMod::frameProfile::CloudShadow);
             const auto size = s.chain->getSize();
             graphicsMod::cloudShadow::apply(getCloudView(view_, size[1]), size[0], size[1]);
         }

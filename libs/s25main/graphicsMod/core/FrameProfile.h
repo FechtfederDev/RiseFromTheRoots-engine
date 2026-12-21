@@ -66,6 +66,7 @@ enum Section
     MaskGBufferMargin, ///< margin pass: heights and bodies of the strips left of and above the view
     WaterReflection,   ///< reflections in the water: copy of the world and the pass (after the object shadows)
     LavaGlow,          ///< glow of the lava on its surroundings (after the passes of the look)
+    CloudShadow,       ///< shadows of the clouds over the world (after the object shadows, before the reflections)
     /// Inside t_prep, CPU only and outside the mask pass (addCpu, the terrain hook): per layer of the terrain its start
     /// of the frame (with a build) and its share of the visible nodes
     TerrainLayerWater,
