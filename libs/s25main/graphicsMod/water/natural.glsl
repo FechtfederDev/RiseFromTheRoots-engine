@@ -472,7 +472,8 @@ float naturalScree(vec2 g, float coarse)
                           * (1.0 - smoothstep(1.7, 2.3, surfD));
             dN *= 1.0 + NATURAL_CHANNEL * ridge;
         }
-        float clearN = clearMax * exp(-dN / max(reach, 0.05)) * (1.0 - ice);
+        // (never in a swamp: NATURAL_TINT is the cyan of clear water, it turns the brown mud at its rim blue-green)
+        float clearN = clearMax * exp(-dN / max(reach, 0.05)) * (1.0 - ice) * (1.0 - swamp);
         if(clearN > 0.004)
         {
             vec2 gp = vGround - 3.0 * grad;
