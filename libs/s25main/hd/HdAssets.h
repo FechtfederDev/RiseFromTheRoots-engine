@@ -172,12 +172,17 @@ float parseLightRange(const std::optional<std::string>& value);
 /// Load the package description <dir>/hd.json and map its entries to the graphics loaded so far.
 /// Returns false on errors.
 bool load(const std::string& dir);
-/// Drop the package and all HD textures
+/// Load several packages as one, the first ones take precedence: all graphics of a unit come from the first package
+/// with an entry for one of them, the entries of the later packages for that unit are left out. A unit is a building
+/// of the archive of a nation with its shadow, construction site and door, else a single graphic with all its variants
+/// and landscapes. The light maps take the range of the first package with light maps. Returns false on errors.
+bool load(const std::vector<std::string>& dirs);
+/// Drop the packages and all HD textures
 void unload();
 /// True if a package is loaded
 bool isLoaded();
-/// Folder of the loaded package (empty without one), for data of the package beyond the graphics
-const std::string& getDir();
+/// Folders of the loaded packages in the order of load (empty without one)
+const std::vector<std::string>& getDirs();
 /// Main switch (HD key, graphicsMod::modKeys): true if a package is loaded and HD display is switched on
 bool isShown();
 void setShown(bool shown);

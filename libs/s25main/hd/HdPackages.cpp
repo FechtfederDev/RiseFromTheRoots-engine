@@ -11,12 +11,15 @@
 #include <boost/property_tree/ptree.hpp>
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
 
 namespace bfs = boost::filesystem;
 
 namespace hdAssets {
 namespace {
     constexpr const char* DESCRIPTION_FILE = "hd.json";
+    /// Value of the field "ebene" of a package of crafted graphics
+    constexpr const char* CRAFTED_LAYER = "eigenbau";
 
     /// Packages found by loadPackages, in the order of their ids
     std::vector<PackageInfo> packages;
@@ -41,6 +44,12 @@ namespace {
             info.id = tree.get<std::string>("id", getFolderName(dir));
             info.title = tree.get<std::string>("titel", info.id);
             info.isExperimental = tree.get<bool>("experimentell", false);
+            if(const auto layer = tree.get_optional<std::string>("ebene"))
+            {
+                if(*layer != CRAFTED_LAYER)
+                    throw std::runtime_error(std::string("'ebene' must be '") + CRAFTED_LAYER + "'");
+                info.isCrafted = true;
+            }
             info.dir = dir.string();
             const auto entries = tree.get_child_optional("eintraege");
             info.numEntries = entries ? static_cast<unsigned>(entries->size()) : 0u;
@@ -56,14 +65,15 @@ namespace {
 
     void logPackage(const PackageInfo& info)
     {
-        LOG.write("HD assets: package %1% \"%2%\"%3% with %4% entries and %5% ground textures in %6%\n") % info.id
-          % info.title % (info.isExperimental ? " (experimental)" : "") % info.numEntries % info.numGroundTextures
-          % info.dir;
+        LOG.write("HD assets: package %1% \"%2%\"%3%%4% with %5% entries and %6% ground textures in %7%\n") % info.id
+          % info.title % (info.isExperimental ? " (experimental)" : "") % (info.isCrafted ? " (crafted)" : "")
+          % info.numEntries % info.numGroundTextures % info.dir;
     }
 
-    /// The texture packs among the packages, all of them if none is one
+    /// The texture packs among the packages, all of them that are not crafted if none is one
     std::vector<const PackageInfo*> filterTexturePacks(std::vector<const PackageInfo*> candidates)
     {
+        helpers::eraseIf(candidates, [](const PackageInfo* info) { return info->isCrafted; });
         if(helpers::containsIf(candidates, [](const PackageInfo* info) { return isTexturePack(*info); }))
             helpers::eraseIf(candidates, [](const PackageInfo* info) { return !isTexturePack(*info); });
         return candidates;
@@ -77,11 +87,33 @@ namespace {
             result.push_back(&info);
         return result;
     }
+
+    /// Folders to load with the texture pack (nullptr: none): the crafted package first, it takes precedence
+    std::vector<std::string> getDirsToLoad(const PackageInfo* texturePack)
+    {
+        std::vector<std::string> dirs;
+        if(const std::optional<unsigned> crafted = chooseCraftedPackage(packages))
+            dirs.push_back(packages[*crafted].dir);
+        if(texturePack)
+            dirs.push_back(texturePack->dir);
+        return dirs;
+    }
+
+    /// The package of the loaded ones that is crafted or not
+    const PackageInfo* findLoaded(const bool isCrafted)
+    {
+        if(!isLoaded())
+            return nullptr;
+        const auto it = helpers::findIf(packages, [isCrafted](const PackageInfo& info) {
+            return info.isCrafted == isCrafted && helpers::contains(getDirs(), info.dir);
+        });
+        return it == packages.end() ? nullptr : &*it;
+    }
 } // namespace
 
 bool isTexturePack(const PackageInfo& package)
 {
-    return package.numEntries > 0 || !hasGround(package);
+    return !package.isCrafted && (package.numEntries > 0 || !hasGround(package));
 }
 
 bool hasGround(const PackageInfo& package)
@@ -149,24 +181,37 @@ std::optional<unsigned> choosePackage(const std::vector<PackageInfo>& packages, 
     return static_cast<unsigned>(candidates.front() - packages.data());
 }
 
+std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& packages)
+{
+    const auto isCrafted = [](const PackageInfo& info) { return info.isCrafted; };
+    auto it = helpers::findIf(packages, [&isCrafted](const PackageInfo& info) {
+        return isCrafted(info) && info.id == DEFAULT_CRAFTED_PACKAGE_ID;
+    });
+    if(it == packages.end())
+        it = helpers::findIf(packages, isCrafted);
+    if(it == packages.end())
+        return std::nullopt;
+    return static_cast<unsigned>(it - packages.begin());
+}
+
 bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId)
 {
     packages = findPackages(dir);
     groundPackageId.clear();
     const std::optional<unsigned> chosen = choosePackage(packages, wantedId);
-    if(!chosen)
+    if(!chosen && !chooseCraftedPackage(packages))
     {
         LOG.write("HD assets: no package in %1% (%2% in it or in its sub folders)\n") % dir % DESCRIPTION_FILE;
         return false;
     }
     for(const PackageInfo& info : packages)
         logPackage(info);
-    const PackageInfo& info = packages[*chosen];
-    if(!wantedId.empty() && info.id != wantedId)
-        LOG.write("HD assets: no package %1%, using %2%\n") % wantedId % info.id;
+    const PackageInfo* texturePack = chosen ? &packages[*chosen] : nullptr;
+    if(!wantedId.empty() && (!texturePack || texturePack->id != wantedId))
+        LOG.write("HD assets: no package %1%, using %2%\n") % wantedId % (texturePack ? texturePack->id : "none");
     if(!wantedGroundId.empty() && !selectGroundPackage(wantedGroundId))
         LOG.write("HD assets: the ground stays original\n");
-    return load(info.dir);
+    return load(getDirsToLoad(texturePack));
 }
 
 const std::vector<PackageInfo>& getPackages()
@@ -188,10 +233,12 @@ std::vector<const PackageInfo*> getGroundPackages()
 
 const PackageInfo* getActivePackage()
 {
-    if(!isLoaded())
-        return nullptr;
-    const auto it = helpers::findIf(packages, [](const PackageInfo& info) { return info.dir == getDir(); });
-    return it == packages.end() ? nullptr : &*it;
+    return findLoaded(false);
+}
+
+const PackageInfo* getCraftedPackage()
+{
+    return findLoaded(true);
 }
 
 bool selectPackage(const std::string& id)
@@ -208,7 +255,7 @@ bool selectPackage(const std::string& id)
         return true;
     const bool wasShown = isShown();
     // Fails before it drops the active package if the description cannot be read
-    if(!load(package.dir))
+    if(!load(getDirsToLoad(&package)))
         return false;
     setShown(wasShown);
     repeatPreload();

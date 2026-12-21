@@ -13,12 +13,15 @@
 #include "ogl/glBitmapItem.h"
 #include "ogl/glSmartBitmap.h"
 #include "resources/ResourceId.h"
+#include "gameTypes/BuildingType.h"
+#include "gameData/NationConsts.h"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ArchivItem_Bitmap.h"
 #include "libsiedler2/ArchivItem_Bitmap_Player.h"
 #include "libsiedler2/ArchivItem_Bob.h"
 #include "libsiedler2/ArchivItem_Palette.h"
 #include "s25util/Log.h"
+#include "s25util/strAlgos.h"
 #include <glad/glad.h>
 #include <boost/filesystem/path.hpp>
 #include <boost/functional/hash.hpp>
@@ -30,6 +33,7 @@
 #include <cmath>
 #include <locale>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -50,6 +54,18 @@ namespace {
     /// Landscapes of the game data (LandscapeDesc::name) and their names in the package (field "landschaft")
     constexpr std::array<std::pair<std::string_view, std::string_view>, 3> LANDSCAPE_NAMES = {
       {{"greenland", "gruen"}, {"wasteland", "oed"}, {"winterworld", "winter"}}};
+    constexpr const char* DESCRIPTION_FILE = "hd.json";
+    /// Graphics of the buildings in the archive of a nation (Loader::fillCaches): building type t has its image, its
+    /// shadow, the construction site, its shadow and the door at BUILDING_GRAPHICS_START + GRAPHICS_PER_BUILDING * t
+    constexpr unsigned BUILDING_GRAPHICS_START = 250;
+    constexpr unsigned GRAPHICS_PER_BUILDING = 5;
+    constexpr unsigned BUILDING_GRAPHICS_END =
+      BUILDING_GRAPHICS_START + (GRAPHICS_PER_BUILDING * helpers::NumEnumValues_v<BuildingType>);
+    /// The archive of a nation is named after the first letters of the nation (getNationResourcesSource in
+    /// Loader.cpp), the one for winter maps with a prefix
+    constexpr size_t NATION_ARCHIVE_NAME_LENGTH = 3;
+    constexpr std::string_view NATION_ARCHIVE_SUFFIX = "_z";
+    constexpr std::string_view WINTER_ARCHIVE_PREFIX = "w";
 
     /// One HD layer: replaces the original bitmap archive[index]
     struct LayerSpec
@@ -122,8 +138,8 @@ namespace {
 
         bool loaded = false;
         bool shown = false;
-        /// Folder of the loaded package (empty without one)
-        std::string dir;
+        /// Folders of the loaded packages in the order of load (empty without one)
+        std::vector<std::string> dirs;
         PerArea<bool> areaEnabled = {true, true};
         /// Area drawn right now (WorldScope)
         Area currentArea = Area::Ui;
@@ -1086,51 +1102,55 @@ namespace {
                 bind(spec);
         }
     }
-} // namespace
 
-const char* getAreaName(Area area)
-{
-    return area == Area::World ? "welt" : "ui";
-}
-
-std::optional<Area> parseAreaName(const std::string& name)
-{
-    for(const Area area : {Area::World, Area::Ui})
+    bool isNationArchive(std::string_view archive)
     {
-        if(name == getAreaName(area))
-            return area;
+        if(archive.starts_with(WINTER_ARCHIVE_PREFIX))
+            archive.remove_prefix(WINTER_ARCHIVE_PREFIX.size());
+        return helpers::containsIf(NationNames, [archive](const char* nationName) {
+            const std::string prefix = s25util::toLower(std::string(nationName, 0, NATION_ARCHIVE_NAME_LENGTH));
+            return archive == prefix + std::string(NATION_ARCHIVE_SUFFIX);
+        });
     }
-    return std::nullopt;
-}
 
-bool load(const std::string& dir)
-{
-    const boost::filesystem::path dirPath(dir);
-    const std::string descPath = (dirPath / "hd.json").string();
-    if(!isPngSupported())
+    /// Graphics that come from the same package when several are loaded: a building with its shadow, construction site
+    /// and door, else a single graphic with all its variants and landscapes
+    using Unit = std::pair<std::string, unsigned>;
+    Unit getUnit(const std::string& archive, const unsigned index)
     {
-        LOG.write("HD assets: this build cannot load PNG files (RTTR_HD_ASSETS is off)\n");
-        return false;
+        if(index >= BUILDING_GRAPHICS_START && index < BUILDING_GRAPHICS_END && isNationArchive(archive))
+            return {archive, index - ((index - BUILDING_GRAPHICS_START) % GRAPHICS_PER_BUILDING)};
+        return {archive, index};
     }
-    std::vector<LayerSpec> specs;
-    unsigned numEntries = 0, numLightMaps = 0, numHeightMaps = 0, numNormalMaps = 0, numGroundMasks = 0;
-    unsigned numGroundColors = 0;
-    float lightRange = DEFAULT_LIGHT_RANGE;
-    try
+
+    struct PackageHead
+    {
+        /// Head field "licht_bereich"
+        float lightRange = DEFAULT_LIGHT_RANGE;
+        /// True if an entry taken from the package has a light map
+        bool hasLightMaps = false;
+        unsigned numTaken = 0, numLeftOut = 0;
+    };
+
+    /// Append the layers of the package in the folder to specs, without the entries of a unit in takenUnits, then add
+    /// the units of the package to takenUnits. Throws if the description is invalid.
+    PackageHead readPackage(const boost::filesystem::path& dirPath, std::set<Unit>& takenUnits,
+                            std::vector<LayerSpec>& specs)
     {
         boost::property_tree::ptree tree;
-        boost::property_tree::read_json(descPath, tree);
+        boost::property_tree::read_json((dirPath / DESCRIPTION_FILE).string(), tree);
         if(tree.get<int>("version") != 1)
             throw std::runtime_error("unsupported version");
+        PackageHead head;
         // Wall light: range of the light maps, a broken value keeps the default (the maps stay usable)
         if(const auto range = tree.get_optional<std::string>("licht_bereich"))
-            lightRange = parseLightRange(*range);
+            head.lightRange = parseLightRange(*range);
+        std::set<Unit> units;
         // (a package may bring only other data, e.g. ground textures)
         const boost::property_tree::ptree noEntries;
         for(const auto& child : std::as_const(tree).get_child("eintraege", noEntries))
         {
             const boost::property_tree::ptree& entry = child.second;
-            numEntries++;
             LayerSpec spec = readLayer(entry, dirPath, "ebenen.bild");
             spec.factor = entry.get<unsigned>("faktor");
             if(spec.factor == 0 || spec.factor > 16)
@@ -1157,64 +1177,114 @@ bool load(const std::string& dir)
             }
             if(const auto player = entry.get_optional<std::string>("ebenen.spieler"))
                 spec.player = (dirPath / *player).string();
-            // Wall light (optional): on the top level of the entry, not in "ebenen"
-            if(const auto light = entry.get_optional<std::string>("licht"))
-            {
-                spec.light = (dirPath / *light).string();
-                numLightMaps++;
-            }
-            // G-buffer (optional, independent of each other): also on the top level
-            if(const auto height = entry.get_optional<std::string>("hoehe"))
-            {
-                spec.heightMap = (dirPath / *height).string();
-                numHeightMaps++;
-            }
-            if(const auto normal = entry.get_optional<std::string>("normale"))
-            {
-                spec.normalMap = (dirPath / *normal).string();
-                numNormalMaps++;
-            }
-            if(const auto ground = entry.get_optional<std::string>("bodenmaske"))
-            {
-                spec.groundMap = (dirPath / *ground).string();
-                numGroundMasks++;
-            }
-            if(const auto groundColor = entry.get_optional<std::string>("bodenfarbe"))
-            {
-                spec.groundColorMap = (dirPath / *groundColor).string();
-                numGroundColors++;
-            }
-            // The building layer first: the shadow is resolved after it (owner)
-            specs.push_back(spec);
+            // Wall light and G-buffer (optional, independent of each other): on the top level of the entry
+            const auto readPath = [&entry, &dirPath](const char* field, std::string& path) {
+                if(const auto file = entry.get_optional<std::string>(field))
+                    path = (dirPath / *file).string();
+            };
+            readPath("licht", spec.light);
+            readPath("hoehe", spec.heightMap);
+            readPath("normale", spec.normalMap);
+            readPath("bodenmaske", spec.groundMap);
+            readPath("bodenfarbe", spec.groundColorMap);
+            std::optional<LayerSpec> shadow;
             if(const auto shadowNode = entry.get_child_optional("schatten"))
             {
-                LayerSpec shadow = readLayer(*shadowNode, dirPath, "bild");
-                shadow.factor = spec.factor;
-                shadow.area = spec.area;
-                shadow.landscape = spec.landscape;
-                shadow.variant = spec.variant;
-                shadow.isShadow = true;
-                shadow.owner = static_cast<int>(specs.size()) - 1;
-                specs.push_back(shadow);
+                shadow = readLayer(*shadowNode, dirPath, "bild");
+                shadow->factor = spec.factor;
+                shadow->area = spec.area;
+                shadow->landscape = spec.landscape;
+                shadow->variant = spec.variant;
+                shadow->isShadow = true;
+            }
+            const Unit unit = getUnit(spec.archive, spec.index);
+            units.insert(unit);
+            if(takenUnits.contains(unit))
+            {
+                head.numLeftOut++;
+                continue;
+            }
+            head.numTaken++;
+            head.hasLightMaps |= !spec.light.empty();
+            // The building layer first: the shadow is resolved after it (owner)
+            specs.push_back(std::move(spec));
+            if(shadow)
+            {
+                shadow->owner = static_cast<int>(specs.size()) - 1;
+                specs.push_back(std::move(*shadow));
             }
         }
-    } catch(const std::exception& e)
+        takenUnits.merge(units);
+        return head;
+    }
+
+    /// Number of the layers with the file
+    unsigned countWith(const std::vector<LayerSpec>& specs, std::string LayerSpec::*file)
     {
-        LOG.write("HD assets: cannot load %1%: %2%\n") % descPath % e.what();
+        return static_cast<unsigned>(
+          helpers::countIf(specs, [file](const LayerSpec& spec) { return !(spec.*file).empty(); }));
+    }
+} // namespace
+
+const char* getAreaName(Area area)
+{
+    return area == Area::World ? "welt" : "ui";
+}
+
+std::optional<Area> parseAreaName(const std::string& name)
+{
+    for(const Area area : {Area::World, Area::Ui})
+    {
+        if(name == getAreaName(area))
+            return area;
+    }
+    return std::nullopt;
+}
+
+bool load(const std::string& dir)
+{
+    return load(std::vector<std::string>{dir});
+}
+
+bool load(const std::vector<std::string>& dirs)
+{
+    RTTR_Assert(!dirs.empty());
+    if(!isPngSupported())
+    {
+        LOG.write("HD assets: this build cannot load PNG files (RTTR_HD_ASSETS is off)\n");
         return false;
     }
+    std::vector<LayerSpec> specs;
+    std::set<Unit> takenUnits;
+    std::vector<std::pair<std::string, PackageHead>> heads;
+    for(const std::string& dir : dirs)
+    {
+        const std::string descPath = (boost::filesystem::path(dir) / DESCRIPTION_FILE).string();
+        try
+        {
+            heads.emplace_back(descPath, readPackage(dir, takenUnits, specs));
+        } catch(const std::exception& e)
+        {
+            LOG.write("HD assets: cannot load %1%: %2%\n") % descPath % e.what();
+            return false;
+        }
+    }
+    // The light maps are drawn with the range of the first package with light maps, else of the first package
+    const auto itLightMaps = helpers::findIf(heads, [](const auto& head) { return head.second.hasLightMaps; });
+    const float lightRange = (itLightMaps == heads.end() ? heads.front() : *itLightMaps).second.lightRange;
     unload();
     State& s = state();
     s.specs = std::move(specs);
-    s.numEntries = numEntries;
-    s.numLightMaps = numLightMaps;
-    s.numHeightMaps = numHeightMaps;
-    s.numNormalMaps = numNormalMaps;
-    s.numGroundMasks = numGroundMasks;
-    s.numGroundColors = numGroundColors;
+    s.numEntries =
+      static_cast<unsigned>(helpers::countIf(s.specs, [](const LayerSpec& spec) { return !spec.isShadow; }));
+    s.numLightMaps = countWith(s.specs, &LayerSpec::light);
+    s.numHeightMaps = countWith(s.specs, &LayerSpec::heightMap);
+    s.numNormalMaps = countWith(s.specs, &LayerSpec::normalMap);
+    s.numGroundMasks = countWith(s.specs, &LayerSpec::groundMap);
+    s.numGroundColors = countWith(s.specs, &LayerSpec::groundColorMap);
     s.lightRange = lightRange;
     s.loaded = true;
-    s.dir = dir;
+    s.dirs = dirs;
     s.shown = true;
     // Archives loaded before the package (menus, or the previous game)
     for(LayerSpec& spec : s.specs)
@@ -1231,7 +1301,16 @@ bool load(const std::string& dir)
             resolveSpec(spec, *archive);
     }
     bindSpecs();
-    LOG.write("HD assets: %1% entries from %2%, the HD key switches HD on and off\n") % s.numEntries % descPath;
+    for(const auto& [descPath, head] : heads)
+    {
+        LOG.write("HD assets: %1% entries from %2%, the HD key switches HD on and off\n") % head.numTaken % descPath;
+        if(head.numLeftOut)
+            LOG.write("HD assets: %1% entries of %2% left out, a package before it has their graphics\n")
+              % head.numLeftOut % descPath;
+        if(head.hasLightMaps && head.lightRange != lightRange)
+            LOG.write("HD assets: the light maps of %1% are drawn with the range %2% instead of %3%\n") % descPath
+              % lightRange % head.lightRange;
+    }
     return true;
 }
 
@@ -1252,7 +1331,7 @@ void unload()
     s.geometryBytes = 0;
     s.lightRange = DEFAULT_LIGHT_RANGE;
     s.loaded = s.shown = false;
-    s.dir.clear();
+    s.dirs.clear();
 }
 
 bool isLoaded()
@@ -1260,9 +1339,9 @@ bool isLoaded()
     return state().loaded;
 }
 
-const std::string& getDir()
+const std::vector<std::string>& getDirs()
 {
-    return state().dir;
+    return state().dirs;
 }
 
 bool isShown()

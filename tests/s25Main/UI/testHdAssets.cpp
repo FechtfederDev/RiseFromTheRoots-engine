@@ -19,6 +19,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -179,17 +180,26 @@ std::string entry(const std::string& archive, unsigned index, const std::string&
     return result + "}";
 }
 
-/// Archive with an opaque 4x3 bitmap with origin (1, 2) at index 1
-std::unique_ptr<libsiedler2::Archiv> makeArchive()
+/// Archive with an opaque 4x3 bitmap with origin (1, 2) at each of the indices
+std::unique_ptr<libsiedler2::Archiv> makeArchiveWith(const std::vector<unsigned>& indices)
 {
     auto archive = std::make_unique<libsiedler2::Archiv>();
-    archive->alloc(2);
-    auto bmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Raw>();
-    BOOST_TEST_REQUIRE(bmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF102030))) == 0);
-    bmp->setNx(1);
-    bmp->setNy(2);
-    archive->set(1, std::move(bmp));
+    archive->alloc(*std::max_element(indices.begin(), indices.end()) + 1);
+    for(const unsigned index : indices)
+    {
+        auto bmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Raw>();
+        BOOST_TEST_REQUIRE(bmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF102030))) == 0);
+        bmp->setNx(1);
+        bmp->setNy(2);
+        archive->set(index, std::move(bmp));
+    }
     return archive;
+}
+
+/// Archive with the bitmap of makeArchiveWith at index 1
+std::unique_ptr<libsiedler2::Archiv> makeArchive()
+{
+    return makeArchiveWith({1});
 }
 
 const libsiedler2::ArchivItem_BitmapBase& getBitmap(const libsiedler2::Archiv& archive)
@@ -1104,15 +1114,22 @@ BOOST_AUTO_TEST_SUITE_END()
 /// Several packages in one folder: each sub folder with a description is one
 struct HdPackagesFixture : HdFixture
 {
-    /// Package in the sub folder with an entry for archive[1] and the given head fields
-    bfs::path addPackage(const std::string& folder, const std::string& archive, const std::string& head)
+    /// Package in the sub folder with the entries (JSON objects, image img.png) and the given head fields
+    bfs::path addPackageWith(const std::string& folder, const std::string& entries, const std::string& head)
     {
         const bfs::path packageDir = dir / folder;
         bfs::create_directories(packageDir);
         writePng(packageDir / "img.png", PixelBufferBGRA(8, 6, ColorBGRA(0xFF808080)));
-        writePackage(packageDir, entry(archive, 1, "img.png", 2), 1, head);
+        writePackage(packageDir, entries, 1, head);
         return packageDir;
     }
+    /// Package in the sub folder with an entry for archive[1] and the given head fields
+    bfs::path addPackage(const std::string& folder, const std::string& archive, const std::string& head)
+    {
+        return addPackageWith(folder, entry(archive, 1, "img.png", 2), head);
+    }
+    /// Head field of a package of crafted graphics
+    static std::string craftedField() { return "\"ebene\": \"eigenbau\", "; }
     static std::string head(const std::string& id, const std::string& title, bool isExperimental)
     {
         return "\"id\": \"" + id + "\", \"titel\": \"" + title
@@ -1357,6 +1374,117 @@ BOOST_AUTO_TEST_CASE(FolderWithGroundPackagesOnly)
     BOOST_TEST(getIds(hdAssets::getTexturePacks()) == (std::vector<std::string>{"boden-a", "boden-b"}),
                boost::test_tools::per_element());
     BOOST_TEST(hdAssets::getGroundPackage()->id == "boden-a");
+}
+
+BOOST_AUTO_TEST_CASE(CraftedPackageIsLoadedWithEveryTexturePack)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    addPackage("welt61", "testarch", head("oshd", "Open Source HD", false));
+    addPackage("uhd", "otherarch", head("uhd-exp", "Experimental UHD", true));
+    addPackage("models", "thirdarch", head("eigenbau", "Crafted", false) + craftedField());
+    addPackage("models-probe", "testarch", head("eigenbau-probe", "Crafted probe", true) + craftedField());
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "uhd-exp"));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("package eigenbau \"Crafted\" (crafted) with 1 entries", false);
+    // Crafted packages are no texture packs, the one with the default id is loaded
+    BOOST_TEST(getIds(hdAssets::getTexturePacks()) == (std::vector<std::string>{"oshd", "uhd-exp"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(hdAssets::getActivePackage()->id == "uhd-exp");
+    BOOST_TEST_REQUIRE(hdAssets::getCraftedPackage());
+    BOOST_TEST(hdAssets::getCraftedPackage()->id == "eigenbau");
+    BOOST_TEST(!hdAssets::selectPackage("eigenbau"));
+    BOOST_TEST(hdAssets::getNumEntries() == 2u);
+
+    const auto archive = makeArchive(), other = makeArchive(), third = makeArchive();
+    const auto loadArchives = [&]() {
+        hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+        hdAssets::onArchiveLoaded(ResourceId("otherarch"), *other);
+        hdAssets::onArchiveLoaded(ResourceId("thirdarch"), *third);
+    };
+    const auto getShown = [&]() {
+        const hdAssets::WorldScope world;
+        return std::array<bool, 3>{hdAssets::getDirectTexture(getBitmap(*archive)) != nullptr,
+                                   hdAssets::getDirectTexture(getBitmap(*other)) != nullptr,
+                                   hdAssets::getDirectTexture(getBitmap(*third)) != nullptr};
+    };
+    loadArchives();
+    BOOST_TEST((getShown() == std::array<bool, 3>{false, true, true}));
+    // The crafted graphics stay with another texture pack and are switched with HD
+    BOOST_TEST(hdAssets::selectPackage("oshd"));
+    loadArchives();
+    BOOST_TEST(hdAssets::getCraftedPackage()->id == "eigenbau");
+    BOOST_TEST((getShown() == std::array<bool, 3>{true, false, true}));
+    hdAssets::setShown(false);
+    BOOST_TEST((getShown() == std::array<bool, 3>{false, false, false}));
+}
+
+BOOST_AUTO_TEST_CASE(FolderWithCraftedPackageOnly)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    addPackage("models", "testarch", head("models", "Crafted", false) + craftedField());
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "oshd"));
+    BOOST_TEST(!hdAssets::getActivePackage());
+    BOOST_TEST(hdAssets::getTexturePacks().empty());
+    BOOST_TEST_REQUIRE(hdAssets::getCraftedPackage());
+    BOOST_TEST(hdAssets::getCraftedPackage()->id == "models");
+    BOOST_TEST(hdAssets::getNumEntries() == 1u);
+}
+
+BOOST_AUTO_TEST_CASE(CraftedPackageTakesAllVariantsOfItsGraphics)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // The crafted package has variant 1 of testarch[1] only, the texture pack variant 0
+    addPackageWith("models", withField(entry("testarch", 1, "img.png", 2), "variante", "1"),
+                   head("eigenbau", "Crafted", false) + craftedField());
+    addPackage("welt61", "testarch", head("oshd", "Open Source HD", false));
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), ""));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("1 entries of", false);
+    BOOST_TEST(hdAssets::getNumEntries() == 1u);
+    const auto archive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    const hdAssets::WorldScope world;
+    BOOST_TEST(!hdAssets::getDirectTexture(getBitmap(*archive)));
+    const hdAssets::VariantScope scope(1);
+    BOOST_TEST(hdAssets::getDirectTexture(getBitmap(*archive)));
+}
+
+BOOST_AUTO_TEST_CASE(BuildingComesFromOnePackage)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Graphics of the first building of a nation: image, shadow, construction site, its shadow, door
+    constexpr unsigned image = 250, door = 254, nextImage = 255;
+    // The crafted package has the door of the first building of the Romans (in summer and winter) and of an archive
+    // that is no nation's; the texture pack the images of the first two buildings
+    const auto entryAt = [](const std::string& archive, unsigned index) { return entry(archive, index, "img.png", 2); };
+    addPackageWith("models", entryAt("rom_z", door) + ", " + entryAt("wrom_z", door) + ", " + entryAt("testarch", door),
+                   head("eigenbau", "Crafted", false) + craftedField());
+    addPackageWith("welt61",
+                   entryAt("rom_z", image) + ", " + entryAt("rom_z", nextImage) + ", " + entryAt("wrom_z", image) + ", "
+                     + entryAt("testarch", image),
+                   head("oshd", "Open Source HD", false));
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), ""));
+    const std::vector<unsigned> indices = {image, door, nextImage};
+    const auto summer = makeArchiveWith(indices), winter = makeArchiveWith(indices), other = makeArchiveWith(indices);
+    hdAssets::onArchiveLoaded(ResourceId("rom_z"), *summer);
+    hdAssets::onArchiveLoaded(ResourceId("wrom_z"), *winter);
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *other);
+    const auto isHd = [](const libsiedler2::Archiv& archive, unsigned index) {
+        const hdAssets::WorldScope world;
+        return hdAssets::getDirectTexture(dynamic_cast<const libsiedler2::ArchivItem_BitmapBase&>(*archive[index]))
+               != nullptr;
+    };
+    // No image of the texture pack with a door of the crafted package
+    BOOST_TEST(!isHd(*summer, image));
+    BOOST_TEST(isHd(*summer, door));
+    BOOST_TEST(isHd(*summer, nextImage));
+    BOOST_TEST(!isHd(*winter, image));
+    BOOST_TEST(isHd(*winter, door));
+    // Outside the archives of the nations every graphic is a unit
+    BOOST_TEST(isHd(*other, image));
+    BOOST_TEST(isHd(*other, door));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

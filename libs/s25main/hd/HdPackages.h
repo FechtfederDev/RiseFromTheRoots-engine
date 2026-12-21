@@ -9,15 +9,20 @@
 #include <vector>
 
 /// Several HD packages in one folder (--hd <dir>): the folder is a single package if it has a description hd.json,
-/// else every direct sub folder with one is a package. One package is loaded at a time (hdAssets::load), another one
-/// can replace it in the running game. A graphic the active package has no HD version of is drawn as the original,
-/// never from another package. The ground textures of a package (block "boden", graphicsMod::hdGround) are chosen apart
-/// from it: any package with ground textures, or none for the original ground. A package with ground textures only is
-/// not one to choose the graphics from. Display only: nothing here touches game state, savegames, replays or network.
+/// else every direct sub folder with one is a package. One texture pack is loaded at a time, another one can replace it
+/// in the running game. A graphic the active texture pack has no HD version of is drawn as the original, never from
+/// another texture pack. Graphics made for the game instead of scaled up from the original (field "ebene" =
+/// "eigenbau": models, plants, animals) form a package of their own that is no texture pack: it is loaded with every
+/// texture pack and takes precedence over it (hdAssets::load with both). The ground textures of a package (block
+/// "boden", graphicsMod::hdGround) are chosen apart from it: any package with ground textures, or none for the original
+/// ground. A package with ground textures only is not one to choose the graphics from. Display only: nothing here
+/// touches game state, savegames, replays or network.
 namespace hdAssets {
 
 /// Id of the package chosen when no valid one is wanted
 constexpr const char* DEFAULT_PACKAGE_ID = "oshd";
+/// Id of the package of crafted graphics loaded if there are several
+constexpr const char* DEFAULT_CRAFTED_PACKAGE_ID = "eigenbau";
 
 struct PackageInfo
 {
@@ -27,13 +32,15 @@ struct PackageInfo
     std::string title;
     /// Field "experimentell": only shown, the package is loaded like any other
     bool isExperimental = false;
+    /// Field "ebene" = "eigenbau": crafted graphics, loaded with every texture pack (chooseCraftedPackage)
+    bool isCrafted = false;
     std::string dir;
     unsigned numEntries = 0;
     /// Elements of the block "boden": ground textures
     unsigned numGroundTextures = 0;
 };
 
-/// True for a package to choose the graphics from: it has graphics or no ground textures
+/// True for a package to choose the graphics from: it is not crafted and has graphics or no ground textures
 bool isTexturePack(const PackageInfo& package);
 /// True for a package to choose the ground textures from
 bool hasGround(const PackageInfo& package);
@@ -45,10 +52,13 @@ std::vector<PackageInfo> findPackages(const std::string& dir);
 /// experimental, else of the first one; nullopt without packages. Without texture packs the same among all packages,
 /// so the HD key still shows and hides the ground textures.
 std::optional<unsigned> choosePackage(const std::vector<PackageInfo>& packages, const std::string& wantedId);
+/// Index of the crafted package to load with the texture pack: the one with DEFAULT_CRAFTED_PACKAGE_ID, else the first
+/// one; nullopt without crafted packages
+std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& packages);
 
-/// Find the packages of the folder, load the chosen one (choosePackage) and choose the ground package with the id
-/// wantedGroundId (empty or unknown: none). Returns false if the folder has no package or the chosen one cannot be
-/// loaded.
+/// Find the packages of the folder, load the chosen one (choosePackage) with the crafted one (chooseCraftedPackage)
+/// and choose the ground package with the id wantedGroundId (empty or unknown: none). Returns false if the folder has
+/// no package or the chosen ones cannot be loaded.
 bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId = "");
 /// Packages found by the last loadPackages
 const std::vector<PackageInfo>& getPackages();
@@ -56,9 +66,12 @@ const std::vector<PackageInfo>& getPackages();
 std::vector<const PackageInfo*> getTexturePacks();
 /// Packages of getPackages with ground textures
 std::vector<const PackageInfo*> getGroundPackages();
-/// Package loaded now, nullptr without one
+/// Texture pack loaded now, nullptr without one
 const PackageInfo* getActivePackage();
-/// Load the texture pack with this id instead of the active one and create its textures (repeatPreload). HD stays shown
+/// Crafted package loaded now, nullptr without one
+const PackageInfo* getCraftedPackage();
+/// Load the texture pack with this id instead of the active one (with the crafted package) and create its textures
+/// (repeatPreload). HD stays shown
 /// or hidden as before. Returns false and keeps the active package for an unknown id or a package that cannot be
 /// loaded.
 bool selectPackage(const std::string& id);
