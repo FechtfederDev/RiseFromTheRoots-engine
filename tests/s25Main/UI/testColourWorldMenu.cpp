@@ -2,8 +2,15 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "Loader.h"
+#include "RttrConfig.h"
 #include "Settings.h"
 #include "controls/ctrlComboBox.h"
+#include "controls/ctrlText.h"
+#include "controls/ctrlTextButton.h"
+#include "desktops/dskModSettings.h"
+#include "desktops/dskOptions.h"
+#include "files.h"
 #include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/WorldLook.h"
@@ -19,6 +26,7 @@ using K = graphicsMod::reg::Key;
 namespace cw = graphicsMod::colourWorld;
 
 namespace {
+/// The choice of the colour world in the window or in one of its groups
 ctrlComboBox* findComboBox(Window& wnd)
 {
     for(ctrlComboBox* cb : wnd.getCtrls<ctrlComboBox>())
@@ -26,7 +34,33 @@ ctrlComboBox* findComboBox(Window& wnd)
         if(cb->getNumItems() == cw::NUM_VALUES && cb->getText(0) == cw::getName(cw::Value::Original))
             return cb;
     }
+    for(Window* group : wnd.getCtrls<Window>())
+    {
+        if(ctrlComboBox* cb = findComboBox(*group))
+            return cb;
+    }
     return nullptr;
+}
+
+/// A text or a button with the text in the window or in one of its groups
+bool hasText(const Window& wnd, const std::string& text)
+{
+    for(const ctrlText* t : wnd.getCtrls<ctrlText>())
+    {
+        if(t->getText() == text)
+            return true;
+    }
+    for(const ctrlTextButton* button : wnd.getCtrls<ctrlTextButton>())
+    {
+        if(button->getText() == text)
+            return true;
+    }
+    for(const Window* group : wnd.getCtrls<Window>())
+    {
+        if(hasText(*group, text))
+            return true;
+    }
+    return false;
 }
 
 /// A look package with the moods of the contract (mood1 autumn, mood2 original, mood3 autumn 1), or without moods
@@ -73,8 +107,7 @@ BOOST_AUTO_TEST_CASE(DisabledWithoutMoods)
     BOOST_TEST(!cb->getSelection());
 }
 
-// The settings of the game set the mood at once and keep it in the settings (the main menu, dskOptions, has the same
-// entry, but needs the files of the game to be built)
+// The settings of the game set the mood at once and keep it in the settings
 BOOST_AUTO_TEST_CASE(ChoiceSetsTheMood)
 {
     const MoodPackage package(true);
@@ -112,6 +145,31 @@ BOOST_AUTO_TEST_CASE(ChoiceSetsTheMood)
     ctrlComboBox* cb = findComboBox(wnd);
     BOOST_TEST_REQUIRE(cb);
     BOOST_TEST(!cb->getSelection());
+}
+
+// The graphics page of the mod options has the choice for the players, the settings of RttR in the main menu not
+BOOST_AUTO_TEST_CASE(ChoiceIsOnTheGraphicsPageOfTheModOptionsNotInTheSettingsOfRttR)
+{
+    const MoodPackage package(true);
+    if(!package.loaded)
+        return; // Built without RTTR_WORLD_LOOK
+    {
+        dskModSettings page(dskModSettings::Page::Graphics);
+        ctrlComboBox* cb = findComboBox(page);
+        BOOST_TEST_REQUIRE(cb);
+        BOOST_TEST(!cb->isReadOnly());
+        static_cast<Window&>(page).msgPaintBefore();
+        BOOST_TEST((cb->getSelection() == static_cast<unsigned>(cw::Value::European)));
+        cb->msgListSelectItem(0, static_cast<int>(cw::Value::Autumn));
+        BOOST_TEST(graphicsMod::worldLook::getMood() == 1u);
+        BOOST_TEST(SETTINGS.getGraphicsMod().get(K::look_mood) == 1);
+    }
+    // The settings of RttR list the languages of the game
+    LOADER.load(RTTRCONFIG.expandPath(s25::folders::assetsBase) / "languages.ini", nullptr);
+    dskOptions options;
+    BOOST_TEST(!findComboBox(options));
+    BOOST_TEST(!hasText(options, cw::getTitle(true)));
+    BOOST_TEST(!hasText(options, cw::getName(cw::Value::European)));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

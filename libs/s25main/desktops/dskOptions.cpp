@@ -21,7 +21,6 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "dskMainMenu.h"
 #include "dskReturnToFuture.h"
-#include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/ui/UiSettingsPage.h"
@@ -95,7 +94,6 @@ enum
     ID_cbVideoDriver,
     ID_grpOptTextures,
     ID_grpNewLook,
-    ID_grpColourWorld,
     ID_txtGuiScale,
     ID_cbGuiScale,
     ID_txtAudioDriver,
@@ -405,30 +403,6 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
         }
     }
     curPos.y += rowHeight;
-
-    // Colour world of the new look (graphics mod), right under the main switch: one button per value (the ID is
-    // the value). Disabled without a look package with its moods.
-    {
-        namespace cw = graphicsMod::colourWorld;
-        const bool available = cw::isAvailable();
-        groupGraphics->addText(ID_txtsStart + ID_grpColourWorld, curPos, cw::getTitle(true), COLOR_YELLOW, FontStyle{},
-                               NormalFont);
-        auto* grpColourWorld = groupGraphics->addOptionGroup(ID_grpColourWorld, GroupSelectType::Check);
-        constexpr auto spacing = 10;
-        const Extent btSize((ctrlSizeLarge.x - spacing * (cw::NUM_VALUES - 1)) / cw::NUM_VALUES, ctrlSize.y);
-        DrawPoint btPos = curPos + ctrlOffset;
-        for(const cw::Value value : {cw::Value::Original, cw::Value::European, cw::Value::Autumn})
-        {
-            auto* bt = grpColourWorld->addTextButton(static_cast<unsigned>(value), btPos, btSize, TextureColor::Grey,
-                                                     cw::getName(value), NormalFont, cw::getTooltip(available));
-            bt->setEnabled(available);
-            btPos.x += static_cast<int>(btSize.x) + spacing;
-        }
-        // A mood without an entry (developer setting) selects no button
-        if(const auto current = cw::getCurrent())
-            grpColourWorld->setSelection(static_cast<unsigned>(*current));
-    }
-    curPos.y += rowHeight;
     // The menu of the graphics mod, offered in its compact layout of this page
     groupGraphics->addTextButton(ID_btModOptions, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, _("Mod options"),
                                  NormalFont);
@@ -620,12 +594,7 @@ void dskOptions::addModPage()
            {control(graphics, ID_txtVideoDriver, ID_cbVideoDriver), onOff(graphics, ID_grpVBO),
             onOff(graphics, ID_grpOptTextures)}},
           {_("Mod"),
-           {onOff(graphics, ID_grpNewLook),
-            segments(graphics, ID_txtsStart + ID_grpColourWorld, ID_grpColourWorld,
-                     {static_cast<unsigned>(graphicsMod::colourWorld::Value::Original),
-                      static_cast<unsigned>(graphicsMod::colourWorld::Value::European),
-                      static_cast<unsigned>(graphicsMod::colourWorld::Value::Autumn)}),
-            action(graphics, ID_btModOptions, _("Open menu"), Symbol::Tree)}}}}}});
+           {onOff(graphics, ID_grpNewLook), action(graphics, ID_btModOptions, _("Open menu"), Symbol::Tree)}}}}}});
     tabs.push_back({tabButtons.getCtrl<Window>(ID_btSound),
                     Symbol::Note,
                     &sound,
@@ -770,10 +739,6 @@ void dskOptions::msgGroupOptionGroupChange(const unsigned /*group_id*/, const un
         case ID_grpNewLook:
             graphicsMod::newLook::setOn(enabled);
             SETTINGS.getGraphicsMod().set(graphicsMod::reg::Key::new_look, enabled);
-            break;
-        case ID_grpColourWorld:
-            graphicsMod::colourWorld::set(static_cast<graphicsMod::colourWorld::Value>(selection),
-                                          SETTINGS.getGraphicsMod());
             break;
         case ID_grpEffects: SETTINGS.sound.effectsEnabled = enabled; break;
         case ID_grpBirdSounds: SETTINGS.sound.birdsEnabled = enabled; break;

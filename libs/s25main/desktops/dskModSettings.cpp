@@ -15,6 +15,7 @@
 #include "controls/ctrlTextDeepening.h"
 #include "dskMainMenu.h"
 #include "dskReturnToFuture.h"
+#include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
@@ -58,6 +59,8 @@ enum
     ID_txtPacksOn,
     ID_txtPacksOnNote,
     ID_grpPacksOn,
+    ID_txtColourWorld,
+    ID_cbColourWorld,
     ID_txtLandscape0 = 10,   // + landscape
     ID_cbLandscape0 = 20,    // + landscape
     ID_dpLandscapeOff0 = 30, // + landscape
@@ -195,6 +198,8 @@ void dskModSettings::addTabs()
 
 void dskModSettings::addPackageRows(Window& tab, int top)
 {
+    addColourWorldRow(tab, top);
+    top += ROW_HEIGHT;
     tab.addText(ID_txtSet, DrawPoint(ROWS_LEFT, top + 4), _("Graphics set"), COLOR_YELLOW, FontStyle{}, NormalFont);
     ctrlComboBox* sets = tab.addComboBox(ID_cbSet, DrawPoint(STAGES_LEFT, top), CHOICE_SIZE, TextureColor::Grey,
                                          NormalFont, CHOICE_LIST_HEIGHT);
@@ -207,6 +212,19 @@ void dskModSettings::addPackageRows(Window& tab, int top)
     Window& packsGroup = *tab.addGroup(ID_grpPacks);
     addLandscapeRows(packsGroup, top);
     updatePreview();
+}
+
+void dskModSettings::addColourWorldRow(Window& tab, const int top)
+{
+    namespace cw = graphicsMod::colourWorld;
+    // Read only without a look package with its moods, as in the settings of the game
+    const bool available = cw::isAvailable();
+    tab.addText(ID_txtColourWorld, DrawPoint(ROWS_LEFT, top + 4), cw::getTitle(false), COLOR_YELLOW, FontStyle{},
+                NormalFont);
+    ctrlComboBox* choice = tab.addComboBox(ID_cbColourWorld, DrawPoint(STAGES_LEFT, top), CHOICE_SIZE,
+                                           TextureColor::Grey, NormalFont, CHOICE_LIST_HEIGHT, !available);
+    for(const cw::Value value : {cw::Value::Original, cw::Value::European, cw::Value::Autumn})
+        choice->addItem(cw::getName(value));
 }
 
 void dskModSettings::addLandscapeRows(Window& group, int top)
@@ -373,7 +391,12 @@ void dskModSettings::msgGroupComboSelectItem(unsigned /*group_id*/, const unsign
 {
     if(ctrl_id == ID_cbSet)
         selectSet(selection);
-    else if(ctrl_id >= ID_cbLandscape0 && ctrl_id < ID_cbLandscape0 + texturePacks::NUM_LANDSCAPES)
+    else if(ctrl_id == ID_cbColourWorld)
+    {
+        graphicsMod::colourWorld::set(static_cast<graphicsMod::colourWorld::Value>(selection),
+                                      SETTINGS.getGraphicsMod());
+        SETTINGS.save();
+    } else if(ctrl_id >= ID_cbLandscape0 && ctrl_id < ID_cbLandscape0 + texturePacks::NUM_LANDSCAPES)
         selectLandscape(ctrl_id - ID_cbLandscape0, selection);
     updateRows();
 }
@@ -465,6 +488,10 @@ void dskModSettings::updatePackageRows(Window& tab)
     const hdAssets::PackageInfo* shown = getShownSet();
     menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbSet), shown ? helpers::indexOf(packages, shown) : 0);
     tab.getCtrl<ctrlText>(ID_txtSet)->setTextColor(packages.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+    // A mood without an entry (developer setting) keeps the choice shown
+    const auto colourWorld = graphicsMod::colourWorld::getCurrent();
+    menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbColourWorld),
+                         colourWorld ? static_cast<std::ptrdiff_t>(*colourWorld) : -1);
 }
 
 void dskModSettings::updateLandscapeRows(Window& group)

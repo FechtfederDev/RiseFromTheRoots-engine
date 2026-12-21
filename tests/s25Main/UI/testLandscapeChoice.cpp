@@ -13,6 +13,7 @@
 #include "controls/ctrlTextDeepening.h"
 #include "desktops/dskModSettings.h"
 #include "driver/KeyEvent.h"
+#include "graphicsMod/ColourWorld.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/ModKeys.h"
@@ -22,6 +23,7 @@
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
+#include "helpers/containerUtils.h"
 #include "ingameWindows/iwGraphicsMod.h"
 #include "ogl/glArchivItem_Bitmap_Raw.h"
 #include "resources/ResourceId.h"
@@ -698,6 +700,11 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
         const ctrlGroup* landscapes = findGroup(*tab, false);
         BOOST_TEST_REQUIRE(landscapes);
         auto lists = tab->getCtrls<ctrlComboBox>();
+        // Without the choice of the colour world above the graphics set
+        helpers::eraseIf(lists, [](const ctrlComboBox* list) {
+            return list->getNumItems() == graphicsMod::colourWorld::NUM_VALUES
+                   && list->getText(0) == graphicsMod::colourWorld::getName(graphicsMod::colourWorld::Value::Original);
+        });
         for(const ctrlComboBox* list : landscapes->getCtrls<ctrlComboBox>())
             lists.push_back(list);
         BOOST_TEST_REQUIRE(lists.size() == 4u);

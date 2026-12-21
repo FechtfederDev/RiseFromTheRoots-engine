@@ -83,6 +83,8 @@ private:
     void updateRows();
     void updatePackageRows(Window& tab);
     void updateLandscapeRows(Window& group);
+    /// Adds the choice of the colour world of the new look
+    void addColourWorldRow(Window& tab, int top);
     /// Adds the switch of the texture packs and the choice of each landscape with its terrain below it
     void addLandscapeRows(Window& group, int top);
     /// Adds the frames of the preview of the graphics set, returns the top below them
