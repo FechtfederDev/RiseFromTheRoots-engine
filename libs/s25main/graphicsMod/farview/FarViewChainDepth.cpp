@@ -15,6 +15,7 @@
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/EnumRange.h"
+#include "helpers/mathFuncs.h"
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
 #include "libsiedler2/ArchivItem_BitmapBase.h"
@@ -226,10 +227,10 @@ chronicleGhosts::Picture makeEngraving(const chronicleGhosts::Picture& shape, co
             const auto x0 = static_cast<unsigned>(sx);
             const unsigned x1 = std::min(x0 + 1, shape.width - 1);
             const float tx = sx - static_cast<float>(x0);
-            const float top = std::lerp(at(x0, y0), at(x1, y0), tx);
-            const float bottom = std::lerp(at(x0, y1), at(x1, y1), tx);
+            const float top = helpers::lerp(at(x0, y0), at(x1, y0), tx);
+            const float bottom = helpers::lerp(at(x0, y1), at(x1, y1), tx);
             engraving.alpha[(static_cast<size_t>(y) * engraving.width) + x] =
-              getEngravingAlpha(static_cast<uint8_t>(std::lround(std::lerp(top, bottom, ty))));
+              getEngravingAlpha(static_cast<uint8_t>(std::lround(helpers::lerp(top, bottom, ty))));
         }
     }
     return engraving;

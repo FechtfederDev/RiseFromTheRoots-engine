@@ -13,6 +13,7 @@
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
+#include "helpers/containerUtils.h"
 #include "world/GameWorldBase.h"
 #include "gameData/MapConsts.h"
 #include <glad/glad.h>
@@ -84,7 +85,8 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     // (the whole network has threads only on the segments with a flag on the screen, there are too many off it)
     const bool isNetwork = getGoods().empty();
     const auto isDrawn = [&](const blueprint::GoldSegment& segment) {
-        return f.flags.contains(keyOf(segment.nodes.front())) || f.flags.contains(keyOf(segment.nodes.back()));
+        return helpers::contains(f.flags, keyOf(segment.nodes.front()))
+               || helpers::contains(f.flags, keyOf(segment.nodes.back()));
     };
     uiPainter::Batch batch;
     for(const blueprint::GoldSegment& segment : blueprint::getGoldSegments())

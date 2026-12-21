@@ -177,7 +177,7 @@ std::vector<Group> getGroups(const std::function<bool(BuildingType)>& isUnused)
         if(!isUnused(std::get<1>(distributionMap[index])))
             groups.back().entries.push_back(index);
     }
-    std::erase_if(groups, [](const Group& group) { return group.entries.size() <= 1u; });
+    helpers::eraseIf(groups, [](const Group& group) { return group.entries.size() <= 1u; });
     return groups;
 }
 
