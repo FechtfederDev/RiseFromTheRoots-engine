@@ -1,0 +1,62 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "Rect.h"
+#include "graphicsMod/farview/FarViewGoods.h"
+#include "gameTypes/GoodTypes.h"
+#include <optional>
+#include <vector>
+
+class GamePlayer;
+
+/// The window of the goods at the left of the goods and roads view as a plan: all goods of goods::GOODS by their
+/// categories with the amounts in the stock of the player, as the window of the stock shows them. A click on a good or
+/// on the name of a category chooses it (goods::chooseGood, goods::chooseCategory). Display only: it reads the stock of
+/// the own player and nothing else.
+namespace graphicsMod::farView::goodsPanel {
+
+/// The heading of a category
+struct Heading
+{
+    Rect rect;
+    goods::Category category;
+};
+/// The field of a good with its picture and its amount
+struct Cell
+{
+    Rect rect;
+    GoodType good;
+};
+/// Where the parts of the window stand on the screen, in pixels of the interface
+struct Layout
+{
+    Rect frame;
+    std::vector<Heading> headings;
+    std::vector<Cell> cells;
+};
+/// The window for a screen of this size, floating a little off its left edge and centred in its height
+Layout getLayout(const Extent& screenSize);
+
+/// What a click hits: a good, a category, the window elsewhere or nothing of it
+struct Hit
+{
+    bool isInside = false;
+    std::optional<GoodType> good;
+    std::optional<goods::Category> category;
+};
+Hit getHit(const Layout& layout, const Position& pos);
+
+/// True while the window is shown: with the goods and roads view as a plan
+bool isShown();
+/// The amount of a good of goods::GOODS in the stock of player, a shield for those of all nations
+unsigned getAmount(const GamePlayer& player, GoodType good);
+/// Draws the window with the stock of player, if it is shown
+void draw(const GamePlayer& player);
+/// Chooses what a click hits; true if it is inside the window (the click is used up)
+bool onClick(const Position& pos);
+
+} // namespace graphicsMod::farView::goodsPanel
