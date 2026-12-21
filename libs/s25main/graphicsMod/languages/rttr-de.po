@@ -1107,6 +1107,10 @@ msgstr "Schalter setzen..."
 msgid "Type key=value, also for switches without an item here. Saved in [graphics_mod]"
 msgstr "Schlüssel=Wert eintippen, auch für Schalter ohne Menüpunkt. Gespeichert in [graphics_mod]"
 
+#: libs/s25main/desktops/dskMainMenu.cpp
+msgid "Mod options"
+msgstr "Mod-Optionen"
+
 #: libs/s25main/graphicsMod/ui/UiMenus.cpp
 msgid "An HD mod for Return to the Roots"
 msgstr "Eine HD-Mod für Return to the Roots"

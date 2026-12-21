@@ -18,7 +18,6 @@
 #include "desktops/dskSinglePlayer.h"
 #include "desktops/dskTest.h"
 #include "graphicsMod/ModKeys.h"
-#include "graphicsMod/ui/UiFooter.h"
 #include "graphicsMod/ui/UiMenuTreeControls.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwTextfile.h"
@@ -52,11 +51,12 @@ dskMainMenu::dskMainMenu()
     addButton(ID_btSingleplayer, 180, TextureColor::Green2, _("Singleplayer"), Symbol::Sprout);
     addButton(ID_btMultiplayer, 210, TextureColor::Green2, _("Multiplayer"), Symbol::People);
     addButton(ID_btOptions, 250, TextureColor::Green2, _("Options"), Symbol::Gear);
-    // The graphics mod offers its workshop below the options, the buttons after it move down by one row
+    // The graphics mod offers its workshop below the options (its name stands in the title), the buttons after it move
+    // down by one row
     const bool hasReturnToFuture = dskReturnToFuture::isOffered();
     const int rowShift = hasReturnToFuture ? 30 : 0;
     if(hasReturnToFuture)
-        addButton(ID_btReturnToFuture, 280, TextureColor::Green2, graphicsMod::uiFooter::MOD_NAME, Symbol::Tree);
+        addButton(ID_btReturnToFuture, 280, TextureColor::Green2, _("Mod options"), Symbol::Tree);
     addButton(ID_btIntro, 280 + rowShift, TextureColor::Green2, _("Intro"), Symbol::Play)->setEnabled(false);
     addButton(ID_btReadme, 310 + rowShift, TextureColor::Green2, _("Readme"), Symbol::Book);
     addButton(ID_btCredits, 340 + rowShift, TextureColor::Green2, _("Credits"), Symbol::Star);

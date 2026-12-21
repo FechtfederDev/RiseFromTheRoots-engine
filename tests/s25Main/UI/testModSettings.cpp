@@ -298,7 +298,7 @@ BOOST_AUTO_TEST_CASE(AllKeyInTheMainMenuTurnsTheInterfaceOnAndMakesTheMenuAgain)
     WINDOWMANAGER.switchTo(std::move(shown));
     WINDOWMANAGER.draw();
     BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == original);
-    BOOST_TEST(!hasButton(*original, "Rise from the Roots"));
+    BOOST_TEST(!hasButton(*original, "Mod options"));
 
     // Another key changes nothing
     static_cast<Window*>(original)->msgKeyDown(KeyEvent(KeyType::F8));
@@ -313,7 +313,7 @@ BOOST_AUTO_TEST_CASE(AllKeyInTheMainMenuTurnsTheInterfaceOnAndMakesTheMenuAgain)
     Desktop* menu = WINDOWMANAGER.getCurrentDesktop();
     BOOST_TEST_REQUIRE(dynamic_cast<dskMainMenu*>(menu));
     BOOST_TEST(menu != original);
-    BOOST_TEST(hasButton(*menu, "Rise from the Roots"));
+    BOOST_TEST(hasButton(*menu, "Mod options"));
     logAcc.clearLog();
 }
 

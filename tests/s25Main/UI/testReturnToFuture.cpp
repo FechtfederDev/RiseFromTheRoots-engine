@@ -250,7 +250,7 @@ BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
     std::vector<int> originalTops;
     {
         dskMainMenu original;
-        BOOST_TEST(!findButton(original, "Rise from the Roots"));
+        BOOST_TEST(!findButton(original, "Mod options"));
         for(const std::string& text : buttons)
         {
             BOOST_TEST_REQUIRE(findButton(original, text));
@@ -263,7 +263,7 @@ BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
     // The pages are drawn in the original look, the test has no files of the theme
     reg::set(reg::keyOf(*theme), 0);
     auto& menu = showDesktop(std::move(themedMenu));
-    const ctrlTextButton* workshopButton = findButton(menu, "Rise from the Roots");
+    const ctrlTextButton* workshopButton = findButton(menu, "Mod options");
     BOOST_TEST_REQUIRE(workshopButton);
     // Right below the options, the buttons after it one row further down in the same order
     BOOST_TEST(workshopButton->getPos().x == findButton(menu, "Options")->getPos().x);
@@ -273,7 +273,7 @@ BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
     for(unsigned i = 1; i < buttons.size(); ++i)
         BOOST_TEST(findButton(menu, buttons[i])->getPos().y == originalTops[i] + rowHeight);
 
-    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(&clickButton("Rise from the Roots")));
+    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(&clickButton("Mod options")));
     BOOST_TEST(dynamic_cast<dskMainMenu*>(&clickButton("Back")));
     reg::set(reg::keyOf(*theme), theme->defaultValue);
     logAcc.clearLog();
