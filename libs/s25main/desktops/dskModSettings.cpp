@@ -77,6 +77,8 @@ constexpr Extent CHOICE_SIZE(CONTENT_RIGHT - STAGES_LEFT, menuRows::CTRL_HEIGHT)
 constexpr unsigned short CHOICE_LIST_HEIGHT = 150;
 constexpr int TOOLS_TOP = 504;
 constexpr int HINT_TOP = 534;
+/// Tabs of a page for every player before those for development
+constexpr unsigned NUM_PLAYER_TABS = 1;
 /// Choices of a landscape before its packs
 constexpr unsigned NUM_LANDSCAPE_SETS = 2;
 std::string getHint()
@@ -97,12 +99,11 @@ unsigned getLandscapeIndex(const std::string& name, const std::vector<std::strin
 }
 } // namespace
 
-dskModSettings::dskModSettings()
-    : Desktop(LOADER.getImageN("setup013", 0)),
-      interface_(std::make_unique<menu::Item>(menu::makeRowItem(reg::Key::ui_theme)))
+dskModSettings::dskModSettings(const Page page) : Desktop(LOADER.getImageN("setup013", 0)), page_(page)
 {
     choice::findPacks();
-    addText(ID_txtTitle, DrawPoint(400, 10), _("Graphics and extras"), COLOR_YELLOW, FontStyle::CENTER, LargeFont);
+    addText(ID_txtTitle, DrawPoint(400, 10), page == Page::Graphics ? _("Graphics") : _("Game options"), COLOR_YELLOW,
+            FontStyle::CENTER, LargeFont);
     addTabs();
 
     if(SETTINGS.getGraphicsMod().devMenu)
@@ -127,48 +128,62 @@ bool dskModSettings::isOffered()
     return graphicsMod::uiTheme::isActive();
 }
 
-void dskModSettings::addTabs()
+void dskModSettings::addGraphicsTabs()
 {
     const menu::Item* newLook = menu::findItem(reg::Key::new_look);
     RTTR_Assert(newLook);
     tabs_.push_back(Tab{_("Graphics"), {newLook}, true});
-    tabs_.push_back(Tab{_("Interface"), {interface_.get()}, false});
-    Tab extras{_("Extras"), {}, false};
-    for(const menu::Item& item : menu::getExtras())
-        extras.items.push_back(&item);
-    tabs_.push_back(std::move(extras));
-    const unsigned numPlayerTabs = tabs_.size();
-    // A row of the tabs for every player is not repeated on a developer tab
-    const auto isOnPlayerTab = [this, numPlayerTabs](const menu::Item& item) {
-        return std::any_of(tabs_.begin(), tabs_.begin() + numPlayerTabs, [&item](const Tab& tab) {
-            return helpers::containsIf(tab.items, [&item](const menu::Item* row) {
-                return helpers::containsIf(row->keys,
-                                            [&item](reg::Key key) { return helpers::contains(item.keys, key); });
-            });
-        });
+    if(!SETTINGS.getGraphicsMod().devMenu)
+        return;
+    // A row of the players or of the game options is not repeated on a developer tab
+    const auto isElsewhere = [newLook](const menu::Item& item) {
+        const auto hasKeyOf = [&item](const menu::Item& other) {
+            return helpers::containsIf(other.keys,
+                                        [&item](reg::Key key) { return helpers::contains(item.keys, key); });
+        };
+        return hasKeyOf(*newLook) || helpers::containsIf(menu::getGameOptions(), hasKeyOf)
+               || helpers::containsIf(menu::getZoomSettings(), hasKeyOf);
     };
-    if(SETTINGS.getGraphicsMod().devMenu)
+    // The single switches of the look are for development only, by the groups of the developer menu
+    const auto& groups = menu::getGroups();
+    for(unsigned g = 0; g < groups.size(); g++)
     {
-        // The single switches of the look are for development only, by the groups of the developer menu
-        const auto& groups = menu::getGroups();
-        for(unsigned g = 0; g < groups.size(); g++)
+        Tab tab{g == 0 ? _("Map & colour") : menu::getGroupName(groups[g]), {}, false};
+        for(const menu::Item& item : menu::getItems())
         {
-            Tab tab{g == 0 ? _("Map & colour") : menu::getGroupName(groups[g]), {}, false};
-            for(const menu::Item& item : menu::getItems())
-            {
-                if(menu::getGroupIndex(item.group) == g && !isOnPlayerTab(item))
-                    tab.items.push_back(&item);
-            }
-            if(!tab.items.empty())
-                tabs_.push_back(std::move(tab));
+            if(menu::getGroupIndex(item.group) == g && !isElsewhere(item))
+                tab.items.push_back(&item);
         }
+        if(!tab.items.empty())
+            tabs_.push_back(std::move(tab));
     }
+}
 
+void dskModSettings::addGameOptionTabs()
+{
+    Tab options{_("Game options"), {}, false};
+    for(const menu::Item& item : menu::getGameOptions())
+        options.items.push_back(&item);
+    tabs_.push_back(std::move(options));
+    if(!SETTINGS.getGraphicsMod().devMenu)
+        return;
+    Tab zoom{_("Zoom settings"), {}, false};
+    for(const menu::Item& item : menu::getZoomSettings())
+        zoom.items.push_back(&item);
+    tabs_.push_back(std::move(zoom));
+}
+
+void dskModSettings::addTabs()
+{
+    if(page_ == Page::Graphics)
+        addGraphicsTabs();
+    else
+        addGameOptionTabs();
     ctrlOptionGroup* buttons = addOptionGroup(ID_grpTabs, GroupSelectType::Check);
     DrawPoint buttonPos(TABS_LEFT, CONTENT_TOP);
     for(unsigned i = 0; i < tabs_.size(); i++)
     {
-        if(i == numPlayerTabs)
+        if(i == NUM_PLAYER_TABS)
         {
             addText(ID_txtDevelopment, buttonPos + DrawPoint(0, 8), _("Development"), COLOR_GREY, FontStyle{},
                     NormalFont);
@@ -254,7 +269,7 @@ void dskModSettings::msgGroupOptionGroupChange(const unsigned group_id, const un
     if(tab >= tabs_.size() || ctrl_id < ID_grpRow || ctrl_id >= ID_grpRow + tabs_[tab].items.size())
         return;
     const menu::Item& item = *tabs_[tab].items[ctrl_id - ID_grpRow];
-    if(&item == interface_.get() && selection == 0 && menu::getCurrent(item) != 0)
+    if(item.stageKey == reg::Key::ui_theme && selection == 0 && menu::getCurrent(item) != 0)
     {
         // Told while the theme still shows: the original main menu has no way back but the key
         WINDOWMANAGER.show(
@@ -272,7 +287,11 @@ void dskModSettings::msgMsgBoxResult(const unsigned msgbox_id, const MsgboxResul
 {
     if(msgbox_id != ID_msgInterfaceOff || mbr != MsgboxResult::Ok)
         return;
-    menuRows::choose(*interface_, 0);
+    const auto& options = menu::getGameOptions();
+    const auto theme = std::find_if(options.begin(), options.end(),
+                                    [](const menu::Item& item) { return item.stageKey == reg::Key::ui_theme; });
+    RTTR_Assert(theme != options.end());
+    menuRows::choose(*theme, 0);
     // The workshop is not offered without the theme
     WINDOWMANAGER.switchTo(std::make_unique<dskMainMenu>());
 }

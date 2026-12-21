@@ -84,9 +84,21 @@ namespace graphicsMod { namespace menu {
             return items;
         }
 
-        /// Rows of the extensions of the play (getExtras), in the order shown
-        constexpr std::array EXTRA_KEYS{Key::smooth_zoom, Key::smooth_zoom_step, Key::hold_zoom, Key::hold_zoom_speed,
-                                        Key::far_zoom_lod};
+        /// An extension of the play for the players: one row on or off (on: its onValue) under its own name
+        struct GameOption
+        {
+            Key key;
+            const char* name;
+        };
+        /// The extensions of the play among the game options (getGameOptions), in the order shown
+        constexpr std::array GAME_OPTIONS{
+          GameOption{Key::far_zoom_lod, gettext_noop("Far zoom display")},
+          GameOption{Key::smooth_zoom, gettext_noop("Exponential wheel acceleration")},
+        };
+        /// Rows of the finer settings of the zoom (getZoomSettings), in the order shown
+        constexpr std::array ZOOM_KEYS{Key::smooth_zoom_step, Key::smooth_zoom_speedup, Key::smooth_zoom_glide,
+                                       Key::smooth_zoom_near, Key::smooth_zoom_ease,    Key::hold_zoom,
+                                       Key::hold_zoom_speed};
 
         std::vector<unsigned> getStagesOf(const reg::Entry& e)
         {
@@ -177,15 +189,30 @@ namespace graphicsMod { namespace menu {
         return Item{e.group, e.subgroup, e.menuItem, Kind::Stages, {key}, {}, key};
     }
 
-    const std::vector<Item>& getExtras()
+    const std::vector<Item>& getGameOptions()
     {
-        static const std::vector<Item> extras = [] {
+        static const std::vector<Item> options = [] {
+            std::vector<Item> items{makeRowItem(Key::ui_theme)};
+            for(const GameOption& option : GAME_OPTIONS)
+            {
+                const reg::Entry& e = reg::entry(option.key);
+                items.push_back(
+                  Item{e.group, e.subgroup, option.name, Kind::OnOff, {option.key}, {option.key}, option.key});
+            }
+            return items;
+        }();
+        return options;
+    }
+
+    const std::vector<Item>& getZoomSettings()
+    {
+        static const std::vector<Item> settings = [] {
             std::vector<Item> items;
-            for(const Key key : EXTRA_KEYS)
+            for(const Key key : ZOOM_KEYS)
                 items.push_back(makeRowItem(key));
             return items;
         }();
-        return extras;
+        return settings;
     }
 
     std::vector<unsigned> getStages(const Item& item)

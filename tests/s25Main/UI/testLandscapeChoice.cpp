@@ -604,7 +604,7 @@ BOOST_AUTO_TEST_CASE(SettingsPageChoosesTheSetOfEachLandscape)
     const GraphicsModSettings before = saved;
     saved = GraphicsModSettings();
     {
-        dskModSettings page;
+        dskModSettings page(dskModSettings::Page::Graphics);
         Window& base = page;
         const ctrlGroup* tab = nullptr;
         for(const ctrlGroup* group : base.getCtrls<ctrlGroup>())

@@ -128,66 +128,84 @@ BOOST_FIXTURE_TEST_SUITE(ReturnToFutureSuite, SettingsFixture)
 BOOST_AUTO_TEST_CASE(MenuOpensTheSettingsAndBackReturns)
 {
     graphicsMod::uiTheme::setShown(true);
-    reg::set(K::ui_theme, 1);
-    auto menu = std::make_unique<dskReturnToFuture>();
-    // The pages are drawn in the original look, the test has no files of the theme
-    reg::set(K::ui_theme, 0);
-    WINDOWMANAGER.switchTo(std::move(menu));
-    WINDOWMANAGER.draw();
-    Desktop* desktop = WINDOWMANAGER.getCurrentDesktop();
-    BOOST_TEST_REQUIRE(desktop);
-    const auto buttons = desktop->getCtrls<ctrlTextButton>();
-    const auto entry = std::find_if(buttons.begin(), buttons.end(), [](const ctrlTextButton* button) {
-        return button->getText() == "Graphics and extras";
-    });
-    BOOST_TEST_REQUIRE((entry != buttons.end()));
-    BOOST_TEST((*entry)->getEnabled());
-    static_cast<Window*>(desktop)->msgButtonClick((*entry)->getID());
-    WINDOWMANAGER.draw();
-    auto* page = dynamic_cast<dskModSettings*>(WINDOWMANAGER.getCurrentDesktop());
-    BOOST_TEST_REQUIRE(page);
-
-    for(const ctrlTextButton* button : page->getCtrls<ctrlTextButton>())
+    for(const std::string& entryName : {"Graphics", "Game options"})
     {
-        if(button->getText() == "Back")
-            static_cast<Window*>(page)->msgButtonClick(button->getID());
+        reg::set(K::ui_theme, 1);
+        auto menu = std::make_unique<dskReturnToFuture>();
+        // The pages are drawn in the original look, the test has no files of the theme
+        reg::set(K::ui_theme, 0);
+        WINDOWMANAGER.switchTo(std::move(menu));
+        WINDOWMANAGER.draw();
+        Desktop* desktop = WINDOWMANAGER.getCurrentDesktop();
+        BOOST_TEST_REQUIRE(desktop);
+        const auto buttons = desktop->getCtrls<ctrlTextButton>();
+        const auto entry = std::find_if(buttons.begin(), buttons.end(), [&entryName](const ctrlTextButton* button) {
+            return button->getText() == entryName;
+        });
+        BOOST_TEST_REQUIRE((entry != buttons.end()));
+        BOOST_TEST((*entry)->getEnabled());
+        static_cast<Window*>(desktop)->msgButtonClick((*entry)->getID());
+        WINDOWMANAGER.draw();
+        auto* page = dynamic_cast<dskModSettings*>(WINDOWMANAGER.getCurrentDesktop());
+        BOOST_TEST_REQUIRE(page);
+        // The page has the name of its entry
+        BOOST_TEST(getTabNames(*page).front() == entryName);
+
+        for(const ctrlTextButton* button : page->getCtrls<ctrlTextButton>())
+        {
+            if(button->getText() == "Back")
+                static_cast<Window*>(page)->msgButtonClick(button->getID());
+        }
+        WINDOWMANAGER.draw();
+        BOOST_TEST(dynamic_cast<dskReturnToFuture*>(WINDOWMANAGER.getCurrentDesktop()));
     }
-    WINDOWMANAGER.draw();
-    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(WINDOWMANAGER.getCurrentDesktop()));
     logAcc.clearLog();
 }
 
-BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndExtrasTheSingleSwitchesOnlyForDevelopment)
+BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndGameOptionsTheSingleSwitchesOnlyForDevelopment)
 {
     SETTINGS.getGraphicsMod().devMenu = false;
     {
-        dskModSettings page;
-        BOOST_TEST(getTabNames(page) == (std::vector<std::string>{"Graphics", "Interface", "Extras"}),
-                   boost::test_tools::per_element());
+        dskModSettings page(dskModSettings::Page::Graphics);
+        BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Graphics"}, boost::test_tools::per_element());
         // The look is one switch for the players
         BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New look"}, boost::test_tools::per_element());
-        showTab(page, "Interface");
-        BOOST_TEST(getRowNames(page) == std::vector<std::string>{"New interface"}, boost::test_tools::per_element());
-        showTab(page, "Extras");
-        BOOST_TEST(getRowNames(page)
-                     == (std::vector<std::string>{"Smooth wheel zoom", "Wheel zoom step", "Zoom keys",
-                                                  "Zoom keys speed", "Simplify far zoom"}),
-                   boost::test_tools::per_element());
         BOOST_TEST(!hasButton(page, "Set switches..."));
         BOOST_TEST(!hasButton(page, "Defaults"));
     }
+    {
+        dskModSettings page(dskModSettings::Page::GameOptions);
+        BOOST_TEST(getTabNames(page) == std::vector<std::string>{"Game options"}, boost::test_tools::per_element());
+        // The interface and two switches of the zoom, each on or off
+        BOOST_TEST(
+          getRowNames(page)
+            == (std::vector<std::string>{"New interface", "Far zoom display", "Exponential wheel acceleration"}),
+          boost::test_tools::per_element());
+        for(const std::string& row : getRowNames(page))
+            BOOST_TEST(getRow(page, row).getCtrls<ctrlTextButton>().size() == 2u);
+        BOOST_TEST(!hasButton(page, "Set switches..."));
+    }
 
     SETTINGS.getGraphicsMod().devMenu = true;
-    dskModSettings page;
+    {
+        dskModSettings page(dskModSettings::Page::GameOptions);
+        BOOST_TEST(getTabNames(page) == (std::vector<std::string>{"Game options", "Zoom settings"}),
+                   boost::test_tools::per_element());
+        showTab(page, "Zoom settings");
+        BOOST_TEST(getRowNames(page).size() == graphicsMod::menu::getZoomSettings().size());
+        const auto rows = getRowNames(page);
+        BOOST_TEST((std::find(rows.begin(), rows.end(), "Zoom keys") != rows.end()));
+        BOOST_TEST((std::find(rows.begin(), rows.end(), "Wheel zoom step") != rows.end()));
+        BOOST_TEST(hasButton(page, "Set switches..."));
+    }
+    dskModSettings page(dskModSettings::Page::Graphics);
     const auto tabs = getTabNames(page);
-    BOOST_TEST_REQUIRE(tabs.size() > 3u);
+    BOOST_TEST_REQUIRE(tabs.size() > 2u);
     BOOST_TEST(tabs[0] == "Graphics");
-    BOOST_TEST(tabs[1] == "Interface");
-    BOOST_TEST(tabs[2] == "Extras");
-    BOOST_TEST(tabs[3] == "Map & colour");
+    BOOST_TEST(tabs[1] == "Map & colour");
     BOOST_TEST((std::find(tabs.begin(), tabs.end(), "Terrain") != tabs.end()));
     BOOST_TEST(hasButton(page, "Set switches..."));
-    // Every item of the developer menu has a row, the new look, the interface and the extras only on their own tabs
+    // Every item of the developer menu has a row, the new look, the interface and the zoom only on their own pages
     unsigned numRows = 0;
     for(const std::string& tab : tabs)
     {
@@ -199,43 +217,51 @@ BOOST_AUTO_TEST_CASE(PlayersGetGraphicsAndExtrasTheSingleSwitchesOnlyForDevelopm
             BOOST_TEST((std::find(rows.begin(), rows.end(), "Zoom keys") == rows.end()));
             BOOST_TEST((std::find(rows.begin(), rows.end(), "New interface") == rows.end()));
             BOOST_TEST((std::find(rows.begin(), rows.end(), "Map look far out") != rows.end()));
+            BOOST_TEST((std::find(rows.begin(), rows.end(), "Fade of the all key") != rows.end()));
         }
     }
-    const unsigned numItemsAlsoExtras = 2; // Zoom keys, its speed
-    BOOST_TEST(numRows
-               == graphicsMod::menu::getItems().size() - numItemsAlsoExtras + graphicsMod::menu::getExtras().size());
+    const unsigned numItemsElsewhere = 3; // The interface, the zoom keys, their speed
+    BOOST_TEST(numRows == graphicsMod::menu::getItems().size() - numItemsElsewhere);
 }
 
-BOOST_AUTO_TEST_CASE(ExtrasActAtOnceAndAreSaved)
+BOOST_AUTO_TEST_CASE(GameOptionsActAtOnceAndAreSaved)
 {
-    dskModSettings page;
-    showTab(page, "Extras");
-    ctrlOptionGroup& smoothZoom = getRow(page, "Smooth wheel zoom");
+    dskModSettings page(dskModSettings::Page::GameOptions);
+    ctrlOptionGroup& acceleration = getRow(page, "Exponential wheel acceleration");
     // On and off, not the numbers of the stages
-    BOOST_TEST(smoothZoom.getCtrl<ctrlTextButton>(1)->getText() == "On");
+    BOOST_TEST(acceleration.getCtrl<ctrlTextButton>(1)->getText() == "On");
     for(const unsigned value : {1u, 0u, 1u})
     {
-        smoothZoom.setSelection(value, true);
+        acceleration.setSelection(value, true);
         BOOST_TEST(*switches::getByKey("smooth_zoom") == value);
         BOOST_TEST(SETTINGS.getGraphicsMod().get(K::smooth_zoom) == static_cast<int>(value));
     }
-    getRow(page, "Wheel zoom step").setSelection(4, true);
-    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::smooth_zoom_step) == 4);
-    getRow(page, "Simplify far zoom").setSelection(2, true);
+    // The far zoom is on with its strong stage
+    ctrlOptionGroup& farZoom = getRow(page, "Far zoom display");
+    farZoom.setSelection(1, true);
     BOOST_TEST(*switches::getByKey("far_zoom_lod") == 2u);
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::far_zoom_lod) == 2);
+    farZoom.setSelection(0, true);
+    BOOST_TEST(*switches::getByKey("far_zoom_lod") == 0u);
 
-    // A change elsewhere (key, developer menu, control channel) shows on the page
-    switches::applyToGame(*switches::find("hold_zoom"), 1);
+    // A change elsewhere (key, developer menu, control channel) shows on the page, any stage of the far zoom is on
+    switches::applyToGame(*switches::find("far_zoom_lod"), 1);
     static_cast<Window&>(page).msgPaintBefore();
-    BOOST_TEST(getRow(page, "Zoom keys").getSelection() == 1u);
-    switches::applyToGame(*switches::find("hold_zoom"), 0);
+    BOOST_TEST(getRow(page, "Far zoom display").getSelection() == 1u);
+    switches::applyToGame(*switches::find("far_zoom_lod"), 0);
     static_cast<Window&>(page).msgPaintBefore();
-    BOOST_TEST(getRow(page, "Zoom keys").getSelection() == 0u);
+    BOOST_TEST(getRow(page, "Far zoom display").getSelection() == 0u);
+
+    SETTINGS.getGraphicsMod().devMenu = true;
+    dskModSettings devPage(dskModSettings::Page::GameOptions);
+    showTab(devPage, "Zoom settings");
+    getRow(devPage, "Wheel zoom step").setSelection(4, true);
+    BOOST_TEST(SETTINGS.getGraphicsMod().get(K::smooth_zoom_step) == 4);
 }
 
 BOOST_AUTO_TEST_CASE(NewLookIsOneSwitchAndActsAtOnce)
 {
-    dskModSettings page;
+    dskModSettings page(dskModSettings::Page::Graphics);
     ctrlOptionGroup& newLook = getRow(page, "New look");
     newLook.setSelection(0, true);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::new_look) == 0);
@@ -247,14 +273,13 @@ BOOST_AUTO_TEST_CASE(TurningTheInterfaceOffTellsTheWayBackFirst)
 {
     graphicsMod::uiTheme::setShown(true);
     switches::set(*switches::find("ui_theme"), SETTINGS.getGraphicsMod(), 1);
-    auto shown = std::make_unique<dskModSettings>();
+    auto shown = std::make_unique<dskModSettings>(dskModSettings::Page::GameOptions);
     dskModSettings& page = *shown;
     WINDOWMANAGER.switchTo(std::move(shown));
     // The pages are drawn in the original look, the test has no files of the theme
     graphicsMod::uiTheme::setShown(false);
     WINDOWMANAGER.draw();
     BOOST_TEST_REQUIRE(WINDOWMANAGER.getCurrentDesktop() == &page);
-    showTab(page, "Interface");
     // One switch for the players, on and off
     BOOST_TEST(getRow(page, "New interface").getCtrl<ctrlTextButton>(0)->getText() == "Off");
     getRow(page, "New interface").setSelection(0, true);

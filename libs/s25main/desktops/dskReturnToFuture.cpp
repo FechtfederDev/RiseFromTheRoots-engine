@@ -25,9 +25,11 @@ struct Entry
 };
 
 /// The pages of the workshop in the order of the column
-constexpr std::array<Entry, 3> ENTRIES{{
-  {gettext_noop("Graphics and extras"), &dskModSettings::isOffered,
-   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(); }},
+constexpr std::array<Entry, 4> ENTRIES{{
+  {gettext_noop("Graphics"), &dskModSettings::isOffered,
+   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(dskModSettings::Page::Graphics); }},
+  {gettext_noop("Game options"), &dskModSettings::isOffered,
+   []() -> std::unique_ptr<Desktop> { return std::make_unique<dskModSettings>(dskModSettings::Page::GameOptions); }},
   {gettext_noop("Asset viewer"), &dskAssetViewer::isOffered,
    []() -> std::unique_ptr<Desktop> { return std::make_unique<dskAssetViewer>(); }},
   {gettext_noop("Texture packs"), &dskTexturePackViewer::isOffered,

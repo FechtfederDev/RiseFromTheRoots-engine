@@ -57,9 +57,11 @@ namespace graphicsMod { namespace menu {
     /// Item of this row alone, also of a prototype: on/off for a row with the stages 0 and 1, else its stages of the
     /// menu. The row may also be in an item of getItems().
     Item makeRowItem(reg::Key key);
-    /// Items of the extensions of the play beyond the original game (the zoom), each player chooses them; the look
-    /// itself is one switch for the players. One item per row (makeRowItem).
-    const std::vector<Item>& getExtras();
+    /// Items of the game options each player chooses, each on or off: the interface (ui_theme) and the extensions of
+    /// the play beyond the original game (the zoom). The look itself is one switch for the players.
+    const std::vector<Item>& getGameOptions();
+    /// Items of the finer settings of the zoom, for development only. One item per row (makeRowItem).
+    const std::vector<Item>& getZoomSettings();
 
     /// Stages of the item: 0 and 1 for an on/off item; the stages of its stage key (and 0 for "off" if it has leads)
     std::vector<unsigned> getStages(const Item& item);

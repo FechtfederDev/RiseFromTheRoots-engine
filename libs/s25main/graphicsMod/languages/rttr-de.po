@@ -1260,15 +1260,26 @@ msgstr "Tür"
 msgid "Standing still"
 msgstr "Stillstand"
 
+#. Page of the interface and the extensions of the play (zoom) in the workshop
 #: libs/s25main/desktops/dskModSettings.cpp
 #: libs/s25main/desktops/dskReturnToFuture.cpp
-msgid "Graphics and extras"
-msgstr "Grafik und Extras"
+msgid "Game options"
+msgstr "Spieloptionen"
 
-#. Tab of the extensions of the play (zoom) on the settings page
+#. Game option: the simplified look far out (far_zoom_lod)
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Far zoom display"
+msgstr "Weitzoom-Darstellung"
+
+#. Game option: quick ticks of the mouse wheel zoom faster and faster (smooth_zoom)
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Exponential wheel acceleration"
+msgstr "Exponentielle Mausradbeschleunigung"
+
+#. Tab of the finer settings of the zoom on the page of the game options, only with the developer menu
 #: libs/s25main/desktops/dskModSettings.cpp
-msgid "Extras"
-msgstr "Extras"
+msgid "Zoom settings"
+msgstr "Zoom-Einstellungen"
 
 #. Above the tabs with the single switches, only with the developer menu
 #: libs/s25main/desktops/dskModSettings.cpp
@@ -1299,11 +1310,6 @@ msgstr "Grafikset von oben"
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "A pack or the original files show their landscape without the new look"
 msgstr "Ein Pack oder die Originaldateien zeigen ihre Landschaft ohne die neue Optik"
-
-#. Tab of the theme of the interface on the settings page
-#: libs/s25main/desktops/dskModSettings.cpp
-msgid "Interface"
-msgstr "Oberfläche"
 
 #. %1% is the key that switches all of the mod (F5)
 #: libs/s25main/desktops/dskModSettings.cpp
