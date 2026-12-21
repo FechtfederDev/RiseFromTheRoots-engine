@@ -500,6 +500,62 @@ BOOST_AUTO_TEST_CASE(DesertEdgeNarrowOnTop)
     BOOST_TEST(checked > 1000u);
 }
 
+BOOST_AUTO_TEST_CASE(IceIsTheTopLayerOfTheLand)
+{
+    // The ice (terrain 1) and the snow (terrain 2) both blend softly above the land (terrain 0). The overlays of the
+    // ice are drawn after those of all land, so its layer lies above the snow: drawn that way, both sides of every edge
+    // show the same (with the ice below the snow, the ice covered whole triangles of snow up to their edges)
+    using graphicsMod::terrainSurface::SoftLayer;
+    const auto orderOf = [](SoftLayer layer) { return static_cast<uint8_t>(layer); };
+    BOOST_TEST(orderOf(SoftLayer::Ice) > orderOf(SoftLayer::AboveLand));
+    BOOST_TEST(orderOf(SoftLayer::Water) > orderOf(SoftLayer::Ice));
+    constexpr uint16_t ICE = 1;
+    std::vector<uint16_t> terrain(2 * W * H);
+    for(unsigned y = 0; y < H; y++)
+        for(unsigned x = 0; x < W; x++)
+            for(unsigned j = 0; j < 2; j++)
+                terrain[(y * W + x) * 2 + j] = static_cast<uint16_t>((x / 3 + y / 4 + j * (x % 2)) % 3);
+    graphicsMod::terrainSurface::Transitions tr;
+    tr.build(W, H, terrain, {true, true, true}, std::vector<bool>(),
+             {orderOf(SoftLayer::Land), orderOf(SoftLayer::Ice), orderOf(SoftLayer::AboveLand)});
+    const auto drawn = [&](unsigned t, const std::array<float, 3>& bary, float n) {
+        std::vector<float> mass(3, 0.f);
+        mass[terrain[t]] = 1.f;
+        const auto range = tr.getOverlays(t);
+        for(const bool ice : {false, true})
+        {
+            for(auto* o = range.first; o != range.second; ++o)
+            {
+                if((o->terrain == ICE) != ice)
+                    continue;
+                const float c = graphicsMod::terrainSurface::getLayerAlpha(
+                  *o, bary, n, graphicsMod::terrainSurface::getMaskAmplitude(false),
+                  graphicsMod::terrainSurface::getMaskSoftness(false));
+                for(float& m : mass)
+                    m *= 1.f - c;
+                mass[o->terrain] += c;
+            }
+        }
+        return mass;
+    };
+    unsigned checked = 0;
+    for(const auto& p : neighbourPairs())
+    {
+        for(const float s : {0.f, 0.3f, 0.5f, 1.f})
+        {
+            for(const float n : {-1.f, 0.f, 0.6f})
+            {
+                const auto a = drawn(p[0], baryAt(p[0], p[2], p[3], s), n);
+                const auto b = drawn(p[1], baryAt(p[1], p[2], p[3], s), n);
+                for(unsigned k = 0; k < 3; k++)
+                    BOOST_TEST(std::fabs(a[k] - b[k]) < 1e-4f);
+                checked++;
+            }
+        }
+    }
+    BOOST_TEST(checked > 1000u);
+}
+
 BOOST_AUTO_TEST_CASE(EdgeWeightsOnlyWhereNeeded)
 {
     // Two triangles of a terrain in another one (ends 2/6): the middle of their edge stays theirs

@@ -39,6 +39,12 @@ using terrainKinds::isRockTerrain;
 using terrainKinds::isSwampTerrain;
 using terrainKinds::isWalkOnly;
 
+using terrainSurface::SoftLayer;
+
+namespace {
+    constexpr uint8_t orderOf(SoftLayer layer) { return static_cast<uint8_t>(layer); }
+} // namespace
+
 /// Data of the terrain surface shader (graphicsMod/TerrainSurface)
 struct TerrainSurfaceData
 {
@@ -595,8 +601,8 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
     // Soft border of the ground only walked on (the layer above the other land, like the snow)
     const bool desertEdge = terrainSurface::getDesertEdge() > 0;
     data->walkOnly.assign(r.getNumTerrains(), false);
-    // (layers: the snow and the ground only walked on above the other land)
-    std::vector<uint8_t> layerOrder(r.getNumTerrains(), 0);
+    // (layers: the snow and the ground only walked on above the other land, the ice above all of them)
+    std::vector<uint8_t> layerOrder(r.getNumTerrains(), orderOf(SoftLayer::Land));
     for(const auto t : r.terrainIndices())
     {
         if(r.get(t).numFrames != 1u)
@@ -639,7 +645,7 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
                 if(const auto mean = lavaSurface::getTextureMeanColor(getTexture(renderer_, t)))
                     data->mountainLooks[t.value].meanColor = *mean;
                 data->hasSnow = true;
-                layerOrder[t.value] = 1;
+                layerOrder[t.value] = orderOf(SoftLayer::AboveLand);
             }
             for(const auto* coords : {&r.get(t).rsuCoords, &r.get(t).usdCoords})
             {
@@ -657,7 +663,7 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
         {
             soft[t.value] = true;
             data->walkOnly[t.value] = true;
-            layerOrder[t.value] = 1;
+            layerOrder[t.value] = isIceTerrain(desc, t) ? orderOf(SoftLayer::Ice) : orderOf(SoftLayer::AboveLand);
         }
     }
     // Cobble ground at the lava (terrainLavaGround): closeness to the lava per node, from the nodes touching a lava
@@ -815,7 +821,7 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
     {
         if(isIceTerrain(desc, t))
         {
-            coastOrder[t.value] = 1;
+            coastOrder[t.value] = orderOf(SoftLayer::Ice);
             // (with the soft border of the ground only walked on, ice and land blend like the other ground)
             coastGroup[t.value] = desertEdge ? 1 : 2;
         } else if(desc.get(t).kind == MapTerrainKind::Water)
@@ -835,7 +841,7 @@ void TerrainHook::Ground::buildSurface(const MapView& desc, unsigned numTriangle
     if(data->coastWater)
     {
         coastSoft[*data->coastWater] = true;
-        coastOrder[*data->coastWater] = 2;
+        coastOrder[*data->coastWater] = orderOf(SoftLayer::Water);
         coastGroup[*data->coastWater] = 0;
         for(unsigned i = 0; i < ids.size(); i++)
         {

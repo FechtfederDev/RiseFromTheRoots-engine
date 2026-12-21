@@ -152,6 +152,17 @@ float evalNoise(const NoiseLayer& layer, const std::array<float, 2>& cells, cons
 /// around the triangle edges. A triangle draws its own terrain first and gets an overlay for every present terrain, its
 /// own too, except the lowest if that is its own. Triangles of a family that is rare around them (single triangles,
 /// narrow tips) keep their terrain in the middle (lonely), so no terrain disappears.
+/// Order of the layers of the soft transitions (the order of Transitions::build, drawn from the lowest): the land, the
+/// snow and the ground only walked on above it, the ice above all land and the water of the coast on top. The ice is
+/// the top layer of the land because its overlays are drawn after those of the land
+enum class SoftLayer : uint8_t
+{
+    Land,
+    AboveLand,
+    Ice,
+    Water
+};
+
 class Transitions
 {
 public:
