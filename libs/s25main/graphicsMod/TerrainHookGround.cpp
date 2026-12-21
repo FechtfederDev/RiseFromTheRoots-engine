@@ -5,6 +5,7 @@
 #include "CaptureMask.h"
 #include "RttrForeachPt.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/TerrainLavaGround.h"
 #include "graphicsMod/TerrainSnow.h"
@@ -387,6 +388,13 @@ namespace {
             image.bgra.assign(pixels, pixels + (static_cast<size_t>(image.width) * image.height * 4u));
         return image;
     }
+
+    /// What the HD ground is drawn from: the switch is looked up by its key, without it the materials
+    hdGround::Source getHdSource()
+    {
+        static const reg::Entry* const entry = reg::find("terrain_hd_materials");
+        return entry && reg::value(reg::keyOf(*entry)) == 0 ? hdGround::Source::Texture : hdGround::Source::Materials;
+    }
 } // namespace
 
 void TerrainHook::Ground::updateHdPaints()
@@ -399,7 +407,7 @@ void TerrainHook::Ground::updateHdPaints()
     // (the original ground drops the textures of a package chosen before; hidden HD keeps them for showing it again)
     if(package && (!hdAssets::isShown() || !hdAssets::isAreaEnabled(hdAssets::Area::World)))
         return;
-    for(const std::string& message : hdGround::sync(package ? package->dir : std::string(), decodePng))
+    for(const std::string& message : hdGround::sync(package ? package->dir : std::string(), decodePng, getHdSource()))
         LOG.write("HD ground: %1%\n") % message;
     if(!package)
         return;

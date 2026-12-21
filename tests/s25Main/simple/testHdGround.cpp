@@ -12,6 +12,7 @@
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <sstream>
@@ -56,6 +57,106 @@ BOOST_AUTO_TEST_CASE(SpecsOfTheGroundBlock)
     BOOST_TEST(specs[0].colorMatch == 0.5f);
     BOOST_TEST(specs[1].pxPerNode == hdg::DEFAULT_PX_PER_NODE);
     BOOST_TEST(specs[1].colorMatch == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(MaterialsAndTheirMix)
+{
+    const auto description = parseJson(R"({"version": 1,
+        "boden_materialien": {"gras": {"datei": "mat/gras.png", "px_pro_knoten": 224},
+                              "erde": {"datei": "mat/erde.png"}},
+        "boden": [{"terrain": "gl_meadow1", "datei": "m1.png", "vielfalt": 0.3, "kante": 0.2, "hoehenblende": 0.35,
+                   "mischung": {"erde": -0.4, "gras": 0.6, "klee": -0.2, "trocken": 0.0, "dunkel": 0.1}},
+                  {"terrain": "gl_steppe", "datei": "steppe.png"}]})");
+    const auto materials = hdg::parseMaterialSpecs(description);
+    BOOST_TEST_REQUIRE(materials.size() == 2u);
+    BOOST_TEST(materials[0].name == "gras");
+    BOOST_TEST(materials[0].file == "mat/gras.png");
+    BOOST_TEST(materials[0].pxPerNode == 224.f);
+    BOOST_TEST(materials[1].pxPerNode == hdg::DEFAULT_PX_PER_NODE);
+    const auto specs = hdg::parseSpecs(description);
+    BOOST_TEST_REQUIRE(specs.size() == 2u);
+    // The materials with the highest leads, highest first
+    BOOST_TEST_REQUIRE(specs[0].mix.size() == hdg::MAX_MATERIALS);
+    BOOST_TEST(specs[0].mix[0].material == "gras");
+    BOOST_TEST(specs[0].mix[1].material == "dunkel");
+    BOOST_TEST(specs[0].mix[2].material == "trocken");
+    BOOST_TEST(specs[0].mix[3].material == "klee");
+    BOOST_TEST(specs[0].mix[3].lead == -0.2f);
+    BOOST_TEST(specs[0].variety == 0.3f);
+    BOOST_TEST(specs[0].edge == 0.2f);
+    BOOST_TEST(specs[0].heightBlend == 0.35f);
+    BOOST_TEST(specs[1].mix.empty());
+    BOOST_TEST(hdg::parseMaterialSpecs(parseJson(R"({"version": 1})")).empty());
+    BOOST_CHECK_THROW(hdg::parseMaterialSpecs(parseJson(R"({"boden_materialien": {"gras": {}}})")), std::runtime_error);
+    BOOST_CHECK_THROW(hdg::parseSpecs(parseJson(R"({"boden": [{"terrain": "a", "datei": "a.png",
+                                                    "mischung": {"gras": 9}}]})")),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(hdg::parseSpecs(parseJson(R"({"boden": [{"terrain": "a", "datei": "a.png", "kante": 0,
+                                                    "mischung": {"gras": 1}}]})")),
+                      std::runtime_error);
+}
+
+BOOST_AUTO_TEST_CASE(SharesOfTheBlendFollowTheLeads)
+{
+    const std::array<float, hdg::MAX_MATERIALS> equal = {{0.f, 0.f, 0.f, 0.f}};
+    const auto even = hdg::getBlendShares(equal, 3, 0.3f, 0.1f);
+    BOOST_TEST(even[0] + even[1] + even[2] == 1.f, boost::test_tools::tolerance(1e-4f));
+    BOOST_TEST(even[3] == 0.f);
+    for(unsigned k = 0; k < 3; k++)
+        BOOST_TEST(even[k] == 1.f / 3.f, boost::test_tools::tolerance(0.1f));
+    // A lead of more than the noise: that material almost alone
+    const auto dominant = hdg::getBlendShares({{2.f, 0.f, -0.2f, -0.4f}}, 4, 0.3f, 0.1f);
+    BOOST_TEST(dominant[0] > 0.95f);
+    // More noise: the others show in patches, in the order of their leads
+    const auto mixed = hdg::getBlendShares({{0.6f, 0.1f, 0.f, -0.4f}}, 4, 0.5f, 0.1f);
+    BOOST_TEST(mixed[0] > mixed[1]);
+    BOOST_TEST(mixed[1] > mixed[2]);
+    BOOST_TEST(mixed[2] > mixed[3]);
+    BOOST_TEST(mixed[1] > 0.05f);
+}
+
+BOOST_AUTO_TEST_CASE(WeightMapIsOneNoisePerMaterial)
+{
+    const auto size = hdg::getWeightMapSize(PERIOD_PX);
+    // (about two texels per node distance, the ground plane is shortened in y)
+    BOOST_TEST(size[0] == 128u);
+    BOOST_TEST(size[1] == 111u);
+    const std::vector<uint8_t> map = hdg::getWeightMap(PERIOD_PX, size[0], size[1]);
+    BOOST_TEST_REQUIRE(map.size() == size_t(size[0]) * size[1] * hdg::MAX_MATERIALS);
+    const size_t n = map.size() / hdg::MAX_MATERIALS;
+    // Per channel mean 0 and deviation 1 (in units of WEIGHT_RANGE: 255 / 2 / 3), the channels independent
+    std::array<double, hdg::MAX_MATERIALS> mean = {}, deviation = {};
+    for(unsigned c = 0; c < hdg::MAX_MATERIALS; c++)
+    {
+        double sum = 0., sumSq = 0.;
+        for(size_t i = 0; i < n; i++)
+        {
+            sum += map[i * hdg::MAX_MATERIALS + c];
+            sumSq += double(map[i * hdg::MAX_MATERIALS + c]) * map[i * hdg::MAX_MATERIALS + c];
+        }
+        mean[c] = sum / n;
+        deviation[c] = std::sqrt(sumSq / n - mean[c] * mean[c]);
+        BOOST_TEST(mean[c] == 127.5, boost::test_tools::tolerance(0.01));
+        BOOST_TEST(deviation[c] == 127.5 / hdg::WEIGHT_RANGE, boost::test_tools::tolerance(0.05));
+    }
+    double covariance = 0.;
+    for(size_t i = 0; i < n; i++)
+        covariance += (map[i * hdg::MAX_MATERIALS] - mean[0]) * (map[i * hdg::MAX_MATERIALS + 1] - mean[1]);
+    BOOST_TEST(std::abs(covariance / n / (deviation[0] * deviation[1])) < 0.3);
+    // Smooth: neighbouring texels differ by a small part of the range (it wraps with the map, read with repeat)
+    unsigned maxStep = 0;
+    for(unsigned y = 0; y < size[1]; y++)
+    {
+        for(unsigned x = 0; x < size[0]; x++)
+        {
+            const size_t i = (size_t(y) * size[0] + x) * hdg::MAX_MATERIALS;
+            const size_t right = (size_t(y) * size[0] + (x + 1) % size[0]) * hdg::MAX_MATERIALS;
+            const size_t below = (size_t((y + 1) % size[1]) * size[0] + x) * hdg::MAX_MATERIALS;
+            maxStep =
+              std::max({maxStep, unsigned(std::abs(map[i] - map[right])), unsigned(std::abs(map[i] - map[below]))});
+        }
+    }
+    BOOST_TEST(maxStep < 64u);
 }
 
 BOOST_AUTO_TEST_CASE(BrokenGroundBlocksAreRejected)
@@ -173,7 +274,7 @@ struct FakeTextureGl
     static void APIENTRY bind(GLenum, GLuint) {}
     static void APIENTRY parameter(GLenum, GLenum, GLint) {}
     static void APIENTRY image(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) {}
-    static void APIENTRY getInteger(GLenum, GLint* value) { *value = 0; }
+    static void APIENTRY getInteger(GLenum name, GLint* value) { *value = name == GL_MAX_TEXTURE_IMAGE_UNITS ? 16 : 0; }
     static void APIENTRY getFloat(GLenum, GLfloat* value) { *value = 16.f; }
     static void APIENTRY parameterFloat(GLenum, GLenum name, GLfloat value)
     {
@@ -288,6 +389,51 @@ BOOST_FIXTURE_TEST_CASE(SwitchingThePackageReadsItsGround, FakeTextureGlFixture)
     BOOST_TEST(!hdg::find("gl_steppe"));
 }
 
+BOOST_FIXTURE_TEST_CASE(TerrainsWithAMixBlendTheirMaterials, FakeTextureGlFixture)
+{
+    const rttr::test::TmpFolder tmp;
+    const bfs::path dir = tmp.get() / "a";
+    bfs::create_directories(dir);
+    bnw::ofstream(dir / "hd.json") << R"({"version": 1, "eintraege": [],
+        "boden_materialien": {"gras": {"datei": "256.png", "px_pro_knoten": 128}, "erde": {"datei": "128.png"},
+                              "fels": {"datei": "broken.png"}},
+        "boden": [{"terrain": "gl_meadow1", "datei": "512.png", "mischung": {"gras": 0.5, "erde": -0.2},
+                   "vielfalt": 0.3},
+                  {"terrain": "gl_meadow2", "datei": "1024.png", "mischung": {"gras": 0.5, "fels": 0.2}},
+                  {"terrain": "gl_steppe", "datei": "64.png"}]})";
+
+    BOOST_TEST(!hdg::sync(dir.string(), decode).empty());
+    const hdg::Tile* meadow = hdg::find("gl_meadow1");
+    BOOST_TEST_REQUIRE(meadow);
+    BOOST_TEST(meadow->numMaterials == 2u);
+    BOOST_TEST(meadow->texture == 0u);
+    BOOST_TEST_REQUIRE(meadow->materials[0]);
+    BOOST_TEST(meadow->materials[0]->size == 256u);
+    BOOST_TEST(meadow->materials[0]->pxPerNode == 128.f);
+    BOOST_TEST(meadow->materials[1]->size == 128u);
+    BOOST_TEST(meadow->leads[1] == -0.2f);
+    BOOST_TEST(meadow->variety == 0.3f);
+    // (the lattice of the cells follows the first material, the mean color is that of the gray images)
+    BOOST_TEST(meadow->size == 256u);
+    BOOST_TEST(meadow->meanColor[0] == 128.f / 255.f, boost::test_tools::tolerance(1e-3f));
+    // A material that cannot be read: its terrain shows its texture
+    const hdg::Tile* meadow2 = hdg::find("gl_meadow2");
+    BOOST_TEST_REQUIRE(meadow2);
+    BOOST_TEST(meadow2->numMaterials == 0u);
+    BOOST_TEST(meadow2->size == 1024u);
+    BOOST_TEST_REQUIRE(hdg::find("gl_steppe"));
+    BOOST_TEST(hdg::find("gl_steppe")->size == 64u);
+
+    // The textures only: every terrain its texture, the materials are not read
+    const GLuint before = FakeTextureGl::nextName;
+    BOOST_TEST(!hdg::sync(dir.string(), decode, hdg::Source::Texture).empty());
+    BOOST_TEST(FakeTextureGl::nextName - before == 3u);
+    meadow = hdg::find("gl_meadow1");
+    BOOST_TEST_REQUIRE(meadow);
+    BOOST_TEST(meadow->numMaterials == 0u);
+    BOOST_TEST(meadow->size == 512u);
+}
+
 BOOST_FIXTURE_TEST_CASE(TexturesAreFilteredAnisotropicallyWhereTheDriverCan, FakeTextureGlFixture)
 {
     const rttr::test::TmpFolder tmp;
@@ -316,6 +462,15 @@ BOOST_AUTO_TEST_CASE(GlslIsPartOfTheTerrainShader)
     BOOST_TEST((glsl.uniforms.at("uHdCells") == glslTest::Variable{"vec4"}));
     BOOST_TEST((glsl.uniforms.at("uHdMean") == glslTest::Variable{"vec3"}));
     BOOST_TEST((glsl.uniforms.at("uHdTint") == glslTest::Variable{"vec3"}));
+    BOOST_TEST((glsl.uniforms.at("uHdMaterials") == glslTest::Variable{"float"}));
+    BOOST_TEST((glsl.uniforms.at("uHdMat") == glslTest::Variable{"sampler2D", hdg::MAX_MATERIALS}));
+    BOOST_TEST((glsl.uniforms.at("uHdMatUv") == glslTest::Variable{"vec4", hdg::MAX_MATERIALS}));
+    BOOST_TEST((glsl.uniforms.at("uHdMatMean") == glslTest::Variable{"vec4", hdg::MAX_MATERIALS}));
+    BOOST_TEST((glsl.uniforms.at("uHdLead") == glslTest::Variable{"vec4"}));
+    BOOST_TEST((glsl.uniforms.at("uHdBlend") == glslTest::Variable{"vec4"}));
+    BOOST_TEST((glsl.uniforms.at("uHdWeights") == glslTest::Variable{"sampler2D"}));
+    BOOST_TEST((glsl.uniforms.at("uHdWeightScale") == glslTest::Variable{"vec2"}));
+    BOOST_TEST(glsl.constants.at("HD_WEIGHT_RANGE") == hdg::WEIGHT_RANGE);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

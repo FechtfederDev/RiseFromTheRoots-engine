@@ -6,6 +6,7 @@
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "helpers/containerUtils.h"
 #include <glad/glad.h>
@@ -17,6 +18,7 @@
 #include <memory>
 #include <stdexcept>
 #include <unordered_map>
+#include <utility>
 
 namespace graphicsMod::hdGround {
 
@@ -28,18 +30,30 @@ namespace {
         gl::Texture texture;
         Tile tile;
     };
+    struct LoadedMaterial
+    {
+        gl::Texture texture;
+        Material material;
+    };
 
     struct Uniforms
     {
         unsigned program = 0;
         GLint on = -1, texture = -1, uv = -1, cell = -1, cells = -1, mean = -1, tint = -1;
+        GLint materials = -1, materialTextures = -1, materialUv = -1, materialMean = -1, leads = -1, blend = -1,
+              weights = -1, weightScale = -1;
     };
 
     struct State
     {
-        /// Folder of the package the tiles are from; nullopt: nothing read yet
+        /// Folder of the package the tiles are from and the source they were read for; nullopt: nothing read yet
         std::optional<std::string> dir;
+        Source source = Source::Materials;
+        std::unordered_map<std::string, std::unique_ptr<LoadedMaterial>> materials;
         std::unordered_map<std::string, std::unique_ptr<LoadedTile>> tiles;
+        /// The weight map of the map with this period
+        gl::Texture weights;
+        std::array<float, 2> weightPeriod = {};
         Uniforms uniforms;
     };
     /// The textures belong to a GL context: a new one reads the package again
@@ -55,6 +69,9 @@ namespace {
     {
         State& s = state();
         s.tiles.clear();
+        s.materials.clear();
+        s.weights.reset();
+        s.weightPeriod = {};
         s.dir.reset();
         s.uniforms = Uniforms{};
     }
@@ -99,9 +116,10 @@ namespace {
         return texture;
     }
 
-    std::unique_ptr<LoadedTile> loadTile(const Spec& spec, const boost::filesystem::path& dir, const Decoder& decode)
+    /// The image of a texture of the package: square, power of two, 4 bytes per pixel
+    Image readImage(const boost::filesystem::path& path, const Decoder& decode)
     {
-        const Image image = decode((dir / spec.file).string());
+        Image image = decode(path.string());
         if(!isValidSize(image.width, image.height))
         {
             throw std::runtime_error("the image must be square with an edge of a power of two in ["
@@ -111,6 +129,12 @@ namespace {
         }
         if(image.bgra.size() != static_cast<size_t>(image.width) * image.height * 4u)
             throw std::runtime_error("the image has not 4 bytes per pixel");
+        return image;
+    }
+
+    std::unique_ptr<LoadedTile> loadTile(const Spec& spec, const boost::filesystem::path& dir, const Decoder& decode)
+    {
+        const Image image = readImage(dir / spec.file, decode);
         auto loaded = std::make_unique<LoadedTile>();
         loaded->texture = upload(image);
         loaded->tile.texture = loaded->texture.get();
@@ -119,6 +143,139 @@ namespace {
         loaded->tile.colorMatch = spec.colorMatch;
         loaded->tile.meanColor = getMeanColor(image);
         return loaded;
+    }
+
+    std::unique_ptr<LoadedMaterial> loadMaterial(const MaterialSpec& spec, const boost::filesystem::path& dir,
+                                                 const Decoder& decode)
+    {
+        const Image image = readImage(dir / spec.file, decode);
+        auto loaded = std::make_unique<LoadedMaterial>();
+        loaded->texture = upload(image);
+        Material& material = loaded->material;
+        material.texture = loaded->texture.get();
+        material.size = image.width;
+        material.pxPerNode = spec.pxPerNode;
+        const std::array<float, 3> color = getMeanColor(image);
+        double height = 0.;
+        for(size_t i = 3; i < image.bgra.size(); i += 4u)
+            height += image.bgra[i];
+        material.mean = {{color[0], color[1], color[2],
+                          static_cast<float>(height / (255.0 * static_cast<double>(image.bgra.size() / 4u)))}};
+        return loaded;
+    }
+
+    /// The blend of the materials of spec (all of them read), nullptr if one is missing
+    std::unique_ptr<LoadedTile> makeBlend(const Spec& spec, const State& s)
+    {
+        auto loaded = std::make_unique<LoadedTile>();
+        Tile& tile = loaded->tile;
+        for(const MaterialLead& m : spec.mix)
+        {
+            const auto it = s.materials.find(m.material);
+            if(it == s.materials.end())
+                return nullptr;
+            tile.materials[tile.numMaterials] = &it->second->material;
+            tile.leads[tile.numMaterials] = m.lead;
+            tile.numMaterials++;
+        }
+        // (the lattice of the cells follows the first material)
+        tile.size = tile.materials[0]->size;
+        tile.pxPerNode = tile.materials[0]->pxPerNode;
+        tile.colorMatch = spec.colorMatch;
+        tile.variety = spec.variety;
+        tile.edge = spec.edge;
+        tile.heightBlend = spec.heightBlend;
+        const auto shares = getBlendShares(tile.leads, tile.numMaterials, tile.variety, tile.edge);
+        for(unsigned i = 0; i < tile.numMaterials; i++)
+        {
+            for(unsigned c = 0; c < 3; c++)
+                tile.meanColor[c] += shares[i] * tile.materials[i]->mean[c];
+        }
+        return loaded;
+    }
+
+    /// The fragment shader has texture units for the materials and the weight map
+    bool hasMaterialUnits()
+    {
+        GLint units = 0;
+        glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
+        return std::cmp_greater(units, WEIGHT_UNIT);
+    }
+
+    float checkValue(float value, const std::string& key, float minValue, float maxValue, const std::string& owner)
+    {
+        if(value < minValue || value > maxValue || std::isnan(value))
+        {
+            throw std::runtime_error("'" + key + "' of " + owner + " must be in [" + std::to_string(minValue) + ", "
+                                     + std::to_string(maxValue) + "]");
+        }
+        return value;
+    }
+    float readValue(const boost::property_tree::ptree& element, const std::string& key, float fallback, float minValue,
+                    float maxValue, const std::string& owner)
+    {
+        return checkValue(element.get<float>(key, fallback), key, minValue, maxValue, owner);
+    }
+
+    /// Weight map: texels per node distance and at most per axis (a map of 1024 nodes then has 2 texels per node)
+    constexpr float WEIGHT_TEXELS_PER_NODE = 2.f;
+    constexpr unsigned MAX_WEIGHT_TEXELS = 2048;
+    /// Its noise: three octaves as the patches of the ground (waves of 8, 4 and 2 node distances; 2 texels per node
+    /// keep the shortest smooth with linear filtering), each channel and octave on a lattice of its own rotation
+    constexpr std::array<float, 3> WEIGHT_WAVE_NODES = {{8.f, 4.f, 2.f}};
+    constexpr std::array<float, 3> WEIGHT_OCTAVE_AMPLITUDES = {{0.55f, 0.3f, 0.15f}};
+    constexpr std::array<std::array<float, 2>, MAX_MATERIALS * WEIGHT_WAVE_NODES.size()> WEIGHT_ROTATIONS = {
+      {{{1.f, 2.f}},
+       {{2.f, 1.f}},
+       {{1.f, 3.f}},
+       {{3.f, 1.f}},
+       {{2.f, 3.f}},
+       {{3.f, 2.f}},
+       {{1.f, 4.f}},
+       {{4.f, 1.f}},
+       {{3.f, 4.f}},
+       {{4.f, 3.f}},
+       {{2.f, 5.f}},
+       {{5.f, 2.f}}}};
+    /// Map whose weight map gives the samples for getBlendShares (64 x 64 nodes)
+    constexpr std::array<float, 2> SAMPLE_PERIOD_PX = {
+      {64.f * frame::NODE_DX, 64.f * frame::NODE_DX / 2.f * frame::GROUND_Y_SCALE}};
+    /// Lead of an unused slot of the shader: never within the edge of the highest value
+    constexpr float UNUSED_LEAD = -1000.f;
+    /// Floats of the uniforms with a vec4 per material slot
+    constexpr size_t MATERIAL_VEC4S = 4 * MAX_MATERIALS;
+
+    /// Value of a texel of the weight map
+    float fromWeightByte(uint8_t value) { return ((static_cast<float>(value) / 127.5f) - 1.f) * WEIGHT_RANGE; }
+
+    /// The weight map of the sample map, decoded
+    const std::vector<float>& getSamples()
+    {
+        static const std::vector<float> samples = [] {
+            const auto size = getWeightMapSize(SAMPLE_PERIOD_PX);
+            const std::vector<uint8_t> map = getWeightMap(SAMPLE_PERIOD_PX, size[0], size[1]);
+            std::vector<float> values(map.size());
+            std::ranges::transform(map, values.begin(), fromWeightByte);
+            return values;
+        }();
+        return samples;
+    }
+
+    void uploadWeights(gl::Texture& texture, const std::array<float, 2>& periodPx)
+    {
+        const auto size = getWeightMapSize(periodPx);
+        const std::vector<uint8_t> map = getWeightMap(periodPx, size[0], size[1]);
+        texture.create();
+        GLint prev = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+        glBindTexture(GL_TEXTURE_2D, texture.get());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(size[0]), static_cast<GLsizei>(size[1]), 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, map.data());
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prev));
     }
 
     /// Whole repeats of a length over a period (at least 1), as a factor per ground pixel
@@ -146,17 +303,49 @@ std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description)
         spec.file = element.get<std::string>("datei", "");
         if(spec.terrain.empty() || spec.file.empty())
             throw std::runtime_error("every element of 'boden' needs 'terrain' and 'datei'");
-        spec.pxPerNode = element.get<float>("px_pro_knoten", DEFAULT_PX_PER_NODE);
-        if(spec.pxPerNode < 1.f || spec.pxPerNode > static_cast<float>(MAX_TEXTURE_SIZE) || std::isnan(spec.pxPerNode))
-            throw std::runtime_error("'px_pro_knoten' of " + spec.terrain + " must be in [1, "
-                                     + std::to_string(MAX_TEXTURE_SIZE) + "]");
-        spec.colorMatch = element.get<float>("farbangleich", 0.f);
-        if(spec.colorMatch < 0.f || spec.colorMatch > 1.f || std::isnan(spec.colorMatch))
-            throw std::runtime_error("'farbangleich' of " + spec.terrain + " must be in [0, 1]");
+        spec.pxPerNode = readValue(element, "px_pro_knoten", DEFAULT_PX_PER_NODE, 1.f,
+                                   static_cast<float>(MAX_TEXTURE_SIZE), spec.terrain);
+        spec.colorMatch = readValue(element, "farbangleich", 0.f, 0.f, 1.f, spec.terrain);
+        if(const auto mix = element.get_child_optional("mischung"))
+        {
+            for(const auto& lead : *mix)
+            {
+                spec.mix.push_back(MaterialLead{lead.first, checkValue(lead.second.get_value<float>(), "mischung",
+                                                                       -MAX_BLEND_VALUE, MAX_BLEND_VALUE, spec.terrain)});
+            }
+            // (the materials with the highest leads, the others would hardly ever show)
+            std::ranges::stable_sort(spec.mix,
+                                     [](const MaterialLead& a, const MaterialLead& b) { return a.lead > b.lead; });
+            if(spec.mix.size() > MAX_MATERIALS)
+                spec.mix.resize(MAX_MATERIALS);
+            spec.variety = readValue(element, "vielfalt", spec.variety, 0.f, MAX_BLEND_VALUE, spec.terrain);
+            spec.edge = readValue(element, "kante", spec.edge, 1e-3f, MAX_BLEND_VALUE, spec.terrain);
+            spec.heightBlend = readValue(element, "hoehenblende", spec.heightBlend, 0.f, MAX_BLEND_VALUE, spec.terrain);
+        }
         const bool twice =
           helpers::containsIf(specs, [&](const Spec& other) { return other.terrain == spec.terrain; });
         if(twice)
             throw std::runtime_error("terrain " + spec.terrain + " is twice in 'boden'");
+        specs.push_back(spec);
+    }
+    return specs;
+}
+
+std::vector<MaterialSpec> parseMaterialSpecs(const boost::property_tree::ptree& description)
+{
+    std::vector<MaterialSpec> specs;
+    const auto materials = description.get_child_optional("boden_materialien");
+    if(!materials)
+        return specs;
+    for(const auto& child : *materials)
+    {
+        MaterialSpec spec;
+        spec.name = child.first;
+        spec.file = child.second.get<std::string>("datei", "");
+        if(spec.name.empty() || spec.file.empty())
+            throw std::runtime_error("every element of 'boden_materialien' needs a name and 'datei'");
+        spec.pxPerNode = readValue(child.second, "px_pro_knoten", DEFAULT_PX_PER_NODE, 1.f,
+                                   static_cast<float>(MAX_TEXTURE_SIZE), spec.name);
         specs.push_back(spec);
     }
     return specs;
@@ -182,31 +371,67 @@ std::array<float, 3> getMeanColor(const Image& image)
     return mean;
 }
 
-std::vector<std::string> sync(const std::string& dir, const Decoder& decode)
+std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Source source)
 {
     State& s = state();
     std::vector<std::string> messages;
-    if(s.dir == dir)
+    if(s.dir == dir && s.source == source)
         return messages;
     s.tiles.clear();
+    s.materials.clear();
     s.dir = dir;
+    s.source = source;
     if(dir.empty())
         return messages;
     const boost::filesystem::path dirPath(dir);
     const std::string descPath = (dirPath / "hd.json").string();
     std::vector<Spec> specs;
+    std::vector<MaterialSpec> materialSpecs;
     try
     {
         boost::property_tree::ptree tree;
         boost::property_tree::read_json(descPath, tree);
         specs = parseSpecs(tree);
+        materialSpecs = parseMaterialSpecs(tree);
     } catch(const std::exception& e)
     {
         messages.push_back("cannot read " + descPath + ": " + e.what());
         return messages;
     }
+    const bool blend = source == Source::Materials && !materialSpecs.empty();
+    if(blend && !hasMaterialUnits())
+        messages.push_back("too few texture units for the materials, the terrains show their textures");
+    if(blend && hasMaterialUnits())
+    {
+        // (only the materials some terrain blends)
+        for(const MaterialSpec& spec : materialSpecs)
+        {
+            const bool used = helpers::containsIf(specs, [&](const Spec& t) {
+                return helpers::containsIf(t.mix, [&](const MaterialLead& m) { return m.material == spec.name; });
+            });
+            if(!used)
+                continue;
+            try
+            {
+                s.materials[spec.name] = loadMaterial(spec, dirPath, decode);
+            } catch(const std::exception& e)
+            {
+                messages.push_back("material " + spec.name + " is missing, " + spec.file + ": " + e.what());
+            }
+        }
+    }
+    unsigned numBlends = 0;
     for(const Spec& spec : specs)
     {
+        if(!spec.mix.empty() && !s.materials.empty())
+        {
+            if(auto loaded = makeBlend(spec, s))
+            {
+                s.tiles[spec.terrain] = std::move(loaded);
+                numBlends++;
+                continue;
+            }
+        }
         try
         {
             s.tiles[spec.terrain] = loadTile(spec, dirPath, decode);
@@ -217,8 +442,9 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode)
     }
     if(!specs.empty())
     {
-        messages.push_back(std::to_string(s.tiles.size()) + " of " + std::to_string(specs.size()) + " terrains from "
-                           + descPath);
+        messages.push_back(std::to_string(s.tiles.size()) + " of " + std::to_string(specs.size()) + " terrains ("
+                           + std::to_string(numBlends) + " blended of " + std::to_string(s.materials.size())
+                           + " materials) from " + descPath);
     }
     return messages;
 }
@@ -243,6 +469,82 @@ std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<fl
             tint[c] = 1.f + (tile.colorMatch * (((*originalMean)[c] / tile.meanColor[c]) - 1.f));
     }
     return tint;
+}
+
+std::array<float, MAX_MATERIALS> getBlendShares(const std::array<float, MAX_MATERIALS>& leads, unsigned numMaterials,
+                                                float variety, float edge)
+{
+    numMaterials = std::min(numMaterials, MAX_MATERIALS);
+    std::array<double, MAX_MATERIALS> sum = {};
+    const std::vector<float>& samples = getSamples();
+    for(size_t i = 0; i + MAX_MATERIALS <= samples.size(); i += MAX_MATERIALS)
+    {
+        std::array<float, MAX_MATERIALS> value = {};
+        float top = UNUSED_LEAD;
+        for(unsigned k = 0; k < numMaterials; k++)
+        {
+            value[k] = leads[k] + (variety * samples[i + k]);
+            top = std::max(top, value[k]);
+        }
+        float total = 0.f;
+        for(unsigned k = 0; k < numMaterials; k++)
+        {
+            value[k] = std::max(value[k] - top + edge, 0.f);
+            total += value[k];
+        }
+        for(unsigned k = 0; k < numMaterials && total > 0.f; k++)
+            sum[k] += value[k] / total;
+    }
+    const auto numSamples = static_cast<double>(samples.size()) / MAX_MATERIALS;
+    std::array<float, MAX_MATERIALS> shares = {};
+    for(unsigned k = 0; k < numMaterials; k++)
+        shares[k] = static_cast<float>(sum[k] / numSamples);
+    return shares;
+}
+
+std::array<unsigned, 2> getWeightMapSize(const std::array<float, 2>& periodPx)
+{
+    std::array<unsigned, 2> size;
+    for(unsigned i = 0; i < 2; i++)
+    {
+        const float texels = std::round(periodPx[i] / frame::NODE_DX * WEIGHT_TEXELS_PER_NODE);
+        size[i] = static_cast<unsigned>(std::clamp(texels, 1.f, static_cast<float>(MAX_WEIGHT_TEXELS)));
+    }
+    return size;
+}
+
+std::vector<uint8_t> getWeightMap(const std::array<float, 2>& periodPx, unsigned width, unsigned height)
+{
+    const size_t numTexels = static_cast<size_t>(width) * height;
+    std::vector<uint8_t> map(numTexels * MAX_MATERIALS);
+    std::vector<float> noise(numTexels);
+    for(unsigned c = 0; c < MAX_MATERIALS; c++)
+    {
+        std::ranges::fill(noise, 0.f);
+        for(unsigned o = 0; o < WEIGHT_WAVE_NODES.size(); o++)
+        {
+            const std::array<float, 2>& rotation = WEIGHT_ROTATIONS[(c * WEIGHT_WAVE_NODES.size()) + o];
+            const auto base = worldNoise::getBase(WEIGHT_WAVE_NODES[o] * frame::NODE_DX, rotation, periodPx);
+            const std::vector<uint8_t> layer = worldNoise::bake(base, rotation, width, height);
+            for(size_t i = 0; i < numTexels; i++)
+                noise[i] += WEIGHT_OCTAVE_AMPLITUDES[o] * ((static_cast<float>(layer[i]) / 127.5f) - 1.f);
+        }
+        // (mean 0 and standard deviation 1 over the map, as the leads are given in it)
+        double sum = 0., sumSq = 0.;
+        for(const float v : noise)
+        {
+            sum += v;
+            sumSq += static_cast<double>(v) * v;
+        }
+        const double mean = sum / static_cast<double>(numTexels);
+        const double deviation = std::sqrt(std::max((sumSq / static_cast<double>(numTexels)) - (mean * mean), 1e-12));
+        for(size_t i = 0; i < numTexels; i++)
+        {
+            const double v = (noise[i] - mean) / deviation / WEIGHT_RANGE;
+            map[(i * MAX_MATERIALS) + c] = static_cast<uint8_t>(std::lround((std::clamp(v, -1., 1.) + 1.) * 127.5));
+        }
+    }
+    return map;
 }
 
 Lattice getLattice(float pxPerNode, unsigned textureSize, const std::array<float, 2>& periodPx)
@@ -292,6 +594,14 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
         u.cells = loc("uHdCells");
         u.mean = loc("uHdMean");
         u.tint = loc("uHdTint");
+        u.materials = loc("uHdMaterials");
+        u.materialTextures = loc("uHdMat");
+        u.materialUv = loc("uHdMatUv");
+        u.materialMean = loc("uHdMatMean");
+        u.leads = loc("uHdLead");
+        u.blend = loc("uHdBlend");
+        u.weights = loc("uHdWeights");
+        u.weightScale = loc("uHdWeightScale");
     }
     if(u.on < 0)
         return false;
@@ -305,8 +615,44 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
     glUniform1f(u.on, 1.f);
     GLint active = GL_TEXTURE0;
     glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
-    glActiveTexture(GL_TEXTURE0 + TEXTURE_UNIT);
-    glBindTexture(GL_TEXTURE_2D, tile.texture);
+    if(tile.numMaterials == 0)
+    {
+        glUniform1f(u.materials, 0.f);
+        glActiveTexture(GL_TEXTURE0 + TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, tile.texture);
+    } else
+    {
+        if(!s.weights.isValid() || s.weightPeriod != periodPx)
+        {
+            uploadWeights(s.weights, periodPx);
+            s.weightPeriod = periodPx;
+        }
+        std::array<GLint, MAX_MATERIALS> units;
+        std::array<float, MATERIAL_VEC4S> uv = {}, mean = {};
+        std::array<float, MAX_MATERIALS> leads;
+        for(unsigned k = 0; k < MAX_MATERIALS; k++)
+        {
+            // (an unused slot repeats the first material, the shader does not sample it)
+            const Material& material = *tile.materials[k < tile.numMaterials ? k : 0];
+            units[k] = static_cast<GLint>(MATERIAL_UNIT + k);
+            glActiveTexture(GL_TEXTURE0 + MATERIAL_UNIT + k);
+            glBindTexture(GL_TEXTURE_2D, material.texture);
+            const Lattice own = getLattice(material.pxPerNode, material.size, periodPx);
+            std::ranges::copy(own.uv, uv.begin() + (4 * k));
+            std::ranges::copy(material.mean, mean.begin() + (4 * k));
+            leads[k] = k < tile.numMaterials ? tile.leads[k] : UNUSED_LEAD;
+        }
+        glActiveTexture(GL_TEXTURE0 + WEIGHT_UNIT);
+        glBindTexture(GL_TEXTURE_2D, s.weights.get());
+        glUniform1f(u.materials, 1.f);
+        glUniform1iv(u.materialTextures, MAX_MATERIALS, units.data());
+        glUniform4fv(u.materialUv, MAX_MATERIALS, uv.data());
+        glUniform4fv(u.materialMean, MAX_MATERIALS, mean.data());
+        glUniform4fv(u.leads, 1, leads.data());
+        glUniform4f(u.blend, tile.variety, tile.edge, tile.heightBlend, static_cast<float>(tile.numMaterials));
+        glUniform1i(u.weights, static_cast<GLint>(WEIGHT_UNIT));
+        glUniform2f(u.weightScale, 1.f / periodPx[0], 1.f / periodPx[1]);
+    }
     glActiveTexture(static_cast<GLenum>(active));
     glUniform1i(u.texture, static_cast<GLint>(TEXTURE_UNIT));
     glUniform4fv(u.uv, 1, lattice.uv.data());

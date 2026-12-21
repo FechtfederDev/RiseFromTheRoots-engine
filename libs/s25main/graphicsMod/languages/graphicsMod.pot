@@ -223,6 +223,14 @@ msgstr ""
 msgid "HD graphics (F6)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "HD ground textures"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "HD ground: blend of materials (0 one texture per terrain)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "HD in the world"
 msgstr ""

@@ -25,6 +25,13 @@
 /// "farbangleich" (0..1: how far the mean color is moved to that of the original texture, 0 without it). A terrain
 /// without an element keeps its original texture.
 ///
+/// Materials: the optional block "boden_materialien" names tileable textures by name ("datei", "px_pro_knoten"), color
+/// with the light baked in RGB and the height in A. An element of "boden" with "mischung" (lead per material name)
+/// blends up to MAX_MATERIALS of them in the shader instead of showing its texture: per pixel each material gets its
+/// lead, plus "vielfalt" times a noise of its own over the map (getWeightMap) and "hoehenblende" times its height
+/// against its mean height; the materials within "kante" of the highest value are blended by their distance to it
+/// (the grass grows over the soil along its own relief). The texture "datei" stays the fallback (Source::Texture).
+///
 /// Display only: nothing in game state, savegames, replays or network changes. Game independent: the caller gives the
 /// folder of the package chosen for the ground (hdAssets::selectGroundPackage) and a decoder for its images, the shader
 /// gets the texture of a terrain by its name. Without a package the ground is as before (bit identical).
@@ -36,6 +43,18 @@ constexpr float DEFAULT_PX_PER_NODE = 64.f;
 constexpr unsigned MIN_TEXTURE_SIZE = 64;
 constexpr unsigned MAX_TEXTURE_SIZE = 4096;
 
+/// Most materials one terrain blends (the shader samples each of them)
+constexpr unsigned MAX_MATERIALS = 4;
+/// Largest value of "vielfalt", "kante" and "hoehenblende" (in standard deviations of the noise)
+constexpr float MAX_BLEND_VALUE = 4.f;
+
+/// Lead of a material in the blend of a terrain (in standard deviations of the noise of the weight map)
+struct MaterialLead
+{
+    std::string material;
+    float lead = 0.f;
+};
+
 /// One element of the block "boden"
 struct Spec
 {
@@ -45,10 +64,28 @@ struct Spec
     float pxPerNode = DEFAULT_PX_PER_NODE;
     /// 0..1, see getTint
     float colorMatch = 0.f;
+    /// Materials to blend, at most MAX_MATERIALS with the highest leads ("mischung"; empty: the texture)
+    std::vector<MaterialLead> mix;
+    /// Amplitude of the noise per material ("vielfalt"), width of the blend ("kante"), weight of the height of the
+    /// materials ("hoehenblende")
+    float variety = 0.f;
+    float edge = 0.1f;
+    float heightBlend = 0.f;
 };
 /// Elements of the block "boden" of a package description (empty without it). Throws std::runtime_error for an element
 /// without terrain or file, a second element of the same terrain or a value out of range.
 std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description);
+
+/// One element of the block "boden_materialien"
+struct MaterialSpec
+{
+    std::string name;
+    std::string file;
+    float pxPerNode = DEFAULT_PX_PER_NODE;
+};
+/// Elements of the block "boden_materialien" (empty without it). Throws std::runtime_error for an element without
+/// file or a value out of range.
+std::vector<MaterialSpec> parseMaterialSpecs(const boost::property_tree::ptree& description);
 
 /// Decoded image: BGRA, 8 bit per channel, rows from the top
 struct Image
@@ -63,20 +100,47 @@ bool isValidSize(unsigned width, unsigned height);
 /// Mean color (RGB 0..1) of an image
 std::array<float, 3> getMeanColor(const Image& image);
 
-/// Texture of a terrain, uploaded with mipmaps and anisotropic filtering where the driver has it
-struct Tile
+/// Texture of a material, uploaded with mipmaps and anisotropic filtering where the driver has it
+struct Material
 {
     unsigned texture = 0;
     unsigned size = 0;
     float pxPerNode = DEFAULT_PX_PER_NODE;
+    /// Mean color (RGB 0..1) and mean height (A 0..1)
+    std::array<float, 4> mean = {};
+};
+
+/// Ground of a terrain: its texture (uploaded as a Material) or a blend of materials
+struct Tile
+{
+    /// The texture (texture 0 when the materials are blended)
+    unsigned texture = 0;
+    unsigned size = 0;
+    float pxPerNode = DEFAULT_PX_PER_NODE;
     float colorMatch = 0.f;
+    /// Mean color of the ground (of the blend: the materials by their expected shares, getBlendShares)
     std::array<float, 3> meanColor = {};
+    /// The blended materials and their leads, the first numMaterials used
+    std::array<const Material*, MAX_MATERIALS> materials = {};
+    std::array<float, MAX_MATERIALS> leads = {};
+    unsigned numMaterials = 0;
+    float variety = 0.f, edge = 0.f, heightBlend = 0.f;
+};
+
+/// What the ground of a terrain with materials is drawn from
+enum class Source
+{
+    /// The texture of the terrain (one texture per terrain, the cheaper one)
+    Texture,
+    /// The blend of its materials
+    Materials
 };
 
 /// Makes the textures of the package in folder dir the current ones (dir empty: none). Reads the description and the
-/// images only when dir differs from the folder of the current ones; an image that cannot be used leaves its terrain
-/// original. Needs the GL context. Returns lines for the log (empty when nothing was read).
-std::vector<std::string> sync(const std::string& dir, const Decoder& decode);
+/// images only when dir or source differ from the current ones; a terrain is blended if source is Materials, it has a
+/// mix and all of its materials could be read, else it shows its texture; an image that cannot be used leaves its
+/// terrain original. Needs the GL context. Returns lines for the log (empty when nothing was read).
+std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Source source = Source::Materials);
 /// Texture of the terrain with this name in the current package, nullptr if it has none
 const Tile* find(const std::string& terrain);
 
@@ -90,6 +154,19 @@ struct Paint
     const Tile* tile = nullptr;
     std::array<float, 3> tint = {{1.f, 1.f, 1.f}};
 };
+
+/// Expected share of each material in the blend of a terrain over the map (height left out), for its mean color
+std::array<float, MAX_MATERIALS> getBlendShares(const std::array<float, MAX_MATERIALS>& leads, unsigned numMaterials,
+                                                float variety, float edge);
+
+/// The noise of the weight map over one period of the map (ground pixels): RGBA, one channel per material slot, each
+/// with mean 0 and standard deviation 1 over the map, mapped from -WEIGHT_RANGE..WEIGHT_RANGE to 0..255, width x
+/// height texels (getWeightMapSize). Read with linear filtering and repeat at ground / period.
+std::vector<uint8_t> getWeightMap(const std::array<float, 2>& periodPx, unsigned width, unsigned height);
+/// Largest absolute value of the noise the weight map keeps
+constexpr float WEIGHT_RANGE = 3.f;
+/// Texels of the weight map over one period of the map (about WEIGHT_TEXELS_PER_NODE per node distance)
+std::array<unsigned, 2> getWeightMapSize(const std::array<float, 2>& periodPx);
 
 /// Mapping of the ground position (world pixels, y on the ground plane as the noise of the terrain surface) to the
 /// texture and to the lattice of the cells, both repeating a whole number of times over one period of the map, so the
@@ -115,8 +192,10 @@ std::array<int, 2> wrapCorner(int x, int y, const Lattice& lattice);
 /// the fragment shader of the terrain surface before main
 const char* getGlsl();
 
-/// Texture unit of the HD ground texture
+/// Texture units of the HD ground texture, of the first material (the others follow) and of the weight map
 constexpr unsigned TEXTURE_UNIT = 8;
+constexpr unsigned MATERIAL_UNIT = TEXTURE_UNIT + 1;
+constexpr unsigned WEIGHT_UNIT = MATERIAL_UNIT + MAX_MATERIALS;
 
 /// For terrainSurface::DrawScope: sets the uniforms in the current program and binds the texture. Returns false
 /// (uniform uHdOn = 0) if paint is nullptr or has no tile. periodPx: period of the map in ground pixels
