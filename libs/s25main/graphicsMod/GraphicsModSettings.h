@@ -52,16 +52,17 @@ struct GraphicsModSettings
     KeyType allKey = KeyType::F5;
     /// Key opening the console of the mod, with dev_menu the developer menu
     KeyType hdKey = KeyType::F6;
-    /// Key switching the shaders (world look with water, terrain and coast)
+    /// Key switching the shaders (world look with water, terrain and coast), only with devMenu
     KeyType shaderKey = KeyType::F7;
-    /// Key switching a single feature, see featureKeyTarget
+    /// Key switching a single feature, see featureKeyTarget, only with devMenu
     KeyType featureKey = KeyType::F4;
     /// Feature switched by featureKey, name as in graphicsMod::modKeys::getFeatureName ("shore", "terrain"...).
     /// Unknown names: the key does nothing.
     std::string featureKeyTarget = "shore";
     /// Developer menu of the graphics mod (iwGraphicsMod: the single switches are for development only): the HD
-    /// key opens and closes a window with all switches of graphicsMod::switches instead of switching the HD graphics.
-    /// Off (default): the HD key as before.
+    /// key opens and closes a window with all switches of graphicsMod::switches instead of the console, and the shader
+    /// and feature keys switch their parts of the new look. Off (default): the HD key opens the console, the shader
+    /// and feature keys go on to the game.
     bool devMenu = false;
     /// The switches are still those of the original because no start with a package of the mod has set them: the next
     /// one gives the recommended look (newLook::applyAtStart). Loading settings without a switch sets it, as the game

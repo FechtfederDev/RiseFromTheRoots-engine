@@ -359,15 +359,20 @@ BOOST_AUTO_TEST_CASE(WithoutASetTheKeysOfTheModDoNothing)
     chooseEveryOption();
     startWithFolder();
     BOOST_TEST_REQUIRE(graphicsMod::withoutGraphics::isOn());
-    for(const KeyType key : {settings.allKey, settings.hdKey, settings.shaderKey, settings.featureKey})
+    // Also the keys of the developer menu
+    for(const bool devMenu : {false, true})
     {
-        BOOST_TEST_CONTEXT(GraphicsModSettings::getKeyName(key))
+        settings.devMenu = devMenu;
+        for(const KeyType key : {settings.allKey, settings.hdKey, settings.shaderKey, settings.featureKey})
         {
-            const KeyEvent ke(key);
-            BOOST_TEST(graphicsMod::modKeys::onKey(ke, settings).empty());
-            BOOST_TEST(!graphicsMod::modKeys::turnsInterfaceOn(ke, settings));
-            BOOST_TEST((graphicsMod::modKeys::getWindowOfHdKey(ke, settings, graphicsMod::newLook::isAvailable())
-                        == graphicsMod::modKeys::KeyWindow::None));
+            BOOST_TEST_CONTEXT(GraphicsModSettings::getKeyName(key) << " dev_menu " << devMenu)
+            {
+                const KeyEvent ke(key);
+                BOOST_TEST(graphicsMod::modKeys::onKey(ke, settings).empty());
+                BOOST_TEST(!graphicsMod::modKeys::turnsInterfaceOn(ke, settings));
+                BOOST_TEST((graphicsMod::modKeys::getWindowOfHdKey(ke, settings, graphicsMod::newLook::isAvailable())
+                            == graphicsMod::modKeys::KeyWindow::None));
+            }
         }
     }
     BOOST_TEST(graphicsMod::reg::value(graphicsMod::reg::Key::ui_theme) == 0);

@@ -77,6 +77,16 @@ BOOST_AUTO_TEST_SUITE(ModKeysSuite)
 BOOST_AUTO_TEST_CASE(KeysOfTheSettings)
 {
     GraphicsModSettings settings;
+    // Players switch the new look only as a whole: without the developer menu the shader and feature keys stay with
+    // the game (F7 of the cheat mode)
+    BOOST_TEST(!settings.devMenu);
+    BOOST_TEST((mk::getAction(key(KeyType::F5), settings) == mk::Action::All));
+    BOOST_TEST((mk::getAction(key(KeyType::F6), settings) == mk::Action::Hd));
+    BOOST_TEST((mk::getAction(key(KeyType::F7), settings) == mk::Action::None));
+    BOOST_TEST((mk::getAction(key(KeyType::F4), settings) == mk::Action::None));
+    BOOST_TEST((mk::getAction(key(KeyType::F7, false, false, true), settings) == mk::Action::None));
+
+    settings.devMenu = true;
     BOOST_TEST((mk::getAction(key(KeyType::F5), settings) == mk::Action::All));
     BOOST_TEST((mk::getAction(key(KeyType::F6), settings) == mk::Action::Hd));
     BOOST_TEST((mk::getAction(key(KeyType::F7), settings) == mk::Action::Shaders));
@@ -350,7 +360,8 @@ BOOST_FIXTURE_TEST_CASE(LookNeedsTheHdGraphics, LookFixture)
     // The shaders without a look package are on as in the recommended look
     look::setShadersWithoutPackage(true);
     look::setShown(true);
-    const GraphicsModSettings settings;
+    GraphicsModSettings settings;
+    settings.devMenu = true;
     BOOST_TEST(!look::isAvailable());
     BOOST_TEST(!look::isShown());
     BOOST_TEST(!nl::hasGraphics());
@@ -531,6 +542,11 @@ BOOST_FIXTURE_TEST_CASE(KeysWithLookPackage, LookFixture)
         return; // Built without RTTR_WORLD_LOOK
     BOOST_TEST_REQUIRE(graphicsMod::worldLook::isShown());
     GraphicsModSettings settings;
+    // Without the developer menu the shader and feature keys switch nothing
+    BOOST_TEST(mk::onKey(key(KeyType::F7), settings).empty());
+    BOOST_TEST(mk::onKey(key(KeyType::F4), settings).empty());
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+    settings.devMenu = true;
     // No HD package: the HD key goes to the game (cheat mode)
     BOOST_TEST(mk::onKey(key(KeyType::F6), settings).empty());
 
@@ -594,6 +610,7 @@ BOOST_AUTO_TEST_CASE(ShadersWithoutPackage)
     graphicsMod::worldLook::unload();
     hdAssets::unload();
     GraphicsModSettings settings;
+    settings.devMenu = true;
     // Default: without package nothing to show, the keys go to the game
     graphicsMod::worldLook::setShown(true);
     BOOST_TEST(!graphicsMod::worldLook::isAvailable());
@@ -627,6 +644,51 @@ BOOST_AUTO_TEST_CASE(ShadersWithoutPackage)
     graphicsMod::worldLook::setShadersWithoutPackage(false);
     graphicsMod::worldLook::setShown(true);
     BOOST_TEST(!graphicsMod::worldLook::isShown());
+}
+
+// Players get one switch for the whole new look (the all key): without the developer menu F7 and F4 go on to the game
+// and leave the shaders and their features as they are
+BOOST_AUTO_TEST_CASE(ShaderAndFeatureKeysOnlyWithTheDeveloperMenu)
+{
+    English english;
+    graphicsMod::worldLook::unload();
+    hdAssets::unload();
+    graphicsMod::worldLook::setShown(true);
+    graphicsMod::worldLook::setShadersWithoutPackage(true);
+    BOOST_TEST_REQUIRE(graphicsMod::worldLook::isShown());
+    GraphicsModSettings settings;
+    settings.featureKeyTarget = "water";
+    const bool isWaterThere = graphicsMod::waterSurface::isAvailable();
+    for(const KeyType kt : {KeyType::F7, KeyType::F4})
+    {
+        BOOST_TEST_CONTEXT(GraphicsModSettings::getKeyName(kt))
+        {
+            BOOST_TEST(mk::onKey(key(kt), settings).empty());
+            BOOST_TEST(graphicsMod::worldLook::isShown());
+            BOOST_TEST(graphicsMod::waterSurface::isEnabled() == isWaterThere);
+        }
+    }
+    // With the developer menu the shader key switches the shaders alone, the feature key a single feature
+    settings.devMenu = true;
+    BOOST_TEST(!mk::onKey(key(KeyType::F7), settings).empty());
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+    BOOST_TEST(!mk::onKey(key(KeyType::F7), settings).empty());
+    BOOST_TEST(graphicsMod::worldLook::isShown());
+    if(isWaterThere)
+    {
+        BOOST_TEST(mk::onKey(key(KeyType::F4), settings) == "Water shader off");
+        BOOST_TEST(!graphicsMod::waterSurface::isEnabled());
+        mk::onKey(key(KeyType::F4), settings);
+        BOOST_TEST(graphicsMod::waterSurface::isEnabled());
+    }
+
+    // The all key is the switch of the players
+    settings.devMenu = false;
+    BOOST_TEST(mk::onKey(key(KeyType::F5), settings) == "All effects off");
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+
+    graphicsMod::worldLook::setShadersWithoutPackage(false);
+    graphicsMod::worldLook::setShown(true);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

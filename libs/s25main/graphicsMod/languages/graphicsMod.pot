@@ -1084,7 +1084,7 @@ msgid "Shader look"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Shaders (F7)"
+msgid "Shaders (F7 with the developer menu)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/SwitchNotice.cpp

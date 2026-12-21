@@ -1088,8 +1088,8 @@ msgid "Shader look"
 msgstr "Shader-Look"
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Shaders (F7)"
-msgstr "Shader (F7)"
+msgid "Shaders (F7 with the developer menu)"
+msgstr "Shader (F7 mit dem Entwicklermenü)"
 
 #: libs/s25main/graphicsMod/SwitchNotice.cpp
 msgid "Shaders not available: %1%"

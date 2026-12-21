@@ -206,6 +206,10 @@ namespace graphicsMod { namespace modKeys {
             return Action::All;
         if(ke.kt == settings.hdKey)
             return Action::Hd;
+        // The shader and feature keys switch single parts of the new look, which is for development only. Players get
+        // the all key, so without the developer menu these keys stay with the game.
+        if(!settings.devMenu)
+            return Action::None;
         if(ke.kt == settings.shaderKey)
             return Action::Shaders;
         if(ke.kt == settings.featureKey)

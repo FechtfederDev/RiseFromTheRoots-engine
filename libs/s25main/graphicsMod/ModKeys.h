@@ -16,13 +16,13 @@ struct KeyEvent;
 ///    coast). If any of them is on, all go off, otherwise all go on. So if they differ, the first press switches all
 ///    off and the next one all on. The overlay font (overlay_font) counts as a third part, it goes with the others.
 ///  - HD key (default F6): opens and closes the console of the mod, for development its menu (getWindowOfHdKey)
-///  - shader key (default F7): the shaders
-///  - feature key (default F4): a single feature, see Feature
+///  - shader key (default F7): the shaders, only with the developer menu (dev_menu)
+///  - feature key (default F4): a single feature, see Feature, only with the developer menu (dev_menu)
 /// A key only acts without Ctrl and Shift and only while the mod has something to switch for it (a look package for the
-/// shaders). Otherwise it goes on to the game as without the mod: F6 and F7 then
-/// keep their meaning in the cheat mode of RttR. Every key switches a switch of the register (graphicsMod::switches):
-/// whether something is loaded for it and the value it gets when switched on come from there (Entry::onValue), so the
-/// keys know no feature.
+/// shaders). Otherwise it goes on to the game as without the mod: F6 and F7 then keep their meaning in the cheat mode
+/// of RttR. Without the developer menu the shader and feature keys always go on to the game: players switch the new
+/// look only as a whole. Every key switches a switch of the register (graphicsMod::switches): whether something is
+/// loaded for it and the value it gets when switched on come from there (Entry::onValue), so the keys know no feature.
 namespace graphicsMod { namespace modKeys {
 
     enum class Action
@@ -64,7 +64,7 @@ namespace graphicsMod { namespace modKeys {
     std::optional<Feature> parseFeatureName(const std::string& name);
 
     /// Action of a key in game with these settings. If several actions have the same key, the first one of all, HD,
-    /// shaders, feature is taken.
+    /// shaders, feature is taken. The shader and feature keys have an action only with the developer menu (devMenu).
     Action getAction(const KeyEvent& ke, const GraphicsModSettings& settings);
 
     /// Window the HD key opens and closes: the console (iwGraphicsModConsole), with the developer menu (setting
