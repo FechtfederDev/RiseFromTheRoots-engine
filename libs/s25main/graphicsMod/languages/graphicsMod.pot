@@ -94,6 +94,10 @@ msgid "Cast shadows: length (0 preset, 3 original)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: length of the shadow of rocks, in percent of that of other objects"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: softness (0 preset)"
 msgstr ""
 

@@ -25,6 +25,9 @@ GM_SWITCH(cast_shadow_strength, Light, false, true, 0, 4, 0x1c, 3, 3, Stages, Ac
 GM_SWITCH(cast_shadow_length, Light, false, false, 0, 4, 0, 2, 2, Fixed, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadow length"), "cast_shadow",
           gettext_noop("Cast shadows: length (0 preset, 3 original)"))
+GM_SWITCH(cast_shadow_rock_length, Light, false, true, 100, 400, 0, 100, 100, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: length of the shadow of rocks, in percent of that of other objects"))
 GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Shadow softness"), "cast_shadow",
           gettext_noop("Cast shadows: softness (0 preset)"))
