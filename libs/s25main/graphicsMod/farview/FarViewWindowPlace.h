@@ -10,8 +10,8 @@
 
 /// The place of a window of the views that opens on demand (statistics, distribution, transport order): the player
 /// moves it by its title bar as the windows of the game and, if it may, draws it larger at its edges and corners up to
-/// almost the whole screen. It keeps where he left it for the session (shown state of the interface, nothing of the
-/// game, not saved) and stays inside the screen, also when the screen gets smaller.
+/// the screen less a margin all round. It keeps where he left it for the session (shown state of the interface, nothing
+/// of the game, not saved) and stays inside the screen, also when the screen gets smaller.
 namespace graphicsMod::farView {
 
 /// What a press of the mouse on a window drags
@@ -31,8 +31,12 @@ enum class Grip : uint8_t
     BottomRight
 };
 
-/// Free space round a window drawn as large as it gets
-constexpr int MAXIMIZED_MARGIN = 24;
+/// Free space round a window drawn as large as it gets, at each edge in percent of the width or the height of the
+/// screen: the frame of the game screen and some of the map stay in sight round it
+constexpr int MAXIMIZED_MARGIN_PERCENT = 8;
+/// The frame of a window drawn as large as it gets on a screen of this size: the screen less MAXIMIZED_MARGIN_PERCENT
+/// at each edge, in its middle; at least minSize
+Rect getMaximizedFrame(const Extent& screenSize, const Extent& minSize);
 
 /// Where a window stands, if the player moved it, and how large it is, if he drew it larger
 class WindowPlace
@@ -48,8 +52,7 @@ public:
 
     /// The frame of the window on a screen of this size. standard is the frame of the window where nothing was moved:
     /// its place until the player moves the window, its size the smallest the window gets. A resizable window gets at
-    /// most the screen less MAXIMIZED_MARGIN at each edge (or its standard size if that is larger); no window leaves
-    /// the screen.
+    /// most the size of getMaximizedFrame (or its standard size if that is larger); no window leaves the screen.
     Rect getFrame(const Extent& screenSize, const Rect& standard) const;
     /// What a press at pos drags on the window at frame: an edge or a corner if the window is resizable, else the
     /// window if pos is in its title bar
@@ -66,8 +69,8 @@ public:
 
     Grip getDragged() const { return grip_; }
 
-    /// The window fills the screen but for MAXIMIZED_MARGIN at each edge; switching back gives the place and the size
-    /// before. Only a resizable window does so.
+    /// The window stands at getMaximizedFrame; switching back gives the place and the size before. Only a resizable
+    /// window does so.
     bool isMaximized() const { return isMaximized_; }
     void setMaximized(bool isMaximized);
     /// Back to the standard place and size

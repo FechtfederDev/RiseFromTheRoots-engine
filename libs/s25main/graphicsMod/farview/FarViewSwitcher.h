@@ -96,6 +96,9 @@ struct Window
     std::optional<SideWindow> side;
     bool (*isOpen)() = nullptr;
     void (*setOpen)(bool open) = nullptr;
+    /// A window beside that covers the windows at the left while it is drawn as large as it gets: they are neither
+    /// drawn nor hear the mouse then
+    bool (*coversLeftWindows)() = nullptr;
 };
 
 constexpr unsigned NUM_WINDOWS = 6;

@@ -10,6 +10,7 @@
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "addons/const_addons.h"
+#include "graphicsMod/core/DevConfig.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewPanels.h"
@@ -99,6 +100,8 @@ namespace {
     constexpr float AREA_ALPHA = 0.3f;
     /// The dot on the newest value
     constexpr float DOT_RADIUS = 3.f;
+    /// The window unfolds from its title bar as it opens, quick enough not to keep the player waiting
+    constexpr std::chrono::milliseconds OPENING_DURATION(200);
 
     /// The curves of the own player: bronze for the first, then verdigris, copper, ivory, pale gold and pewter, the
     /// metals of the plan look, told apart on the dark sheet. The other players have their colours, as in the
@@ -112,9 +115,21 @@ namespace {
     StatisticTime time_ = StatisticTime::T15Minutes;
     bool isOpen_ = false;
     std::array<std::optional<StatisticType>, NUM_VIEWS> focus_{};
+    /// The time of the interface when the window opened
+    std::chrono::milliseconds openedAt_{};
     WindowPlace place_(WindowPlace::Sizing::Resizable);
     /// The button drawn in this frame, for its tooltip over the other windows: shown state of the interface
     std::optional<Rect> buttonDrawn_;
+
+    /// The time of the interface: real time, with reproducible frames the time of the game frames drawn, so a capture
+    /// shows the window unfold step by step
+    std::chrono::milliseconds getInterfaceTime()
+    {
+        if(devConfig::isReproducible())
+            return GAMECLIENT.getGFNumber() * GAMECLIENT.getGFLength() + GAMECLIENT.getFrameTime();
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+          std::chrono::steady_clock::now().time_since_epoch());
+    }
 
     /// The picture and the name of a category as on the buttons of the statistics window
     ITexture* getCategoryPicture(const StatisticType category)
@@ -924,6 +939,23 @@ void setFocus(const View view, const std::optional<StatisticType> focus)
     focus_[static_cast<size_t>(view)] = focus;
 }
 
+float getOpening(const std::chrono::milliseconds sinceOpened)
+{
+    const float passed = std::clamp(static_cast<float>(sinceOpened.count())
+                                      / static_cast<float>(OPENING_DURATION.count()),
+                                    0.f, 1.f);
+    const float rest = 1.f - passed;
+    return 1.f - rest * rest * rest;
+}
+
+Rect getUnfoldedFrame(const Rect& frame, const int titleBarBottom, const float opening)
+{
+    RTTR_Assert(titleBarBottom >= frame.top && titleBarBottom <= frame.bottom);
+    const int folded = frame.bottom - titleBarBottom;
+    const int shown = static_cast<int>(std::lround(std::clamp(opening, 0.f, 1.f) * static_cast<float>(folded)));
+    return Rect(frame.getOrigin(), Extent(frame.getSize().x, titleBarBottom - frame.top + shown));
+}
+
 StatisticTime getTime()
 {
     return time_;
@@ -941,6 +973,8 @@ bool isOpen()
 
 void setOpen(const bool open)
 {
+    if(open && !isOpen_)
+        openedAt_ = getInterfaceTime();
     isOpen_ = open;
     place_.stopDrag();
     if(open)
@@ -952,48 +986,63 @@ bool isShown()
     return isOpen_ && switcher::isShown() && current() != View::Off;
 }
 
+bool coversLeftWindows()
+{
+    return isShown() && place_.isMaximized();
+}
+
 void draw(const GamePlayer& player)
 {
     if(!isShown())
         return;
     const Layout layout = getLayoutFor(getContent(player));
-    panels::drawFrame(layout.frame);
-    panels::drawHeadingLine(layout.heading, _("Statistics"), true);
-    panels::drawCloseButton(layout.closeButton);
-    drawMaximizeButton(layout.maximizeButton, place_.isMaximized());
-    const Grip grip = place_.isDragging() ?
-                        place_.getDragged() :
-                        place_.getGrip(layout.frame, getTitleBarOf(layout), VIDEODRIVER.getMousePos());
-    drawResizeGrip(layout.frame, grip != Grip::None && grip != Grip::Move);
-    for(size_t i = 0; i < TIMES.size(); ++i)
-        drawTextButton(layout.timeButtons[i], getTimeName(TIMES[i]), TIMES[i] == time_);
-    const std::optional<StatisticType> focus = getFocusOf(current(), layout.categories);
+    // (a time before the opening, as in a capture of another game, shows it open)
+    const std::chrono::milliseconds sinceOpened = getInterfaceTime() - openedAt_;
+    const float opening = sinceOpened.count() < 0 ? 1.f : getOpening(sinceOpened);
+    const Rect frame = getUnfoldedFrame(layout.frame, getTitleBarOf(layout).bottom, opening);
+    panels::drawFrame(frame);
     std::optional<std::string> tooltip;
-    if(!layout.categories.empty())
     {
-        drawTextButton(layout.allButton, _("All"), !focus);
-        if(isPointInRect(VIDEODRIVER.getMousePos(), layout.allButton))
-            tooltip = _("All graphs of the own player");
-    }
-    for(size_t i = 0; i < layout.categories.size(); ++i)
-    {
-        const StatisticType category = layout.categories[i];
-        const Rect& button = layout.categoryButtons[i];
-        const bool isChosen = focus == category;
-        const uiPainter::RectF r = toRect(button);
-        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
-        uiPainter::fillRoundRect(r, tok::RADIUS,
-                                 isChosen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
-        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isChosen || isHovered ? tok::ORNAMENT : tok::LINE);
-        if(ITexture* picture = getCategoryPicture(category))
+        // While the window unfolds, what lies below its frame is not drawn yet
+        std::optional<uiPainter::ScissorScope> unfolding;
+        if(frame != layout.frame)
+            unfolding.emplace(toRect(frame));
+        panels::drawHeadingLine(layout.heading, _("Statistics"), true);
+        panels::drawCloseButton(layout.closeButton);
+        drawMaximizeButton(layout.maximizeButton, place_.isMaximized());
+        const Grip grip = place_.isDragging() ?
+                            place_.getDragged() :
+                            place_.getGrip(layout.frame, getTitleBarOf(layout), VIDEODRIVER.getMousePos());
+        drawResizeGrip(layout.frame, grip != Grip::None && grip != Grip::Move);
+        for(size_t i = 0; i < TIMES.size(); ++i)
+            drawTextButton(layout.timeButtons[i], getTimeName(TIMES[i]), TIMES[i] == time_);
+        const std::optional<StatisticType> focus = getFocusOf(current(), layout.categories);
+        if(!layout.categories.empty())
         {
-            const Rect inner(button.getOrigin() + Position(PICTURE_INSET), button.getSize() - PICTURE_INSET * 2u);
-            panels::drawFittedPicture(*picture, inner);
+            drawTextButton(layout.allButton, _("All"), !focus);
+            if(isPointInRect(VIDEODRIVER.getMousePos(), layout.allButton))
+                tooltip = _("All graphs of the own player");
         }
-        if(isHovered)
-            tooltip = getCategoryName(category) + ": " + _("all players");
+        for(size_t i = 0; i < layout.categories.size(); ++i)
+        {
+            const StatisticType category = layout.categories[i];
+            const Rect& button = layout.categoryButtons[i];
+            const bool isChosen = focus == category;
+            const uiPainter::RectF r = toRect(button);
+            const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+            uiPainter::fillRoundRect(r, tok::RADIUS,
+                                     isChosen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+            uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isChosen || isHovered ? tok::ORNAMENT : tok::LINE);
+            if(ITexture* picture = getCategoryPicture(category))
+            {
+                const Rect inner(button.getOrigin() + Position(PICTURE_INSET), button.getSize() - PICTURE_INSET * 2u);
+                panels::drawFittedPicture(*picture, inner);
+            }
+            if(isHovered)
+                tooltip = getCategoryName(category) + ": " + _("all players");
+        }
+        drawChart(layout, player);
     }
-    drawChart(layout, player);
     if(tooltip)
         panels::drawTooltip(*tooltip);
 }

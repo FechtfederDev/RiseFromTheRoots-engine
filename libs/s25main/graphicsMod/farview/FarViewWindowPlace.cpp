@@ -36,13 +36,11 @@ namespace {
         return Position(std::clamp(origin.x, 0, maxX), std::clamp(origin.y, 0, maxY));
     }
 
-    /// The screen less the margin, but at least the smallest size
+    constexpr int PERCENT = 100;
+
     Extent getMaxSize(const Extent& screenSize, const Extent& minSize)
     {
-        const int width = static_cast<int>(screenSize.x) - 2 * MAXIMIZED_MARGIN;
-        const int height = static_cast<int>(screenSize.y) - 2 * MAXIMIZED_MARGIN;
-        return elMax(minSize,
-                     Extent(static_cast<unsigned>(std::max(0, width)), static_cast<unsigned>(std::max(0, height))));
+        return getMaximizedFrame(screenSize, minSize).getSize();
     }
 
     /// value within low and high; low wins where they cross
@@ -63,10 +61,13 @@ namespace {
 Rect WindowPlace::getFrame(const Extent& screenSize, const Rect& standard) const
 {
     const Extent minSize = standard.getSize();
-    const Extent maxSize = getMaxSize(screenSize, minSize);
     if(isMaximized_)
-        return Rect(keepOnScreen(Position::all(MAXIMIZED_MARGIN), maxSize, screenSize), maxSize);
-    const Extent size = isResizable_ && size_ ? elMin(elMax(*size_, minSize), maxSize) : minSize;
+    {
+        const Rect maximized = getMaximizedFrame(screenSize, minSize);
+        return Rect(keepOnScreen(maximized.getOrigin(), maximized.getSize(), screenSize), maximized.getSize());
+    }
+    const Extent size =
+      isResizable_ && size_ ? elMin(elMax(*size_, minSize), getMaxSize(screenSize, minSize)) : minSize;
     return Rect(keepOnScreen(origin_.value_or(standard.getOrigin()), size, screenSize), size);
 }
 
@@ -168,6 +169,17 @@ void WindowPlace::setMaximized(const bool isMaximized)
 void WindowPlace::reset()
 {
     *this = WindowPlace(isResizable_ ? Sizing::Resizable : Sizing::Fixed);
+}
+
+Rect getMaximizedFrame(const Extent& screenSize, const Extent& minSize)
+{
+    const auto width = static_cast<int>(screenSize.x);
+    const auto height = static_cast<int>(screenSize.y);
+    const int marginX = width * MAXIMIZED_MARGIN_PERCENT / PERCENT;
+    const int marginY = height * MAXIMIZED_MARGIN_PERCENT / PERCENT;
+    const Extent size = elMax(minSize, Extent(static_cast<unsigned>(std::max(0, width - 2 * marginX)),
+                                              static_cast<unsigned>(std::max(0, height - 2 * marginY))));
+    return Rect(Position((width - static_cast<int>(size.x)) / 2, (height - static_cast<int>(size.y)) / 2), size);
 }
 
 Rect getTitleBar(const Rect& frame, const Rect& heading)

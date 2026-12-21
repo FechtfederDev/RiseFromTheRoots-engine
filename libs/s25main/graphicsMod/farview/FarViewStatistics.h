@@ -12,6 +12,7 @@
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/StatisticTypes.h"
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -192,17 +193,26 @@ Layout getLayout(const Extent& screenSize, const std::vector<StatisticType>& cat
 std::optional<StatisticType> getFocus(View view);
 void setFocus(View view, std::optional<StatisticType> focus);
 
+/// How far the window has unfolded from its title bar since it opened, from 0 to 1, slowing down to the end
+float getOpening(std::chrono::milliseconds sinceOpened);
+/// The frame of the window unfolding: from the top of frame down to the bottom of its title bar at the opening 0, the
+/// whole frame at 1
+Rect getUnfoldedFrame(const Rect& frame, int titleBarBottom, float opening);
+
 /// The time the window shows: shown state of the interface for the session, nothing of the game; 15 minutes at first
 StatisticTime getTime();
 void setTime(StatisticTime time);
 /// The window is open: shown state of the interface for the session; closed at first
 bool isOpen();
 /// Opens or closes the window; opening it closes the windows of the distribution and of the transport, which stand at
-/// the same place
+/// the same place, and lets it unfold in real time
 void setOpen(bool open);
 /// True while the window is shown: while it is open, in each view with a window at the left (not with the building
 /// sites alone)
 bool isShown();
+/// True while the window is shown as large as it gets: it covers the windows at the left of the views, which are then
+/// not shown
+bool coversLeftWindows();
 /// Draws the window with the figures of player, if it is shown
 void draw(const GamePlayer& player);
 /// Closes the window (its cross), maximizes it (its button) or switches back, begins to move it by its title bar or to

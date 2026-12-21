@@ -88,7 +88,7 @@ BOOST_AUTO_TEST_CASE(AWindowStaysOnTheScreenWhenMovedAndWhenTheScreenGetsSmaller
 
 BOOST_AUTO_TEST_CASE(AResizableWindowDrawsLargerAtItsEdgesAndCornersUpToTheScreenLessTheMargin)
 {
-    using graphicsMod::farView::MAXIMIZED_MARGIN;
+    using graphicsMod::farView::getMaximizedFrame;
     WindowPlace place(WindowPlace::Sizing::Resizable);
     const Rect titleBar = getTitleBar(STANDARD);
     const Extent minSize = STANDARD.getSize();
@@ -135,20 +135,30 @@ BOOST_AUTO_TEST_CASE(AResizableWindowDrawsLargerAtItsEdgesAndCornersUpToTheScree
     BOOST_TEST(place.startDrag(atLeft, titleBar, Position(atLeft.right - 1, 300), minSize));
     place.drag(Position(5000, 300), SCREEN);
     place.stopDrag();
-    const auto maxWidth = static_cast<unsigned>(SCREEN.x - 2 * MAXIMIZED_MARGIN);
+    const unsigned maxWidth = getMaximizedFrame(SCREEN, minSize).getSize().x;
     BOOST_TEST(place.getFrame(SCREEN, STANDARD) == Rect(Position(0, 0), Extent(maxWidth, 650)));
 
     // A smaller screen makes it smaller, but not below the standard size
     const Extent small(800, 600);
     const Rect onSmall = place.getFrame(small, STANDARD);
-    BOOST_TEST(onSmall.getSize() == Extent(800 - 2 * MAXIMIZED_MARGIN, 600 - 2 * MAXIMIZED_MARGIN));
+    BOOST_TEST(onSmall.getSize() == getMaximizedFrame(small, minSize).getSize());
     BOOST_TEST(onSmall.right <= 800);
     BOOST_TEST(place.getFrame(Extent(200, 300), STANDARD).getSize() == minSize);
 }
 
+BOOST_AUTO_TEST_CASE(AMaximizedWindowLeavesAMarginRoundItInTheMiddleOfTheScreen)
+{
+    using graphicsMod::farView::getMaximizedFrame;
+    // 8 % of the width and of the height of the screen free at each edge
+    BOOST_TEST(getMaximizedFrame(SCREEN, Extent(0, 0)) == Rect(Position(102, 64), Extent(1076, 672)));
+    BOOST_TEST(getMaximizedFrame(Extent(1920, 1080), Extent(0, 0)) == Rect(Position(153, 86), Extent(1614, 908)));
+    // At least the smallest size of the window, still in the middle
+    BOOST_TEST(getMaximizedFrame(Extent(800, 600), Extent(700, 300)) == Rect(Position(50, 48), Extent(700, 504)));
+}
+
 BOOST_AUTO_TEST_CASE(AMaximizedWindowFillsTheScreenLessTheMarginAndSwitchesBackToItsSize)
 {
-    using graphicsMod::farView::MAXIMIZED_MARGIN;
+    using graphicsMod::farView::getMaximizedFrame;
     WindowPlace place(WindowPlace::Sizing::Resizable);
     const Rect titleBar = getTitleBar(STANDARD);
     BOOST_TEST(place.startDrag(STANDARD, titleBar, Position(400, 215)));
@@ -159,14 +169,12 @@ BOOST_AUTO_TEST_CASE(AMaximizedWindowFillsTheScreenLessTheMarginAndSwitchesBackT
 
     place.setMaximized(true);
     BOOST_TEST(place.isMaximized());
-    const Rect maximized(Position::all(MAXIMIZED_MARGIN), SCREEN - Extent::all(2 * MAXIMIZED_MARGIN));
+    const Rect maximized = getMaximizedFrame(SCREEN, STANDARD.getSize());
     BOOST_TEST(place.getFrame(SCREEN, STANDARD) == maximized);
     // It follows the screen
-    BOOST_TEST(
-      place.getFrame(Extent(800, 600), STANDARD)
-      == Rect(Position::all(MAXIMIZED_MARGIN), Extent(800 - 2 * MAXIMIZED_MARGIN, 600 - 2 * MAXIMIZED_MARGIN)));
+    BOOST_TEST(place.getFrame(Extent(800, 600), STANDARD) == getMaximizedFrame(Extent(800, 600), STANDARD.getSize()));
     // A press on the title bar without a move keeps it maximized (the first click of a double click)
-    BOOST_TEST(place.startDrag(maximized, getTitleBar(maximized), Position(400, 30)));
+    BOOST_TEST(place.startDrag(maximized, getTitleBar(maximized), Position(400, maximized.top + 5)));
     place.stopDrag();
     BOOST_TEST(place.isMaximized());
     place.setMaximized(false);

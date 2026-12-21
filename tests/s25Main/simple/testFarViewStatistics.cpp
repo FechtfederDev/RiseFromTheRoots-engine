@@ -18,6 +18,7 @@
 #include "gameTypes/StatisticTypes.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
+#include <chrono>
 #include <optional>
 #include <vector>
 
@@ -321,7 +322,6 @@ BOOST_AUTO_TEST_CASE(TheWindowFitsBesideTheWindowOfEachViewOnEveryScreen)
 
 BOOST_AUTO_TEST_CASE(TheWindowDrawnLargerGivesTheRoomToTheSheetAndMaximizesToTheScreenLessTheMargin)
 {
-    using farView::MAXIMIZED_MARGIN;
     using farView::WindowPlace;
     const std::vector<GoodType> metals = farView::goods::getGoodsOf(farView::goods::Category::Metal);
     for(const Extent& screen : SCREENS)
@@ -353,9 +353,9 @@ BOOST_AUTO_TEST_CASE(TheWindowDrawnLargerGivesTheRoomToTheSheetAndMaximizesToThe
                         BOOST_TEST(row.top >= layout.sheet.bottom);
                     }
                 }
-                BOOST_TEST(large.frame.getOrigin() == Position::all(MAXIMIZED_MARGIN));
-                BOOST_TEST(large.frame.getSize()
-                           == elMax(standard.frame.getSize(), screen - Extent::all(2 * MAXIMIZED_MARGIN)));
+                // Maximized: the screen less the margin all round, in its middle
+                BOOST_TEST((large.frame == farView::getMaximizedFrame(screen, standard.frame.getSize())));
+                BOOST_TEST(large.frame.left == static_cast<int>(screen.x) - large.frame.right);
                 // All the room won goes to the sheet, the buttons keep their size and place in the window
                 BOOST_TEST(large.sheet.getSize() - standard.sheet.getSize()
                            == large.frame.getSize() - standard.frame.getSize());
@@ -368,6 +368,23 @@ BOOST_AUTO_TEST_CASE(TheWindowDrawnLargerGivesTheRoomToTheSheetAndMaximizesToThe
             }
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowUnfoldsFromItsTitleBarInAFifthOfASecond)
+{
+    using std::chrono::milliseconds;
+    // Real time, quick at first and slowing down to the end
+    BOOST_TEST(statistics::getOpening(milliseconds(0)) == 0.f);
+    const float half = statistics::getOpening(milliseconds(100));
+    BOOST_TEST(half > 0.75f);
+    BOOST_TEST(half < 1.f);
+    BOOST_TEST(statistics::getOpening(milliseconds(200)) == 1.f);
+    BOOST_TEST(statistics::getOpening(milliseconds(5000)) == 1.f);
+    // The frame grows from the bottom of the title bar down to its whole height, its top and width stay
+    const Rect frame(Position(300, 100), Extent(436, 270));
+    BOOST_TEST((statistics::getUnfoldedFrame(frame, 132, 0.f) == Rect(Position(300, 100), Extent(436, 32))));
+    BOOST_TEST((statistics::getUnfoldedFrame(frame, 132, 0.5f) == Rect(Position(300, 100), Extent(436, 151))));
+    BOOST_TEST((statistics::getUnfoldedFrame(frame, 132, 1.f) == frame));
 }
 
 BOOST_AUTO_TEST_CASE(TheWindowsOfTheStatisticsTheDistributionAndTheTransportCloseEachOther)

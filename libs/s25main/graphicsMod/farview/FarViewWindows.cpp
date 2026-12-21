@@ -36,7 +36,8 @@ namespace {
                                     bool (*onLeftDown)(const Position&, GameWorldViewer&),
                                     bool (*onMouseMove)(const Position&, const GamePlayer&),
                                     bool (*onLeftUp)(const MouseCoords&, const GamePlayer&), bool (*isOpen)(),
-                                    void (*setOpen)(bool), void (*drawOver)() = nullptr)
+                                    void (*setOpen)(bool), void (*drawOver)() = nullptr,
+                                    bool (*coversLeftWindows)() = nullptr)
     {
         Window window;
         window.draw = draw;
@@ -47,6 +48,7 @@ namespace {
         window.side = side;
         window.isOpen = isOpen;
         window.setOpen = setOpen;
+        window.coversLeftWindows = coversLeftWindows;
         return window;
     }
 
@@ -100,7 +102,7 @@ constexpr std::array<Window, NUM_WINDOWS> WINDOWS = {
     [](const Position& pos, GameWorldViewer& viewer) { return statistics::onLeftDown(pos, viewer.getPlayer()); },
     [](const Position& pos, const GamePlayer&) { return statistics::onMouseMove(pos); },
     [](const MouseCoords& mc, const GamePlayer& player) { return statistics::onLeftUp(mc.pos, mc.dbl_click, player); },
-    statistics::isOpen, statistics::setOpen, statistics::drawButtonTooltip),
+    statistics::isOpen, statistics::setOpen, statistics::drawButtonTooltip, statistics::coversLeftWindows),
 };
 
 } // namespace graphicsMod::farView::switcher

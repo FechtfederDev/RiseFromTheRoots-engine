@@ -72,11 +72,20 @@ namespace {
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
-    /// Gives the mouse to the windows the topmost first, until one uses it
+    /// A window is shown unless it is at the left and a window beside covers those
+    bool isUncovered(const Window& window)
+    {
+        return !window.getLeftFrame || std::none_of(WINDOWS.begin(), WINDOWS.end(), [](const Window& other) {
+            return other.coversLeftWindows && other.coversLeftWindows();
+        });
+    }
+
+    /// Gives the mouse to the windows shown the topmost first, until one uses it
     template<typename T_Pass>
     bool passToWindows(const T_Pass& pass)
     {
-        return std::any_of(WINDOWS.rbegin(), WINDOWS.rend(), pass);
+        return std::any_of(WINDOWS.rbegin(), WINDOWS.rend(),
+                           [&pass](const Window& window) { return isUncovered(window) && pass(window); });
     }
 
     /// A chevron pointing left (direction -1) or right (1) in the rectangle, free on the map: a dark stroke under the
@@ -156,7 +165,7 @@ void draw(const GamePlayer& player)
     drawArrow(layout.next, 1);
     for(const Window& window : WINDOWS)
     {
-        if(window.draw)
+        if(window.draw && isUncovered(window))
             window.draw(player);
     }
     for(const Window& window : WINDOWS)
