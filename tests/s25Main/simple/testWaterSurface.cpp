@@ -1640,15 +1640,19 @@ BOOST_AUTO_TEST_CASE(ArraysHoldWhatTheCodeUploads)
         BOOST_TEST(fs.uniforms.count(array.first) == 1u, array.first);
 }
 
-/// Least relative luminance of a color of the winter sea: L* about 33, so the basins, troughs and light of the shader
-/// (up to a quarter darker) stay above L* 25, darker than the ice of the ground (about 42)
-constexpr float MIN_WINTER_SEA_LUMINANCE = 0.075f;
+/// Least relative luminance of a color of the winter sea: that of the deep water of the original winter texture
+/// (sRGB 0/52/114, L* about 23), so the sea is as deep as the original but never darker; at most this much (L* about
+/// 34) keeps it clearly darker than the ice of the ground (about 42)
+constexpr float MIN_WINTER_SEA_LUMINANCE = 0.036f;
+constexpr float MAX_WINTER_SEA_LUMINANCE = 0.08f;
+/// Least ratio of blue to green of a color of the winter sea: a deep blue, not the light cyan of the ice
+constexpr float MIN_WINTER_SEA_BLUE_OVER_GREEN = 1.6f;
 
 BOOST_AUTO_TEST_CASE(WinterSeaStaysStrongBlue)
 {
     using namespace graphicsMod::waterSurface;
-    // The open sea of the winter stays blue out to the deep sea (blue the strongest channel, not dark); the greenland
-    // and the wasteland keep the colors of the greenland
+    // The open sea of the winter stays a deep blue out to the deep sea (blue the strongest channel, as light as the
+    // original deep water, not black); the greenland and the wasteland keep the colors of the greenland
     const auto linear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
     for(const auto& color : getSeaColors(Landscape::Winter))
     {
@@ -1656,6 +1660,8 @@ BOOST_AUTO_TEST_CASE(WinterSeaStaysStrongBlue)
         BOOST_TEST(color[1] > color[0]);
         const float luminance = 0.2126f * linear(color[0]) + 0.7152f * linear(color[1]) + 0.0722f * linear(color[2]);
         BOOST_TEST(luminance >= MIN_WINTER_SEA_LUMINANCE);
+        BOOST_TEST(luminance <= MAX_WINTER_SEA_LUMINANCE);
+        BOOST_TEST(color[2] >= MIN_WINTER_SEA_BLUE_OVER_GREEN * color[1]);
     }
     BOOST_TEST((getSeaColors(Landscape::Greenland) == SEA_COLORS_GREENLAND));
     BOOST_TEST((getSeaColors(Landscape::Wasteland) == SEA_COLORS_GREENLAND));

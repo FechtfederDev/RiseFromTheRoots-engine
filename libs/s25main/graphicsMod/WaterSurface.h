@@ -701,12 +701,13 @@ constexpr WaterProfile PROFILE_WASTELAND = {1.f, 0.f, 0.f, 0.5, true, 0.}; // (m
 // END WATER PROFILES
 const WaterProfile& getProfile(Landscape landscape);
 /// Colors of the open sea of a landscape (SurfStage::color; RGB 0..1): at the shore, far out, the shallows in front of
-/// a beach. The winter (water_surf_winter 2 and up) keeps a strong blue out to the deep sea instead of the dark petrol
-/// of the greenland, never the near black of its original water
+/// a beach. The winter (water_surf_winter 2 and up) keeps the deep, saturated blue of the original winter water
+/// texture (about L* 23, C* 41, hue 284) out to the deep sea instead of the dark petrol of the greenland, a little
+/// lighter at the shore; the waves and light of the shader vary it around that
 constexpr unsigned NUM_SEA_COLORS = 3;
 using SeaColors = std::array<std::array<float, 3>, NUM_SEA_COLORS>;
 constexpr SeaColors SEA_COLORS_GREENLAND = {{{{0.08f, 0.3f, 0.37f}}, {{0.03f, 0.19f, 0.27f}}, {{0.17f, 0.42f, 0.42f}}}};
-constexpr SeaColors SEA_COLORS_WINTER = {{{{0.08f, 0.36f, 0.68f}}, {{0.07f, 0.33f, 0.68f}}, {{0.15f, 0.44f, 0.66f}}}};
+constexpr SeaColors SEA_COLORS_WINTER = {{{{0.025f, 0.24f, 0.5f}}, {{0.01f, 0.215f, 0.47f}}, {{0.07f, 0.31f, 0.54f}}}};
 const SeaColors& getSeaColors(Landscape landscape);
 /// Look of the swamp per style (setting water_swamp 1..MAX_SWAMP; standing, shallow water, very slow,
 /// brown-green like a moor): colors of the water at its shore (shallow) and in its middle (deep) as texture
