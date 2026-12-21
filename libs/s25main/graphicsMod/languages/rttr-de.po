@@ -2531,6 +2531,18 @@ msgstr "Bauplan-Ansicht: die hervorgehobenen Gebäude haben eine goldene Kontur 
 msgid "Outline of the highlighted (0 off, 1 on)"
 msgstr "Kontur der Hervorgehobenen (0 aus, 1 an)"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Foot radius"
+msgstr "Fußradius"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Spray reach"
+msgstr "Reichweite der Gischt"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Spray share"
+msgstr "Anteil Gischt"
+
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore"
 msgstr "Steine am Ufer"
