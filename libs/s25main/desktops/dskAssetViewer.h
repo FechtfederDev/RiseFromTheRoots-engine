@@ -7,6 +7,8 @@
 #include "Desktop.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
 #include "graphicsMod/assetViewer/AssetPictures.h"
+#include <boost/filesystem/path.hpp>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,9 +26,11 @@ struct PackageInfo;
 /// counts the images of each category the set has and those that are crafted. A building of a people is one entry of
 /// the list for both seasons, named as in the game; a click on it opens its winter and its other states (construction,
 /// door) below it, the winter of a state only where it looks different, and closes those of another building; a click
-/// on it again closes them. Only shows files, nothing is made or changed. A search keeps the entries whose name or that
-/// of a part has its text. The keys left and right close and open the chosen building, left on a part goes to its
-/// building. Offered while the theme of the interface is.
+/// on it again closes them. A group of several images is an entry with its images as parts, opened by a click on the
+/// shown entry; an animation plays in both pictures at the basic speed of the animations of the game, an image of it
+/// is shown still. Only shows files, nothing is made or changed. A search keeps the entries whose name or that of a
+/// part has its text. The keys left and right close and open the chosen entry, left on a part goes to its entry.
+/// Offered while the theme of the interface is.
 class dskAssetViewer : public Desktop
 {
 public:
@@ -67,7 +71,7 @@ private:
     void showSet();
     /// Coverage of each category by the chosen set, the chosen category marked
     void showCoverage();
-    /// The next or previous image of the group, or version of it
+    /// The next or previous image of the group, or version of it; an animation stops at its shown image
     void browse(bool isForward);
     void fillPeople();
     void fillGroups();
@@ -80,13 +84,24 @@ private:
     };
     RowKey getRowKey(unsigned row) const;
     std::optional<unsigned> findRow(const RowKey& key) const;
-    std::optional<unsigned> findRow(const graphicsMod::assetViewer::Group& group) const;
+    /// The row of the group, or of its image if one is given
+    std::optional<unsigned> findRow(const graphicsMod::assetViewer::Group& group,
+                                    const std::optional<unsigned>& imageIdx) const;
+    /// The row of what is shown
+    std::optional<unsigned> findShownRow() const;
     std::vector<std::string> makeRow(const RowKey& key) const;
     /// The parts of the open entry follow it directly
     bool isLaidOut() const;
     /// Show the parts of this entry below it (none for nullopt), the shown group stays selected
     void openEntry(const std::optional<unsigned>& entryIdx);
+    /// Show the group (nothing for nullptr) from its first image, an animation playing, or only this image of it
+    void showGroup(const graphicsMod::assetViewer::Group* group, const std::optional<unsigned>& imageIdx);
+    /// The texts of the shown image or animation
     void showImage();
+    /// Index of the image of the shown group to draw, which follows the time while it plays
+    unsigned getDrawnImageIdx() const;
+    /// The HD picture of the graphic, loaded when it is first drawn
+    const graphicsMod::assetViewer::HdPicture& getHdPicture(const graphicsMod::assetViewer::PackageImage& image);
 
     std::optional<graphicsMod::assetViewer::Catalog> catalog_;
     std::vector<Set> sets_;
@@ -108,11 +123,16 @@ private:
     bool isSelectedAgain_ = false;
     const graphicsMod::assetViewer::Group* group_ = nullptr;
     unsigned imageIdx_ = 0;
+    /// The row of an image of the group is shown (imageIdx_), not that of the group
+    bool isImageRowShown_ = false;
+    /// The group plays as an animation since the tick count playStart_
+    bool isPlaying_ = false;
+    unsigned playStart_ = 0;
+    /// Image of the group whose texts are shown while it plays
+    unsigned playedImageIdx_ = 0;
     /// The version of the set is shown instead of the crafted one the game shows
     bool isPackageImageShown_ = false;
     graphicsMod::assetViewer::Pictures pictures_;
-    glArchivItem_BitmapBase* original_ = nullptr;
-    graphicsMod::assetViewer::HdPicture hdPicture_;
-    /// The chosen set has no version of the shown image
-    bool isVersionMissing_ = false;
+    /// HD pictures of the shown group by their file
+    std::map<boost::filesystem::path, graphicsMod::assetViewer::HdPicture> hdPictures_;
 };

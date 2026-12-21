@@ -44,6 +44,8 @@ struct Group
     /// People of the group, empty if it belongs to none
     std::string people;
     std::vector<ImageId> images;
+    /// The images are the frames of an animation the game plays (not stages or variants)
+    bool isAnimation = false;
 };
 
 struct Catalog
@@ -140,7 +142,8 @@ public:
         const PackageImage* packageImage;
     };
     Shown getImage(const ImageId& id) const;
-    /// Status of all images of the group: the one they share, else Partly (Missing if it has none)
+    /// Status of all images of the group: Shader if the game draws one of them with a shader, else the one they share,
+    /// else Partly (Missing if it has none)
     Status getStatus(const Group& group) const;
 
 private:
@@ -176,14 +179,16 @@ std::vector<std::string> getPeople(const Catalog& catalog, const std::string& ca
 /// State of a finished building in the ids of the catalog, the other states of the building are its parts
 constexpr const char* FINISHED_STATE = "fertig";
 
-/// A part of an entry of the list: another state or the winter of a building
+/// A part of an entry of the list: another state or the winter of a building, or an image of the group of the entry
 struct ListPart
 {
     const Group* group;
-    /// State of the group, the last part of its id
+    /// State of the group, the last part of its id; empty for an image
     std::string state;
     /// The group is of the winter
     bool isWinter = false;
+    /// Index of the image in the group if the part is one of its images (a frame of an animation)
+    std::optional<unsigned> imageIdx = std::nullopt;
 };
 
 /// An entry of the list of graphics: a group with the groups that are parts of it
@@ -192,7 +197,7 @@ struct ListEntry
     /// Id of what the entry shows: the id of the group, for a building its category, people and name
     std::string id;
     const Group* group;
-    /// The winter and the other states of a building, in the order of makeEntries
+    /// The winter and the other states of a building or the images of a group, in the order of makeEntries
     std::vector<ListPart> parts;
     /// People and name of a building in the catalog, empty for another group
     std::string people, building;
@@ -204,7 +209,7 @@ using IsSamePicture = std::function<bool(const Group&, const Group&)>;
 /// The groups as entries of the list in their order. A building is one entry for its seasons: the finished building
 /// of the summer (of the only season it has) with as its parts the finished building of the winter, then every other
 /// state of the summer, each followed by that of the winter if the winter looks different (isSame). Every other group
-/// is an entry of its own.
+/// is an entry of its own, with its images as its parts if it has more than one.
 std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups, const IsSamePicture& isSame);
 /// State of the group, the last part of its id
 std::string getState(const Group& group);

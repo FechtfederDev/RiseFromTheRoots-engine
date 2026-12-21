@@ -21,6 +21,9 @@ constexpr auto MAX_SPEED_DEBUG = 1ms;
 /// Difference in which to change speed levels in-game.
 constexpr auto SPEED_STEP = 10ms;
 
+/// Unit of the global animations (GameClient::getGlobalAnimation): an animation runs fully in a multiple of it
+constexpr auto ANIMATION_UNIT = 630ms;
+
 /// Normal speed as reference speed for ingame time computations
 constexpr auto REFERENCE_SPEED = SPEED_GF_LENGTHS[GameSpeed::Normal];
 // When using unsigned as the type for number of GFs check that we can represent

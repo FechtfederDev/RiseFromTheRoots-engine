@@ -13,6 +13,7 @@
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextDeepening.h"
 #include "driver/KeyEvent.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "dskReturnToFuture.h"
 #include "graphicsMod/assetViewer/ShaderEffects.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -24,12 +25,14 @@
 #include "ogl/glArchivItem_Bitmap.h"
 #include "gameTypes/BuildingType.h"
 #include "gameData/BuildingConsts.h"
+#include "gameData/GameConsts.h"
 #include "s25util/colors.h"
 #include <s25util/utf8.h>
 #include <boost/filesystem/path.hpp>
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <mygettext/mygettext.h>
 #include <string>
 #include <vector>
@@ -121,6 +124,9 @@ constexpr const char* PART_INDENT = "   ";
 constexpr std::array<std::pair<const char*, const char*>, 3> PART_NAMES{{{"rohbau", gettext_noop("Under construction")},
                                                                          {"tuer", gettext_noop("Door")},
                                                                          {"steht", gettext_noop("Standing still")}}};
+/// An animation plays at the basic speed of the global animations of the game: the eight images most of them have in
+/// one unit of them
+constexpr unsigned IMAGES_PER_ANIMATION_UNIT = 8;
 /// Names of buildings in the catalog that differ from BUILDING_NAMES by more than spaces and case
 constexpr std::array<std::pair<const char*, BuildingType>, 1> BUILDING_ALIASES{
   {{"DonkeyBreeder", BuildingType::DonkeyBreeder}}};
@@ -210,6 +216,8 @@ std::string getEntryName(const av::ListEntry& entry)
 
 std::string getPartName(const av::ListPart& part)
 {
+    if(part.imageIdx)
+        return PART_INDENT + helpers::format(_("Image %1% of %2%"), *part.imageIdx + 1, part.group->images.size());
     if(part.isWinter && part.state == av::FINISHED_STATE)
         return PART_INDENT + std::string(_("Winter"));
     const auto it = helpers::findIf(PART_NAMES, [&part](const auto& name) { return part.state == name.first; });
@@ -231,7 +239,8 @@ std::u32string getFolded(const std::string& text)
     return folded;
 }
 
-/// The entry is shown for the search: its name or that of a part has the text (folded), every entry for none
+/// The entry is shown for the search: its name or that of a part (not an image) has the text (folded), every entry
+/// for none
 bool isFound(const av::ListEntry& entry, const std::u32string& search)
 {
     const auto has = [&search](const std::string& name) {
@@ -239,7 +248,7 @@ bool isFound(const av::ListEntry& entry, const std::u32string& search)
     };
     return search.empty() || has(getEntryName(entry))
            || std::any_of(entry.parts.begin(), entry.parts.end(),
-                          [&has](const av::ListPart& part) { return has(getPartName(part)); });
+                          [&has](const av::ListPart& part) { return !part.imageIdx && has(getPartName(part)); });
 }
 
 } // namespace
@@ -412,12 +421,44 @@ bool dskAssetViewer::isOffered()
 void dskAssetViewer::drawImpl()
 {
     Desktop::drawImpl();
-    if(original_)
-        av::drawOriginal(*original_, getPictureRect(ID_dpOriginal), PLAYER_COLORS[0]);
-    if(isVersionMissing_)
+    if(!group_ || group_->images.empty())
+        return;
+    const unsigned imageIdx = getDrawnImageIdx();
+    if(isPlaying_ && imageIdx != playedImageIdx_)
+    {
+        playedImageIdx_ = imageIdx;
+        getCtrl<ctrlText>(ID_txtImage)
+          ->setText(helpers::format(_("Animation: image %1% of %2%"), imageIdx + 1, group_->images.size()));
+    }
+    // Both pictures show the same image
+    const av::ImageId& id = group_->images[imageIdx];
+    if(glArchivItem_BitmapBase* original = pictures_.getOriginal(id))
+        av::drawOriginal(*original, getPictureRect(ID_dpOriginal), PLAYER_COLORS[0]);
+    if(!view_)
+        return;
+    const av::PackageView::Shown shown = view_->getImage(id);
+    const av::PackageImage* image = isPackageImageShown_ && shown.packageImage ? shown.packageImage : shown.image;
+    if(image)
+        av::drawHdPicture(getHdPicture(*image), getPictureRect(ID_dpVersion), PLAYER_COLORS[0]);
+    else if(shown.status != av::Status::Shader)
         av::drawMissingMark(getPictureRect(ID_dpVersion), MISSING_COLOR);
-    else
-        av::drawHdPicture(hdPicture_, getPictureRect(ID_dpVersion), PLAYER_COLORS[0]);
+}
+
+unsigned dskAssetViewer::getDrawnImageIdx() const
+{
+    if(!isPlaying_)
+        return imageIdx_;
+    const uint64_t elapsedMs = VIDEODRIVER.getTickCount() - playStart_;
+    const uint64_t unitMs = ANIMATION_UNIT.count();
+    return static_cast<unsigned>(elapsedMs * IMAGES_PER_ANIMATION_UNIT / unitMs % group_->images.size());
+}
+
+const av::HdPicture& dskAssetViewer::getHdPicture(const av::PackageImage& image)
+{
+    auto it = hdPictures_.find(image.picture);
+    if(it == hdPictures_.end())
+        it = hdPictures_.emplace(image.picture, av::loadHdPicture(image)).first;
+    return it->second;
 }
 
 void dskAssetViewer::msgButtonClick(const unsigned ctrl_id)
@@ -428,7 +469,14 @@ void dskAssetViewer::msgButtonClick(const unsigned ctrl_id)
         case ID_btPrevious:
         case ID_btNext:
             if(group_ && !group_->images.empty())
+            {
+                if(isPlaying_)
+                {
+                    imageIdx_ = getDrawnImageIdx();
+                    isPlaying_ = false;
+                }
                 browse(ctrl_id == ID_btNext);
+            }
             break;
     }
 }
@@ -494,17 +542,11 @@ bool dskAssetViewer::msgKeyDown(const KeyEvent& ke)
             openEntry(key.entryIdx);
         return true;
     }
-    // From a part to its building (a part is shown only below its open building)
+    // From a part to its entry (a part is shown only below its open entry)
     if(key.partIdx)
-    {
-        group_ = entry.group;
-        imageIdx_ = 0;
-        isPackageImageShown_ = false;
-    }
+        showGroup(entry.group, std::nullopt);
     if(openEntryIdx_ == key.entryIdx)
         openEntry(std::nullopt);
-    if(key.partIdx)
-        showImage();
     return true;
 }
 
@@ -525,16 +567,29 @@ void dskAssetViewer::msgTableSelectItem(const unsigned ctrl_id, const std::optio
         return;
     }
     const av::Group* group = nullptr;
+    std::optional<unsigned> imageIdx;
     if(selection)
     {
         const RowKey key = getRowKey(*selection);
         const av::ListEntry& entry = entries_[key.entryIdx];
         group = key.partIdx ? entry.parts[*key.partIdx].group : entry.group;
+        imageIdx = key.partIdx ? entry.parts[*key.partIdx].imageIdx : std::nullopt;
     }
-    isSelectedAgain_ = group && group == group_;
+    isSelectedAgain_ =
+      group && group == group_ && isImageRowShown_ == imageIdx.has_value() && (!imageIdx || *imageIdx == imageIdx_);
+    showGroup(group, imageIdx);
+}
+
+void dskAssetViewer::showGroup(const av::Group* group, const std::optional<unsigned>& imageIdx)
+{
+    RTTR_Assert(!imageIdx || (group && *imageIdx < group->images.size()));
     group_ = group;
-    imageIdx_ = 0;
+    imageIdx_ = imageIdx.value_or(0u);
+    isImageRowShown_ = imageIdx.has_value();
     isPackageImageShown_ = false;
+    isPlaying_ = group && group->isAnimation && group->images.size() > 1u && !imageIdx;
+    playStart_ = VIDEODRIVER.getTickCount();
+    playedImageIdx_ = 0;
     showImage();
 }
 
@@ -543,12 +598,19 @@ void dskAssetViewer::msgTableLeftButton(const unsigned ctrl_id, const std::optio
     if(ctrl_id != ID_tblGroups || !selection)
         return;
     const RowKey key = getRowKey(*selection);
-    if(key.partIdx || entries_[key.entryIdx].parts.empty())
+    const av::ListEntry& entry = entries_[key.entryIdx];
+    if(key.partIdx || entry.parts.empty())
         return;
+    // The images of a group open on a click on the shown group, the first click shows it
+    const bool isOpenedByClick = !entry.parts.front().imageIdx || isSelectedAgain_;
     if(openEntryIdx_ != key.entryIdx)
-        openEntry(key.entryIdx);
-    else if(isSelectedAgain_)
+    {
+        if(isOpenedByClick)
+            openEntry(key.entryIdx);
+    } else if(isSelectedAgain_)
+    {
         openEntry(std::nullopt);
+    }
 }
 
 dskAssetViewer::RowKey dskAssetViewer::getRowKey(const unsigned row) const
@@ -574,29 +636,43 @@ std::optional<unsigned> dskAssetViewer::findRow(const RowKey& key) const
     return std::nullopt;
 }
 
-std::optional<unsigned> dskAssetViewer::findRow(const av::Group& group) const
+std::optional<unsigned> dskAssetViewer::findRow(const av::Group& group, const std::optional<unsigned>& imageIdx) const
 {
     for(unsigned i = 0; i < entries_.size(); ++i)
     {
-        if(entries_[i].group == &group)
+        if(entries_[i].group == &group && !imageIdx)
             return findRow(RowKey{i, std::nullopt});
-        const auto partIdx =
-          helpers::indexOfIf(entries_[i].parts, [&group](const av::ListPart& part) { return part.group == &group; });
+        const auto partIdx = helpers::indexOfIf(entries_[i].parts, [&group, &imageIdx](const av::ListPart& part) {
+            return part.group == &group && part.imageIdx == imageIdx;
+        });
         if(partIdx >= 0)
             return findRow(RowKey{i, static_cast<unsigned>(partIdx)});
     }
     return std::nullopt;
 }
 
+std::optional<unsigned> dskAssetViewer::findShownRow() const
+{
+    if(!group_)
+        return std::nullopt;
+    return findRow(*group_, isImageRowShown_ ? std::optional<unsigned>(imageIdx_) : std::nullopt);
+}
+
 std::vector<std::string> dskAssetViewer::makeRow(const RowKey& key) const
 {
     const av::ListEntry& entry = entries_[key.entryIdx];
-    const av::Group& group = key.partIdx ? *entry.parts[*key.partIdx].group : *entry.group;
+    const av::ListPart* part = key.partIdx ? &entry.parts[*key.partIdx] : nullptr;
+    const av::Group& group = part ? *part->group : *entry.group;
     std::string mark;
-    if(!key.partIdx && !entry.parts.empty())
+    if(!part && !entry.parts.empty())
         mark = openEntryIdx_ == key.entryIdx ? OPEN_MARK : CLOSED_MARK;
-    return {mark, key.partIdx ? getPartName(entry.parts[*key.partIdx]) : getEntryName(entry),
-            view_ ? _(getStatusName(view_->getStatus(group))) : "", std::to_string(key.entryIdx),
+    std::string status;
+    if(view_)
+    {
+        status = _(getStatusName(part && part->imageIdx ? view_->getImage(group.images[*part->imageIdx]).status :
+                                                          view_->getStatus(group)));
+    }
+    return {mark, part ? getPartName(*part) : getEntryName(entry), status, std::to_string(key.entryIdx),
             key.partIdx ? std::to_string(*key.partIdx) : ""};
 }
 
@@ -649,16 +725,19 @@ void dskAssetViewer::openEntry(const std::optional<unsigned>& entryIdx)
         // Scroll the parts into view
         table->setSelection(*entryRow + numParts);
     }
-    table->setSelection(group_ ? findRow(*group_) : std::nullopt);
+    table->setSelection(findShownRow());
     isChangingRows_ = false;
 }
 
 void dskAssetViewer::fillGroups()
 {
     auto* table = getCtrl<ctrlTable>(ID_tblGroups);
-    // The shown image stays if its group is still in the list (another package chosen)
+    // The shown image stays if its group is still in the list (another package chosen), an animation plays on
     const av::Group* keptGroup = group_;
     const unsigned keptImageIdx = imageIdx_;
+    const std::optional<unsigned> keptImageRow = isImageRowShown_ ? std::optional<unsigned>(imageIdx_) : std::nullopt;
+    const bool wasPlaying = isPlaying_;
+    const unsigned keptPlayStart = playStart_;
     table->deleteAllItems();
     entries_.clear();
     openEntryIdx_.reset();
@@ -679,32 +758,34 @@ void dskAssetViewer::fillGroups()
         if(isFound(entries_[i], search))
             table->addRow(makeRow(RowKey{i, std::nullopt}));
     }
-    std::optional<unsigned> keptRow = keptGroup ? findRow(*keptGroup) : std::nullopt;
+    std::optional<unsigned> keptRow = keptGroup ? findRow(*keptGroup, keptImageRow) : std::nullopt;
     if(!keptRow && keptGroup)
     {
         // A part of an entry: open it
-        const auto entryIdx = helpers::indexOfIf(entries_, [keptGroup](const av::ListEntry& entry) {
-            return helpers::containsIf(entry.parts,
-                                        [keptGroup](const av::ListPart& part) { return part.group == keptGroup; });
+        const auto entryIdx = helpers::indexOfIf(entries_, [keptGroup, &keptImageRow](const av::ListEntry& entry) {
+            return helpers::containsIf(entry.parts, [keptGroup, &keptImageRow](const av::ListPart& part) {
+                return part.group == keptGroup && part.imageIdx == keptImageRow;
+            });
         });
         if(entryIdx >= 0)
         {
             openEntry(static_cast<unsigned>(entryIdx));
-            keptRow = findRow(*keptGroup);
+            keptRow = findRow(*keptGroup, keptImageRow);
         }
     }
     if(keptRow)
     {
         table->setSelection(keptRow);
         imageIdx_ = keptImageIdx;
+        isPlaying_ = wasPlaying;
+        playStart_ = keptPlayStart;
         showImage();
     } else if(table->getNumRows() > 0u)
         table->setSelection(0u);
     else
     {
         // Nothing in the list (or nothing found) shows nothing
-        group_ = nullptr;
-        showImage();
+        showGroup(nullptr, std::nullopt);
     }
 }
 
@@ -782,10 +863,9 @@ void dskAssetViewer::showImage()
     versionField->setTextColor(MISSING_COLOR);
     auto* info = getCtrl<ctrlMultiline>(ID_mlInfo);
     info->clear();
-    original_ = nullptr;
-    hdPicture_ = av::HdPicture{};
-    isVersionMissing_ = false;
-    getCtrl<ctrlText>(ID_txtImage)->setText("");
+    hdPictures_.clear();
+    auto* imageText = getCtrl<ctrlText>(ID_txtImage);
+    imageText->setText("");
     if(!catalog_)
     {
         info->addString(_("No list of the graphics: install the HD packages again."), COLOR_YELLOW);
@@ -800,25 +880,39 @@ void dskAssetViewer::showImage()
     if(!group_ || group_->images.empty())
         return;
     RTTR_Assert(imageIdx_ < group_->images.size());
-    const av::ImageId& id = group_->images[imageIdx_];
-    original_ = pictures_.getOriginal(id);
-    getCtrl<ctrlText>(ID_txtImage)
-      ->setText(helpers::format(_("Image %1% of %2%"), imageIdx_ + 1, group_->images.size()));
-
-    info->addString(helpers::format(_("Graphic: %1%, %2% %3%"), group_->id,
-                                    boost::filesystem::path(id.first).filename().string(), id.second),
-                    COLOR_YELLOW);
+    const auto numImages = group_->images.size();
+    if(isPlaying_)
+    {
+        imageText->setText(helpers::format(_("Animation: image %1% of %2%"), playedImageIdx_ + 1, numImages));
+        info->addString(helpers::format(_("Graphic: %1%, animation of %2% images"), group_->id, numImages),
+                        COLOR_YELLOW);
+    } else
+    {
+        const av::ImageId& id = group_->images[imageIdx_];
+        imageText->setText(helpers::format(_("Image %1% of %2%"), imageIdx_ + 1, numImages));
+        info->addString(helpers::format(_("Graphic: %1%, %2% %3%"), group_->id,
+                                        boost::filesystem::path(id.first).filename().string(), id.second),
+                        COLOR_YELLOW);
+    }
     if(!view_)
         return;
-    const av::PackageView::Shown shown = view_->getImage(id);
-    isPackageImageShown_ = isPackageImageShown_ && shown.packageImage;
-    const bool isCrafted = isCraftedShown(shown.status) && !isPackageImageShown_;
-    const bool isShader = shown.status == av::Status::Shader && !isPackageImageShown_;
-    info->addString(helpers::format(_("Status: %1%"), _(getStatusName(shown.status))),
-                    isCrafted ? CRAFTED_COLOR : COLOR_YELLOW);
-    if(!shown.image && !isShader)
+    // An animation tells what is known of its first image the game shows a version of
+    unsigned infoIdx = imageIdx_;
+    if(isPlaying_)
     {
-        isVersionMissing_ = true;
+        const auto shownIdx = helpers::indexOfIf(
+          group_->images, [this](const av::ImageId& image) { return view_->getImage(image).image != nullptr; });
+        infoIdx = shownIdx >= 0 ? static_cast<unsigned>(shownIdx) : 0u;
+    }
+    const av::PackageView::Shown shown = view_->getImage(group_->images[infoIdx]);
+    const av::Status status = isPlaying_ ? view_->getStatus(*group_) : shown.status;
+    isPackageImageShown_ = isPackageImageShown_ && shown.packageImage && !isPlaying_;
+    const bool isCrafted = isCraftedShown(status) && !isPackageImageShown_;
+    const bool isShader = status == av::Status::Shader && !isPackageImageShown_;
+    info->addString(helpers::format(_("Status: %1%"), _(getStatusName(status))),
+                    isCrafted ? CRAFTED_COLOR : COLOR_YELLOW);
+    if(!shown.image && !isShader && !isPackageImageShown_)
+    {
         versionField->setText(_("not converted"));
         return;
     }
@@ -827,7 +921,7 @@ void dskAssetViewer::showImage()
         versionTitle->setText(CRAFTED_TITLE);
         versionTitle->setTextColor(CRAFTED_COLOR);
     }
-    if(shown.packageImage)
+    if(shown.packageImage && !isPlaying_)
     {
         info->addString(_("The set has its own version, the game shows that of RttF: < and > show both."),
                         COLOR_YELLOW);
@@ -839,7 +933,6 @@ void dskAssetViewer::showImage()
         return;
     }
     const av::PackageImage& image = isPackageImageShown_ ? *shown.packageImage : *shown.image;
-    hdPicture_ = av::loadHdPicture(image);
     const std::pair<const char*, const std::string*> texts[] = {{gettext_noop("Model: %1%"), &image.model},
                                                                 {gettext_noop("Method: %1%"), &image.method},
                                                                 {gettext_noop("Source: %1%"), &image.source}};

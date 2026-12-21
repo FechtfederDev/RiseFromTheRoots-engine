@@ -1171,6 +1171,14 @@ msgid "Image %1% of %2%"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Animation: image %1% of %2%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Graphic: %1%, animation of %2% images"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "Graphic: %1%, %2% %3%"
 msgstr ""
 

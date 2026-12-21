@@ -15,6 +15,7 @@
 #include "ogl/glArchivItem_Bitmap_Player.h"
 #include "ogl/glArchivItem_Bitmap_Raw.h"
 #include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Bob.h"
 #include "libsiedler2/PixelBufferBGRA.h"
 #include "libsiedler2/libsiedler2.h"
 #include "s25util/Log.h"
@@ -149,6 +150,9 @@ glArchivItem_BitmapBase* Pictures::getImage(const ImageId& id, const bool isReso
     libsiedler2::Archiv* archive = getArchive(id.first, isResource);
     if(!archive)
         return nullptr;
+    // The images of a figure file (BOB) are those of its only item, the bodies and the overlays
+    if(auto* bob = dynamic_cast<libsiedler2::ArchivItem_Bob*>(archive->get(0)))
+        archive = bob;
     auto* bitmap = dynamic_cast<glArchivItem_BitmapBase*>(archive->get(id.second));
     // The pixels of the old graphics stay visible as they are scaled up: the nearest pixel (as in toBitmap)
     if(bitmap)

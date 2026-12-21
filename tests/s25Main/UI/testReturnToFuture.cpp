@@ -21,9 +21,11 @@
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
+#include "mockupDrivers/MockupVideoDriver.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "gameTypes/BuildingType.h"
 #include "gameData/BuildingConsts.h"
+#include "gameData/GameConsts.h"
 #include "rttr/test/LogAccessor.hpp"
 #include "rttr/test/TmpFolder.hpp"
 #include <boost/filesystem/operations.hpp>
@@ -590,6 +592,129 @@ BOOST_AUTO_TEST_CASE(LeftAndRightCloseAndOpenABuildingLikeAFolder)
     desktop.getCtrls<ctrlEdit>().front()->setFocus();
     BOOST_TEST(!window.msgKeyDown(KeyEvent(KeyType::Right)));
     BOOST_TEST(table.getNumRows() == 2u);
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(AnimationPlaysAndAClickOnItAgainOpensItsImages)
+{
+    // The package has the first and the last image of the animation
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "effekt", "titel": "Effects"}],
+        "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+        "gruppen": [
+          {"id": "effekt/gruen/Feuer", "kategorie": "effekt", "volk": "", "art": "animation",
+           "bilder": [[0, 250], [0, 251], [0, 300]]},
+          {"id": "effekt/gruen/Rest", "kategorie": "effekt", "volk": "", "bilder": [[0, 7]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    MockupVideoDriver& video = *uiHelper::getVideoDriver();
+    auto& desktop = showDesktop(std::make_unique<dskAssetViewer>());
+    Window& window = desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    const ctrlMultiline& info = getInfo(desktop);
+    const auto clickRow = [&window, &table](const unsigned row) {
+        table.setSelection(row);
+        window.msgTableLeftButton(table.getID(), table.getSelection());
+    };
+    // Time until the next image: the animation shows eight images in a unit of the animations of the game
+    const auto nextImage = [&video]() {
+        video.tickCount_ += ANIMATION_UNIT.count() / 8 + 1;
+        WINDOWMANAGER.draw();
+    };
+    // The number of the shown image below the pictures
+    const auto isShown = [&desktop](const std::string& text) { return findText(desktop, text) != nullptr; };
+    using Texts = std::vector<std::string>;
+    const std::string fire = "gruen/Feuer";
+
+    // The animation is one entry, its status that of its images
+    BOOST_TEST((getColumn(table, 0) == Texts{"+", ""}));
+    BOOST_TEST((getColumn(table, 1) == Texts{fire, "gruen/Rest"}));
+    BOOST_TEST((getColumn(table, 2) == Texts{"partly", "missing"}));
+
+    // Chosen, it plays: both pictures go through its images in turn
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
+    BOOST_TEST(info.getLine(0) == "Graphic: effekt/gruen/Feuer, animation of 3 images");
+    BOOST_TEST(info.getLine(1) == "Status: partly");
+    BOOST_TEST(isShown("Animation: image 1 of 3"));
+    nextImage();
+    BOOST_TEST(isShown("Animation: image 2 of 3"));
+    nextImage();
+    BOOST_TEST(isShown("Animation: image 3 of 3"));
+    nextImage();
+    BOOST_TEST(isShown("Animation: image 1 of 3"));
+
+    // A click on another entry and on the animation shows it, a click on it again opens its images with their status
+    clickRow(1);
+    clickRow(0);
+    BOOST_TEST(table.getNumRows() == 2u);
+    BOOST_TEST(isShown("Animation: image 1 of 3"));
+    clickRow(0);
+    BOOST_TEST((getColumn(table, 0) == Texts{"-", "", "", "", ""}));
+    BOOST_TEST(
+      (getColumn(table, 1) == Texts{fire, "   Image 1 of 3", "   Image 2 of 3", "   Image 3 of 3", "gruen/Rest"}));
+    BOOST_TEST((getColumn(table, 2) == Texts{"partly", "converted", "missing", "converted", "missing"}));
+
+    // An image of it shows still
+    clickRow(2);
+    BOOST_TEST(info.getLine(0) == "Graphic: effekt/gruen/Feuer, AFR_Z.LST 251");
+    BOOST_TEST(info.getLine(1) == "Status: missing");
+    BOOST_TEST(isShown("Image 2 of 3"));
+    nextImage();
+    BOOST_TEST(isShown("Image 2 of 3"));
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
+
+    // Left goes back to the animation, which plays again, and closes it; right opens it
+    BOOST_TEST(window.msgKeyDown(KeyEvent(KeyType::Left)));
+    BOOST_TEST((getColumn(table, 1) == Texts{fire, "gruen/Rest"}));
+    BOOST_TEST((table.getSelection() == 0u));
+    BOOST_TEST(isShown("Animation: image 1 of 3"));
+    BOOST_TEST(window.msgKeyDown(KeyEvent(KeyType::Right)));
+    BOOST_TEST(table.getNumRows() == 5u);
+
+    // The buttons stop it at the shown image and go on from there
+    nextImage();
+    BOOST_TEST(isShown("Animation: image 2 of 3"));
+    click(desktop, ">");
+    BOOST_TEST(isShown("Image 3 of 3"));
+    nextImage();
+    BOOST_TEST(isShown("Image 3 of 3"));
+    BOOST_TEST(info.getLine(0) == "Graphic: effekt/gruen/Feuer, AFR_Z.LST 300");
+
+    // The search finds no entry by the names of the images
+    auto* search = desktop.getCtrls<ctrlEdit>().front();
+    search->setText("Image");
+    window.msgEditChange(search->getID());
+    BOOST_TEST(table.getNumRows() == 0u);
+    WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>());
+    WINDOWMANAGER.draw();
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(AnimationDrawnByAShaderPlaysTheOriginalWithTheText)
+{
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "effekt", "titel": "Effects"}],
+        "archive": ["<RTTR_GAME>/DATA/MAP_0_Z.LST"],
+        "gruppen": [{"id": "effekt/gruen/Rauch/1", "kategorie": "effekt", "volk": "", "art": "animation",
+                     "bilder": [[0, 700], [0, 701]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    const unsigned smokeLevel = graphicsMod::smoke::getLevel();
+    graphicsMod::smoke::setLevel(graphicsMod::smoke::MAX_LEVEL);
+    MockupVideoDriver& video = *uiHelper::getVideoDriver();
+    auto& desktop = showDesktop(std::make_unique<dskAssetViewer>());
+    const ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    BOOST_TEST((getColumn(table, 2) == std::vector<std::string>{"RttF (shader)"}));
+    const ctrlMultiline& info = getInfo(desktop);
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
+    BOOST_TEST(info.getLine(1) == "Status: RttF (shader)");
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "Shown by a shader of RttF"));
+    BOOST_TEST(findText(desktop, "Animation: image 1 of 2"));
+    video.tickCount_ += ANIMATION_UNIT.count() / 8 + 1;
+    WINDOWMANAGER.draw();
+    BOOST_TEST(findText(desktop, "Animation: image 2 of 2"));
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "Shown by a shader of RttF"));
+    graphicsMod::smoke::setLevel(smokeLevel);
+    WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>());
+    WINDOWMANAGER.draw();
     logAcc.clearLog();
 }
 

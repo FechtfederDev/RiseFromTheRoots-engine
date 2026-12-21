@@ -242,6 +242,37 @@ BOOST_AUTO_TEST_CASE(GroupHasTheStatusItsImagesShare)
     BOOST_TEST((statusOf({}) == av::Status::Missing));
 }
 
+BOOST_AUTO_TEST_CASE(CatalogTellsWhichGroupsAreAnimations)
+{
+    rttr::test::TmpFolder dir;
+    writeFile(dir / av::CATALOG_FILE, R"({"version": 1, "kategorien": [{"id": "effekt", "titel": "Effects"}],
+        "archive": ["<RTTR_GAME>/DATA/MAP_0_Z.LST"],
+        "gruppen": [
+          {"id": "effekt/gruen/Feuer", "kategorie": "effekt", "art": "animation", "bilder": [[0, 740], [0, 741]]},
+          {"id": "granit/gruen/0", "kategorie": "effekt", "art": "stufen", "bilder": [[0, 516], [0, 517]]},
+          {"id": "effekt/gruen/Alt", "kategorie": "effekt", "bilder": [[0, 750], [0, 751]]}]})");
+    const auto catalog = av::readCatalog(dir / av::CATALOG_FILE);
+    BOOST_TEST_REQUIRE(catalog.has_value());
+    BOOST_TEST_REQUIRE(catalog->groups.size() == 3u);
+    BOOST_TEST(catalog->groups[0].isAnimation);
+    // Stages are no animation, a catalog without the kind has none
+    BOOST_TEST(!catalog->groups[1].isAnimation);
+    BOOST_TEST(!catalog->groups[2].isAnimation);
+}
+
+BOOST_AUTO_TEST_CASE(ShaderOfAnImageComesBeforeTheStatusOfTheOthers)
+{
+    const av::ImageId shader(ARCHIVE_A, 1u), converted(ARCHIVE_A, 2u), missing(ARCHIVE_A, 3u);
+    const av::PackageImages package = makeImages({converted});
+    const av::PackageView view(package, false, nullptr, [&shader](const av::ImageId& id) { return id == shader; });
+    const auto statusOf = [&view](std::vector<av::ImageId> images) {
+        return view.getStatus(av::Group{"g", "effekt", "", std::move(images)});
+    };
+    BOOST_TEST((statusOf({converted, shader, missing}) == av::Status::Shader));
+    BOOST_TEST((statusOf({converted, missing}) == av::Status::Partly));
+    BOOST_TEST((statusOf({missing, missing}) == av::Status::Missing));
+}
+
 BOOST_AUTO_TEST_CASE(CoverageCountsEachImageOfACategoryOnce)
 {
     const av::ImageId a(ARCHIVE_A, 1u), b(ARCHIVE_A, 2u), c(ARCHIVE_A, 3u), d(ARCHIVE_A, 4u), e(ARCHIVE_A, 5u);
@@ -395,6 +426,33 @@ BOOST_AUTO_TEST_CASE(FinishedBuildingHasItsOtherStatesAsParts)
     BOOST_TEST(entries[3].group == &groups[6]);
     BOOST_TEST(av::getState(groups[2]) == "rohbau");
     BOOST_TEST(av::getState(av::Group{"gebaeude", "gebaeude", "", {}}) == "gebaeude");
+}
+
+BOOST_AUTO_TEST_CASE(GroupOfSeveralImagesHasThemAsParts)
+{
+    const av::ImageId a(ARCHIVE_A, 1u), b(ARCHIVE_A, 2u), c(ARCHIVE_A, 3u);
+    const std::vector<av::Group> groups{{"effekt/gruen/Feuer", "effekt", "", {a, b, c}, true},
+                                        {"effekt/gruen/Einzeln", "effekt", "", {a}, false},
+                                        {"gebaeude/Romans/sommer/Harbor/fertig", "gebaeude", "Romans", {a}, false},
+                                        {"gebaeude/Romans/sommer/Harbor/feuer", "gebaeude", "Romans", {b, c}, true}};
+    std::vector<const av::Group*> pointers;
+    for(const av::Group& group : groups)
+        pointers.push_back(&group);
+    const std::vector<av::ListEntry> entries =
+      av::makeEntries(pointers, [](const av::Group&, const av::Group&) { return false; });
+    BOOST_TEST_REQUIRE(entries.size() == 3u);
+    // Each image of the group is a part, in its order
+    BOOST_TEST_REQUIRE(entries[0].parts.size() == 3u);
+    for(unsigned i = 0; i < 3u; ++i)
+    {
+        BOOST_TEST(entries[0].parts[i].group == &groups[0]);
+        BOOST_TEST(entries[0].parts[i].imageIdx == i);
+    }
+    BOOST_TEST(entries[1].parts.empty());
+    // An animation that is a part of a building stays one part of it
+    BOOST_TEST_REQUIRE(entries[2].parts.size() == 1u);
+    BOOST_TEST(entries[2].parts[0].group == &groups[3]);
+    BOOST_TEST(!entries[2].parts[0].imageIdx);
 }
 
 BOOST_AUTO_TEST_CASE(BuildingIsOneEntryForBothSeasonsTheWinterOnlyWhereItLooksDifferent)

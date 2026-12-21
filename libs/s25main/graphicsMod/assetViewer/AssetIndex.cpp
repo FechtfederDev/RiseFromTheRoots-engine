@@ -26,6 +26,8 @@ namespace graphicsMod::assetViewer {
 namespace {
     /// Version of both files this reader understands
     constexpr unsigned FORMAT_VERSION = 1;
+    /// Kind of a group of the catalog whose images are the frames of an animation
+    constexpr const char* ANIMATION_KIND = "animation";
 
     /// Seasons of a building in the ids of the catalog (category/people/season/building/state)
     constexpr const char* SUMMER = "sommer";
@@ -104,7 +106,8 @@ std::optional<Catalog> readCatalog(const bfs::path& file)
             Group group{node->get<std::string>("id"),
                         node->get<std::string>("kategorie"),
                         node->get<std::string>("volk", ""),
-                        {}};
+                        {},
+                        node->get<std::string>("art", "") == ANIMATION_KIND};
             for(const ptree* image : getElements(node->get_child("bilder")))
                 group.images.push_back(readImage(*image, archives));
             catalog.groups.push_back(std::move(group));
@@ -232,14 +235,16 @@ PackageView::Shown PackageView::getImage(const ImageId& id) const
 Status PackageView::getStatus(const Group& group) const
 {
     std::optional<Status> shared;
+    bool isPartly = false;
     for(const ImageId& id : group.images)
     {
         const Status status = getImage(id).status;
-        if(shared && *shared != status)
-            return Status::Partly;
+        if(status == Status::Shader)
+            return status;
+        isPartly = isPartly || (shared && *shared != status);
         shared = status;
     }
-    return shared.value_or(Status::Missing);
+    return isPartly ? Status::Partly : shared.value_or(Status::Missing);
 }
 
 std::vector<Coverage> getCoverage(const Catalog& catalog, const PackageView& view)
@@ -316,7 +321,13 @@ std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups, cons
         const auto building = buildings.find(id.key);
         if(building == buildings.end())
         {
-            entries.push_back(ListEntry{group->id, group, {}, {}, {}});
+            ListEntry& entry = entries.emplace_back(
+              ListEntry{.id = group->id, .group = group, .parts = {}, .people = {}, .building = {}});
+            if(group->images.size() > 1u)
+            {
+                for(unsigned i = 0; i < group->images.size(); ++i)
+                    entry.parts.push_back(ListPart{.group = group, .state = {}, .imageIdx = i});
+            }
             continue;
         }
         if(getState(*group) == FINISHED_STATE && !building->second.entryIdx)
