@@ -236,10 +236,10 @@ BOOST_AUTO_TEST_CASE(PageListsThePacksAndMarksWhatAPackDoesNotHave)
     BOOST_TEST(table.getItemText(0, 1) == "in pack");
     BOOST_TEST(table.getItemText(1, 1) == "not in pack");
 
-    // The frames of the original, the version and the overview
+    // The frames of the original, the version and the overview of the original and of the pack
     const auto findVersionField = [&base]() -> const ctrlTextDeepening& {
         const auto frames = base.getCtrls<ctrlTextDeepening>();
-        BOOST_TEST_REQUIRE(frames.size() == 3u);
+        BOOST_TEST_REQUIRE(frames.size() == 4u);
         return *frames[1];
     };
     table.setSelection(0);
@@ -266,17 +266,25 @@ BOOST_AUTO_TEST_CASE(OverviewShowsTheTexturesOfTheLandscapeWithTheFolderOfThePac
         }
         return nullptr;
     };
-    // The overview lists each texture of the terrain, without the pictures of one
+    // The overview lists each texture of the terrain, without the pictures of one: the original files beside the pack
     base.msgComboSelectItem(packChoice.getID(), 1);
     BOOST_TEST(sectionChoice.getText(0) == "Greenland: overview");
     const ctrlText* folder = findText(folderText);
     BOOST_TEST_REQUIRE(folder);
     BOOST_TEST(folder->isVisible());
     const auto frames = base.getCtrls<ctrlTextDeepening>();
-    BOOST_TEST_REQUIRE(frames.size() == 3u);
+    BOOST_TEST_REQUIRE(frames.size() == 4u);
     BOOST_TEST(!frames[0]->isVisible());
     BOOST_TEST(!frames[1]->isVisible());
     BOOST_TEST(frames[2]->isVisible());
+    BOOST_TEST(frames[3]->isVisible());
+    BOOST_TEST(frames[2]->getPos().x < frames[3]->getPos().x);
+    for(const std::string& heading : {"Original", "green_by_someone"})
+    {
+        const ctrlText* text = findText(heading);
+        BOOST_TEST_REQUIRE(text);
+        BOOST_TEST(text->isVisible());
+    }
     const auto& table = *base.getCtrls<ctrlTable>().front();
     const unsigned numTextures = table.getNumRows();
     BOOST_TEST(numTextures > 1u);
@@ -287,6 +295,7 @@ BOOST_AUTO_TEST_CASE(OverviewShowsTheTexturesOfTheLandscapeWithTheFolderOfThePac
     BOOST_TEST(table.getNumRows() == numTextures);
     BOOST_TEST(frames[0]->isVisible());
     BOOST_TEST(!frames[2]->isVisible());
+    BOOST_TEST(!frames[3]->isVisible());
     BOOST_TEST(!folder->isVisible());
     logAcc.clearLog();
 }

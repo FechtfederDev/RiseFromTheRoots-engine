@@ -46,6 +46,7 @@ enum
     ID_btNext,
     ID_mlInfo,
     ID_dpOverview,
+    ID_dpOverviewPack,
     ID_txtFolder,
     ID_btBack
 };
@@ -73,7 +74,8 @@ constexpr int PICTURE_INSET = 6;
 constexpr int NAVIGATION_TOP = PICTURE_TOP + PICTURE_HEIGHT + 6;
 constexpr Extent NAVIGATION_BUTTON_SIZE(30, 20);
 constexpr int INFO_TOP = NAVIGATION_TOP + 28;
-/// The overview in place of the pictures and the information, below it the folder of the pack
+/// The overview in place of the pictures and the information, the original files left and the pack right as the
+/// pictures, below it the folder of the pack
 constexpr int FOLDER_TOP = CONTENT_BOTTOM - 16;
 constexpr int OVERVIEW_BOTTOM = FOLDER_TOP - 6;
 /// Each texture of a rectangle in the overview as tiles x tiles, as on the map
@@ -149,9 +151,12 @@ dskTexturePackViewer::dskTexturePackViewer() : Desktop(LOADER.getImageN("setup01
                   TextureColor::Grey, ">", NormalFont);
     addMultiline(ID_mlInfo, DrawPoint(VIEW_LEFT, INFO_TOP), Extent(VIEW_RIGHT - VIEW_LEFT, CONTENT_BOTTOM - INFO_TOP),
                  TextureColor::Grey, NormalFont);
-    addTextDeepening(ID_dpOverview, DrawPoint(VIEW_LEFT, ROW_TOP),
-                     Extent(VIEW_RIGHT - VIEW_LEFT, OVERVIEW_BOTTOM - ROW_TOP), TextureColor::Grey, "", NormalFont,
-                     COLOR_YELLOW);
+    for(const auto& [frameId, left] :
+        {std::make_pair(ID_dpOverview, VIEW_LEFT), std::make_pair(ID_dpOverviewPack, versionLeft)})
+    {
+        addTextDeepening(frameId, DrawPoint(left, PICTURE_TOP), Extent(PICTURE_WIDTH, OVERVIEW_BOTTOM - PICTURE_TOP),
+                         TextureColor::Grey, "", NormalFont, COLOR_YELLOW);
+    }
     addText(ID_txtFolder, DrawPoint(VIEW_LEFT, FOLDER_TOP), "", COLOR_WHITE, FontStyle{}, NormalFont)
       ->setMaxWidth(static_cast<unsigned short>(scaleIf(Extent(VIEW_RIGHT - VIEW_LEFT, 0)).x));
     addTextButton(ID_btBack, DrawPoint(300, 560), Extent(200, 22), TextureColor::Red1, _("Back"), NormalFont);
@@ -223,9 +228,8 @@ void dskTexturePackViewer::drawOverview()
 {
     if(!section_ || section_->entries.empty())
         return;
-    const Rect area = getPictureRect(ID_dpOverview);
-    const Extent size = area.getSize();
-    // As many columns as make the squares the largest
+    // Both frames have the same size: as many columns as make the squares the largest
+    const Extent size = getPictureRect(ID_dpOverview).getSize();
     const auto numTextures = static_cast<unsigned>(section_->entries.size());
     unsigned numColumns = 1, cellSize = 0;
     for(unsigned columns = 1; columns <= numTextures; ++columns)
@@ -242,21 +246,28 @@ void dskTexturePackViewer::drawOverview()
     if(cellSize <= 2u * gap)
         return;
     const Extent textureSize = Extent::all(cellSize - 2u * gap);
-    for(unsigned i = 0; i < numTextures; ++i)
+    for(const unsigned frameId : {ID_dpOverview, ID_dpOverviewPack})
     {
-        const av::PackEntry& entry = section_->entries[i];
-        const Rect cell(Position(area.left + static_cast<int>((i % numColumns) * cellSize + gap),
-                                 area.top + static_cast<int>((i / numColumns) * cellSize + gap)),
-                        textureSize);
-        if(&entry == entry_)
+        const Rect area = getPictureRect(frameId);
+        const bool isPack = frameId == ID_dpOverviewPack;
+        for(unsigned i = 0; i < numTextures; ++i)
         {
-            const Position frame = Position::all(static_cast<int>(gap));
-            drawRectangle(Rect(cell.getOrigin() - frame, textureSize + Extent::all(2u * gap)), CHOSEN_COLOR);
+            const av::PackEntry& entry = section_->entries[i];
+            const Rect cell(Position(area.left + static_cast<int>((i % numColumns) * cellSize + gap),
+                                     area.top + static_cast<int>((i / numColumns) * cellSize + gap)),
+                            textureSize);
+            if(&entry == entry_)
+            {
+                const Position frame = Position::all(static_cast<int>(gap));
+                drawRectangle(Rect(cell.getOrigin() - frame, textureSize + Extent::all(2u * gap)), CHOSEN_COLOR);
+            }
+            av::PackImage image = entry.images.front();
+            if(!isPack)
+                image.inPack.reset();
+            av::drawTexture(pictures_, image, cell, OVERVIEW_TILES);
+            if(isPack && !image.inPack)
+                av::drawMissingMark(cell, MISSING_COLOR);
         }
-        const av::PackImage& image = entry.images.front();
-        av::drawTexture(pictures_, image, cell, OVERVIEW_TILES);
-        if(!image.inPack)
-            av::drawMissingMark(cell, MISSING_COLOR);
     }
 }
 
@@ -369,11 +380,10 @@ void dskTexturePackViewer::fillEntries()
 
 void dskTexturePackViewer::showView()
 {
-    for(const unsigned id :
-        {ID_txtOriginal, ID_txtVersion, ID_dpOriginal, ID_dpVersion, ID_btPrevious, ID_txtImage, ID_btNext, ID_mlInfo})
+    for(const unsigned id : {ID_dpOriginal, ID_dpVersion, ID_btPrevious, ID_txtImage, ID_btNext, ID_mlInfo})
         getCtrl<Window>(id)->setVisible(!isOverview_);
-    getCtrl<Window>(ID_dpOverview)->setVisible(isOverview_);
-    getCtrl<Window>(ID_txtFolder)->setVisible(isOverview_);
+    for(const unsigned id : {ID_dpOverview, ID_dpOverviewPack, ID_txtFolder})
+        getCtrl<Window>(id)->setVisible(isOverview_);
 }
 
 void dskTexturePackViewer::showImage()
