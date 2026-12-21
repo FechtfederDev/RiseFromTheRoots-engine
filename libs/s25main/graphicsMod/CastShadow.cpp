@@ -556,6 +556,18 @@ float getBuildingFootSoftness()
     return static_cast<float>(reg::value(reg::Key::cast_shadow_building_foot_soft_percent)) / percent;
 }
 
+float getObjectBlurRadius(const Params& params)
+{
+    const auto radius = static_cast<float>(reg::value(reg::Key::cast_shadow_object_soft));
+    return radius > 0.f ? radius : BLUR_RADIUS * params.softness;
+}
+
+float getObjectFootSoftness()
+{
+    constexpr float percent = 100.f;
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_object_foot_soft_percent)) / percent;
+}
+
 float getReceiveRamp()
 {
     return static_cast<float>(reg::value(reg::Key::cast_shadow_receive));

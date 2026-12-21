@@ -17,6 +17,8 @@ uniform sampler2D uBuildingSharp;
 uniform sampler2D uBuildingSoft;
 // Share of the blurred shadow of a building at its foot (cast_shadow_building_foot_soft_percent, 0 sharp)
 uniform float uBuildingFootSoft;
+// Share of the blurred shadow of the other objects at their foot (cast_shadow_object_foot_soft_percent, 0 sharp)
+uniform float uObjectFootSoft;
 // The shadows of other objects on the objects (1, uReceived r: darkness, a: cover of the effects over them, which
 // keep out of it; CastShadow.receive.frag.glsl)
 uniform float uReceivedOn;
@@ -45,7 +47,7 @@ float isGround(vec2 uv)
 float shadowOf(vec3 sharp, vec3 soft, float softOn)
 {
     float far = soft.r > 0.5 / 255.0 ? clamp(soft.g / soft.r, 0.0, 1.0) : 1.0;
-    return mix(sharp.r, soft.r, softOn * smoothstep(0.0, 0.7, far));
+    return mix(sharp.r, soft.r, softOn * max(uObjectFootSoft, smoothstep(0.0, 0.7, far)));
 }
 // Relative height from which the shadow of a building is fully blurred: its lower third stays sharp
 const float BUILDING_BLURRED_FROM = 0.35;

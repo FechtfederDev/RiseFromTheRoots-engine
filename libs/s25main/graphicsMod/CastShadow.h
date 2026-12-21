@@ -321,6 +321,12 @@ float getBuildingBlurRadius();
 /// Setting "cast_shadow_building_foot_soft_percent": share of the blurred shadow of a building at its foot, 0 to 1 (0:
 /// sharp at the foot, blurred towards the far end; 1: blurred all along)
 float getBuildingFootSoftness();
+/// Setting "cast_shadow_object_soft": blur radius of the far end of the shadow of the other objects (trees, rocks,
+/// decoration, flags, figures) in pixels of the world, 0 the one of the stage (BLUR_RADIUS times Params::softness)
+float getObjectBlurRadius(const Params& params);
+/// Setting "cast_shadow_object_foot_soft_percent": share of the blurred shadow of the other objects at their foot, 0
+/// to 1 (0: sharp at the foot, blurred towards the far end; 1: blurred all along)
+float getObjectFootSoftness();
 
 /// Setting "cast_shadow_receive": the objects (buildings, trees, figures) take on the cast shadows of the others, not
 /// only the ground. A point of an object at a height h above its foot lies in the shadow where its sun ray meets the

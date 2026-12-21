@@ -142,7 +142,8 @@ struct Gl
     gl::Framebuffer sharpFbo, blurAFbo, blurBFbo, groundFbo;
     int width = 0, height = 0;
     /// Shadow buffer of the buildings (getBuildingBlurRadius), made on first use in the size of the others
-    GLint compBuildingOn = -1, compBuildingSharp = -1, compBuildingSoft = -1, compBuildingFootSoft = -1;
+    GLint compBuildingOn = -1, compBuildingSharp = -1, compBuildingSoft = -1, compBuildingFootSoft = -1,
+          compObjectFootSoft = -1;
     gl::Texture buildingSharp, buildingBlurA, buildingBlurB;
     gl::Framebuffer buildingSharpFbo, buildingBlurAFbo, buildingBlurBFbo;
     int buildingWidth = 0, buildingHeight = 0;

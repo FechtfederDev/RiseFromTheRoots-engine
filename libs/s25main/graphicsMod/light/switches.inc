@@ -19,6 +19,10 @@ GM_SLIDER(cast_shadow_building_strength, cast_shadow, gettext_noop("Darkness of 
 GM_SLIDER(cast_shadow_building_soft, cast_shadow, gettext_noop("Blur of the shadow of buildings (world pixels)"))
 GM_SLIDER(cast_shadow_building_foot_soft_percent, cast_shadow,
           gettext_noop("Softness of the shadow of buildings at their foot (percent)"))
+GM_SLIDER(cast_shadow_object_soft, cast_shadow,
+          gettext_noop("Blur of the shadow of trees, rocks and others (world pixels)"))
+GM_SLIDER(cast_shadow_object_foot_soft_percent, cast_shadow,
+          gettext_noop("Softness of the shadow of trees, rocks and others at their foot (percent)"))
 GM_SWITCH(object_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "",
           gettext_noop("Objects shade each other (0 off, G-buffer)"))
@@ -53,6 +57,14 @@ GM_SWITCH(cast_shadow_building_foot_soft_percent, Light, false, true, 0, 100, 0,
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: softness of the shadow of buildings at their foot, in percent of that at the far "
                        "end (0 sharp)"))
+GM_SWITCH(cast_shadow_object_soft, Light, false, true, 0, 32, 0, 0, 0, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: blur of the shadow of trees, rocks, decoration, flags and figures in world "
+                       "pixels (0 as the stage of the softness)"))
+GM_SWITCH(cast_shadow_object_foot_soft_percent, Light, false, true, 0, 100, 0, 0, 0, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: softness of the shadow of the other objects at their foot, in percent of that at "
+                       "the far end (0 sharp)"))
 GM_SWITCH(cast_shadow_receive, Light, false, true, 0, 64, 0, 0, 0, Switch, Prototype, "2026-11-15",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: objects in the shadow of others, soft upper edge in world pixels (0 off)"))

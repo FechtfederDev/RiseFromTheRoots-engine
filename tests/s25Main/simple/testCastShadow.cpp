@@ -356,6 +356,21 @@ BOOST_FIXTURE_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixel
     reg::set(reg::Key::cast_shadow_building_foot_soft_percent, 150);
     BOOST_TEST(cs::getBuildingFootSoftness() == 1.f);
     reg::set(reg::Key::cast_shadow_building_foot_soft_percent, footBefore);
+    // The other objects: the blur radius of the stage by default, in world pixels once set; the softness at the foot
+    // sharp by default
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_object_soft).defaultValue == 0);
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_object_foot_soft_percent).defaultValue == 0);
+    const int objectBefore = reg::value(reg::Key::cast_shadow_object_soft);
+    const int objectFootBefore = reg::value(reg::Key::cast_shadow_object_foot_soft_percent);
+    reg::set(reg::Key::cast_shadow_object_soft, 0);
+    const cs::Params stage = cs::getParams(3, 0, 0, 4);
+    BOOST_TEST(cs::getObjectBlurRadius(stage) == cs::BLUR_RADIUS * stage.softness);
+    reg::set(reg::Key::cast_shadow_object_soft, 12);
+    BOOST_TEST(cs::getObjectBlurRadius(stage) == 12.f);
+    reg::set(reg::Key::cast_shadow_object_foot_soft_percent, 40);
+    BOOST_TEST(cs::getObjectFootSoftness() == 0.4f);
+    reg::set(reg::Key::cast_shadow_object_soft, objectBefore);
+    reg::set(reg::Key::cast_shadow_object_foot_soft_percent, objectFootBefore);
     // Without the world look (tests) a building is drawn as in the original, the ground shade of its HD graphic too
     shadows.beginObjects(graphicsMod::frame::current());
     graphicsMod::spriteHook::Texture hd;
@@ -380,8 +395,8 @@ BOOST_AUTO_TEST_CASE(CompositeReadsTheBufferOfTheBuildings)
     const glslTest::Interface composite = glslTest::parse(glsl::Source("light/CastShadow.composite.frag.glsl").text());
     BOOST_TEST(composite.getUniformNames()
                  == (std::set<std::string>{"uBuildingFootSoft", "uBuildingOn", "uBuildingSharp", "uBuildingSoft",
-                                           "uFrame", "uGround", "uPadEdge", "uReceived", "uReceivedOn", "uSharp",
-                                           "uSoft", "uSoftOn", "uTexel"}),
+                                           "uFrame", "uGround", "uObjectFootSoft", "uPadEdge", "uReceived",
+                                           "uReceivedOn", "uSharp", "uSoft", "uSoftOn", "uTexel"}),
                boost::test_tools::per_element());
     BOOST_TEST(composite.uniforms.at("uBuildingSoft").type == "sampler2D");
     BOOST_TEST(composite.uniforms.at("uReceived").type == "sampler2D");

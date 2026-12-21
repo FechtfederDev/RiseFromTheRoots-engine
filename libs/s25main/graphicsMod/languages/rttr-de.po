@@ -114,6 +114,14 @@ msgid "Cast shadows: softness of the shadow of buildings at their foot, in perce
 msgstr "Schlagschatten: Weichheit des Gebäudeschattens am Fuß in Prozent der am fernen Ende (0 scharf)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: blur of the shadow of trees, rocks, decoration, flags and figures in world pixels (0 as the stage of the softness)"
+msgstr "Schlagschatten: Unschärfe des Schattens von Bäumen, Felsen, Deko, Fahnen und Figuren in Weltpixeln (0 wie die Stufe der Weichheit)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: softness of the shadow of the other objects at their foot, in percent of that at the far end (0 sharp)"
+msgstr "Schlagschatten: Weichheit des Schattens der übrigen Objekte am Fuß in Prozent der am fernen Ende (0 scharf)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness (0 preset)"
 msgstr "Schlagschatten: Dunkelheit (0 Stufe)"
 
@@ -233,6 +241,14 @@ msgstr "Weichheit des Schattens von Gebäuden (Weltpixel)"
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Softness of the shadow of buildings at their foot (percent)"
 msgstr "Weichheit des Gebäudeschattens am Fuß (Prozent)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Blur of the shadow of trees, rocks and others (world pixels)"
+msgstr "Weichheit des Schattens von Bäumen, Felsen und Übrigem (Weltpixel)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Softness of the shadow of trees, rocks and others at their foot (percent)"
+msgstr "Weichheit des Schattens von Bäumen, Felsen und Übrigem am Fuß (Prozent)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Grass colour of the colour world"
