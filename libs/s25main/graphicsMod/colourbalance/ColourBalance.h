@@ -5,6 +5,7 @@
 #pragma once
 
 #include "graphicsMod/Register.h"
+#include <memory>
 #include <string>
 
 struct GraphicsModSettings;
@@ -78,8 +79,29 @@ std::string getValueText(Param param, int value);
 /// True if the next frame wants the pass: a value is not 0 and the pass is available
 bool isWanted();
 
-/// worldLook::DrawScope::finish: changes the colours of the world just drawn into the bound framebuffer (viewport at 0,
-/// 0, size width x height) by the mask of the look (maskTexture). Does nothing if no value is set or unavailable.
-void apply(unsigned maskTexture, unsigned width, unsigned height);
+/// The pass with its GL objects (program, copy of the image), created on first use. The world look owns it and
+/// releases it with its GL context.
+class Pass
+{
+public:
+    Pass();
+    ~Pass();
+    Pass(const Pass&) = delete;
+    Pass& operator=(const Pass&) = delete;
+
+    /// worldLook::DrawScope::finish: changes the colours of the world just drawn into the bound framebuffer (viewport
+    /// at 0, 0, size width x height) by the mask of the look (maskTexture). Does nothing if no value is set or
+    /// unavailable.
+    void apply(unsigned maskTexture, unsigned width, unsigned height);
+    /// Deletes the GL objects (only forgets them if their context is gone). The next apply creates them again, a
+    /// program that failed is tried again.
+    void release() noexcept;
+
+    /// GL objects of the pass (defined in the source)
+    struct Gl;
+
+private:
+    std::unique_ptr<Gl> gl_;
+};
 
 } // namespace graphicsMod::colourBalance

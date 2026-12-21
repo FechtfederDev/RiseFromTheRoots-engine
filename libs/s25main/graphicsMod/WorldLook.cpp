@@ -57,6 +57,7 @@ namespace {
         /// The passes of the light after the objects, with their GL objects
         graphicsMod::objectShadow::Pass objectShadowPass;
         graphicsMod::cloudShadow::Pass cloudShadowPass;
+        graphicsMod::colourBalance::Pass colourBalancePass;
         /// Water reflections in this frame and the world position at the centre of the view
         bool waterReflection = false;
         PointF reflectionCenter;
@@ -89,6 +90,7 @@ namespace {
             (void)s.chain.release(); // NOLINT(bugprone-unused-return-value): its context is gone, only forget it
         s.objectShadowPass.release();
         s.cloudShadowPass.release();
+        s.colourBalancePass.release();
     }
     /// What the features read of the look (shown, suppressed, drawing, mood)
     graphicsMod::frame::FrameContext& context() { return graphicsMod::frame::detail::edit(); }
@@ -822,7 +824,7 @@ void DrawScope::finish()
         {
             const graphicsMod::frameProfile::Scope profileBalance(graphicsMod::frameProfile::ColourBalance);
             const auto size = s.chain->getSize();
-            graphicsMod::colourBalance::apply(s.chain->getMaskTexture(), size[0], size[1]);
+            s.colourBalancePass.apply(s.chain->getMaskTexture(), size[0], size[1]);
         }
         // The chain leaves texture 0 bound on unit 0: keep the texture cache of the video driver in sync
         VIDEODRIVER.bindTexture(0);

@@ -6,7 +6,6 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/core/Fallback.h"
-#include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
@@ -16,11 +15,22 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <mygettext/mygettext.h>
 #include <optional>
 #include <stdexcept>
 
 namespace graphicsMod::colourBalance {
+
+struct Pass::Gl
+{
+    bool tried = false;
+    gl::Program program;
+    gl::Texture image;
+    int imageWidth = 0, imageHeight = 0;
+    GLint invSize = -1, shadow = -1, contrast = -1, saturation = -1, hueCos = -1, hueSin = -1, median = -1,
+          darkEnd = -1;
+};
 
 namespace {
     using ClassKeys = std::array<std::array<reg::Key, NUM_PARAMS>, NUM_CLASSES>;
@@ -69,27 +79,7 @@ namespace {
     constexpr int SUGGESTED_BUILDING_SATURATION_PERCENT = -36;
     constexpr std::array<int, NUM_LANDSCAPES> SUGGESTED_FOLIAGE_HUE_DEGREES = {-15, 0, 0};
 
-    struct Gl
-    {
-        bool tried = false;
-        gl::Program program;
-        gl::Texture image;
-        int imageWidth = 0, imageHeight = 0;
-        GLint invSize = -1, shadow = -1, contrast = -1, saturation = -1, hueCos = -1, hueSin = -1, median = -1,
-              darkEnd = -1;
-    };
-
-    void releaseGl(bool /*contextCurrent*/);
-
-    Gl& gl()
-    {
-        static Gl g;
-        static const bool registered = (glContext::addReleaser(releaseGl), true);
-        (void)registered;
-        return g;
-    }
-
-    void releaseGl(bool /*contextCurrent*/) { gl() = Gl(); }
+    using Gl = Pass::Gl;
 
     const graphicsMod::glsl::Source VERTEX_SHADER("light/ObjectShadow.vert.glsl");
     const graphicsMod::glsl::Source FRAGMENT_SHADER("colourbalance/ColourBalance.frag.glsl");
@@ -257,11 +247,21 @@ bool isWanted()
     return false;
 }
 
-void apply(unsigned maskTexture, unsigned width, unsigned height)
+Pass::Pass() = default;
+Pass::~Pass() = default;
+
+void Pass::release() noexcept
+{
+    gl_.reset();
+}
+
+void Pass::apply(unsigned maskTexture, unsigned width, unsigned height)
 {
     if(!maskTexture || !width || !height || !isWanted())
         return;
-    Gl& g = gl();
+    if(!gl_)
+        gl_ = std::make_unique<Gl>();
+    Gl& g = *gl_;
     if(!ensureProgram(g))
         return;
     const ClassKeys& keys = getKeys();
