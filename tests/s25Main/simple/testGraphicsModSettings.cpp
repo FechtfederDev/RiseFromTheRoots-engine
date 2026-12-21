@@ -396,6 +396,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"far_view", 1, 1},
                                                                                  {"far_view_sites", 0, 0},
                                                                                  {"far_view_mode", 0, 0},
+                                                                                 {"far_view_military_plan", 1, 1},
                                                                                  {"far_view_goods_plan", 1, 1},
                                                                                  {"far_view_economy_plan", 1, 1},
                                                                                  {"hold_zoom", 0, 0},

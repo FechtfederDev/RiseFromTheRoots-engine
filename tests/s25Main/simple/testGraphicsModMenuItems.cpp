@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 72 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 73 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -96,6 +96,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Map look smooth roads"},
                             {"Top level", "Views of the far map"},
                             {"Top level", "Far view"},
+                            {"Top level", "Military as a plan"},
                             {"Top level", "Goods and roads as a plan"},
                             {"Top level", "Workshops as a plan"},
                             {"Top level", "Colour world"},
@@ -364,6 +365,16 @@ BOOST_AUTO_TEST_CASE(BlueprintOnItsPageOfValues)
                        {K::far_view_blueprint_outline_px, 1},
                        {K::far_view_blueprint_glow_percent, 30},
                        {K::far_view_blueprint_highlight_outline, 0}});
+}
+
+// The military view as a plan is accepted with values in units: sliders of the page of the military plan
+BOOST_AUTO_TEST_CASE(MilitaryPlanOnItsPageOfValues)
+{
+    checkPageOfValues("Far view military plan", K::far_view_military_plan,
+                      {{K::far_view_military_glow_percent, 100},
+                       {K::far_view_military_band_percent, 18},
+                       {K::far_view_military_troops_percent, 100},
+                       {K::far_view_military_band_rim, 1}});
 }
 
 // The goods and roads view: its plan an item of the menu, its values on its page, the chosen good none by default (the
