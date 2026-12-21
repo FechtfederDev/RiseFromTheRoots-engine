@@ -88,48 +88,6 @@ namespace {
         }
     }
 
-    struct Way
-    {
-        const noFlag* previous = nullptr;
-        const RoadSegment* segment = nullptr;
-        unsigned length = 0;
-    };
-
-    /// The shortest ways from a flag over the roads to all flags it reaches
-    std::map<const noFlag*, Way> getWays(const noFlag& source)
-    {
-        std::map<const noFlag*, Way> ways;
-        using Entry = std::pair<unsigned, const noFlag*>;
-        std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
-        ways[&source] = Way{};
-        open.emplace(0u, &source);
-        while(!open.empty())
-        {
-            const auto [length, flag] = open.top();
-            open.pop();
-            if(length > ways[flag].length)
-                continue;
-            for(const Direction dir : helpers::EnumRange<Direction>{})
-            {
-                const RoadSegment* segment = flag->getRoute(dir);
-                if(!segment)
-                    continue;
-                // (the road from a flag to its building ends in a building, not in a flag)
-                const noRoadNode* end = segment->getF1() == flag ? segment->getF2() : segment->getF1();
-                if(end->getGOT() != GO_Type::Flag)
-                    continue;
-                const auto* other = static_cast<const noFlag*>(end);
-                const unsigned total = length + segment->getLength();
-                const auto found = ways.find(other);
-                if(found != ways.end() && found->second.length <= total)
-                    continue;
-                ways[other] = Way{flag, segment, total};
-                open.emplace(total, other);
-            }
-        }
-        return ways;
-    }
-
     void search(Cache& c, const GameWorldViewer& viewer)
     {
         c.edges.clear();
@@ -188,6 +146,40 @@ namespace {
         }
     }
 } // namespace
+
+std::map<const noFlag*, Way> getWays(const noFlag& source)
+{
+    std::map<const noFlag*, Way> ways;
+    using Entry = std::pair<unsigned, const noFlag*>;
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
+    ways[&source] = Way{};
+    open.emplace(0u, &source);
+    while(!open.empty())
+    {
+        const auto [length, flag] = open.top();
+        open.pop();
+        if(length > ways[flag].length)
+            continue;
+        for(const Direction dir : helpers::EnumRange<Direction>{})
+        {
+            const RoadSegment* segment = flag->getRoute(dir);
+            if(!segment)
+                continue;
+            // (the road from a flag to its building ends in a building, not in a flag)
+            const noRoadNode* end = segment->getF1() == flag ? segment->getF2() : segment->getF1();
+            if(end->getGOT() != GO_Type::Flag)
+                continue;
+            const auto* other = static_cast<const noFlag*>(end);
+            const unsigned total = length + segment->getLength();
+            const auto found = ways.find(other);
+            if(found != ways.end() && found->second.length <= total)
+                continue;
+            ways[other] = Way{flag, segment, total};
+            open.emplace(total, other);
+        }
+    }
+    return ways;
+}
 
 Params getParams()
 {

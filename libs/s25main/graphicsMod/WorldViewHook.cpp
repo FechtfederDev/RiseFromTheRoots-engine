@@ -14,6 +14,7 @@
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
+#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -68,6 +69,7 @@ bool DrawScope::beginObjects()
     farView::militaryPlan::beginFrame();
     farView::workshops::beginFrame(frame::current(), view_);
     farView::workshopCauses::beginFrame();
+    farView::workshopChain::beginFrame();
     farView::observeGround(view_.getWorld(), view_.getViewer().getTerrainRenderer(), view_.getFirstPt(),
                            view_.getLastPt());
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
@@ -91,7 +93,8 @@ void DrawScope::endObjects()
     mapLook::endObjects();
     // The symbols of the troops of the military view over the map (after the sprites of the map look are collected)
     farView::militaryPlan::drawTroops(frame::current());
-    // The causes of a low productivity over the workshops of the workshops view
+    // The chain of the chosen workshop and the causes of a low productivity over the workshops of the workshops view
+    farView::workshopChain::draw(frame::current());
     farView::workshopCauses::draw(frame::current());
     profile_.emplace(frameProfile::Gui);
 }

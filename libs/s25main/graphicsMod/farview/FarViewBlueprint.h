@@ -7,10 +7,13 @@
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
+#include <map>
 #include <utility>
 #include <vector>
 
 class GameWorldViewer;
+class noFlag;
+class RoadSegment;
 namespace graphicsMod::farView::goods {
 struct ChainPlace;
 }
@@ -67,6 +70,16 @@ struct GoldSegment
 std::vector<std::pair<MapPoint, MapPoint>> getThreadPieces(const GoldSegment& segment);
 /// The segments of the gold roads of the last search (GoldRoads)
 const std::vector<GoldSegment>& getGoldSegments();
+/// The shortest way over the roads to a flag: the flag before it on the way, the segment of road from that one to it
+/// and the length of the way
+struct Way
+{
+    const noFlag* previous = nullptr;
+    const RoadSegment* segment = nullptr;
+    unsigned length = 0;
+};
+/// The shortest ways from a flag over the roads to all flags it reaches (not into a building at the end of a road)
+std::map<const noFlag*, Way> getWays(const noFlag& source);
 /// The place of a type of building in the chain of the goods and roads view of the last search (GoldRoads)
 const goods::ChainPlace& getChainPlace(BuildingType type);
 

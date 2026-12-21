@@ -12,6 +12,7 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/chronicle/ChronicleEffects.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -148,16 +149,6 @@ namespace {
             wanted = std::move(next);
         }
         return std::nullopt;
-    }
-
-    /// A distance on the map the short way across its edge (size is that of the map in the same unit)
-    int wrapShortest(const int distance, const int size)
-    {
-        if(2 * distance > size)
-            return distance - size;
-        if(-2 * distance > size)
-            return distance + size;
-        return distance;
     }
 
     /// After how many links (1 for a consumer of the good itself) a type of building consumes what the chain of good
@@ -713,8 +704,8 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     const Position mapSize(world.getWidth() * TR_W, world.getHeight() * TR_H);
     const auto getWay = [&](const MapPoint a, const MapPoint b) {
         Position way = world.getNodePos(b) - world.getNodePos(a);
-        way.x = wrapShortest(way.x, mapSize.x);
-        way.y = wrapShortest(way.y, mapSize.y);
+        way.x = math::wrapShortest(way.x, mapSize.x);
+        way.y = math::wrapShortest(way.y, mapSize.y);
         return PointF(static_cast<float>(way.x), static_cast<float>(way.y));
     };
     const double seconds = overlay::getSeconds();

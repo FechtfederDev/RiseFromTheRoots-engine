@@ -27,6 +27,7 @@
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
+#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -560,6 +561,9 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     // Only what the viewer owns: the strength and the productivity of others are no business of the viewer
     if(!isOwnLand(context.world.viewer->getPlayerId(), owner + 1u))
         return;
+    if(showsEconomyPlan())
+        workshopChain::addDrawn(static_cast<const noBaseBuilding&>(object).getPos(),
+                                PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
     if(object.getGOT() == GO_Type::NobUsual && showsEconomyPlan())
     {
         const auto& building = static_cast<const nobUsual&>(object);

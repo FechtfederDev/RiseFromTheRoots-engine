@@ -2886,3 +2886,35 @@ msgstr "Ursachen unter (Prozent)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Size of the causes (px)"
 msgstr "Größe der Ursachen (px)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Chain of the chosen workshop"
+msgstr "Kette des gewählten Betriebs"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of the workshop chosen by a click (0 no chain)"
+msgstr "Betriebe als Plan: Deckkraft in Prozent der Wege zu den nächsten Zulieferern und Abnehmern des per Klick gewählten Betriebs (0 keine Kette)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Pulse of the chain"
+msgstr "Puls der Kette"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: brightness in percent of the pulse running along the roads of the chain the way the goods go, bronze to the workshop and patina from it (0 no pulse)"
+msgstr "Betriebe als Plan: Helligkeit in Prozent des Pulses, der in Flussrichtung der Waren über die Wege der Kette läuft, Bronze zum Betrieb hin, Patina von ihm weg (0 kein Puls)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"
+msgstr "Betriebe als Plan: Sekunden von einem Puls über die Wege der Kette bis zum nächsten"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Chain (percent)"
+msgstr "Kette (Prozent)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Pulse of the chain (percent)"
+msgstr "Puls der Kette (Prozent)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Period of the chain (s)"
+msgstr "Periode der Kette (s)"

@@ -50,6 +50,16 @@ inline unsigned wrapIndex(int v, unsigned size)
     return static_cast<unsigned>(((v % s) + s) % s);
 }
 
+/// A distance on the repeating map the short way across its edge (size is that of the map in the same unit)
+inline int wrapShortest(const int distance, const int size)
+{
+    if(2 * distance > size)
+        return distance - size;
+    if(-2 * distance > size)
+        return distance + size;
+    return distance;
+}
+
 /// Value v wrapped into [0, period) for a positive period (phases, positions on the repeating map)
 template<typename T>
 T wrapPeriod(T v, T period)

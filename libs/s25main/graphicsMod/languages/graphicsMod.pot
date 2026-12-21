@@ -2886,3 +2886,35 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Size of the causes (px)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Chain of the chosen workshop"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: opacity in percent of the roads to the nearest suppliers and consumers of the workshop chosen by a click (0 no chain)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Pulse of the chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: brightness in percent of the pulse running along the roads of the chain the way the goods go, bronze to the workshop and patina from it (0 no pulse)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: seconds from one pulse along the roads of the chain to the next"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Chain (percent)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Pulse of the chain (percent)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Period of the chain (s)"
+msgstr ""
