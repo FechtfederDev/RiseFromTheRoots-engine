@@ -12,7 +12,7 @@ class GamePlayer;
 /// The second window of the goods and roads view as a plan, floating at the right of the window of the goods
 /// (FarViewGoodsPanel, both placed by FarViewPanels): the transport order (FarViewTransportOrder) under its heading.
 /// It folds: a button of the window of the goods opens it, the cross in its corner closes it. The distribution has its
-/// own window (FarViewDistribution).
+/// own window (FarViewDistribution) with a button beside that one.
 namespace graphicsMod::farView::sidePanel {
 
 /// Where the parts of the window stand on the screen, in pixels of the interface

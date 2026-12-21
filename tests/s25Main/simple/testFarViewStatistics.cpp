@@ -244,7 +244,7 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsAtTheRightOfTheFirstHeadingOf
               farView::goodsPanel::getHit(goods, goodsButton.getOrigin() + Position(goodsButton.getSize() / 2u));
             BOOST_TEST(goodsHit.isStatisticsButton);
             BOOST_TEST(!goodsHit.depth);
-            BOOST_TEST(!goodsHit.isSidePanelButton);
+            BOOST_TEST(!goodsHit.isTransportButton);
 
             const farView::militaryPanel::Layout military = farView::militaryPanel::getLayout(screen, allSettings);
             const Rect& militaryButton = military.statisticsButton;

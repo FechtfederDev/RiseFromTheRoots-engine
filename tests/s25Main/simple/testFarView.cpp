@@ -766,16 +766,28 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindo
     for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1024, 600)})
     {
         const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
-        const Rect& button = panel.sidePanelButton;
-        BOOST_TEST(button.left >= panel.frame.left);
+        // The buttons of the distribution and of the transport order side by side under their heading, between the
+        // settings of the map and the goods
+        const Rect& button = panel.transportButton;
+        const Rect& distributionButton = panel.distributionButton;
+        BOOST_TEST(distributionButton.left >= panel.frame.left);
+        BOOST_TEST(distributionButton.right < button.left);
+        BOOST_TEST(distributionButton.top == button.top);
         BOOST_TEST(button.right <= panel.frame.right);
-        BOOST_TEST(button.bottom <= panel.frame.bottom);
+        BOOST_TEST(panel.distributionHeading.top >= panel.depth.building.bottom);
+        BOOST_TEST(button.top >= panel.distributionHeading.bottom);
+        BOOST_TEST(button.bottom <= panel.headings.front().rect.top);
         const goodsPanel::Hit hit = goodsPanel::getHit(panel, button.getOrigin() + Position(button.getSize() / 2u));
         BOOST_TEST(hit.isInside);
-        BOOST_TEST(hit.isSidePanelButton);
+        BOOST_TEST(hit.isTransportButton);
+        BOOST_TEST(!hit.isDistributionButton);
         BOOST_TEST(!hit.good);
         BOOST_TEST(!hit.category);
         BOOST_TEST(!hit.depth);
+        const goodsPanel::Hit distributionHit =
+          goodsPanel::getHit(panel, distributionButton.getOrigin() + Position(distributionButton.getSize() / 2u));
+        BOOST_TEST(distributionHit.isDistributionButton);
+        BOOST_TEST(!distributionHit.isTransportButton);
         // The cross sits in the top left corner of the window beside it as in the windows of the game, clear of its
         // tabs
         const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(15));
@@ -1393,14 +1405,8 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheDistributionShowsAllGroupsAtOnce)
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheButtonOfTheDistributionAtTheSwitchOpensItsWindowInsteadOfTheTransport)
+BOOST_AUTO_TEST_CASE(TheWindowOfTheDistributionBelongsToTheGoodsAndRoadsAndClosesTheTransportOrder)
 {
-    const farView::switcher::Layout layout = farView::switcher::getLayout(1280);
-    const Rect& button = layout.distribution;
-    BOOST_TEST(button.left > layout.next.right);
-    BOOST_TEST(button.top == layout.next.top);
-    BOOST_TEST((farView::switcher::getHit(layout, button.getOrigin() + Position(button.getSize() / 2u))
-                == farView::switcher::Hit::Distribution));
     BOOST_TEST(!distribution::isOpen());
     sidePanel::setOpen(true);
     distribution::setOpen(true);
@@ -1408,15 +1414,17 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheDistributionAtTheSwitchOpensItsWindowInsteadO
     sidePanel::setOpen(true);
     BOOST_TEST(!distribution::isOpen());
     sidePanel::setOpen(false);
-    // Shown with the switch of the views, in every view
+    // Shown only in the goods and roads view, with the window of the goods that opens it
     distribution::setOpen(true);
     reg::set(reg::Key::far_view, 1);
     for(const farView::View view : farView::ALL_VIEWS)
     {
         choose(view);
         BOOST_TEST(farView::switcher::isShown());
-        BOOST_TEST(distribution::isShown());
+        BOOST_TEST(distribution::isShown() == (view == farView::View::Transport));
+        BOOST_TEST(distribution::isShown() == goodsPanel::isShown());
     }
+    choose(farView::View::Transport);
     reg::set(reg::Key::far_view_sites, 0);
     BOOST_TEST(!distribution::isShown());
     distribution::setOpen(false);

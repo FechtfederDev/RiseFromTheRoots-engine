@@ -17,8 +17,8 @@
 class GameCommandFactory;
 class GamePlayer;
 
-/// The distribution of the goods as one large window of the far view, opened by a button at the switch of the views
-/// (FarViewSwitcher) in every view: all groups of the distribution window of the game (iwDistribution) at once, each
+/// The distribution of the goods as one large window of the goods and roads view, opened by a button of the window of
+/// the goods (FarViewGoodsPanel): all groups of the distribution window of the game (iwDistribution) at once, each
 /// with its picture and name over a bar per building that takes the good, the value of each bar in percent before it as
 /// the distribution window writes it on its bars. A bar is set with the mouse; its release sends the new distribution
 /// with the same game command as the distribution window (GameCommandFactory::ChangeDistribution), so the game, the
@@ -99,7 +99,7 @@ bool isOpen();
 /// Opens or closes the window and lets go of the dragged bar; opening it closes the windows of the transport and of the
 /// statistics, which stand at the same place
 void setOpen(bool open);
-/// True while the window is shown: while it is open, together with the switch of the views
+/// True while the window is shown: while it is open, together with the window of the goods
 bool isShown();
 /// Draws the window for player, if it is shown
 void draw(const GamePlayer& player);

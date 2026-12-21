@@ -15,7 +15,6 @@
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
-#include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
@@ -362,7 +361,7 @@ void setOpen(const bool open)
 
 bool isShown()
 {
-    return isOpen_ && switcher::isShown();
+    return isOpen_ && goodsPanel::isShown();
 }
 
 void draw(const GamePlayer& player)

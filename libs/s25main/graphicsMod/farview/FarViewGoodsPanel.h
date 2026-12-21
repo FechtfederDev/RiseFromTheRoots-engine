@@ -52,11 +52,13 @@ struct Layout
     /// The button of the statistics at the right of that heading (FarViewStatistics)
     Rect statisticsButton;
     chainDepth::Layout depth;
+    /// Under them the distribution of the goods: its heading over the buttons that open and close the window of the
+    /// distribution (FarViewDistribution) and that of the transport order (FarViewSidePanel) beside this window
+    Rect distributionHeading;
+    Rect distributionButton;
+    Rect transportButton;
     std::vector<Heading> headings;
     std::vector<Cell> cells;
-    /// The button under the goods that opens and closes the window of the transport and the distribution beside it
-    /// (FarViewSidePanel)
-    Rect sidePanelButton;
     /// The buildings of the chain of the goods shown under them: the heading and the fields, two in each row (none
     /// where the screen is too low)
     Rect chainHeading;
@@ -72,7 +74,8 @@ struct Hit
     std::optional<GoodType> good;
     std::optional<goods::Category> category;
     std::optional<chainDepth::Stop> depth;
-    bool isSidePanelButton = false;
+    bool isDistributionButton = false;
+    bool isTransportButton = false;
     bool isStatisticsButton = false;
 };
 Hit getHit(const Layout& layout, const Position& pos);

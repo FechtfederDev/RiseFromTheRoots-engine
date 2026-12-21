@@ -24,19 +24,17 @@ constexpr char32_t KEY = 'a';
 /// of the goods (FarViewGoodsPanel) chooses them with the mouse
 constexpr char32_t GOODS_KEY = 'w';
 
-/// Where the parts stand on the screen, in pixels of the interface: the arrows round the name and the button of the
-/// window of the distribution (FarViewDistribution) at their right, so it is one click away in every view
+/// Where the parts stand on the screen, in pixels of the interface
 struct Layout
 {
-    Rect previous, label, next, distribution;
+    Rect previous, label, next;
 };
 
 enum class Hit
 {
     None,
     Previous,
-    Next,
-    Distribution
+    Next
 };
 
 /// The parts for a screen of this width, centred at the top
@@ -52,8 +50,7 @@ bool isShown();
 
 /// dskGameInterface::msgPaintAfter: draws the switcher if it is shown, for the player of the view
 void draw(const GamePlayer& player);
-/// dskGameInterface::msgLeftDown: switches if the click hits an arrow, opens or closes the window of the distribution
-/// if it hits its button (true if so, the click is used up); viewer is
+/// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up); viewer is
 /// the view of the own player, whose settings a window of a view may change
 bool onClick(const Position& pos, GameWorldViewer& viewer);
 /// dskGameInterface::msgMouseMove: true if a part of the switcher uses the move (then the map does not scroll)

@@ -41,9 +41,9 @@ namespace {
     std::optional<int> getSwitchBottom(const Extent& screenSize, const Rect& frame)
     {
         const switcher::Layout layout = switcher::getLayout(screenSize.x);
-        if(frame.right <= layout.previous.left || frame.left >= layout.distribution.right)
+        if(frame.right <= layout.previous.left || frame.left >= layout.next.right)
             return std::nullopt;
-        return std::max({layout.previous.bottom, layout.label.bottom, layout.next.bottom, layout.distribution.bottom});
+        return std::max({layout.previous.bottom, layout.label.bottom, layout.next.bottom});
     }
 
     int getTextWidth(const std::string& text)
@@ -56,7 +56,9 @@ namespace {
 
 Rect getFrame(const Extent& screenSize, const Extent& size)
 {
-    const int top = std::max(SCREEN_MARGIN, (static_cast<int>(screenSize.y) - static_cast<int>(size.y)) / 2);
+    // (where the screen is too low for the margins it keeps to the middle, short of both margins alike rather than
+    // leave the screen at the bottom)
+    const int top = std::max(0, (static_cast<int>(screenSize.y) - static_cast<int>(size.y)) / 2);
     return Rect(Position(SCREEN_MARGIN, top), size);
 }
 

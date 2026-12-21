@@ -9,6 +9,7 @@
 #include "Loader.h"
 #include "buildings/nobMilitary.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
@@ -48,8 +49,7 @@ namespace {
     /// Free space between the headings of two categories that share a row
     constexpr int PAIR_GAP = 6;
     constexpr float FRAME_RADIUS = 4.f;
-    /// Space between the settings of the map and the goods, the goods and the button under them, and above the
-    /// buildings of the chain
+    /// Space between the settings of the map, the distribution and the goods, and above the buildings of the chain
     constexpr int SECTION_GAP = 4;
     /// Height of a row of the buildings of the chain, two fields side by side
     constexpr int CHAIN_ROW_HEIGHT = 17;
@@ -57,12 +57,13 @@ namespace {
     /// At most this many rows of the buildings of the chain, fewer where the screen is lower
     constexpr int CHAIN_MOST_ROWS = 6;
     constexpr float CHAIN_TEXT_SIZE = 12.f;
-    /// The button of the window beside it: as high as the buttons of that window
+    /// The buttons of the windows beside it: as high as the buttons of those windows, side by side with a little space
+    /// between them, the one of the distribution with the shorter name narrower
     constexpr int BUTTON_HEIGHT = 24;
-    /// Half the height of the chevron of that button and its distance from the right end of the button
-    constexpr float CHEVRON_HALF = 5.f;
-    constexpr float CHEVRON_INSET = 14.f;
-    constexpr float CHEVRON_WIDTH = 1.5f;
+    constexpr int BUTTON_GAP = 4;
+    constexpr int DISTRIBUTION_BUTTON_WIDTH = 84;
+    /// Free space between the name of a button and its ends
+    constexpr int BUTTON_TEXT_INSET = 6;
     /// Width of the number before the name of a building of the chain
     constexpr int CHAIN_COUNT_WIDTH = 22;
 
@@ -117,22 +118,21 @@ namespace {
         return types;
     }
 
-    /// The button of the window beside it: a chevron points to where that window opens, back while it is open
-    void drawSidePanelButton(const Rect& button)
+    /// A button that opens and closes a window beside this one: its name, made smaller where it is too long for the
+    /// button, and marked while the window is open
+    void drawWindowButton(const Rect& button, const std::string& name, const bool isOpen)
     {
-        const bool isOpen = sidePanel::isOpen();
         const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
         const uiPainter::RectF r = toRect(button);
         uiPainter::fillRoundRect(r, tok::RADIUS,
                                  isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
-        drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, getCentre(button), _("Transport"),
-                 FontStyle::CENTER | FontStyle::VCENTER, isOpen ? tok::TEXT_SELECTED : tok::TEXT);
-        const float tip = r.right - CHEVRON_INSET + (isOpen ? -CHEVRON_HALF : CHEVRON_HALF) / 2.f;
-        const float back = r.right - CHEVRON_INSET - (isOpen ? -CHEVRON_HALF : CHEVRON_HALF) / 2.f;
-        const float cy = (r.top + r.bottom) / 2.f;
-        uiPainter::line(back, cy - CHEVRON_HALF, tip, cy, CHEVRON_WIDTH, tok::ORNAMENT);
-        uiPainter::line(tip, cy, back, cy + CHEVRON_HALF, CHEVRON_WIDTH, tok::ORNAMENT);
+        const auto room = static_cast<float>(static_cast<int>(button.getSize().x) - 2 * BUTTON_TEXT_INSET);
+        float size = BUTTON_TEXT_SIZE;
+        if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Text, size, name); width && *width > room)
+            size *= room / *width;
+        drawText(uiFont::Face::Text, size, getCentre(button), name, FontStyle::CENTER | FontStyle::VCENTER,
+                 isOpen ? tok::TEXT_SELECTED : tok::TEXT);
     }
 
     /// The buildings of the chain, each with its number in the own land in the colour of its role; the last field
@@ -222,6 +222,12 @@ Layout getLayout(const Extent& screenSize)
     y += HEADING_HEIGHT + SECTION_GAP;
     Rect depthArea(Position(PAD, y), Extent(innerWidth, chainDepth::HEIGHT));
     y += chainDepth::HEIGHT + SECTION_GAP;
+    layout.distributionHeading = Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT));
+    y += HEADING_HEIGHT + SECTION_GAP;
+    layout.distributionButton = Rect(Position(PAD, y), Extent(DISTRIBUTION_BUTTON_WIDTH, BUTTON_HEIGHT));
+    layout.transportButton = Rect(Position(PAD + DISTRIBUTION_BUTTON_WIDTH + BUTTON_GAP, y),
+                                  Extent(innerWidth - DISTRIBUTION_BUTTON_WIDTH - BUTTON_GAP, BUTTON_HEIGHT));
+    y += BUTTON_HEIGHT + SECTION_GAP;
     for(unsigned i = 0; i < goods::NUM_CATEGORIES; ++i)
     {
         const auto category = static_cast<goods::Category>(i);
@@ -259,9 +265,6 @@ Layout getLayout(const Extent& screenSize)
         y += HEADING_HEIGHT + std::max(numRows, 1) * static_cast<int>(CELL_SIZE.y);
         i += numShared - 1;
     }
-    y += SECTION_GAP;
-    layout.sidePanelButton = Rect(Position(PAD, y), Extent(innerWidth, BUTTON_HEIGHT));
-    y += BUTTON_HEIGHT;
     // (as many rows of the buildings of the chain as the screen has room for below the rest, none on a low screen)
     const int roomRows =
       (static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + PAD))
@@ -289,7 +292,8 @@ Layout getLayout(const Extent& screenSize)
         cell.rect.move(offset);
     for(ChainCell& cell : layout.chainCells)
         cell.rect.move(offset);
-    for(Rect* rect : {&layout.settingsHeading, &layout.statisticsButton, &layout.sidePanelButton, &layout.chainHeading})
+    for(Rect* rect : {&layout.settingsHeading, &layout.statisticsButton, &layout.distributionHeading,
+                      &layout.distributionButton, &layout.transportButton, &layout.chainHeading})
         rect->move(offset);
     depthArea.move(offset);
     layout.depth = chainDepth::getLayout(depthArea);
@@ -312,11 +316,11 @@ Hit getHit(const Layout& layout, const Position& pos)
     }
     if(const std::optional<chainDepth::Stop> stop = chainDepth::getStopAt(layout.depth, pos))
         return Hit{true, std::nullopt, std::nullopt, stop};
-    if(isPointInRect(pos, layout.sidePanelButton))
-        return Hit{true, std::nullopt, std::nullopt, std::nullopt, true};
-    if(isPointInRect(pos, layout.statisticsButton))
-        return Hit{true, std::nullopt, std::nullopt, std::nullopt, false, true};
-    return Hit{true, std::nullopt, std::nullopt, std::nullopt};
+    Hit hit{true, std::nullopt, std::nullopt, std::nullopt};
+    hit.isDistributionButton = isPointInRect(pos, layout.distributionButton);
+    hit.isTransportButton = isPointInRect(pos, layout.transportButton);
+    hit.isStatisticsButton = isPointInRect(pos, layout.statisticsButton);
+    return hit;
 }
 
 bool isShown()
@@ -353,11 +357,13 @@ void draw(const GamePlayer& player)
     chainDepth::draw(layout.depth, player.nation, chainDepth::getBaseBuilding(pick, [&player](const BuildingType type) {
                          return chainDepth::hasPicture(player.nation, type);
                      }));
+    drawHeadingLine(layout.distributionHeading, _("Goods distribution"), false);
+    drawWindowButton(layout.distributionButton, _("Distribution"), distribution::isOpen());
+    drawWindowButton(layout.transportButton, _("Transport order"), sidePanel::isOpen());
     for(const Heading& heading : layout.headings)
         drawHeading(heading);
     for(const Cell& cell : layout.cells)
         drawCell(cell, player);
-    drawSidePanelButton(layout.sidePanelButton);
     drawChain(layout, player);
     chainDepth::drawTooltip(layout.depth);
 }
@@ -374,7 +380,9 @@ bool onClick(const Position& pos)
         goods::toggleCategory(*hit.category);
     else if(hit.depth)
         chainDepth::choose(*hit.depth);
-    else if(hit.isSidePanelButton)
+    else if(hit.isDistributionButton)
+        distribution::setOpen(!distribution::isOpen());
+    else if(hit.isTransportButton)
         sidePanel::setOpen(!sidePanel::isOpen());
     else if(hit.isStatisticsButton)
         statistics::setOpen(!statistics::isOpen());
