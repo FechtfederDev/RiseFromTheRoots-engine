@@ -113,6 +113,14 @@ namespace {
                                                       "gl_mountainMeadow"};
         return helpers::contains(grass, terrain);
     }
+    /// Share of the move of the grass with MOOD_GRASS_CLOSER
+    float getGrassColorMatch()
+    {
+        // The switch is in percent of the whole way
+        constexpr float percentOfWay = 100.f;
+        static const reg::Entry* const entry = reg::find("look_grass_match");
+        return entry ? static_cast<float>(reg::value(reg::keyOf(*entry))) / percentOfWay : GRASS_COLOR_MATCH;
+    }
 
     /// Show the mood wanted (or the highest the package has): load its description, the chain is set up on first use
     void applyMood()
@@ -255,7 +263,7 @@ unsigned getMood()
 
 float getGroundColorMatch(const std::string& terrain)
 {
-    return state().wantedMood == MOOD_GRASS_CLOSER && isGreenlandGrass(terrain) ? GRASS_COLOR_MATCH : 0.f;
+    return state().wantedMood == MOOD_GRASS_CLOSER && isGreenlandGrass(terrain) ? getGrassColorMatch() : 0.f;
 }
 
 unsigned getNumMoods()

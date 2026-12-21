@@ -7,9 +7,11 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/TerrainSurface.h"
 #include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/WorldLook.h"
+#include "graphicsMod/terrain/HdGround.h"
 #include "hd/HdAssets.h"
 #include "mygettext/mygettext.h"
 #include "rttr/test/TmpFolder.hpp"
@@ -295,6 +297,56 @@ BOOST_FIXTURE_TEST_CASE(LookMoodGrassCloser, LookFixture)
     }
     wl::setMood(0);
     BOOST_TEST(wl::getGroundColorMatch("gl_meadow1") == 0.f);
+}
+
+// Colour world 4: the switch look_grass_match sets how far the grass moves towards the original, in percent
+BOOST_FIXTURE_TEST_CASE(LookGrassMatch, LookFixture)
+{
+    namespace wl = graphicsMod::worldLook;
+    namespace reg = graphicsMod::reg;
+    wl::setMood(wl::MOOD_GRASS_CLOSER);
+    // The switch is optional: without it half way
+    const reg::Entry* const entry = reg::find("look_grass_match");
+    if(!entry)
+    {
+        BOOST_TEST(wl::getGroundColorMatch("gl_meadow1") == wl::GRASS_COLOR_MATCH);
+        wl::setMood(0);
+        return;
+    }
+    const reg::Key key = reg::keyOf(*entry);
+    const int prev = reg::value(key);
+    BOOST_TEST(entry->defaultValue == 50);
+    // The ground drawn: HD texture with this mean color, the original texture with that one
+    graphicsMod::hdGround::Tile tile;
+    tile.meanColor = {{0.3f, 0.6f, 0.2f}};
+    const std::array<float, 3> original = {{0.4f, 0.5f, 0.1f}};
+    const auto drawnMean = [&](const char* terrain) {
+        const auto tint = graphicsMod::hdGround::getTint(tile, original, wl::getGroundColorMatch(terrain));
+        return std::array<float, 3>{
+          {tile.meanColor[0] * tint[0], tile.meanColor[1] * tint[1], tile.meanColor[2] * tint[2]}};
+    };
+    // 0: the grass as with the colour world Original
+    reg::set(key, 0);
+    BOOST_TEST(drawnMean("gl_meadow1") == tile.meanColor);
+    // 100: the mean color of the original
+    reg::set(key, 100);
+    for(unsigned c = 0; c < 3; c++)
+        BOOST_TEST(drawnMean("gl_steppe")[c] == original[c], boost::test_tools::tolerance(1e-5f));
+    // 50, the default: half way
+    reg::set(key, entry->defaultValue);
+    BOOST_TEST(wl::getGroundColorMatch("gl_meadow2") == wl::GRASS_COLOR_MATCH);
+    for(unsigned c = 0; c < 3; c++)
+    {
+        BOOST_TEST(drawnMean("gl_savannah")[c] == 0.5f * (tile.meanColor[c] + original[c]),
+                   boost::test_tools::tolerance(1e-5f));
+    }
+    // Only the grass of the greenland and only with this mood
+    reg::set(key, 100);
+    BOOST_TEST(wl::getGroundColorMatch("gl_desert1") == 0.f);
+    wl::setMood(wl::MOOD_ORIGINAL);
+    BOOST_TEST(wl::getGroundColorMatch("gl_meadow1") == 0.f);
+    reg::set(key, prev);
+    wl::setMood(0);
 }
 
 // Colour world of the options menu: contract of the moods, the choice sets look_mood

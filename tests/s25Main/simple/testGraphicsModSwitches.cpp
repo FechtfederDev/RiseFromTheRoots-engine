@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/WorldLook.h"
@@ -20,6 +21,7 @@
 using K = graphicsMod::reg::Key;
 
 namespace switches = graphicsMod::switches;
+namespace menu = graphicsMod::menu;
 
 namespace {
 std::vector<std::string> getSavedKeys(const GraphicsModSettings& settings)
@@ -103,7 +105,9 @@ BOOST_AUTO_TEST_CASE(EntriesAreComplete)
         BOOST_TEST(keys.insert(sw.key).second, "duplicate switch " << sw.key);
         BOOST_TEST(!std::string(sw.label).empty());
         BOOST_TEST(sw.minValue <= sw.maxValue);
-        BOOST_TEST(sw.maxValue - sw.minValue < 8u, sw.key << ": the menu has room for 8 stages");
+        // (a row without an item of the menu, e.g. a prototype, may have more values: set by key)
+        BOOST_TEST((!menu::findItem(sw.regKey) || sw.maxValue - sw.minValue < 8u),
+                   sw.key << ": the menu has room for 8 stages");
         // A switch of the running game only acts with a function of its own, every other one at least in the register
         const bool internal =
           sw.getEntry().art == graphicsMod::reg::Art::Internal || sw.getEntry().art == graphicsMod::reg::Art::Fixed;
