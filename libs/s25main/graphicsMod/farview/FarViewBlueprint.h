@@ -46,6 +46,8 @@ struct Params
     float outline;        ///< "far_view_blueprint_outline_percent" as a share
     float outlineWidthPx; ///< "far_view_blueprint_outline_px"
     float glow;           ///< "far_view_blueprint_glow_percent" as a share
+    /// "far_view_blueprint_highlight_outline": the highlighted buildings have the outlines
+    bool hasHighlightOutline;
 };
 Params getParams();
 

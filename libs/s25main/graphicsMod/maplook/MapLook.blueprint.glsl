@@ -17,6 +17,8 @@ uniform vec4 bpLook;
 uniform float bpTime;
 // Share of the gold shimmer round the highlighted buildings (1, less in the goods and roads view)
 uniform float bpShimmer;
+// The highlighted buildings have a golden outline and the outline of the toned objects (1) or none (0)
+uniform float bpHighlightOutline;
 
 // ---- Ground ----
 // Slate blue of the land from its darkest to its brightest tone, and the brightness of the world that spans them
@@ -75,6 +77,13 @@ float bpHighlight(vec2 uv)
     return texture2D(cover, uv).r;
 }
 
+// What the outline runs round: every object, or without the outline of the highlighted only the toned ones
+float bpOutlined(vec2 uv)
+{
+    vec4 c = texture2D(cover, uv);
+    return c.a * mix(1.0 - c.r, 1.0, bpHighlightOutline);
+}
+
 // The colour of the blueprint at a pixel of the world of colour rgb with the masks of the colour pass (r highlighted
 // buildings, g the body of a road, b the light of the gold roads, a every object) and the light of the borders
 vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
@@ -102,10 +111,10 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     // Thin outline round the objects, the opacity falling off smoothly over the width
     vec2 w = invSize * bpLook.z;
     vec2 d = w * 0.7071;
-    float outer = max(max(bpObject(uv + vec2(w.x, 0.0)), bpObject(uv - vec2(w.x, 0.0))),
-                      max(bpObject(uv + vec2(0.0, w.y)), bpObject(uv - vec2(0.0, w.y))));
-    outer = max(outer, max(max(bpObject(uv + d), bpObject(uv - d)), max(bpObject(uv + vec2(d.x, -d.y)),
-                                                                             bpObject(uv + vec2(-d.x, d.y)))));
+    float outer = max(max(bpOutlined(uv + vec2(w.x, 0.0)), bpOutlined(uv - vec2(w.x, 0.0))),
+                      max(bpOutlined(uv + vec2(0.0, w.y)), bpOutlined(uv - vec2(0.0, w.y))));
+    outer = max(outer, max(max(bpOutlined(uv + d), bpOutlined(uv - d)), max(bpOutlined(uv + vec2(d.x, -d.y)),
+                                                                                 bpOutlined(uv + vec2(-d.x, d.y)))));
     result = mix(result, OUTLINE_COLOUR, clamp(outer - object, 0.0, 1.0) * bpLook.y);
 
     float gold = bpLook.w * GOLD_GAIN;
@@ -138,7 +147,7 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     vec2 e = invSize * max(bpLook.z, 1.0);
     float edge = max(max(bpHighlight(uv + vec2(e.x, 0.0)), bpHighlight(uv - vec2(e.x, 0.0))),
                      max(bpHighlight(uv + vec2(0.0, e.y)), bpHighlight(uv - vec2(0.0, e.y))));
-    result = mix(result, GOLD_CORE, clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0));
+    result = mix(result, GOLD_CORE, clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0) * bpHighlightOutline);
     vec3 colour = clamp(rgb * vec3(1.04, 1.0, 0.92) * 0.95, 0.0, 1.0);
     return mix(result, colour, clamp((kept - 0.35) * 3.0, 0.0, 1.0));
 }

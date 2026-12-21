@@ -303,7 +303,8 @@ Params getParams()
     return Params{share(reg::Key::far_view_blueprint_opacity_percent),
                   share(reg::Key::far_view_blueprint_outline_percent),
                   static_cast<float>(reg::value(reg::Key::far_view_blueprint_outline_px)),
-                  share(reg::Key::far_view_blueprint_glow_percent)};
+                  share(reg::Key::far_view_blueprint_glow_percent),
+                  reg::value(reg::Key::far_view_blueprint_highlight_outline) != 0};
 }
 
 GoldRoads::GoldRoads(const GameWorldViewer& viewer)
@@ -363,6 +364,7 @@ void upload(const unsigned program)
 {
     const Params p = getParams();
     glUniform4f(glGetUniformLocation(program, "bpLook"), p.opacity, p.outline, p.outlineWidthPx, p.glow);
+    glUniform1f(glGetUniformLocation(program, "bpHighlightOutline"), p.hasHighlightOutline ? 1.f : 0.f);
     glUniform1f(glGetUniformLocation(program, "bpTime"), static_cast<float>(std::fmod(overlay::getSeconds(), 1000.0)));
     // (the goods and roads view tells the roles apart by the colour of their light, the gold shimmer would cover it)
     glUniform1f(glGetUniformLocation(program, "bpShimmer"), showsGoodsPlan() ? GOODS_SHIMMER_SHARE : 1.f);
