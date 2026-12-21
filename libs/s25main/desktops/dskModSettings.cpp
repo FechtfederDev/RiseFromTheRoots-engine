@@ -10,6 +10,7 @@
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
+#include "controls/ctrlProgress.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 #include "controls/ctrlTextDeepening.h"
@@ -20,6 +21,7 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/MenuRows.h"
+#include "graphicsMod/WallLight.h"
 #include "graphicsMod/assetViewer/SetPreview.h"
 #include "graphicsMod/ui/UiFooter.h"
 #include "graphicsMod/ui/UiMenuTree.h"
@@ -68,6 +70,8 @@ enum
     ID_grpPacksOn,
     ID_txtColourWorld,
     ID_cbColourWorld,
+    ID_txtWallLight,
+    ID_pgWallLight,
     ID_txtLandscape0 = 10,   // + landscape
     ID_cbLandscape0 = 20,    // + landscape
     ID_dpLandscapeOff0 = 30, // + landscape
@@ -91,6 +95,7 @@ constexpr Extent CHOICE_SIZE(CONTENT_RIGHT - STAGES_LEFT, menuRows::CTRL_HEIGHT)
 /// Height of the opened list of a choice
 constexpr unsigned short CHOICE_LIST_HEIGHT = 150;
 constexpr int HINT_TOP = 534;
+constexpr unsigned short WALL_LIGHT_MAX = 100;
 /// The preview below the graphics set: five frames side by side over the width of the rows
 constexpr int PREVIEW_GAP = 10;
 constexpr unsigned PREVIEW_SLOTS = 5;
@@ -188,6 +193,7 @@ void dskModSettings::addCompactPage()
                 return settingsPage::Row{Kind::Control, group.getCtrl<ctrlText>(textId), {group.getCtrl<Window>(id)}};
             };
             rows.push_back(control(ID_txtColourWorld, ID_cbColourWorld));
+            rows.push_back(control(ID_txtWallLight, ID_pgWallLight));
             settingsPage::Row preview{Kind::Text, group.getCtrl<ctrlText>(ID_txtPreview), {}};
             for(unsigned slot = 0; slot < PREVIEW_SLOTS; ++slot)
                 preview.below.push_back(group.getCtrl<Window>(ID_dpPreview0 + slot));
@@ -296,11 +302,26 @@ void dskModSettings::addPackageRows(Window& tab, int top)
         sets->addItem(menuRows::getPackageLabel(*package));
     if(sets->getNumItems() == 0)
         sets->addItem(_("Original"));
+    top += ROW_HEIGHT;
+    addWallLightRow(tab, top);
     top = addPreview(tab, top + ROW_HEIGHT);
 
     Window& packsGroup = *tab.addGroup(ID_grpPacks);
     addLandscapeRows(packsGroup, top);
     updatePreview();
+}
+
+void dskModSettings::addWallLightRow(Window& tab, const int top)
+{
+    tab.addText(ID_txtWallLight, DrawPoint(ROWS_LEFT, top + 4), _("Wall light"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    tab.addProgress(ID_pgWallLight, DrawPoint(STAGES_LEFT, top), CHOICE_SIZE, TextureColor::Grey, 139, 138,
+                    WALL_LIGHT_MAX, _("Strength of the light on the walls in percent (the graphics set sets its own)"));
+}
+
+void dskModSettings::setWallLight(const unsigned percent)
+{
+    graphicsMod::wallLight::setPercent(SETTINGS.getGraphicsMod(), percent);
+    SETTINGS.save();
 }
 
 void dskModSettings::addColourWorldRow(Window& tab, const int top)
@@ -490,6 +511,14 @@ void dskModSettings::msgGroupComboSelectItem(unsigned /*group_id*/, const unsign
     updateRows();
 }
 
+void dskModSettings::msgGroupProgressChange(unsigned /*group_id*/, const unsigned ctrl_id,
+                                            const unsigned short position)
+{
+    if(ctrl_id == ID_pgWallLight)
+        setWallLight(position);
+    updateRows();
+}
+
 void dskModSettings::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
@@ -518,9 +547,14 @@ void dskModSettings::selectSet(const unsigned index)
     const auto packages = hdAssets::getTexturePacks();
     if(index >= packages.size())
         return;
+    const hdAssets::PackageInfo* const before = getShownSet();
     // Loading a package takes a moment and the menus show nothing of it: it is loaded when the page is left
     chosenSet_ = packages[index] == hdAssets::getActivePackage() ? nullptr : packages[index];
     SETTINGS.getGraphicsMod().hdPackageId = packages[index]->id;
+    // The wall light goes back to the default of the set (free to change afterwards)
+    if(packages[index] != before)
+        graphicsMod::wallLight::setPercent(SETTINGS.getGraphicsMod(),
+                                           static_cast<unsigned>(packages[index]->wallLightPercent));
     SETTINGS.save();
 }
 
@@ -586,6 +620,8 @@ void dskModSettings::updatePackageRows(Window& tab)
     menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbSet), shown ? helpers::indexOf(packages, shown) : 0);
     tab.getCtrl<ctrlText>(ID_txtSet)->setTextColor(packages.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
     // A mood without an entry (developer setting) keeps the choice shown
+    tab.getCtrl<ctrlProgress>(ID_pgWallLight)
+      ->setPosition(static_cast<unsigned short>(graphicsMod::wallLight::getPercent()));
     const auto colourWorld = graphicsMod::colourWorld::getCurrent();
     menuRows::showChoice(*tab.getCtrl<ctrlComboBox>(ID_cbColourWorld),
                          colourWorld ? static_cast<std::ptrdiff_t>(*colourWorld) : -1);

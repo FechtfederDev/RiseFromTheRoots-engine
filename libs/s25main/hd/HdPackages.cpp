@@ -52,6 +52,7 @@ namespace {
                     throw std::runtime_error(std::string("'ebene' must be '") + CRAFTED_LAYER + "'");
                 info.isCrafted = true;
             }
+            info.wallLightPercent = std::clamp(tree.get<int>("wandlicht_prozent", 100), 0, 100);
             info.dir = dir.string();
             const auto entries = tree.get_child_optional("eintraege");
             info.numEntries = entries ? static_cast<unsigned>(entries->size()) : 0u;

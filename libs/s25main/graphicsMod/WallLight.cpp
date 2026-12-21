@@ -4,6 +4,7 @@
 
 #include "graphicsMod/WallLight.h"
 #include "CaptureMask.h"
+#include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/MaskProgram.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlContext.h"
@@ -190,6 +191,18 @@ int getK()
     return state().k;
 }
 
+void setPercent(GraphicsModSettings& settings, unsigned percent)
+{
+    const int value = static_cast<int>(std::min(percent, 100u));
+    settings.set(reg::Key::wall_light_percent, value);
+    reg::set(reg::Key::wall_light_percent, value);
+}
+
+unsigned getPercent()
+{
+    return static_cast<unsigned>(reg::value(reg::Key::wall_light_percent));
+}
+
 Curve getCurve(unsigned level, int hundredths)
 {
     if(level == 0)
@@ -214,8 +227,10 @@ Curve getEffectiveCurve()
 {
     Curve curve = getCurve(static_cast<unsigned>(reg::value(reg::Key::wall_light)), state().k);
     // (faded out far out, the shoulder stays: with nothing to bend it does nothing)
-    curve.dark *= state().farKeep;
-    curve.bright *= state().farKeep;
+    // (strength of the graphics set, 100 percent: the level as it is)
+    const float strength = static_cast<float>(getPercent()) / 100.f;
+    curve.dark *= state().farKeep * strength;
+    curve.bright *= state().farKeep * strength;
     return curve;
 }
 

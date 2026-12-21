@@ -1370,6 +1370,19 @@ BOOST_AUTO_TEST_CASE(PackagesOfAFolderAreItsSubFolders)
     BOOST_TEST(packages[2].numEntries == 1u);
 }
 
+BOOST_AUTO_TEST_CASE(WallLightStrengthOfThePackage)
+{
+    addPackage("a", "testarch", head("flux-exp", "FLUX", true) + "\"wandlicht_prozent\": 25, ");
+    addPackage("b", "testarch", head("uhd-exp", "UHD", true) + "\"wandlicht_prozent\": 250, ");
+    addPackage("c", "testarch", head("oshd", "Open Source HD", false));
+    const auto packages = hdAssets::findPackages(dir.get().string());
+    BOOST_TEST_REQUIRE(packages.size() == 3u);
+    // Sorted by id: flux-exp, oshd, uhd-exp; without the field and above the range 100
+    BOOST_TEST(packages[0].wallLightPercent == 25);
+    BOOST_TEST(packages[1].wallLightPercent == 100);
+    BOOST_TEST(packages[2].wallLightPercent == 100);
+}
+
 BOOST_AUTO_TEST_CASE(FolderWithDescriptionIsOnePackage)
 {
     addPackage("other", "testarch", head("uhd-exp", "Experimental UHD", true));

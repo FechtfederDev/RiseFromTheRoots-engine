@@ -61,6 +61,7 @@ private:
     void msgOptionGroupChange(unsigned ctrl_id, unsigned selection) override;
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
     void msgGroupComboSelectItem(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
+    void msgGroupProgressChange(unsigned group_id, unsigned ctrl_id, unsigned short position) override;
     void msgPaintBefore() override;
     void msgScreenResize(const ScreenResizeEvent& sr) override;
     void drawImpl() override;
@@ -87,6 +88,10 @@ private:
     void updateRows();
     void updatePackageRows(Window& tab);
     void updateLandscapeRows(Window& group);
+    /// Adds the slider of the strength of the wall light (percent) below the choice of the graphics set
+    void addWallLightRow(Window& tab, int top);
+    /// Sets the strength of the wall light in percent (saved)
+    void setWallLight(unsigned percent);
     /// Adds the choice of the colour world of the new look
     void addColourWorldRow(Window& tab, int top);
     /// Adds the switch of the texture packs and the choice of each landscape with its terrain below it

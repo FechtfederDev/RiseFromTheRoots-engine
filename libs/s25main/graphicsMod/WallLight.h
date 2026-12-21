@@ -31,6 +31,7 @@ namespace graphicsMod::frame {
 struct FrameContext;
 } // namespace graphicsMod::frame
 
+struct GraphicsModSettings;
 namespace graphicsMod::wallLight {
 
 /// Curve of a level: k on the shadow side (w < 0) and on the sunny side (w > 0), and the soft shoulder of the sunny
@@ -54,12 +55,18 @@ constexpr std::array<Curve, MAX_LEVEL + 1> LEVELS = {{{0.f, 0.f, 0.f},
                                                       {1.f, 0.75f, 1.f},
                                                       {0.85f, 0.6f, 1.f},
                                                       {1.2f, 0.9f, 1.f}}};
+/// Setting "wall_light_percent": strength of the wall light in percent of the curve of the level (0..100, 100: as it
+/// is), set by the graphics set (hdAssets::PackageInfo::wallLightPercent) and changeable in the menu
 /// Setting "wall_light_k": k in hundredths instead of that of the level (0: the level), -MAX_K..MAX_K
 constexpr int MAX_K = 100;
 
 void setLevel(unsigned level);
 unsigned getLevel();
 void setK(int hundredths);
+/// Strength of the wall light in percent (setting "wall_light_percent"), clamped to 0..100, in the running game and
+/// in the settings (saved with them)
+void setPercent(GraphicsModSettings& settings, unsigned percent);
+unsigned getPercent();
 int getK();
 /// Curve of a level with an own k in hundredths (0: that of the level; else k on both sides, shoulder of the level);
 /// all 0 for level 0

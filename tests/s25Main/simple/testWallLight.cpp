@@ -4,6 +4,7 @@
 
 #include "CaptureMask.h"
 #include "GlslInterface.h"
+#include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/TerrainShadow.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/core/Glsl.h"
@@ -29,6 +30,28 @@ BOOST_AUTO_TEST_CASE(LevelAndKAreClamped)
     BOOST_TEST(wl::getK() == -wl::MAX_K);
     wl::setLevel(level);
     wl::setK(k);
+}
+
+BOOST_AUTO_TEST_CASE(PercentScalesTheEffectiveCurve)
+{
+    GraphicsModSettings settings;
+    const unsigned percent = wl::getPercent();
+    const unsigned level = wl::getLevel();
+    wl::setLevel(5);
+    wl::setPercent(settings, 100);
+    const wl::Curve full = wl::getEffectiveCurve();
+    wl::setPercent(settings, 40);
+    const wl::Curve part = wl::getEffectiveCurve();
+    BOOST_TEST(part.dark == full.dark * 0.4f, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(part.bright == full.bright * 0.4f, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(part.shoulder == full.shoulder);
+    wl::setPercent(settings, 0);
+    BOOST_TEST(wl::getEffectiveCurve().dark == 0.f);
+    wl::setPercent(settings, 250);
+    BOOST_TEST(wl::getPercent() == 100u);
+    BOOST_TEST(settings.get(graphicsMod::reg::Key::wall_light_percent) == 100);
+    wl::setLevel(level);
+    wl::setPercent(settings, percent);
 }
 
 BOOST_AUTO_TEST_CASE(KOfTheLevels)

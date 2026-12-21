@@ -38,6 +38,9 @@ struct PackageInfo
     bool isExperimental = false;
     /// Field "ebene" = "eigenbau": crafted graphics, loaded with every texture pack (chooseCraftedPackage)
     bool isCrafted = false;
+    /// Field "wandlicht_prozent" (0..100): strength of the wall light of this graphics set in percent (the default of
+    /// the menu, graphicsMod wall_light_percent), 100 without the field
+    int wallLightPercent = 100;
     std::string dir;
     unsigned numEntries = 0;
     /// Elements of the block "boden": ground textures
