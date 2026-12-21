@@ -206,6 +206,13 @@ IceRim getIceRim()
             static_cast<float>(reg::value(reg::Key::terrain_ice_rim_shade)) / 100.f};
 }
 
+float getHdMipBias()
+{
+    // The switch is in hundredths of a mipmap level
+    constexpr float hundredthsPerLevel = 100.f;
+    return static_cast<float>(reg::value(reg::Key::terrain_hd_mip_bias_percent)) / hundredthsPerLevel;
+}
+
 float getDesertEdgeNarrowing(unsigned level)
 {
     constexpr std::array<float, MAX_DESERT_EDGE + 1> NARROWING = {{1.f, 0.25f, 0.5f, 1.f}};
@@ -738,7 +745,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
                        material != Material::Snow || edges || isHd || mountain.meanColor[0] < 0.f, period);
     terrainLavaGround::apply(prog->program.get(), lavaGround, edges ? std::array<float, 2>{{0.f, 0.f}} : textureExtent);
     terrainMountainMeadow::apply(prog->program.get(), edges ? nullptr : meadow, period);
-    hdGround::apply(prog->program.get(), isHd ? hd : nullptr, period);
+    hdGround::apply(prog->program.get(), isHd ? hd : nullptr, period, getHdMipBias());
     mountainLook::apply(prog->program.get(), mountain.rock && !edges);
     mountainColour::apply(prog->program.get(), mountain.isRockTerrain);
     active_ = true;

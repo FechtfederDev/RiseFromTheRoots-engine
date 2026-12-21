@@ -448,6 +448,25 @@ BOOST_AUTO_TEST_CASE(IceRimFromItsSettings)
     BOOST_TEST((fs.uniforms.at("uIceRim") == glslTest::Variable{"vec2", 0}));
 }
 
+BOOST_AUTO_TEST_CASE(HdGroundMipBiasInLevels)
+{
+    // The shift of the mipmap level of the HD ground is off by default (the level the driver picks) and in hundredths
+    // of a level in the settings; the program of the HD ground takes it in levels
+    namespace ts = graphicsMod::terrainSurface;
+    namespace reg = graphicsMod::reg;
+    using K = reg::Key;
+    BOOST_TEST(reg::entry(K::terrain_hd_mip_bias_percent).defaultValue == 0);
+    const int prev = reg::value(K::terrain_hd_mip_bias_percent);
+    reg::set(K::terrain_hd_mip_bias_percent, 0);
+    BOOST_TEST(ts::getHdMipBias() == 0.f);
+    reg::set(K::terrain_hd_mip_bias_percent, -75);
+    BOOST_TEST(ts::getHdMipBias() == -0.75f);
+    reg::set(K::terrain_hd_mip_bias_percent, prev);
+    const glslTest::Interface fs = glslTest::parse(ts::getFragmentShader());
+    BOOST_TEST_REQUIRE(fs.uniforms.count("uHdMipBias") == 1u);
+    BOOST_TEST((fs.uniforms.at("uHdMipBias") == glslTest::Variable{"float", 0}));
+}
+
 BOOST_AUTO_TEST_CASE(DesertEdgeNarrowOnTop)
 {
     // terrain_desert_edge: the ground only walked on (terrain 3, e.g. desert) blends softly as a layer above the other

@@ -18,6 +18,8 @@ uniform vec4 uHdCells;
 uniform vec3 uHdTint;
 uniform vec3 uHdMean;
 uniform float uHdTintOnGrass;
+// shift of the mipmap level of the lookups (negative sharper)
+uniform float uHdMipBias;
 // 1: the blend of the materials instead of the texture. Per material its texture (color, height in alpha), its uv
 // (as uHdUv), its mean (color, height) and its lead; variety, edge, height blend and the number of materials; the
 // weight map (noise per material, 0..1 for -HD_WEIGHT_RANGE..HD_WEIGHT_RANGE) and ground position -> its uv
@@ -79,9 +81,9 @@ void hdCorners(vec2 ground)
 // the variance (a plain mix would blur the contrast)
 vec4 hdLookup(sampler2D tex, vec2 uv, vec4 mean, vec2 seed)
 {
-    vec4 s0 = texture2D(tex, uv + hdCornerOffset(hdCorner0, seed));
-    vec4 s1 = texture2D(tex, uv + hdCornerOffset(hdCorner1, seed));
-    vec4 s2 = texture2D(tex, uv + hdCornerOffset(hdCorner2, seed));
+    vec4 s0 = texture2D(tex, uv + hdCornerOffset(hdCorner0, seed), uHdMipBias);
+    vec4 s1 = texture2D(tex, uv + hdCornerOffset(hdCorner1, seed), uHdMipBias);
+    vec4 s2 = texture2D(tex, uv + hdCornerOffset(hdCorner2, seed), uHdMipBias);
     return mean + (hdWeight.x * (s0 - mean) + hdWeight.y * (s1 - mean) + hdWeight.z * (s2 - mean)) * hdNorm;
 }
 

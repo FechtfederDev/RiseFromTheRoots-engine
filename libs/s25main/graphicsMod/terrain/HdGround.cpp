@@ -44,6 +44,7 @@ namespace {
     {
         unsigned program = 0;
         GLint on = -1, texture = -1, uv = -1, cell = -1, cells = -1, mean = -1, tint = -1, tintOnGrass = -1;
+        GLint mipBias = -1;
         GLint materials = -1, materialTextures = -1, materialUv = -1, materialMean = -1, leads = -1, blend = -1,
               weights = -1, weightScale = -1;
     };
@@ -684,7 +685,7 @@ const char* getGlsl()
     return GLSL;
 }
 
-bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& periodPx)
+bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& periodPx, float mipBias)
 {
     State& s = state();
     Uniforms& u = s.uniforms;
@@ -701,6 +702,7 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
         u.mean = loc("uHdMean");
         u.tint = loc("uHdTint");
         u.tintOnGrass = loc("uHdTintOnGrass");
+        u.mipBias = loc("uHdMipBias");
         u.materials = loc("uHdMaterials");
         u.materialTextures = loc("uHdMat");
         u.materialUv = loc("uHdMatUv");
@@ -768,6 +770,7 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
     glUniform3fv(u.mean, 1, tile.meanColor.data());
     glUniform3fv(u.tint, 1, paint->tint.data());
     glUniform1f(u.tintOnGrass, paint->grassMix == GrassMix::None ? 0.f : 1.f);
+    glUniform1f(u.mipBias, mipBias);
     return true;
 }
 

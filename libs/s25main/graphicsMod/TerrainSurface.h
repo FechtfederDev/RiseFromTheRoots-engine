@@ -75,6 +75,9 @@ struct IceRim
     float shade;
 };
 IceRim getIceRim();
+/// Shift of the mipmap level of the HD ground textures in levels (setting "terrain_hd_mip_bias_percent"; negative
+/// sharper, 0 the level the driver picks)
+float getHdMipBias();
 /// Factor of the noise amplitude and the half width of the border of these terrains at a level (1 at level 0 and 3).
 /// Beaches keep their border (the shader fades the factor to 1 with their beach attribute)
 float getDesertEdgeNarrowing(unsigned level);

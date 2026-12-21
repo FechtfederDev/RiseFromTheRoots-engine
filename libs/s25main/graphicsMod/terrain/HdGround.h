@@ -236,7 +236,8 @@ constexpr unsigned MATERIAL_UNIT = TEXTURE_UNIT + 1;
 constexpr unsigned WEIGHT_UNIT = MATERIAL_UNIT + MAX_MATERIALS;
 
 /// For terrainSurface::DrawScope: sets the uniforms in the current program and binds the texture. Returns false
-/// (uniform uHdOn = 0) if paint is nullptr or has no tile. periodPx: period of the map in ground pixels
-bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& periodPx);
+/// (uniform uHdOn = 0) if paint is nullptr or has no tile. periodPx: period of the map in ground pixels; mipBias: shift
+/// of the mipmap level of the lookups in levels (negative sharper, 0 the level the driver picks)
+bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& periodPx, float mipBias);
 
 } // namespace graphicsMod::hdGround
