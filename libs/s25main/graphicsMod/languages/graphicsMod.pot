@@ -102,11 +102,23 @@ msgid "Cast shadows (0 original)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: blur of the shadow of buildings in world pixels (0 as other objects)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness (0 preset)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: darkness of the shadow of buildings, in percent of that of other objects"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: length (0 preset, 3 original)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: length of the shadow of buildings, in percent of that of other objects"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc

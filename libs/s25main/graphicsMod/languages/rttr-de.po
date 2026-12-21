@@ -102,12 +102,24 @@ msgid "Cast shadows (0 original)"
 msgstr "Schlagschatten (0 Original)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: blur of the shadow of buildings in world pixels (0 as other objects)"
+msgstr "Schlagschatten: Unschärfe des Schattens der Gebäude in Weltpixeln (0 wie andere Objekte)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: darkness (0 preset)"
 msgstr "Schlagschatten: Dunkelheit (0 Stufe)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: darkness of the shadow of buildings, in percent of that of other objects"
+msgstr "Schlagschatten: Dunkelheit des Schattens der Gebäude, in Prozent der anderer Objekte"
+
+#: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: length (0 preset, 3 original)"
 msgstr "Schlagschatten: Länge (0 Stufe, 3 Original)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: length of the shadow of buildings, in percent of that of other objects"
+msgstr "Schlagschatten: Länge des Schattens der Gebäude, in Prozent der anderer Objekte"
 
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Cast shadows: length of the shadow of rocks, in percent of that of other objects"

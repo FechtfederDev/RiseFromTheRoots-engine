@@ -28,6 +28,15 @@ GM_SWITCH(cast_shadow_length, Light, false, false, 0, 4, 0, 2, 2, Fixed, Accepte
 GM_SWITCH(cast_shadow_rock_length, Light, false, true, 100, 400, 0, 100, 100, Switch, Prototype, "2026-11-15",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: length of the shadow of rocks, in percent of that of other objects"))
+GM_SWITCH(cast_shadow_building_length, Light, false, true, 25, 400, 0, 100, 100, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: length of the shadow of buildings, in percent of that of other objects"))
+GM_SWITCH(cast_shadow_building_strength, Light, false, true, 25, 200, 0, 100, 100, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: darkness of the shadow of buildings, in percent of that of other objects"))
+GM_SWITCH(cast_shadow_building_soft, Light, false, true, 0, 32, 0, 0, 0, Switch, Prototype, "2026-11-15",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: blur of the shadow of buildings in world pixels (0 as other objects)"))
 GM_SWITCH(cast_shadow_soft, Light, false, true, 0, 4, 0x1f, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Light"), gettext_noop("Shadow softness"), "cast_shadow",
           gettext_noop("Cast shadows: softness (0 preset)"))
