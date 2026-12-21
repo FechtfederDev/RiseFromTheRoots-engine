@@ -5,9 +5,11 @@
 #pragma once
 
 #include "Rect.h"
+#include <optional>
 #include <string>
 
 class GamePlayer;
+class ITexture;
 
 /// The place of the windows of the views of the far view (goods, transport, distribution, military, workshops):
 /// all of them float at the left edge of the game screen, the first in the middle of the height, a second one beside
@@ -27,6 +29,9 @@ Rect getFrame(const Extent& screenSize, const Extent& size);
 /// The frame of a window of the size at the right of the window at frame, its top in line with that one where the
 /// switch of the views and the bottom edge of the screen leave the room
 Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& size);
+/// The right edge of the window of the view shown at the left (goods, military or workshops), if one is shown: the
+/// windows of the distribution and of the statistics stand beside it
+std::optional<int> getLeftWindowRight(const Extent& screenSize);
 
 /// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game
 void drawTooltip(const std::string& text);
@@ -39,6 +44,11 @@ constexpr Extent STANDARD_BUTTON_SIZE(120, 24);
 void drawCloseButton(const Rect& button);
 /// Draws the button of the standard values, lighter under the mouse; quiet where the settings cannot change
 void drawStandardButton(const Rect& button, bool isEnabled);
+/// The picture centred in the box, made smaller to fit if it is larger (goodsPanel::drawPicture only enlarges)
+void drawFittedPicture(ITexture& texture, const Rect& box);
+/// A button with a picture of the menu of the game in a frame like the buttons of the windows, lighter under the
+/// mouse and marked while the window it opens is open
+void drawPictureButton(const Rect& button, bool isOpen, unsigned pictureIndex);
 /// The settings of the economy can change for the own player outside a replay, as in the windows of the game
 bool canChangeSettings(const GamePlayer& player);
 

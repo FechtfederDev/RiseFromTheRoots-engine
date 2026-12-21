@@ -11,11 +11,10 @@
 #include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
-#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
-#include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
+#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -26,7 +25,6 @@
 #include "gameData/BuildingConsts.h"
 #include "gameData/GoodConsts.h"
 #include <algorithm>
-#include <array>
 #include <limits>
 #include <numeric>
 #include <string>
@@ -71,23 +69,6 @@ namespace {
         return GROUP_HEADING_HEIGHT + static_cast<int>(group.entries.size()) * ROW_HEIGHT;
     }
 
-    /// The right edge of the window of the view shown at the left, if any
-    std::optional<int> getLeftWindowRight(const Extent& screenSize)
-    {
-        // (the widths of these windows do not depend on what they show)
-        if(goodsPanel::isShown())
-            return goodsPanel::getLayout(screenSize).frame.right;
-        if(militaryPanel::isShown())
-        {
-            std::array<bool, militaryPanel::NUM_SETTINGS> isSettingShown{};
-            isSettingShown.fill(true);
-            return militaryPanel::getLayout(screenSize, isSettingShown).frame.right;
-        }
-        if(economyPanel::isShown())
-            return economyPanel::getLayout(screenSize, {}).frame.right;
-        return std::nullopt;
-    }
-
     std::vector<Group> getGroupsFor(const GamePlayer& player)
     {
         return getGroups(makeIsUnusedBuilding(player.getGameWorld().getGGS()));
@@ -96,7 +77,7 @@ namespace {
     Layout getLayoutFor(const std::vector<Group>& groups)
     {
         const Extent screenSize = VIDEODRIVER.getRenderSize();
-        return getLayout(screenSize, groups, getLeftWindowRight(screenSize));
+        return getLayout(screenSize, groups, panels::getLeftWindowRight(screenSize));
     }
 
     void cancelDrag() { dragEntry_.reset(); }
@@ -373,7 +354,10 @@ void setOpen(const bool open)
     isOpen_ = open;
     cancelDrag();
     if(open)
+    {
         sidePanel::setOpen(false);
+        statistics::setOpen(false);
+    }
 }
 
 bool isShown()

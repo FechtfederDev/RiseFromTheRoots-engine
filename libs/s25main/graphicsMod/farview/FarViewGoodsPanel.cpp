@@ -12,6 +12,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
+#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -214,7 +215,10 @@ Layout getLayout(const Extent& screenSize)
     const int innerWidth = width - 2 * PAD;
     // (laid out from the origin, then moved to its place)
     int y = PAD;
-    layout.settingsHeading = Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT));
+    const statistics::HeadingRow settingsRow =
+      statistics::getHeadingRow(Rect(Position(PAD, y), Extent(innerWidth, HEADING_HEIGHT)));
+    layout.settingsHeading = settingsRow.heading;
+    layout.statisticsButton = settingsRow.button;
     y += HEADING_HEIGHT + SECTION_GAP;
     Rect depthArea(Position(PAD, y), Extent(innerWidth, chainDepth::HEIGHT));
     y += chainDepth::HEIGHT + SECTION_GAP;
@@ -285,7 +289,7 @@ Layout getLayout(const Extent& screenSize)
         cell.rect.move(offset);
     for(ChainCell& cell : layout.chainCells)
         cell.rect.move(offset);
-    for(Rect* rect : {&layout.settingsHeading, &layout.sidePanelButton, &layout.chainHeading})
+    for(Rect* rect : {&layout.settingsHeading, &layout.statisticsButton, &layout.sidePanelButton, &layout.chainHeading})
         rect->move(offset);
     depthArea.move(offset);
     layout.depth = chainDepth::getLayout(depthArea);
@@ -310,6 +314,8 @@ Hit getHit(const Layout& layout, const Position& pos)
         return Hit{true, std::nullopt, std::nullopt, stop};
     if(isPointInRect(pos, layout.sidePanelButton))
         return Hit{true, std::nullopt, std::nullopt, std::nullopt, true};
+    if(isPointInRect(pos, layout.statisticsButton))
+        return Hit{true, std::nullopt, std::nullopt, std::nullopt, false, true};
     return Hit{true, std::nullopt, std::nullopt, std::nullopt};
 }
 
@@ -342,6 +348,7 @@ void draw(const GamePlayer& player)
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
     drawFrame(layout.frame);
     drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
+    statistics::drawButton(layout.statisticsButton);
     const chainDepth::Pick pick{goods::getGoods(), goods::getLastPicked(), goods::getLastPickedCategory()};
     chainDepth::draw(layout.depth, player.nation, chainDepth::getBaseBuilding(pick, [&player](const BuildingType type) {
                          return chainDepth::hasPicture(player.nation, type);
@@ -369,6 +376,8 @@ bool onClick(const Position& pos)
         chainDepth::choose(*hit.depth);
     else if(hit.isSidePanelButton)
         sidePanel::setOpen(!sidePanel::isOpen());
+    else if(hit.isStatisticsButton)
+        statistics::setOpen(!statistics::isOpen());
     return hit.isInside;
 }
 

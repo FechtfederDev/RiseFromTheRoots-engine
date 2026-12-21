@@ -49,6 +49,8 @@ struct Layout
     Rect frame;
     /// At the top the settings of the map: their heading over the control of the depth of the chain
     Rect settingsHeading;
+    /// The button of the statistics at the right of that heading (FarViewStatistics)
+    Rect statisticsButton;
     chainDepth::Layout depth;
     std::vector<Heading> headings;
     std::vector<Cell> cells;
@@ -71,6 +73,7 @@ struct Hit
     std::optional<goods::Category> category;
     std::optional<chainDepth::Stop> depth;
     bool isSidePanelButton = false;
+    bool isStatisticsButton = false;
 };
 Hit getHit(const Layout& layout, const Position& pos);
 

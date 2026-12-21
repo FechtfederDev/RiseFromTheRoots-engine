@@ -10,6 +10,7 @@
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
+#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
@@ -64,7 +65,10 @@ void setOpen(const bool open)
     isOpen_ = open;
     transportOrder::cancelDrag();
     if(open)
+    {
         distribution::setOpen(false);
+        statistics::setOpen(false);
+    }
 }
 
 bool isShown()

@@ -7,15 +7,19 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
+#include "ogl/ITexture.h"
 #include "ogl/glFont.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 
@@ -30,6 +34,8 @@ namespace {
     /// Half the length of a stroke of the cross, from its centre
     constexpr float CROSS_HALF = 5.f;
     constexpr float CROSS_WIDTH = 2.f;
+    /// Free space round the picture of a button with a picture
+    constexpr int PICTURE_INSET = 3;
 
     /// The lowest point of the switch of the views at the top, where the frame reaches under it
     std::optional<int> getSwitchBottom(const Extent& screenSize, const Rect& frame)
@@ -63,6 +69,22 @@ Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& s
     if(beside.bottom > lowest)
         beside.move(Position(0, std::max(SCREEN_MARGIN, lowest - static_cast<int>(size.y)) - beside.top));
     return beside;
+}
+
+std::optional<int> getLeftWindowRight(const Extent& screenSize)
+{
+    // (the widths of these windows do not depend on what they show)
+    if(goodsPanel::isShown())
+        return goodsPanel::getLayout(screenSize).frame.right;
+    if(militaryPanel::isShown())
+    {
+        std::array<bool, militaryPanel::NUM_SETTINGS> isSettingShown{};
+        isSettingShown.fill(true);
+        return militaryPanel::getLayout(screenSize, isSettingShown).frame.right;
+    }
+    if(economyPanel::isShown())
+        return economyPanel::getLayout(screenSize, {}).frame.right;
+    return std::nullopt;
 }
 
 void drawTooltip(const std::string& text)
@@ -106,6 +128,40 @@ void drawStandardButton(const Rect& button, const bool isEnabled)
     const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, goodsPanel::getCentreY(button));
     goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, _("Default"),
                          FontStyle::CENTER | FontStyle::VCENTER, isEnabled ? tok::TEXT : tok::TEXT_QUIET);
+}
+
+void drawFittedPicture(ITexture& texture, const Rect& box)
+{
+    const Extent size = texture.getSize();
+    if(size.x == 0 || size.y == 0)
+        return;
+    if(size.x <= box.getSize().x && size.y <= box.getSize().y)
+    {
+        goodsPanel::drawPicture(texture, box);
+        return;
+    }
+    const float scale = std::min(static_cast<float>(box.getSize().x) / static_cast<float>(size.x),
+                                 static_cast<float>(box.getSize().y) / static_cast<float>(size.y));
+    const Extent drawn(static_cast<unsigned>(static_cast<float>(size.x) * scale),
+                       static_cast<unsigned>(static_cast<float>(size.y) * scale));
+    // (ITexture::Draw moves the picture back by its whole origin, whatever the size it draws it in)
+    const Position centre = box.getOrigin() + Position(box.getSize() / 2u);
+    texture.draw(Rect(centre - Position(drawn / 2u) + texture.getOrigin(), drawn), Rect(Position(0, 0), size));
+}
+
+void drawPictureButton(const Rect& button, const bool isOpen, const unsigned pictureIndex)
+{
+    namespace tok = uiTokens;
+    const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+    const uiPainter::RectF r = uiPainter::toRectF(button);
+    uiPainter::fillRoundRect(r, tok::RADIUS,
+                             isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+    uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
+    if(ITexture* picture = LOADER.getTextureN("io", pictureIndex))
+    {
+        drawFittedPicture(*picture, Rect(button.getOrigin() + Position(PICTURE_INSET, PICTURE_INSET),
+                                         button.getSize() - Extent(2 * PICTURE_INSET, 2 * PICTURE_INSET)));
+    }
 }
 
 bool canChangeSettings(const GamePlayer& player)

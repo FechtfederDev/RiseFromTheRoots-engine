@@ -96,8 +96,8 @@ bool setStandard(GameCommandFactory& factory, Distributions& current, const Dist
 
 /// The window is open: shown state of the interface for the session, nothing of the game; closed at first
 bool isOpen();
-/// Opens or closes the window and lets go of the dragged bar; opening it closes the window of the transport, which
-/// stands at the same place
+/// Opens or closes the window and lets go of the dragged bar; opening it closes the windows of the transport and of the
+/// statistics, which stand at the same place
 void setOpen(bool open);
 /// True while the window is shown: while it is open, together with the switch of the views
 bool isShown();

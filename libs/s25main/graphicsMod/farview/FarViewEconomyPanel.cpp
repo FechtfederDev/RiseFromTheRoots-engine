@@ -12,6 +12,7 @@
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
+#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -98,7 +99,10 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
     layout.frame = panels::getFrame(screenSize, Extent(width, height));
     const int left = layout.frame.left;
     const int top = layout.frame.top;
-    layout.heading = Rect(Position(left + PAD, top + PAD), Extent(width - 2 * PAD, HEADING_HEIGHT));
+    const statistics::HeadingRow headingRow =
+      statistics::getHeadingRow(Rect(Position(left + PAD, top + PAD), Extent(width - 2 * PAD, HEADING_HEIGHT)));
+    layout.heading = headingRow.heading;
+    layout.statisticsButton = headingRow.button;
     const int cellsTop = top + PAD + HEADING_HEIGHT;
     for(unsigned i = 0; i < types.size(); ++i)
     {
@@ -118,6 +122,8 @@ Hit getHit(const Layout& layout, const Position& pos)
         return Hit{};
     if(isPointInRect(pos, layout.heading))
         return Hit{true, std::nullopt, true};
+    if(isPointInRect(pos, layout.statisticsButton))
+        return Hit{true, std::nullopt, false, true};
     for(const Cell& cell : layout.cells)
     {
         if(isPointInRect(pos, cell.rect))
@@ -162,6 +168,7 @@ void draw(const GamePlayer& player)
     const Hit hovered = getHit(layout, VIDEODRIVER.getMousePos());
     goodsPanel::drawHeadingLine(layout.heading, hovered.type ? _(BUILDING_NAMES[*hovered.type]) : _("Workshops"),
                                 !hasChosenWorkshops());
+    statistics::drawButton(layout.statisticsButton);
     for(const Cell& cell : layout.cells)
         drawCell(cell, getFigures(player, cell.type), player);
 }
@@ -175,6 +182,8 @@ bool onClick(const Position& pos, const GamePlayer& player)
         chooseWorkshop(*hit.type);
     else if(hit.isHeading)
         clearChosenWorkshops();
+    else if(hit.isStatistics)
+        statistics::setOpen(!statistics::isOpen());
     return hit.isInside;
 }
 

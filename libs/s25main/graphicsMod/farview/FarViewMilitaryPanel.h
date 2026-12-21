@@ -33,6 +33,8 @@ struct Layout
 {
     Rect frame;
     Rect buildingsHeading;
+    /// The button of the statistics at the right of that heading (FarViewStatistics)
+    Rect statisticsButton;
     std::array<Rect, militaryPlan::MILITARY_TYPES.size()> buildings;
     Rect soldiersHeading;
     std::array<Rect, NUM_RANKS> ranks;
@@ -67,6 +69,7 @@ struct Hit
     std::optional<unsigned> setting;
     unsigned value = 0;
     bool isCoins = false;
+    bool isStatistics = false;
 };
 Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& settings);
 

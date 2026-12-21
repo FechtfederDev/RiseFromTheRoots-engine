@@ -16,6 +16,7 @@
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
+#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
@@ -87,28 +88,6 @@ namespace {
                                          LOADER.getImageN("io", picture);
     }
 
-    /// The picture centred in the box, made smaller to fit if it is larger (goodsPanel::drawPicture enlarges)
-    void drawFitted(ITexture& texture, const Rect& box)
-    {
-        const Extent size = texture.getSize();
-        if(size.x == 0 || size.y == 0)
-            return;
-        if(size.x <= box.getSize().x && size.y <= box.getSize().y)
-        {
-            goodsPanel::drawPicture(texture, box);
-            return;
-        }
-        const float scale = std::min(static_cast<float>(box.getSize().x) / static_cast<float>(size.x),
-                                     static_cast<float>(box.getSize().y) / static_cast<float>(size.y));
-        const Extent drawn(static_cast<unsigned>(static_cast<float>(size.x) * scale),
-                           static_cast<unsigned>(static_cast<float>(size.y) * scale));
-        // The origin of the bitmap shifts it as goodsPanel::drawPicture does, made smaller with it
-        const Position shift(static_cast<int>(static_cast<float>(texture.getOrigin().x) * scale),
-                             static_cast<int>(static_cast<float>(texture.getOrigin().y) * scale));
-        const Position pos = getCentre(box) - Position(drawn / 2u) + shift;
-        texture.draw(Rect(pos, drawn), Rect(Position(0, 0), size));
-    }
-
     void drawCell(const Rect& cell, ITexture* picture, const unsigned amount, const bool isChosen)
     {
         const uiPainter::RectF r = toRect(cell).grown(-1.f);
@@ -120,7 +99,7 @@ namespace {
         const Rect box(Position(getCentre(cell).x - PICTURE_SIZE / 2, cell.top + 2),
                        Extent(PICTURE_SIZE, PICTURE_SIZE));
         if(picture)
-            drawFitted(*picture, box);
+            panels::drawFittedPicture(*picture, box);
         goodsPanel::drawText(uiFont::Face::Text, goodsPanel::AMOUNT_TEXT_SIZE,
                              DrawPoint(getCentre(cell).x, cell.top + 2 + PICTURE_SIZE + AMOUNT_HEIGHT / 2),
                              std::to_string(amount), FontStyle::CENTER | FontStyle::VCENTER,
@@ -134,7 +113,7 @@ namespace {
             {std::pair(parts.fewer, SETTING_PICTURES[setting][0]), std::pair(parts.more, SETTING_PICTURES[setting][1])})
         {
             if(ITexture* texture = getSettingPicture(picture))
-                drawFitted(*texture, box);
+                panels::drawFittedPicture(*texture, box);
         }
         const unsigned scale = MILITARY_SETTINGS_SCALE[setting];
         const float stepWidth = (static_cast<float>(parts.bar.getSize().x) + STEP_GAP) / static_cast<float>(scale);
@@ -171,7 +150,7 @@ namespace {
         const Rect pictureBox(button.getOrigin() + Position(COINS_PICTURE_PAD, COINS_PICTURE_PAD),
                               button.getSize() - Extent(2 * COINS_PICTURE_PAD, 2 * COINS_PICTURE_PAD));
         if(ITexture* coin = LOADER.getImageN("io", COIN_PICTURE))
-            drawFitted(*coin, pictureBox);
+            panels::drawFittedPicture(*coin, pictureBox);
         if(coins != Coins::Off && coins != Coins::Mixed)
             return;
         const float side = std::min(inner.getWidth(), inner.getHeight());
@@ -223,7 +202,9 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
     const auto cell = [&](const size_t i) {
         return Rect(Position(PAD + static_cast<int>(i) * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE);
     };
-    layout.buildingsHeading = heading();
+    const statistics::HeadingRow buildingsRow = statistics::getHeadingRow(heading());
+    layout.buildingsHeading = buildingsRow.heading;
+    layout.statisticsButton = buildingsRow.button;
     for(size_t i = 0; i < layout.buildings.size(); i++)
         layout.buildings[i] = cell(i);
     y += static_cast<int>(CELL_SIZE.y) + SECTION_GAP;
@@ -246,7 +227,8 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
     const int height = y + PAD;
     layout.frame = panels::getFrame(screenSize, Extent(width, height));
     const Position offset = layout.frame.getOrigin();
-    for(Rect* rect : {&layout.buildingsHeading, &layout.soldiersHeading, &layout.settingsHeading, &layout.coinsButton})
+    for(Rect* rect : {&layout.buildingsHeading, &layout.statisticsButton, &layout.soldiersHeading,
+                      &layout.settingsHeading, &layout.coinsButton})
         rect->move(offset);
     for(Rect& rect : layout.buildings)
         rect.move(offset);
@@ -310,6 +292,7 @@ Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& se
             hit.value = getValueAt(row.bar, pos.x, scale);
     }
     hit.isCoins = isPointInRect(pos, layout.coinsButton);
+    hit.isStatistics = isPointInRect(pos, layout.statisticsButton);
     return hit;
 }
 
@@ -379,6 +362,7 @@ void draw(const GamePlayer& player)
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
     goodsPanel::drawFrame(layout.frame);
     goodsPanel::drawHeadingLine(layout.buildingsHeading, _("Military buildings"), !choice.types.empty());
+    statistics::drawButton(layout.statisticsButton);
     for(size_t i = 0; i < layout.buildings.size(); i++)
     {
         const BuildingType type = militaryPlan::MILITARY_TYPES[i];
@@ -409,7 +393,9 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player));
     MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
     const Hit hit = getHit(layout, pos, settings);
-    if(hit.type)
+    if(hit.isStatistics)
+        statistics::setOpen(!statistics::isOpen());
+    else if(hit.type)
         militaryPlan::chooseType(*hit.type);
     else if(hit.rank)
         militaryPlan::chooseRank(*hit.rank);

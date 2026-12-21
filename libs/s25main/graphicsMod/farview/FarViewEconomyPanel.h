@@ -30,6 +30,8 @@ struct Layout
 {
     Rect frame;
     Rect heading;
+    /// The button of the statistics at the right of the heading (FarViewStatistics)
+    Rect statisticsButton;
     std::vector<Cell> cells;
 };
 /// The window with the types for a screen of this size, floating a little off its right edge and centred in its height
@@ -41,6 +43,7 @@ struct Hit
     bool isInside = false;
     std::optional<BuildingType> type = std::nullopt;
     bool isHeading = false;
+    bool isStatistics = false;
 };
 Hit getHit(const Layout& layout, const Position& pos);
 

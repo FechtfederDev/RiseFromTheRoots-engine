@@ -33,8 +33,8 @@ Layout getLayout(const Extent& screenSize, unsigned contentHeight);
 
 /// The window is open: shown state of the interface for the session, nothing of the game; closed at first
 bool isOpen();
-/// Opens or closes the window and lets go of what it dragged; opening it closes the window of the distribution, which
-/// stands at the same place
+/// Opens or closes the window and lets go of what it dragged; opening it closes the windows of the distribution and of
+/// the statistics, which stand at the same place
 void setOpen(bool open);
 /// True while the window is shown: while it is open, together with the window of the goods
 bool isShown();

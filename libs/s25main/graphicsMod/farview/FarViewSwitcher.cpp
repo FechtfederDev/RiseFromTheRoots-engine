@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
+#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -181,6 +182,8 @@ void draw(const GamePlayer& player)
     militaryPanel::draw(player);
     economyPanel::draw(player);
     distribution::draw(player);
+    statistics::draw(player);
+    statistics::drawButtonTooltip();
     if(isPointInRect(VIDEODRIVER.getMousePos(), layout.distribution))
         panels::drawTooltip(_("Distribution of goods"));
 }
@@ -189,10 +192,10 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
-    // (the window of the distribution lies over the others)
-    if(distribution::onLeftDown(pos, viewer.getPlayer()) || sidePanel::onLeftDown(pos, viewer.getPlayer())
-       || goodsPanel::onClick(pos) || militaryPanel::onClick(pos, viewer)
-       || economyPanel::onClick(pos, viewer.getPlayer()))
+    // (the windows of the distribution and of the statistics lie over the others)
+    if(distribution::onLeftDown(pos, viewer.getPlayer()) || statistics::onLeftDown(pos)
+       || sidePanel::onLeftDown(pos, viewer.getPlayer()) || goodsPanel::onClick(pos)
+       || militaryPanel::onClick(pos, viewer) || economyPanel::onClick(pos, viewer.getPlayer()))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
     {
