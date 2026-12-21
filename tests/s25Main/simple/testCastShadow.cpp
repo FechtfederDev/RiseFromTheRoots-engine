@@ -183,6 +183,28 @@ BOOST_AUTO_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows)
     BOOST_TEST(!cs::isActive());
 }
 
+BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysWithoutCastShadows)
+{
+    namespace reg = graphicsMod::reg;
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_rock_length).defaultValue == 100);
+    const int before = reg::value(reg::Key::cast_shadow_rock_length);
+    reg::set(reg::Key::cast_shadow_rock_length, 250);
+    BOOST_TEST(cs::getRockLength() == 2.5f);
+    // Without the world look (tests) a rock under its scope is drawn as in the original, its baked shadow included
+    cs::beginObjects(graphicsMod::frame::current());
+    graphicsMod::spriteHook::Texture baked;
+    baked.bakedShadow = true;
+    {
+        const cs::RockScope rock;
+        BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
+    }
+    cs::endObjects();
+    BOOST_TEST(!cs::isActive());
+    reg::set(reg::Key::cast_shadow_rock_length, 50);
+    BOOST_TEST(cs::getRockLength() == 1.f);
+    reg::set(reg::Key::cast_shadow_rock_length, before);
+}
+
 BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)
 {
     namespace reg = graphicsMod::reg;

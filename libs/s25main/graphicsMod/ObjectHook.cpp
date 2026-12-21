@@ -578,6 +578,10 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         case GO_Type::Shipbuildingsite: caster_.emplace(pos); return;
         case GO_Type::Grainfield:
         case GO_Type::Grapefield: receiver_.emplace(); return;
+        case GO_Type::Granite:
+            if(castShadow::getRockLength() > 1.f)
+                rock_.emplace();
+            return;
         default: break;
     }
     // Buildings: their image stands on the lower edge of its body (also without a shadow bitmap of the original, the

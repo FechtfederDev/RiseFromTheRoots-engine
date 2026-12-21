@@ -189,6 +189,26 @@ private:
     bool prevOn_;
 };
 
+/// Setting "cast_shadow_rock_length": length of the shadow of a rock relative to that of other objects, in percent
+/// (never shorter). The sheared silhouette of a low, wide rock lies mostly behind it, a longer one reaches the ground
+/// to its right as the shadow of a tree does.
+float getRockLength();
+
+/// Rocks (granite, set by the object hook of the adapter around it if getRockLength is above 1): while an instance
+/// exists and cast shadows are active, the sprites drawn cast getRockLength times as long. Without cast shadows it does
+/// nothing.
+class RockScope
+{
+public:
+    RockScope();
+    ~RockScope();
+    RockScope(const RockScope&) = delete;
+    RockScope& operator=(const RockScope&) = delete;
+
+private:
+    float prevLength_;
+};
+
 /// The image of a building at a node (noBaseBuilding::getBuildingImage, set by the object hook of the adapter around
 /// the building): while an instance exists and cast shadows are active, the sprites of this bitmap cast as under a
 /// Caster(foot, Foot::Body). Everything else the building draws (door, smoke, flags, animals) stays as it is, so the

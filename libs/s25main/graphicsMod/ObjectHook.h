@@ -34,7 +34,8 @@ class noBase;
 /// - the ships for their wake (shipWake), before the terrain,
 /// - how the object casts its shadow (castShadow): objects whose whole drawing casts with their foot (signs, static
 ///   objects, building sites, ship yards, trees in the fog of war) get their Caster here, fields their Receiver, and
-///   buildings a BodyScope for their image. Figures, ships and buildings (mill sails, pigs) get an OwnShadowScope:
+///   buildings a BodyScope for their image, granite a RockScope. Figures, ships and buildings (mill sails, pigs) get an
+///   OwnShadowScope:
 ///   their sprites cast where they draw a shadow bitmap of the original on their own,
 /// - the sprites of the original that an effect of the mod replaces (spriteHook::ReplaceScope): the smoke of working
 ///   buildings and charcoal piles (smoke::draw), the fire sprites of a noFire (the charred heap, then fire::draw),
@@ -85,6 +86,7 @@ private:
     std::optional<castShadow::Receiver> receiver_;
     std::optional<castShadow::BodyScope> body_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
+    std::optional<castShadow::RockScope> rock_;
     /// Plumes of smoke drawn before the object (objects that can smoke, while the object list records)
     std::optional<unsigned> plumes_;
     /// Smoke or fire of the mod instead of sprites of the object

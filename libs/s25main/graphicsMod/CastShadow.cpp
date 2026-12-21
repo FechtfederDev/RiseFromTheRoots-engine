@@ -80,6 +80,8 @@ namespace {
         GLfloat footX, footY;
         /// Flat (the pad of a ship, collectPad): not sheared, darkness given
         bool flat;
+        /// Length of the shadow relative to Params::length (a rock, getRockLength)
+        float lengthScale = 1.f;
         float darkness;
         /// Stands on the lower edge of its body (Foot::Body): nothing below the foot in place
         bool body;
@@ -163,6 +165,8 @@ namespace {
         std::vector<GLfloat> groundCoords;
         std::vector<unsigned> order, sorted;
         std::vector<uint64_t> sortKeys;
+        /// Length of the shadows of the sprites drawn now relative to Params::length (a rock under a RockScope)
+        float lengthScale = 1.f;
         Gl gl;
         Stats stats;
     };
@@ -445,6 +449,7 @@ namespace {
         q.footY = static_cast<GLfloat>(foot.y);
         q.originY = q.footY;
         q.flat = flat;
+        q.lengthScale = s.lengthScale;
         q.darkness = darkness;
         q.body = body;
         if(!flat && texture.ground && isGroundLeftOut())
@@ -554,7 +559,7 @@ namespace {
         const float u0 = q.tc[0], u1 = q.tc[4];
         const float vTop = q.tc[1], vBottom = q.tc[3];
         const float fadeHeight = std::max(q.footY - top, MIN_FADE_HEIGHT);
-        const float shearX = SUN_X * p.length, shearY = SUN_Y * p.length;
+        const float shearX = SUN_X * p.length * q.lengthScale, shearY = SUN_Y * p.length * q.lengthScale;
         // Corner rows: y and texture v
         const std::array<float, 2> ys = {y0, y1};
         std::array<Vertex, 4> corners;
@@ -1158,6 +1163,22 @@ Receiver::Receiver() : prevOn_(state().receiverOn)
 Receiver::~Receiver()
 {
     state().receiverOn = prevOn_;
+}
+
+float getRockLength()
+{
+    constexpr float percent = 100.f;
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_rock_length)) / percent;
+}
+
+RockScope::RockScope() : prevLength_(state().lengthScale)
+{
+    state().lengthScale = getRockLength();
+}
+
+RockScope::~RockScope()
+{
+    state().lengthScale = prevLength_;
 }
 
 BodyScope::BodyScope(const glSmartBitmap& image, const DrawPoint& foot)
