@@ -6,6 +6,7 @@
 #include "graphicsMod/GBuffer.h"
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -141,12 +142,13 @@ float getZoomFade(float screenPerWorld, unsigned level)
     return t * t * (3.f - 2.f * t);
 }
 
-bool beginFrame(const float screenPerWorld)
+bool beginFrame(const frame::FrameContext& context, const float screenPerWorld)
 {
     State& s = state();
     s.shown = false;
-    return getLevel() > 0 && !reg::isFailed(reg::Key::water_reflection) && gbuffer::isAvailable()
-           && getZoomFade(screenPerWorld, getLevel()) > 0.f;
+    // (the reflections lie on the new water only: the original water stays as it was)
+    return getLevel() > 0 && !reg::isFailed(reg::Key::water_reflection) && waterSurface::isShown(context)
+           && gbuffer::isAvailable() && getZoomFade(screenPerWorld, getLevel()) > 0.f;
 }
 
 void apply(unsigned maskTexture, unsigned width, unsigned height, const PointF& worldCenter, unsigned mapHeight,

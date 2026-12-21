@@ -30,8 +30,8 @@ class GameWorldViewer;
 ///
 /// Display only: the fish only read the resource and the visibility, they never use the random numbers of the game
 /// (a hash per node and slot of time, see getNodeFish) and change nothing in game state, savegames, replays or
-/// network. Drawn only while the world look is shown (not in the mask pass) and the switch (setting
-/// "water_fish") is on. Without it, nothing changes.
+/// network. Drawn only while the new water is shown (waterSurface::isShown: with the world look, not in the mask
+/// pass) and the switch (setting "water_fish") is on. Without it, nothing changes.
 namespace graphicsMod::waterFish {
 
 /// Setting "water_fish": 0 off (default), 1 on (prototype), 2 as 1 with more, larger open water fish plus now
@@ -114,8 +114,8 @@ uint32_t hashNode(MapPoint pt, uint32_t salt);
 void getNodeFish(std::vector<Fish>& out, Water kind, unsigned amount, MapPoint pt, const PointF& home,
                  const PointF* neighbour, double seconds, unsigned level = 1);
 
-/// TerrainHook::beginFrame: true if this frame draws the fish (switched on, look shown, not the mask pass); the fish
-/// of the last frame are dropped
+/// TerrainHook::beginFrame: true if this frame draws the fish (switched on, the new water shown, waterSurface::isShown:
+/// the look is shown and this is not the mask pass); the fish of the last frame are dropped
 bool beginFrame(const frame::FrameContext& context);
 /// TerrainHook::addNode: a visible node of the view at pos (world pixels, as the vertices of the terrain, including
 /// the offset it is drawn with)

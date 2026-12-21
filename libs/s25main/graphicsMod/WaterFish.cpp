@@ -6,6 +6,7 @@
 #include "CaptureMask.h"
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -312,11 +313,13 @@ bool beginFrame(const frame::FrameContext& context)
     s.fish.clear();
     if(!captureMask::isActive())
         s.numDrawn = 0;
-    s.frame =
-      getLevel() > 0 && !reg::isFailed(reg::Key::water_fish) && context.isLookActive() && !captureMask::isActive();
-    s.seconds = gameTime::getSeconds();
+    // (they swim under the new water only: the original water stays as it was)
+    s.frame = getLevel() > 0 && !reg::isFailed(reg::Key::water_fish) && waterSurface::isShown(context);
     if(s.frame)
+    {
+        s.seconds = gameTime::getSeconds();
         s.counts = NodeCounts();
+    }
     return s.frame;
 }
 

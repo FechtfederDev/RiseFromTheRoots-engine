@@ -6,6 +6,10 @@
 
 #include "Point.h"
 
+namespace graphicsMod::frame {
+struct FrameContext;
+}
+
 /// Reflections of the shore in the water (graphics mod, prototype): trees, buildings, rocks and raised banks mirror
 /// faintly in the water in front of them, broken up by small ripples.
 ///
@@ -26,8 +30,9 @@
 /// receiver. Ripples (sines in world coordinates, game time) shift the sample sideways, more with the distance; bright
 /// water (foam, glints) keeps its colour, far out (zoom below 1) the reflections fade.
 ///
-/// Display only: no game state, only while the world look with its mask pass is shown and the
-/// switch (setting "water_reflection") is on; it switches the G-buffer on with it. Without it, nothing changes.
+/// Display only: no game state, only while the world look with its mask pass and the new water
+/// (waterSurface::isShown) are shown and the switch (setting "water_reflection") is on; it switches the G-buffer on
+/// with it. Without it, nothing changes.
 namespace graphicsMod::waterReflection {
 
 /// Setting "water_reflection": 0 off (default), 1 on (prototype), 2 also figures and flags, from a farther zoom
@@ -64,9 +69,10 @@ constexpr float FADE_GONE_WIDE = 0.55f;
 /// Strength of the reflections at the level for screenPerWorld screen pixels per world pixel (0 far out)
 float getZoomFade(float screenPerWorld, unsigned level = 1);
 /// Start of a frame drawn with the look at screenPerWorld screen pixels per world pixel: true if it wants the pass
-/// (switched on, the G-buffer can be drawn and the zoom shows the reflections); else neither the pass nor the figures
-/// in the G-buffer are needed. wasShown() is false until apply() runs.
-bool beginFrame(float screenPerWorld);
+/// (switched on, the new water is shown in the context, the G-buffer can be drawn and the zoom shows the
+/// reflections); else neither the pass nor the figures in the G-buffer are needed. wasShown() is false until apply()
+/// runs.
+bool beginFrame(const frame::FrameContext& context, float screenPerWorld);
 /// worldLook::DrawScope::finish: mirrors the shore into the water of the world just drawn into the bound framebuffer.
 /// The G-buffer must come from the mask pass of the same frame, maskTexture is the mask of the look, width and height
 /// the size of the world (viewport at 0, 0), worldCenter the world position (pixels) at the centre of the view,

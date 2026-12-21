@@ -8,6 +8,7 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/RiverFlow.h"
 #include "graphicsMod/ShipWake.h"
+#include "graphicsMod/WaterFish.h"
 #include "graphicsMod/WaterReflection.h"
 #include "graphicsMod/WaterSurface.h"
 #include "graphicsMod/core/TriangleBorder.h"
@@ -75,6 +76,15 @@ std::vector<bool> waterExcept(unsigned w, unsigned h, const std::vector<MapPoint
     for(const MapPoint& pt : land)
         setNode(isWater, pt.x, pt.y, w, false);
     return isWater;
+}
+
+/// Frame context of the world drawn with the look shown
+graphicsMod::frame::FrameContext lookShown()
+{
+    graphicsMod::frame::FrameContext context;
+    context.lookOn = true;
+    context.lookLoaded = true;
+    return context;
 }
 } // namespace
 
@@ -1442,13 +1452,37 @@ BOOST_AUTO_TEST_CASE(WaterReflectionLevelsAndZoomFade)
     BOOST_TEST(wr::getZoomFade(0.5f, 2) == 0.f);
     BOOST_TEST(wr::getZoomFade(0.75f, 2) == 1.f);
     BOOST_TEST(wr::getZoomFade(0.65f, 2) > 0.f);
-    BOOST_TEST(!wr::beginFrame(1.f));
+    const graphicsMod::frame::FrameContext look = lookShown();
+    BOOST_TEST(!wr::beginFrame(look, 1.f));
     wr::setLevel(2);
-    BOOST_TEST(!wr::beginFrame(0.5f));
-    BOOST_TEST(!wr::beginFrame(wr::FADE_GONE_WIDE));
-    BOOST_TEST(wr::beginFrame(0.6f) == graphicsMod::gbuffer::isAvailable());
-    BOOST_TEST(wr::beginFrame(1.f) == graphicsMod::gbuffer::isAvailable());
+    BOOST_TEST(!wr::beginFrame(look, 0.5f));
+    BOOST_TEST(!wr::beginFrame(look, wr::FADE_GONE_WIDE));
+    const bool canDraw = graphicsMod::waterSurface::isAvailable() && graphicsMod::gbuffer::isAvailable();
+    BOOST_TEST(wr::beginFrame(look, 0.6f) == canDraw);
+    BOOST_TEST(wr::beginFrame(look, 1.f) == canDraw);
     BOOST_TEST(!wr::wasShown());
+}
+
+// The reflections and the fish lie on the new water: with the original water (water shader off, or the look not
+// shown) neither the pass nor the fish are drawn, whatever their own switches say (the fish of a shown frame read the
+// clock of a running game, so only the frames without them are checked here)
+BOOST_AUTO_TEST_CASE(ReflectionsAndFishOnlyOnTheNewWater)
+{
+    namespace wr = graphicsMod::waterReflection;
+    namespace fish = graphicsMod::waterFish;
+    namespace ws = graphicsMod::waterSurface;
+    wr::setLevel(wr::MAX_LEVEL);
+    fish::setLevel(fish::MAX_LEVEL);
+    const graphicsMod::frame::FrameContext look = lookShown();
+    ws::setEnabled(true);
+    BOOST_TEST(wr::beginFrame(look, 1.f) == (ws::isAvailable() && graphicsMod::gbuffer::isAvailable()));
+    ws::setEnabled(false);
+    BOOST_TEST(!wr::beginFrame(look, 1.f));
+    BOOST_TEST(!fish::beginFrame(look));
+    ws::setEnabled(true);
+    const graphicsMod::frame::FrameContext original;
+    BOOST_TEST(!wr::beginFrame(original, 1.f));
+    BOOST_TEST(!fish::beginFrame(original));
 }
 
 // Level 2 of the water reflections draws the figures into the G-buffer, the other levels leave it as before; figure ids

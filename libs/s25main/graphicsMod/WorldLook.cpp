@@ -532,7 +532,7 @@ DrawScope::DrawScope(GameWorldView& view)
       !farFull && (graphicsMod::objectShadow::isWanted() || graphicsMod::groundApron::isWanted());
     // Water reflections only where the zoom shows them: far out neither the pass nor the figures in the G-buffer
     const float screenPerWorld = view.getZoomFactor() * VIDEODRIVER.getDpiScale();
-    const bool waterReflection = !farFull && graphicsMod::waterReflection::beginFrame(screenPerWorld);
+    const bool waterReflection = !farFull && graphicsMod::waterReflection::beginFrame(ctx, screenPerWorld);
     const bool gbuffer = !farFull && (graphicsMod::gbuffer::isWanted() || objectShadow || waterReflection);
     // Below the stages of the map the world keeps its colours far out: its neutral ground keeps the layers of the
     // terrain, so the passes treat water and ways as near
