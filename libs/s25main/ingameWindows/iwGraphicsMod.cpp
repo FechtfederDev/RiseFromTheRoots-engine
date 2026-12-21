@@ -110,7 +110,7 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 10> sliderPages = {{
+const std::array<SliderPage, 11> sliderPages = {{
   {gettext_noop("Mud bank"),
    graphicsMod::reg::Key::water_mud_bank,
    {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -145,8 +145,18 @@ const std::array<SliderPage, 10> sliderPages = {{
   {gettext_noop("Far view military plan"),
    graphicsMod::reg::Key::far_view_military_plan,
    {{graphicsMod::reg::Key::far_view_military_glow_percent, graphicsMod::reg::Key::far_view_military_band_percent,
-     graphicsMod::reg::Key::far_view_military_troops_percent}},
-   {{gettext_noop("Glow at full troops"), gettext_noop("Band of the catapults"), gettext_noop("Size of the symbols")}}},
+     graphicsMod::reg::Key::far_view_military_troops_percent, graphicsMod::reg::Key::far_view_military_band_rim}},
+   {{gettext_noop("Glow at full troops"), gettext_noop("Band of the catapults"), gettext_noop("Size of the symbols"),
+     gettext_noop("Catapults as a rim (0 band, 1 rim)")}}},
+  {gettext_noop("Far view map table"),
+   graphicsMod::reg::Key::far_view_military_table,
+   {{graphicsMod::reg::Key::far_view_military_rune_percent, graphicsMod::reg::Key::far_view_military_rune_slow_ms,
+     graphicsMod::reg::Key::far_view_military_rune_fast_ms, graphicsMod::reg::Key::far_view_military_grid_percent,
+     graphicsMod::reg::Key::far_view_military_grid_nodes, graphicsMod::reg::Key::far_view_military_borders,
+     graphicsMod::reg::Key::far_view_military_enemy_percent}},
+   {{gettext_noop("Circle"), gettext_noop("Loop of a single private"), gettext_noop("Loop at full troops"),
+     gettext_noop("Grid"), gettext_noop("Nodes across a cell"), gettext_noop("Own border strong, others dashed"),
+     gettext_noop("Marks of enemies seen")}}},
   {gettext_noop("Far view blueprint"),
    graphicsMod::reg::Key::far_view,
    {{graphicsMod::reg::Key::far_view_blueprint_opacity_percent,

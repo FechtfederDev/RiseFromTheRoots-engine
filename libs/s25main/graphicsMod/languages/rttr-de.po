@@ -2702,3 +2702,111 @@ msgstr "Glieder der Kette vor den Erzeugern"
 #: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
 msgid "Links of the chain shown after the producers"
 msgstr "Glieder der Kette nach den Erzeugern"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military as a map table"
+msgstr "Militär als Kartentisch"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan like a map table: a circle pulsing under the military buildings by the power of their troops (0 off)"
+msgstr "Militär als Plan wie ein Kartentisch: ein Kreis pulsiert unter den Militärgebäuden nach der Stärke ihrer Besatzung (0 aus)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Circle of the troops"
+msgstr "Kreis der Besatzung"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: brightness of the pulsing circle under a military building in percent (0 the plain light of the plan)"
+msgstr "Militär als Kartentisch: Helligkeit des pulsierenden Kreises unter einem Militärgebäude in Prozent (0 das schlichte Licht des Plans)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loop of the weakest"
+msgstr "Takt der Schwächsten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: milliseconds of a loop of the circle under a building with a single private"
+msgstr "Militär als Kartentisch: Millisekunden eines Takts des Kreises unter einem Gebäude mit einem einzigen Gefreiten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loop of the strongest"
+msgstr "Takt der Stärksten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: milliseconds of a loop of the circle under a building at its full troops (the stronger the faster)"
+msgstr "Militär als Kartentisch: Millisekunden eines Takts des Kreises unter einem Gebäude mit voller Besatzung (je stärker, desto schneller)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view map table"
+msgstr "Ansicht Kartentisch"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Circle"
+msgstr "Kreis"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Loop of a single private"
+msgstr "Takt bei einem Gefreiten"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Loop at full troops"
+msgstr "Takt bei voller Besatzung"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Grid of the map table"
+msgstr "Gitter des Kartentischs"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: opacity of the lines of the grid of hexagons, a cell round a node as the triangles of the terrain meet at it, in percent (0 none)"
+msgstr "Militär als Kartentisch: Deckkraft der Linien des Sechseckgitters, eine Zelle um einen Knoten, wie sich die Dreiecke des Geländes dort treffen, in Prozent (0 keins)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Cell of the grid"
+msgstr "Zelle des Gitters"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: nodes across a cell of the grid"
+msgstr "Militär als Kartentisch: Knoten über eine Zelle des Gitters"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Grid"
+msgstr "Gitter"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Nodes across a cell"
+msgstr "Knoten je Zelle"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Borders of the map table"
+msgstr "Grenzen des Kartentischs"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: the own border strong, those of others dashed where they are seen (0 off, 1 on)"
+msgstr "Militär als Kartentisch: die eigene Grenze kräftig, die der anderen gestrichelt, wo sie zu sehen sind (0 aus, 1 an)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Own border strong, others dashed"
+msgstr "Eigene Grenze kräftig, andere gestrichelt"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Marks of enemies"
+msgstr "Marken der Gegner"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: opacity of the plain mark under the military buildings and catapults of enemies where they are seen now, in percent (0 none)"
+msgstr "Militär als Kartentisch: Deckkraft der schlichten Marke unter den Militärgebäuden und Katapulten der Gegner, wo sie gerade zu sehen sind, in Prozent (0 keine)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Marks of enemies seen"
+msgstr "Marken sichtbarer Gegner"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Reach of the catapults as a rim"
+msgstr "Reichweite der Katapulte als Rand"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan: the reach of a catapult as a strong edge with a glow inwards instead of an even band (0 band, 1 rim)"
+msgstr "Militär als Plan: die Reichweite eines Katapults als kräftiger Rand mit einem Schein nach innen statt einer gleichmäßigen Fläche (0 Fläche, 1 Rand)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Catapults as a rim (0 band, 1 rim)"
+msgstr "Katapulte als Rand (0 Fläche, 1 Rand)"

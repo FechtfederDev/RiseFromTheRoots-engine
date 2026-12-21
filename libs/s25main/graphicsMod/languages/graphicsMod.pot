@@ -2702,3 +2702,111 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewChainDepth.cpp
 msgid "Links of the chain shown after the producers"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military as a map table"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan like a map table: a circle pulsing under the military buildings by the power of their troops (0 off)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Circle of the troops"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: brightness of the pulsing circle under a military building in percent (0 the plain light of the plan)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loop of the weakest"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: milliseconds of a loop of the circle under a building with a single private"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Loop of the strongest"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: milliseconds of a loop of the circle under a building at its full troops (the stronger the faster)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view map table"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Circle"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Loop of a single private"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Loop at full troops"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Grid of the map table"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: opacity of the lines of the grid of hexagons, a cell round a node as the triangles of the terrain meet at it, in percent (0 none)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Cell of the grid"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: nodes across a cell of the grid"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Grid"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Nodes across a cell"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Borders of the map table"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: the own border strong, those of others dashed where they are seen (0 off, 1 on)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Own border strong, others dashed"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Marks of enemies"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: opacity of the plain mark under the military buildings and catapults of enemies where they are seen now, in percent (0 none)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Marks of enemies seen"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Reach of the catapults as a rim"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan: the reach of a catapult as a strong edge with a glow inwards instead of an even band (0 band, 1 rim)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Catapults as a rim (0 band, 1 rim)"
+msgstr ""
