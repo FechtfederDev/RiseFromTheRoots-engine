@@ -6,6 +6,7 @@
 
 #include "IngameWindow.h"
 #include "graphicsMod/LandscapeChoice.h"
+#include <memory>
 #include <vector>
 
 namespace graphicsMod::reg {
@@ -19,11 +20,15 @@ enum class Key : unsigned;
 /// control channel does) and is saved in the settings file. Display only: nothing here touches game state, savegames,
 /// replays or network, and the game runs on while the window is open.
 class ctrlOptionGroup;
+namespace graphicsMod::colourBalance {
+class SlotRows;
+}
 
 class iwGraphicsMod : public IngameWindow
 {
 public:
     iwGraphicsMod();
+    ~iwGraphicsMod() override;
 
     void msgOptionGroupChange(unsigned ctrl_id, unsigned selection) override;
     void msgGroupOptionGroupChange(unsigned group_id, unsigned ctrl_id, unsigned selection) override;
@@ -66,4 +71,5 @@ private:
     unsigned openClass_;
     bool isSeeThrough_;
     std::vector<graphicsMod::landscapeChoice::Entry> sets_;
+    std::unique_ptr<graphicsMod::colourBalance::SlotRows> slotRows_;
 };

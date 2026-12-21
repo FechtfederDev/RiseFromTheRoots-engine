@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "RttrConfig.h"
 #include "Settings.h"
 #include "controls/ctrlButton.h"
 #include "controls/ctrlGroup.h"
@@ -13,8 +14,11 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/TerrainLavaGround.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
+#include "graphicsMod/colourbalance/ColourBalanceSlots.h"
 #include "ingameWindows/iwGraphicsMod.h"
 #include "uiHelper/uiHelpers.hpp"
+#include "rttr/test/ConfigOverride.hpp"
+#include "rttr/test/TmpFolder.hpp"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <map>
@@ -205,6 +209,61 @@ BOOST_AUTO_TEST_CASE(WindowFitsThePageShown)
     base.msgOptionGroupChange(1, firstGroup);
     BOOST_TEST(wnd.getSize().x == first.x);
     BOOST_TEST(wnd.getPos().x + static_cast<int>(wnd.getSize().x) == rightEdge);
+}
+
+// The slots of the colour balance: a stored slot comes back with all its values and its sliders, the comparison shows
+// slot 1 without changing the settings, and the slots are in their file after the window closes
+BOOST_AUTO_TEST_CASE(ColourBalanceSlotsStoreRecallAndCompare)
+{
+    namespace cb = graphicsMod::colourBalance;
+    rttr::test::TmpFolder dir;
+    rttr::test::ConfigOverride userData{"USERDATA", dir.get()};
+    const GraphicsModSettings settingsBefore = SETTINGS.getGraphicsMod();
+    const unsigned balanceGroup = static_cast<unsigned>(menu::getGroups().size());
+    constexpr unsigned idPage = 10, idSlider = 2000, idSlots = 2800;
+    constexpr unsigned idStore = idSlots + cb::NUM_SLOTS, idRecall = idSlots + 2 * cb::NUM_SLOTS;
+    constexpr unsigned idCompare = idSlots + 4 * cb::NUM_SLOTS + 1;
+    constexpr cb::Values stored = {10, -5, -20, 7, 20, 12, -36, -15, 33, -30, 25, 3};
+    auto& settings = SETTINGS.getGraphicsMod();
+    {
+        iwGraphicsMod wnd;
+        Window& base = wnd;
+        base.msgOptionGroupChange(1, balanceGroup);
+        auto* page = wnd.getCtrl<ctrlGroup>(idPage + balanceGroup);
+        BOOST_TEST(!page->getCtrl<ctrlButton>(idRecall)->getEnabled());
+        BOOST_TEST(!page->getCtrl<ctrlButton>(idCompare)->getEnabled());
+
+        cb::setValues(settings, stored);
+        base.msgGroupButtonClick(idPage + balanceGroup, idStore);
+        BOOST_TEST(page->getCtrl<ctrlButton>(idRecall)->getEnabled());
+        cb::setValues(settings, {});
+
+        base.msgGroupButtonClick(idPage + balanceGroup, idCompare);
+        BOOST_TEST(cb::getValues() == stored);
+        BOOST_TEST(settings.get(cb::getKey(cb::Class::Building, cb::Param::Shadow)) == 0);
+        base.msgGroupButtonClick(idPage + balanceGroup, idCompare);
+        BOOST_TEST(cb::getValues() == cb::Values{});
+
+        base.msgGroupButtonClick(idPage + balanceGroup, idRecall);
+        BOOST_TEST(cb::getValues() == stored);
+        BOOST_TEST(settings.get(cb::getKey(cb::Class::Ground, cb::Param::Saturation)) == 25);
+        // Saturation of the foliage: its slider starts at -50
+        BOOST_TEST(page->getCtrl<ctrlProgress>(idSlider + 6)->getPosition() == -36 + 50);
+
+        // Closing the window during a comparison brings the current values back
+        cb::setValues(settings, {});
+        base.msgGroupButtonClick(idPage + balanceGroup, idCompare);
+        BOOST_TEST(cb::getValues() == stored);
+    }
+    BOOST_TEST(cb::getValues() == cb::Values{});
+    cb::Slots slots(RTTRCONFIG.expandPath(cb::SLOTS_FILE));
+    slots.load();
+    BOOST_TEST(slots.get(0).isSet);
+    BOOST_TEST(slots.get(0).values == stored);
+    BOOST_TEST(!slots.get(0).savedAt.empty());
+
+    cb::setValues(settings, {});
+    SETTINGS.getGraphicsMod() = settingsBefore;
 }
 
 BOOST_AUTO_TEST_SUITE_END()

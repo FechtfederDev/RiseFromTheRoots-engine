@@ -4,6 +4,7 @@
 
 #include "iwGraphicsMod.h"
 #include "Loader.h"
+#include "RttrConfig.h"
 #include "Settings.h"
 #include "WindowManager.h"
 #include "controls/ctrlComboBox.h"
@@ -20,6 +21,7 @@
 #include "graphicsMod/MenuRows.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/colourbalance/ColourBalance.h"
+#include "graphicsMod/colourbalance/ColourBalanceSlotRows.h"
 #include "hd/HdPackages.h"
 #include "helpers/format.hpp"
 #include "helpers/toString.h"
@@ -65,7 +67,8 @@ enum
     ID_btSliderToggle = 2400,   // + page: switch of a page of sliders
     ID_pgSlider = 2500,         // + 10 * page + value: slider of a value
     ID_txtSliderName = 2600,    // + 10 * page + value
-    ID_txtSliderValue = 2700    // + 10 * page + value
+    ID_txtSliderValue = 2700,   // + 10 * page + value
+    ID_balanceSlots = 2800      // + colourBalance::SlotRows::NUM_IDS: the slots of the colour balance
 };
 
 constexpr unsigned rowHeight = 25;
@@ -158,11 +161,13 @@ unsigned countPages()
     return pages;
 }
 
-/// Rows of the page of a group: its items, with the colour balance one per class and the sliders of the opened one
+/// Rows of the page of a group: its items, with the colour balance one per class, the sliders of the opened one and the
+/// slots
 unsigned getPageRows(const unsigned group, const unsigned openClass)
 {
     if(group == getBalanceGroup())
-        return colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0);
+        return colourBalance::NUM_CLASSES + (openClass < noClass ? colourBalance::NUM_PARAMS : 0)
+               + colourBalance::SlotRows::NUM_ROWS;
     if(isSliderGroup(group))
         return static_cast<unsigned>(1 + sliderPages[group - getSliderGroup(0)].values.size());
     return countRows()[group] + (group == topGroup ? numExtraTopRows : 0);
@@ -359,6 +364,8 @@ iwGraphicsMod::iwGraphicsMod()
     updateRows();
 }
 
+iwGraphicsMod::~iwGraphicsMod() = default;
+
 void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& buttonPos, DrawPoint pos)
 {
     const unsigned group = getBalanceGroup();
@@ -390,6 +397,8 @@ void iwGraphicsMod::addColourBalance(ctrlOptionGroup* groups, const DrawPoint& b
             page->addText(ID_txtBalanceValue + index, pos, "", COLOR_WHITE, FontStyle{}, NormalFont);
         }
     }
+    slotRows_ = std::make_unique<colourBalance::SlotRows>(*page, ID_balanceSlots,
+                                                          RTTRCONFIG.expandPath(colourBalance::SLOTS_FILE));
     layoutBalance();
 }
 
@@ -486,6 +495,7 @@ void iwGraphicsMod::layoutBalance()
                 y += rowHeight;
         }
     }
+    slotRows_->setPos(DrawPoint(contentX, y), stagesX, rowHeight);
 }
 
 void iwGraphicsMod::updateColourBalance()
@@ -524,6 +534,7 @@ void iwGraphicsMod::msgGroupProgressChange(unsigned /*group_id*/, const unsigned
     }
     if(ctrl_id < ID_pgBalance || ctrl_id >= ID_pgBalance + colourBalance::NUM_CLASSES * colourBalance::NUM_PARAMS)
         return;
+    slotRows_->endComparison();
     const unsigned index = ctrl_id - ID_pgBalance;
     const auto param = static_cast<colourBalance::Param>(index % colourBalance::NUM_PARAMS);
     colourBalance::setValue(SETTINGS.getGraphicsMod(),
@@ -552,10 +563,18 @@ void iwGraphicsMod::msgGroupButtonClick(unsigned /*group_id*/, const unsigned ct
         relayout();
         return;
     }
+    if(slotRows_->isOwnId(ctrl_id))
+    {
+        slotRows_->click(ctrl_id, SETTINGS.getGraphicsMod());
+        SETTINGS.save();
+        updateColourBalance();
+        return;
+    }
     const bool isSuggest = ctrl_id >= ID_btBalanceSuggest && ctrl_id < ID_btBalanceSuggest + colourBalance::NUM_CLASSES;
     const bool isReset = ctrl_id >= ID_btBalanceReset && ctrl_id < ID_btBalanceReset + colourBalance::NUM_CLASSES;
     if(!isSuggest && !isReset)
         return;
+    slotRows_->endComparison();
     const auto cls = static_cast<colourBalance::Class>(ctrl_id - (isSuggest ? ID_btBalanceSuggest : ID_btBalanceReset));
     if(isSuggest)
         colourBalance::setSuggestion(SETTINGS.getGraphicsMod(), cls);
@@ -602,6 +621,7 @@ void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
     }
     if(ctrl_id != ID_btDefaults)
         return;
+    slotRows_->endComparison();
     switches::restoreDefaults(SETTINGS.getGraphicsMod());
     SETTINGS.save();
     updateRows();

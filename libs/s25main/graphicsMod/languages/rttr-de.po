@@ -1895,3 +1895,47 @@ msgstr "Werte, die die Klasse zum gemessenen Ziel bringen: Ausgangspunkt für da
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "All four values of the class neutral"
 msgstr "Alle vier Werte der Klasse neutral"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Slot %1%"
+msgstr "Platz %1%"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Store"
+msgstr "Merken"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Keep the twelve values of the colour balance in this slot"
+msgstr "Die zwölf Werte der Farbbilanz in diesem Platz merken"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Recall"
+msgstr "Laden"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Set the twelve values of this slot: acts at once, is saved"
+msgstr "Die zwölf Werte dieses Platzes setzen: wirkt sofort, wird gespeichert"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Compare"
+msgstr "Vergleich"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Switches between the current values and those of slot 1, nothing is saved"
+msgstr "Wechselt zwischen den aktuellen Werten und denen von Platz 1, nichts wird gespeichert"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "empty"
+msgstr "leer"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Show current"
+msgstr "Aktuelle zeigen"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "Show slot 1"
+msgstr "Platz 1 zeigen"
+
+#: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
+msgid "slot 1 shown"
+msgstr "Platz 1 gezeigt"
