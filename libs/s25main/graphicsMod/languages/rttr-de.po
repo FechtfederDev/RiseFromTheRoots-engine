@@ -659,6 +659,14 @@ msgstr "Stil des Kartenlooks"
 msgid "Style of the map look (1 sepia plan drawn in ink, 2 only the glow; 0 as 2)"
 msgstr "Stil des Kartenlooks (1 Sepia-Plan in Tinte gezeichnet, 2 nur Leuchten; 0 wie 2)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Map look smooth borders"
+msgstr "Kartenlook weiche Grenzen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Band of the borders in the map look (0 with corners, 1 smooth corners)"
+msgstr "Band der Grenzen im Kartenlook (0 mit Ecken, 1 weiche Ecken)"
+
 #: libs/s25main/graphicsMod/SwitchHooks.cpp
 msgid "much earlier"
 msgstr "viel früher"

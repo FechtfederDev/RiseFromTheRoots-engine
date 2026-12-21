@@ -109,11 +109,15 @@ struct Light
 {
     float x, y, dx, dy, radius, strength;
     unsigned color;
+    /// A boundary stone: part of the band of a border
+    bool isBorder = false;
 };
 
 /// Radius of the glow of a boundary stone in world pixels. The stones of a border stand half a node apart (28 pixels),
 /// the glow of a stone between two nodes reaches from node to node: the glows join to a band of twice this width.
 constexpr float STONE_RADIUS = 15.f;
+/// Share of the opacity of the glow of a boundary stone (the full glow)
+constexpr float STONE_GLOW = 1.f;
 /// Radius of the glow of a flag in world pixels
 constexpr float FLAG_RADIUS = 12.f;
 /// Centre of the banner of a flag from its foot in world pixels: the cloth waves right of the pole near its top. The

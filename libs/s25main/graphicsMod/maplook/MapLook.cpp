@@ -7,6 +7,7 @@
 #include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/borderband/BorderBand.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlFramebuffer.h"
@@ -386,15 +387,47 @@ namespace {
         return {byte(r), byte(g), byte(b), 255u};
     }
 
+    /// The lights with the corners of the bands of the borders rounded (borderBand)
+    std::vector<Light> getRoundedLights(const std::vector<Light>& lights)
+    {
+        std::vector<Light> rounded;
+        std::vector<borderBand::Stone> stones;
+        for(const Light& light : lights)
+        {
+            if(light.isBorder)
+                stones.push_back(borderBand::Stone{light.x, light.y, light.dx, light.dy, light.color});
+            else
+                rounded.push_back(light);
+        }
+        for(const borderBand::Stone& piece : borderBand::roundCorners(stones, STONE_RADIUS))
+        {
+            rounded.push_back(Light{.x = piece.x,
+                                    .y = piece.y,
+                                    .dx = piece.dx,
+                                    .dy = piece.dy,
+                                    .radius = STONE_RADIUS,
+                                    .strength = STONE_GLOW,
+                                    .color = piece.color,
+                                    .isBorder = true});
+        }
+        return rounded;
+    }
+
     /// The lights of the frame into the glow target: their colours times their opacity
     void drawGlow(const Gl& g, State& s, const float glow)
     {
-        for(const Light& light : s.lights)
-        {
-            const auto colour = toColour(light.color);
-            const float opacity = std::clamp(glow * light.strength, 0.f, 1.f);
-            addLightQuad(s, light, toBytes(colour[0] * opacity, colour[1] * opacity, colour[2] * opacity));
-        }
+        const auto addQuads = [&s, glow](const std::vector<Light>& lights) {
+            for(const Light& light : lights)
+            {
+                const auto colour = toColour(light.color);
+                const float opacity = std::clamp(glow * light.strength, 0.f, 1.f);
+                addLightQuad(s, light, toBytes(colour[0] * opacity, colour[1] * opacity, colour[2] * opacity));
+            }
+        };
+        if(reg::value(reg::Key::map_look_border_smooth) > 0)
+            addQuads(getRoundedLights(s.lights));
+        else
+            addQuads(s.lights);
         drawLightQuads(g, s);
     }
 
@@ -772,8 +805,14 @@ void beginObjects(const frame::FrameContext& context, const DrawPoint& mapOffset
 void addStone(const frame::FrameContext& context, const float x, const float y, const float dx, const float dy,
               const unsigned color)
 {
-    addLight(context,
-             Light{.x = x, .y = y, .dx = dx, .dy = dy, .radius = STONE_RADIUS, .strength = 1.f, .color = color});
+    addLight(context, Light{.x = x,
+                            .y = y,
+                            .dx = dx,
+                            .dy = dy,
+                            .radius = STONE_RADIUS,
+                            .strength = STONE_GLOW,
+                            .color = color,
+                            .isBorder = true});
 }
 
 void addFlag(const frame::FrameContext& context, const float x, const float y, const unsigned color)

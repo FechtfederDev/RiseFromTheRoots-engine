@@ -259,6 +259,10 @@ BOOST_AUTO_TEST_CASE(LightsOfStonesAndFlags)
     BOOST_TEST(mapLook::getLights()[1].dx == 14.f);
     BOOST_TEST(mapLook::getLights()[1].dy == -7.f);
     BOOST_TEST(mapLook::getLights()[1].strength == mapLook::getLights()[0].strength);
+    // The stones make the bands of the borders, the flags do not
+    BOOST_TEST(mapLook::getLights()[0].isBorder);
+    BOOST_TEST(mapLook::getLights()[1].isBorder);
+    BOOST_TEST(!mapLook::getLights()[2].isBorder);
     // The light of a flag sits on its banner, right of the pole and above its foot, and is weaker
     BOOST_TEST(mapLook::getLights()[2].x > 30.f);
     BOOST_TEST(mapLook::getLights()[2].y < 40.f - mapLook::FLAG_RADIUS);
@@ -271,6 +275,12 @@ BOOST_AUTO_TEST_CASE(LightsOfStonesAndFlags)
     mapLook::beginObjects(near, DrawPoint(0, 0));
     mapLook::addStone(near, 10.f, 20.f, 0.f, 0.f, 0xFF0079DB);
     BOOST_TEST(mapLook::getLights().empty());
+}
+
+BOOST_AUTO_TEST_CASE(BordersAreSmoothWithTheMapLook)
+{
+    BOOST_TEST(reg::entry(reg::Key::map_look_border_smooth).defaultValue == 1);
+    BOOST_TEST(reg::entry(reg::Key::map_look_border_smooth).dependsOn == std::string("map_look"));
 }
 
 BOOST_AUTO_TEST_CASE(RoadsAreCollectedOnlyWithTheColours)
