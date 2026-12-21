@@ -10,6 +10,7 @@
 #include "Replay.h"
 #include "ai/AIPlayer.h"
 #include "gameTypes/AIInfo.h"
+#include "gameTypes/Nation.h"
 #include "gameTypes/TeamTypes.h"
 #include <boost/filesystem.hpp>
 #include <chrono>
@@ -26,8 +27,10 @@ class HeadlessGame
 public:
     /// teams: optional per-player team assignment (index -> Team). Players sharing a team get start
     /// pacts (ally + non-aggression), so only opposing teams fight. Defaults to no teams.
+    /// nations: nation per AI player, repeated cyclically; empty = all Romans
     HeadlessGame(const GlobalGameSettings& ggs, const boost::filesystem::path& map, const std::vector<AI::Info>& ais,
-                 const boost::filesystem::path& luaPath = {}, const std::vector<Team>& teams = {});
+                 const boost::filesystem::path& luaPath = {}, const std::vector<Team>& teams = {},
+                 const std::vector<Nation>& nations = {});
     ~HeadlessGame();
 
     void run(unsigned maxGF = std::numeric_limits<unsigned>::max());

@@ -19,7 +19,8 @@
 #include <boost/nowide/iostream.hpp>
 #include <chrono>
 
-std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams);
+std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams,
+                                           const std::vector<Nation>& nations);
 
 namespace bfs = boost::filesystem;
 namespace bnw = boost::nowide;
@@ -27,9 +28,9 @@ namespace bnw = boost::nowide;
 using bfs::canonical;
 
 HeadlessGame::HeadlessGame(const GlobalGameSettings& ggs, const bfs::path& map, const std::vector<AI::Info>& ais,
-                           const bfs::path& luaPath, const std::vector<Team>& teams)
-    : map_(map), game_(ggs, std::make_unique<EventManager>(0), generatePlayerInfo(ais, teams)), world_(game_.world_),
-      em_(*static_cast<EventManager*>(game_.em_.get()))
+                           const bfs::path& luaPath, const std::vector<Team>& teams, const std::vector<Nation>& nations)
+    : map_(map), game_(ggs, std::make_unique<EventManager>(0), generatePlayerInfo(ais, teams, nations)),
+      world_(game_.world_), em_(*static_cast<EventManager*>(game_.em_.get()))
 {
     MapInfo mapInfo;
     mapInfo.type = MapType::OldMap;
@@ -173,7 +174,8 @@ void HeadlessGame::printState()
     lastReportGf_ = em_.getCurrentGF();
 }
 
-std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams)
+std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams,
+                                           const std::vector<Nation>& nations)
 {
     std::vector<PlayerInfo> ret;
     for(const AI::Info& ai : ais)
@@ -187,7 +189,7 @@ std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, con
             case AI::Type::Dummy:
             default: pi.name = "Dummy " + std::to_string(ret.size()); break;
         }
-        pi.nation = Nation::Romans;
+        pi.nation = nations.empty() ? Nation::Romans : nations[ret.size() % nations.size()];
         pi.team = (ret.size() < teams.size()) ? teams[ret.size()] : Team::None;
         pi.color = PLAYER_COLORS[ret.size() % PLAYER_COLORS.size()];
         ret.push_back(pi);

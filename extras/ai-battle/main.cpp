@@ -15,9 +15,11 @@
 #include "files.h"
 #include "random/Random.h"
 #include "gameTypes/TeamTypes.h"
+#include "gameData/NationConsts.h"
 #include "s25util/Log.h"
 #include "s25util/StringConversion.h"
 #include "s25util/System.h"
+#include "s25util/strAlgos.h"
 
 #include <boost/filesystem.hpp>
 #include <boost/nowide/args.hpp>
@@ -25,6 +27,7 @@
 #include <boost/nowide/iostream.hpp>
 #include <boost/program_options.hpp>
 #include <boost/property_tree/ini_parser.hpp>
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 #if BOOST_VERSION >= 109000
@@ -88,6 +91,7 @@ int main(int argc, char** argv)
         std::string map;
         std::vector<std::string> ais;
         optional<std::string> teams;
+        std::vector<std::string> nations;
         std::string objective, wares;
         optional<std::string> replayPath;
         optional<std::string> savegamePath;
@@ -104,6 +108,7 @@ int main(int argc, char** argv)
         ("map,m", po::value(&opts.map)->required(),"Map to load")
         ("ai", po::value(&opts.ais)->required(),"AI player(s) to add (aijh | dummy)")
         ("teams", po::value(&opts.teams),"Team assignment, e.g. \"0,1;2,3\" for a 2v2 (groups separated by ';', player indices by ','). Allied players get start pacts.")
+        ("nation", po::value(&opts.nations),"Nation of each AI player in order, repeated cyclically: africans | japanese | romans (default) | vikings | babylonians")
         ("objective", po::value(&opts.objective)->default_value("domination"),"domination(default) | conquer")
         ("wares", po::value(&opts.wares)->default_value("normal"),"Starting wares: vlow | low | normal (default) | alot")
         ("settings", po::value(&opts.settingsPath),"INI file with an [addons] section to configure addon settings (optional)")
@@ -177,6 +182,18 @@ int main(int argc, char** argv)
 
         const bfs::path mapPath = RTTRCONFIG.expandPath(opts.map);
         const std::vector<AI::Info> ais = parseAIOptions(opts.ais);
+        std::vector<Nation> nations;
+        for(const std::string& name : opts.nations)
+        {
+            const auto it = std::find_if(NationNames.begin(), NationNames.end(),
+                                         [&](const char* n) { return s25util::toLower(n) == s25util::toLower(name); });
+            if(it == NationNames.end())
+            {
+                bnw::cerr << "Unknown nation: " << name << std::endl;
+                return 1;
+            }
+            nations.push_back(static_cast<Nation>(it - NationNames.begin()));
+        }
 
         GlobalGameSettings ggs;
         if(opts.objective == "domination")
@@ -253,8 +270,8 @@ int main(int argc, char** argv)
             }
         }
 
-        HeadlessGame game(ggs, mapPath, ais, opts.lua_path ? RTTRCONFIG.expandPath(*opts.lua_path) : bfs::path{},
-                          teams);
+        HeadlessGame game(ggs, mapPath, ais, opts.lua_path ? RTTRCONFIG.expandPath(*opts.lua_path) : bfs::path{}, teams,
+                          nations);
         if(opts.replayPath)
             game.recordReplay(RTTRCONFIG.expandPath(*opts.replayPath), opts.random_init);
 
