@@ -20,6 +20,7 @@ class ResourceId;
 namespace libsiedler2 {
 class Archiv;
 class ArchivItem_BitmapBase;
+class PixelBufferBGRA;
 } // namespace libsiedler2
 
 /// HD replacement textures for single graphics (archive + index), loaded from an HD package (--hd <dir>).
@@ -280,6 +281,9 @@ const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& 
 /// MD5 of the pixels of the bitmap as the field "inhalt_md5" of an entry names them (32 lower case hexadecimal digits):
 /// the rows from top to bottom, each pixel as blue, green, red, alpha, a transparent one as 4 zeros
 std::string getContentMd5(const libsiedler2::ArchivItem_BitmapBase& bmp);
+/// The layer of the player color of an HD graphic (gray 64/128/192/255 for the shades of the player color) in the
+/// colors that are drawn tinted with the player color, softened as in the game world for the scale factor
+libsiedler2::PixelBufferBGRA getPlayerColors(const libsiedler2::PixelBufferBGRA& mask, unsigned factor);
 /// The bitmap is reset or destroyed: drop its HD texture
 void forget(const glSmartBitmap& bmp);
 /// Extend the areas of a draw call by the margin of the texture at the edges of the sprite (size)

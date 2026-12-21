@@ -62,6 +62,8 @@ std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& pac
 bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId = "");
 /// Packages found by the last loadPackages
 const std::vector<PackageInfo>& getPackages();
+/// Folder given to the last loadPackages, empty before
+const std::string& getFolder();
 /// Packages of getPackages to choose the graphics from (choosePackage)
 std::vector<const PackageInfo*> getTexturePacks();
 /// Packages of getPackages with ground textures

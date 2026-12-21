@@ -1,0 +1,156 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "controls/ctrlComboBox.h"
+#include "controls/ctrlMultiline.h"
+#include "controls/ctrlTable.h"
+#include "desktops/dskAssetViewer.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/assetViewer/AssetIndex.h"
+#include "graphicsMod/ui/UiTheme.h"
+#include "hd/HdAssets.h"
+#include "hd/HdPackages.h"
+#include "uiHelper/uiHelpers.hpp"
+#include "rttr/test/LogAccessor.hpp"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/filesystem/operations.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <boost/test/unit_test.hpp>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace av = graphicsMod::assetViewer;
+namespace bfs = boost::filesystem;
+namespace reg = graphicsMod::reg;
+
+namespace {
+/// Buildings of two peoples, the mill an animation of two images
+constexpr const char* CATALOG = R"({"version": 1,
+    "kategorien": [{"id": "gebaeude", "titel": "Buildings"}, {"id": "ware", "titel": "Wares"}],
+    "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+    "gruppen": [
+      {"id": "gebaeude/Romans/sommer/Mill", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250], [0, 251]]},
+      {"id": "gebaeude/Africans/sommer/Well", "kategorie": "gebaeude", "volk": "Africans", "bilder": [[0, 300]]},
+      {"id": "ware/gruen/Beer", "kategorie": "ware", "volk": "", "bilder": [[0, 7]]}]})";
+
+/// A texture pack with the first image of the mill and the well, the crafted package with the second image of the mill
+struct ViewerFixture : uiHelper::Fixture
+{
+    rttr::test::TmpFolder dir;
+    rttr::test::LogAccessor logAcc;
+    bool isLoaded = false;
+
+    ViewerFixture()
+    {
+        boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << CATALOG;
+        addPackage("pack", R"("id": "oshd", "titel": "Open Source HD")", {250, 300});
+        addPackage("crafted", R"("id": "eigenbau", "titel": "Crafted", "ebene": "eigenbau")", {251});
+        isLoaded = hdAssets::loadPackages(dir.get().string(), "oshd");
+        logAcc.clearLog();
+    }
+    ~ViewerFixture() { hdAssets::unload(); }
+
+    void addPackage(const std::string& folder, const std::string& head, const std::vector<unsigned>& indices)
+    {
+        const bfs::path packageDir = dir / folder;
+        bfs::create_directories(packageDir);
+        boost::nowide::ofstream((packageDir / "hd.json").string())
+          << R"({"version": 1, "name": "test", )" << head << R"(, "eintraege": []})";
+        std::string entries;
+        for(const unsigned index : indices)
+        {
+            entries += (entries.empty() ? "" : ", ") + std::string(R"({"datei": "<RTTR_GAME>/DATA/MBOB/AFR_Z.LST", )")
+                       + R"("index": )" + std::to_string(index) + R"(, "bild": "missing.png", "modell": "Model )"
+                       + std::to_string(index) + R"(", "seed": 7})";
+        }
+        boost::nowide::ofstream((packageDir / av::PACKAGE_FILE).string())
+          << R"({"version": 1, "id": "x", "eintraege": [)" << entries << "]}";
+    }
+};
+
+std::vector<std::string> getColumn(const ctrlTable& table, unsigned column)
+{
+    std::vector<std::string> texts;
+    for(unsigned row = 0; row < table.getNumRows(); ++row)
+        texts.push_back(table.getItemText(row, column));
+    return texts;
+}
+
+/// The choice of the package and the position of the package with the given title in it
+std::pair<ctrlComboBox*, unsigned> findPackage(Window& desktop, const std::string& title)
+{
+    for(ctrlComboBox* cb : desktop.getCtrls<ctrlComboBox>())
+    {
+        for(unsigned i = 0; i < cb->getNumItems(); ++i)
+        {
+            if(cb->getText(i) == title)
+                return {cb, i};
+        }
+    }
+    BOOST_FAIL("no choice of the package " + title);
+    throw;
+}
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(ReturnToFutureSuite, ViewerFixture)
+
+BOOST_AUTO_TEST_CASE(OfferedOnlyWithTheTheme)
+{
+    const reg::Entry* theme = reg::find("ui_theme");
+    BOOST_TEST_REQUIRE(theme);
+    graphicsMod::uiTheme::setShown(true);
+    reg::set(reg::keyOf(*theme), 0);
+    BOOST_TEST(!dskAssetViewer::isOffered());
+    reg::set(reg::keyOf(*theme), 1);
+    BOOST_TEST(dskAssetViewer::isOffered());
+    graphicsMod::uiTheme::setShown(false);
+    BOOST_TEST(!dskAssetViewer::isOffered());
+    graphicsMod::uiTheme::setShown(true);
+    reg::set(reg::keyOf(*theme), theme->defaultValue);
+}
+
+BOOST_AUTO_TEST_CASE(ListMarksWhatTheChosenPackageHas)
+{
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    const auto tables = desktop.getCtrls<ctrlTable>();
+    BOOST_TEST_REQUIRE(tables.size() == 1u);
+    const ctrlTable& table = *tables.front();
+    // First category, all peoples: the mill has one converted and one crafted image
+    BOOST_TEST((getColumn(table, 0) == std::vector<std::string>{"Romans/sommer/Mill", "Africans/sommer/Well"}));
+    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"partly", "converted"}));
+
+    // The first image of the selected mill with what is known of it
+    const auto infos = desktop.getCtrls<ctrlMultiline>();
+    BOOST_TEST_REQUIRE(infos.size() == 1u);
+    const ctrlMultiline& info = *infos.front();
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 4u);
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill, AFR_Z.LST 250");
+    BOOST_TEST(info.getLine(1) == "Status: converted");
+    BOOST_TEST(info.getLine(2) == "Model: Model 250");
+    BOOST_TEST(info.getLine(3) == "Seed: 7");
+
+    // The crafted package alone
+    const auto [packages, crafted] = findPackage(desktop, "Crafted");
+    BOOST_TEST_REQUIRE(packages->getNumItems() == 2u);
+    static_cast<Window&>(desktop).msgComboSelectItem(packages->getID(), crafted);
+    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"partly", "missing"}));
+    BOOST_TEST(info.getLine(1) == "Status: missing");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(WithoutCatalogTheListIsEmpty)
+{
+    bfs::remove(dir / av::CATALOG_FILE);
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "oshd"));
+    dskAssetViewer desktop;
+    BOOST_TEST(desktop.getCtrls<ctrlTable>().front()->getNumRows() == 0u);
+    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 1u);
+    BOOST_TEST(info.getLine(0) == "No list of the graphics: install the HD packages again.");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_SUITE_END()

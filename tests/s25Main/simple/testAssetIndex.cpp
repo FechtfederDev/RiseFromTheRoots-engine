@@ -1,0 +1,185 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/assetViewer/AssetIndex.h"
+#include "rttr/test/LogAccessor.hpp"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/filesystem/path.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <boost/test/unit_test.hpp>
+#include <helpers/optional_io.h>
+#include <string>
+#include <vector>
+
+namespace av = graphicsMod::assetViewer;
+namespace bfs = boost::filesystem;
+
+namespace {
+constexpr const char* ARCHIVE_A = "<RTTR_GAME>/DATA/MBOB/AFR_Z.LST";
+constexpr const char* ARCHIVE_B = "<RTTR_DATA>/RTTR/assets/addons/x/WARES.LST";
+
+/// Two archives; buildings of two peoples (one an animation of two images) and a ware of none
+constexpr const char* CATALOG = R"({"version": 1,
+    "kategorien": [{"id": "gebaeude", "titel": "Buildings"}, {"id": "ware", "titel": "Wares"}],
+    "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST", "<RTTR_DATA>/RTTR/assets/addons/x/WARES.LST"],
+    "gruppen": [
+      {"id": "gebaeude/Romans/sommer/Mill", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250], [0, 251]]},
+      {"id": "gebaeude/Africans/sommer/Well", "kategorie": "gebaeude", "volk": "Africans", "bilder": [[0, 300]]},
+      {"id": "ware/gruen/Beer", "kategorie": "ware", "volk": "", "bilder": [[1, 7]]}]})";
+
+void writeFile(const bfs::path& path, const std::string& text)
+{
+    boost::nowide::ofstream(path.string()) << text;
+}
+
+std::string imageEntry(const std::string& archive, unsigned index, const std::string& extra = "")
+{
+    return R"({"datei": ")" + archive + R"(", "index": )" + std::to_string(index) + R"(, "bild": "bilder/)"
+           + std::to_string(index) + R"(.png")" + extra + "}";
+}
+
+void writePackage(const bfs::path& dir, const std::vector<std::string>& entries)
+{
+    std::string list;
+    for(const std::string& entry : entries)
+        list += (list.empty() ? "" : ", ") + entry;
+    writeFile(dir / av::PACKAGE_FILE, R"({"version": 1, "id": "test", "eintraege": [)" + list + "]}");
+}
+
+av::PackageImages makeImages(const std::vector<av::ImageId>& ids)
+{
+    av::PackageImages images;
+    for(const av::ImageId& id : ids)
+        images[id].method = id.first + std::to_string(id.second);
+    return images;
+}
+} // namespace
+
+BOOST_AUTO_TEST_SUITE(AssetIndexSuite)
+
+BOOST_AUTO_TEST_CASE(CatalogListsTheImagesOfEachGroup)
+{
+    rttr::test::TmpFolder dir;
+    writeFile(dir / av::CATALOG_FILE, CATALOG);
+    const auto catalog = av::readCatalog(dir / av::CATALOG_FILE);
+    BOOST_TEST_REQUIRE(catalog.has_value());
+    BOOST_TEST_REQUIRE(catalog->categories.size() == 2u);
+    BOOST_TEST(catalog->categories[1].id == "ware");
+    BOOST_TEST(catalog->categories[1].title == "Wares");
+    BOOST_TEST_REQUIRE(catalog->groups.size() == 3u);
+    const av::Group& mill = catalog->groups[0];
+    BOOST_TEST(mill.id == "gebaeude/Romans/sommer/Mill");
+    BOOST_TEST(mill.people == "Romans");
+    BOOST_TEST((mill.images == std::vector<av::ImageId>{{ARCHIVE_A, 250u}, {ARCHIVE_A, 251u}}));
+    BOOST_TEST(catalog->groups[2].people.empty());
+    BOOST_TEST((catalog->groups[2].images == std::vector<av::ImageId>{{ARCHIVE_B, 7u}}));
+}
+
+BOOST_AUTO_TEST_CASE(UnreadableCatalogGivesNone)
+{
+    rttr::test::TmpFolder dir;
+    rttr::test::LogAccessor logAcc;
+    BOOST_TEST(!av::readCatalog(dir / av::CATALOG_FILE));
+    RTTR_REQUIRE_LOG_CONTAINS("no catalog", false);
+    // Image of an archive the catalog does not have
+    writeFile(dir / av::CATALOG_FILE, R"({"version": 1, "kategorien": [], "archive": ["a"],
+        "gruppen": [{"id": "x", "kategorie": "x", "bilder": [[1, 0]]}]})");
+    BOOST_TEST(!av::readCatalog(dir / av::CATALOG_FILE));
+    RTTR_REQUIRE_LOG_CONTAINS("out of range", false);
+    writeFile(dir / av::CATALOG_FILE, R"({"version": 2, "kategorien": [], "archive": [], "gruppen": []})");
+    BOOST_TEST(!av::readCatalog(dir / av::CATALOG_FILE));
+    RTTR_REQUIRE_LOG_CONTAINS("unknown version", false);
+}
+
+BOOST_AUTO_TEST_CASE(PackageImagesKeepHowTheyWereMade)
+{
+    rttr::test::TmpFolder dir;
+    writePackage(dir, {imageEntry(ARCHIVE_A, 250,
+                                  R"(, "spieler": "bilder/250_spieler.png", "faktor": 4, "modell": "Qwen", )"
+                                  R"("beschreibung": "a mill", "seed": 42, "verfahren": "comfyui", "quelle": "r:k1")"),
+                       imageEntry(ARCHIVE_B, 7)});
+    const auto images = av::readPackageImages(dir);
+    BOOST_TEST_REQUIRE(images.has_value());
+    BOOST_TEST_REQUIRE(images->size() == 2u);
+    const av::PackageImage& mill = images->at(av::ImageId(ARCHIVE_A, 250u));
+    BOOST_TEST(mill.picture == dir / "bilder/250.png");
+    BOOST_TEST(mill.playerPicture == dir / "bilder/250_spieler.png");
+    BOOST_TEST(mill.factor == 4u);
+    BOOST_TEST(mill.model == "Qwen");
+    BOOST_TEST(mill.description == "a mill");
+    BOOST_TEST(mill.method == "comfyui");
+    BOOST_TEST(mill.source == "r:k1");
+    BOOST_TEST(mill.seed == 42u);
+    // Without the optional fields: unknown, factor 1, no player color
+    const av::PackageImage& beer = images->at(av::ImageId(ARCHIVE_B, 7u));
+    BOOST_TEST(beer.playerPicture.empty());
+    BOOST_TEST(beer.factor == 1u);
+    BOOST_TEST(beer.model.empty());
+    BOOST_TEST(!beer.seed);
+}
+
+BOOST_AUTO_TEST_CASE(PackageWithoutListGivesNone)
+{
+    rttr::test::TmpFolder dir;
+    BOOST_TEST(!av::readPackageImages(dir));
+    rttr::test::LogAccessor logAcc;
+    writePackage(dir, {R"({"datei": "a", "bild": "b.png"})"});
+    BOOST_TEST(!av::readPackageImages(dir));
+    RTTR_REQUIRE_LOG_CONTAINS("no graphics of the package", false);
+}
+
+BOOST_AUTO_TEST_CASE(CraftedGraphicsComeBeforeThoseOfThePackage)
+{
+    const av::ImageId onlyPackage(ARCHIVE_A, 1u), both(ARCHIVE_A, 2u), onlyCrafted(ARCHIVE_A, 3u), none(ARCHIVE_A, 4u);
+    const av::PackageImages package = makeImages({onlyPackage, both});
+    const av::PackageImages crafted = makeImages({both, onlyCrafted});
+
+    const av::PackageView view(package, false, &crafted);
+    BOOST_TEST((view.getImage(onlyPackage).status == av::Status::Converted));
+    BOOST_TEST(view.getImage(onlyPackage).image == &package.at(onlyPackage));
+    BOOST_TEST((view.getImage(both).status == av::Status::Crafted));
+    BOOST_TEST(view.getImage(both).image == &crafted.at(both));
+    BOOST_TEST((view.getImage(onlyCrafted).status == av::Status::Crafted));
+    BOOST_TEST((view.getImage(none).status == av::Status::Missing));
+    BOOST_TEST(!view.getImage(none).image);
+
+    // The crafted package on its own
+    const av::PackageView craftedView(crafted, true, &crafted);
+    BOOST_TEST((craftedView.getImage(both).status == av::Status::Crafted));
+    BOOST_TEST((craftedView.getImage(onlyPackage).status == av::Status::Missing));
+}
+
+BOOST_AUTO_TEST_CASE(GroupHasTheStatusItsImagesShare)
+{
+    const av::ImageId a(ARCHIVE_A, 1u), b(ARCHIVE_A, 2u), c(ARCHIVE_A, 3u);
+    const av::PackageImages package = makeImages({a, b});
+    const av::PackageImages crafted = makeImages({c});
+    const av::PackageView view(package, false, &crafted);
+    const auto statusOf = [&view](std::vector<av::ImageId> images) {
+        return view.getStatus(av::Group{"g", "gebaeude", "", std::move(images)});
+    };
+    BOOST_TEST((statusOf({a, b}) == av::Status::Converted));
+    BOOST_TEST((statusOf({c}) == av::Status::Crafted));
+    BOOST_TEST((statusOf({a, c}) == av::Status::Partly));
+    BOOST_TEST((statusOf({a, av::ImageId(ARCHIVE_B, 9u)}) == av::Status::Partly));
+    BOOST_TEST((statusOf({av::ImageId(ARCHIVE_B, 9u)}) == av::Status::Missing));
+    BOOST_TEST((statusOf({}) == av::Status::Missing));
+}
+
+BOOST_AUTO_TEST_CASE(GroupsAreFilteredByCategoryAndPeople)
+{
+    rttr::test::TmpFolder dir;
+    writeFile(dir / av::CATALOG_FILE, CATALOG);
+    const auto catalog = av::readCatalog(dir / av::CATALOG_FILE);
+    BOOST_TEST_REQUIRE(catalog.has_value());
+    BOOST_TEST(av::filterGroups(*catalog, "gebaeude", std::nullopt).size() == 2u);
+    const auto africans = av::filterGroups(*catalog, "gebaeude", std::string("Africans"));
+    BOOST_TEST_REQUIRE(africans.size() == 1u);
+    BOOST_TEST(africans[0]->id == "gebaeude/Africans/sommer/Well");
+    BOOST_TEST(av::filterGroups(*catalog, "ware", std::string("Romans")).empty());
+    BOOST_TEST((av::getPeople(*catalog, "gebaeude") == std::vector<std::string>{"Africans", "Romans"}));
+    BOOST_TEST(av::getPeople(*catalog, "ware").empty());
+}
+
+BOOST_AUTO_TEST_SUITE_END()

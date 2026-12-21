@@ -1,0 +1,56 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Rect.h"
+#include "graphicsMod/assetViewer/AssetIndex.h"
+#include <map>
+#include <memory>
+#include <string>
+
+class glArchivItem_Bitmap;
+class glArchivItem_BitmapBase;
+namespace libsiedler2 {
+class Archiv;
+}
+
+/// Pictures of the asset viewer: the originals from the archives of the game (from the files, the game need not have
+/// loaded them) and the HD graphics from the files of a package, both drawn fitted into a rectangle with a player
+/// color. Display only.
+namespace graphicsMod::assetViewer {
+
+/// An HD graphic with its layer of the player color (nullptr without)
+struct HdPicture
+{
+    std::unique_ptr<glArchivItem_Bitmap> image;
+    std::unique_ptr<glArchivItem_Bitmap> player;
+};
+
+class Pictures
+{
+public:
+    Pictures();
+    ~Pictures();
+    Pictures(const Pictures&) = delete;
+    Pictures& operator=(const Pictures&) = delete;
+
+    /// The original image, nullptr if its archive cannot be loaded or has no picture at the index. An archive stays
+    /// loaded while this object exists.
+    glArchivItem_BitmapBase* getOriginal(const ImageId& id);
+
+private:
+    std::map<std::string, std::unique_ptr<libsiedler2::Archiv>> archives_;
+};
+
+/// The HD graphic from its files, nothing (and a log line) if they cannot be read
+HdPicture loadHdPicture(const PackageImage& image);
+
+/// Draw the original into the bounds (scaled up without filtering, centred, aspect kept), its player color in the
+/// given one
+void drawOriginal(glArchivItem_BitmapBase& original, const Rect& bounds, unsigned playerColor);
+/// Draw the HD graphic into the bounds (centred, aspect kept), its player color in the given one
+void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor);
+
+} // namespace graphicsMod::assetViewer

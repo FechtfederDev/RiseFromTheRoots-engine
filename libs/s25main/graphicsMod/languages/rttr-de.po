@@ -1018,3 +1018,156 @@ msgstr "GLSL-Dateien nicht übernommen: %1%"
 #: libs/s25main/graphicsMod/GlslWatch.cpp
 msgid "Shaders read again from the GLSL files"
 msgstr "Shader aus den GLSL-Dateien neu gelesen"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Return to the Future"
+msgstr "Return to the Future"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Asset viewer"
+msgstr "Asset-Viewer"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Package:"
+msgstr "Paket:"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Category:"
+msgstr "Kategorie:"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "People:"
+msgstr "Volk:"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Graphic"
+msgstr "Grafik"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Status"
+msgstr "Status"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "converted"
+msgstr "umgewandelt"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "crafted"
+msgstr "Eigenbau"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "partly"
+msgstr "teilweise"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "missing"
+msgstr "fehlt"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Image %1% of %2%"
+msgstr "Bild %1% von %2%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Graphic: %1%, %2% %3%"
+msgstr "Grafik: %1%, %2% %3%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Status: %1%"
+msgstr "Status: %1%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Model: %1%"
+msgstr "Modell: %1%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Method: %1%"
+msgstr "Verfahren: %1%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Source: %1%"
+msgstr "Quelle: %1%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Seed: %1%"
+msgstr "Seed: %1%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Description: %1%"
+msgstr "Beschreibung: %1%"
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Nothing is known of how it was made."
+msgstr "Über die Entstehung ist nichts bekannt."
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "No list of the graphics: install the HD packages again."
+msgstr "Keine Liste der Grafiken: HD-Pakete neu installieren."
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "This package has no list of its graphics: install it again."
+msgstr "Dieses Paket hat keine Liste seiner Grafiken: neu installieren."
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Construction sites"
+msgstr "Baustellen"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Flags"
+msgstr "Flaggen"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Border stones"
+msgstr "Grenzsteine"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Work"
+msgstr "Arbeit"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Fights"
+msgstr "Kämpfe"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Animals"
+msgstr "Tiere"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Trees"
+msgstr "Bäume"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Granite"
+msgstr "Granit"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Fields"
+msgstr "Felder"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Environment"
+msgstr "Umwelt"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Objects"
+msgstr "Objekte"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Ships"
+msgstr "Schiffe"
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Map symbols"
+msgstr "Kartensymbole"

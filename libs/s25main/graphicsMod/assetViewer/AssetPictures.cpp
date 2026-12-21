@@ -1,0 +1,103 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/assetViewer/AssetPictures.h"
+#include "Loader.h"
+#include "RttrConfig.h"
+#include "graphicsMod/ui/UiPainter.h"
+#include "graphicsMod/ui/UiTheme.h"
+#include "hd/HdAssets.h"
+#include "hd/HdPng.h"
+#include "ogl/glArchivItem_Bitmap.h"
+#include "ogl/glArchivItem_Bitmap_Player.h"
+#include "ogl/glArchivItem_Bitmap_Raw.h"
+#include "libsiedler2/Archiv.h"
+#include "libsiedler2/PixelBufferBGRA.h"
+#include "s25util/Log.h"
+#include "s25util/colors.h"
+#include <cmath>
+#include <exception>
+
+namespace graphicsMod::assetViewer {
+namespace {
+    std::unique_ptr<glArchivItem_Bitmap> toBitmap(const libsiedler2::PixelBufferBGRA& buffer)
+    {
+        auto bitmap = std::make_unique<glArchivItem_Bitmap_Raw>();
+        bitmap->create(buffer);
+        return bitmap;
+    }
+
+    /// The picture of this size fitted into the bounds on whole units
+    Rect fitInto(const Extent& size, const Rect& bounds)
+    {
+        const uiPainter::RectF fitted = uiTheme::fitPicture(size, uiPainter::toRectF(bounds));
+        const auto left = static_cast<int>(std::lround(fitted.left));
+        const auto top = static_cast<int>(std::lround(fitted.top));
+        const auto right = static_cast<int>(std::lround(fitted.right));
+        const auto bottom = static_cast<int>(std::lround(fitted.bottom));
+        return Rect(left, top, static_cast<unsigned>(right - left), static_cast<unsigned>(bottom - top));
+    }
+} // namespace
+
+Pictures::Pictures() = default;
+Pictures::~Pictures() = default;
+
+glArchivItem_BitmapBase* Pictures::getOriginal(const ImageId& id)
+{
+    auto it = archives_.find(id.first);
+    if(it == archives_.end())
+    {
+        auto archive = std::make_unique<libsiedler2::Archiv>();
+        if(!LOADER.load(*archive, RTTRCONFIG.expandPath(id.first), LOADER.getPaletteN("pal5")))
+            archive.reset();
+        it = archives_.emplace(id.first, std::move(archive)).first;
+    }
+    if(!it->second)
+        return nullptr;
+    auto* bitmap = dynamic_cast<glArchivItem_BitmapBase*>(it->second->get(id.second));
+    if(bitmap)
+        bitmap->setInterpolateTexture(false);
+    return bitmap;
+}
+
+HdPicture loadHdPicture(const PackageImage& image)
+{
+    HdPicture result;
+    if(!hdAssets::isPngSupported())
+        return result;
+    try
+    {
+        result.image = toBitmap(hdAssets::loadPng(image.picture.string()));
+        if(!image.playerPicture.empty())
+            result.player =
+              toBitmap(hdAssets::getPlayerColors(hdAssets::loadPng(image.playerPicture.string()), image.factor));
+    } catch(const std::exception& e)
+    {
+        LOG.write("Asset viewer: %1% not shown: %2%\n") % image.picture.string() % e.what();
+        return HdPicture{};
+    }
+    return result;
+}
+
+void drawOriginal(glArchivItem_BitmapBase& original, const Rect& bounds, unsigned playerColor)
+{
+    // The bitmaps draw themselves less their origin
+    const Rect rect = Rect::move(fitInto(original.getSize(), bounds), original.getOrigin());
+    if(auto* player = dynamic_cast<glArchivItem_Bitmap_Player*>(&original))
+        player->drawFull(rect, COLOR_WHITE, playerColor);
+    else if(auto* bitmap = dynamic_cast<glArchivItem_Bitmap*>(&original))
+        bitmap->drawFull(rect);
+}
+
+void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor)
+{
+    if(!picture.image)
+        return;
+    const Rect rect = fitInto(picture.image->getSize(), bounds);
+    picture.image->drawFull(rect);
+    if(picture.player)
+        picture.player->drawFull(rect, playerColor);
+}
+
+} // namespace graphicsMod::assetViewer

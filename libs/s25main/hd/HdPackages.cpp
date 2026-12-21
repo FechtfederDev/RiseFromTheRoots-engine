@@ -23,6 +23,8 @@ namespace {
 
     /// Packages found by loadPackages, in the order of their ids
     std::vector<PackageInfo> packages;
+    /// Folder given to loadPackages
+    std::string folder;
     /// Id of the package chosen for the ground, empty: the original ground
     std::string groundPackageId;
 
@@ -196,6 +198,7 @@ std::optional<unsigned> chooseCraftedPackage(const std::vector<PackageInfo>& pac
 
 bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId)
 {
+    folder = dir;
     packages = findPackages(dir);
     groundPackageId.clear();
     const std::optional<unsigned> chosen = choosePackage(packages, wantedId);
@@ -217,6 +220,11 @@ bool loadPackages(const std::string& dir, const std::string& wantedId, const std
 const std::vector<PackageInfo>& getPackages()
 {
     return packages;
+}
+
+const std::string& getFolder()
+{
+    return folder;
 }
 
 std::vector<const PackageInfo*> getTexturePacks()

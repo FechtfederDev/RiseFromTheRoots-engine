@@ -1018,3 +1018,156 @@ msgstr ""
 #: libs/s25main/graphicsMod/GlslWatch.cpp
 msgid "Shaders read again from the GLSL files"
 msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Return to the Future"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Asset viewer"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Package:"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Category:"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "People:"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Graphic"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Status"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "converted"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "crafted"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "partly"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "missing"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Image %1% of %2%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Graphic: %1%, %2% %3%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Status: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Model: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Method: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Source: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Seed: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Description: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Nothing is known of how it was made."
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "No list of the graphics: install the HD packages again."
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "This package has no list of its graphics: install it again."
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Construction sites"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Flags"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Border stones"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Work"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Fights"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Animals"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Trees"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Granite"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Fields"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Environment"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Objects"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Ships"
+msgstr ""
+
+#. Category of the asset catalog
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Map symbols"
+msgstr ""

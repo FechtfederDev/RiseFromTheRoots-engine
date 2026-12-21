@@ -1595,6 +1595,11 @@ WorldScope::~WorldScope()
     state().currentArea = prevArea_;
 }
 
+PixelBufferBGRA getPlayerColors(const PixelBufferBGRA& mask, unsigned factor)
+{
+    return playerMaskToColors(mask, factor);
+}
+
 std::string getContentMd5(const libsiedler2::ArchivItem_BitmapBase& bmp)
 {
     std::vector<uint8_t> pixels;
