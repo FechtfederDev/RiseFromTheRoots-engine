@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "Loader.h"
 #include "RttrConfig.h"
 #include "Settings.h"
 #include "controls/ctrlComboBox.h"
@@ -9,6 +10,7 @@
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/WorldLook.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "ingameWindows/iwGraphicsMod.h"
@@ -18,12 +20,14 @@
 #include "uiHelper/uiHelpers.hpp"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ArchivItem_Palette.h"
+#include "libsiedler2/PixelBufferBGRA.h"
 #include "libsiedler2/PixelBufferPaletted.h"
 #include "libsiedler2/libsiedler2.h"
 #include "rttr/test/LogAccessor.hpp"
 #include "rttr/test/TmpFolder.hpp"
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
+#include <boost/test/data/test_case.hpp>
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <memory>
@@ -131,7 +135,7 @@ BOOST_AUTO_TEST_CASE(EntriesAreOriginalThenGroundThenClassicPacks)
     BOOST_TEST(getCurrent() == 0u);
 }
 
-BOOST_AUTO_TEST_CASE(PackMeansNoHdGroundAndTheTerrainIsMadeAgainOnce)
+BOOST_AUTO_TEST_CASE(PackHoldsTheHdGroundBackAndTheTerrainIsMadeAgainOnce)
 {
     BOOST_TEST_REQUIRE(choice::select(findEntry("ground"), settings));
     BOOST_TEST(settings.hdGroundPackageId == "ground");
@@ -141,12 +145,14 @@ BOOST_AUTO_TEST_CASE(PackMeansNoHdGroundAndTheTerrainIsMadeAgainOnce)
 
     BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
     BOOST_TEST(settings.texturePack == "good");
-    BOOST_TEST(settings.hdGroundPackageId.empty());
-    BOOST_TEST(!hdAssets::getGroundPackage());
     BOOST_TEST(getCurrent() == 3u);
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(!choice::sync(settings));
     BOOST_TEST(isPackAtlasShown());
+    BOOST_TEST(!hdAssets::isShown());
+    // The choice of the ground stays for the time after the pack
+    BOOST_TEST(settings.hdGroundPackageId == "ground");
+    BOOST_TEST(hdAssets::getGroundPackage());
 
     BOOST_TEST_REQUIRE(choice::select(findEntry("zweite"), settings));
     BOOST_TEST(choice::sync(settings));
@@ -156,6 +162,7 @@ BOOST_AUTO_TEST_CASE(PackMeansNoHdGroundAndTheTerrainIsMadeAgainOnce)
     BOOST_TEST(settings.texturePack.empty());
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(!isPackAtlasShown());
+    BOOST_TEST(hdAssets::isShown());
     BOOST_TEST(hdAssets::getGroundPackage());
 
     BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
@@ -165,32 +172,83 @@ BOOST_AUTO_TEST_CASE(PackMeansNoHdGroundAndTheTerrainIsMadeAgainOnce)
     BOOST_TEST(!choice::sync(settings));
 }
 
-BOOST_AUTO_TEST_CASE(SavedPackIsShownWithoutHdGround)
+BOOST_AUTO_TEST_CASE(SavedPackIsShownAndHoldsTheNewLookBack)
 {
     settings.texturePack = "good";
     BOOST_TEST_REQUIRE(hdAssets::selectGroundPackage("ground"));
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(isPackAtlasShown());
-    BOOST_TEST(!hdAssets::getGroundPackage());
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(!hdAssets::isActive());
+    BOOST_TEST(!newLook::isOn());
+    BOOST_TEST(hdAssets::getGroundPackage());
 }
 
-BOOST_AUTO_TEST_CASE(NewLookOffShowsTheOriginal)
+BOOST_DATA_TEST_CASE(SwitchesOfTheNewLookKeepTheirValuesWhileHeldBack, boost::unit_test::data::make({false, true}),
+                     shownBefore)
+{
+    hdAssets::setShown(shownBefore);
+    graphicsMod::worldLook::setShown(shownBefore);
+    const GraphicsModSettings settingsBefore = settings;
+
+    BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
+    choice::sync(settings);
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(!graphicsMod::worldLook::isShown());
+
+    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
+    choice::sync(settings);
+    BOOST_TEST(hdAssets::isShown() == shownBefore);
+    BOOST_TEST(settings.hdGroundPackageId == settingsBefore.hdGroundPackageId);
+    graphicsMod::worldLook::setShown(false);
+}
+
+BOOST_AUTO_TEST_CASE(AllKeySwitchesBetweenPackAndOriginalWithoutTheNewLook)
 {
     BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
     BOOST_TEST(choice::sync(settings));
-    BOOST_TEST_REQUIRE(newLook::isOn());
 
-    newLook::setOn(false);
+    BOOST_TEST(!choice::togglePack(settings));
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(!isPackAtlasShown());
     BOOST_TEST(!choice::sync(settings));
+    BOOST_TEST(!hdAssets::isShown());
     // The choice stays
     BOOST_TEST(settings.texturePack == "good");
     BOOST_TEST(getCurrent() == 3u);
 
-    newLook::setOn(true);
+    BOOST_TEST(choice::togglePack(settings));
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(isPackAtlasShown());
+    BOOST_TEST(!hdAssets::isShown());
+}
+
+BOOST_AUTO_TEST_CASE(MainSwitchOffShowsTheOriginalUntilTheKeyOrTheMenuSaysOtherwise)
+{
+    settings.set(graphicsMod::reg::Key::new_look, 0);
+    settings.texturePack = "good";
+    choice::sync(settings);
+    BOOST_TEST(!isPackAtlasShown());
+    BOOST_TEST(choice::togglePack(settings));
+    BOOST_TEST(choice::sync(settings));
+    BOOST_TEST(isPackAtlasShown());
+
+    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
+    choice::sync(settings);
+    BOOST_TEST_REQUIRE(choice::select(findEntry("good"), settings));
+    choice::sync(settings);
+    BOOST_TEST(isPackAtlasShown());
+}
+
+BOOST_AUTO_TEST_CASE(LeavingTheGameEndsTheHoldUntilTheNextSync)
+{
+    settings.texturePack = "good";
+    choice::sync(settings);
+    BOOST_TEST(!hdAssets::isShown());
+    choice::leaveGame();
+    BOOST_TEST(hdAssets::isShown());
+    choice::sync(settings);
+    BOOST_TEST(!hdAssets::isShown());
 }
 
 BOOST_AUTO_TEST_CASE(DamagedPackKeepsTheChoiceAndIsReported)
@@ -226,6 +284,59 @@ BOOST_AUTO_TEST_CASE(SavedDamagedOrMissingPackStaysOriginal)
             BOOST_TEST(logAcc.getLog(false).empty());
         }
     }
+}
+
+BOOST_AUTO_TEST_CASE(HdPackageChosenWhilePackIsShownBindsToTheOriginalGraphics)
+{
+    constexpr unsigned mapIndex = 20;
+    LOADER.loadDummyMapFiles();
+    const glArchivItem_Bitmap* const originalBmp = LOADER.getMapImage(mapIndex);
+    BOOST_TEST_REQUIRE(originalBmp);
+
+    const bfs::path packDir = dir / "user/textures/objects";
+    bfs::create_directories(packDir);
+    libsiedler2::Archiv packArchive;
+    packArchive.alloc(mapIndex + 1);
+    auto packBmp = std::make_unique<glArchivItem_Bitmap_Raw>();
+    libsiedler2::PixelBufferBGRA buffer(originalBmp->getWidth() + 1, originalBmp->getHeight());
+    BOOST_TEST_REQUIRE(packBmp->create(buffer) == 0);
+    packArchive.set(mapIndex, std::move(packBmp));
+    BOOST_TEST_REQUIRE(libsiedler2::write(packDir / "MAP_0_Z.LST", packArchive, LOADER.getPaletteN("pal5")) == 0);
+    choice::findPacks();
+
+    // Two packages with one layer for the graphic of the original files
+    const std::string entry = "{\"archiv\": \"map_0_z\", \"index\": " + std::to_string(mapIndex)
+                              + ", \"faktor\": 2, \"nx\": " + std::to_string(originalBmp->getNx())
+                              + ", \"ny\": " + std::to_string(originalBmp->getNy()) + ", \"groesse\": ["
+                              + std::to_string(originalBmp->getWidth()) + ", "
+                              + std::to_string(originalBmp->getHeight()) + "], \"ebenen\": {\"bild\": \"img.png\"}}";
+    const bfs::path hdDir = dir / "hdObjects";
+    for(const std::string id : {"first", "second"})
+    {
+        bfs::create_directories(hdDir / id);
+        writeFile(hdDir / id / "img.png", "");
+        writeFile(hdDir / id / "hd.json", "{\"version\": 1, \"id\": \"" + id + "\", \"eintraege\": [" + entry + "]}");
+    }
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(hdDir.string(), "first"));
+    hdAssets::setShown(true);
+    BOOST_TEST_REQUIRE(hdAssets::getNumResolved() == 1u);
+
+    BOOST_TEST_REQUIRE(choice::select(findEntry("objects"), settings));
+    choice::sync(settings);
+    const glArchivItem_Bitmap* const shownBmp = LOADER.getMapImage(mapIndex);
+    BOOST_TEST(shownBmp != originalBmp);
+
+    BOOST_TEST_REQUIRE(choice::selectHdPackage("second"));
+    BOOST_TEST(hdAssets::getActivePackage()->id == "second");
+    // The layer found its graphic, the pack is shown as before, and the main switch waits for the way back
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    BOOST_TEST(LOADER.getMapImage(mapIndex) == shownBmp);
+    BOOST_TEST(!hdAssets::isShown());
+
+    BOOST_TEST_REQUIRE(choice::select(choice::Entry{}, settings));
+    choice::sync(settings);
+    BOOST_TEST(LOADER.getMapImage(mapIndex) == originalBmp);
+    BOOST_TEST(hdAssets::isShown());
 }
 
 BOOST_AUTO_TEST_CASE(MenuListsThePacksAndSavesTheChoice)

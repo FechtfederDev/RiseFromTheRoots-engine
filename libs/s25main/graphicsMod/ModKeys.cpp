@@ -5,6 +5,7 @@
 #include "ModKeys.h"
 #include "GraphicsModSettings.h"
 #include "GraphicsModSwitches.h"
+#include "LandscapeChoice.h"
 #include "SwitchNotice.h"
 #include "driver/KeyEvent.h"
 #include "mygettext/mygettext.h"
@@ -105,6 +106,13 @@ namespace graphicsMod { namespace modKeys {
 
         std::string perform(Action action, const GraphicsModSettings& settings)
         {
+            // A texture pack holds the new look back, its parts have nothing to switch
+            if(landscapeChoice::isPackChosen(settings))
+            {
+                if(action == Action::All)
+                    return switchNotice::allText(landscapeChoice::togglePack(settings), "");
+                return {};
+            }
             const switches::Switch& look = getSwitch("look");
             const bool lookLoaded = switches::isAvailable(look);
             switch(action)

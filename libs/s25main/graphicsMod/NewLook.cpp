@@ -51,8 +51,12 @@ namespace graphicsMod { namespace newLook {
                 switches::applyToGame(*sw, on ? 1u : 0u);
         }
         // The look sets its shaders up when switched on (switches::toggle)
-        if(switches::isAvailable(look()) && isShown(look()) != on)
+        if(!switches::isAvailable(look()))
+            return;
+        if(isShown(look()) != on)
             switches::toggle(look(), 0u, 1u);
+        else if(!on)
+            switches::applyToGame(look(), 0u); // Shown as off while held back, the switch itself can still be on
     }
 
     bool getAllTarget(bool hdLoaded, bool hdShown, bool lookLoaded, bool lookShown, bool fontLoaded, bool fontShown)

@@ -208,6 +208,7 @@ dskGameInterface::~dskGameInterface()
         deletePtr(border);
     GAMECLIENT.removeInterface(this);
     LOBBYCLIENT.removeListener(this);
+    graphicsMod::landscapeChoice::leaveGame();
     graphicsMod::switchNotice::clear();
 }
 
@@ -1029,7 +1030,7 @@ void dskGameInterface::run()
     // Reset draw counter of the trees before drawing
     noTree::resetDrawCounter();
 
-    // Another texture pack or the new look switched: the textures of the terrain are cut again
+    // Another texture pack or the all key: the textures of the terrain are cut again
     if(graphicsMod::landscapeChoice::sync(SETTINGS.getGraphicsMod()))
         worldViewer.initTerrainRenderer();
 

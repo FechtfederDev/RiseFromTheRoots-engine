@@ -221,6 +221,11 @@ void setShown(bool shown)
     context().lookOn = shown;
 }
 
+void setHeldBack(bool heldBack)
+{
+    context().lookHeldBack = heldBack;
+}
+
 bool toggle()
 {
     if(!isAvailable())

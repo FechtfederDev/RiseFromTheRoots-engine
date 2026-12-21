@@ -141,6 +141,7 @@ namespace {
 
         bool loaded = false;
         bool shown = false;
+        bool heldBack = false;
         /// Folders of the loaded packages in the order of load (empty without one)
         std::vector<std::string> dirs;
         PerArea<bool> areaEnabled = {true, true};
@@ -210,6 +211,17 @@ namespace {
         return {texture.lightTexture, texture.heightTexture, texture.normalTexture, texture.groundTexture};
     }
 
+    template<typename T>
+    void deleteGl(const T& entry)
+    {
+        VIDEODRIVER.deleteTexture(entry.texture);
+        for(const unsigned map : getMaps(entry))
+        {
+            if(map)
+                VIDEODRIVER.deleteTexture(map);
+        }
+    }
+
     /// Delete the GL textures of the HD textures in the maps and empty them
     template<typename Map>
     void deleteTextures(PerArea<Map>& perArea)
@@ -218,14 +230,8 @@ namespace {
         {
             for(const auto& it : textures)
             {
-                if(!it.second)
-                    continue;
-                VIDEODRIVER.deleteTexture(it.second->texture);
-                for(const unsigned map : getMaps(*it.second))
-                {
-                    if(map)
-                        VIDEODRIVER.deleteTexture(map);
-                }
+                if(it.second)
+                    deleteGl(*it.second);
             }
             textures.clear();
         }
@@ -1367,12 +1373,22 @@ const std::vector<std::string>& getDirs()
 
 bool isShown()
 {
-    return state().shown;
+    return state().shown && !state().heldBack;
 }
 
 void setShown(bool shown)
 {
     state().shown = shown && state().loaded;
+}
+
+bool isSwitchedOn()
+{
+    return state().shown;
+}
+
+void setHeldBack(bool heldBack)
+{
+    state().heldBack = heldBack;
 }
 
 unsigned getPlayerSmooth()
@@ -1412,7 +1428,7 @@ void setAreaEnabled(Area area, bool enabled)
 bool isActive()
 {
     const State& s = state();
-    return s.shown && s.areaEnabled[idx(s.currentArea)];
+    return s.shown && !s.heldBack && s.areaEnabled[idx(s.currentArea)];
 }
 
 float getLightRange()
@@ -1609,7 +1625,7 @@ void preload(const std::vector<glSmartBitmap*>& sprites)
 void repeatPreload()
 {
     State& s = state();
-    if(!s.loaded)
+    if(!s.loaded || s.heldBack)
         return;
     const auto start = std::chrono::steady_clock::now();
     deleteTextures();
@@ -1760,7 +1776,7 @@ void forget(const glSmartBitmap& bmp)
         if(it == textures.end())
             continue;
         if(it->second)
-            VIDEODRIVER.deleteTexture(it->second->texture);
+            deleteGl(*it->second);
         textures.erase(it);
     }
     for(auto& textures : state().variantTextures)
@@ -1773,7 +1789,7 @@ void forget(const glSmartBitmap& bmp)
                 continue;
             }
             if(it->second)
-                VIDEODRIVER.deleteTexture(it->second->texture);
+                deleteGl(*it->second);
             it = textures.erase(it);
         }
     }

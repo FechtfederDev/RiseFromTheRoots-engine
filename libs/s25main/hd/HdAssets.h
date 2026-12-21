@@ -207,7 +207,12 @@ bool isLoaded();
 const std::vector<std::string>& getDirs();
 /// Main switch (HD key, graphicsMod::modKeys): true if a package is loaded and HD display is switched on
 bool isShown();
+/// The main switch itself, also while setHeldBack hides the graphics
+bool isSwitchedOn();
 void setShown(bool shown);
+/// While held back nothing of the HD graphics is shown or made, the main switch keeps its value and goes on to take
+/// changes. Making the textures again is up to the next preload.
+void setHeldBack(bool heldBack);
 /// Switch HD display on or off. Returns false (and does nothing) if no package is loaded
 bool toggle();
 /// Softening of the player color mask of the HD graphics (setting "hd_player_smooth"): 0 the mask of the original

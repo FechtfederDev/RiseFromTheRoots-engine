@@ -6,6 +6,7 @@
 #include "CaptureMask.h"
 #include "GamePlayer.h"
 #include "GlobalVars.h"
+#include "Loader.h"
 #include "RttrForeachPt.h"
 #include "Settings.h"
 #include "WindowManager.h"
@@ -50,6 +51,7 @@
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "network/GameClient.h"
+#include "texturePacks/ObjectOverride.h"
 #include "texturePacks/TexturePacks.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
@@ -784,6 +786,7 @@ namespace {
         const std::string& failed = graphicsMod::landscapeChoice::getFailedPack();
         return json::object{{"chosen", SETTINGS.getGraphicsMod().texturePack},
                             {"active", active ? json::value(active->name) : json::value(nullptr)},
+                            {"objects_shown", static_cast<uint64_t>(LOADER.getMapOverride().getNumShown())},
                             {"failed", failed.empty() ? json::value(nullptr) : json::value(failed)},
                             {"packs", std::move(packs)}};
     }
@@ -1260,7 +1263,7 @@ namespace {
             {
                 if(!hasId(hdAssets::getTexturePacks(), *id))
                     throw CommandError("unknown HD texture pack '" + *id + "'");
-                if(!hdAssets::selectPackage(*id))
+                if(!graphicsMod::landscapeChoice::selectHdPackage(*id))
                     throw CommandError("cannot load the HD package '" + *id + "'");
             }
             if(const auto id = getId("ground"))
@@ -1272,8 +1275,9 @@ namespace {
             res["hd"] = hdInfo();
         } else if(cmd == "texture_pack")
         {
-            // Texture pack of the list Landscape ("": the original ground). The terrain follows with the next frame.
-            // A damaged pack changes nothing and shows in "failed". Display only, not saved in the settings file.
+            // Texture pack of the list Landscape ("": no pack, the ground chosen before it is back). The terrain and
+            // the objects follow with the next frame. A damaged pack changes nothing and shows in "failed". Display
+            // only, not saved in the settings file.
             requireOnly(req, {"name"});
             if(const json::value* name = req.if_contains("name"))
             {
@@ -1283,8 +1287,9 @@ namespace {
                 choice::findPacks();
                 const std::string wanted(name->as_string());
                 const auto entries = choice::getEntries();
-                const auto entry = helpers::findIf(entries, [&wanted](const choice::Entry& cur) {
-                    return !cur.groundPackage && cur.packName == wanted;
+                const hdAssets::PackageInfo* const ground = wanted.empty() ? hdAssets::getGroundPackage() : nullptr;
+                const auto entry = helpers::findIf(entries, [&](const choice::Entry& cur) {
+                    return cur.groundPackage == ground && cur.packName == wanted;
                 });
                 if(entry == entries.end())
                     throw CommandError("unknown texture pack '" + wanted + "'");

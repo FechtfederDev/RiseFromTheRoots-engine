@@ -334,7 +334,7 @@ void iwGraphicsMod::setItem(const unsigned index, const unsigned value)
 void iwGraphicsMod::selectPackage(const unsigned index)
 {
     const auto texturePacks = hdAssets::getTexturePacks();
-    if(index < texturePacks.size() && hdAssets::selectPackage(texturePacks[index]->id))
+    if(index < texturePacks.size() && landscapeChoice::selectHdPackage(texturePacks[index]->id))
     {
         SETTINGS.getGraphicsMod().hdPackageId = texturePacks[index]->id;
         SETTINGS.save();

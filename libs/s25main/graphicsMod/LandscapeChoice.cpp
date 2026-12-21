@@ -4,10 +4,13 @@
 
 #include "LandscapeChoice.h"
 #include "GraphicsModSettings.h"
-#include "NewLook.h"
+#include "OverlayFont.h"
+#include "WorldLook.h"
+#include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
 #include "texturePacks/TexturePacks.h"
+#include <optional>
 #include <utility>
 
 namespace graphicsMod::landscapeChoice {
@@ -18,6 +21,8 @@ namespace {
     std::string failedPack;
     /// The pack the textures of the terrain were cut from at the last call of sync
     std::string terrainPack;
+    /// State of the all key while a pack is chosen, not set: as the setting of the main switch says
+    std::optional<bool> packKey;
 
     const texturePacks::Pack* findPack(const std::string& name)
     {
@@ -46,8 +51,17 @@ namespace {
         return active ? active->name : std::string();
     }
 
-    /// False if the new look is switched off. With nothing else of the new look there is nothing to switch.
-    bool isNewLookShown() { return newLook::isOn() || !newLook::isAvailable(); }
+    bool isPackKeyOn(const GraphicsModSettings& settings)
+    {
+        return packKey.value_or(settings.get(reg::Key::new_look) != 0);
+    }
+
+    void holdBackNewLook(const bool heldBack)
+    {
+        hdAssets::setHeldBack(heldBack);
+        worldLook::setHeldBack(heldBack);
+        overlayFont::setHeldBack(heldBack);
+    }
 } // namespace
 
 void findPacks()
@@ -99,30 +113,61 @@ bool select(const Entry& entry, GraphicsModSettings& settings)
             return false;
         settings.hdGroundPackageId = groundId;
         failedPack.clear();
+        packKey.reset();
     } else
     {
         if(!activate(entry.packName))
             return false;
-        hdAssets::selectGroundPackage("");
-        settings.hdGroundPackageId.clear();
+        packKey = true;
     }
     settings.texturePack = entry.packName;
     return true;
 }
 
+bool selectHdPackage(const std::string& id)
+{
+    // The layers of a package bind to the graphics in the archives, which have to be those of the original files
+    texturePacks::hideObjects();
+    const bool isSelected = hdAssets::selectPackage(id);
+    texturePacks::syncObjects();
+    return isSelected;
+}
+
 bool sync(const GraphicsModSettings& settings)
 {
     const std::string& wanted = settings.texturePack;
-    const bool isShown = !wanted.empty() && wanted != failedPack && isNewLookShown();
-    if(!isShown || (wanted != getActiveName() && !activate(wanted)))
+    bool isChosen = isPackChosen(settings);
+    if(!isChosen)
+        packKey.reset();
+    const bool isWanted = isChosen && isPackKeyOn(settings);
+    if(isWanted && wanted != getActiveName() && !activate(wanted))
+        isChosen = false;
+    if(!isChosen || !isWanted)
         texturePacks::deactivate();
+    // First the new look: filling the caches makes the HD textures only if it is not held back
+    holdBackNewLook(isChosen);
+    texturePacks::syncObjects();
     std::string active = getActiveName();
     if(active == terrainPack)
         return false;
-    if(!active.empty())
-        hdAssets::selectGroundPackage("");
     terrainPack = std::move(active);
     return true;
+}
+
+void leaveGame()
+{
+    holdBackNewLook(false);
+}
+
+bool isPackChosen(const GraphicsModSettings& settings)
+{
+    return !settings.texturePack.empty() && settings.texturePack != failedPack;
+}
+
+bool togglePack(const GraphicsModSettings& settings)
+{
+    packKey = !isPackKeyOn(settings);
+    return *packKey;
 }
 
 const std::string& getFailedPack()

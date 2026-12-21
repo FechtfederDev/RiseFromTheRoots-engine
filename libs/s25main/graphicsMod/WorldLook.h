@@ -39,6 +39,8 @@ bool isAvailable();
 /// Main switch: true if the look is available and switched on
 bool isShown();
 void setShown(bool shown);
+/// While held back the look is not shown, its switch keeps its value and goes on to take changes
+void setHeldBack(bool heldBack);
 /// Switch the look on or off (sets the shaders up when switched on, needs the GL context). Returns false (and does
 /// nothing) if the look is not available
 bool toggle();

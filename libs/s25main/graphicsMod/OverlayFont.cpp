@@ -48,6 +48,7 @@ namespace graphicsMod { namespace overlayFont {
             std::string folder;
             std::vector<Size> sizes;
             bool enabled = true;
+            bool heldBack = false;
             double zoom = 1.0, diffX = 0, diffY = 0; // projection zoom of the world view (setWorldZoom)
         };
         /// The textures of the atlases belong to a GL context: a new one uploads them again
@@ -206,11 +207,13 @@ namespace graphicsMod { namespace overlayFont {
 
     bool isLoaded() { return !state().sizes.empty(); }
 
-    bool isEnabled() { return state().enabled; }
+    bool isEnabled() { return state().enabled && !state().heldBack; }
 
-    bool isActive() { return state().enabled && !state().sizes.empty(); }
+    bool isActive() { return isEnabled() && !state().sizes.empty(); }
 
     void setEnabled(bool enabled) { state().enabled = enabled; }
+
+    void setHeldBack(bool heldBack) { state().heldBack = heldBack; }
 
     void setWorldZoom(double zoom, double diffX, double diffY)
     {

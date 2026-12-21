@@ -83,6 +83,8 @@ struct FrameContext
     bool lookLoaded = false;
     /// The look is switched on (worldLook::setShown); shown only if it is available, see isLookShown
     bool lookOn = false;
+    /// Nothing of the look is shown, lookOn keeps its value (worldLook::setHeldBack)
+    bool lookHeldBack = false;
     /// Number of worldLook::Suppress instances: the world is drawn without the look
     unsigned lookSuppressed = 0;
     /// A worldLook::DrawScope is active (the world is drawn with the look, the mask pass draws it a second time)
@@ -100,7 +102,7 @@ struct FrameContext
     /// The look can be shown: a package is loaded or the shaders are switched on without one (setting "shaders")
     bool isLookAvailable() const;
     /// Main switch: the look is available and switched on
-    bool isLookShown() const { return lookOn && isLookAvailable(); }
+    bool isLookShown() const { return lookOn && !lookHeldBack && isLookAvailable(); }
     /// What is drawn of the world now gets the new look: the look is shown, not suppressed and this is not a mask
     /// pass (worldLook::appliesToWorld)
     bool isLookActive() const { return isLookShown() && !lookSuppressed && !maskActive; }

@@ -26,6 +26,8 @@ namespace graphicsMod { namespace overlayFont {
     bool isEnabled();
     /// Show/hide the font without unloading it (keys F5 and F4 with feature overlay_font: original font again)
     void setEnabled(bool enabled);
+    /// While held back the font is not used, its switch keeps its value and goes on to take changes
+    void setHeldBack(bool heldBack);
 
     /// Height of one line of text at the current render size (line distance)
     unsigned lineHeight();

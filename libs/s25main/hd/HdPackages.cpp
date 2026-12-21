@@ -253,7 +253,7 @@ bool selectPackage(const std::string& id)
     const PackageInfo& package = **it;
     if(&package == getActivePackage())
         return true;
-    const bool wasShown = isShown();
+    const bool wasShown = isSwitchedOn();
     // Fails before it drops the active package if the description cannot be read
     if(!load(getDirsToLoad(&package)))
         return false;
