@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 // Servertypen
 enum class ServerType : uint16_t
 {

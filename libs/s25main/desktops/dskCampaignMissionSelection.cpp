@@ -12,10 +12,7 @@
 #include "controls/ctrlText.h"
 #include "dskCampaignSelection.h"
 #include "helpers/Range.h"
-#include "ingameWindows/iwConnecting.h"
-#include "ingameWindows/iwMsgbox.h"
 #include "lua/CampaignDataLoader.h"
-#include "network/GameClient.h"
 #include "ogl/glFont.h"
 #include "gameData/CampaignDescription.h"
 #include "libsiedler2/ArchivItem_Map.h"
@@ -58,7 +55,7 @@ int getStartOffsetMissionButtonsY()
 } // namespace
 
 dskCampaignMissionSelection::dskCampaignMissionSelection(CreateServerInfo csi, const CampaignDescription& campaign)
-    : Desktop(LOADER.getImageN("setup015", 0)), csi_(std::move(csi)),
+    : Desktop(LOADER.getImageN("setup015", 0)), starter_(std::move(csi)),
       campaign_(std::make_unique<CampaignDescription>(campaign)), missionsPerPage_(10), currentPage_(0),
       lastPage_((campaign_->getNumMaps() - 1) / missionsPerPage_)
 {
@@ -157,19 +154,7 @@ void dskCampaignMissionSelection::updateMissionPage()
 
 void dskCampaignMissionSelection::startServer(unsigned missionIdx)
 {
-    MapDescription map{campaign_->getMapFilePath(missionIdx), MapType::OldMap, campaign_->getLuaFilePath(missionIdx)};
-    if(!GAMECLIENT.hostGame(csi_, map))
-    {
-        WINDOWMANAGER.show(std::make_unique<iwMsgbox>(_("Error"), _("Hosting of game not possible"), this,
-                                                      MsgboxButton::Ok, MsgboxIcon::ExclamationRed, ID_msgBoxError));
-    } else
-    {
-        iwConnecting& wnd = WINDOWMANAGER.show(std::make_unique<iwConnecting>(csi_.type, nullptr));
-        onErrorConnection_ = wnd.onError.connect([this](ClientError error) {
-            WINDOWMANAGER.show(std::make_unique<iwMsgbox>(_("Error"), clientErrorToStr(error), this, MsgboxButton::Ok,
-                                                          MsgboxIcon::ExclamationRed, ID_msgBoxError));
-        });
-    }
+    starter_.start(*this, *campaign_, missionIdx);
 }
 
 void dskCampaignMissionSelection::updateStateOfNavigationButtons()
@@ -190,7 +175,7 @@ void dskCampaignMissionSelection::msgGroupButtonClick(unsigned group_id, unsigne
 void dskCampaignMissionSelection::msgButtonClick(unsigned ctrl_id)
 {
     if(ctrl_id == ID_btBack)
-        WINDOWMANAGER.switchTo(std::make_unique<dskCampaignSelection>(csi_));
+        WINDOWMANAGER.switchTo(std::make_unique<dskCampaignSelection>(starter_.getServerInfo()));
     else if(ctrl_id == ID_btStart)
     {
         const auto selectedMission = getCtrl<ctrlMapSelection>(ID_MapSelection)->getSelection();

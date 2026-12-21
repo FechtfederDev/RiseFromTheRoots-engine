@@ -4,9 +4,9 @@
 
 #pragma once
 
+#include "CampaignMissionStarter.h"
 #include "desktops/Desktop.h"
 #include "network/CreateServerInfo.h"
-#include <boost/signals2/connection.hpp>
 
 struct CampaignDescription;
 
@@ -21,12 +21,11 @@ private:
     void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;
     void startServer(unsigned missionIdx);
     void updateStateOfNavigationButtons();
-    CreateServerInfo csi_;
+    CampaignMissionStarter starter_;
     std::unique_ptr<CampaignDescription> campaign_;
     const unsigned missionsPerPage_;
     /// current page (zero based) in the paged mission list
     unsigned currentPage_;
     /// last page in the paged mission list
     const unsigned lastPage_;
-    boost::signals2::scoped_connection onErrorConnection_;
 };
