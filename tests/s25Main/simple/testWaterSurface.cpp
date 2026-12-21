@@ -1524,10 +1524,10 @@ namespace ws = graphicsMod::waterSurface;
 
 /// Uniforms of the water shader whatever the parts
 const std::set<std::string> BASE_UNIFORMS = {
-  "uBase",         "uCoast",      "uColor",      "uDark",      "uDepth",  "uEdge",        "uFloes",
-  "uFlowPhase",    "uFoam",       "uIceBreaks",  "uIceEdge",   "uPeriod", "uRiver",       "uRiverFlow",
-  "uRot",          "uSeaColor",   "uShadeScale", "uShift",     "uSurf",   "uSurfTexture", "uSurfTextureSize",
-  "uSwampShallow", "uSwampShift", "uTexture",    "uWaveHeight"};
+  "uBase",      "uCoast",        "uColor",      "uDark",    "uDepth",     "uEdge",        "uFloes",
+  "uFlowPhase", "uFoam",         "uIceBreaks",  "uIceEdge", "uPeriod",    "uRiver",       "uRiverFlow",
+  "uRot",       "uSeaColor",     "uShadeScale", "uShift",   "uSurf",      "uSurfTexture", "uSurfTextureSize",
+  "uStone",     "uSwampShallow", "uSwampShift", "uTexture", "uWaveHeight"};
 /// Uniforms each part brings (bit i of the parts): only the variants with the part declare them
 const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uSwell", "uSwellCapShift", "uSwellDrift", "uSwellK", "uSwellPhase", "uTrainBase", "uTrainK", "uTrainPhase",

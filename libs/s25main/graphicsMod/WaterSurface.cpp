@@ -569,6 +569,15 @@ float getRiverPhase(double seconds)
     return static_cast<float>(phase);
 }
 
+namespace {
+    double lastFlowTime = 0.;
+} // namespace
+
+double getLastFlowTime()
+{
+    return lastFlowTime;
+}
+
 float getFlowPhase(double seconds)
 {
     double phase = std::fmod(seconds / FLOW_PERIOD_S, 1.);
@@ -663,8 +672,7 @@ namespace {
     GLuint getSurfTexture(const ShoreDistance& shore)
     {
         State& s = state();
-        if(s.surfTexture.isValid() && s.surfSerial == shore.getSurfSerial()
-           && s.stoneSerial == shore.getStoneSerial())
+        if(s.surfTexture.isValid() && s.surfSerial == shore.getSurfSerial() && s.stoneSerial == shore.getStoneSerial())
             return s.surfTexture.get();
         if(!s.surfTexture.isValid())
             s.surfTexture.create();
@@ -876,6 +884,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glUniform3f(prog->color, color[0], color[1], color[2]);
     glUniform1f(prog->shadeScale, shadeScale);
     const double flowTime = getTime() * profile.speed * profile.flow;
+    lastFlowTime = flowTime;
     glUniform1f(prog->flowPhase, getFlowPhase(flowTime));
     glUniform1f(prog->mud, profile.mud ? 1.f : 0.f);
     glUniform1f(prog->waveHeight, profile.waveHeight);

@@ -174,7 +174,8 @@ const float SURF_LACE_WAVES = 16.0;
         {
             float outPx = (uStone.y - disc) * NODE_PX;
             stoneCut = uStone.x * (1.0 - smoothstep(-3.0, 1.0, outPx));
-            float tauS = fract(uFlowPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + (0.12 * stillA + 0.06 * stillB) / SURF_WAVE);
+            // (the phase of the flow alone, the spray after the sprites bursts at the same time, stonespray/StoneSpray.h)
+            float tauS = uFlowPhase;
             float hitS = fract(tauS + STONE_LEAD);
             float pulse = smoothstep(0.0, STONE_RISE, hitS) * (1.0 - smoothstep(STONE_RISE, STONE_FALL, hitS));
             // (waves reach it: on the water side always, on the land only as far as the swash runs)
@@ -182,9 +183,14 @@ const float SURF_LACE_WAVES = 16.0;
             float throwPx = uStone.z * NODE_PX * (0.3 + 0.7 * smoothstep(0.0, 0.4 * STONE_FALL, hitS));
             float contact = smoothstep(-2.0, 0.5, outPx) * (1.0 - smoothstep(1.5, 3.0 + 0.25 * throwPx, outPx));
             float reachShare = clamp(outPx / max(throwPx, 1.0), 0.0, 1.0);
-            float drop = hashUnit(floor(vGround / STONE_GRAIN_PX));
+            // (round grains: a soft dot of a random size in each cell of the world grid, not the whole cell, so that no
+            // blocks show where the spray is thin)
+            vec2 cell = floor(vGround / STONE_GRAIN_PX);
+            float drop = hashUnit(cell);
+            vec2 within = fract(vGround / STONE_GRAIN_PX) - 0.5 - 0.3 * (vec2(hashUnit(cell + 17.0), hashUnit(cell + 43.0)) - 0.5);
+            float dotMask = 1.0 - smoothstep(0.35, 1.0, length(within) / (0.3 + 0.2 * hashUnit(cell + 91.0)));
             float spray = step(0.0, outPx) * (1.0 - step(1.0, reachShare))
-                          * smoothstep(0.0, 0.25, uStone.w * (1.0 - reachShare) * (1.0 - reachShare) - 0.6 * drop);
+                          * step(drop, uStone.w * (1.0 - reachShare) * (1.0 - reachShare)) * dotMask;
             stoneBurst = uStone.x * pulse * present * max(contact, spray);
         }
     }

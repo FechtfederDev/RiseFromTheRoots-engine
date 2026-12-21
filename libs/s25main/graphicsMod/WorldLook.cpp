@@ -26,6 +26,7 @@
 #include "graphicsMod/frame/Pass.h"
 #include "graphicsMod/lavaglow/LavaGlow.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/stonespray/StoneSpray.h"
 #include "helpers/containerUtils.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
@@ -709,6 +710,11 @@ void DrawScope::finish()
             const graphicsMod::frameProfile::Scope profileLavaGlow(graphicsMod::frameProfile::ObjectShadow);
             const auto size = s.chain->getSize();
             graphicsMod::lavaGlow::apply(getCloudView(view_, size[1]), size[0], size[1]);
+        }
+        // Spray of the waves at the stones of the shore (rises over the stones, so after the sprites)
+        {
+            const auto size = s.chain->getSize();
+            graphicsMod::stoneSpray::apply(getCloudView(view_, size[1]), size[0], size[1]);
         }
         // Colour balance of the classes of the world, after the passes of the look
         if(graphicsMod::colourBalance::isWanted() && s.chain->hasMask())

@@ -733,6 +733,9 @@ constexpr float ICE_CALM_FADE_NODES = 0.08f;
 constexpr float MUD_BRIGHTNESS = 1.12f;
 /// Phase of the flow at the given time, kept within [0, 1) with double precision
 float getFlowPhase(double seconds);
+/// Flow time in seconds of the water drawn last (speed and flow of its landscape included), for what is drawn on the
+/// waves after the sprites (the spray at the stones, stonespray/StoneSpray.h)
+double getLastFlowTime();
 /// Whole cycles of the flow at the given time modulo SURF_LACE_WAVES: with getFlowPhase the index of a wave of the surf
 /// that does not jump when the phase wraps (water_surf SURF_LACE_STAGE)
 float getFlowCycle(double seconds);

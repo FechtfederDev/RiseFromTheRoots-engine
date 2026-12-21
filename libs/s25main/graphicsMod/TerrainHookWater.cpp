@@ -2,14 +2,16 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "CaptureMask.h"
 #include "RttrForeachPt.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/WaterFish.h"
-#include "CaptureMask.h"
-#include "world/GameWorldViewer.h"
-#include "world/GameWorldBase.h"
-#include "nodeObjs/noBase.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/stonespray/StoneSpray.h"
+#include "world/GameWorldBase.h"
+#include "world/GameWorldViewer.h"
+#include "nodeObjs/noBase.h"
+#include "nodeObjs/noStaticObject.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
 #include <chrono>
@@ -49,6 +51,8 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
     beginRiverFrame();
     // Stones at the shore: the nodes with a stone (granite, decoration) of the visible nodes; the shores take the set
     // anew when it changed (display only, the world is only read)
+    if(!captureMask::isActive())
+        stoneSpray::beginFrame();
     stones_ = viewer_ && waterSurface::getStoneShore().on && context.isLookActive() && !captureMask::isActive();
     if(stones_ && stoneNodes_.size() != view_.numNodes())
     {
@@ -73,12 +77,34 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
     const MapPt pt(static_cast<uint16_t>(node % r.size.x), static_cast<uint16_t>(node / r.size.x));
     if(stones_ && viewer_->getVisibility(MapPoint(pt.x, pt.y)) == Visibility::Visible)
     {
-        // (only near the water: within three steps of the shore, which is all the swash reaches)
+        // (only at the water: a stone in or at the water gets the breaking wave and the spray, a stone further inland,
+        // like a block of granite behind the beach, gets neither)
         const waterSurface::ShoreDistance* const shoreNear = shore();
-        const noBase* const obj = viewer_->getWorld().getNO(MapPoint(pt.x, pt.y));
-        const uint8_t stone =
-          shoreNear && shoreNear->getNodeDistance(pt.x, pt.y) <= STONE_SHORE_STEPS
-              && captureMask::layerOf(*obj) == captureMask::Layer::Nature ? 1 : 0;
+        const GameWorldBase& world = viewer_->getWorld();
+        const MapPoint mp(pt.x, pt.y);
+        uint8_t stone = 0;
+        // (a real stone only: granite and the stone decorations by object type and graphic, see stoneSpray::isStone;
+        // the Nature layer also holds cacti, bushes and grass, which never throw spray)
+        const noBase& object = *world.getNO(mp);
+        const GO_Type got = object.getGOT();
+        bool isStone = got == GO_Type::Granite;
+        if(got == GO_Type::Envobject || got == GO_Type::Staticobject)
+        {
+            const auto& decoration = static_cast<const noStaticObject&>(object);
+            isStone = stoneSpray::isStone(false, decoration.getItemFile(), decoration.getItemID());
+        }
+        if(shoreNear && shoreNear->getNodeDistance(pt.x, pt.y) <= STONE_SHORE_STEPS && isStone)
+        {
+            bool atWater = world.isWaterPoint(mp);
+            for(const MapPoint nb : world.getNeighbours(mp))
+                atWater = atWater || world.isWaterPoint(nb);
+            if(atWater)
+            {
+                stone = 1;
+                const MapPosF foot = r.vertexPos(pt) + MapPosF(posOffset);
+                stoneSpray::addStone(foot.x, foot.y, shoreNear->getNodeDistance(pt.x, pt.y), node);
+            }
+        }
         if(stoneNodes_[node] != stone)
         {
             stoneNodes_[node] = stone;
