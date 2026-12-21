@@ -4,11 +4,14 @@
 
 #include "graphicsMod/farview/FarViewGame.h"
 #include "GamePlayer.h"
+#include "TerrainRenderer.h"
 #include "buildings/noBaseBuilding.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "figures/nofPassiveSoldier.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -17,7 +20,9 @@
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
 #include "gameTypes/GO_Type.h"
+#include "gameData/MapConsts.h"
 #include <algorithm>
+#include <cmath>
 
 namespace graphicsMod::farView {
 
@@ -31,6 +36,24 @@ namespace {
         facts.coinsAccepted = !building.isGoldDisabled();
         facts.reachNodes = building.getMilitaryRadius();
         return facts;
+    }
+
+    /// Nodes of a reach of the land the aura and the lines of the military look draw (the fortress reaches 11)
+    constexpr float AURA_REACH_NODES = 12.f;
+
+    /// How far in pixels the glow of the view shown reaches from a building, 0 if the view has none
+    float getGlowReachPx()
+    {
+        switch(current())
+        {
+            case View::Military:
+                return (reg::value(reg::Key::far_view_military_look) == 0 ?
+                          static_cast<float>(reg::value(reg::Key::far_view_heat_radius)) :
+                          AURA_REACH_NODES)
+                       * NODE_WIDTH;
+            case View::Economy: return static_cast<float>(reg::value(reg::Key::far_view_spot_radius)) * NODE_WIDTH;
+            default: return 0.f;
+        }
     }
 } // namespace
 
@@ -95,6 +118,36 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     facts.color = world.getPlayer(owner).color;
     for(const Spot& spot : renderer->getSpots(facts))
         overlay::add(spot);
+}
+
+void observeSurroundings(const frame::FrameContext& context, const GameWorldBase& world,
+                         const TerrainRenderer& terrainRenderer, const DrawPoint& offset, const Position& firstPt,
+                         const Position& lastPt)
+{
+    const float reachPx = getGlowReachPx();
+    if(reachPx <= 0.f || !context.world.viewer || !mapLook::isGlowing(context))
+        return;
+    const int columns = static_cast<int>(std::ceil(reachPx / static_cast<float>(TR_W))) + 1;
+    const int rows = static_cast<int>(std::ceil(reachPx / static_cast<float>(TR_H))) + 1;
+    for(int y = firstPt.y - rows; y <= lastPt.y + rows; y++)
+    {
+        const bool isInnerRow = y >= firstPt.y && y <= lastPt.y;
+        for(int x = firstPt.x - columns; x <= lastPt.x + columns; x++)
+        {
+            // (the nodes the world view draws add theirs themselves)
+            if(isInnerRow && x >= firstPt.x && x <= lastPt.x)
+            {
+                x = lastPt.x;
+                continue;
+            }
+            Position nodeOffset;
+            const MapPoint pt = terrainRenderer.convertCoords(Position(x, y), &nodeOffset);
+            const noBase* object = world.getNO(pt);
+            if(object->getGOT() != GO_Type::NobMilitary && object->getGOT() != GO_Type::NobUsual)
+                continue;
+            observeObject(context, world, *object, world.getNodePos(pt) - offset + nodeOffset);
+        }
+    }
 }
 
 } // namespace graphicsMod::farView

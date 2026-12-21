@@ -22,6 +22,8 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "figures/nofFarmhand.h"
 #include "graphicsMod/WorldViewHook.h"
+#include "graphicsMod/farview/FarViewGame.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include "helpers/EnumArray.h"
 #include "helpers/Range.h"
 #include "helpers/containerUtils.h"
@@ -187,6 +189,10 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
 
     const auto& world = getWorld();
     const auto resourceRevealMode = world.getGameInterface()->GI_GetCheats().getResourceRevealMode();
+
+    if(drawObjects)
+        graphicsMod::farView::observeSurroundings(graphicsMod::frame::current(), world, terrainRenderer, offset, firstPt,
+                                                  lastPt);
 
     // Save figures that are between rows (due to moving) to draw later
     std::vector<ObjectBetweenLines> objsBetweenRows;
