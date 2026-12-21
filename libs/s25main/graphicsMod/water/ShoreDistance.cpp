@@ -18,6 +18,12 @@
 namespace graphicsMod::waterSurface {
 
 namespace {
+    /// A new serial for a build of a shore distance, unique among all of them
+    unsigned nextSerial()
+    {
+        static unsigned serial = 0;
+        return ++serial;
+    }
 } // namespace
 
 void ShoreDistance::build(unsigned width, unsigned height, const std::vector<bool>& isWater,
@@ -274,6 +280,7 @@ void ShoreDistance::build(unsigned width, unsigned height, const std::vector<boo
     // Surf distance: signed Euclidean distance on the ground plane to the border between water and land triangles,
     // sampled as a texture (SURF_TEXELS per node spacing), filtered smoothly by the shader
     buildSurfDistance(isWater);
+    serial_ = nextSerial();
     surfCorners_.assign(static_cast<size_t>(numNodes) * 2 * 3 * SURF_FLOATS, 0.f);
     corners_.assign(static_cast<size_t>(numNodes) * 2 * 3, 0.f);
     attributes_.assign(static_cast<size_t>(numNodes) * 2 * 3 * 4, 0.f);
@@ -336,6 +343,7 @@ void ShoreDistance::appendTriangles(const std::vector<float>& cornerValues, cons
         attributes_.push_back(0.f);
         attributes_.push_back(landValues.empty() ? cornerValues[i] : landValues[i]);
     }
+    serial_ = nextSerial();
 }
 
 void ShoreDistance::buildSurfDistance(const std::vector<bool>& isWater)
@@ -424,8 +432,7 @@ void ShoreDistance::buildSurfDistance(const std::vector<bool>& isWater)
               static_cast<uint8_t>(std::lround(std::clamp(rock, 0.f, 1.f) * 255.f));
         }
     }
-    static unsigned serial = 0;
-    surfSerial_ = ++serial;
+    surfSerial_ = nextSerial();
 }
 
 float ShoreDistance::getSurfDistanceAt(const std::vector<bool>& isWater, float px, float py) const

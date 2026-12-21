@@ -512,6 +512,8 @@ public:
     /// (getNodeFlow) and the smoothed distance to land (getSmoothLandDistance, in UNIT_DISTANCE), 4 floats per corner,
     /// the appended triangles with (value, 0, 0, value)
     const std::vector<float>& getCornerAttributes() const { return attributes_; }
+    /// Changes with every build and every appendTriangles (the arrays per corner are uploaded again)
+    unsigned getSerial() const { return serial_; }
     unsigned getWidth() const { return width_; }
     unsigned getHeight() const { return height_; }
     /// Flow of the rivers on this water (graphicsMod::riverFlow, built by the caller when wanted; not owned): the
@@ -538,6 +540,7 @@ private:
     std::vector<uint8_t> surfRock_;
     std::array<unsigned, 2> surfTextureSize_ = {{0, 0}};
     unsigned surfSerial_ = 0;
+    unsigned serial_ = 0;
     void buildSurfDistance(const std::vector<bool>& isWater);
 };
 
@@ -912,7 +915,7 @@ public:
     void drawShoreEdge(unsigned buffer, const std::vector<int>& firsts, const std::vector<int>& counts,
                        bool swash = false) const;
     /// The surf is on (water_surf > 0 in this landscape): the swash needs its own pass after the roads
-    bool hasSurf() const { return surfArray_ != nullptr && surfOn_; }
+    bool hasSurf() const { return surfArray_ && surfOn_; }
     /// What is drawn are edge textures of the water over the land (bound on unit 0): clamped while the scope is open
     /// (see EdgeRowClamp)
     void clampEdgeTexture();
@@ -928,7 +931,7 @@ private:
     bool swampArray_ = false;
     /// The surf per corner (ShoreDistance::getCornerSurf) is bound as an array on texture unit 4, the texture of the
     /// surf distance on unit SURF_TEXTURE_UNIT (the texture bound there before is restored)
-    const float* surfArray_ = nullptr;
+    bool surfArray_ = false;
     int prevSurfTexture_ = 0;
     /// The surf is on (the arrays of the surf are also bound for the flow of the rivers alone, graphicsMod::riverFlow)
     bool surfOn_ = false;
