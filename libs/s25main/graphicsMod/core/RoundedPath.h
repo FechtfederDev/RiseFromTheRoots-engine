@@ -45,6 +45,9 @@ Corner makeCorner(const Vec2& node, const Vec2& a, const Vec2& b, float trim);
 constexpr float MAX_TRIM_SHARE = 0.35f;
 /// Distance of the rounded path from the node (0 if not rounded): trim * tan(turn / 4)
 float getDeviation(const Corner& corner);
+/// Corner at `node` between the legs to `a` and `b` with the largest arc the legs allow, its trim shortened so that the
+/// rounded path stays within maxDeviation of the node (not rounded for maxDeviation <= 0, no limit for infinity)
+Corner makeCornerWithin(const Vec2& node, const Vec2& a, const Vec2& b, float maxDeviation);
 
 struct Sample
 {

@@ -283,6 +283,12 @@ BOOST_AUTO_TEST_CASE(BordersAreSmoothWithTheMapLook)
     BOOST_TEST(reg::entry(reg::Key::map_look_border_smooth).dependsOn == std::string("map_look"));
 }
 
+BOOST_AUTO_TEST_CASE(RoadsAreSmoothWithTheMapLook)
+{
+    BOOST_TEST(reg::entry(reg::Key::map_look_roads_smooth).defaultValue == 1);
+    BOOST_TEST(reg::entry(reg::Key::map_look_roads_smooth).dependsOn == std::string("map_look"));
+}
+
 BOOST_AUTO_TEST_CASE(RoadsAreCollectedOnlyWithTheColours)
 {
     reg::set(reg::Key::map_look, 3);

@@ -17,6 +17,7 @@
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
+#include "graphicsMod/roadglow/RoadGlow.h"
 #include "graphicsMod/roadtraffic/RoadTraffic.h"
 #include "helpers/containerUtils.h"
 #include "s25util/Log.h"
@@ -431,9 +432,100 @@ namespace {
         drawLightQuads(g, s);
     }
 
+    /// The pieces of road of a frame with a length, in pixels of the drawing (the map offset taken off), and the share
+    /// of the light of each
+    struct RoadPieces
+    {
+        std::vector<std::array<roadGlow::Vec2, 2>> ends;
+        std::vector<float> lightShares;
+    };
+
+    RoadPieces getRoadPieces(const State& s)
+    {
+        const auto offsetX = static_cast<float>(s.mapOffset.x), offsetY = static_cast<float>(s.mapOffset.y);
+        RoadPieces pieces;
+        pieces.ends.reserve(s.roads.size());
+        pieces.lightShares.reserve(s.roads.size());
+        for(const RoadPiece& road : s.roads)
+        {
+            if(road.x1 == road.x2 && road.y1 == road.y2)
+                continue;
+            pieces.ends.push_back({{{road.x1 - offsetX, road.y1 - offsetY}, {road.x2 - offsetX, road.y2 - offsetY}}});
+            pieces.lightShares.push_back(road.lightShare);
+        }
+        return pieces;
+    }
+
+    /// How far a straight light must reach past the join of a line at `at` (from `from`, on to `to`) in units of its
+    /// half width so that the turn there leaves no gap on its outside: the tangent of half the turn, at most 1
+    float getJoinReach(const roadGlow::Vec2& from, const roadGlow::Vec2& at, const roadGlow::Vec2& to)
+    {
+        const float inX = at[0] - from[0], inY = at[1] - from[1], outX = to[0] - at[0], outY = to[1] - at[1];
+        const float cross = std::abs((inX * outY) - (inY * outX));
+        const float lengths = std::sqrt(((inX * inX) + (inY * inY)) * ((outX * outX) + (outY * outY)));
+        const float dot = (inX * outX) + (inY * outY);
+        // (tan(turn / 2) = sin / (1 + cos); a turn of 90 degrees and more reaches on by the half width)
+        return lengths + dot > cross ? cross / (lengths + dot) : 1.f;
+    }
+
+    /// Adds a line light along the middle line of a road (numPoints points from first) to the arrays of s: a straight
+    /// light from each point to the next, reaching past the joins inside the line so that a bend there has no gap on
+    /// its outside, and a round light at both ends
+    void addLineLight(State& s, const roadGlow::Vec2* first, const size_t numPoints, const float radius,
+                      const std::array<GLubyte, 4>& color)
+    {
+        RTTR_Assert(numPoints >= 2);
+        const roadGlow::Vec2* const last = first + numPoints - 1;
+        for(const roadGlow::Vec2* end : {first, last})
+        {
+            const Light point{
+              .x = (*end)[0], .y = (*end)[1], .dx = 0.f, .dy = 0.f, .radius = radius, .strength = 1.f, .color = 0u};
+            addLightQuad(s, point, color);
+        }
+        for(const roadGlow::Vec2* to = first + 1; to <= last; to++)
+        {
+            const roadGlow::Vec2& from = *(to - 1);
+            const float dx = (*to)[0] - from[0], dy = (*to)[1] - from[1];
+            const float length = std::sqrt((dx * dx) + (dy * dy));
+            if(!(length > 0.f))
+                continue;
+            const float before = to - 1 > first ? getJoinReach(*(to - 2), from, *to) * radius : 0.f;
+            const float after = to < last ? getJoinReach(from, *to, *(to + 1)) * radius : 0.f;
+            const float ux = dx / length, uy = dy / length;
+            const float halfLength = (length + before + after) / 2.f;
+            const Light piece{.x = from[0] + (ux * (halfLength - before)),
+                              .y = from[1] + (uy * (halfLength - before)),
+                              .dx = ux * halfLength,
+                              .dy = uy * halfLength,
+                              .radius = radius,
+                              .strength = 1.f,
+                              .color = 0u};
+            addLightQuad(s, piece, color);
+        }
+    }
+
+    /// The light of the roads with their bends rounded (roadGlow) into the arrays of s, along their middle lines
+    void addRoundedRoadLights(State& s, const float maxDeviation)
+    {
+        const RoadPieces pieces = getRoadPieces(s);
+        const roadGlow::Lines lines = roadGlow::roundBends(pieces.ends, maxDeviation);
+        size_t first = 0;
+        for(size_t i = 0; i < lines.ends.size(); i++)
+        {
+            const auto light = toBytes(0.f, 0.f, pieces.lightShares[i] / s.roadLightScale);
+            addLineLight(s, &lines.points[first], lines.ends[i] - first, s.roadLightRadius, light);
+            first = lines.ends[i];
+        }
+    }
+
     /// The roads into the cover target: their bodies flat into green, their light falling off into blue
     void drawRoads(const Gl& g, State& s)
     {
+        const float maxDeviation =
+          roadGlow::getMaxDeviation(static_cast<unsigned>(reg::value(reg::Key::map_look_roads_smooth)));
+        const bool isRounded = maxDeviation > 0.f;
+        if(isRounded)
+            addRoundedRoadLights(s, maxDeviation);
         for(const RoadPiece& road : s.roads)
         {
             Light piece{};
@@ -442,6 +534,14 @@ namespace {
             piece.dx = (road.x2 - road.x1) / 2.f;
             piece.dy = (road.y2 - road.y1) / 2.f;
             if(piece.dx == 0.f && piece.dy == 0.f)
+                continue;
+            piece.radius = ROAD_BODY_RADIUS;
+            const size_t body = s.texCoords.size();
+            addLightQuad(s, piece, toBytes(0.f, 1.f, 0.f));
+            // (the body has no fall off: the middle of the light all across)
+            for(size_t k = body; k < s.texCoords.size(); k += 2)
+                s.texCoords[k] = LIGHT_MIDDLE;
+            if(isRounded)
                 continue;
             piece.radius = s.roadLightRadius;
             const auto light = toBytes(0.f, 0.f, road.lightShare / s.roadLightScale);
@@ -458,12 +558,6 @@ namespace {
                                 .color = 0u};
                 addLightQuad(s, end, light);
             }
-            piece.radius = ROAD_BODY_RADIUS;
-            const size_t body = s.texCoords.size();
-            addLightQuad(s, piece, toBytes(0.f, 1.f, 0.f));
-            // (the body has no fall off: the middle of the light all across)
-            for(size_t k = body; k < s.texCoords.size(); k += 2)
-                s.texCoords[k] = LIGHT_MIDDLE;
         }
         drawLightQuads(g, s);
     }

@@ -172,24 +172,14 @@ namespace {
             return end;
         end.split = ownFirst ? n : Vec2{{-n[0], -n[1]}};
         end.mode = END_SPLIT;
-        if(maxDeviation > 0.f)
+        // The corner is the same for both pieces
+        const roundedPath::Corner corner = roundedPath::makeCornerWithin(node, own, other, maxDeviation);
+        if(corner.rounded)
         {
-            // Largest arc the corner allows, then scaled down to the deviation limit (the deviation grows linearly
-            // with the trim); the corner is the same for both pieces
-            roundedPath::Corner corner = roundedPath::makeCorner(node, own, other, 1.e6f);
-            if(corner.rounded)
-            {
-                const float dev = roundedPath::getDeviation(corner);
-                if(dev > maxDeviation)
-                    corner = roundedPath::makeCorner(node, own, other, corner.trim * maxDeviation / dev);
-            }
-            if(corner.rounded)
-            {
-                end.mode = END_ARC;
-                end.center = corner.center;
-                end.radius = corner.radius;
-                end.deviation = roundedPath::getDeviation(corner);
-            }
+            end.mode = END_ARC;
+            end.center = corner.center;
+            end.radius = corner.radius;
+            end.deviation = roundedPath::getDeviation(corner);
         }
         return end;
     }

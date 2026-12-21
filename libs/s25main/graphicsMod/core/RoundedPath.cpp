@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 namespace graphicsMod::roundedPath {
 
@@ -101,6 +102,18 @@ Corner makeCorner(const Vec2& node, const Vec2& a, const Vec2& b, float trim)
 float getDeviation(const Corner& corner)
 {
     return corner.rounded ? math::length(sub(corner.mid, corner.node)) : 0.f;
+}
+
+Corner makeCornerWithin(const Vec2& node, const Vec2& a, const Vec2& b, const float maxDeviation)
+{
+    if(!(maxDeviation > 0.f))
+        return Corner{};
+    // The deviation grows linearly with the trim: the largest arc scaled down to the limit
+    Corner corner = makeCorner(node, a, b, std::numeric_limits<float>::max());
+    const float deviation = getDeviation(corner);
+    if(deviation > maxDeviation)
+        corner = makeCorner(node, a, b, corner.trim * maxDeviation / deviation);
+    return corner;
 }
 
 std::vector<Sample> sampleLeg(const Vec2& from, const Vec2& to, const Corner* atFrom, const Corner* atTo,
