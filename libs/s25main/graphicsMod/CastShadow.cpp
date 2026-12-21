@@ -10,7 +10,6 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/core/FrameProfile.h"
-#include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlFramebuffer.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "ogl/glSmartBitmap.h"
@@ -24,26 +23,7 @@
 
 namespace graphicsMod::castShadow::detail {
 
-namespace {
-    /// The GL context goes away: delete the objects (if it is still current) and create them again on the next use
-    void releaseGl(bool /*contextCurrent*/)
-    {
-        State& s = state();
-        s.gl = Gl{};
-        s.active = false;
-        s.hasReceived = false;
-        s.quads.clear();
-        clearReceivers(s);
-    }
-} // namespace
-
-State& state()
-{
-    static State s;
-    static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
-    (void)registered;
-    return s;
-}
+Scope::Scope(Renderer& shadows) : state_(*shadows.state_) {}
 
 void clearReceivers(State& s)
 {
@@ -83,7 +63,6 @@ using detail::ReceiverDraw;
 using detail::renderShadows;
 using detail::spriteArrays;
 using detail::State;
-using detail::state;
 
 namespace {
     using Clock = std::chrono::steady_clock;
@@ -157,10 +136,9 @@ namespace {
 
     /// The first quad of the sprite whose vertex arrays are set now, false if there are none. A body (Foot::Body)
     /// stands on the foot line of its bitmap above foot.
-    bool makeQuad(Quad& q, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays,
+    bool makeQuad(const State& s, Quad& q, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays,
                   const DrawPoint& foot, bool flat, float darkness, bool body)
     {
-        State& s = state();
         const auto [vp, tp] = spriteArrays(arrays);
         if(!vp || !tp || s.silent)
             return false;
@@ -205,9 +183,8 @@ namespace {
 
     /// A visible sprite on the facade of a building (FacadeScope) whose foot lies behind the foot line of its body:
     /// standing on that line with the length of the shadow of the building
-    Quad onFacade(Quad q)
+    Quad onFacade(const State& s, Quad q)
     {
-        const State& s = state();
         if(!s.facadeImage || q.body)
             return q;
         const std::shared_ptr<const BodyFoot> foot = bodyFoot(*s.facadeImage);
@@ -224,42 +201,40 @@ namespace {
 
     /// Collects the first quad of the sprite whose vertex arrays are set now as a silhouette (and, unless flat, as a
     /// visible sprite that takes on the shadows of the others)
-    void collect(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays, const DrawPoint& foot,
-                 bool flat, float darkness, bool body = false)
+    void collect(State& s, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays,
+                 const DrawPoint& foot, bool flat, float darkness, bool body = false)
     {
-        State& s = state();
         Quad q;
-        if(!makeQuad(q, texture, arrays, foot, flat, darkness, body))
+        if(!makeQuad(s, q, texture, arrays, foot, flat, darkness, body))
             return;
         if(s.receiving && !flat)
-            s.seen.push_back(onFacade(q));
+            s.seen.push_back(onFacade(s, q));
         s.quads.push_back(std::move(q));
     }
 
     /// A visible sprite that casts no shadow standing on its own foot: it takes on the shadows of the others
-    void collectSeen(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays)
+    void collectSeen(State& s, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays)
     {
-        State& s = state();
         Quad q;
-        if(s.receiving && makeQuad(q, texture, arrays, texture.foot, false, 0.f, false))
-            s.seen.push_back(onFacade(std::move(q)));
+        if(s.receiving && makeQuad(s, q, texture, arrays, texture.foot, false, 0.f, false))
+            s.seen.push_back(onFacade(s, std::move(q)));
     }
 
     /// Collects the shadow bitmap drawn now of an object lying on the ground (flatShadow) flat as it is: the sheared
     /// silhouette of a trunk that reaches up on the screen because it lies towards the back would stand like a board
-    void collectLying(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays, const DrawPoint& foot)
+    void collectLying(State& s, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays,
+                      const DrawPoint& foot)
     {
-        collect(texture, arrays, foot, true, 0.f);
-        State& s = state();
+        collect(s, texture, arrays, foot, true, 0.f);
         if(!s.quads.empty() && s.quads.back().flat && s.quads.back().texture == texture.texture)
             s.quads.back().lying = true;
     }
 
     /// Collects the shadow bitmap of a ship drawn now (Foot::Hull) as the pad at its waterline
-    void collectPad(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays, const DrawPoint& foot)
+    void collectPad(State& s, const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays,
+                    const DrawPoint& foot)
     {
-        collect(texture, arrays, foot, true, 0.f);
-        State& s = state();
+        collect(s, texture, arrays, foot, true, 0.f);
         if(!s.quads.empty() && s.quads.back().flat && s.quads.back().texture == texture.texture)
             s.quads.back().pad = true;
     }
@@ -341,14 +316,28 @@ bool isShown(const frame::FrameContext& context)
            && !captureMask::isActive();
 }
 
-bool isActive()
+Renderer::Renderer() : state_(std::make_unique<State>()) {}
+
+Renderer::~Renderer() = default;
+
+void Renderer::release() noexcept
 {
-    return state().active;
+    State& s = *state_;
+    s.gl = detail::Gl{};
+    s.active = false;
+    s.hasReceived = false;
+    s.quads.clear();
+    clearReceivers(s);
 }
 
-void beginObjects(const frame::FrameContext& context)
+bool Renderer::isActive() const
 {
-    State& s = state();
+    return state_->active;
+}
+
+void Renderer::beginObjects(const frame::FrameContext& context)
+{
+    State& s = *state_;
     s.active = false;
     s.silent = false;
     s.quads.clear();
@@ -373,7 +362,7 @@ void beginObjects(const frame::FrameContext& context)
     glGetIntegerv(GL_VIEWPORT, viewport);
     if(viewport[0] != 0 || viewport[1] != 0 || viewport[2] <= 0 || viewport[3] <= 0)
         return;
-    if(!ensureGl(viewport[2], viewport[3]))
+    if(!ensureGl(s.gl, viewport[2], viewport[3]))
         return;
     // Snapshot of the ground: terrain, water, roads and the ground decoration are drawn, no object yet
     glBindTexture(GL_TEXTURE_2D, s.gl.ground.get());
@@ -392,9 +381,9 @@ void beginObjects(const frame::FrameContext& context)
     s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 }
 
-void endObjects()
+void Renderer::endObjects()
 {
-    State& s = state();
+    State& s = *state_;
     if(!s.active)
         return;
     s.active = false;
@@ -423,8 +412,8 @@ void endObjects()
     clearReceivers(s);
 }
 
-Caster::Caster(const DrawPoint& foot, Foot stand)
-    : prevOn_(state().casterOn), prevFoot_(state().casterFoot), prevStand_(state().casterStand)
+Caster::Caster(Renderer& shadows, const DrawPoint& foot, Foot stand)
+    : Scope(shadows), prevOn_(state().casterOn), prevFoot_(state().casterFoot), prevStand_(state().casterStand)
 {
     state().casterOn = true;
     state().casterFoot = foot;
@@ -438,7 +427,7 @@ Caster::~Caster()
     state().casterStand = prevStand_;
 }
 
-OwnShadowScope::OwnShadowScope(const Foot stand)
+OwnShadowScope::OwnShadowScope(Renderer& shadows, const Foot stand) : Scope(shadows)
 {
     State& s = state();
     RTTR_Assert(!s.ownShadowOn);
@@ -468,7 +457,7 @@ OwnShadowScope::~OwnShadowScope()
         it->needsOwnShadow = false;
 }
 
-Receiver::Receiver() : prevOn_(state().receiverOn)
+Receiver::Receiver(Renderer& shadows) : Scope(shadows), prevOn_(state().receiverOn)
 {
     state().receiverOn = true;
 }
@@ -478,7 +467,7 @@ Receiver::~Receiver()
     state().receiverOn = prevOn_;
 }
 
-Unshaded::Unshaded() : prevOn_(state().unshadedOn)
+Unshaded::Unshaded(Renderer& shadows) : Scope(shadows), prevOn_(state().unshadedOn)
 {
     state().unshadedOn = true;
 }
@@ -488,7 +477,7 @@ Unshaded::~Unshaded()
     state().unshadedOn = prevOn_;
 }
 
-BlendScope::BlendScope(const float share) : prevShare_(state().blendShare)
+BlendScope::BlendScope(Renderer& shadows, const float share) : Scope(shadows), prevShare_(state().blendShare)
 {
     RTTR_Assert(share > 0.f && share <= 1.f);
     state().blendShare = share;
@@ -499,9 +488,9 @@ BlendScope::~BlendScope()
     state().blendShare = prevShare_;
 }
 
-bool isBlending()
+bool Renderer::isBlending() const
 {
-    const State& s = state();
+    const State& s = *state_;
     return s.active && !s.silent && s.blendShare > 0.f;
 }
 
@@ -565,19 +554,19 @@ float getReceivedShare(const float casterLength, const float height, const float
     return std::clamp(above / (ramp * lengthPerHeight), 0.f, 1.f);
 }
 
-GLuint getReceivedTexture()
+GLuint Renderer::getReceivedTexture() const
 {
-    const State& s = state();
+    const State& s = *state_;
     return s.hasReceived ? s.gl.receivedShadow.get() : 0u;
 }
 
-const effectBatch::Cover* getEffectCover()
+const effectBatch::Cover* Renderer::getEffectCover() const
 {
-    const State& s = state();
-    return s.active && !s.silent && s.hasCover ? &detail::effectCover() : nullptr;
+    const State& s = *state_;
+    return s.active && !s.silent && s.hasCover ? &s.effectCover : nullptr;
 }
 
-RockScope::RockScope() : prevLength_(state().lengthScale), prevOn_(state().rockOn)
+RockScope::RockScope(Renderer& shadows) : Scope(shadows), prevLength_(state().lengthScale), prevOn_(state().rockOn)
 {
     state().lengthScale = getRockLength();
     state().rockOn = true;
@@ -589,12 +578,12 @@ RockScope::~RockScope()
     state().rockOn = prevOn_;
 }
 
-bool isRockScopeActive()
+bool Renderer::isRockScopeActive() const
 {
-    return state().rockOn;
+    return state_->rockOn;
 }
 
-DecoScope::DecoScope() : prevOn_(state().decoOn)
+DecoScope::DecoScope(Renderer& shadows) : Scope(shadows), prevOn_(state().decoOn)
 {
     state().decoOn = true;
 }
@@ -604,8 +593,8 @@ DecoScope::~DecoScope()
     state().decoOn = prevOn_;
 }
 
-BodyScope::BodyScope(const glSmartBitmap& image, const DrawPoint& foot)
-    : prevImage_(state().bodyImage), prevFoot_(state().bodyFoot)
+BodyScope::BodyScope(Renderer& shadows, const glSmartBitmap& image, const DrawPoint& foot)
+    : Scope(shadows), prevImage_(state().bodyImage), prevFoot_(state().bodyFoot)
 {
     state().bodyImage = &image;
     state().bodyFoot = foot;
@@ -622,8 +611,8 @@ float getFacadeFoot(const float footY, const float lineY)
     return std::max(footY, lineY);
 }
 
-FacadeScope::FacadeScope(const glSmartBitmap& image, const DrawPoint& foot)
-    : prevImage_(state().facadeImage), prevFoot_(state().facadeFoot)
+FacadeScope::FacadeScope(Renderer& shadows, const glSmartBitmap& image, const DrawPoint& foot)
+    : Scope(shadows), prevImage_(state().facadeImage), prevFoot_(state().facadeFoot)
 {
     state().facadeImage = &image;
     state().facadeFoot = foot;
@@ -635,10 +624,10 @@ FacadeScope::~FacadeScope()
     state().facadeFoot = prevFoot_;
 }
 
-SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
-                   const frame::SpriteArrays* arrays)
+SpriteUse Renderer::onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
+                             const frame::SpriteArrays* arrays)
 {
-    State& s = state();
+    State& s = *state_;
     if(!s.active || s.unshadedOn)
         return SpriteUse::Draw;
     // A shadow of the original drawn on its own: the object casts its own (Caster, OwnShadowScope, baked)
@@ -647,19 +636,19 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
     {
         // An object lying on the ground (HD entry "schatten_flach"): its own shadow, flat
         if(texture.flatShadow && s.casterOn)
-            collectLying(texture, arrays, s.casterFoot);
+            collectLying(s, texture, arrays, s.casterFoot);
         else if(s.ownShadowOn && !s.casterOn)
         {
             s.ownShadowFeet.push_back(texture.foot);
             if(s.ownShadowStand == Foot::Hull)
-                collectPad(texture, arrays, texture.foot);
+                collectPad(s, texture, arrays, texture.foot);
         }
         return SpriteUse::Skip;
     }
     // The image of a building (BodyScope): as under a Caster on the foot of the building standing on its body
     if(s.bodyImage && texture.smartBitmap == s.bodyImage && !s.receiverOn)
     {
-        collect(texture, arrays, texture.bakedShadow ? texture.foot : s.bodyFoot, false, 0.f, true);
+        collect(s, texture, arrays, texture.bakedShadow ? texture.foot : s.bodyFoot, false, 0.f, true);
         return texture.bakedShadow ? SpriteUse::DrawBody : SpriteUse::Draw;
     }
     // A flat object on the ground: no shadow of its own, drawn into the ground as well
@@ -672,41 +661,40 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
     const bool body = s.casterOn && s.casterStand == Foot::Body;
     if(texture.bakedShadow)
     {
-        collect(texture, arrays, texture.foot, false, 0.f, body);
+        collect(s, texture, arrays, texture.foot, false, 0.f, body);
         return SpriteUse::DrawBody;
     }
     // (an object lying on the ground casts its shadow bitmap instead of its silhouette and takes on the others)
-    if(s.casterOn && texture.flatShadow && !body)
-        collectSeen(texture, arrays);
-    else if(s.casterOn)
-        collect(texture, arrays, s.casterFoot, false, 0.f, body);
-    else if(s.ownShadowOn && !texture.smartBitmap)
+    const bool lying = texture.flatShadow && !body;
+    if(s.casterOn && !lying)
+        collect(s, texture, arrays, s.casterFoot, false, 0.f, body);
+    else if(!s.casterOn && s.ownShadowOn && !texture.smartBitmap)
     {
         // (a shadow of the original of another type, drawn with its colour: it casts like the sprites on its foot)
         if(hasShadowColor(arrays))
             s.ownShadowFeet.push_back(texture.foot);
         const size_t before = s.quads.size();
-        collect(texture, arrays, texture.foot, false, 0.f);
+        collect(s, texture, arrays, texture.foot, false, 0.f);
         if(s.quads.size() > before)
             s.quads.back().needsOwnShadow = true;
     } else
-        collectSeen(texture, arrays);
+        collectSeen(s, texture, arrays);
     return SpriteUse::Draw;
 }
 
-void addCover(const unsigned texture, const GLsizei numVertices, const frame::SpriteArrays& arrays,
-              const GLfloat minAlpha)
+void Renderer::addCover(const unsigned texture, const GLsizei numVertices, const frame::SpriteArrays& arrays,
+                        const GLfloat minAlpha)
 {
-    State& s = state();
+    State& s = *state_;
     if(!s.active || s.silent || !s.hasCover || numVertices <= 0 || !arrays.vertices || !arrays.texCoords)
         return;
     s.covers.push_back(ReceiverDraw{texture, minAlpha, static_cast<GLint>(s.coverVertices.size()), numVertices});
     spriteBatch::appendVertices(s.coverVertices, numVertices, arrays);
 }
 
-Stats getStats()
+Stats Renderer::getStats() const
 {
-    return state().stats;
+    return state_->stats;
 }
 
 } // namespace graphicsMod::castShadow

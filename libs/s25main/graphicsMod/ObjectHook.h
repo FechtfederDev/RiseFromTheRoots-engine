@@ -85,6 +85,8 @@ void drawGBufferMargin(const GameWorldView& view);
 smoke::Stats takeSmokeStats();
 /// Fires and plumes of the rendered fire and their CPU time since the last call (for the status)
 fire::Stats takeFireStats();
+/// The cast shadows of the objects (owned by the hook, released with the GL context)
+const castShadow::Renderer& getCastShadows();
 
 /// GameWorldView::drawObject: the object at node pt, drawn at pos. Left by an exception, the effects of the mod that
 /// follow the object (the flames of a fire) are not drawn.
@@ -248,7 +250,7 @@ private:
 class ConstructionAidScope
 {
 public:
-    ConstructionAidScope() = default;
+    ConstructionAidScope();
     ConstructionAidScope(const ConstructionAidScope&) = delete;
     ConstructionAidScope& operator=(const ConstructionAidScope&) = delete;
 

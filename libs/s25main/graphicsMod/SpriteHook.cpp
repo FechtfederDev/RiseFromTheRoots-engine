@@ -35,6 +35,7 @@ namespace {
     constexpr unsigned WHOLE_PERCENT = 100;
     Replacement* currentReplacement = nullptr;
     Observer* currentObserver = nullptr;
+    castShadow::Renderer* currentShadows = nullptr;
     std::optional<Position> currentFoot;
     PointF currentAttachmentShift(0.f, 0.f);
 
@@ -43,6 +44,27 @@ namespace {
     {
         return (use == castShadow::SpriteUse::DrawBody || texture.bakedShadow) ? castShadow::BODY_MIN_ALPHA : 0.f;
     }
+
+    /// A sprite drawn now handed to the cast shadows of the ShadowScope (castShadow::Renderer::onSprite): how it is
+    /// drawn, as always without them. A frame of a blended sway casts and covers in its share while the instance
+    /// exists.
+    class SpriteShadows
+    {
+    public:
+        SpriteShadows(const Texture& texture, const GLsizei numVertices, const bool shadow, const Arrays* arrays)
+        {
+            if(!currentShadows)
+                return;
+            if(const std::optional<float> share = treePace::getDrawnShare())
+                blend_.emplace(*currentShadows, *share);
+            use_ = currentShadows->onSprite(texture, numVertices, shadow, arrays);
+        }
+        castShadow::SpriteUse getUse() const { return use_; }
+
+    private:
+        std::optional<castShadow::BlendScope> blend_;
+        castShadow::SpriteUse use_ = castShadow::SpriteUse::Draw;
+    };
 
     /// The body of a collected sprite into the batch; a rock in lava draws after what is collected before it
     void addBody(const unsigned texture, const GLsizei numVertices, const Arrays& arrays, const GLfloat minAlpha,
@@ -71,8 +93,8 @@ namespace {
                 const bool hasLight = !strips.lightColors.empty();
                 // Under the alpha test (cast shadows) with a soft edge, its cover into the shadows: an edge that
                 // moves by a part of a pixel does not switch a pixel between leaf and the bright or shaded ground
-                if(minAlpha > 0.f || castShadow::isBlending())
-                    castShadow::addCover(texture, numStripVertices, leaning, minAlpha);
+                if(currentShadows && (minAlpha > 0.f || currentShadows->isBlending()))
+                    currentShadows->addCover(texture, numStripVertices, leaning, minAlpha);
                 if(spriteBatch::hasSoftEdge())
                 {
                     spriteBatch::addSoftEdge(texture, numStripVertices, leaning,
@@ -92,9 +114,9 @@ namespace {
         // A frame of a blended sway: its cover into the shadows, the ground behind it takes the shadow in its share.
         // Under the alpha test (cast shadows) with a soft edge, that tests the alpha of the texture alone: the frame
         // coming in with its share as the alpha would appear at once where the share passes the alpha test.
-        if(!shadow && castShadow::isBlending())
+        if(!shadow && currentShadows && currentShadows->isBlending())
         {
-            castShadow::addCover(texture, numVertices, arrays, minAlpha);
+            currentShadows->addCover(texture, numVertices, arrays, minAlpha);
             if(minAlpha > 0.f && spriteBatch::hasSoftEdge())
             {
                 spriteBatch::addSoftEdge(texture, numVertices, arrays, nullptr, minAlpha);
@@ -164,6 +186,16 @@ ObserveScope::ObserveScope(Observer& observer) : prev_(currentObserver)
 ObserveScope::~ObserveScope()
 {
     currentObserver = prev_;
+}
+
+ShadowScope::ShadowScope(castShadow::Renderer& shadows) : prev_(currentShadows)
+{
+    currentShadows = &shadows;
+}
+
+ShadowScope::~ShadowScope()
+{
+    currentShadows = prev_;
 }
 
 Texture getTexture(glArchivItem_BitmapBase& bmp)
@@ -251,10 +283,8 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, boo
         objectList::addSprite(texture, numVertices, playerColor, shadow, arrays);
     // Cast shadows: the shadows of the original are left out, the objects cast their own (a frame of a blended sway
     // in its share)
-    std::optional<castShadow::BlendScope> blend;
-    if(const std::optional<float> share = treePace::getDrawnShare())
-        blend.emplace(*share);
-    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, arrays);
+    const SpriteShadows castShadows(texture, numVertices, shadow, arrays);
+    const castShadow::SpriteUse use = castShadows.getUse();
     if(use == castShadow::SpriteUse::Skip)
         return;
     if(use == castShadow::SpriteUse::DrawBody)
@@ -295,10 +325,8 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
     const bool groundShaded =
       !shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade();
     // (a frame of a blended sway casts and covers in its share)
-    std::optional<castShadow::BlendScope> blend;
-    if(const std::optional<float> share = treePace::getDrawnShare())
-        blend.emplace(*share);
-    const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays);
+    const SpriteShadows castShadows(texture, numVertices, shadow, &arrays);
+    const castShadow::SpriteUse use = castShadows.getUse();
     if(use == castShadow::SpriteUse::Skip)
         return true;
     // (outside of the mask pass the sprite draws its quads as they are, shadows as bodies)

@@ -225,7 +225,7 @@ void flush()
         glDisable(GL_ALPHA_TEST);
     glVertexPointer(2, GL_FLOAT, 0, s.vertices.data());
     glTexCoordPointer(2, GL_FLOAT, 0, s.coords.data());
-    const auto drawRuns = [&](void (*blend)()) {
+    const auto drawRuns = [&](const Cover* cover) {
         for(unsigned r = 0; r < numRuns; r++)
         {
             Kind* kind = nullptr;
@@ -237,8 +237,8 @@ void flush()
                 {
                     kind = s.items[i].kind;
                     kind->begin();
-                    if(blend)
-                        blend();
+                    if(cover)
+                        cover->blend();
                 }
                 kind->draw(s.items[i].index, static_cast<GLint>(i * 4u));
             }
@@ -250,7 +250,7 @@ void flush()
     if(s.cover)
     {
         s.cover->bind();
-        drawRuns(s.cover->blend);
+        drawRuns(s.cover);
         s.cover->unbind();
     }
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

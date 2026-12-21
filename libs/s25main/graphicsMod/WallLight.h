@@ -228,8 +228,8 @@ bool takesSlopeWithoutMap(uint8_t layer);
 
 /// The look (PostChain source filter): draws image * 2^(k * w) into the current framebuffer, image and mask are
 /// textures of size width x height. receivedTexture (0: none): the shadow of other objects on the objects in this frame
-/// (castShadow::getReceivedTexture, green the share of the shadow), the sunny side is taken back by that share. Only
-/// call when endMask returned true.
+/// (castShadow::Renderer::getReceivedTexture, green the share of the shadow), the sunny side is taken back by that
+/// share. Only call when endMask returned true.
 void filterImage(unsigned imageTexture, unsigned maskTexture, unsigned receivedTexture, unsigned width,
                  unsigned height);
 

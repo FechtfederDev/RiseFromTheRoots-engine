@@ -13,6 +13,9 @@
 class glArchivItem_Bitmap;
 class glArchivItem_BitmapBase;
 class glSmartBitmap;
+namespace graphicsMod::castShadow {
+class Renderer;
+}
 namespace graphicsMod::objectList {
 struct Entry;
 }
@@ -125,6 +128,21 @@ public:
 
 private:
     Observer* prev_;
+};
+
+/// While an instance exists, draw() and collect() hand each sprite to shadows (castShadow::Renderer::onSprite: set by
+/// the object hook of the adapter from the begin to the end of the objects of an image). Without one every sprite is
+/// drawn as in the original.
+class ShadowScope
+{
+public:
+    explicit ShadowScope(castShadow::Renderer& shadows);
+    ~ShadowScope();
+    ShadowScope(const ShadowScope&) = delete;
+    ShadowScope& operator=(const ShadowScope&) = delete;
+
+private:
+    castShadow::Renderer* prev_;
 };
 
 /// Draws the sprite from the current vertex arrays (replaces glDrawArrays(GL_QUADS, 0, numVertices)): 4 vertices for

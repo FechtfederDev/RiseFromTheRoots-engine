@@ -10,10 +10,11 @@
 #include <glad/glad.h>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <vector>
 
 namespace graphicsMod::effectBatch {
-struct Cover;
+class Cover;
 } // namespace graphicsMod::effectBatch
 
 /// Cast shadows of the objects in the world instead of the shadow bitmaps of the original (graphics mod).
@@ -34,7 +35,28 @@ struct Cover;
 /// Display only: no game state, nothing in the mask pass of the capture mode (the mask keeps the
 /// shadows of the original), only while the world look is shown and the switch (setting "cast_shadow") is on. Without
 /// it, everything is drawn as in the original.
+///
+/// The cast shadows of the world are a Renderer: its owner (the object hook of the adapter) marks the begin and the end
+/// of the objects, hands it every sprite drawn and releases it with the GL context. The scopes below set how the
+/// sprites drawn under them cast into it.
 namespace graphicsMod::castShadow {
+
+class Renderer;
+
+namespace detail {
+    struct State;
+
+    /// Base of the scopes: the state of the cast shadows they set while they exist
+    class Scope
+    {
+    protected:
+        explicit Scope(Renderer& shadows);
+        State& state() const { return state_; }
+
+    private:
+        State& state_;
+    };
+} // namespace detail
 
 /// Setting "cast_shadow": 0 the shadow bitmaps of the original, 1 subtle, 2 standard, 3 strong (presets)
 constexpr unsigned MAX_LEVEL = 3;
@@ -80,13 +102,6 @@ std::vector<int> getLowerEdges(unsigned width, unsigned height, int originY,
 
 /// True if cast shadows are drawn now: switched on, the world look applies, not in the mask pass
 bool isShown(const frame::FrameContext& context);
-/// True between beginObjects and endObjects while shown: shadow bitmaps are left out and silhouettes collected
-bool isActive();
-
-/// GameWorldView::Draw: after the terrain and the roads, before the objects (takes the snapshot of the ground)
-void beginObjects(const frame::FrameContext& context);
-/// GameWorldView::Draw: after the objects, before the world look is applied (draws the shadows of this frame)
-void endObjects();
 
 /// Where the sprites drawn under a Caster or an OwnShadowScope stand
 enum class Foot
@@ -140,10 +155,10 @@ inline GLubyte toByte(float value)
 /// building sites, ship yards, trees in the fog of war): while an instance exists and cast shadows are active, every
 /// sprite drawn casts a shadow standing on foot (sprites with a baked shadow on their own origin), the shadow bitmaps
 /// are left out (onSprite). Without cast shadows it does nothing.
-class Caster
+class Caster : private detail::Scope
 {
 public:
-    explicit Caster(const DrawPoint& foot, Foot stand = Foot::Origin);
+    Caster(Renderer& shadows, const DrawPoint& foot, Foot stand = Foot::Origin);
     ~Caster();
     Caster(const Caster&) = delete;
     Caster& operator=(const Caster&) = delete;
@@ -160,10 +175,10 @@ private:
 /// foot if the object draws a shadow bitmap (or a bitmap with the colour COLOR_SHADOW) on that foot as well, before or
 /// after it. Everything else it draws casts as without the scope. Bitmaps of the type of a shadow are left out. stand:
 /// Foot::Origin, or Foot::Hull for ships. Without cast shadows it does nothing. Instances do not nest.
-class OwnShadowScope
+class OwnShadowScope : private detail::Scope
 {
 public:
-    explicit OwnShadowScope(Foot stand = Foot::Origin);
+    explicit OwnShadowScope(Renderer& shadows, Foot stand = Foot::Origin);
     ~OwnShadowScope();
     OwnShadowScope(const OwnShadowScope&) = delete;
     OwnShadowScope& operator=(const OwnShadowScope&) = delete;
@@ -174,10 +189,10 @@ public:
 /// put on), so the shadows of the objects around fall on it as on the terrain. It casts no shadow of its own (its
 /// silhouette would darken itself) and its shadow bitmap of the original is left out. Without cast shadows it does
 /// nothing.
-class Receiver
+class Receiver : private detail::Scope
 {
 public:
-    Receiver();
+    explicit Receiver(Renderer& shadows);
     ~Receiver();
     Receiver(const Receiver&) = delete;
     Receiver& operator=(const Receiver&) = delete;
@@ -188,10 +203,10 @@ private:
 
 /// What is drawn over the world as a help to the player (the building qualities): while an instance exists, the sprites
 /// drawn neither cast nor take on shadows, as in the original. Without cast shadows it does nothing.
-class Unshaded
+class Unshaded : private detail::Scope
 {
 public:
-    Unshaded();
+    explicit Unshaded(Renderer& shadows);
     ~Unshaded();
     Unshaded(const Unshaded&) = delete;
     Unshaded& operator=(const Unshaded&) = delete;
@@ -206,10 +221,10 @@ private:
 /// (1 the frame below, up to 1/2 the one above). Without it the faint frame coming in turned a pixel from the shaded
 /// ground into an object out of the shadow at once and its silhouette cast at full darkness. Without cast shadows it
 /// does nothing.
-class BlendScope
+class BlendScope : private detail::Scope
 {
 public:
-    explicit BlendScope(float share);
+    BlendScope(Renderer& shadows, float share);
     ~BlendScope();
     BlendScope(const BlendScope&) = delete;
     BlendScope& operator=(const BlendScope&) = delete;
@@ -217,9 +232,6 @@ public:
 private:
     float prevShare_;
 };
-
-/// True while a BlendScope exists and cast shadows are active: the sprites drawn put their cover into the shadows
-bool isBlending();
 
 /// Share of the darkness a frame of a blend casts at its share of the blend (BlendScope): the frame coming in from 0 to
 /// the whole at the middle of the blend, where the two frames swap, so the silhouettes of both make the shadow there
@@ -239,10 +251,10 @@ bool isDecoRock(unsigned file, unsigned id);
 /// Rocks (granite and isDecoRock, set by the object hook of the adapter around it if getRockLength is above 1): while
 /// an instance exists and cast shadows are active, the sprites drawn cast getRockLength times as long. Without cast
 /// shadows it does nothing.
-class RockScope
+class RockScope : private detail::Scope
 {
 public:
-    RockScope();
+    explicit RockScope(Renderer& shadows);
     ~RockScope();
     RockScope(const RockScope&) = delete;
     RockScope& operator=(const RockScope&) = delete;
@@ -251,9 +263,6 @@ private:
     float prevLength_;
     bool prevOn_;
 };
-
-/// True while a RockScope exists
-bool isRockScopeActive();
 
 /// Setting "cast_shadow_deco_length": length of the shadow of the low decoration (stones, bones, tufts) relative to
 /// that of other objects, in percent (100 to 400, 100 as before). The sheared silhouette of a flat stone is a sliver
@@ -267,10 +276,10 @@ float getDecoBoost(float height);
 /// Decoration (Envobject, Staticobject, set by the object hook of the adapter around it if getDecoLength is above 1):
 /// while an instance exists and cast shadows are active, the low sprites drawn cast getDecoBoost times as long. Without
 /// cast shadows it does nothing.
-class DecoScope
+class DecoScope : private detail::Scope
 {
 public:
-    DecoScope();
+    explicit DecoScope(Renderer& shadows);
     ~DecoScope();
     DecoScope(const DecoScope&) = delete;
     DecoScope& operator=(const DecoScope&) = delete;
@@ -302,21 +311,15 @@ float getReceiveRamp();
 /// length of its shadow per pixel of height, margin the spread of its own silhouette in the height buffer (length),
 /// ramp as getReceiveRamp (above 0). As the receive shader computes it.
 float getReceivedShare(float casterLength, float height, float lengthPerHeight, float margin, float ramp);
-/// Texture of the shadow of other objects on the objects of this frame (red: darkness, green: share of the shadow,
-/// alpha: cover of the effects drawn over them, which keep out of it), in the size of the frame; 0 if there is none
-GLuint getReceivedTexture();
-/// Target for the effects of the objects (effectBatch::setCover) while the objects take on the shadows of others:
-/// their alpha into that of getReceivedTexture. nullptr if they do not.
-const effectBatch::Cover* getEffectCover();
 
 /// The image of a building at a node (noBaseBuilding::getBuildingImage, set by the object hook of the adapter around
 /// the building): while an instance exists and cast shadows are active, the sprites of this bitmap cast as under a
 /// Caster(foot, Foot::Body). Everything else the building draws (door, smoke, flags, animals) stays as it is, so the
 /// building needs no Caster of its own around its image.
-class BodyScope
+class BodyScope : private detail::Scope
 {
 public:
-    BodyScope(const glSmartBitmap& image, const DrawPoint& foot);
+    BodyScope(Renderer& shadows, const glSmartBitmap& image, const DrawPoint& foot);
     ~BodyScope();
     BodyScope(const BodyScope&) = delete;
     BodyScope& operator=(const BodyScope&) = delete;
@@ -336,10 +339,10 @@ float getFacadeFoot(float footY, float lineY);
 /// stalls) takes them on as the wall of the building does: standing on that line, with the length of the shadow of
 /// the building. Standing on its own foot, it would lie in the shadow its own building casts behind its walls. What
 /// it casts stays as it is. Without cast shadows it does nothing.
-class FacadeScope
+class FacadeScope : private detail::Scope
 {
 public:
-    FacadeScope(const glSmartBitmap& image, const DrawPoint& foot);
+    FacadeScope(Renderer& shadows, const glSmartBitmap& image, const DrawPoint& foot);
     ~FacadeScope();
     FacadeScope(const FacadeScope&) = delete;
     FacadeScope& operator=(const FacadeScope&) = delete;
@@ -359,18 +362,10 @@ enum class SpriteUse
     /// Draw it without the shadow baked into its texture (alpha test, see BODY_MIN_ALPHA)
     DrawBody
 };
-/// Called by spriteHook::draw with the vertex arrays of the sprite set (first quad: the body, numVertices in all).
-/// shadow: the bitmap is a shadow of the original drawn on its own.
-SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
-                   const frame::SpriteArrays* arrays = nullptr);
 /// Alpha of the pixels of a body: the shadow baked into a glSmartBitmap has alpha 0x40 (at most, in HD)
 constexpr GLfloat BODY_MIN_ALPHA = 0x40 / 255.f + 0.02f;
-/// The body of a tree leaning in the wind drawn now as given (DrawBody, minAlpha its alpha test): its soft edges take
-/// the shadow on the ground behind them in their share, as behind the effects. Without them an edge pixel that the
-/// alpha test lets through in one frame and not in the next would switch between the bright and the shaded ground.
-void addCover(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
 
-/// Statistics of the last frame with cast shadows (control channel)
+/// Statistics of the last frame with cast shadows
 struct Stats
 {
     unsigned casters = 0;
@@ -378,6 +373,54 @@ struct Stats
     /// per sprite costs about a microsecond where the clock source is the HPET (TSC unstable).
     double cpuMs = 0;
 };
-Stats getStats();
+
+/// The cast shadows of the objects of the images of the world: the sprites collected between beginObjects and
+/// endObjects and the GL objects of the passes for the current GL context. Its owner releases it with the GL context.
+class Renderer
+{
+public:
+    Renderer();
+    ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    /// GameWorldView::Draw: after the terrain and the roads, before the objects (takes the snapshot of the ground)
+    void beginObjects(const frame::FrameContext& context);
+    /// GameWorldView::Draw: after the objects, before the world look is applied (draws the shadows of this frame)
+    void endObjects();
+    /// True between beginObjects and endObjects while shown: shadow bitmaps are left out and silhouettes collected
+    bool isActive() const;
+
+    /// Called by spriteHook::draw with the vertex arrays of the sprite set (first quad: the body, numVertices in all).
+    /// shadow: the bitmap is a shadow of the original drawn on its own.
+    SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, bool shadow,
+                       const frame::SpriteArrays* arrays = nullptr);
+    /// The body of a tree leaning in the wind drawn now as given (DrawBody, minAlpha its alpha test): its soft edges
+    /// take the shadow on the ground behind them in their share, as behind the effects. Without them an edge pixel that
+    /// the alpha test lets through in one frame and not in the next would switch between the bright and the shaded
+    /// ground.
+    void addCover(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
+    /// True while a BlendScope exists and cast shadows are active: the sprites drawn put their cover into the shadows
+    bool isBlending() const;
+    /// True while a RockScope exists
+    bool isRockScopeActive() const;
+
+    /// Texture of the shadow of other objects on the objects of this frame (red: darkness, green: share of the shadow,
+    /// alpha: cover of the effects drawn over them, which keep out of it), in the size of the frame; 0 if there is none
+    GLuint getReceivedTexture() const;
+    /// Target for the effects of the objects (effectBatch::setCover) while the objects take on the shadows of others:
+    /// their alpha into that of getReceivedTexture. nullptr if they do not.
+    const effectBatch::Cover* getEffectCover() const;
+    /// Statistics of the last frame with cast shadows (control channel)
+    Stats getStats() const;
+
+    /// Deletes the GL objects (only forgets them if their context is gone) and what was collected; the next image
+    /// creates them again
+    void release() noexcept;
+
+private:
+    friend class detail::Scope;
+    std::unique_ptr<detail::State> state_;
+};
 
 } // namespace graphicsMod::castShadow

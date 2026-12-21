@@ -56,13 +56,22 @@ protected:
     Kind& operator=(const Kind&) = default;
 };
 
-/// A second target the effects are drawn into after the frame: bind makes it the target, blend sets the blending after
-/// each kind set its own (begin), unbind makes the frame the target again
-struct Cover
+/// A second target the effects are drawn into after the frame
+class Cover
 {
-    void (*bind)();
-    void (*blend)();
-    void (*unbind)();
+public:
+    /// Makes it the target
+    virtual void bind() const = 0;
+    /// Sets the blending after each kind set its own (Kind::begin)
+    virtual void blend() const = 0;
+    /// Makes the frame the target again
+    virtual void unbind() const = 0;
+
+protected:
+    Cover() = default;
+    ~Cover() = default;
+    Cover(const Cover&) = default;
+    Cover& operator=(const Cover&) = default;
 };
 /// Draws the effects into cover as well until set again (nullptr: none). cover is not owned and outlives its use.
 void setCover(const Cover* cover);

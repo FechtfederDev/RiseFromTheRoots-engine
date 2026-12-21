@@ -401,7 +401,8 @@ BOOST_AUTO_TEST_CASE(SpriteScopeRestores)
 
 BOOST_AUTO_TEST_CASE(FilterTakesTheSunnySideBackInTheShadowOfOthers)
 {
-    // The shadow of other objects on the objects (castShadow::getReceivedTexture) as the unit filterImage binds
+    // The shadow of other objects on the objects (castShadow::Renderer::getReceivedTexture) as the unit filterImage
+    // binds
     const glslTest::Interface filter =
       glslTest::parse(graphicsMod::glsl::Source("light/WallLight.filter.frag.glsl").text());
     BOOST_TEST_REQUIRE(filter.uniforms.count("received") == 1u);

@@ -21,20 +21,28 @@
 
 namespace cs = graphicsMod::castShadow;
 
+namespace {
+/// The cast shadows a test draws into (in the game the object hook owns them)
+struct ShadowsFixture
+{
+    cs::Renderer shadows;
+};
+} // namespace
+
 BOOST_AUTO_TEST_SUITE(CastShadowSuite)
 
-BOOST_AUTO_TEST_CASE(LevelAndFineValuesAreClampedAndNotShownWithoutLook)
+BOOST_FIXTURE_TEST_CASE(LevelAndFineValuesAreClampedAndNotShownWithoutLook, ShadowsFixture)
 {
     const unsigned level = cs::getLevel(), strength = cs::getStrength(), length = cs::getLength(),
                    soft = cs::getSoftness();
     cs::setLevel(9);
     BOOST_TEST(cs::getLevel() == cs::MAX_LEVEL);
     BOOST_TEST(!cs::isShown(graphicsMod::frame::current())); // no world look in the tests
-    BOOST_TEST(!cs::isActive());
+    BOOST_TEST(!shadows.isActive());
     // Without the look nothing is collected and no shadow bitmap left out
-    cs::beginObjects(graphicsMod::frame::current());
-    BOOST_TEST(!cs::isActive());
-    cs::endObjects();
+    shadows.beginObjects(graphicsMod::frame::current());
+    BOOST_TEST(!shadows.isActive());
+    shadows.endObjects();
     cs::setStrength(99);
     cs::setLength(11);
     cs::setSoftness(cs::MAX_FINE);
@@ -169,27 +177,27 @@ BOOST_AUTO_TEST_CASE(ToByteRoundsAsLround)
     BOOST_TEST(cs::toByte(std::numeric_limits<float>::quiet_NaN()) == 0);
 }
 
-BOOST_AUTO_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows)
+BOOST_FIXTURE_TEST_CASE(CastersAndReceiversDrawAsAlwaysWithoutCastShadows, ShadowsFixture)
 {
     // Without the world look (tests) the scopes of buildings and fields change nothing: every sprite, its shadow
     // bitmap included, is drawn as in the original
-    cs::beginObjects(graphicsMod::frame::current());
+    shadows.beginObjects(graphicsMod::frame::current());
     graphicsMod::spriteHook::Texture baked;
     baked.bakedShadow = true;
     const graphicsMod::spriteHook::Texture plain;
     {
-        const cs::Receiver field;
-        BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
-        BOOST_TEST((cs::onSprite(plain, 4, true) == cs::SpriteUse::Draw));
-        const cs::Caster building(DrawPoint(10, 20));
-        BOOST_TEST((cs::onSprite(plain, 8, false) == cs::SpriteUse::Draw));
+        const cs::Receiver field(shadows);
+        BOOST_TEST((shadows.onSprite(baked, 4, false) == cs::SpriteUse::Draw));
+        BOOST_TEST((shadows.onSprite(plain, 4, true) == cs::SpriteUse::Draw));
+        const cs::Caster building(shadows, DrawPoint(10, 20));
+        BOOST_TEST((shadows.onSprite(plain, 8, false) == cs::SpriteUse::Draw));
     }
-    BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
-    cs::endObjects();
-    BOOST_TEST(!cs::isActive());
+    BOOST_TEST((shadows.onSprite(baked, 4, false) == cs::SpriteUse::Draw));
+    shadows.endObjects();
+    BOOST_TEST(!shadows.isActive());
 }
 
-BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysWithoutCastShadows)
+BOOST_FIXTURE_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysWithoutCastShadows, ShadowsFixture)
 {
     namespace reg = graphicsMod::reg;
     BOOST_TEST(reg::entry(reg::Key::cast_shadow_rock_length).defaultValue == 200);
@@ -197,38 +205,55 @@ BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysW
     reg::set(reg::Key::cast_shadow_rock_length, 250);
     BOOST_TEST(cs::getRockLength() == 2.5f);
     // Without the world look (tests) a rock under its scope is drawn as in the original, its baked shadow included
-    cs::beginObjects(graphicsMod::frame::current());
+    shadows.beginObjects(graphicsMod::frame::current());
     graphicsMod::spriteHook::Texture baked;
     baked.bakedShadow = true;
     {
-        const cs::RockScope rock;
-        BOOST_TEST((cs::onSprite(baked, 4, false) == cs::SpriteUse::Draw));
+        const cs::RockScope rock(shadows);
+        BOOST_TEST((shadows.onSprite(baked, 4, false) == cs::SpriteUse::Draw));
     }
-    cs::endObjects();
-    BOOST_TEST(!cs::isActive());
+    shadows.endObjects();
+    BOOST_TEST(!shadows.isActive());
     reg::set(reg::Key::cast_shadow_rock_length, 50);
     BOOST_TEST(cs::getRockLength() == 1.f);
     reg::set(reg::Key::cast_shadow_rock_length, before);
 }
 
-BOOST_AUTO_TEST_CASE(RockScopeMarksTheSilhouetteOfRocksAlsoWithoutLongerShadow)
+BOOST_FIXTURE_TEST_CASE(RockScopeMarksTheSilhouetteOfRocksAlsoWithoutLongerShadow, ShadowsFixture)
 {
     namespace reg = graphicsMod::reg;
     const int before = reg::value(reg::Key::cast_shadow_rock_length);
     // The edge of a rock takes the shadow (ROCK_EDGE_MARK) at the lowest length too, not only above 100 percent
     reg::set(reg::Key::cast_shadow_rock_length, 100);
-    BOOST_TEST(!cs::isRockScopeActive());
+    BOOST_TEST(!shadows.isRockScopeActive());
     {
-        const cs::RockScope rock;
-        BOOST_TEST(cs::isRockScopeActive());
+        const cs::RockScope rock(shadows);
+        BOOST_TEST(shadows.isRockScopeActive());
         {
-            const cs::RockScope nested;
-            BOOST_TEST(cs::isRockScopeActive());
+            const cs::RockScope nested(shadows);
+            BOOST_TEST(shadows.isRockScopeActive());
         }
-        BOOST_TEST(cs::isRockScopeActive());
+        BOOST_TEST(shadows.isRockScopeActive());
     }
-    BOOST_TEST(!cs::isRockScopeActive());
+    BOOST_TEST(!shadows.isRockScopeActive());
     reg::set(reg::Key::cast_shadow_rock_length, before);
+}
+
+BOOST_AUTO_TEST_CASE(EachRendererKeepsItsOwnScopesAndReleasesWithoutAContext)
+{
+    cs::Renderer shadows, other;
+    {
+        const cs::RockScope rock(shadows);
+        BOOST_TEST(shadows.isRockScopeActive());
+        BOOST_TEST(!other.isRockScopeActive());
+    }
+    BOOST_TEST(!shadows.isRockScopeActive());
+    // Without a GL context its objects are only forgotten; nothing collected, no shadow on the objects
+    shadows.release();
+    BOOST_TEST(!shadows.isActive());
+    BOOST_TEST(shadows.getReceivedTexture() == 0u);
+    BOOST_TEST(shadows.getEffectCover() == nullptr);
+    BOOST_TEST(shadows.getStats().casters == 0u);
 }
 
 BOOST_AUTO_TEST_CASE(CompositeTellsTheEdgeOfRocksFromTheShadowOfShips)
@@ -273,7 +298,7 @@ BOOST_AUTO_TEST_CASE(RocksOfTheDecorationCastAsGranite)
     BOOST_TEST(!cs::isDecoRock(0, 511));
 }
 
-BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
+BOOST_FIXTURE_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels, ShadowsFixture)
 {
     namespace reg = graphicsMod::reg;
     constexpr std::array<reg::Key, 3> keys = {reg::Key::cast_shadow_building_length,
@@ -308,7 +333,7 @@ BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
     BOOST_TEST(cs::getBuildingStrength() == 0.25f);
     BOOST_TEST(cs::getBuildingBlurRadius() == 32.f);
     // Without the world look (tests) a building is drawn as in the original, the ground shade of its HD graphic too
-    cs::beginObjects(graphicsMod::frame::current());
+    shadows.beginObjects(graphicsMod::frame::current());
     graphicsMod::spriteHook::Texture hd;
     hd.hd = true;
     hd.bakedShadow = true;
@@ -316,11 +341,11 @@ BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
     hd.groundShade = 2;
     hd.groundBody = 3;
     {
-        const cs::Caster building(DrawPoint(10, 20), cs::Foot::Body);
-        BOOST_TEST((cs::onSprite(hd, 4, false) == cs::SpriteUse::Draw));
+        const cs::Caster building(shadows, DrawPoint(10, 20), cs::Foot::Body);
+        BOOST_TEST((shadows.onSprite(hd, 4, false) == cs::SpriteUse::Draw));
     }
-    cs::endObjects();
-    BOOST_TEST(!cs::isActive());
+    shadows.endObjects();
+    BOOST_TEST(!shadows.isActive());
     for(size_t i = 0; i < keys.size(); ++i)
         reg::set(keys[i], before[i]);
 }
@@ -338,7 +363,7 @@ BOOST_AUTO_TEST_CASE(CompositeReadsTheBufferOfTheBuildings)
     BOOST_TEST(composite.uniforms.at("uReceived").type == "sampler2D");
 }
 
-BOOST_AUTO_TEST_CASE(ObjectsTakeOnTheShadowOfOthersOnlyBySwitch)
+BOOST_FIXTURE_TEST_CASE(ObjectsTakeOnTheShadowOfOthersOnlyBySwitch, ShadowsFixture)
 {
     namespace reg = graphicsMod::reg;
     const int before = reg::value(reg::Key::cast_shadow_receive);
@@ -350,12 +375,12 @@ BOOST_AUTO_TEST_CASE(ObjectsTakeOnTheShadowOfOthersOnlyBySwitch)
     reg::set(reg::Key::cast_shadow_receive, 99);
     BOOST_TEST(cs::getReceiveRamp() == 64.f);
     // Without the world look (tests) nothing is collected and there is no shadow on the objects
-    cs::beginObjects(graphicsMod::frame::current());
-    BOOST_TEST(!cs::isActive());
+    shadows.beginObjects(graphicsMod::frame::current());
+    BOOST_TEST(!shadows.isActive());
     // and the effects draw into nothing else
-    BOOST_TEST(cs::getEffectCover() == nullptr);
-    cs::endObjects();
-    BOOST_TEST(cs::getReceivedTexture() == 0u);
+    BOOST_TEST(shadows.getEffectCover() == nullptr);
+    shadows.endObjects();
+    BOOST_TEST(shadows.getReceivedTexture() == 0u);
     reg::set(reg::Key::cast_shadow_receive, before);
 }
 
@@ -385,7 +410,7 @@ BOOST_AUTO_TEST_CASE(ShadowOfOthersOnAPointByTheHeightOfTheCaster)
     BOOST_TEST(cs::getReceivedShare(0.f, 0.f, lengthPerHeight, margin, ramp) == 0.f);
 }
 
-BOOST_AUTO_TEST_CASE(SpritesOnTheFacadeTakeOnTheShadowAsItsWall)
+BOOST_FIXTURE_TEST_CASE(SpritesOnTheFacadeTakeOnTheShadowAsItsWall, ShadowsFixture)
 {
     // A building with the foot line of its body at row 100 casting 1.5 times as long as the others, a sprite on its
     // facade (a donkey in its stall) drawn at row 60 with its own foot at row 90, behind that line
@@ -406,14 +431,14 @@ BOOST_AUTO_TEST_CASE(SpritesOnTheFacadeTakeOnTheShadowAsItsWall)
     // A sprite in front of the line (a pig in the yard) keeps its foot
     BOOST_TEST(cs::getFacadeFoot(line + 10.f, line) == line + 10.f);
     // Without cast shadows the scope changes nothing
-    cs::beginObjects(graphicsMod::frame::current());
+    shadows.beginObjects(graphicsMod::frame::current());
     glSmartBitmap image;
     {
-        const cs::FacadeScope facade(image, DrawPoint(10, 20));
+        const cs::FacadeScope facade(shadows, image, DrawPoint(10, 20));
         const graphicsMod::spriteHook::Texture plain;
-        BOOST_TEST((cs::onSprite(plain, 4, false) == cs::SpriteUse::Draw));
+        BOOST_TEST((shadows.onSprite(plain, 4, false) == cs::SpriteUse::Draw));
     }
-    cs::endObjects();
+    shadows.endObjects();
 }
 
 BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
@@ -436,7 +461,7 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
                boost::test_tools::per_element());
 }
 
-BOOST_AUTO_TEST_CASE(FramesOfABlendCastWithoutAJump)
+BOOST_FIXTURE_TEST_CASE(FramesOfABlendCastWithoutAJump, ShadowsFixture)
 {
     // The frame below casts the whole, the one coming in nothing at first
     BOOST_TEST(cs::getBlendCast(1.f) == 1.f);
@@ -445,12 +470,12 @@ BOOST_AUTO_TEST_CASE(FramesOfABlendCastWithoutAJump)
     BOOST_TEST(cs::getBlendCast(0.5f) == 1.f);
     BOOST_TEST(cs::getBlendCast(0.25f) == 0.5f);
     // Without cast shadows a frame of a blend puts no cover into them
-    cs::beginObjects(graphicsMod::frame::current());
+    shadows.beginObjects(graphicsMod::frame::current());
     {
-        const cs::BlendScope blend(0.25f);
-        BOOST_TEST(!cs::isBlending());
+        const cs::BlendScope blend(shadows, 0.25f);
+        BOOST_TEST(!shadows.isBlending());
     }
-    cs::endObjects();
+    shadows.endObjects();
 }
 
 BOOST_AUTO_TEST_CASE(LowerEdgesOfABodyWithoutItsGround)

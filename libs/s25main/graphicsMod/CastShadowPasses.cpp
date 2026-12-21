@@ -249,9 +249,8 @@ gl::Framebuffer makeFramebuffer(const glFramebuffer::Functions& fb, GLuint textu
     return fbo;
 }
 
-bool ensureGl(int width, int height)
+bool ensureGl(Gl& gl, const int width, const int height)
 {
-    Gl& gl = state().gl;
     if(reg::isFailed(reg::Key::cast_shadow))
         return false;
     try

@@ -175,14 +175,29 @@ namespace {
         fire::Renderer fireRenderer_;
     };
 
-    ObjectEffects& objectEffects()
+    /// What the hook keeps from image to image: the effects that replace sprites and the cast shadows of the objects,
+    /// released with the GL context
+    struct HookState
     {
-        static ObjectEffects effects;
-        static const bool registered =
-          (glContext::addReleaser([](bool /*contextCurrent*/) noexcept { effects.releaseGl(); }), true);
+        ObjectEffects effects;
+        castShadow::Renderer castShadows;
+        /// Hands the sprites drawn to the cast shadows from beginObjects to endObjects
+        std::optional<spriteHook::ShadowScope> spriteShadows;
+    };
+
+    HookState& hookState()
+    {
+        static HookState s;
+        static const bool registered = (glContext::addReleaser([](bool /*contextCurrent*/) noexcept {
+                                            s.effects.releaseGl();
+                                            s.castShadows.release();
+                                        }),
+                                        true);
         (void)registered;
-        return effects;
+        return s;
     }
+    ObjectEffects& objectEffects() { return hookState().effects; }
+    castShadow::Renderer& castShadows() { return hookState().castShadows; }
 
     /// Number of HD variants of the trees in the image drawn now (set by beginObjects), 1: none or switched off
     unsigned numTreeVariants = 1;
@@ -467,8 +482,10 @@ bool beginObjects(const GameWorldView& view)
     {
         // The objects cast their own shadows onto the ground drawn so far
         const frameProfile::Scope profileShadow(frameProfile::Shadow);
-        castShadow::beginObjects(frameContext());
+        castShadows().beginObjects(frameContext());
     }
+    hookState().spriteShadows.reset();
+    hookState().spriteShadows.emplace(castShadows());
     objectEffects().beginObjects();
     mapLook::beginObjects(frameContext(), view.getOffset());
     hdAssets::setVariantsShown(reg::value(reg::Key::hd_variants) != 0);
@@ -484,7 +501,7 @@ bool beginObjects(const GameWorldView& view)
         objectList::beginImage(key);
         effectBatch::begin();
         // (fire and smoke stay out of the shadows of other objects)
-        effectBatch::setCover(castShadow::getEffectCover());
+        effectBatch::setCover(castShadows().getEffectCover());
         // The sprites from one buffer object, with HD graphics or the look shown (the original draws them one by one)
         if(hdAssets::isActive() || frameContext().isLookShown())
             spriteBatch::begin();
@@ -517,8 +534,9 @@ void endObjects()
     objectList::endImage();
     {
         const frameProfile::Scope profileShadow(frameProfile::Shadow);
-        castShadow::endObjects();
+        castShadows().endObjects();
     }
+    hookState().spriteShadows.reset();
     // G-buffer: the bodies of the objects (in the mask pass with the G-buffer, else nothing)
     gbuffer::flushBodies();
     if(treesOfImage)
@@ -631,6 +649,11 @@ fire::Stats takeFireStats()
     return objectEffects().takeFireStats();
 }
 
+const castShadow::Renderer& getCastShadows()
+{
+    return castShadows();
+}
+
 NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& pos, noBase& obj)
     : list_(objectList::Kind::Node, &world, &obj, nullptr, pt, pos, 0.f,
             objectList::isRecording() && drawsOtherInMask(obj)),
@@ -684,7 +707,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     // The views of the far view add their spots for the own buildings of the viewer
     if(mapLook::isGlowing(frameContext()))
         farView::observeObject(frameContext(), farViewHooks::getViewsState().threads, world, obj, pos);
-    if(!castShadow::isActive())
+    if(!castShadows().isActive())
         return;
     // Cast shadows of the objects whose whole drawing casts with the foot of the node (their shadow bitmaps are left
     // out); fields lie on the ground and receive the shadows around
@@ -692,26 +715,26 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     {
         case GO_Type::Buildingsite:
             // (sign, stone and wares too; the building stands on the lower edge of its body)
-            caster_.emplace(pos, castShadow::Foot::Body);
+            caster_.emplace(castShadows(), pos, castShadow::Foot::Body);
             return;
         case GO_Type::Staticobject:
         case GO_Type::Envobject:
         {
-            caster_.emplace(pos);
+            caster_.emplace(castShadows(), pos);
             const auto& deco = *checkedCast<const noStaticObject*>(&obj);
             if(castShadow::isDecoRock(deco.getItemFile(), deco.getItemID()))
             {
-                rock_.emplace();
+                rock_.emplace(castShadows());
             } else if(castShadow::getDecoLength() > 1.f)
-                deco_.emplace();
+                deco_.emplace(castShadows());
             return;
         }
         case GO_Type::Sign:
         case GO_Type::Disappearingmapenvobject:
-        case GO_Type::Shipbuildingsite: caster_.emplace(pos); return;
+        case GO_Type::Shipbuildingsite: caster_.emplace(castShadows(), pos); return;
         case GO_Type::Grainfield:
-        case GO_Type::Grapefield: receiver_.emplace(); return;
-        case GO_Type::Granite: rock_.emplace(); return;
+        case GO_Type::Grapefield: receiver_.emplace(castShadows()); return;
+        case GO_Type::Granite: rock_.emplace(castShadows()); return;
         default: break;
     }
     // Buildings: their image stands on the lower edge of its body (also without a shadow bitmap of the original, the
@@ -722,11 +745,11 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         const auto* building = checkedCast<const noBuilding*>(&obj);
         if(const auto* image = dynamic_cast<const glSmartBitmap*>(&building->getBuildingImage()))
         {
-            body_.emplace(*image, pos);
-            facade_.emplace(*image, pos);
+            body_.emplace(castShadows(), *image, pos);
+            facade_.emplace(castShadows(), *image, pos);
         }
         // (the sails of a mill, the pigs of a pig farm)
-        ownShadow_.emplace();
+        ownShadow_.emplace(castShadows());
     }
 }
 
@@ -776,11 +799,12 @@ FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawP
 {
     if(farView::FightLight* fight = soldier_.getFight())
         fightSprites_.emplace(*fight);
-    if(castShadow::isActive())
+    if(castShadows().isActive())
     {
-        ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
+        ownShadow_.emplace(castShadows(),
+                           figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
         if(const glSmartBitmap* image = getBuildingImageAt(world, pt))
-            facade_.emplace(*image, pos);
+            facade_.emplace(castShadows(), *image, pos);
     }
     if(figure.getGOT() == GO_Type::NofCatapultman)
     {
@@ -808,21 +832,23 @@ FowScope::FowScope(const FOWObject& obj, const MapPoint pt, const DrawPoint& pos
 {
     if(numTreeVariants > 1 && obj.getType() == FoW_Type::Tree)
         variant_.emplace(hdAssets::chooseVariant(pt, numTreeVariants));
-    if(!castShadow::isActive())
+    if(!castShadows().isActive())
         return;
     switch(obj.getType())
     {
         case FoW_Type::Building:
         case FoW_Type::Buildingsite:
             // (the building stands on the lower edge of its body; sign and stone of a site cast with it)
-            caster_.emplace(pos, castShadow::Foot::Body);
+            caster_.emplace(castShadows(), pos, castShadow::Foot::Body);
             break;
-        case FoW_Type::Tree: caster_.emplace(pos); break;
+        case FoW_Type::Tree: caster_.emplace(castShadows(), pos); break;
         default: break;
     }
 }
 
 BorderScope::BorderScope() : maskLayer_(captureMask::Layer::Border) {}
+
+ConstructionAidScope::ConstructionAidScope() : shadow_(castShadows()) {}
 
 StoneScope::StoneScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& foot, const float altitude)
     : list_(objectList::Kind::Stone, &world, nullptr, nullptr, pt, foot, altitude),

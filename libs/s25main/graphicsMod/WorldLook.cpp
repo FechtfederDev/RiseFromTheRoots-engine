@@ -676,20 +676,21 @@ void DrawScope::drawMask(const Mask& mask)
             const unsigned width = mask.width, height = mask.height;
             const float farShare = mask.farShare;
             const MaskChannels channels = mask.groundLayers ? MaskChannels::Alpha : MaskChannels::All;
-            chain->setSourceFilter(
-              [recordLight, farDither, farShare, width, height, channels](unsigned image, unsigned maskTexture) {
-                  if(recordLight)
-                      graphicsMod::wallLight::filterImage(image, maskTexture,
-                                                          graphicsMod::castShadow::getReceivedTexture(), width, height);
-                  graphicsMod::PostChain* const filtered = state().chain.get();
-                  if(farDither && filtered)
-                  {
-                      filtered->continueMask();
-                      drawNeutralMask(farShare, width, height, channels);
-                      graphicsMod::mapLook::drawObjectLayers();
-                      filtered->endMask();
-                  }
-              });
+            chain->setSourceFilter([recordLight, farDither, farShare, width, height, channels](unsigned image,
+                                                                                               unsigned maskTexture) {
+                if(recordLight)
+                    graphicsMod::wallLight::filterImage(image, maskTexture,
+                                                        graphicsMod::objectHook::getCastShadows().getReceivedTexture(),
+                                                        width, height);
+                graphicsMod::PostChain* const filtered = state().chain.get();
+                if(farDither && filtered)
+                {
+                    filtered->continueMask();
+                    drawNeutralMask(farShare, width, height, channels);
+                    graphicsMod::mapLook::drawObjectLayers();
+                    filtered->endMask();
+                }
+            });
         }
         chain->endMask();
     } catch(const std::exception& e)

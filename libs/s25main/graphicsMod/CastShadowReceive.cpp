@@ -38,22 +38,8 @@ namespace {
     const graphicsMod::glsl::Source RECEIVE_VERTEX_SHADER("light/CastShadow.receive.vert.glsl");
     const graphicsMod::glsl::Source RECEIVE_SHADER("light/CastShadow.receive.frag.glsl");
 
-    // getEffectCover: the alpha of the effects into that of the snapshot of the ground (cleared when the objects began)
-    void bindCover()
-    {
-        State& s = state();
-        glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &s.coverPrevFbo);
-        s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, s.gl.groundFbo.get());
-        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
-    }
+    /// The cover of the effects and of the trees leaning in the wind over that in the alpha of the ground
     void blendCover() { glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); }
-    void unbindCover()
-    {
-        const State& s = state();
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        s.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(s.coverPrevFbo));
-    }
-    constexpr effectBatch::Cover EFFECT_COVER = {bindCover, blendCover, unbindCover};
 
     /// Appends the vertices of a visible sprite for the receive pass: the rows above its foot (per strip of the foot
     /// line of a body) with the place their sun ray meets the ground as the silhouette is sheared, the rows below it
@@ -147,9 +133,22 @@ namespace {
     }
 } // namespace
 
-const effectBatch::Cover& effectCover()
+void EffectCover::bind() const
 {
-    return EFFECT_COVER;
+    glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &state_.coverPrevFbo);
+    state_.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, state_.gl.groundFbo.get());
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+}
+
+void EffectCover::blend() const
+{
+    blendCover();
+}
+
+void EffectCover::unbind() const
+{
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    state_.gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(state_.coverPrevFbo));
 }
 
 void collectReceiver(State& s, ReceiverDraw draw, const frame::SpriteArrays* arrays)

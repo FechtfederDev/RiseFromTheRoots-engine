@@ -11,6 +11,7 @@
 
 #include "Point.h"
 #include "graphicsMod/CastShadow.h"
+#include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/core/GlFramebuffer.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -164,8 +165,25 @@ struct Gl
     gl::Buffer coverBuffer;
 };
 
+/// getEffectCover: the alpha of the effects into that of the snapshot of the ground (cleared when the objects began)
+class EffectCover final : public effectBatch::Cover
+{
+public:
+    explicit EffectCover(State& state) : state_(state) {}
+    void bind() const override;
+    void blend() const override;
+    void unbind() const override;
+
+private:
+    State& state_;
+};
+
 struct State
 {
+    State() : effectCover(*this) {}
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
+
     bool active = false;
     /// Share of the darkness kept in the far view of this frame (frame::FrameContext::farViewKeep); at 0 the frame
     /// is silent: the shadows of the original stay left out, nothing is collected or drawn
@@ -229,12 +247,11 @@ struct State
     /// The alpha of the snapshot of the ground takes on the effects of this frame (getEffectCover)
     bool hasCover = false;
     GLint coverPrevFbo = 0;
+    EffectCover effectCover;
     Gl gl;
     Stats stats;
 };
 
-/// The state of the cast shadows; its GL objects go with the GL context
-State& state();
 void clearReceivers(State& s);
 
 // CastShadow.cpp
@@ -259,8 +276,6 @@ void drawSilhouettes(const State& s, const std::vector<Run>& runs, bool building
 
 // CastShadowReceive.cpp: the shadows on the flat objects (Receiver) and on the objects (getReceiveRamp)
 
-/// getEffectCover: the alpha of the effects into that of the snapshot of the ground (cleared when the objects began)
-const effectBatch::Cover& effectCover();
 /// Keeps a sprite whose vertex arrays are set now (draw.count of them) for drawReceivers
 void collectReceiver(State& s, ReceiverDraw draw, const frame::SpriteArrays* arrays);
 /// Draws the sprites of the flat objects into the snapshot of the ground, as they were drawn into the frame (same
@@ -292,7 +307,7 @@ gl::Texture makeTexture(int width, int height, GLint filter);
 gl::Framebuffer makeFramebuffer(const glFramebuffer::Functions& fb, GLuint texture);
 /// Programs, functions and buffers of the size of the current viewport. False if the driver lacks something
 /// (then the shadows of the original are drawn).
-bool ensureGl(int width, int height);
+bool ensureGl(Gl& gl, int width, int height);
 /// Clears the colour buffer of the framebuffer bound now to 0, also outside the scissor box
 void clearBuffer(GLbitfield mask);
 /// The shadows of the objects collected in s onto the frame bound now (endObjects; viewport: that of the frame, the

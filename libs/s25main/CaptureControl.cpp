@@ -927,7 +927,7 @@ namespace {
     json::value shadowInfo()
     {
         namespace cs = graphicsMod::castShadow;
-        const cs::Stats stats = cs::getStats();
+        const cs::Stats stats = graphicsMod::objectHook::getCastShadows().getStats();
         return json::object{{"level", cs::getLevel()},
                             {"strength", cs::getStrength()},
                             {"length", cs::getLength()},
