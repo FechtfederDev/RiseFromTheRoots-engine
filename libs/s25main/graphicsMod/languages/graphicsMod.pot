@@ -13,6 +13,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "%1% (experimental)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/SwitchNotice.cpp
 msgid "%1% not available: %2%"
 msgstr ""
@@ -342,6 +346,10 @@ msgstr ""
 msgid "New look (F5)"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Next texture pack, saved in [graphics_mod] hd_package_id"
+msgstr ""
+
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr ""
@@ -558,6 +566,14 @@ msgstr ""
 #: libs/s25main/graphicsMod/ModKeys.cpp
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Terrain shader"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "No texture pack"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Texture pack"
 msgstr ""
 
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp

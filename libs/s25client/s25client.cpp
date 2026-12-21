@@ -25,6 +25,7 @@
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/WorldLook.h"
 #include "hd/HdAssets.h"
+#include "hd/HdPackages.h"
 #include "helpers/format.hpp"
 #include "mygettext/mygettext.h"
 #include "ogl/glAllocator.h"
@@ -464,13 +465,13 @@ int runProgram(po::variables_map& options)
         if(options.count("control") && !capture::start(options["control"].as<std::string>()))
             return 1;
 
-        // HD graphics: --hd or the package from the settings of the graphics mod. The soft player color is part of the
-        // textures made from it.
+        // HD graphics: --hd or the package folder from the settings of the graphics mod, with the package chosen in the
+        // settings. The soft player color is part of the textures made from it.
         const std::string hdPackage =
           options.count("hd") ? options["hd"].as<std::string>() : SETTINGS.getGraphicsMod().hdPackage;
         hdAssets::setPlayerSmooth(
           static_cast<unsigned>(SETTINGS.getGraphicsMod().get(graphicsMod::reg::Key::hd_player_smooth)));
-        if(!hdPackage.empty() && !hdAssets::load(hdPackage))
+        if(!hdPackage.empty() && !hdAssets::loadPackages(hdPackage, SETTINGS.getGraphicsMod().hdPackageId))
             return 1;
 
         // Font of the texts over the buildings: --overlay-font or the folder from the settings; without a usable
@@ -560,7 +561,7 @@ int main(int argc, char** argv)
         ("ai", po::value<std::vector<std::string>>(),"AI player(s) to add")
         ("autostart", "Start the given map as single player game without lobby interaction")
         ("control", po::value<std::string>(), "Capture mode: deterministic game controlled via this Unix socket")
-        ("hd", po::value<std::string>(), "HD graphics from this package folder (hd.json), toggled with F6")
+        ("hd", po::value<std::string>(), "HD graphics: package folder (hd.json) or folder of packages, toggled with F6")
         ("look", po::value<std::string>(), "Shade the game world with this look package (look.json)")
         ("overlay-font", po::value<std::string>(), "Free font for the texts over the buildings (font folder)")
         ("shaders", "Shaders of the world (water, terrain, coast, lava) also without a look package, F7 switches them")

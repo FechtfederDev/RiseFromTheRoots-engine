@@ -153,8 +153,10 @@ struct DirectTexture
 /// Bitmaps of an archive loaded before under this id are forgotten.
 void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive);
 /// Create the HD textures of the given sprites and of the directly drawn bitmaps now instead of on first use
-/// (called after filling the sprite caches at game start)
+/// (called after filling the sprite caches at game start). The sprites are kept for repeatPreload.
 void preload(const std::vector<glSmartBitmap*>& sprites);
+/// Preload again with the sprites of the last preload that still exist (after loading another package)
+void repeatPreload();
 /// HD texture for the given bitmap in the current area or nullptr if it has no HD layer (draw the original then)
 const Texture* getTexture(const glSmartBitmap& bmp);
 /// HD texture for a single bitmap in the current area or nullptr (draw the original then)

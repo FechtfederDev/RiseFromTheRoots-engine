@@ -22,8 +22,11 @@ struct GraphicsModSettings
 {
     static constexpr const char* SECTION_NAME = "graphics_mod";
 
-    /// HD package folder (hd.json) loaded at start, empty: none. The command line option --hd takes precedence.
+    /// HD package folder loaded at start: one package (hd.json) or one in each sub folder (hdAssets::loadPackages),
+    /// empty: none. The command line option --hd takes precedence.
     std::string hdPackage;
+    /// Id of the HD package chosen in the menu (hdAssets::selectPackage), empty: the default package
+    std::string hdPackageId;
     /// Look package folder (look.json) loaded at start, empty: none. The command line option --look takes precedence.
     std::string lookPackage;
     /// Font folder (overlay_font.txt and its atlases) for the texts over the buildings, empty: original font. The

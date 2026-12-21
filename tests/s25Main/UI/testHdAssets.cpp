@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "hd/HdAssets.h"
+#include "hd/HdPackages.h"
 #include "hd/HdPng.h"
+#include "helpers/OptionalIO.h"
 #include "ogl/glSmartBitmap.h"
 #include "resources/ResourceId.h"
 #include "uiHelper/uiHelpers.hpp"
@@ -693,6 +695,186 @@ BOOST_AUTO_TEST_CASE(WallLightRange)
     BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
     BOOST_TEST(hdAssets::getLightRange() == hdAssets::DEFAULT_LIGHT_RANGE);
     BOOST_TEST(hdAssets::getNumLightMaps() == 0u);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+/// Several packages in one folder: each sub folder with a description is one
+struct HdPackagesFixture : HdFixture
+{
+    /// Package in the sub folder with an entry for archive[1] and the given head fields
+    bfs::path addPackage(const std::string& folder, const std::string& archive, const std::string& head)
+    {
+        const bfs::path packageDir = dir / folder;
+        bfs::create_directories(packageDir);
+        writePng(packageDir / "img.png", PixelBufferBGRA(8, 6, ColorBGRA(0xFF808080)));
+        writePackage(packageDir, entry(archive, 1, "img.png", 2), 1, head);
+        return packageDir;
+    }
+    static std::string head(const std::string& id, const std::string& title, bool isExperimental)
+    {
+        return "\"id\": \"" + id + "\", \"titel\": \"" + title
+               + "\", \"experimentell\": " + (isExperimental ? "true" : "false") + ", ";
+    }
+    static std::vector<std::string> getIds(const std::vector<hdAssets::PackageInfo>& packages)
+    {
+        std::vector<std::string> ids;
+        for(const hdAssets::PackageInfo& package : packages)
+            ids.push_back(package.id);
+        return ids;
+    }
+};
+
+BOOST_FIXTURE_TEST_SUITE(HdPackages, HdPackagesFixture)
+
+BOOST_AUTO_TEST_CASE(PackagesOfAFolderAreItsSubFolders)
+{
+    addPackage("uhd", "testarch", head("uhd-exp", "Experimental UHD", true));
+    addPackage("welt61", "testarch", head("oshd", "Open Source HD", false));
+    // Without head fields: the name of the folder
+    addPackage("plain", "testarch", "");
+    bfs::create_directories(dir / "no-package");
+    bfs::create_directories(dir / "broken");
+    boost::nowide::ofstream((dir / "broken" / "hd.json").string()) << "{";
+    BOOST_TEST(hdAssets::findPackages(dir.get().string()).size() == 3u);
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("broken", false);
+    // The same id again
+    addPackage("zcopy", "testarch", head("oshd", "Copy", false));
+
+    const auto packages = hdAssets::findPackages(dir.get().string());
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("the id oshd is also that of", false);
+    BOOST_TEST(getIds(packages) == (std::vector<std::string>{"oshd", "plain", "uhd-exp"}),
+               boost::test_tools::per_element());
+    BOOST_TEST_REQUIRE(packages.size() == 3u);
+    BOOST_TEST(packages[0].title == "Open Source HD");
+    BOOST_TEST(!packages[0].isExperimental);
+    BOOST_TEST(packages[0].dir == (dir / "welt61").string());
+    BOOST_TEST(packages[1].title == "plain");
+    BOOST_TEST(packages[2].isExperimental);
+    BOOST_TEST(packages[2].numEntries == 1u);
+}
+
+BOOST_AUTO_TEST_CASE(FolderWithDescriptionIsOnePackage)
+{
+    addPackage("other", "testarch", head("uhd-exp", "Experimental UHD", true));
+    writePackage(dir, entry("testarch", 1, "img.png", 2) + ", " + entry("otherarch", 1, "img.png", 2));
+    const auto packages = hdAssets::findPackages(dir.get().string());
+    BOOST_TEST_REQUIRE(packages.size() == 1u);
+    BOOST_TEST(packages[0].id == dir.get().filename().string());
+    BOOST_TEST(packages[0].title == packages[0].id);
+    BOOST_TEST(packages[0].numEntries == 2u);
+    BOOST_TEST(hdAssets::findPackages((dir / "missing").string()).empty());
+    BOOST_TEST(hdAssets::findPackages((dir / "other" / "img.png").string()).empty());
+}
+
+BOOST_AUTO_TEST_CASE(DefaultChoice)
+{
+    using hdAssets::PackageInfo;
+    const auto package = [](const std::string& id, bool isExperimental) {
+        PackageInfo info;
+        info.id = id;
+        info.isExperimental = isExperimental;
+        return info;
+    };
+    BOOST_TEST(!hdAssets::choosePackage({}, "oshd"));
+    const std::vector<PackageInfo> packages = {package("a-exp", true), package("b", false), package("oshd", false),
+                                               package("uhd-exp", true)};
+    BOOST_TEST(hdAssets::choosePackage(packages, "uhd-exp") == 3u);
+    // Unknown or no id: the default package
+    BOOST_TEST(hdAssets::choosePackage(packages, "unknown") == 2u);
+    BOOST_TEST(hdAssets::choosePackage(packages, "") == 2u);
+    // Without it the first one that is not experimental, else the first one
+    BOOST_TEST(hdAssets::choosePackage({package("a-exp", true), package("b", false)}, "") == 1u);
+    BOOST_TEST(hdAssets::choosePackage({package("a-exp", true), package("c-exp", true)}, "unknown") == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(SwitchLoadsTheOtherPackage)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // The experimental package has an HD version of otherarch only
+    addPackage("welt61", "testarch", head("oshd", "Open Source HD", false));
+    addPackage("uhd", "otherarch", head("uhd-exp", "Experimental UHD", true));
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "unknown"));
+    BOOST_TEST_REQUIRE(hdAssets::getActivePackage());
+    BOOST_TEST(hdAssets::getActivePackage()->id == "oshd");
+    BOOST_TEST(hdAssets::getNextPackageId() == "uhd-exp");
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("package uhd-exp \"Experimental UHD\" (experimental) with 1 entries", false);
+
+    const auto archive = makeArchive(), other = makeArchive();
+    const auto loadArchives = [&]() {
+        hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+        hdAssets::onArchiveLoaded(ResourceId("otherarch"), *other);
+    };
+    loadArchives();
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archive)[1]);
+    glSmartBitmap sprite;
+    sprite.add(&bmp);
+    hdAssets::preload({&sprite});
+    {
+        const hdAssets::WorldScope world;
+        BOOST_TEST(hdAssets::getTexture(sprite));
+        BOOST_TEST(!hdAssets::getDirectTexture(getBitmap(*other)));
+    }
+
+    // HD hidden stays hidden
+    hdAssets::setShown(false);
+    BOOST_TEST(hdAssets::selectPackage("uhd-exp"));
+    BOOST_TEST(hdAssets::getActivePackage()->id == "uhd-exp");
+    BOOST_TEST(!hdAssets::isShown());
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("switched to package uhd-exp", false);
+    hdAssets::setShown(true);
+    loadArchives();
+    {
+        // A graphic without HD version in the active package is the original, also if another package has one
+        const hdAssets::WorldScope world;
+        BOOST_TEST(!hdAssets::getTexture(sprite));
+        BOOST_TEST(!hdAssets::getDirectTexture(bmp));
+        BOOST_TEST(hdAssets::getDirectTexture(getBitmap(*other)));
+    }
+    BOOST_TEST(hdAssets::getNextPackageId() == "oshd");
+
+    // Unknown id: the active package stays
+    BOOST_TEST(!hdAssets::selectPackage("unknown"));
+    BOOST_TEST(hdAssets::getActivePackage()->id == "uhd-exp");
+    BOOST_TEST(hdAssets::getNumEntries() == 1u);
+    sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(SwitchPreloadsTheSpritesAgain)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    addPackage("a", "testarch", head("oshd", "A", false));
+    addPackage("b", "testarch", head("other", "B", false));
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), ""));
+    const auto archive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archive)[1]);
+    glSmartBitmap sprite, resetSprite;
+    sprite.add(&bmp);
+    resetSprite.add(&bmp);
+    hdAssets::preload({&sprite, &resetSprite});
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("1 layers match the loaded graphics, 2 textures", false);
+    // The new package matches the archives loaded so far (none of the loader here)
+    BOOST_TEST(hdAssets::selectPackage("other"));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("0 layers match the loaded graphics, 0 textures", false);
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    // A sprite reset since the preload is left out, also when it is filled again (the next preload names it)
+    resetSprite.reset();
+    resetSprite.add(&bmp);
+    hdAssets::repeatPreload();
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("1 layers match the loaded graphics, 1 textures", false);
+    sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(NoPackageInTheFolder)
+{
+    bfs::create_directories(dir / "empty");
+    BOOST_TEST(!hdAssets::loadPackages(dir.get().string(), ""));
+    BOOST_TEST(!hdAssets::isLoaded());
+    BOOST_TEST(!hdAssets::getActivePackage());
+    BOOST_TEST(hdAssets::getNextPackageId().empty());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -9,8 +9,12 @@
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
+#include "controls/ctrlTextButton.h"
 #include "graphicsMod/GraphicsModMenu.h"
+#include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
+#include "hd/HdPackages.h"
+#include "helpers/format.hpp"
 #include "helpers/toString.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
@@ -27,6 +31,8 @@ enum
     ID_grpGroups = 1,
     ID_btDefaults,
     ID_txtHint,
+    ID_txtPackage,
+    ID_btPackage,
     ID_grpCategory = 10, // + group
     ID_txtRow = 100,     // + index of the item
     ID_grpRow = 1000,    // + index of the item
@@ -47,6 +53,10 @@ constexpr unsigned buttonSpacing = 2;
 constexpr int right = left;
 /// Group shown above the others (Neue Optik, Farbwelt)
 constexpr unsigned topGroup = 0;
+/// Rows of the top group besides the items of the menu: the HD package
+constexpr unsigned numExtraTopRows = 1;
+/// The package button is as wide as five stage buttons
+constexpr unsigned packageButtonWidth = (5 * (levelButtonWidth + buttonSpacing)) - buttonSpacing;
 
 unsigned getGroupOf(const menu::Item& item)
 {
@@ -72,7 +82,7 @@ Extent getWindowSize()
         if(rows[g] > 0)
             numGroups++;
     }
-    const unsigned contentTop = top + rows[topGroup] * rowHeight + 10;
+    const unsigned contentTop = top + (rows[topGroup] + numExtraTopRows) * rowHeight + 10;
     const unsigned bottom = contentTop + std::max(maxRows, numGroups) * rowHeight + 8;
     // Room for the item with the most stages (at least 5)
     unsigned maxStages = 5;
@@ -104,6 +114,12 @@ std::string getStageTooltip(const menu::Item& item, unsigned value)
     if(!saved)
         tooltip += std::string("\n") + _("Like the key, not saved");
     return tooltip;
+}
+
+/// Name of an HD package in the menu
+std::string getPackageLabel(const hdAssets::PackageInfo& package)
+{
+    return package.isExperimental ? helpers::format(_("%1% (experimental)"), package.title) : package.title;
 }
 
 /// Value of the item with the defaults of the register
@@ -160,6 +176,10 @@ iwGraphicsMod::iwGraphicsMod()
         addRow(*this, i, pos);
         pos.y += rowHeight;
     }
+    addText(ID_txtPackage, pos + DrawPoint(0, 4), _("Texture pack"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    addTextButton(ID_btPackage, DrawPoint(stagesX, pos.y), Extent(packageButtonWidth, ctrlHeight), TextureColor::Grey,
+                  "", NormalFont, _("Next texture pack, saved in [graphics_mod] hd_package_id"));
+    pos.y += rowHeight;
     const int contentTop = pos.y + 10;
 
     // Groups on the left, their items on the right (one group shown)
@@ -239,6 +259,11 @@ void iwGraphicsMod::msgGroupOptionGroupChange(unsigned /*group_id*/, const unsig
 
 void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
 {
+    if(ctrl_id == ID_btPackage)
+    {
+        selectNextPackage();
+        return;
+    }
     if(ctrl_id != ID_btDefaults)
         return;
     switches::restoreDefaults(SETTINGS.getGraphicsMod());
@@ -262,6 +287,16 @@ void iwGraphicsMod::setItem(const unsigned index, const unsigned value)
     updateRows();
 }
 
+void iwGraphicsMod::selectNextPackage()
+{
+    const std::string id = hdAssets::getNextPackageId();
+    if(id.empty() || !hdAssets::selectPackage(id))
+        return;
+    SETTINGS.getGraphicsMod().hdPackageId = id;
+    SETTINGS.save();
+    updatePackageRow();
+}
+
 void iwGraphicsMod::showGroup(const unsigned group)
 {
     shownGroup_ = group;
@@ -283,4 +318,13 @@ void iwGraphicsMod::updateRows()
         showStage(*getRowGroup(*this, i), menu::getCurrent(items[i]));
         getRowText(*this, i)->setTextColor(menu::isAvailable(items[i]) ? COLOR_YELLOW : COLOR_GREY);
     }
+    updatePackageRow();
+}
+
+void iwGraphicsMod::updatePackageRow()
+{
+    const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
+    getCtrl<ctrlTextButton>(ID_btPackage)->setText(active ? getPackageLabel(*active) : _("No texture pack"));
+    // Something to choose from only with two packages or more
+    getCtrl<ctrlText>(ID_txtPackage)->setTextColor(hdAssets::getPackages().size() > 1 ? COLOR_YELLOW : COLOR_GREY);
 }

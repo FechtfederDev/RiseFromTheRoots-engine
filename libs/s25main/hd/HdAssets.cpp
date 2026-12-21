@@ -112,6 +112,9 @@ namespace {
         /// Number of entries with a height and with a normal map, bytes of their textures uploaded (without mipmaps)
         unsigned numHeightMaps = 0, numNormalMaps = 0;
         size_t geometryBytes = 0;
+        /// Sprites of the last preload in its order, and those of them not reset or destroyed since
+        std::vector<const glSmartBitmap*> preloadOrder;
+        std::unordered_set<const glSmartBitmap*> preloaded;
     };
 
     unsigned idx(Area area) { return static_cast<unsigned>(area); }
@@ -1146,6 +1149,15 @@ void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive)
 void preload(const std::vector<glSmartBitmap*>& sprites)
 {
     State& s = state();
+    s.preloadOrder.assign(sprites.begin(), sprites.end());
+    s.preloaded.clear();
+    s.preloaded.insert(sprites.begin(), sprites.end());
+    repeatPreload();
+}
+
+void repeatPreload()
+{
+    State& s = state();
     if(!s.loaded)
         return;
     const auto start = std::chrono::steady_clock::now();
@@ -1156,8 +1168,10 @@ void preload(const std::vector<glSmartBitmap*>& sprites)
     // Sprites of the world
     const unsigned world = idx(Area::World);
     std::unordered_set<const libsiedler2::ArchivItem_BitmapBase*> inSprites;
-    for(const glSmartBitmap* sprite : sprites)
+    for(const glSmartBitmap* sprite : s.preloadOrder)
     {
+        if(!s.preloaded.contains(sprite))
+            continue;
         bool hasLayer = false;
         for(const glBitmapItem& item : sprite->getItems())
         {
@@ -1251,6 +1265,7 @@ void extendToMargin(const int m, const Extent& size, Rect& dstArea, Rect& srcAre
 
 void forget(const glSmartBitmap& bmp)
 {
+    state().preloaded.erase(&bmp);
     for(auto& textures : state().textures)
     {
         if(textures.empty())

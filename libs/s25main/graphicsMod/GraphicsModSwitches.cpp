@@ -73,8 +73,8 @@ namespace graphicsMod { namespace switches {
     const std::vector<std::string>& getOtherKeys()
     {
         static const std::vector<std::string> keys = {
-          "hd_package", "look_package", "overlay_font",       "all_key",  "hd_key",
-          "shader_key", "feature_key",  "feature_key_target", "dev_menu", "wall_light_k"};
+          "hd_package", "hd_package_id", "look_package",       "overlay_font", "all_key",     "hd_key",
+          "shader_key", "feature_key",   "feature_key_target", "dev_menu",     "wall_light_k"};
         return keys;
     }
 
