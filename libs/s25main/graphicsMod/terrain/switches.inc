@@ -120,9 +120,6 @@ GM_SWITCH(deco_wasteland, Deco, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "20
 GM_SWITCH(deco_winter, Deco, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
           gettext_noop("In the winter world"))
-GM_SWITCH(deco_sand, Deco, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-02",
-          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
-          gettext_noop("On sand and desert (0 off)"))
 GM_SWITCH(deco_wasteland_look, Deco, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
           gettext_noop("Wasteland look"))

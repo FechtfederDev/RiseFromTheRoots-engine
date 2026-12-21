@@ -47,7 +47,7 @@ namespace {
         unsigned s2Id;
         Profile profile;
     };
-    constexpr std::array<ProfileEntry, 9> PROFILES_GREENLAND = {{
+    constexpr std::array<ProfileEntry, 8> PROFILES_GREENLAND = {{
       {0x08, {0.9f, 0.f, 0.f, 0.f, 1.0f, 0.06f, 0.22f, 1.f}},    // meadow 1
       {0x09, {0.95f, 0.f, 0.f, 0.f, 1.1f, 0.0f, 0.26f, 1.f}},    // meadow 2
       {0x0A, {0.85f, 0.f, 0.f, 0.f, 0.95f, 0.12f, 0.16f, 1.f}},  // meadow 3
@@ -55,12 +55,11 @@ namespace {
       {0x00, {0.55f, 0.f, 0.f, 0.08f, 0.9f, 0.55f, 0.03f, 1.f}}, // savannah
       {0x0E, {0.40f, 0.f, 0.04f, 0.18f, 0.75f, 0.8f, 0.f, 1.f}}, // steppe
       {0x12, {0.60f, 0.f, 0.f, 0.f, 0.8f, 0.15f, 0.08f, 1.1f}},  // mountain meadow
-      {0x04, {0.06f, 0.f, 0.f, 0.3f, 0.6f, 1.f, 0.f, 0.9f}},     // desert (walkable)
       {0x22, {0.03f, 0.16f, 0.f, 0.f, 0.5f, 0.6f, 0.f, 1.5f}},   // flat mountain: sparse scree, no pebbles
     }};
     // Wasteland (default): grass, dark stones, short cracks and dust, fewer and fainter by the stage of the look
     // (getWastelandCalm)
-    constexpr std::array<ProfileEntry, 9> PROFILES_WASTELAND = {{
+    constexpr std::array<ProfileEntry, 7> PROFILES_WASTELAND = {{
       {0x00, {0.45f, 0.36f, 0.30f, 0.25f, 0.75f, 0.8f, 0.f, 1.2f}}, // dark steppe
       {0x0E, {0.40f, 0.36f, 0.32f, 0.3f, 0.7f, 0.85f, 0.f, 1.2f}},  // light steppe
       {0x08, {0.70f, 0.2f, 0.08f, 0.05f, 0.85f, 0.5f, 0.03f, 1.f}}, // pasture 1
@@ -68,8 +67,6 @@ namespace {
       {0x0A, {0.68f, 0.22f, 0.1f, 0.05f, 0.8f, 0.55f, 0.03f, 1.f}},
       {0x0F, {0.60f, 0.14f, 0.03f, 0.05f, 0.85f, 0.45f, 0.18f, 1.f}},  // pasture with flowers
       {0x12, {0.45f, 0.32f, 0.05f, 0.05f, 0.75f, 0.55f, 0.02f, 1.2f}}, // alpine pasture
-      {0x04, {0.08f, 0.f, 0.42f, 0.35f, 0.55f, 1.f, 0.f, 1.4f}},       // wasteland 1
-      {0x07, {0.08f, 0.f, 0.42f, 0.35f, 0.55f, 1.f, 0.f, 1.4f}},       // wasteland 2
     }};
     // END DECO PROFILES
 
@@ -451,18 +448,8 @@ bool isShown(const graphicsMod::frame::FrameContext& context)
            && context.isLookActive() && !captureMask::isActive();
 }
 
-bool hasSandDecoration()
-{
-    // The switch is looked up by its key, without it the sand is decorated
-    static const reg::Entry* const entry = reg::find("deco_sand");
-    return !entry || reg::value(reg::keyOf(*entry)) != 0;
-}
-
 std::optional<Profile> getProfile(Landscape landscape, unsigned s2Id)
 {
-    // (the deserts and beaches of the greenland and the sand of the wasteland: S2 terrains 4 and 7)
-    if((s2Id == 0x04 || s2Id == 0x07) && landscape != Landscape::Winter && !hasSandDecoration())
-        return std::nullopt;
     const auto find = [s2Id](const auto& table) -> std::optional<Profile> {
         for(const ProfileEntry& e : table)
         {
@@ -473,11 +460,7 @@ std::optional<Profile> getProfile(Landscape landscape, unsigned s2Id)
     };
     switch(landscape)
     {
-        case Landscape::Greenland:
-            // (the second desert, S2 terrain 7, has the texture of the first: decorated alike with deco_bare)
-            if(s2Id == 0x07 && static_cast<unsigned>(reg::value(reg::Key::deco_bare)) > 0)
-                return getProfile(landscape, 0x04);
-            return find(PROFILES_GREENLAND);
+        case Landscape::Greenland: return find(PROFILES_GREENLAND);
         case Landscape::Wasteland: return find(PROFILES_WASTELAND);
         case Landscape::Winter: break;
     }

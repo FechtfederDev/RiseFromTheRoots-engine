@@ -690,10 +690,6 @@ msgstr ""
 msgid "Cloud shadows: clouds stand still (measurements)"
 msgstr ""
 
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "On sand and desert (0 off)"
-msgstr ""
-
 #: libs/s25main/graphicsMod/ColourWorld.cpp
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Original"

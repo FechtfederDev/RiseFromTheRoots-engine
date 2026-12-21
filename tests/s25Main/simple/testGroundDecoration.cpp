@@ -4,7 +4,6 @@
 
 #include "GlslInterface.h"
 #include "graphicsMod/GroundDecoration.h"
-#include "graphicsMod/Register.h"
 #include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
@@ -29,21 +28,22 @@ BOOST_AUTO_TEST_CASE(ProfilesByLandscape)
     BOOST_TEST(meadow->grass > 0.5f);
     BOOST_TEST(flowers->flowers > meadow->flowers);
     BOOST_TEST(meadow->cracks == 0.f);
-    // Dry wasteland: cracks, little grass, no stones on the sand
-    const auto waste = gd::getProfile(gd::Landscape::Wasteland, 0x04);
+    // Dry wasteland steppe: cracks, less grass than the meadows
+    const auto waste = gd::getProfile(gd::Landscape::Wasteland, 0x0E);
     BOOST_TEST_REQUIRE(waste.has_value());
     BOOST_TEST(waste->cracks > 0.f);
-    BOOST_TEST(waste->stones == 0.f);
-    BOOST_TEST(waste->dry == 1.f);
-    // No stones on the meadows, the savannah, the steppe and the beach of the greenland; the scree of
-    // the flat mountain and the dark stones of the wasteland stay
-    for(const unsigned s2Id : {0x08u, 0x09u, 0x0Au, 0x0Fu, 0x00u, 0x0Eu, 0x12u, 0x04u})
+    BOOST_TEST(waste->grass < meadow->grass);
+    // No stones on the meadows, the savannah and the steppe of the greenland; the scree of the flat mountain and the
+    // dark stones of the wasteland stay
+    for(const unsigned s2Id : {0x08u, 0x09u, 0x0Au, 0x0Fu, 0x00u, 0x0Eu, 0x12u})
         BOOST_TEST(gd::getProfile(gd::Landscape::Greenland, s2Id)->stones == 0.f, s2Id);
     BOOST_TEST(gd::getProfile(gd::Landscape::Greenland, 0x22)->stones > 0.f);
     BOOST_TEST(gd::getProfile(gd::Landscape::Wasteland, 0x0E)->stones > 0.f);
-    // No decoration on water, lava, swamp, snow, mountains and in the winter world
-    for(const unsigned s2Id : {0x01u, 0x02u, 0x03u, 0x05u, 0x06u, 0x0Bu, 0x10u, 0x13u})
+    // No decoration on water, lava, swamp, snow, mountains, the sand and in the winter world
+    for(const unsigned s2Id : {0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x0Bu, 0x10u, 0x13u})
         BOOST_TEST(!gd::getProfile(gd::Landscape::Greenland, s2Id).has_value(), s2Id);
+    for(const unsigned s2Id : {0x04u, 0x07u})
+        BOOST_TEST(!gd::getProfile(gd::Landscape::Wasteland, s2Id).has_value(), s2Id);
     for(const unsigned s2Id : {0x00u, 0x08u, 0x0Fu})
         BOOST_TEST(!gd::getProfile(gd::Landscape::Winter, s2Id).has_value(), s2Id);
     // All values in their ranges
@@ -205,10 +205,10 @@ BOOST_AUTO_TEST_CASE(SwitchesAndDensity)
 
 BOOST_AUTO_TEST_CASE(BarePatchesFromWorldNoise)
 {
-    // Off (default): the sine patterns as before, the second desert of the greenland undecorated
+    // Off: the sine patterns
+    const unsigned prevBare = gd::getBare();
     gd::setBare(0);
     BOOST_TEST(gd::getBareAmplitude(0) == 0.f);
-    BOOST_TEST(!gd::getProfile(gd::Landscape::Greenland, 0x07).has_value());
     // The amplitude grows with the level, level 1 as far as the sine patterns, clamped above the maximum
     BOOST_TEST(gd::getBareAmplitude(1) == 0.3f);
     BOOST_TEST(gd::getBareAmplitude(1) < gd::getBareAmplitude(2));
@@ -216,58 +216,20 @@ BOOST_AUTO_TEST_CASE(BarePatchesFromWorldNoise)
     BOOST_TEST(gd::getBareAmplitude(9) == gd::getBareAmplitude(gd::MAX_BARE));
     gd::setBare(9);
     BOOST_TEST(gd::getBare() == gd::MAX_BARE);
-    // On: the second desert decorated like the first, other terrains and landscapes unchanged
-    const auto desert = gd::getProfile(gd::Landscape::Greenland, 0x04);
-    const auto desert2 = gd::getProfile(gd::Landscape::Greenland, 0x07);
-    BOOST_TEST_REQUIRE(desert.has_value());
-    BOOST_TEST_REQUIRE(desert2.has_value());
-    BOOST_TEST(desert2->grass == desert->grass);
-    BOOST_TEST(desert2->stones == desert->stones);
-    BOOST_TEST(desert2->dry == desert->dry);
-    BOOST_TEST(desert2->size == desert->size);
-    for(const unsigned s2Id : {0x01u, 0x02u, 0x03u, 0x05u, 0x06u, 0x0Bu, 0x10u, 0x13u})
+    // The patches do not change the profiles: the sand stays undecorated
+    for(const unsigned s2Id : {0x04u, 0x07u})
         BOOST_TEST(!gd::getProfile(gd::Landscape::Greenland, s2Id).has_value(), s2Id);
-    BOOST_TEST(!gd::getProfile(gd::Landscape::Winter, 0x07).has_value());
-    gd::setBare(0);
-    BOOST_TEST(!gd::getProfile(gd::Landscape::Greenland, 0x07).has_value());
+    gd::setBare(prevBare);
 }
 
-BOOST_AUTO_TEST_CASE(SandWithoutProfileWithDecoSandOff)
+BOOST_AUTO_TEST_CASE(MeadowAtTheBeachFadesItsGrass)
 {
-    // Sand decorated by default; with deco_sand 0 the sand of the greenland and the wasteland has no profile, the
-    // meadows, the steppe and the flat mountain keep theirs
-    namespace reg = graphicsMod::reg;
-    const reg::Entry* const sandEntry = reg::find("deco_sand");
-    BOOST_TEST((!sandEntry || sandEntry->defaultValue == 1));
-    const int prevSand = sandEntry ? reg::value(reg::keyOf(*sandEntry)) : 1;
-    BOOST_TEST(gd::hasSandDecoration() == (prevSand != 0));
-    const unsigned prevBare = gd::getBare();
-    gd::setBare(1);
-    const std::vector<int> levels = sandEntry ? std::vector<int>{1, 0} : std::vector<int>{1};
-    for(const int sand : levels)
-    {
-        if(sandEntry)
-            reg::set(reg::keyOf(*sandEntry), sand);
-        BOOST_TEST(gd::hasSandDecoration() == (sand != 0));
-        for(const unsigned s2Id : {0x04u, 0x07u})
-        {
-            BOOST_TEST(gd::getProfile(gd::Landscape::Greenland, s2Id).has_value() == (sand != 0), s2Id);
-            BOOST_TEST(gd::getProfile(gd::Landscape::Wasteland, s2Id).has_value() == (sand != 0), s2Id);
-        }
-        for(const unsigned s2Id : {0x08u, 0x09u, 0x0Au, 0x0Fu, 0x00u, 0x0Eu, 0x12u, 0x22u})
-            BOOST_TEST(gd::getProfile(gd::Landscape::Greenland, s2Id).has_value(), s2Id);
-        BOOST_TEST(gd::getProfile(gd::Landscape::Wasteland, 0x08u).has_value());
-        // A node at the beach: the grass of the meadow next to it stays, faded by the share of decorated triangles
-        const gd::Profile meadow = *gd::getProfile(gd::Landscape::Greenland, 0x08);
-        const std::optional<gd::Profile> beach = gd::getProfile(gd::Landscape::Greenland, 0x04);
-        const auto node = gd::getNodeProfile({{meadow, meadow, meadow, beach, beach, beach}});
-        BOOST_TEST(node[0] > 0.f);
-        if(sand == 0)
-            BOOST_TEST(node[0] == meadow.grass * 0.25f, boost::test_tools::tolerance(1e-5f));
-    }
-    gd::setBare(prevBare);
-    if(sandEntry)
-        reg::set(reg::keyOf(*sandEntry), prevSand);
+    // A node at the beach: the grass of the meadow next to it stays, faded by the share of decorated triangles
+    const gd::Profile meadow = *gd::getProfile(gd::Landscape::Greenland, 0x08);
+    const std::optional<gd::Profile> beach = gd::getProfile(gd::Landscape::Greenland, 0x04);
+    BOOST_TEST_REQUIRE(!beach.has_value());
+    const auto node = gd::getNodeProfile({{meadow, meadow, meadow, beach, beach, beach}});
+    BOOST_TEST(node[0] == meadow.grass * 0.25f, boost::test_tools::tolerance(1e-5f));
 }
 
 BOOST_AUTO_TEST_CASE(VariationFieldIsSmoothFixedAndWraps)
@@ -384,11 +346,6 @@ BOOST_AUTO_TEST_CASE(WastelandLookOf0043IsTheDefault)
     BOOST_TEST(before == 1.f);
     const auto calm = gd::getWastelandCalm(gd::DEFAULT_WASTELAND_LOOK);
     BOOST_TEST((calm[0] * calm[1] >= 0.3f && calm[0] * calm[1] <= 0.7f));
-    // The full profile: cracks and dust on the sand, no dark stones there
-    const auto sand = gd::getProfile(gd::Landscape::Wasteland, 0x04);
-    BOOST_TEST_REQUIRE(sand.has_value());
-    BOOST_TEST(sand->stones == 0.f);
-    BOOST_TEST(sand->size == 1.4f);
     // Its own program with CALM defined (the greenland program does not change): the same text with one line more,
     // reading the calm of the look from its own uniform
     const std::string green = gd::getFragmentShader(), calmFs = gd::getCalmWastelandFragmentShader();
