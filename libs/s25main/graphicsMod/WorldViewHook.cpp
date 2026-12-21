@@ -12,6 +12,7 @@
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "ogl/FontStyle.h"
@@ -63,6 +64,7 @@ bool DrawScope::beginObjects()
     const bool drawObjects = objectHook::beginObjects(view_);
     farView::goods::beginFrame();
     farView::militaryPlan::beginFrame();
+    farView::workshops::beginFrame();
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
         farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),

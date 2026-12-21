@@ -13,6 +13,7 @@
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewWorkshops.h"
 #include "helpers/EnumRange.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
@@ -377,6 +378,7 @@ void upload(const unsigned program)
     glUniform4f(glGetUniformLocation(program, "bpLook"), p.opacity, p.outline, p.outlineWidthPx, p.glow);
     glUniform1f(glGetUniformLocation(program, "bpHighlightOutline"), p.hasHighlightOutline ? 1.f : 0.f);
     glUniform1f(glGetUniformLocation(program, "bpCopper"), getAccent() == Accent::Copper ? 1.f : 0.f);
+    glUniform1f(glGetUniformLocation(program, "bpPulse"), showsEconomyPlan() ? workshops::getPulseParams().share : 0.f);
     glUniform1f(glGetUniformLocation(program, "bpTime"), static_cast<float>(std::fmod(overlay::getSeconds(), 1000.0)));
     // (the goods and roads view tells the roles apart by the colour of their light, the workshops view the productivity
     // by that of their spots: the gold shimmer would cover it)

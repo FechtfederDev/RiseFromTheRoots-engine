@@ -2674,3 +2674,27 @@ msgstr ""
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore: strength at border stones in the water in percent"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Pulse of the workshops"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: a highlighted workshop at full productivity pulses brighter by up to this share in percent, one working less by less (0 no pulse)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Period of the pulse"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: seconds of a pulse of a workshop at full productivity, one at half productivity pulses half as fast"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Pulse (percent)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Period of the pulse (s)"
+msgstr ""

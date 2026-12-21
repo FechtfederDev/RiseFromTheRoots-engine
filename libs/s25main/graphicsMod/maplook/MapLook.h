@@ -168,8 +168,9 @@ float getRoadLightRadius(float screenPerWorld, unsigned roadStage);
 /// keeps its colour (buildings, flags, figures) and the far view is shown.
 void addSprite(unsigned texture, int numVertices, float minAlpha, const frame::SpriteArrays* arrays);
 /// What is drawn from now on (until it is called again with false) is highlighted: in the blueprint view it keeps its
-/// colour while the other objects are toned
-void setHighlight(bool isHighlighted);
+/// colour while the other objects are toned. pulseLevel: the level of its pulse from 0 to 1 (a workshop of the
+/// workshops view, workshops::getPulseLevel), into the blue of the cover where it is drawn
+void setHighlight(bool isHighlighted, float pulseLevel = 0.f);
 /// Number of sprites kept in this frame
 size_t getNumSprites();
 /// The far view makes the mask of the look neutral ground: draws the buildings, flags and figures kept in this frame

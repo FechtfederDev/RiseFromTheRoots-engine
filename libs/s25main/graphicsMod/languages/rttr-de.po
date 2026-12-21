@@ -2674,3 +2674,27 @@ msgstr "Deckkraft der Flecken (Zehntel)"
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore: strength at border stones in the water in percent"
 msgstr "Steine am Ufer: Stärke an den Grenzsteinen im Wasser in Prozent"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Pulse of the workshops"
+msgstr "Puls der Betriebe"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: a highlighted workshop at full productivity pulses brighter by up to this share in percent, one working less by less (0 no pulse)"
+msgstr "Ansicht Betriebe als Plan: ein hervorgehobener Betrieb mit voller Produktivität pulsiert um bis zu diesen Anteil in Prozent heller, einer, der weniger arbeitet, entsprechend weniger (0 kein Puls)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Period of the pulse"
+msgstr "Periode des Pulses"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: seconds of a pulse of a workshop at full productivity, one at half productivity pulses half as fast"
+msgstr "Ansicht Betriebe als Plan: Sekunden eines Pulses eines Betriebs mit voller Produktivität, einer mit halber Produktivität pulsiert halb so schnell"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Pulse (percent)"
+msgstr "Puls (Prozent)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Period of the pulse (s)"
+msgstr "Periode des Pulses (s)"

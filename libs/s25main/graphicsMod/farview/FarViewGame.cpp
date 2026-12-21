@@ -23,6 +23,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
+#include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "helpers/EnumRange.h"
@@ -256,8 +257,11 @@ HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase&
     if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
     isHighlighted_ = isHighlightedBuilding(context.world.viewer->getPlayerId(), object);
-    if(isHighlighted_)
-        mapLook::setHighlight(true);
+    if(!isHighlighted_)
+        return;
+    // (the workshops view highlights workshops only, each pulsing by its productivity)
+    mapLook::setHighlight(true,
+                          showsEconomyPlan() ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
 }
 
 HighlightScope::~HighlightScope()

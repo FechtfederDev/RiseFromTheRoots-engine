@@ -20,6 +20,9 @@ uniform float bpTime;
 uniform float bpShimmer;
 // Share of copper in the shimmer and the outline of the highlighted buildings: 0 gold, 1 copper (the workshops view)
 uniform float bpCopper;
+// Lift of the brightness of a highlighted workshop at the top of its pulse (a share, the workshops view), 0 none: then
+// the blue of the cover holds no pulse
+uniform float bpPulse;
 // The highlighted buildings have a golden outline and the outline of the toned objects (1) or none (0)
 uniform float bpHighlightOutline;
 
@@ -65,6 +68,10 @@ const float GOLD_GAIN = 2.0;
 // Reach of the shimmer round a highlighted building in pixels of the world, its strength
 const float SHIMMER_REACH = 7.0;
 const float SHIMMER_STRENGTH = 0.55;
+// The pulse of a workshop tints its colours this much towards the bright copper, and lifts the shimmer round it this
+// many times as much as its brightness
+const float PULSE_TINT = 0.25;
+const float PULSE_SHIMMER_GAIN = 3.0;
 // Share of the ground under the light of a road from which it is the bright middle, and of the halo round it
 const float THREAD_CORE_FROM = 0.80;
 const float THREAD_CORE_FULL = 0.97;
@@ -83,6 +90,12 @@ float bpHighlight(vec2 uv)
     return texture2D(cover, uv).r;
 }
 
+// The highlight (r) and the pulse (b) of the cover at a pixel
+vec2 bpHighlightPulse(vec2 uv)
+{
+    return texture2D(cover, uv).rb;
+}
+
 // What the outline runs round: every object, or without the outline of the highlighted only the toned ones
 float bpOutlined(vec2 uv)
 {
@@ -91,7 +104,8 @@ float bpOutlined(vec2 uv)
 }
 
 // The colour of the blueprint at a pixel of the world of colour rgb with the masks of the colour pass (r highlighted
-// buildings, g the body of a road, b the light of the gold roads, a every object) and the light of the borders
+// buildings, g the body of a road, b the light of the gold roads or with the pulse the level of the pulse of the
+// highlighted times their opacity, a every object) and the light of the borders
 vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
 {
     float object = covered.a;
@@ -128,7 +142,7 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     // Gold roads: halo and a thin bright middle with pulses flowing along (the phase runs along the map, so the
     // pulses of roads in different directions run at different speeds)
     float onGround = 1.0 - max(kept, object);
-    float thread = covered.b;
+    float thread = bpPulse > 0.0 ? 0.0 : covered.b;
     vec2 at = planOrigin + gl_FragCoord.xy * planScale;
     float wave = 0.5 + 0.5 * sin(6.2831853 * ((at.x * 0.6 + at.y) / FLOW_WAVELENGTH - bpTime * FLOW_SPEED));
     float pulse = wave * wave;
@@ -144,19 +158,26 @@ vec3 blueprintPlan(vec2 uv, vec3 rgb, vec4 covered, vec3 glowLit)
     vec2 h = invSize * reach * 0.5;
     vec2 rd = r * 0.7071;
     vec2 hd = h * 0.7071;
-    float spread = bpHighlight(uv + vec2(r.x, 0.0)) + bpHighlight(uv - vec2(r.x, 0.0)) + bpHighlight(uv + vec2(0.0, r.y))
-                   + bpHighlight(uv - vec2(0.0, r.y)) + bpHighlight(uv + rd) + bpHighlight(uv - rd)
-                   + bpHighlight(uv + vec2(rd.x, -rd.y)) + bpHighlight(uv + vec2(-rd.x, rd.y))
-                   + bpHighlight(uv + vec2(h.x, 0.0)) + bpHighlight(uv - vec2(h.x, 0.0))
-                   + bpHighlight(uv + vec2(0.0, h.y)) + bpHighlight(uv - vec2(0.0, h.y)) + bpHighlight(uv + hd)
-                   + bpHighlight(uv - hd) + bpHighlight(uv + vec2(hd.x, -hd.y)) + bpHighlight(uv + vec2(-hd.x, hd.y));
-    float shimmer = clamp(spread / 16.0 * 2.2, 0.0, 1.0) * (1.0 - kept);
+    vec2 spreads = bpHighlightPulse(uv + vec2(r.x, 0.0)) + bpHighlightPulse(uv - vec2(r.x, 0.0))
+                   + bpHighlightPulse(uv + vec2(0.0, r.y)) + bpHighlightPulse(uv - vec2(0.0, r.y))
+                   + bpHighlightPulse(uv + rd) + bpHighlightPulse(uv - rd) + bpHighlightPulse(uv + vec2(rd.x, -rd.y))
+                   + bpHighlightPulse(uv + vec2(-rd.x, rd.y)) + bpHighlightPulse(uv + vec2(h.x, 0.0))
+                   + bpHighlightPulse(uv - vec2(h.x, 0.0)) + bpHighlightPulse(uv + vec2(0.0, h.y))
+                   + bpHighlightPulse(uv - vec2(0.0, h.y)) + bpHighlightPulse(uv + hd) + bpHighlightPulse(uv - hd)
+                   + bpHighlightPulse(uv + vec2(hd.x, -hd.y)) + bpHighlightPulse(uv + vec2(-hd.x, hd.y));
+    float spread = spreads.x;
+    // (the pulse of the highlighted near by: the mean of their levels)
+    float shimmerPulse = bpPulse * spreads.y / max(spread, 0.001);
+    float shimmer = clamp(spread / 16.0 * 2.2, 0.0, 1.0) * (1.0 - kept) * (1.0 + PULSE_SHIMMER_GAIN * shimmerPulse);
     result = mix(result, accent, shimmer * SHIMMER_STRENGTH * bpShimmer * min(gold, 1.0));
     vec2 e = invSize * max(bpLook.z, 1.0);
     float edge = max(max(bpHighlight(uv + vec2(e.x, 0.0)), bpHighlight(uv - vec2(e.x, 0.0))),
                      max(bpHighlight(uv + vec2(0.0, e.y)), bpHighlight(uv - vec2(0.0, e.y))));
     result = mix(result, accentCore, clamp(edge - kept, 0.0, 1.0) * 0.6 * min(gold, 1.0) * bpHighlightOutline);
     vec3 colour = clamp(rgb * vec3(1.04, 1.0, 0.92) * 0.95, 0.0, 1.0);
+    // A pulsing workshop: brighter and towards the bright copper by its level
+    float lift = bpPulse * clamp(covered.b / max(kept, 0.004), 0.0, 1.0);
+    colour = clamp(mix(colour, accentCore, lift * PULSE_TINT) * (1.0 + lift), 0.0, 1.0);
     return mix(result, colour, clamp((kept - 0.35) * 3.0, 0.0, 1.0));
 }
 #endif

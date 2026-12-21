@@ -171,8 +171,10 @@ const std::array<SliderPage, 10> sliderPages = {{
      gettext_noop("Spray opacity"), gettext_noop("Border stones")}}},
   {gettext_noop("Far view workshops"),
    graphicsMod::reg::Key::far_view_economy_plan,
-   {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity}},
-   {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)")}}},
+   {{graphicsMod::reg::Key::far_view_spot_radius, graphicsMod::reg::Key::far_view_opacity,
+     graphicsMod::reg::Key::far_view_workshop_pulse_percent, graphicsMod::reg::Key::far_view_workshop_pulse_period_s}},
+   {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)"),
+     gettext_noop("Pulse (percent)"), gettext_noop("Period of the pulse (s)")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens
