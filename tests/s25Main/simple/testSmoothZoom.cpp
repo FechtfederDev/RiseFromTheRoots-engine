@@ -174,14 +174,15 @@ double getReadTime(double timeS, double frameS, double hitchAtS = 1e9, double hi
 
 BOOST_FIXTURE_TEST_SUITE(SmoothZoomSuite, Defaults)
 
-BOOST_AUTO_TEST_CASE(OffByDefault)
+BOOST_AUTO_TEST_CASE(OnByDefaultWithTheNewLookOnly)
 {
-    BOOST_TEST(reg::entry(reg::Key::smooth_zoom).defaultValue == 0);
+    BOOST_TEST(reg::entry(reg::Key::smooth_zoom).defaultValue == 1);
+    // Without the new look shown (no package in the tests) the switch at its default does not change the original
     BOOST_TEST(!sz::isActive());
     BOOST_TEST(!sz::getWheelTarget(1.f, true, MIN_ZOOM, MAX_ZOOM));
     BOOST_TEST(!sz::getNextZoom(1.f, 2.f));
-    // Without the new look shown (no package in the tests) the switch alone does not change the original either
-    reg::set(reg::Key::smooth_zoom, 1);
+    // Nor does it off
+    reg::set(reg::Key::smooth_zoom, 0);
     BOOST_TEST(!sz::isActive());
     BOOST_TEST(!sz::getNextZoom(1.f, 2.f));
 }

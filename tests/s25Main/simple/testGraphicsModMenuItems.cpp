@@ -41,7 +41,7 @@ std::vector<std::string> getKeys(const std::vector<K>& keys)
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 41 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 47 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -51,6 +51,12 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Settlement chronicle size"},
                             {"Top level", "Settlement chronicle effects"},
                             {"Top level", "Main menu as a tree"},
+                            {"Top level", "Smooth wheel zoom"},
+                            {"Top level", "Wheel zoom step"},
+                            {"Top level", "Wheel zoom speed-up"},
+                            {"Top level", "Wheel zoom glide"},
+                            {"Top level", "Wheel zoom near step"},
+                            {"Top level", "Wheel zoom soft start"},
                             {"Top level", "Zoom keys"},
                             {"Top level", "Zoom keys speed"},
                             {"Top level", "Fade of the all key"},

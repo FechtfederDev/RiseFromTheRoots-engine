@@ -27,6 +27,8 @@ namespace {
     constexpr std::array<float, MAX_NEAR_LEVEL + 1> NEAR_STEP_SHARES = {{1.f, 0.8f, 0.6f, 0.45f}};
     /// More ticks of a quick run do not change the step any more (it is at its largest long before)
     constexpr unsigned MAX_RUN = 32;
+    /// A single tick that lands this part of its step or closer to 100 % lands on it
+    constexpr float SNAP_STEP_SHARE = 0.5f;
     /// Rate of the eased glide times its half life: from rest a critically damped glide covers half of its way in
     /// x / rate with (1 + x) * exp(-x) = 1/2
     constexpr double EASE_RATE_HALF_LIVES = 1.6783469900166608;
@@ -128,8 +130,8 @@ float WheelMomentum::tick(float target, bool zoomIn, double timeS, const Params&
         logStep = singleStep * std::pow(maxLogStep / singleStep, rampShare);
     }
     float result = std::exp(zoomIn ? logTarget + logStep : logTarget - logStep);
-    // A single tick close to 100 % lands on it (within half its step), scrolling through does not stop there
-    if(run_ == 0 && std::abs(std::log(result)) < 0.5f * singleStep)
+    // A single tick close to 100 % lands on it, scrolling through does not stop there
+    if(run_ == 0 && std::abs(std::log(result)) < SNAP_STEP_SHARE * singleStep)
         result = 1.f;
     return std::clamp(result, minZoom, maxZoom);
 }
