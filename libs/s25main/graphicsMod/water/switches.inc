@@ -27,6 +27,22 @@ GM_SWITCH(water_wet, Water, false, true, 0, 4, 0, 3, 3, Switch, Prototype, "2026
 GM_SWITCH(water_mud_shore, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Mud meets sand"))
+GM_SWITCH(water_mud_bank, Water, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-21",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water",
+          gettext_noop("Mud bank: the mud of the wasteland lies below the land, a narrow bank with a light lip and "
+                       "lines of former levels"))
+GM_SWITCH(water_mud_bank_width_px, Water, false, true, 2, 10, 0, 4, 4, Switch, Prototype, "2026-11-21",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: width of the bank facing the viewer in world pixels"))
+GM_SWITCH(water_mud_bank_shade_percent, Water, false, true, 0, 90, 0, 45, 45, Switch, Prototype, "2026-11-21",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: shading of the bank and of the mud at its foot in percent"))
+GM_SWITCH(water_mud_bank_rings, Water, false, true, 0, 3, 0, 2, 2, Switch, Prototype, "2026-11-21",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: number of lines of former levels on the bank"))
+GM_SWITCH(water_mud_bank_ring_spacing_px, Water, false, true, 1, 5, 0, 1, 1, Switch, Prototype, "2026-11-21",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Mud bank"), "water_mud_bank",
+          gettext_noop("Mud bank: spacing of the lines of former levels in world pixels"))
 GM_SWITCH(water_surf, Water, false, true, 0, 4, 0, 4, 4, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Surf and open sea"))

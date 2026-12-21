@@ -697,6 +697,30 @@ msgid "Overlay font"
 msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: the mud of the wasteland lies below the land, a narrow bank with a light lip and lines of former levels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: width of the bank facing the viewer in world pixels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: shading of the bank and of the mud at its foot in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: number of lines of former levels on the bank"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: spacing of the lines of former levels in world pixels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
 msgid "Drift ice"
 msgstr ""
 

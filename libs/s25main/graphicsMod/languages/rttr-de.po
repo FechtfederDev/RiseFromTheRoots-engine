@@ -697,6 +697,30 @@ msgid "Overlay font"
 msgstr "Overlay-Schrift"
 
 #: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank"
+msgstr "Schlammufer"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: the mud of the wasteland lies below the land, a narrow bank with a light lip and lines of former levels"
+msgstr "Schlammufer: der Schlamm des Ödlands liegt unter dem Land, eine schmale Böschung mit heller Lippe und Linien früherer Pegel"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: width of the bank facing the viewer in world pixels"
+msgstr "Schlammufer: Breite der dem Betrachter zugewandten Böschung in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: shading of the bank and of the mud at its foot in percent"
+msgstr "Schlammufer: Verschattung der Böschung und des Schlamms an ihrem Fuß in Prozent"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: number of lines of former levels on the bank"
+msgstr "Schlammufer: Zahl der Linien früherer Pegel auf der Böschung"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Mud bank: spacing of the lines of former levels in world pixels"
+msgstr "Schlammufer: Abstand der Linien früherer Pegel in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
 msgid "Drift ice"
 msgstr "Treibeis"
 
