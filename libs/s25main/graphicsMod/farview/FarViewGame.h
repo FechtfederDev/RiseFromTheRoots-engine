@@ -37,10 +37,11 @@ private:
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos);
 
-/// The glow of a building reaches into the screen from beyond its edge: the buildings of the viewer in the ring of nodes
-/// round [firstPt, lastPt] (the nodes the world view draws, the world view draws the ring not) add their spots too,
-/// else a glow comes and goes at the edge of the drawn nodes when the map scrolls. The ring is as wide as the reach of
-/// the glow of the view shown; no view, no ring. offset is the one of the world view (as for DrawPoint of a node).
+/// The glow of a building reaches into the screen from beyond its edge: the buildings of the viewer in the ring of
+/// nodes round [firstPt, lastPt] (the nodes the world view draws, the world view draws the ring not) add their spots
+/// too, else a glow comes and goes at the edge of the drawn nodes when the map scrolls. The ring is as wide as the
+/// reach of the glow of the view shown; no view, no ring. offset is the one of the world view (as for DrawPoint of a
+/// node).
 void observeSurroundings(const frame::FrameContext& context, const GameWorldBase& world,
                          const TerrainRenderer& terrainRenderer, const DrawPoint& offset, const Position& firstPt,
                          const Position& lastPt);

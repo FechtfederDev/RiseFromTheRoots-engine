@@ -8,6 +8,7 @@
 #include "RTTR_Assert.h"
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/ViewVisibility.h"
+#include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "ogl/FontStyle.h"
@@ -51,7 +52,12 @@ bool DrawScope::beginObjects()
 {
     RTTR_Assert(!profile_); // once per frame, before endObjects
     profile_.emplace(frameProfile::Objects);
-    return objectHook::beginObjects(view_);
+    const bool drawObjects = objectHook::beginObjects(view_);
+    // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
+    if(drawObjects)
+        farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),
+                                     view_.getOffset(), view_.getFirstPt(), view_.getLastPt());
+    return drawObjects;
 }
 
 void DrawScope::endObjects()
