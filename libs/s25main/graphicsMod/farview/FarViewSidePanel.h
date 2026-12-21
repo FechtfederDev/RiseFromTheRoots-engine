@@ -12,8 +12,8 @@
 
 class GamePlayer;
 
-/// The window at the right of the goods and roads view as a plan, floating off the right edge of the screen as the
-/// window of the goods (FarViewGoodsPanel) floats off the left one. Its tabs show the settings of the economy that go
+/// The second window of the goods and roads view as a plan, floating at the right of the window of the goods
+/// (FarViewGoodsPanel, both placed by FarViewPanels). Its tabs show the settings of the economy that go
 /// with the view: the transport order (FarViewTransportOrder) and the distribution of the goods (FarViewDistribution).
 /// Other views may add their own tabs to it.
 namespace graphicsMod::farView::sidePanel {

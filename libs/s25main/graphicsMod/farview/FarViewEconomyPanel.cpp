@@ -11,6 +11,7 @@
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -46,8 +47,6 @@ namespace {
     constexpr int HEADING_HEIGHT = 22;
     /// Free space inside the frame
     constexpr int PAD = 10;
-    /// At least between the window and each edge of the screen, as for the window of the goods at the left
-    constexpr int SCREEN_MARGIN = 28;
     constexpr float FIGURES_TEXT_SIZE = 13.f;
     constexpr unsigned MAX_PER_CENT = 100;
     /// Opacity of the empty part of the bar of the productivity
@@ -96,9 +95,9 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
     const int rows = (static_cast<int>(types.size()) + COLUMNS - 1) / COLUMNS;
     const int height = 2 * PAD + HEADING_HEIGHT + rows * static_cast<int>(CELL_SIZE.y);
-    const int left = std::max(SCREEN_MARGIN, static_cast<int>(screenSize.x) - SCREEN_MARGIN - width);
-    const int top = std::max(SCREEN_MARGIN, (static_cast<int>(screenSize.y) - height) / 2);
-    layout.frame = Rect(Position(left, top), Extent(width, height));
+    layout.frame = panels::getFrame(screenSize, Extent(width, height));
+    const int left = layout.frame.left;
+    const int top = layout.frame.top;
     layout.heading = Rect(Position(left + PAD, top + PAD), Extent(width - 2 * PAD, HEADING_HEIGHT));
     const int cellsTop = top + PAD + HEADING_HEIGHT;
     for(unsigned i = 0; i < types.size(); ++i)

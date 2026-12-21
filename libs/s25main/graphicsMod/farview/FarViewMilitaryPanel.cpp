@@ -15,6 +15,7 @@
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
@@ -42,9 +43,6 @@ namespace {
     constexpr int AMOUNT_HEIGHT = 16;
     constexpr int HEADING_HEIGHT = 22;
     constexpr int PAD = 10;
-    /// At least between the window and each edge of the screen: the border of the game screen (12 pixels) and 16
-    /// free of it, so the window floats
-    constexpr int SCREEN_MARGIN = 28;
     /// A row of a setting: as high as its pictures of fewer and more, the steps of its bar a little apart
     constexpr int SETTING_HEIGHT = 22;
     constexpr int SETTING_GAP = 3;
@@ -190,16 +188,16 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
-    const int left = static_cast<int>(screenSize.x) - SCREEN_MARGIN - width;
+    // (laid out from the origin, then moved to its place)
     const int inner = width - 2 * PAD;
     int y = PAD;
     const auto heading = [&]() {
-        const Rect rect(Position(left + PAD, y), Extent(inner, HEADING_HEIGHT));
+        const Rect rect(Position(PAD, y), Extent(inner, HEADING_HEIGHT));
         y += HEADING_HEIGHT;
         return rect;
     };
     const auto cell = [&](const size_t i) {
-        return Rect(Position(left + PAD + static_cast<int>(i) * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE);
+        return Rect(Position(PAD + static_cast<int>(i) * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE);
     };
     layout.buildingsHeading = heading();
     for(size_t i = 0; i < layout.buildings.size(); i++)
@@ -215,25 +213,24 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
     {
         if(!isSettingShown[i])
             continue;
-        layout.settings[i] = Rect(Position(left + PAD, y), Extent(inner, SETTING_HEIGHT));
+        layout.settings[i] = Rect(Position(PAD, y), Extent(inner, SETTING_HEIGHT));
         y += SETTING_HEIGHT + SETTING_GAP;
     }
     y += SECTION_GAP;
     layout.coinsLine = heading();
     const int height = y + PAD;
-    const int top = std::max(SCREEN_MARGIN, (static_cast<int>(screenSize.y) - height) / 2);
-    layout.frame = Rect(Position(left, top), Extent(width, height));
-    const Position down(0, top);
+    layout.frame = panels::getFrame(screenSize, Extent(width, height));
+    const Position offset = layout.frame.getOrigin();
     for(Rect* rect : {&layout.buildingsHeading, &layout.soldiersHeading, &layout.settingsHeading, &layout.coinsLine})
-        rect->move(down);
+        rect->move(offset);
     for(Rect& rect : layout.buildings)
-        rect.move(down);
+        rect.move(offset);
     for(Rect& rect : layout.ranks)
-        rect.move(down);
+        rect.move(offset);
     for(std::optional<Rect>& rect : layout.settings)
     {
         if(rect)
-            rect->move(down);
+            rect->move(offset);
     }
     return layout;
 }

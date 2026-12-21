@@ -9,6 +9,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -28,8 +29,6 @@ namespace {
     constexpr int TAB_HEIGHT = 22;
     /// Space under the names of the tabs, so the content stands free of their line
     constexpr int TAB_GAP = 4;
-    /// At least between the window and each edge of the screen, as for the window of the goods
-    constexpr int SCREEN_MARGIN = 28;
     /// The button of the standard values: space above it and its size
     constexpr int BUTTON_GAP = 8;
     constexpr Extent BUTTON_SIZE(120, 24);
@@ -98,9 +97,9 @@ Layout getLayout(const Extent& screenSize, const unsigned contentHeight)
     Layout layout;
     const int height =
       PAD + TAB_HEIGHT + TAB_GAP + static_cast<int>(contentHeight) + BUTTON_GAP + static_cast<int>(BUTTON_SIZE.y) + PAD;
-    const int left = static_cast<int>(screenSize.x) - SCREEN_MARGIN - WIDTH;
-    const int top = std::max(SCREEN_MARGIN, (static_cast<int>(screenSize.y) - height) / 2);
-    layout.frame = Rect(Position(left, top), Extent(WIDTH, height));
+    layout.frame = panels::getFrameBeside(screenSize, goodsPanel::getLayout(screenSize).frame, Extent(WIDTH, height));
+    const int left = layout.frame.left;
+    const int top = layout.frame.top;
     const int innerWidth = WIDTH - 2 * PAD;
     const int tabWidth = innerWidth / static_cast<int>(NUM_TABS);
     for(unsigned i = 0; i < NUM_TABS; ++i)

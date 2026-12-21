@@ -12,6 +12,7 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -42,9 +43,6 @@ namespace {
     constexpr int HEADING_HEIGHT = 22;
     /// Free space inside the frame
     constexpr int PAD = 10;
-    /// At least between the window and each edge of the screen: the border of the game screen (12 pixels) and 16
-    /// free of it, so the window floats
-    constexpr int SCREEN_MARGIN = 28;
     constexpr float HEADING_TEXT_SIZE = 14.f;
     constexpr float FRAME_RADIUS = 4.f;
     /// Space between the last goods and the controls of the depth, and above the buildings of the chain
@@ -211,13 +209,12 @@ Layout getLayout(const Extent& screenSize)
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
-    const int left = SCREEN_MARGIN;
+    // (laid out from the origin, then moved to its place)
     int y = PAD;
     for(unsigned i = 0; i < goods::NUM_CATEGORIES; ++i)
     {
         const auto category = static_cast<goods::Category>(i);
-        layout.headings.push_back(
-          Heading{Rect(Position(left + PAD, y), Extent(width - 2 * PAD, HEADING_HEIGHT)), category});
+        layout.headings.push_back(Heading{Rect(Position(PAD, y), Extent(width - 2 * PAD, HEADING_HEIGHT)), category});
         y += HEADING_HEIGHT;
         int column = 0;
         for(const GoodType good : goods::getGoodsOf(category))
@@ -228,7 +225,7 @@ Layout getLayout(const Extent& screenSize)
                 y += static_cast<int>(CELL_SIZE.y);
             }
             layout.cells.push_back(
-              Cell{Rect(Position(left + PAD + column * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE), good});
+              Cell{Rect(Position(PAD + column * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE), good});
             ++column;
         }
         y += static_cast<int>(CELL_SIZE.y);
@@ -239,7 +236,7 @@ Layout getLayout(const Extent& screenSize)
     const int halfWidth = innerWidth / 2;
     for(const bool isUp : {true, false})
     {
-        const int halfLeft = left + PAD + (isUp ? 0 : halfWidth);
+        const int halfLeft = PAD + (isUp ? 0 : halfWidth);
         Rect& line = isUp ? layout.upLine : layout.downLine;
         line = Rect(Position(halfLeft, y), Extent(halfWidth, HEADING_HEIGHT));
         for(unsigned links = 0; links <= goods::MAX_DEPTH; ++links)
@@ -252,12 +249,13 @@ Layout getLayout(const Extent& screenSize)
     }
     y += HEADING_HEIGHT;
     // (as many rows of the buildings of the chain as the screen has room for below the rest, none on a low screen)
-    const int roomRows = (static_cast<int>(screenSize.y) - 2 * SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + PAD))
-                         / CHAIN_ROW_HEIGHT;
+    const int roomRows =
+      (static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + PAD))
+      / CHAIN_ROW_HEIGHT;
     const int rows = std::clamp(roomRows, 0, CHAIN_MOST_ROWS);
     if(rows > 0)
     {
-        layout.chainHeading = Rect(Position(left + PAD, y + SECTION_GAP), Extent(innerWidth, HEADING_HEIGHT));
+        layout.chainHeading = Rect(Position(PAD, y + SECTION_GAP), Extent(innerWidth, HEADING_HEIGHT));
         y += SECTION_GAP + HEADING_HEIGHT;
     }
     const int cellWidth = innerWidth / CHAIN_COLUMNS;
@@ -265,23 +263,22 @@ Layout getLayout(const Extent& screenSize)
     {
         for(int column = 0; column < CHAIN_COLUMNS; ++column)
             layout.chainCells.push_back(
-              ChainCell{Rect(Position(left + PAD + column * cellWidth, y), Extent(cellWidth, CHAIN_ROW_HEIGHT))});
+              ChainCell{Rect(Position(PAD + column * cellWidth, y), Extent(cellWidth, CHAIN_ROW_HEIGHT))});
         y += CHAIN_ROW_HEIGHT;
     }
     const int height = y + PAD;
-    const int top = std::max(SCREEN_MARGIN, (static_cast<int>(screenSize.y) - height) / 2);
-    layout.frame = Rect(Position(left, top), Extent(width, height));
-    const Position down(0, top);
+    layout.frame = panels::getFrame(screenSize, Extent(width, height));
+    const Position offset = layout.frame.getOrigin();
     for(Heading& heading : layout.headings)
-        heading.rect.move(down);
+        heading.rect.move(offset);
     for(Cell& cell : layout.cells)
-        cell.rect.move(down);
+        cell.rect.move(offset);
     for(DepthBox& box : layout.depthBoxes)
-        box.rect.move(down);
+        box.rect.move(offset);
     for(ChainCell& cell : layout.chainCells)
-        cell.rect.move(down);
+        cell.rect.move(offset);
     for(Rect* rect : {&layout.upLine, &layout.downLine, &layout.chainHeading})
-        rect->move(down);
+        rect->move(offset);
     return layout;
 }
 

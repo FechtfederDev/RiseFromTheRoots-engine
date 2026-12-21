@@ -12,10 +12,10 @@
 
 class GamePlayer;
 
-/// The window of the workshops at the right of the workshops view as a plan: the types of the window of the
-/// productivities of the game, each with the number of the own buildings and their average productivity as that window
-/// shows it. A click on a type adds it to the highlighted ones or takes it out again (farView::chooseWorkshop), a click
-/// on the heading highlights all again, the heading names the type under the mouse. Display only: it reads the
+/// The window of the workshops at the left of the workshops view as a plan (FarViewPanels): the types of the window of
+/// the productivities of the game, each with the number of the own buildings and their average productivity as that
+/// window shows it. A click on a type adds it to the highlighted ones or takes it out again (farView::chooseWorkshop),
+/// a click on the heading highlights all again, the heading names the type under the mouse. Display only: it reads the
 /// buildings of the own player and nothing else.
 namespace graphicsMod::farView::economyPanel {
 

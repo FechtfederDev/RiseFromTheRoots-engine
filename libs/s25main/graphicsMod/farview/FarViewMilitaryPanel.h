@@ -17,11 +17,11 @@ class GamePlayer;
 class GameWorldViewer;
 class nobMilitary;
 
-/// The window of the military view as a plan, floating at the right of the screen: the own military buildings by
-/// their types and the own soldiers by their ranks with their numbers, a click on a type or a rank highlights only
-/// the buildings of it (militaryPlan::chooseType, chooseRank); under them the military settings of the player and the
-/// coins of all its military buildings, changed by the commands the windows of the game send (ChangeMilitary,
-/// SetCoinsAllowed). It reads the buildings, soldiers and settings of the own player and nothing else.
+/// The window of the military view as a plan, floating at the left of the screen (FarViewPanels): the own military
+/// buildings by their types and the own soldiers by their ranks with their numbers, a click on a type or a rank
+/// highlights only the buildings of it (militaryPlan::chooseType, chooseRank); under them the military settings of the
+/// player and the coins of all its military buildings, changed by the commands the windows of the game send
+/// (ChangeMilitary, SetCoinsAllowed). It reads the buildings, soldiers and settings of the own player and nothing else.
 namespace graphicsMod::farView::militaryPanel {
 
 /// The military settings: rows like the window of the military settings, each a bar of its steps between the

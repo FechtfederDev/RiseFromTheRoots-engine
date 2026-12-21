@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
@@ -42,6 +43,7 @@ namespace transportOrder = graphicsMod::farView::transportOrder;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
 namespace militaryPanel = graphicsMod::farView::militaryPanel;
 namespace sidePanel = graphicsMod::farView::sidePanel;
+namespace panels = graphicsMod::farView::panels;
 namespace distribution = graphicsMod::farView::distribution;
 using graphicsMod::farView::ChainRole;
 
@@ -761,19 +763,22 @@ BOOST_AUTO_TEST_CASE(AMovedEntryGoesIntoTheGapAndTheOthersKeepTheirOrder)
     }
 }
 
-BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsInTheWindowAtTheRight)
+BOOST_AUTO_TEST_CASE(TheListOfTheTransportOrderStandsInTheWindowBesideTheWindowOfTheGoods)
 {
     for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
     {
         const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
+        const farView::switcher::Layout switchLayout = farView::switcher::getLayout(screen.x);
         for(const unsigned numEntries : {14u, 15u})
         {
             const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(numEntries));
-            // Floating off the right edge as the window of the goods floats off the left one, centred in the height
-            BOOST_TEST(side.frame.left > panel.frame.right);
-            BOOST_TEST(static_cast<int>(screen.x) - side.frame.right == panel.frame.left);
-            BOOST_TEST(side.frame.top >= panel.frame.left);
-            BOOST_TEST(std::abs(side.frame.top - (static_cast<int>(screen.y) - side.frame.bottom)) <= 1);
+            // At the right of the window of the goods, both at the left of the screen, the tops in one line where the
+            // switch of the views leaves the room, and off the bottom edge
+            BOOST_TEST(side.frame.left == panel.frame.right + panels::GAP);
+            BOOST_TEST(side.frame.right < static_cast<int>(screen.x) / 2 + static_cast<int>(screen.x) / 4);
+            BOOST_TEST(side.frame.top >= panel.frame.top);
+            BOOST_TEST(side.frame.top > switchLayout.label.bottom);
+            BOOST_TEST(side.frame.bottom <= static_cast<int>(screen.y) - panels::SCREEN_MARGIN);
             BOOST_TEST_REQUIRE(side.tabs.size() == sidePanel::NUM_TABS);
             for(const sidePanel::TabBox& box : side.tabs)
             {
@@ -927,15 +932,15 @@ BOOST_AUTO_TEST_CASE(AChosenTypeOrRankHighlightsOnlyItsBuildingsAndTheSameClickA
     BOOST_TEST(!militaryPlan::getChoice().rank.has_value());
 }
 
-BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheRightOfTheScreen)
+BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheLeftOfTheScreen)
 {
-    constexpr int margin = 28;
+    constexpr int margin = panels::SCREEN_MARGIN;
     std::array<bool, militaryPanel::NUM_SETTINGS> all{};
     all.fill(true);
     for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
     {
         const militaryPanel::Layout layout = militaryPanel::getLayout(screen, all);
-        BOOST_TEST(layout.frame.right == static_cast<int>(screen.x) - margin);
+        BOOST_TEST(layout.frame.left == margin);
         BOOST_TEST(layout.frame.top >= margin);
         BOOST_TEST(layout.frame.bottom <= static_cast<int>(screen.y) - margin);
         for(const Rect& cell : layout.buildings)
@@ -1048,7 +1053,7 @@ BOOST_AUTO_TEST_CASE(OnlyTheWorkshopsViewAsAPlanShimmersInCopper)
     reset();
 }
 
-BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheRightOfTheScreen)
+BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheLeftOfTheScreen)
 {
     const auto& listed = iwBuildingProductivities::allIcons;
     const std::vector<BuildingType> all(listed.begin(), listed.end());
@@ -1064,8 +1069,9 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheRightOfTheScreen)
             BOOST_TEST(layout.frame.top > 0);
             BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
             BOOST_TEST(layout.frame.right < static_cast<int>(screen.x));
-            // At the right edge, so the map stays free in the middle and the window of the goods has the left
-            BOOST_TEST(layout.frame.left > static_cast<int>(screen.x) / 2);
+            // At the left edge as all windows of the views, so the map stays free in the middle
+            BOOST_TEST(layout.frame.left == panels::SCREEN_MARGIN);
+            BOOST_TEST(layout.frame.right < static_cast<int>(screen.x) / 2);
             for(size_t i = 0; i < layout.cells.size(); i++)
             {
                 const economyPanel::Cell& cell = layout.cells[i];
