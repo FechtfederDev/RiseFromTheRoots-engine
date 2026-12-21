@@ -12,7 +12,6 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
-#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -212,7 +211,7 @@ void PulseClock::forget(const double seconds)
     }
 }
 
-void beginFrame(const frame::FrameContext& context, const GameWorldView& view)
+void beginFrame(const frame::FrameContext& context, const GameWorldView& view, const HoveredType getHovered)
 {
     clock().forget(overlay::getSeconds());
     // (the mask pass draws the objects again: it keeps the areas of the image)
@@ -227,7 +226,7 @@ void beginFrame(const frame::FrameContext& context, const GameWorldView& view)
     const GameWorldBase& world = viewer.getWorld();
     const GamePlayer& player = viewer.getPlayer();
     std::vector<BuildingType> types = getChosenWorkshops();
-    if(const auto hovered = economyPanel::getHovered(player); hovered && !helpers::contains(types, *hovered))
+    if(const auto hovered = getHovered(player); hovered && !helpers::contains(types, *hovered))
         types.push_back(*hovered);
     // The drawn nodes: their middle and half their extent where the world view draws them
     const Position first = view.getFirstPt();

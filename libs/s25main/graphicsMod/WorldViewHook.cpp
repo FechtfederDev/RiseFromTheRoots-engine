@@ -8,6 +8,7 @@
 #include "RTTR_Assert.h"
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/ViewVisibility.h"
+#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
@@ -67,7 +68,7 @@ bool DrawScope::beginObjects()
     const bool drawObjects = objectHook::beginObjects(view_);
     farView::goods::beginFrame();
     farView::militaryPlan::beginFrame();
-    farView::workshops::beginFrame(frame::current(), view_);
+    farView::workshops::beginFrame(frame::current(), view_, farView::economyPanel::getHovered);
     farView::workshopCauses::beginFrame();
     farView::workshopChain::beginFrame();
     farView::observeGround(view_.getWorld(), view_.getViewer().getTerrainRenderer(), view_.getFirstPt(),

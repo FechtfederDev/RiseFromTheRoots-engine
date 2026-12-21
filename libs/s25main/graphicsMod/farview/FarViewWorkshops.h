@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+class GamePlayer;
 class GameWorldBase;
 class GlobalGameSettings;
 class GameWorldView;
@@ -105,10 +106,12 @@ private:
     std::map<unsigned, Phase> phases_;
 };
 
+/// The type of workshop under the mouse in the window of the workshops for the player, none elsewhere
+using HoveredType = std::optional<BuildingType> (*)(const GamePlayer& player);
 /// A new frame of the objects starts in view: the work areas of the own workshops of the chosen types and of the type
-/// under the mouse are collected, those reaching into the view laid on the overlay as bands (the band of a fisher fills
-/// the water only). Nothing in the mask pass or without the workshops view as a plan.
-void beginFrame(const frame::FrameContext& context, const GameWorldView& view);
+/// getHovered tells are collected, those reaching into the view laid on the overlay as bands (the band of a fisher
+/// fills the water only). Nothing in the mask pass or without the workshops view as a plan.
+void beginFrame(const frame::FrameContext& context, const GameWorldView& view, HoveredType getHovered);
 
 /// The work areas collected for this frame
 const std::vector<WorkArea>& getAreas();
