@@ -754,7 +754,7 @@ bool dskGameInterface::contextClick(const MouseCoords& mc)
 
 bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 {
-    if(graphicsMod::farView::switcher::onClick(mc.pos))
+    if(graphicsMod::farView::switcher::onClick(mc.pos, worldViewer.getPlayer()))
         return true;
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
     const auto btOrig = DrawPoint(VIDEODRIVER.getRenderSize().x / 2 - imgButtonBar.getWidth() / 2,
@@ -785,6 +785,8 @@ bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 
 bool dskGameInterface::msgLeftUp(const MouseCoords& mc)
 {
+    if(graphicsMod::farView::switcher::onLeftUp(mc.pos, worldViewer.getPlayer()))
+        return true;
     if(isScrolling)
     {
         stopScrolling();
@@ -801,6 +803,8 @@ bool dskGameInterface::msgLeftUp(const MouseCoords& mc)
 
 bool dskGameInterface::msgMouseMove(const MouseCoords& mc)
 {
+    if(graphicsMod::farView::switcher::onMouseMove(mc.pos, worldViewer.getPlayer()))
+        return true;
     if(!isScrolling)
     {
         if(mc.num_tfingers == 1)

@@ -149,7 +149,7 @@ void draw(const GamePlayer& player)
     goodsPanel::draw(player);
 }
 
-bool onClick(const Position& pos)
+bool onClick(const Position& pos, const GamePlayer& /*player*/)
 {
     if(!isShown())
         return false;
@@ -161,6 +161,16 @@ bool onClick(const Position& pos)
         case Hit::Next: next(); return true;
         case Hit::None: break;
     }
+    return false;
+}
+
+bool onMouseMove(const Position& /*pos*/, const GamePlayer& /*player*/)
+{
+    return false;
+}
+
+bool onLeftUp(const Position& /*pos*/, const GamePlayer& /*player*/)
+{
     return false;
 }
 

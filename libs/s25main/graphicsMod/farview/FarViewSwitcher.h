@@ -50,7 +50,11 @@ bool isShown();
 /// dskGameInterface::msgPaintAfter: draws the switcher if it is shown, for the player of the view
 void draw(const GamePlayer& player);
 /// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up)
-bool onClick(const Position& pos);
+bool onClick(const Position& pos, const GamePlayer& player);
+/// dskGameInterface::msgMouseMove: true if a part of the switcher uses the move (then the map does not scroll)
+bool onMouseMove(const Position& pos, const GamePlayer& player);
+/// dskGameInterface::msgLeftUp: true if a part of the switcher uses the release of the button
+bool onLeftUp(const Position& pos, const GamePlayer& player);
 /// dskGameInterface::msgKeyDown: switches on the key (true if so). Does nothing while the switcher is not shown, so
 /// the key goes on to the game as without the mod.
 bool onKeyDown(const KeyEvent& ke);
