@@ -13,6 +13,10 @@ varying vec2 vLocal;
 float gN;
 float gFp;
 
+// Grey of the smoke in the shade at the source and lit at the top: neutral, it takes no tint of its own
+const vec3 SMOKE_GREY_ROOT = vec3(0.46, 0.46, 0.47);
+const vec3 SMOKE_GREY_TOP = vec3(0.86, 0.86, 0.87);
+
 #include "core/glsl/noise.glsl"
 #include "core/glsl/sun.glsl"
 
@@ -76,11 +80,9 @@ void main()
     a *= 1.0 - uDark * smoothstep(0.3, 0.9, u) * (1.0 - smoothstep(0.32, 0.6, n0));
 
     float tone = smoothstep(0.0, 0.8, u + 0.25 * (n0 - 0.5));
-    vec3 col = mix(vec3(0.46, 0.47, 0.50), vec3(0.90, 0.91, 0.92), tone);
+    vec3 col = mix(SMOKE_GREY_ROOT, SMOKE_GREY_TOP, tone);
     col = mix(col, vec3(0.26, 0.27, 0.29), uLook.y * (1.0 - smoothstep(0.0, 0.35, u)));
     col *= 0.80 + 0.40 * lit;
-    col += vec3(0.06, 0.045, 0.02) * lit * tone;
-    col *= mix(vec3(0.94, 0.97, 1.03), vec3(1.0), lit);
     col = mix(col, col * vec3(0.36, 0.33, 0.31), uDark);
     // the flames light the root of a plume over a fire from below
     col += uDark * vec3(0.45, 0.17, 0.03) * (1.0 - smoothstep(0.0, 0.2, u)) * (1.0 - 0.5 * lit);
