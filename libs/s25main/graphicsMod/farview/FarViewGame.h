@@ -75,6 +75,10 @@ private:
     bool isLit_ = false;
 };
 
+/// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an
+/// own building of the goods chosen in the view
+bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
+
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
 /// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves
 bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer);

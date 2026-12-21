@@ -147,26 +147,28 @@ namespace {
     }
 } // namespace
 
+bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
+{
+    // (called for every object drawn: the cheap tests first)
+    if(showsGoodsPlan())
+    {
+        if(!isBuilding(object.getGOT()))
+            return false;
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        return isOwnLand(viewerId, building.getPlayer() + 1u) && getChainFacts(building).role != ChainRole::None;
+    }
+    if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+        return false;
+    const auto& building = static_cast<const noBaseBuilding&>(object);
+    return blueprint::isHighlighted(viewerId, building.getPlayer(), blueprint::getGroup(), building.getBuildingType());
+}
+
 HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object)
 {
     // (called for every object drawn: the cheap tests first)
     if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
-    if(showsGoodsPlan())
-    {
-        if(!isBuilding(object.getGOT()))
-            return;
-        const auto& building = static_cast<const noBaseBuilding&>(object);
-        isHighlighted_ = isOwnLand(context.world.viewer->getPlayerId(), building.getPlayer() + 1u)
-                         && getChainFacts(building).role != ChainRole::None;
-    } else
-    {
-        if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
-            return;
-        const auto& building = static_cast<const noBaseBuilding&>(object);
-        isHighlighted_ = blueprint::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
-                                                  blueprint::getGroup(), building.getBuildingType());
-    }
+    isHighlighted_ = isHighlightedBuilding(context.world.viewer->getPlayerId(), object);
     if(isHighlighted_)
         mapLook::setHighlight(true);
 }
