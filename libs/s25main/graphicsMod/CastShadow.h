@@ -121,6 +121,9 @@ constexpr float HULL_PAD_MIN_ALPHA = 0x10 / 255.f;
 /// Share of the shadow of the pad on the outermost pixels of an object next to the shadowed ground (soft edge of the
 /// hull, partly ground)
 constexpr float HULL_PAD_EDGE = 0.9f;
+/// Blue channel of the silhouette of a rock in the shadow buffer: marks where the outermost pixels of an object take
+/// the shadow as at the pad of a ship (HULL_PAD_EDGE), the sprite of a rock has a filtered edge next to its shadow
+constexpr GLubyte ROCK_EDGE_MARK = 255;
 /// Share of the darkness of the pad at heightAboveFoot sprite pixels above the foot (1 at and below the foot, 0 from
 /// HULL_PAD_HEIGHT on)
 float getHullPad(float heightAboveFoot);
@@ -220,7 +223,11 @@ public:
 
 private:
     float prevLength_;
+    bool prevOn_;
 };
+
+/// True while a RockScope exists
+bool isRockScopeActive();
 
 /// Setting "cast_shadow_deco_length": length of the shadow of the low decoration (stones, bones, tufts) relative to
 /// that of other objects, in percent (100 to 400, 100 as before). The sheared silhouette of a flat stone is a sliver

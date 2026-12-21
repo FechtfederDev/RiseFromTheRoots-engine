@@ -211,6 +211,39 @@ BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysW
     reg::set(reg::Key::cast_shadow_rock_length, before);
 }
 
+BOOST_AUTO_TEST_CASE(RockScopeMarksTheSilhouetteOfRocksAlsoWithoutLongerShadow)
+{
+    namespace reg = graphicsMod::reg;
+    const int before = reg::value(reg::Key::cast_shadow_rock_length);
+    // The edge of a rock takes the shadow (ROCK_EDGE_MARK) at the lowest length too, not only above 100 percent
+    reg::set(reg::Key::cast_shadow_rock_length, 100);
+    BOOST_TEST(!cs::isRockScopeActive());
+    {
+        const cs::RockScope rock;
+        BOOST_TEST(cs::isRockScopeActive());
+        {
+            const cs::RockScope nested;
+            BOOST_TEST(cs::isRockScopeActive());
+        }
+        BOOST_TEST(cs::isRockScopeActive());
+    }
+    BOOST_TEST(!cs::isRockScopeActive());
+    reg::set(reg::Key::cast_shadow_rock_length, before);
+}
+
+BOOST_AUTO_TEST_CASE(CompositeTellsTheEdgeOfRocksFromTheShadowOfShips)
+{
+    namespace glsl = graphicsMod::glsl;
+    const glslTest::Interface composite = glslTest::parse(glsl::Source("light/CastShadow.composite.frag.glsl").text());
+    const double mark = composite.constants.at("ROCK_EDGE_FROM");
+    // The mark of a rock is above every darkness of a pad (blue channel, at most HULL_PAD_DARKNESS) and below its own
+    // value in the buffer
+    BOOST_TEST(mark > cs::HULL_PAD_DARKNESS);
+    BOOST_TEST(mark < cs::ROCK_EDGE_MARK / 255.0);
+    BOOST_TEST(composite.constants.at("EDGE_NEAR_GROUND") < composite.constants.at("EDGE_FAR_GROUND"));
+    BOOST_TEST(composite.constants.at("EDGE_FAR_GROUND") < 1.0);
+}
+
 BOOST_AUTO_TEST_CASE(ShadowOfLowDecorationLongerBySwitchOnlyAndNotOfTallOnes)
 {
     namespace reg = graphicsMod::reg;

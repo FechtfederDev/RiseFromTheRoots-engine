@@ -119,6 +119,8 @@ namespace {
         bool needsOwnShadow = false;
         /// Alpha test of the sprite as drawn into the frame (getReceiveRamp)
         GLfloat alphaMin = 0.f;
+        /// A rock (RockScope): the edge of its sprite takes the shadow too (ROCK_EDGE_MARK)
+        bool rock = false;
     };
 
     /// A vertex of a visible sprite in the receive pass (getReceiveRamp): where it is drawn, where the sun ray through
@@ -243,6 +245,8 @@ namespace {
         float lengthScale = 1.f;
         /// Decoration under a DecoScope: its low sprites cast a longer shadow (getDecoLength, DECO_TALL)
         bool decoOn = false;
+        /// Sprites under a RockScope
+        bool rockOn = false;
         /// Sprites under an Unshaded scope: drawn as they are
         bool unshadedOn = false;
         /// The objects take on the shadows of the others in this frame (getReceiveRamp): every visible sprite in the
@@ -321,10 +325,11 @@ namespace {
     const graphicsMod::glsl::Source BLUR_SHADER("light/CastShadow.blur.frag.glsl");
 
     // uFrame: the frame after the objects, uGround: the frame before them (terrain and roads), uSharp: the silhouettes
-    // (r darkness, g darkness * relative height, b darkness of the pads of ships), uSoft: the same blurred. Only pixels
-    // the objects left untouched get the shadow; near the foot it is sharp, towards the far end the blurred one. In the
-    // pad of a ship, the outermost pixels of an object next to the ground (its soft edge, partly ground) get a share
-    // (HULL_PAD_EDGE): else they stay as a bright seam between the hull and its shadow.
+    // (r darkness, g darkness * relative height, b darkness of the pads of ships, ROCK_EDGE_MARK of rocks), uSoft: the
+    // same blurred. Only pixels the objects left untouched get the shadow; near the foot it is sharp, towards the far
+    // end the blurred one. In the pad of a ship and in the shadow of a rock, the outermost pixels of an object next to
+    // the ground (its soft edge, partly ground) get a share (HULL_PAD_EDGE): else they stay as a bright seam between
+    // the object and its shadow.
     const graphicsMod::glsl::Source COMPOSITE_SHADER("light/CastShadow.composite.frag.glsl");
 
     // The silhouettes into the height buffer: the length of the shadow of each of their points, the maximum of all
@@ -723,6 +728,7 @@ namespace {
         q.originY = q.footY;
         q.flat = flat;
         q.lengthScale = s.lengthScale;
+        q.rock = s.rockOn;
         if(s.decoOn)
             q.lengthScale *= getDecoBoost(q.v[3] - q.v[1]);
         q.darkness = darkness;
@@ -996,9 +1002,10 @@ namespace {
             const float dx = q.flat ? 0.f : shearX * h;
             const GLubyte r = toByte(darkness / COLOR_SCALE), g = toByte(darkness * farShare / COLOR_SCALE);
             const GLubyte a = lengthByte(h * p.length * q.lengthScale);
+            const GLubyte b = q.rock ? ROCK_EDGE_MARK : 0;
             // left, right
-            corners[row == 0 ? 0 : 1] = Vertex{left + dx, yOut, u0, texV, r, g, 0, a};
-            corners[row == 0 ? 3 : 2] = Vertex{right + dx, yOut, u1, texV, r, g, 0, a};
+            corners[row == 0 ? 0 : 1] = Vertex{left + dx, yOut, u0, texV, r, g, b, a};
+            corners[row == 0 ? 3 : 2] = Vertex{right + dx, yOut, u1, texV, r, g, b, a};
         }
         out.insert(out.end(), corners.begin(), corners.end());
     }
@@ -2014,14 +2021,21 @@ const effectBatch::Cover* getEffectCover()
     return s.active && !s.silent && s.hasCover ? &EFFECT_COVER : nullptr;
 }
 
-RockScope::RockScope() : prevLength_(state().lengthScale)
+RockScope::RockScope() : prevLength_(state().lengthScale), prevOn_(state().rockOn)
 {
     state().lengthScale = getRockLength();
+    state().rockOn = true;
 }
 
 RockScope::~RockScope()
 {
     state().lengthScale = prevLength_;
+    state().rockOn = prevOn_;
+}
+
+bool isRockScopeActive()
+{
+    return state().rockOn;
 }
 
 DecoScope::DecoScope() : prevOn_(state().decoOn)

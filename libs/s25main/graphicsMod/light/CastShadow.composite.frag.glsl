@@ -20,6 +20,13 @@ uniform sampler2D uBuildingSoft;
 uniform float uReceivedOn;
 uniform sampler2D uReceived;
 varying vec2 vUv;
+// Blue channel of the silhouette of a rock from which the edge of an object takes the shadow of the rock (above the
+// pads of ships, ROCK_EDGE_MARK in CastShadow.h)
+const float ROCK_EDGE_FROM = 0.9;
+// Distance of the colour of an edge pixel from the ground (largest channel difference) below which it takes the whole
+// share of the shadow, and from which it is a pixel of the rock and takes none
+const float EDGE_NEAR_GROUND = 0.06;
+const float EDGE_FAR_GROUND = 0.18;
 // Rounding of the frame and of the cover to 8 bits
 const float EFFECT_TOLERANCE = 1.5 / 255.0;
 float isGround(vec2 uv)
@@ -71,7 +78,16 @@ void main()
     {
         float n = isGround(vUv + vec2(uTexel.x, 0.0)) + isGround(vUv - vec2(uTexel.x, 0.0))
                   + isGround(vUv + vec2(0.0, uTexel.y)) + isGround(vUv - vec2(0.0, uTexel.y));
-        edge = n > 0.5 ? uPadEdge : 0.0;
+        float share = uPadEdge;
+        if(sharp.b > ROCK_EDGE_FROM)
+        {
+            // The edge of a rock is up to two pixels wide, and only its pixels close to the ground take the shadow
+            n += isGround(vUv + vec2(2.0 * uTexel.x, 0.0)) + isGround(vUv - vec2(2.0 * uTexel.x, 0.0))
+                 + isGround(vUv + vec2(0.0, 2.0 * uTexel.y)) + isGround(vUv - vec2(0.0, 2.0 * uTexel.y));
+            vec3 off = abs(frame.rgb - groundTexel.rgb);
+            share *= 1.0 - smoothstep(EDGE_NEAR_GROUND, EDGE_FAR_GROUND, max(off.r, max(off.g, off.b)));
+        }
+        edge = n > 0.5 ? share : 0.0;
     }
     float dark = shadow * max(ground, edge);
     float received = 0.0;
