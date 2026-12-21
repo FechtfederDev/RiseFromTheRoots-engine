@@ -13,6 +13,7 @@
 #include "desktops/dskAssetViewer.h"
 #include "desktops/dskMainMenu.h"
 #include "desktops/dskReturnToFuture.h"
+#include "driver/KeyEvent.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -489,6 +490,59 @@ BOOST_AUTO_TEST_CASE(SearchKeepsTheEntriesWhoseNameOrPartHasTheText)
     BOOST_TEST(table.getNumRows() == 0u);
     searchFor("");
     BOOST_TEST((getColumn(table, 1) == Texts{tannery, well, flag}));
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(LeftAndRightCloseAndOpenABuildingLikeAFolder)
+{
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "gebaeude", "titel": "Buildings"}],
+        "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+        "gruppen": [
+          {"id": "gebaeude/Romans/sommer/Mill/fertig", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 250]]},
+          {"id": "gebaeude/Romans/sommer/Mill/rohbau", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 251]]},
+          {"id": "gebaeude/Romans/sommer/Mill/tuer", "kategorie": "gebaeude", "volk": "Romans", "bilder": [[0, 252]]},
+          {"id": "gebaeude/gruen/Truppenfahne", "kategorie": "gebaeude", "volk": "", "bilder": [[0, 400]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    Window& window = desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    using Texts = std::vector<std::string>;
+    const std::string mill = "Romans - Mill";
+    const std::string flag = "gruen/Truppenfahne";
+    BOOST_TEST((table.getSelection() == 0u));
+
+    // Right opens the chosen building, again it does nothing
+    BOOST_TEST(window.msgKeyDown(KeyEvent(KeyType::Right)));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, "   Under construction", "   Door", flag}));
+    window.msgKeyDown(KeyEvent(KeyType::Right));
+    BOOST_TEST(table.getNumRows() == 4u);
+    // Down to a part (the table moves the selection), right there does nothing
+    static_cast<Window&>(table).msgKeyDown(KeyEvent(KeyType::Down));
+    static_cast<Window&>(table).msgKeyDown(KeyEvent(KeyType::Down));
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/tuer, AFR_Z.LST 252");
+    BOOST_TEST(!window.msgKeyDown(KeyEvent(KeyType::Right)));
+    BOOST_TEST((table.getSelection() == 2u));
+    // Left on a part goes to its building and closes it
+    BOOST_TEST(window.msgKeyDown(KeyEvent(KeyType::Left)));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, flag}));
+    BOOST_TEST((table.getSelection() == 0u));
+    BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/sommer/Mill/fertig, AFR_Z.LST 250");
+    // Left on the open building closes it
+    window.msgKeyDown(KeyEvent(KeyType::Right));
+    BOOST_TEST(window.msgKeyDown(KeyEvent(KeyType::Left)));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, flag}));
+    // An entry without parts: neither key does something
+    table.setSelection(1u);
+    BOOST_TEST(!window.msgKeyDown(KeyEvent(KeyType::Right)));
+    BOOST_TEST(!window.msgKeyDown(KeyEvent(KeyType::Left)));
+    BOOST_TEST((getColumn(table, 1) == Texts{mill, flag}));
+    // While the search has the focus the keys move in its text
+    table.setSelection(0u);
+    desktop.getCtrls<ctrlEdit>().front()->setFocus();
+    BOOST_TEST(!window.msgKeyDown(KeyEvent(KeyType::Right)));
+    BOOST_TEST(table.getNumRows() == 2u);
     logAcc.clearLog();
 }
 

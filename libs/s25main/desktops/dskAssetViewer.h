@@ -23,7 +23,8 @@ struct PackageInfo;
 /// as in the game; a click on it opens its winter and its other states (construction, door) below it, the winter of a
 /// state only where it looks different, and closes those of another building; a click on it again closes them. Only
 /// shows files, nothing is made or changed. A search keeps the entries whose name or that of a part has its text.
-/// Offered while the theme of the interface is.
+/// The keys left and right close and open the chosen building, left on a part goes to its building. Offered while the
+/// theme of the interface is.
 class dskAssetViewer : public Desktop
 {
 public:
@@ -52,6 +53,7 @@ private:
     void msgTableSelectItem(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
     void msgTableLeftButton(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
     void msgEditChange(unsigned ctrl_id) override;
+    bool msgKeyDown(const KeyEvent& ke) override;
 
     /// Rectangle of a picture inside its frame (a control)
     Rect getPictureRect(unsigned frameId) const;

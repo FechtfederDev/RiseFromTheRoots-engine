@@ -12,6 +12,7 @@
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextDeepening.h"
+#include "driver/KeyEvent.h"
 #include "dskReturnToFuture.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
@@ -396,6 +397,37 @@ void dskAssetViewer::msgComboSelectItem(const unsigned ctrl_id, const unsigned s
         case ID_cbCategory: fillPeople(); break;
         case ID_cbPeople: fillGroups(); break;
     }
+}
+
+bool dskAssetViewer::msgKeyDown(const KeyEvent& ke)
+{
+    // Left and right open and close a building like a folder of a tree, unless they move in the search
+    if((ke.kt != KeyType::Left && ke.kt != KeyType::Right) || getCtrl<ctrlEdit>(ID_edSearch)->hasFocus())
+        return false;
+    const auto& selection = getCtrl<ctrlTable>(ID_tblGroups)->getSelection();
+    if(!selection)
+        return false;
+    const RowKey key = getRowKey(*selection);
+    const av::ListEntry& entry = entries_[key.entryIdx];
+    if(entry.parts.empty() || (ke.kt == KeyType::Right && key.partIdx))
+        return false;
+    if(ke.kt == KeyType::Right)
+    {
+        if(openEntryIdx_ != key.entryIdx)
+            openEntry(key.entryIdx);
+        return true;
+    }
+    // From a part to its building (a part is shown only below its open building)
+    if(key.partIdx)
+    {
+        group_ = entry.group;
+        imageIdx_ = 0;
+    }
+    if(openEntryIdx_ == key.entryIdx)
+        openEntry(std::nullopt);
+    if(key.partIdx)
+        showImage();
+    return true;
 }
 
 void dskAssetViewer::msgEditChange(const unsigned ctrl_id)
