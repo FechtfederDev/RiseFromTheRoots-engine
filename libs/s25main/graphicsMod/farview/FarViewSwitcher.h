@@ -10,6 +10,7 @@
 #include <string>
 
 class GamePlayer;
+class GameWorldViewer;
 
 namespace graphicsMod::farView::switcher {
 
@@ -49,8 +50,9 @@ bool isShown();
 
 /// dskGameInterface::msgPaintAfter: draws the switcher if it is shown, for the player of the view
 void draw(const GamePlayer& player);
-/// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up)
-bool onClick(const Position& pos, const GamePlayer& player);
+/// dskGameInterface::msgLeftDown: switches if the click hits an arrow (true if so, the click is used up); viewer is
+/// the view of the own player, whose settings a window of a view may change
+bool onClick(const Position& pos, GameWorldViewer& viewer);
 /// dskGameInterface::msgMouseMove: true if a part of the switcher uses the move (then the map does not scroll)
 bool onMouseMove(const Position& pos, const GamePlayer& player);
 /// dskGameInterface::msgLeftUp: true if a part of the switcher uses the release of the button

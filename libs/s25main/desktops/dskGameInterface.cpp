@@ -754,7 +754,7 @@ bool dskGameInterface::contextClick(const MouseCoords& mc)
 
 bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 {
-    if(graphicsMod::farView::switcher::onClick(mc.pos, worldViewer.getPlayer()))
+    if(graphicsMod::farView::switcher::onClick(mc.pos, worldViewer))
         return true;
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
     const auto btOrig = DrawPoint(VIDEODRIVER.getRenderSize().x / 2 - imgButtonBar.getWidth() / 2,

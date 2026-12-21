@@ -17,6 +17,7 @@
 #include "mygettext/mygettext.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "world/GameWorldViewer.h"
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
@@ -149,11 +150,11 @@ void draw(const GamePlayer& player)
     goodsPanel::draw(player);
 }
 
-bool onClick(const Position& pos, const GamePlayer& player)
+bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
-    if(goodsPanel::onClick(pos, player))
+    if(goodsPanel::onClick(pos, viewer.getPlayer()))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
     {
