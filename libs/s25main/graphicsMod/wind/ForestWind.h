@@ -96,8 +96,8 @@ struct Strips
     unsigned numVertices = 0;
 };
 /// Cuts the quad (4 vertices, upright rectangle as the sprite classes draw them) into NUM_STRIPS strips and moves them
-/// by the lean; false if the quad is no upright rectangle (nothing changes). lightAlpha: brightening at the top (0 ..
-/// 1), rising with the height. direction: +1 right, -1 left.
+/// by the lean; false if the quad is no upright rectangle (nothing changes). The added light rises with the height up
+/// to the brightening at the top and is as opaque as the sprite at each corner. direction: +1 right, -1 left.
 bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& params, float direction, Strips& out);
 
 /// While an instance exists, the quads of the bodies collected (spriteHook::collect) lean in the wind of the node. Set

@@ -220,9 +220,11 @@ bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& p
             out.colors.push_back(static_cast<GLubyte>(std::lround(lerp(colorAt(from, comp), colorAt(to, comp), t))));
         if(light)
         {
+            // (a sprite drawn translucent, e.g. the frame the smooth sway blends in, lets its light fade in with it)
+            const float bodyAlpha = lerp(colorAt(from, 3), colorAt(to, 3), t) / 255.f;
             out.lightColors.insert(out.lightColors.end(), {TINT[0], TINT[1], TINT[2]});
-            out.lightColors.push_back(
-              static_cast<GLubyte>(std::lround(255.f * std::clamp(params.brighten * sway.gust * h, 0.f, 1.f))));
+            out.lightColors.push_back(static_cast<GLubyte>(
+              std::lround(255.f * std::clamp(params.brighten * sway.gust * h, 0.f, 1.f) * bodyAlpha)));
         }
     };
     for(unsigned k = 0; k < NUM_STRIPS; k++)

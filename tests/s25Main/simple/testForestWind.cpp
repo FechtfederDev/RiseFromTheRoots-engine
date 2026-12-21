@@ -258,4 +258,30 @@ BOOST_AUTO_TEST_CASE(NoGustNoLightAndSlantedQuadsStay)
     BOOST_TEST(!fw::shear(quad.arrays(), 4, strips));
 }
 
+BOOST_AUTO_TEST_CASE(LightFadesWithTheSprite)
+{
+    Quad quad;
+    const fw::Params params;
+    fw::Sway sway;
+    sway.gust = sway.lean = 1.f;
+    fw::Strips opaque, faded;
+    BOOST_REQUIRE(fw::makeStrips(quad.arrays(), sway, params, -1.f, opaque));
+    auto arrays = quad.arrays();
+    arrays.color = {255, 255, 255, 64};
+    BOOST_REQUIRE(fw::makeStrips(arrays, sway, params, -1.f, faded));
+    BOOST_REQUIRE(faded.lightColors.size() == opaque.lightColors.size());
+    for(unsigned i = 0; i < opaque.numVertices; i++)
+    {
+        BOOST_TEST(faded.colors[i * 4 + 3] == 64);
+        const long expected = std::lround(opaque.lightColors[i * 4 + 3] * 64.f / 255.f);
+        BOOST_TEST(std::abs(faded.lightColors[i * 4 + 3] - expected) <= 1);
+    }
+    // A sprite that is not drawn adds no light
+    arrays.color = {255, 255, 255, 0};
+    fw::Strips hidden;
+    BOOST_REQUIRE(fw::makeStrips(arrays, sway, params, -1.f, hidden));
+    for(unsigned i = 0; i < hidden.numVertices; i++)
+        BOOST_TEST(hidden.lightColors[i * 4 + 3] == 0);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
