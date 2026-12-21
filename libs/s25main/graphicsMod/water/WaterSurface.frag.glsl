@@ -77,6 +77,9 @@ uniform vec2 uSwampShift[6];
 // (ShoreDistance::getSurfTexture, uSurfTextureSize texels), filtered with a cubic B-spline: smooth, independent of the
 // triangles
 uniform vec4 uSurf;
+// Colors of the open sea (uSurf.w; waterSurface::getSeaColors per landscape): at the shore, far out, the shallows in
+// front of a beach
+uniform vec3 uSeaColor[3];
 varying vec4 vSurf;
 uniform sampler2D uSurfTexture;
 uniform vec2 uSurfTextureSize;

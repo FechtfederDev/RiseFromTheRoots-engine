@@ -46,7 +46,7 @@ const float WAKE_SLICK_CAUSTIC = 0.6;
         float depthN = max(dShore * (1.0 + 0.3 * vary) + 3.0 * vary * smoothstep(1.0, 5.0, dShore)
                            + 0.3 * stillA * smoothstep(0.5, 2.0, dShore), 0.0);
         float t = 1.0 - exp(-depthN / SEA_DEPTH_NODES);
-        vec3 sea = mix(vec3(0.08, 0.3, 0.37), vec3(0.03, 0.19, 0.27), t);
+        vec3 sea = mix(uSeaColor[0], uSeaColor[1], t);
         // (a bank far out a little lighter and greener, a basin a little darker: the sea is not one flat color)
         sea *= 1.0 - 0.18 * vary * t;
         sea = mix(sea, sea * vec3(0.94, 1.06, 0.98), 0.4 * clamp(-vary, 0.0, 1.0) * t);

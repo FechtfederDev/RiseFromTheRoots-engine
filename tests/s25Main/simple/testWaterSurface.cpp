@@ -1523,10 +1523,10 @@ namespace ws = graphicsMod::waterSurface;
 
 /// Uniforms of the water shader whatever the parts
 const std::set<std::string> BASE_UNIFORMS = {
-  "uBase",        "uCoast",           "uColor",        "uDark",       "uDepth",   "uEdge",
-  "uFloes",       "uFlowPhase",       "uFoam",         "uIceBreaks",  "uIceEdge", "uPeriod",
-  "uRiver",       "uRiverFlow",       "uRot",          "uShadeScale", "uShift",   "uSurf",
-  "uSurfTexture", "uSurfTextureSize", "uSwampShallow", "uSwampShift", "uTexture", "uWaveHeight"};
+  "uBase",         "uCoast",      "uColor",      "uDark",      "uDepth",  "uEdge",        "uFloes",
+  "uFlowPhase",    "uFoam",       "uIceBreaks",  "uIceEdge",   "uPeriod", "uRiver",       "uRiverFlow",
+  "uRot",          "uSeaColor",   "uShadeScale", "uShift",     "uSurf",   "uSurfTexture", "uSurfTextureSize",
+  "uSwampShallow", "uSwampShift", "uTexture",    "uWaveHeight"};
 /// Uniforms each part brings (bit i of the parts): only the variants with the part declare them
 const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uSwell", "uSwellCapShift", "uSwellDrift", "uSwellK", "uSwellPhase", "uTrainBase", "uTrainK", "uTrainPhase",
@@ -1624,6 +1624,7 @@ BOOST_AUTO_TEST_CASE(ArraysHoldWhatTheCodeUploads)
       {"uSeaBase", {"vec2", NUM_SEA_LAYERS}},
       {"uSeaRot", {"vec2", NUM_SEA_LAYERS}},
       {"uSeaShift", {"vec2", NUM_SEA_LAYERS}},
+      {"uSeaColor", {"vec3", NUM_SEA_COLORS}},
       {"uWakePts", {"vec4", graphicsMod::shipWake::MAX_POINTS}},
     };
     const glslTest::Interface fs = glslTest::parse(getFragmentShader());
@@ -1637,6 +1638,27 @@ BOOST_AUTO_TEST_CASE(ArraysHoldWhatTheCodeUploads)
     }
     for(const auto& array : arrays)
         BOOST_TEST(fs.uniforms.count(array.first) == 1u, array.first);
+}
+
+/// Least relative luminance of a color of the winter sea: L* about 33, so the basins, troughs and light of the shader
+/// (up to a quarter darker) stay above L* 25, darker than the ice of the ground (about 42)
+constexpr float MIN_WINTER_SEA_LUMINANCE = 0.075f;
+
+BOOST_AUTO_TEST_CASE(WinterSeaStaysStrongBlue)
+{
+    using namespace graphicsMod::waterSurface;
+    // The open sea of the winter stays blue out to the deep sea (blue the strongest channel, not dark); the greenland
+    // and the wasteland keep the colors of the greenland
+    const auto linear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
+    for(const auto& color : getSeaColors(Landscape::Winter))
+    {
+        BOOST_TEST(color[2] > color[1]);
+        BOOST_TEST(color[1] > color[0]);
+        const float luminance = 0.2126f * linear(color[0]) + 0.7152f * linear(color[1]) + 0.0722f * linear(color[2]);
+        BOOST_TEST(luminance >= MIN_WINTER_SEA_LUMINANCE);
+    }
+    BOOST_TEST((getSeaColors(Landscape::Greenland) == SEA_COLORS_GREENLAND));
+    BOOST_TEST((getSeaColors(Landscape::Wasteland) == SEA_COLORS_GREENLAND));
 }
 
 BOOST_AUTO_TEST_CASE(IceFloesNeverTouch)

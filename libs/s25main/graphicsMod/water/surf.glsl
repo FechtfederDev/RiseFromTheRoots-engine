@@ -350,10 +350,10 @@ const float SURF_LACE_WAVES = 16.0;
     if(uSurf.w > 0.0)
     {
         float t = smoothstep(0.2, 7.0, nodes);
-        vec3 sea = mix(vec3(0.08, 0.3, 0.37), vec3(0.03, 0.19, 0.27), t);
+        vec3 sea = mix(uSeaColor[0], uSeaColor[1], t);
         float beach = clamp(vSurf.x, 0.0, 1.0) * (1.0 - swamp);
         float shallowT = beach * (1.0 - smoothstep(0.05, 0.8, max(surfD, 0.0) + 0.2 * stillA + 0.1 * detail));
-        sea = mix(sea, vec3(0.17, 0.42, 0.42), shallowT);
+        sea = mix(sea, uSeaColor[2], shallowT);
         body = mix(body, sea * (0.9 + 0.2 * smoothstep(-0.6, 0.6, still)), uSurf.w * (1.0 - swamp));
     }
 #endif

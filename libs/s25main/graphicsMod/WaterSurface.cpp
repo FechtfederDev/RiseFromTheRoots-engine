@@ -77,8 +77,8 @@ namespace {
         GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, floeTexture = -1, floeUv = -1, floeTint = -1,
               floeMean = -1, snowShore = -1, coastSnow = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
-        GLint surf = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1, swashEdge = -1,
-              surfLace = -1;
+        GLint surf = -1, seaColor = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1,
+              swashEdge = -1, surfLace = -1;
         GLint surfCycle = -1;
         GLint river = -1, riverTexture = -1, riverTextureSize = -1, riverFlow = -1;
         GLint trainBase = -1, trainRot = -1, trainShift = -1, trainK = -1, trainPhase = -1, waves = -1;
@@ -190,6 +190,7 @@ namespace {
             p.mudNoise = glGetUniformLocation(program, "uMudNoise");
             p.mudNoiseOn = glGetUniformLocation(program, "uMudNoiseOn");
             p.surf = glGetUniformLocation(program, "uSurf");
+            p.seaColor = glGetUniformLocation(program, "uSeaColor");
             p.swashLook = glGetUniformLocation(program, "uSwashLook");
             p.surfRock = glGetUniformLocation(program, "uSurfRock");
             p.swashEdge = glGetUniformLocation(program, "uSwashEdge");
@@ -454,6 +455,11 @@ std::array<float, 2> getShift(const WaveLayer& layer, const std::array<float, 2>
 const std::array<WaveLayer, NUM_SEA_LAYERS>& getSeaLayers()
 {
     return SEA_LAYERS;
+}
+
+const SeaColors& getSeaColors(Landscape landscape)
+{
+    return landscape == Landscape::Winter ? SEA_COLORS_WINTER : SEA_COLORS_GREENLAND;
 }
 
 const WaterProfile& getProfile(Landscape landscape)
@@ -798,7 +804,10 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     if(!prog)
         return;
     parts_ = parts;
-    const std::array<float, 3> color = getMeanColor(originalTexture);
+    // (the winter with the colors of the open sea: their blue is also the base of the water and of its reflection of
+    // the sky, not the near black of its texture)
+    const std::array<float, 3> color =
+      landscape == Landscape::Winter && surf.color > 0.f ? getSeaColors(landscape)[0] : getMeanColor(originalTexture);
     const std::array<float, 2> period = {{periodPx[0], periodPx[1] * frame::GROUND_Y_SCALE}};
     // (all motion of the profile at its speed)
     const double seconds = getTime() * profile.speed;
@@ -922,6 +931,7 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
         glUniform3f(prog->mudShore, shore.rimOff, shore.soft, shore.clear);
     }
     glUniform4f(prog->surf, surf.surf, surf.spray, surf.ripple, surf.color);
+    glUniform3fv(prog->seaColor, NUM_SEA_COLORS, getSeaColors(landscape)[0].data());
     glUniform1f(prog->surfLace, surfStage >= SURF_LACE_STAGE ? 1.f : 0.f);
     glUniform1f(prog->surfCycle, getFlowCycle(flowTime));
     const SwashStage& swash = SWASH_STAGES[surf.surf > 0.f ? getSwash() : 0];
