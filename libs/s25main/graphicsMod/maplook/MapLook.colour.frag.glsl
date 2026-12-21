@@ -29,9 +29,10 @@ uniform vec2 saturation;
 uniform vec2 hue;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // Style of the map: 0 the world grows paler towards the paper, 1 a sepia plan drawn in ink (MapLook.sepia.glsl), 2 the
-// colours stay and only the light is added
+// colours stay and only the light is added, 3 the blueprint of the far view (MapLook.blueprint.glsl)
 uniform int style;
 #include "maplook/MapLook.sepia.glsl"
+#include "maplook/MapLook.blueprint.glsl"
 #include "farview/FarViewOverlay.glsl"
 
 void main()
@@ -64,7 +65,9 @@ void main()
     vec3 glowLit = texture2D(glow, uv).rgb;
     vec3 light = roadLit + glowLit;
     vec3 result;
-    if(style == 1)
+    if(style == 3)
+        result = clamp(blueprintPlan(uv, rgb, coverTexel, glowLit), 0.0, 1.0);
+    else if(style == 1)
         result = clamp(sepiaPlan(uv, rgb, covered, player, roadLit, glowLit), 0.0, 1.0);
     else if(style == 2)
         result = clamp(rgb + light, 0.0, 1.0);

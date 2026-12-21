@@ -8,6 +8,7 @@
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "gameData/GuiConsts.h"
 #include <algorithm>
 #include <cmath>
@@ -171,6 +172,9 @@ float getFarViewShare(const float zoom, const FarViewRange& range)
 }
 
 namespace {
+    /// Stage of the far view in the blueprint view: the strongest stage of map_look
+    constexpr unsigned FAR_VIEW_BLUEPRINT_STAGE = 3;
+
     /// Value of a switch looked up by its key, fallback without it (the far view has no effect then)
     int valueOf(const reg::Entry* entry, const int fallback)
     {
@@ -180,6 +184,9 @@ namespace {
 
 unsigned FrameContext::farViewStage() const
 {
+    // The blueprint view takes the whole map at every zoom, at the strongest stage
+    if(farView::showsBlueprint())
+        return FAR_VIEW_BLUEPRINT_STAGE;
     static const reg::Entry* const stage = reg::find("map_look");
     return static_cast<unsigned>(std::max(valueOf(stage, 0), 0));
 }
@@ -196,11 +203,15 @@ FarViewRange FrameContext::farViewRange() const
 
 float FrameContext::farViewShare() const
 {
+    if(farView::showsBlueprint())
+        return 1.f;
     return farViewStage() == 0 ? 0.f : getFarViewShare(world.zoom, farViewRange());
 }
 
 float FrameContext::farViewGlowShare() const
 {
+    if(farView::showsBlueprint())
+        return 1.f;
     if(farViewStage() == 0)
         return 0.f;
     return getFarViewShare(world.zoom, getFarViewGlowRange(farViewRange()));

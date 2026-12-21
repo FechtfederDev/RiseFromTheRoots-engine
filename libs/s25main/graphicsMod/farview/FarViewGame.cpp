@@ -4,12 +4,15 @@
 
 #include "graphicsMod/farview/FarViewGame.h"
 #include "GamePlayer.h"
+#include "buildings/noBaseBuilding.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
 #include "figures/nofPassiveSoldier.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/maplook/MapLook.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
@@ -30,6 +33,26 @@ namespace {
         return facts;
     }
 } // namespace
+
+HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object)
+{
+    // (called for every object drawn: the cheap tests first)
+    if(!showsBlueprint() || !context.world.viewer || !mapLook::isGlowing(context))
+        return;
+    if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+        return;
+    const auto& building = static_cast<const noBaseBuilding&>(object);
+    isHighlighted_ = blueprint::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
+                                              blueprint::getGroup(), building.getBuildingType());
+    if(isHighlighted_)
+        mapLook::setHighlight(true);
+}
+
+HighlightScope::~HighlightScope()
+{
+    if(isHighlighted_)
+        mapLook::setHighlight(false);
+}
 
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos)

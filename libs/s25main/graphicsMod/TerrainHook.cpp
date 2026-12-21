@@ -8,6 +8,7 @@
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/roadtraffic/RoadTraffic.h"
@@ -384,6 +385,7 @@ void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
     if(mapLook::beginRoads(frame::current()))
     {
         roadTraffic::FrameLights traffic(gwv_);
+        const farView::blueprint::GoldRoads gold(gwv_);
         for(unsigned i = 0; i < roads_.size(); i++)
         {
             if(WaysScope::isWaterway(i))
@@ -392,7 +394,9 @@ void TerrainHook::FrameScope::drawOverRoads(const WorldDescription& desc)
                 mapLook::addRoad(static_cast<float>(road.pos.x), static_cast<float>(road.pos.y),
                                  static_cast<float>(road.pos2.x), static_cast<float>(road.pos2.y),
                                  // (the traffic of the roads of others is not shown: only the own land)
-                                 gwv_.isOwner(road.pt) ? traffic.getShare(road.pt, road.dir) : 0.f);
+                                 !gwv_.isOwner(road.pt) ? 0.f :
+                                                          gold.isActive() ? gold.getShare(road.pt, road.dir) :
+                                                                            traffic.getShare(road.pt, road.dir));
         }
     }
     if(hook_)

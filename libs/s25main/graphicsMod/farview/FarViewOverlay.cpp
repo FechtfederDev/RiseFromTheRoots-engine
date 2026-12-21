@@ -25,16 +25,16 @@ namespace {
     constexpr std::array<std::array<float, 3>, 4> GLOW = {
       {{0.38f, 0.07f, 0.05f}, {0.90f, 0.36f, 0.07f}, {1.00f, 0.74f, 0.22f}, {1.00f, 0.96f, 0.82f}}};
 
-    double getSeconds()
-    {
-        using Clock = std::chrono::steady_clock;
-        static const Clock::time_point start = Clock::now();
-        return devConfig::isReproducible() ? gameTime::getSeconds() :
-                                             std::chrono::duration<double>(Clock::now() - start).count();
-    }
-
     float getShare(const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; }
 } // namespace
+
+double getSeconds()
+{
+    using Clock = std::chrono::steady_clock;
+    static const Clock::time_point start = Clock::now();
+    return devConfig::isReproducible() ? gameTime::getSeconds() :
+                                         std::chrono::duration<double>(Clock::now() - start).count();
+}
 
 Params getParams()
 {

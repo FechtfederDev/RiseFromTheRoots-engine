@@ -110,7 +110,7 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 4> sliderPages = {{
+const std::array<SliderPage, 5> sliderPages = {{
   {gettext_noop("Mud bank"),
    graphicsMod::reg::Key::water_mud_bank,
    {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -135,6 +135,13 @@ const std::array<SliderPage, 4> sliderPages = {{
      graphicsMod::reg::Key::far_view_aura_merge_percent}},
    {{gettext_noop("Look (0 tint, 1 lines, 2 aura)"), gettext_noop("Edge width"), gettext_noop("Inner fill"),
      gettext_noop("Flicker"), gettext_noop("Merge (0 maximum, 100 sum)")}}},
+  {gettext_noop("Far view blueprint"),
+   graphicsMod::reg::Key::far_view,
+   {{graphicsMod::reg::Key::far_view_blueprint_group, graphicsMod::reg::Key::far_view_blueprint_opacity_percent,
+     graphicsMod::reg::Key::far_view_blueprint_outline_percent, graphicsMod::reg::Key::far_view_blueprint_outline_px,
+     graphicsMod::reg::Key::far_view_blueprint_glow_percent}},
+   {{gettext_noop("Goods (0 wood, 1 stone, 2 food, 3 metal, 4 military)"), gettext_noop("Opacity of objects"),
+     gettext_noop("Outline strength"), gettext_noop("Outline width"), gettext_noop("Gold")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens

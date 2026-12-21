@@ -15,6 +15,7 @@
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -93,6 +94,8 @@ namespace {
         captureMask::Layer layer;
         /// Only for the cover of the ground (trees, rocks): not an object that keeps its colour
         bool onlyCover;
+        /// Highlighted in the blueprint view: keeps its colour while the others are toned
+        bool isHighlighted;
         size_t first;
         size_t count;
     };
@@ -123,6 +126,8 @@ namespace {
         /// The objects that do not keep their colour are collected too, for the cover of the ground (the overlay of the
         /// views of the far view lies on the ground only)
         bool coverObjects = false;
+        /// What is drawn now is highlighted (setHighlight)
+        bool isHighlighting = false;
         std::vector<Sprite> sprites;
         std::vector<GLfloat> spriteVertices, spriteTexCoords;
         std::vector<GLfloat> vertices, texCoords;
@@ -616,6 +621,9 @@ namespace {
                     break;
                 if(sprite.onlyCover && mode != SpriteMode::Alpha)
                     continue;
+                // (in the blueprint view only the highlighted objects keep their colour)
+                if(mode == SpriteMode::Cover && farView::showsBlueprint() && !sprite.isHighlighted)
+                    continue;
                 const auto from = static_cast<std::ptrdiff_t>(sprite.first * 2u);
                 const auto to = static_cast<std::ptrdiff_t>((sprite.first + sprite.count) * 2u);
                 s.vertices.insert(s.vertices.end(), s.spriteVertices.begin() + from, s.spriteVertices.begin() + to);
@@ -760,6 +768,8 @@ namespace {
         glUniform2fv(g.planOrigin, 1, plan.origin.data());
         glUniform2fv(g.planScale, 1, plan.scale.data());
         farView::overlay::upload(g.program.get(), s.mapOffset);
+        if(plan.style == Style::Blueprint)
+            farView::blueprint::upload(g.program.get());
         glBegin(GL_QUADS);
         glVertex2f(-1.f, -1.f);
         glVertex2f(1.f, -1.f);
@@ -874,6 +884,8 @@ Params getParams(unsigned stage, unsigned roadStage, float share, float glowShar
 Style getStyle()
 {
     // The stage 0 draws only the glow as the stage 2 does, so every stage a settings file holds stays valid
+    if(farView::showsBlueprint())
+        return Style::Blueprint;
     return reg::value(reg::Key::map_look_style) == 1 ? Style::SepiaPlan : Style::GlowOnly;
 }
 
@@ -935,6 +947,7 @@ void beginObjects(const frame::FrameContext& context, const DrawPoint& mapOffset
     s.spriteTexCoords.clear();
     s.spritesCollected = isFarView(context);
     s.coverObjects = farView::isEnabled() && farView::current() != farView::View::Off;
+    s.isHighlighting = false;
     s.mapOffset = mapOffset;
     farView::overlay::begin();
 }
@@ -991,8 +1004,11 @@ bool beginRoads(const frame::FrameContext& context)
     // With the light by the traffic the busiest roads shine brighter, all of them in a band narrower than the borders
     const auto trafficStage = static_cast<unsigned>(reg::value(reg::Key::map_look_traffic));
     s.roadLightScale = roadTraffic::getLightScale(trafficStage);
-    if(trafficStage > 0)
+    if(trafficStage > 0 || farView::showsBlueprint())
         s.roadLightRadius = TRAFFIC_ROAD_LIGHT_RADIUS;
+    // (the blueprint view lights the gold roads alone, each with the whole light)
+    if(farView::showsBlueprint())
+        s.roadLightScale = 1.f;
     return s.roadsCollected;
 }
 
@@ -1042,10 +1058,16 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
                                .minAlpha = minAlpha,
                                .layer = layer,
                                .onlyCover = onlyCover,
+                               .isHighlighted = s.isHighlighting,
                                .first = s.spriteVertices.size() / 2u,
                                .count = count});
     s.spriteVertices.insert(s.spriteVertices.end(), vertices, vertices + (count * 2u));
     s.spriteTexCoords.insert(s.spriteTexCoords.end(), texCoords, texCoords + (count * 2u));
+}
+
+void setHighlight(const bool isHighlighted)
+{
+    state().isHighlighting = isHighlighted;
 }
 
 size_t getNumSprites()

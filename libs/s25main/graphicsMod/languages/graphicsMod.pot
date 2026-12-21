@@ -2089,7 +2089,7 @@ msgid "Far view"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "View of the map far out (0 off, 1 goods and roads, 2 military, 3 workshops)"
+msgid "View of the map far out (0 off, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
@@ -2246,4 +2246,72 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/farview
 msgid "Merge (0 maximum, 100 sum)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view blueprint"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Goods (0 wood, 1 stone, 2 food, 3 metal, 4 military)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Opacity of objects"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Outline strength"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Outline width"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Gold"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint goods"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint view: the goods whose own buildings and roads between them are highlighted (0 wood, 1 stone, 2 food, 3 metal and tools, 4 military)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint opacity"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint view: opacity of the toned objects over the ground in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint outline"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint view: strength of the thin outline round the objects in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint outline width"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint view: width of the outline in pixels of the screen"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint gold"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold roads in percent"
 msgstr ""

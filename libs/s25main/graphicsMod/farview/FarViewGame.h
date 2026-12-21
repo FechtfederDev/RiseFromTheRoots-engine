@@ -18,6 +18,20 @@ namespace graphicsMod::farView {
 /// view shows a view that draws for it, the spots of that view go into the overlay of the far view (FarViewOverlay).
 /// Reads the game state only, of the buildings of the viewer and nothing of other players (so nothing the fog of war
 /// hides).
+/// While it lives, what is drawn of an object is highlighted for the colour pass of the map look if the blueprint view
+/// shows it so: an own building of the goods chosen in the view
+class HighlightScope
+{
+public:
+    HighlightScope(const frame::FrameContext& context, const noBase& object);
+    ~HighlightScope();
+    HighlightScope(const HighlightScope&) = delete;
+    HighlightScope& operator=(const HighlightScope&) = delete;
+
+private:
+    bool isHighlighted_ = false;
+};
+
 void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
                    const DrawPoint& pos);
 

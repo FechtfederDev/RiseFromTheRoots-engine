@@ -16,11 +16,14 @@ enum class View : unsigned
     Off,       ///< only the map, no light of the roads
     Transport, ///< the light of the roads (as the map look alone shows it)
     Military,  ///< strength of the own military buildings
-    Economy    ///< productivity of the own production buildings
+    Economy,   ///< productivity of the own production buildings
+    Blueprint  ///< the map as a slate blue plan: all objects toned, the own buildings of a group of goods and the roads
+               ///< between them highlighted
 };
 
-constexpr unsigned NUM_VIEWS = 4;
-constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Transport, View::Military, View::Economy};
+constexpr unsigned NUM_VIEWS = 5;
+constexpr std::array<View, NUM_VIEWS> ALL_VIEWS = {View::Off, View::Transport, View::Military, View::Economy,
+                                                   View::Blueprint};
 
 /// The view after / before another one, in the order of ALL_VIEWS and round (after the last the first)
 View after(View view);
@@ -38,6 +41,9 @@ View current();
 bool set(View view);
 /// The light of the roads is part of the view (only the transport view shows it)
 bool showsRoadLight();
+
+/// The blueprint view is shown (it takes the whole map at every zoom)
+bool showsBlueprint();
 
 /// What a view shows is shown for the own land only, never for that of others (allies count as others for now): true
 /// if the owner of a node or building (a player number, or one more than it for nodes: nodeOwner 0 is nobody's) is the

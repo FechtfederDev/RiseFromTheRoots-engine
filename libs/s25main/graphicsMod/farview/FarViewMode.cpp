@@ -27,6 +27,7 @@ const char* getKey(const View view)
         case View::Transport: return "Transport";
         case View::Military: return "Military";
         case View::Economy: return "Economy";
+        case View::Blueprint: return "Blueprint";
     }
     return "Off";
 }
@@ -53,6 +54,11 @@ bool set(const View view)
 bool showsRoadLight()
 {
     return current() == View::Transport;
+}
+
+bool showsBlueprint()
+{
+    return isEnabled() && current() == View::Blueprint;
 }
 
 bool isOwnLand(const unsigned viewerId, const unsigned nodeOwnerPlusOne)

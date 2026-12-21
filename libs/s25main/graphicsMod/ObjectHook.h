@@ -12,6 +12,7 @@
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/core/UnwindCheck.h"
+#include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/millsails/MillSails.h"
 #include "hd/HdAssets.h"
@@ -84,6 +85,7 @@ private:
     captureMask::ScopedLayer maskLayer_;
     wallLight::NodeScope wallLight_;
     gbuffer::NodeScope gbuffer_;
+    farView::HighlightScope highlight_;
     std::optional<castShadow::Caster> caster_;
     std::optional<castShadow::Receiver> receiver_;
     std::optional<castShadow::BodyScope> body_;

@@ -42,7 +42,10 @@ enum class Style
     /// The landscape drawn in ink on parchment, the water light and hatched (MapLook.sepia.glsl, only in the shader)
     SepiaPlan,
     /// The colours of the world stay as they are, only the glow and the light of the roads are added
-    GlowOnly
+    GlowOnly,
+    /// The blueprint view of the far view: the map in slate blue, the objects toned (MapLook.blueprint.glsl, chosen by
+    /// the view, not by the setting)
+    Blueprint
 };
 /// Style chosen now: the sepia plan or only the glow
 Style getStyle();
@@ -161,6 +164,9 @@ float getRoadLightRadius(float screenPerWorld, unsigned roadStage);
 /// vertex arrays set in GL) with texture, its alpha test at minAlpha. Kept for the colour pass if what is drawn now
 /// keeps its colour (buildings, flags, figures) and the far view is shown.
 void addSprite(unsigned texture, int numVertices, float minAlpha, const frame::SpriteArrays* arrays);
+/// What is drawn from now on (until it is called again with false) is highlighted: in the blueprint view it keeps its
+/// colour while the other objects are toned
+void setHighlight(bool isHighlighted);
 /// Number of sprites kept in this frame
 size_t getNumSprites();
 /// The far view makes the mask of the look neutral ground: draws the buildings, flags and figures kept in this frame
