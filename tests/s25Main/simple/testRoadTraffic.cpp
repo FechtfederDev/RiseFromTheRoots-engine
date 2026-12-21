@@ -28,15 +28,15 @@ BOOST_AUTO_TEST_SUITE(RoadTrafficSuite)
 BOOST_AUTO_TEST_CASE(BusyRoadsWeighMore)
 {
     BOOST_TEST(roadTraffic::getWeight(QUIET) == 0.f);
-    const roadTraffic::RoadLoad idle{.carrierProductivity = IDLE};
-    const roadTraffic::RoadLoad busy{.carrierProductivity = BUSY};
+    const roadTraffic::RoadLoad idle{IDLE};
+    const roadTraffic::RoadLoad busy{BUSY};
     BOOST_TEST(roadTraffic::getWeight(busy) > roadTraffic::getWeight(idle));
     // A donkey and waiting wares lift the weight, it never goes beyond 1
-    const roadTraffic::RoadLoad donkey{.carrierProductivity = BUSY, .isDonkeyRoad = true};
+    const roadTraffic::RoadLoad donkey{BUSY, true};
     BOOST_TEST(roadTraffic::getWeight(donkey) > roadTraffic::getWeight(busy));
-    const roadTraffic::RoadLoad waiting{.carrierProductivity = IDLE, .numWaresWaiting = 4};
+    const roadTraffic::RoadLoad waiting{IDLE, false, 4};
     BOOST_TEST(roadTraffic::getWeight(waiting) > roadTraffic::getWeight(idle));
-    const roadTraffic::RoadLoad full{.carrierProductivity = 1.f, .isDonkeyRoad = true, .numWaresWaiting = 16};
+    const roadTraffic::RoadLoad full{1.f, true, 16};
     BOOST_TEST(roadTraffic::getWeight(full) == 1.f);
 }
 
@@ -63,7 +63,7 @@ BOOST_AUTO_TEST_CASE(QuietRoadsKeepAFaintLightBusyOnesShineBrighter)
     // At the default stage a road of middling traffic shines a little less than without the traffic, the busiest
     // about as much as one or two stages of map_look_roads more (0.6 and 0.85 against 0.4 of the stage 2)
     const unsigned stage = static_cast<unsigned>(reg::entry(reg::Key::map_look_traffic).defaultValue);
-    const roadTraffic::RoadLoad middling{.carrierProductivity = 0.4f};
+    const roadTraffic::RoadLoad middling{0.4f};
     BOOST_TEST(roadTraffic::getLightShare(stage, roadTraffic::getWeight(middling)) < 1.f);
     BOOST_TEST(roadTraffic::getLightShare(stage, 1.f) * 0.4f >= 0.6f);
     BOOST_TEST(roadTraffic::getLightShare(stage, 1.f) * 0.4f <= 0.85f);

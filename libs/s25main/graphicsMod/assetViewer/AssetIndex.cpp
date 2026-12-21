@@ -226,7 +226,7 @@ PackageView::Shown PackageView::getImage(const ImageId& id) const
         if(itCrafted != crafted_->end())
             return Shown{image ? Status::ConvertedCrafted : Status::Crafted, &itCrafted->second, image};
         // The crafted package gives the other graphics of the building: the game shows the original
-        if(craftedUnits_.contains(getUnit(id)))
+        if(helpers::contains(craftedUnits_, getUnit(id)))
             return Shown{Status::Missing, nullptr, nullptr};
     }
     return image ? Shown{Status::Converted, image, nullptr} : Shown{Status::Missing, nullptr, nullptr};
@@ -321,12 +321,11 @@ std::vector<ListEntry> makeEntries(const std::vector<const Group*>& groups, cons
         const auto building = buildings.find(id.key);
         if(building == buildings.end())
         {
-            ListEntry& entry = entries.emplace_back(
-              ListEntry{.id = group->id, .group = group, .parts = {}, .people = {}, .building = {}});
+            ListEntry& entry = entries.emplace_back(ListEntry{group->id, group, {}, {}, {}});
             if(group->images.size() > 1u)
             {
                 for(unsigned i = 0; i < group->images.size(); ++i)
-                    entry.parts.push_back(ListPart{.group = group, .state = {}, .imageIdx = i});
+                    entry.parts.push_back(ListPart{group, {}, false, i});
             }
             continue;
         }

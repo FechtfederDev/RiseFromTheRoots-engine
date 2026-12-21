@@ -343,7 +343,7 @@ TerrainHook::FrameScope::FrameScope(TerrainHook* hook, const GameWorldViewer& gw
 TerrainHook::FrameScope::~FrameScope()
 {
     if(hook_ && isImagePass_)
-        hook_->imageRoads_ = ImageRoads{.firstPt = firstPt_, .lastPt = lastPt_, .roads = std::move(roads_)};
+        hook_->imageRoads_ = ImageRoads{firstPt_, lastPt_, std::move(roads_)};
 }
 
 void TerrainHook::FrameScope::addNode(unsigned firstTriangle, const Position& posOffset)

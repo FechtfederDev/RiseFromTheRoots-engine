@@ -149,10 +149,11 @@ std::vector<PackageInfo> findPackages(const std::string& dir)
         if(auto info = readPackageInfo(subFolder))
             result.push_back(std::move(*info));
     }
-    std::ranges::stable_sort(result, {}, &PackageInfo::id);
+    std::stable_sort(result.begin(), result.end(),
+                     [](const PackageInfo& lhs, const PackageInfo& rhs) { return lhs.id < rhs.id; });
     const auto isSameId = [](const PackageInfo& lhs, const PackageInfo& rhs) { return lhs.id == rhs.id; };
-    for(auto it = std::ranges::adjacent_find(result, isSameId); it != result.end();
-        it = std::ranges::adjacent_find(it, result.end(), isSameId))
+    for(auto it = std::adjacent_find(result.begin(), result.end(), isSameId); it != result.end();
+        it = std::adjacent_find(it, result.end(), isSameId))
     {
         LOG.write("HD assets: package %1% left out: the id %2% is also that of %3%\n") % (it + 1)->dir % it->id
           % it->dir;

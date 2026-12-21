@@ -44,7 +44,7 @@ SailPosition getPosition(const float workStep, const unsigned stage)
     const float progress = (workStep - FIRST_TURNING_STEP) / (LAST_TURNING_STEP - FIRST_TURNING_STEP);
     const float image = std::clamp(-1.f + (progress * (lastImage + 1.f)), -1.f, lastImage);
     const float whole = std::floor(image);
-    return SailPosition{.frame = math::wrapIndex(static_cast<int>(whole), NUM_SAIL_FRAMES), .fraction = image - whole};
+    return SailPosition{math::wrapIndex(static_cast<int>(whole), NUM_SAIL_FRAMES), image - whole};
 }
 
 SailImages SailImages::of(const Nation nation)
@@ -63,9 +63,9 @@ std::optional<SailImages::Image> SailImages::find(const glArchivItem_Bitmap& bmp
     for(unsigned frame = 0; frame < NUM_SAIL_FRAMES; frame++)
     {
         if(sails[frame] == &bmp)
-            return Image{.frame = frame, .isShadow = false};
+            return Image{frame, false};
         if(shadows[frame] == &bmp)
-            return Image{.frame = frame, .isShadow = true};
+            return Image{frame, true};
     }
     return std::nullopt;
 }
@@ -99,7 +99,7 @@ bool Sails::replace(const glArchivItem_Bitmap& bmp, const Position& origin, cons
     const int nearest = (inBetween + static_cast<int>(numInBetween / 2)) / static_cast<int>(numInBetween);
     const unsigned frame = math::wrapIndex(nearest, NUM_SAIL_FRAMES);
     const unsigned variant = math::wrapIndex(inBetween - (nearest * static_cast<int>(numInBetween)), numInBetween);
-    glArchivItem_Bitmap* const image = images_.get(SailImages::Image{.frame = frame, .isShadow = drawn->isShadow});
+    glArchivItem_Bitmap* const image = images_.get(SailImages::Image{frame, drawn->isShadow});
     if(!image)
         return false;
     isDrawing_ = true;

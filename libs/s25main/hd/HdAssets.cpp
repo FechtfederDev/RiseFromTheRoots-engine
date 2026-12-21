@@ -1210,7 +1210,7 @@ namespace {
 
     bool isNationArchive(std::string_view archive)
     {
-        if(archive.starts_with(WINTER_ARCHIVE_PREFIX))
+        if(archive.compare(0, WINTER_ARCHIVE_PREFIX.size(), WINTER_ARCHIVE_PREFIX) == 0)
             archive.remove_prefix(WINTER_ARCHIVE_PREFIX.size());
         return helpers::containsIf(NationNames, [archive](const char* nationName) {
             const std::string prefix = s25util::toLower(std::string(nationName, 0, NATION_ARCHIVE_NAME_LENGTH));
@@ -1271,7 +1271,7 @@ namespace {
             {
                 // (without a default: a value that is no whole number is an error, not variant 0)
                 const int variant = entry.get<int>("variante");
-                if(variant < 0 || std::cmp_greater(variant, MAX_VARIANT))
+                if(variant < 0 || static_cast<unsigned>(variant) > MAX_VARIANT)
                     throw std::runtime_error("'variante' must be in [0, " + std::to_string(MAX_VARIANT) + "]");
                 spec.variant = static_cast<unsigned>(variant);
             }
@@ -1319,7 +1319,7 @@ namespace {
             }
             const Unit unit = getUnit(spec.archive, spec.index);
             units.insert(unit);
-            if(takenUnits.contains(unit))
+            if(helpers::contains(takenUnits, unit))
             {
                 head.numLeftOut++;
                 continue;
@@ -1600,7 +1600,7 @@ GroundColorTexel getGroundColorTexel(uint8_t alpha, uint8_t share, uint8_t shadi
     const float rest = 1.f - bodyAlpha;
     const float f = rest > 1.f / 255.f ? ((a * w * k) + 1.f - a) / rest : 1.f;
     const auto shade = static_cast<uint8_t>(std::min(std::lround(f * GROUND_SHADING_NEUTRAL), 255L));
-    return GroundColorTexel{.bodyAlpha = static_cast<uint8_t>(std::lround(bodyAlpha * 255.f)), .shade = shade};
+    return GroundColorTexel{static_cast<uint8_t>(std::lround(bodyAlpha * 255.f)), shade};
 }
 
 uint8_t getShadowAlpha(const uint8_t alpha)
@@ -1809,7 +1809,7 @@ void repeatPreload()
     std::vector<const glSmartBitmap*> withLayer;
     for(const glSmartBitmap* sprite : s.preloadOrder)
     {
-        if(!s.preloaded.contains(sprite))
+        if(!helpers::contains(s.preloaded, sprite))
             continue;
         bool hasLayer = false;
         for(const glBitmapItem& item : sprite->getItems())
