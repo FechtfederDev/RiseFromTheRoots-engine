@@ -296,3 +296,13 @@ GM_SWITCH(far_view_workshop_area_percent, Main, false, true, 0, 100, 0, 12, 12, 
           gettext_noop("Top level"), "", gettext_noop("Work areas"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: opacity of the work areas of the chosen types in percent, with the "
                        "resources in them lit that the workers use (0 neither)"))
+GM_SWITCH(far_view_workshop_cause_below_percent, Main, false, true, 0, 100, 0, 50, 50, Switch, Prototype,
+          "2026-11-24", gettext_noop("Top level"), "", gettext_noop("Causes of a low productivity"),
+          "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: below this productivity in percent a workshop shows over it why it "
+                       "works little, as far as the game knows: a good missing, no worker, no land or no resources "
+                       "round it (0 never)"))
+GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 22, 22, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Size of the symbols of the causes"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: width of a symbol of a cause of a low productivity in pixels of the "
+                       "interface"))
