@@ -7,6 +7,8 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
+#include "graphicsMod/farview/FarViewEconomy.h"
+#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
@@ -15,6 +17,7 @@
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "helpers/EnumRange.h"
+#include "ingameWindows/iwBuildingProductivities.h"
 #include "gameData/SettingTypeConv.h"
 #include "s25util/Serializer.h"
 #include <boost/test/unit_test.hpp>
@@ -31,6 +34,7 @@ namespace farView = graphicsMod::farView;
 namespace blueprint = graphicsMod::farView::blueprint;
 namespace goods = graphicsMod::farView::goods;
 namespace goodsPanel = graphicsMod::farView::goodsPanel;
+namespace economyPanel = graphicsMod::farView::economyPanel;
 namespace transportOrder = graphicsMod::farView::transportOrder;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
 namespace militaryPanel = graphicsMod::farView::militaryPanel;
@@ -204,9 +208,9 @@ BOOST_AUTO_TEST_CASE(OnlyTheGoodsViewWithItsPlanShowsTheGoodsPlan)
     {
         choose(view);
         BOOST_TEST(farView::showsGoodsPlan() == (view == farView::View::Transport));
-        BOOST_TEST(
-          farView::showsPlanLook()
-          == (view == farView::View::Transport || view == farView::View::Blueprint || view == farView::View::Military));
+        BOOST_TEST(farView::showsPlanLook()
+                   == (view == farView::View::Transport || view == farView::View::Blueprint
+                       || view == farView::View::Military || view == farView::View::Economy));
     }
     // Without its switch the goods view is the light of the roads, without the views there is no plan at all
     choose(farView::View::Transport);
@@ -547,10 +551,12 @@ BOOST_AUTO_TEST_CASE(EachGameStartsWithoutAView)
     reg::set(reg::Key::far_view, 1);
     choose(farView::View::Blueprint);
     goods::toggleGood(GoodType::Ham);
+    farView::chooseWorkshop(BuildingType::Farm);
     farView::switcher::startGame(true);
     BOOST_TEST((farView::current() == farView::View::Off));
     BOOST_TEST(farView::sitesShown());
     BOOST_TEST((goods::getGoods() == std::vector<GoodType>{goods::getGood()}));
+    BOOST_TEST(!farView::hasChosenWorkshops());
     reset();
 }
 
@@ -955,6 +961,71 @@ BOOST_AUTO_TEST_CASE(TheSymbolsOfTheTroopsStandInARowOverTheBuildingTheHighestRa
     const std::array<unsigned, 4> ranks = {4, 2, 0, 0};
     for(size_t i = 0; i < ranks.size(); i++)
         BOOST_TEST(mixed[i].rank == ranks[i]);
+}
+
+BOOST_AUTO_TEST_CASE(OnlyTheWorkshopsViewWithItsPlanShowsTheWorkshopsPlan)
+{
+    for(const farView::View view : farView::ALL_VIEWS)
+    {
+        choose(view);
+        BOOST_TEST(farView::showsEconomyPlan() == (view == farView::View::Economy));
+        BOOST_TEST(economyPanel::isShown() == (view == farView::View::Economy));
+    }
+    choose(farView::View::Economy);
+    BOOST_TEST(farView::showsPlanLook());
+    // Without its plan the view shows its spots on the map only, without the views nothing of it
+    reg::set(reg::Key::far_view_economy_plan, 0);
+    BOOST_TEST(!farView::showsEconomyPlan());
+    BOOST_TEST(!farView::showsPlanLook());
+    BOOST_TEST(!economyPanel::isShown());
+    reg::set(reg::Key::far_view_economy_plan, reg::entry(reg::Key::far_view_economy_plan).defaultValue);
+    reg::set(reg::Key::far_view, 0);
+    BOOST_TEST(!farView::showsEconomyPlan());
+    BOOST_TEST(!economyPanel::isShown());
+    reset();
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowOfTheWorkshopsHoldsAllTypesAtTheRightOfTheScreen)
+{
+    const auto& listed = iwBuildingProductivities::allIcons;
+    const std::vector<BuildingType> all(listed.begin(), listed.end());
+    // (without the addons of wine and leather)
+    const std::vector<BuildingType> fewer(listed.begin(), listed.end() - 4);
+    for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
+    {
+        for(const std::vector<BuildingType>& types : {all, fewer})
+        {
+            const economyPanel::Layout layout = economyPanel::getLayout(screen, types);
+            BOOST_TEST(layout.cells.size() == types.size());
+            // Floating off every edge of the screen
+            BOOST_TEST(layout.frame.top > 0);
+            BOOST_TEST(layout.frame.bottom < static_cast<int>(screen.y));
+            BOOST_TEST(layout.frame.right < static_cast<int>(screen.x));
+            // At the right edge, so the map stays free in the middle and the window of the goods has the left
+            BOOST_TEST(layout.frame.left > static_cast<int>(screen.x) / 2);
+            for(size_t i = 0; i < layout.cells.size(); i++)
+            {
+                const economyPanel::Cell& cell = layout.cells[i];
+                BOOST_TEST((cell.type == types[i]));
+                const Position centre = cell.rect.getOrigin() + Position(cell.rect.getSize() / 2u);
+                const economyPanel::Hit hit = economyPanel::getHit(layout, centre);
+                BOOST_TEST(hit.isInside);
+                BOOST_TEST((hit.type == cell.type));
+                BOOST_TEST(!hit.isHeading);
+            }
+            // Two side by side in the order of the window of the productivities
+            BOOST_TEST(layout.cells[1].rect.top == layout.cells[0].rect.top);
+            BOOST_TEST(layout.cells[2].rect.top > layout.cells[0].rect.top);
+            const Position headingCentre = layout.heading.getOrigin() + Position(layout.heading.getSize() / 2u);
+            const economyPanel::Hit heading = economyPanel::getHit(layout, headingCentre);
+            BOOST_TEST(heading.isHeading);
+            BOOST_TEST(!heading.type);
+            const economyPanel::Hit outside =
+              economyPanel::getHit(layout, Position(layout.frame.left - 1, layout.frame.top));
+            BOOST_TEST(!outside.isInside);
+            BOOST_TEST(!outside.type);
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

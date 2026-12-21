@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/farview/FarViewEconomy.h"
+#include "helpers/EnumRange.h"
+#include "ingameWindows/iwBuildingProductivities.h"
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 
 namespace farView = graphicsMod::farView;
 
@@ -36,6 +39,54 @@ BOOST_AUTO_TEST_CASE(SpotUnderProductionBuildingsOnly)
     farView::BuildingFacts barracks;
     barracks.kind = farView::BuildingFacts::Kind::Military;
     BOOST_TEST(renderer.getSpots(barracks).empty());
+}
+
+BOOST_AUTO_TEST_CASE(TheWorkshopsAreTheTypesOfTheWindowOfTheProductivities)
+{
+    const auto& listed = iwBuildingProductivities::allIcons;
+    for(const BuildingType type : helpers::enumRange<BuildingType>())
+    {
+        const bool isListed = std::find(listed.begin(), listed.end(), type) != listed.end();
+        BOOST_TEST(farView::isWorkshop(type) == isListed);
+    }
+    // Neither the catapult nor the lookout tower, the military buildings or the stores
+    for(const BuildingType type :
+        {BuildingType::Catapult, BuildingType::LookoutTower, BuildingType::Barracks, BuildingType::Fortress,
+         BuildingType::Headquarters, BuildingType::Storehouse, BuildingType::HarborBuilding})
+        BOOST_TEST(!farView::isWorkshop(type));
+}
+
+BOOST_AUTO_TEST_CASE(AChosenWorkshopIsAddedAndChosenAgainTakenOut)
+{
+    farView::clearChosenWorkshops();
+    // None chosen: every workshop is highlighted, nothing else
+    BOOST_TEST(!farView::hasChosenWorkshops());
+    for(const BuildingType type : helpers::enumRange<BuildingType>())
+        BOOST_TEST(farView::isHighlightedWorkshop(type) == farView::isWorkshop(type));
+
+    farView::chooseWorkshop(BuildingType::Woodcutter);
+    BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Woodcutter));
+    BOOST_TEST(!farView::isHighlightedWorkshop(BuildingType::Farm));
+    // Added, not instead
+    farView::chooseWorkshop(BuildingType::Farm);
+    BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Woodcutter));
+    BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Farm));
+    BOOST_TEST(!farView::isHighlightedWorkshop(BuildingType::Sawmill));
+    BOOST_TEST(farView::getChosenWorkshops().size() == 2u);
+    // Chosen again it goes out, the other stays
+    farView::chooseWorkshop(BuildingType::Woodcutter);
+    BOOST_TEST(!farView::isChosenWorkshop(BuildingType::Woodcutter));
+    BOOST_TEST(!farView::isHighlightedWorkshop(BuildingType::Woodcutter));
+    BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Farm));
+    // The last one out, all are highlighted again
+    farView::chooseWorkshop(BuildingType::Farm);
+    BOOST_TEST(!farView::hasChosenWorkshops());
+    BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Woodcutter));
+
+    farView::chooseWorkshop(BuildingType::Mill);
+    farView::clearChosenWorkshops();
+    BOOST_TEST(!farView::hasChosenWorkshops());
+    BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Woodcutter));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
