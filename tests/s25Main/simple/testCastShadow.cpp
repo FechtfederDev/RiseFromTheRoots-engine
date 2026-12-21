@@ -211,6 +211,24 @@ BOOST_AUTO_TEST_CASE(ShadowOfRocksInPercentOfOthersNeverShorterAndDrawnAsAlwaysW
     reg::set(reg::Key::cast_shadow_rock_length, before);
 }
 
+BOOST_AUTO_TEST_CASE(ShadowOfLowDecorationLongerBySwitchOnlyAndNotOfTallOnes)
+{
+    namespace reg = graphicsMod::reg;
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_deco_length).defaultValue == 100);
+    const int before = reg::value(reg::Key::cast_shadow_deco_length);
+    // Default: no change for any height
+    BOOST_TEST(cs::getDecoLength() == 1.f);
+    BOOST_TEST(cs::getDecoBoost(0.f) == 1.f);
+    reg::set(reg::Key::cast_shadow_deco_length, 300);
+    BOOST_TEST(cs::getDecoLength() == 3.f);
+    // Full at height 0, half at half the limit, none from the limit on
+    BOOST_TEST(cs::getDecoBoost(0.f) == 3.f);
+    BOOST_TEST(cs::getDecoBoost(20.f) == 2.f);
+    BOOST_TEST(cs::getDecoBoost(40.f) == 1.f);
+    BOOST_TEST(cs::getDecoBoost(98.f) == 1.f);
+    reg::set(reg::Key::cast_shadow_deco_length, before);
+}
+
 BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
 {
     namespace reg = graphicsMod::reg;

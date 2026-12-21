@@ -89,6 +89,7 @@ private:
     std::optional<castShadow::BodyScope> body_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     std::optional<castShadow::RockScope> rock_;
+    std::optional<castShadow::DecoScope> deco_;
     /// Plumes of smoke drawn before the object (objects that can smoke, while the object list records)
     std::optional<unsigned> plumes_;
     /// Smoke or fire of the mod instead of sprites of the object

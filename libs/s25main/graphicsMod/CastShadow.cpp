@@ -48,6 +48,8 @@ namespace {
     constexpr float COLOR_SCALE = 2.f;
     /// Height (sprite pixels) over which a shadow fades at least: low objects (figures, fields) keep their darkness
     constexpr float MIN_FADE_HEIGHT = 40.f;
+    /// Height of a decoration sprite (world pixels) from which on its shadow is not lengthened any more (DecoScope)
+    constexpr float DECO_TALL = 40.f;
     /// Columns (sprite pixels) between two points of the foot line of a body (Foot::Body)
     constexpr int BODY_STRIP = 4;
 
@@ -247,6 +249,8 @@ namespace {
         std::vector<uint64_t> sortKeys;
         /// Length of the shadows of the sprites drawn now relative to Params::length (a rock under a RockScope)
         float lengthScale = 1.f;
+        /// Decoration under a DecoScope: its low sprites cast a longer shadow (getDecoLength, DECO_TALL)
+        bool decoOn = false;
         /// The objects take on the shadows of the others in this frame (getReceiveRamp): every visible sprite in the
         /// order drawn, the vertices of the receive pass
         bool receiving = false;
@@ -686,6 +690,8 @@ namespace {
         q.originY = q.footY;
         q.flat = flat;
         q.lengthScale = s.lengthScale;
+        if(s.decoOn)
+            q.lengthScale *= getDecoBoost(q.v[3] - q.v[1]);
         q.darkness = darkness;
         q.body = body;
         q.alphaMin = texture.bakedShadow ? BODY_MIN_ALPHA : 0.f;
@@ -1870,6 +1876,18 @@ float getRockLength()
     return static_cast<float>(reg::value(reg::Key::cast_shadow_rock_length)) / percent;
 }
 
+float getDecoLength()
+{
+    constexpr float percent = 100.f;
+    return static_cast<float>(reg::value(reg::Key::cast_shadow_deco_length)) / percent;
+}
+
+float getDecoBoost(const float height)
+{
+    // (full at height 0, none from DECO_TALL on: tall objects such as gates and ruins cast as they are)
+    return 1.f + (getDecoLength() - 1.f) * std::clamp(1.f - height / DECO_TALL, 0.f, 1.f);
+}
+
 float getBuildingLength()
 {
     constexpr float percent = 100.f;
@@ -1920,6 +1938,16 @@ RockScope::RockScope() : prevLength_(state().lengthScale)
 RockScope::~RockScope()
 {
     state().lengthScale = prevLength_;
+}
+
+DecoScope::DecoScope() : prevOn_(state().decoOn)
+{
+    state().decoOn = true;
+}
+
+DecoScope::~DecoScope()
+{
+    state().decoOn = prevOn_;
 }
 
 BodyScope::BodyScope(const glSmartBitmap& image, const DrawPoint& foot)

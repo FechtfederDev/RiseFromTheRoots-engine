@@ -216,6 +216,30 @@ private:
     float prevLength_;
 };
 
+/// Setting "cast_shadow_deco_length": length of the shadow of the low decoration (stones, bones, tufts) relative to
+/// that of other objects, in percent (100 to 400, 100 as before). The sheared silhouette of a flat stone is a sliver
+/// behind it and the shadow bitmap of the original is left out under cast shadows: such a stone then casts next to no
+/// shadow.
+float getDecoLength();
+/// Factor of the length of the shadow of a decoration sprite of this height (world pixels): getDecoLength for a flat
+/// one, falling to 1 at DECO_TALL
+float getDecoBoost(float height);
+
+/// Decoration (Envobject, Staticobject, set by the object hook of the adapter around it if getDecoLength is above 1):
+/// while an instance exists and cast shadows are active, the low sprites drawn cast getDecoBoost times as long. Without
+/// cast shadows it does nothing.
+class DecoScope
+{
+public:
+    DecoScope();
+    ~DecoScope();
+    DecoScope(const DecoScope&) = delete;
+    DecoScope& operator=(const DecoScope&) = delete;
+
+private:
+    bool prevOn_;
+};
+
 /// Settings "cast_shadow_building_length" and "cast_shadow_building_strength": length and darkness of the shadow of a
 /// building (everything cast standing on its body, Foot::Body) relative to that of other objects, in percent. A house
 /// is low and wide: at the length of a tree its sheared silhouette lies mostly behind it.

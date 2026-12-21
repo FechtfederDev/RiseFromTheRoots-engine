@@ -582,6 +582,10 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
             return;
         case GO_Type::Staticobject:
         case GO_Type::Envobject:
+            caster_.emplace(pos);
+            if(castShadow::getDecoLength() > 1.f)
+                deco_.emplace();
+            return;
         case GO_Type::Sign:
         case GO_Type::Disappearingmapenvobject:
         case GO_Type::Shipbuildingsite: caster_.emplace(pos); return;
