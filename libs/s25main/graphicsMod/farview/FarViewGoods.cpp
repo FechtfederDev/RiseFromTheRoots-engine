@@ -14,6 +14,7 @@
 #include "graphicsMod/chronicle/ChronicleEffects.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -51,6 +52,15 @@ namespace {
     constexpr unsigned SUPPLIER_COLOR = 0xFFE0603A;
     constexpr unsigned CONSUMER_COLOR = 0xFF58D0B0;
     constexpr unsigned STORE_COLOR = 0xFFF4F0E4;
+
+    /// The glow under a lit ware: a little wider than the ware (nodes), as strong as the light of a producer at this
+    /// share, in the warm white of a light that reads on the slate blue and on the gold of the roads
+    constexpr float WARE_RADIUS_NODES = 0.7f;
+    constexpr float WARE_SHARE = 0.9f;
+    constexpr unsigned WARE_COLOR = 0xFFFFF0C8;
+    /// Height of a ware above its foot (pixels of the world): lying at a flag, carried on the head or the back
+    constexpr float LYING_WARE_UP = 3.f;
+    constexpr float CARRIED_WARE_UP = 14.f;
 
     /// Share of the light and the gold of each link of suppliers beyond the first
     constexpr float FARTHER_LINK_SHARE = 0.5f;
@@ -465,6 +475,17 @@ std::vector<Spot> GoodsRenderer::getSpots(const BuildingFacts& building) const
                        * std::min(1.f, static_cast<float>(building.stored) / static_cast<float>(STORE_FULL_PIECES)));
     return {Spot{building.x, building.y - BUILDING_CENTRE_UP, ROLE_RADIUS_NODES * NODE_WIDTH, strength,
                  getRoleColor(building.role)}};
+}
+
+bool isLit(const unsigned viewerId, const unsigned ownerId, const std::optional<GoodType> good)
+{
+    return good && isOwnLand(viewerId, ownerId + 1u) && isChosen(*good);
+}
+
+Spot getWareSpot(const float x, const float y, const bool isCarried)
+{
+    const float up = isCarried ? CARRIED_WARE_UP : LYING_WARE_UP;
+    return Spot{x, y - up, WARE_RADIUS_NODES * NODE_WIDTH, getParams().tint * WARE_SHARE, WARE_COLOR};
 }
 
 void beginFrame()

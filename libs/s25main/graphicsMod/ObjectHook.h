@@ -89,6 +89,7 @@ private:
     wallLight::NodeScope wallLight_;
     gbuffer::NodeScope gbuffer_;
     farView::HighlightScope highlight_;
+    farView::FlagWaresScope flagWares_;
     std::optional<castShadow::Caster> caster_;
     std::optional<castShadow::Receiver> receiver_;
     std::optional<castShadow::BodyScope> body_;
@@ -124,6 +125,7 @@ private:
     objectList::Scope list_;
     captureMask::ScopedLayer maskLayer_;
     gbuffer::FigureScope gbuffer_;
+    farView::CarrierScope carrier_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     /// The sails of the mill of a working miller turn smoothly
     std::optional<millSails::SailsScope> sails_;

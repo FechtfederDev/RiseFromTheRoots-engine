@@ -5,11 +5,14 @@
 #include "graphicsMod/farview/FarViewGame.h"
 #include "CaptureMask.h"
 #include "GamePlayer.h"
+#include "Loader.h"
 #include "TerrainRenderer.h"
+#include "Ware.h"
 #include "buildings/noBaseBuilding.h"
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
+#include "figures/nofCarrier.h"
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
@@ -19,6 +22,8 @@
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "helpers/EnumRange.h"
+#include "ogl/glArchivItem_Bitmap.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
@@ -27,6 +32,7 @@
 #include "gameData/MapConsts.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace graphicsMod::farView {
 
@@ -168,6 +174,80 @@ HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase&
 HighlightScope::~HighlightScope()
 {
     if(isHighlighted_)
+        mapLook::setHighlight(false);
+}
+
+namespace {
+    /// The bitmaps of the stacks of the chosen goods as the flags draw them (the shields of all nations for a shield)
+    const std::vector<const glArchivItem_Bitmap*>& getChosenStacks()
+    {
+        static std::vector<GoodType> goodsOfStacks;
+        static std::vector<const glArchivItem_Bitmap*> stacks;
+        std::vector<GoodType> chosen = goods::getGoods();
+        if(chosen != goodsOfStacks)
+        {
+            goodsOfStacks = std::move(chosen);
+            stacks.clear();
+            for(const GoodType good : helpers::EnumRange<GoodType>{})
+            {
+                if(!goods::isChosen(good))
+                    continue;
+                if(const auto* bmp = dynamic_cast<const glArchivItem_Bitmap*>(LOADER.getWareStackTex(good)))
+                    stacks.push_back(bmp);
+            }
+        }
+        return stacks;
+    }
+} // namespace
+
+FlagWaresScope::FlagWaresScope(const frame::FrameContext& context, const noBase& object)
+{
+    // (called for every object drawn: the cheap tests first)
+    if(object.getGOT() != GO_Type::Flag || !showsGoodsPlan() || !context.world.viewer || !mapLook::isGlowing(context))
+        return;
+    const auto& flag = static_cast<const noFlag&>(object);
+    if(flag.getNumWares() == 0 || !isOwnLand(context.world.viewer->getPlayerId(), flag.getPlayer() + 1u))
+        return;
+    light_.emplace();
+    scope_.emplace(*light_);
+}
+
+FlagWaresScope::~FlagWaresScope()
+{
+    if(!light_)
+        return;
+    scope_.reset();
+    mapLook::setHighlight(false);
+}
+
+bool FlagWaresScope::Light::replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned /*color*/)
+{
+    const bool isLit = std::ranges::find(getChosenStacks(), &bmp) != getChosenStacks().end();
+    mapLook::setHighlight(isLit);
+    if(isLit)
+        overlay::add(goods::getWareSpot(static_cast<float>(origin.x), static_cast<float>(origin.y), false));
+    return false;
+}
+
+CarrierScope::CarrierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos)
+{
+    // (called for every figure drawn: the cheap tests first)
+    if(figure.getGOT() != GO_Type::NofCarrier || !showsGoodsPlan() || !context.world.viewer
+       || !mapLook::isGlowing(context))
+        return;
+    const auto& carrier = static_cast<const nofCarrier&>(figure);
+    const Ware* ware = carrier.getCarriedWare();
+    isLit_ = goods::isLit(context.world.viewer->getPlayerId(), carrier.getPlayer(),
+                          ware ? std::optional<GoodType>(ware->type) : std::nullopt);
+    if(!isLit_)
+        return;
+    mapLook::setHighlight(true);
+    overlay::add(goods::getWareSpot(static_cast<float>(pos.x), static_cast<float>(pos.y), true));
+}
+
+CarrierScope::~CarrierScope()
+{
+    if(isLit_)
         mapLook::setHighlight(false);
 }
 

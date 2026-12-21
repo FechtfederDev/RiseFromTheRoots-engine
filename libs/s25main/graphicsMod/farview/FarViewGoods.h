@@ -151,6 +151,12 @@ std::vector<ChainMember> getChainMembers(const GamePlayer& player, GoodType good
 /// green of patina, the stores ivory
 unsigned getRoleColor(ChainRole role);
 
+/// A ware of good owned by the player ownerId (none: no ware) is lit for the viewer: it is of a chosen good and lies or
+/// is carried on the own land of the viewer. It keeps its colour on the slate blue and glows.
+bool isLit(unsigned viewerId, unsigned ownerId, std::optional<GoodType> good);
+/// The glow under a lit ware whose foot is drawn at x, y, of a carrier (carrying) or of a ware lying at a flag
+Spot getWareSpot(float x, float y, bool isCarried);
+
 /// The light of the roles on the ground round the buildings of the chain
 class GoodsRenderer : public Renderer
 {

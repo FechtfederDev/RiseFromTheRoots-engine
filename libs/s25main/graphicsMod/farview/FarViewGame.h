@@ -6,7 +6,9 @@
 
 #include "DrawPoint.h"
 #include "Point.h"
+#include "graphicsMod/SpriteHook.h"
 #include <cstdint>
+#include <optional>
 
 class GameWorldBase;
 namespace captureMask {
@@ -36,6 +38,41 @@ public:
 
 private:
     bool isHighlighted_ = false;
+};
+
+/// GameWorldView draws a flag: in the goods and roads view as a plan the wares of the chosen goods lying at a flag on
+/// the own land of the viewer keep their colour and glow (goods::isLit), the other wares and the flag do not
+class FlagWaresScope
+{
+public:
+    FlagWaresScope(const frame::FrameContext& context, const noBase& object);
+    ~FlagWaresScope();
+    FlagWaresScope(const FlagWaresScope&) = delete;
+    FlagWaresScope& operator=(const FlagWaresScope&) = delete;
+
+private:
+    /// Highlights the bitmaps of the wares of the chosen goods as the flag draws them, one by one
+    class Light final : public spriteHook::Replacement
+    {
+    public:
+        bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned color) override;
+    };
+    std::optional<Light> light_;
+    std::optional<spriteHook::ReplaceScope> scope_;
+};
+
+/// GameWorldView draws a figure at pos: in the goods and roads view as a plan a carrier (a donkey, a boat) carrying a
+/// ware that is lit (goods::isLit) keeps its colour and glows. While it lives, what is drawn is highlighted.
+class CarrierScope
+{
+public:
+    CarrierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos);
+    ~CarrierScope();
+    CarrierScope(const CarrierScope&) = delete;
+    CarrierScope& operator=(const CarrierScope&) = delete;
+
+private:
+    bool isLit_ = false;
 };
 
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and

@@ -537,7 +537,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     : list_(objectList::Kind::Node, &world, &obj, nullptr, pt, pos, 0.f,
             objectList::isRecording() && drawsOtherInMask(obj)),
       maskLayer_(captureMask::layerOf(obj)), wallLight_(frameContext(), world, pt, static_cast<float>(pos.y)),
-      gbuffer_(world, pt, static_cast<float>(pos.y)), highlight_(frameContext(), obj),
+      gbuffer_(world, pt, static_cast<float>(pos.y)), highlight_(frameContext(), obj), flagWares_(frameContext(), obj),
       plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(smoke::getDrawCount()) :
                                                            std::nullopt),
       isObjectDrawn_(!farView::hidesObject(frameContext(), captureMask::layerOf(obj)))
@@ -627,7 +627,7 @@ NodeScope::~NodeScope()
 
 FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawPoint& pos, const MapPoint pt)
     : list_(objectList::Kind::Figure, &world, &figure, nullptr, pt, pos), maskLayer_(figureLayer(figure)),
-      gbuffer_(frameContext(), world, figure, pos, pt)
+      gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos)
 {
     if(castShadow::isActive())
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);
