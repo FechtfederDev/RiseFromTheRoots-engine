@@ -76,6 +76,11 @@ bool isHighlightedWorkshop(const BuildingType type)
     return isWorkshop(type) && (!hasChosenWorkshops() || isChosenWorkshop(type));
 }
 
+bool hasProductivitySpot(const BuildingType type)
+{
+    return !hasChosenWorkshops() || isChosenWorkshop(type);
+}
+
 std::vector<Spot> EconomyRenderer::getSpots(const BuildingFacts& building) const
 {
     if(building.kind != BuildingFacts::Kind::Production)

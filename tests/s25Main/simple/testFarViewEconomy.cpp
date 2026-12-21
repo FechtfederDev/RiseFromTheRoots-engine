@@ -89,4 +89,21 @@ BOOST_AUTO_TEST_CASE(AChosenWorkshopIsAddedAndChosenAgainTakenOut)
     BOOST_TEST(farView::isHighlightedWorkshop(BuildingType::Woodcutter));
 }
 
+BOOST_AUTO_TEST_CASE(TheSpotsOfTheProductivityLieUnderTheChosenWorkshopsOnly)
+{
+    farView::clearChosenWorkshops();
+    // None chosen: under every building as before
+    for(const BuildingType type : helpers::enumRange<BuildingType>())
+        BOOST_TEST(farView::hasProductivitySpot(type));
+    // A sawmill chosen: under the sawmills only, not under the others
+    farView::chooseWorkshop(BuildingType::Sawmill);
+    for(const BuildingType type : helpers::enumRange<BuildingType>())
+        BOOST_TEST(farView::hasProductivitySpot(type) == (type == BuildingType::Sawmill));
+    farView::chooseWorkshop(BuildingType::Farm);
+    BOOST_TEST(farView::hasProductivitySpot(BuildingType::Farm));
+    BOOST_TEST(!farView::hasProductivitySpot(BuildingType::Woodcutter));
+    farView::clearChosenWorkshops();
+    BOOST_TEST(farView::hasProductivitySpot(BuildingType::Woodcutter));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

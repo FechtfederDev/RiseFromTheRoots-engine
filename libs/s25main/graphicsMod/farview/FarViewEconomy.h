@@ -34,6 +34,9 @@ void clearChosenWorkshops();
 
 /// The workshops view as a plan highlights the own buildings of this type: the chosen workshops, all with none chosen
 bool isHighlightedWorkshop(BuildingType type);
+/// The workshops view as a plan lays the spot of the productivity under the own buildings of this type: all with none
+/// chosen, the chosen workshops only with some
+bool hasProductivitySpot(BuildingType type);
 
 /// The economy view: a spot under every production building, red where it runs badly, green where it runs well
 class EconomyRenderer final : public Renderer
