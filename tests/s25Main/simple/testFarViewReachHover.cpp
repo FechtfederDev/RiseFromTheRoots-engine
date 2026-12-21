@@ -6,6 +6,7 @@
 #include "graphicsMod/farview/FarViewReachHover.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/ui/UiRadiusPreview.h"
+#include "gameTypes/BuildingQuality.h"
 #include <boost/test/unit_test.hpp>
 
 namespace hover = graphicsMod::farView::reachHover;
@@ -36,6 +37,29 @@ BOOST_AUTO_TEST_CASE(TheMouseRestsAsLongAsItStaysOnTheSameWorkshop)
     // A time that runs back (a new game) gives no rest from before it
     BOOST_TEST(rest.update(9, 1.) == 0.);
     BOOST_TEST(rest.update(9, 1.5) == 0.5);
+}
+
+BOOST_AUTO_TEST_CASE(TheMouseIsOnAWorkshopOnItsPlateAndOnTheBuildingUpToItsRoof)
+{
+    // (the plate: 64 pixels half its width, the foot at (100, 200))
+    const PointF foot(100.f, 200.f);
+    const auto isOn = [&foot](const float dx, const float dy, const BuildingQuality size) {
+        return hover::isOnWorkshop(foot + PointF(dx, dy), foot, size, 64.f);
+    };
+    // On the plate: half as high as wide
+    BOOST_TEST(isOn(0.f, 0.f, BuildingQuality::Hut));
+    BOOST_TEST(isOn(-63.f, 0.f, BuildingQuality::Hut));
+    BOOST_TEST(isOn(0.f, 31.f, BuildingQuality::Hut));
+    BOOST_TEST(!isOn(0.f, 33.f, BuildingQuality::Hut));
+    BOOST_TEST(!isOn(65.f, 0.f, BuildingQuality::Hut));
+    // On the building: a node and more above its foot, where the nearest node is another one (regression)
+    BOOST_TEST(isOn(0.f, -24.f, BuildingQuality::Hut));
+    BOOST_TEST(isOn(20.f, -39.f, BuildingQuality::Hut));
+    BOOST_TEST(!isOn(0.f, -41.f, BuildingQuality::Hut));
+    BOOST_TEST(!isOn(40.f, -30.f, BuildingQuality::Hut));
+    BOOST_TEST(isOn(0.f, -54.f, BuildingQuality::House));
+    BOOST_TEST(!isOn(0.f, -56.f, BuildingQuality::House));
+    BOOST_TEST(isOn(0.f, -74.f, BuildingQuality::Castle));
 }
 
 BOOST_AUTO_TEST_CASE(ThePulseStartsAfterTheRestAndRunsRoundWithTheLoopOfTheCatapults)

@@ -731,7 +731,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
                                 PointF(static_cast<float>(pos.x),
                                        static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())));
         if(const std::optional<Spot> reach =
-             reachHover::getSpot(building.getPos(), static_cast<float>(pos.x), static_cast<float>(pos.y)))
+             reachHover::observe(building, static_cast<float>(pos.x), static_cast<float>(pos.y)))
             overlay::add(*reach);
     }
     facts.x = static_cast<float>(pos.x);

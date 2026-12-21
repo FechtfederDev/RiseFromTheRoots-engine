@@ -4,11 +4,14 @@
 
 #pragma once
 
+#include "Point.h"
 #include "graphicsMod/farview/FarViewReachPulse.h"
+#include "gameTypes/BuildingQuality.h"
 #include "gameTypes/MapCoordinates.h"
 #include <optional>
 
 class GameWorldView;
+class nobUsual;
 namespace graphicsMod::frame {
 struct FrameContext;
 }
@@ -19,8 +22,8 @@ struct FrameContext;
 /// catapult in the military view (reachPulse, its loop), with its own brightness (far_view_workshop_reach_percent: the
 /// pulses of the catapults run all the time, this one only on demand). The wait keeps it quiet while the mouse only
 /// crosses the map. The reach is that the game shows with its addon "Show building radius"
-/// (GameWorldView::getBuildingRadius); with the new look the game shows it under the mouse no more
-/// (uiRadiusPreview::showsOutlineUnderMouse), as in the original game.
+/// (GameWorldView::getBuildingRadius), shown here with the addon off as well; with the new look the game shows it
+/// under the mouse no more (uiRadiusPreview::showsOutlineUnderMouse), as in the original game.
 ///
 /// Display only: the buildings of the viewer only (never those of other players), the time that of the overlay.
 namespace graphicsMod::farView::reachHover {
@@ -34,13 +37,20 @@ reachPulse::Params getPulseParams();
 /// as the first pulse leaves the workshop, running round with the loop of the pulse
 std::optional<float> getPhase(double restS, unsigned restMs, const reachPulse::Params& params);
 
-/// A new frame of the objects starts in view: the own workshop at the node under the mouse (GameWorldView::
-/// getSelectedPt, the node the game shows the reach of) with a reach, in the workshops view as a plan, with the addon
-/// "Show building radius" and the mouse on the map. Nothing in the mask pass (it keeps the workshop of the image).
+/// The mouse at mouse is on the workshop of size whose foot is at foot (both in pixels of the world view): on its plate
+/// (plateRadiusPx half its width, half as high) or on the building standing on it (half as wide as the plate, up to
+/// the top of its roof, a quarter above militaryPlan::getTopHeight). The node under the mouse
+/// (GameWorldView::getSelectedPt) is the one nearest to it: on the building it is mostly a node above the workshop.
+bool isOnWorkshop(const PointF& mouse, const PointF& foot, BuildingQuality size, float plateRadiusPx);
+
+/// A new frame of the objects starts in view: the own workshop with a reach the mouse was on in the last frame
+/// (observe), in the workshops view as a plan with the mouse on the map.
+/// Nothing in the mask pass (it keeps the workshop of the image).
 void beginFrame(const frame::FrameContext& context, const GameWorldView& view);
 
-/// The pulse of the workshop at node pt drawn with its foot at (x, y) in pixels of the world view, if it is the one
-/// the mouse rests on (SpotKind::BandPulse in the copper of the work areas)
-std::optional<Spot> getSpot(MapPoint pt, float x, float y);
+/// An own workshop of the workshops view drawn with its foot at (x, y) in pixels of the world view: notes whether the
+/// mouse is on it (isOnWorkshop, the one drawn last in front) and gives its pulse if it is the one the mouse rests
+/// on (SpotKind::BandPulse in the copper of the work areas)
+std::optional<Spot> observe(const nobUsual& building, float x, float y);
 
 } // namespace graphicsMod::farView::reachHover
