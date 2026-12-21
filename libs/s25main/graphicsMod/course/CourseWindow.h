@@ -69,6 +69,8 @@ public:
     bool msgLeftDown(const MouseCoords& mc) override;
     bool msgLeftUp(const MouseCoords& mc) override;
     bool msgMouseMove(const MouseCoords& mc) override;
+    /// Goes on with the time since the last image
+    void msgPaintBefore() override;
 
 protected:
     void msgButtonClick(unsigned ctrlId) override;
@@ -84,8 +86,6 @@ private:
         bool isWinner;
     };
 
-    /// Goes on with the time since the last image
-    void advance();
     /// Shows the map at this part (0..1) of the course
     void setPosition(double position);
     void setPlaying(bool playing);
@@ -107,6 +107,10 @@ private:
     Tab tab_ = Tab::Map;
     double position_ = 0.;
     bool isPlaying_ = true;
+    /// The land fades while the course runs and after its end; a time chosen or held is shown as it is at once
+    bool isFading_ = true;
+    /// The part (0..1) of the fade of the land that passed since the last image
+    float fadeStep_ = 1.f;
     bool isChoosing_ = false;
     std::optional<unsigned> lastTicks_;
 };

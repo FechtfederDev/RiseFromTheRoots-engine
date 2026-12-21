@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "PointOutput.h"
-#include "graphicsMod/course/CourseMap.h"
+#include "graphicsMod/course/CourseLand.h"
 #include "graphicsMod/course/CourseStatistics.h"
 #include "graphicsMod/course/CourseWindow.h"
 #include "graphicsMod/course/GameCourse.h"
@@ -11,9 +11,12 @@
 #include "s25util/Serializer.h"
 #include <boost/filesystem/operations.hpp>
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
+#include <cstdlib>
 #include <stdexcept>
 
 using namespace graphicsMod::gameCourse;
+using graphicsMod::uiTokens::Rgba;
 
 namespace {
 /// Two players on a map of 4 x 2 nodes: the second one takes the land of the first
@@ -30,6 +33,47 @@ Course makeCourse()
     course.steps.push_back({400, {{0, 2}, {4, 0}}, {{0, 0}, {1, 2}}});
     course.endGF = 500;
     return course;
+}
+
+constexpr Rgba GROUND(0, 0, 0, 0xff);
+constexpr Rgba RED(0xff, 0, 0, 0xff);
+constexpr Rgba BLUE(0, 0, 0xff, 0xff);
+/// Without the light of land just taken the colours of two times are the same
+constexpr unsigned NO_FLASH = 0;
+
+LandFade makeFade(const Course& course)
+{
+    return LandFade(course.mapSize, std::vector<Rgba>(course.getNumNodes(), GROUND), {RED, BLUE});
+}
+
+int getDifference(const Rgba a, const Rgba b)
+{
+    return std::max({std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)});
+}
+
+/// The largest change of a node between two images
+int getDifference(const std::vector<Rgba>& a, const std::vector<Rgba>& b)
+{
+    int difference = 0;
+    for(size_t i = 0; i < a.size(); ++i)
+        difference = std::max(difference, getDifference(a[i], b[i]));
+    return difference;
+}
+
+/// The borders as they are, without any that fades
+void testBordersOf(const LandFade& fade, const Playback& playback, const MapExtent& mapSize)
+{
+    const std::vector<BorderPiece> pieces = getBorderPieces(playback.getLand(), mapSize);
+    BOOST_TEST_REQUIRE(fade.getBorders().size() == pieces.size());
+    for(size_t i = 0; i < pieces.size(); ++i)
+    {
+        const LandFade::Border& border = fade.getBorders()[i];
+        BOOST_TEST(border.strength == 1.f);
+        BOOST_TEST(!border.isGone);
+        BOOST_TEST(border.piece.place == pieces[i].place);
+        BOOST_TEST(border.piece.ownerA == pieces[i].ownerA);
+        BOOST_TEST(border.piece.ownerB == pieces[i].ownerB);
+    }
 }
 } // namespace
 
@@ -117,6 +161,146 @@ BOOST_AUTO_TEST_CASE(BordersRunThroughTheMiddleBetweenNodes)
     // One node inside of the map: one piece in each of the six triangles round it
     land[1 * 4 + 1] = 2;
     BOOST_TEST(getBorderPieces(land, size).size() == 6u);
+}
+
+BOOST_AUTO_TEST_CASE(PlacesOfTheBordersAscend)
+{
+    const MapExtent size(6, 6);
+    std::vector<uint8_t> land(36);
+    for(size_t i = 0; i < land.size(); ++i)
+        land[i] = static_cast<uint8_t>(i * 7 % 4);
+    const std::vector<BorderPiece> pieces = getBorderPieces(land, size);
+    BOOST_TEST_REQUIRE(pieces.size() > 1u);
+    for(size_t i = 1; i < pieces.size(); ++i)
+        BOOST_TEST(pieces[i - 1].place < pieces[i].place);
+}
+
+BOOST_AUTO_TEST_CASE(LandFadesOverToItsNewOwner)
+{
+    const Course course = makeCourse();
+    Playback playback(course);
+    LandFade fade = makeFade(course);
+    fade.update(playback, NO_FLASH, 0.f);
+    // The beginning does not fade in
+    BOOST_TEST(!fade.isFading());
+    testBordersOf(fade, playback, course.mapSize);
+    const std::vector<Rgba> before = fade.getNodeColors();
+    playback.seek(250);
+    LandFade other = makeFade(course);
+    other.update(playback, NO_FLASH, 1.f);
+    const std::vector<Rgba> after = other.getNodeColors();
+    const int whole = getDifference(before, after);
+    BOOST_TEST_REQUIRE(whole > 50);
+
+    constexpr unsigned NUM_IMAGES = 20;
+    std::vector<Rgba> last = before;
+    for(unsigned i = 0; i < NUM_IMAGES; ++i)
+    {
+        BOOST_TEST(fade.update(playback, NO_FLASH, 1.f / NUM_IMAGES));
+        // No image is far from the one before it, and none further from the end
+        BOOST_TEST(getDifference(last, fade.getNodeColors()) < whole / 5);
+        BOOST_TEST(getDifference(fade.getNodeColors(), after) <= getDifference(last, after));
+        last = fade.getNodeColors();
+    }
+    // (the sum of the steps may end just below 1)
+    fade.update(playback, NO_FLASH, 0.01f);
+    BOOST_TEST(getDifference(fade.getNodeColors(), after) == 0);
+    BOOST_TEST(!fade.isFading());
+    testBordersOf(fade, playback, course.mapSize);
+    BOOST_TEST(!fade.update(playback, NO_FLASH, 0.5f));
+}
+
+BOOST_AUTO_TEST_CASE(LandTakenAgainWhileItFadesDoesNotJump)
+{
+    const Course course = makeCourse();
+    Playback playback(course);
+    LandFade fade = makeFade(course);
+    fade.update(playback, NO_FLASH, 1.f);
+    playback.seek(250);
+    fade.update(playback, NO_FLASH, 0.5f);
+    const std::vector<Rgba> last = fade.getNodeColors();
+    playback.seek(400);
+    fade.update(playback, NO_FLASH, 0.f);
+    BOOST_TEST(getDifference(last, fade.getNodeColors()) == 0);
+    fade.update(playback, NO_FLASH, 1.f);
+    testBordersOf(fade, playback, course.mapSize);
+}
+
+BOOST_AUTO_TEST_CASE(LandLostAndTakenBackBetweenTwoImagesDoesNotFlashAtOnce)
+{
+    constexpr unsigned FLASH_LENGTH = 100;
+    Course course = makeCourse();
+    course.steps.resize(1);
+    course.steps.push_back({200, {{0, 2}}, {}});
+    course.steps.push_back({210, {{0, 1}}, {}});
+    Playback playback(course);
+    playback.seek(190);
+    LandFade fade = makeFade(course);
+    fade.update(playback, FLASH_LENGTH, 1.f);
+    const std::vector<Rgba> before = fade.getNodeColors();
+    playback.seek(220);
+    LandFade other = makeFade(course);
+    other.update(playback, FLASH_LENGTH, 1.f);
+    const std::vector<Rgba> after = other.getNodeColors();
+    const int whole = getDifference(before, after);
+    BOOST_TEST_REQUIRE(whole > 50);
+
+    fade.update(playback, FLASH_LENGTH, 0.05f);
+    BOOST_TEST(getDifference(before, fade.getNodeColors()) < whole / 5);
+    BOOST_TEST(fade.isFading());
+    fade.update(playback, FLASH_LENGTH, 1.f);
+    BOOST_TEST(getDifference(fade.getNodeColors(), after) == 0);
+    BOOST_TEST(!fade.isFading());
+}
+
+BOOST_AUTO_TEST_CASE(BuildingsFadeWithTheLand)
+{
+    const Course course = makeCourse();
+    Playback playback(course);
+    LandFade fade = makeFade(course);
+    fade.update(playback, NO_FLASH, 0.f);
+    BOOST_TEST_REQUIRE(fade.getBuildings().size() == 2u);
+    for(const LandFade::Building& building : fade.getBuildings())
+        BOOST_TEST(building.strength == 1.f);
+    // One is gone at node 0, a new one stands at node 1
+    playback.seek(400);
+    fade.update(playback, NO_FLASH, 0.25f);
+    BOOST_TEST_REQUIRE(fade.getBuildings().size() == 3u);
+    const LandFade::Building &gone = fade.getBuildings()[0], &built = fade.getBuildings()[1],
+                             &kept = fade.getBuildings()[2];
+    BOOST_TEST(gone.piece.node == 0u);
+    BOOST_TEST(gone.isGone);
+    BOOST_TEST(gone.strength == 0.75f);
+    BOOST_TEST(built.piece.node == 1u);
+    BOOST_TEST(built.piece.owner == 2u);
+    BOOST_TEST(built.strength == 0.25f);
+    BOOST_TEST(kept.piece.node == 3u);
+    BOOST_TEST(kept.strength == 1.f);
+    fade.update(playback, NO_FLASH, 1.f);
+    BOOST_TEST(fade.getBuildings().size() == 2u);
+    BOOST_TEST(!fade.isFading());
+}
+
+BOOST_AUTO_TEST_CASE(ATimeChosenIsShownAtOnce)
+{
+    const Course course = makeCourse();
+    Playback playback(course);
+    LandFade fade = makeFade(course);
+    fade.update(playback, NO_FLASH, 1.f);
+    const std::vector<Rgba> start = fade.getNodeColors();
+    // Forwards in the middle of a fade
+    playback.seek(250);
+    fade.update(playback, NO_FLASH, 0.3f);
+    BOOST_TEST(fade.isFading());
+    fade.update(playback, NO_FLASH, 1.f);
+    BOOST_TEST(!fade.isFading());
+    testBordersOf(fade, playback, course.mapSize);
+    // Backwards, also while the course runs on from there
+    playback.seek(100);
+    fade.update(playback, NO_FLASH, 0.1f);
+    BOOST_TEST(!fade.isFading());
+    BOOST_TEST(getDifference(fade.getNodeColors(), start) == 0);
+    testBordersOf(fade, playback, course.mapSize);
 }
 
 BOOST_AUTO_TEST_CASE(NumbersInGroups)

@@ -45,6 +45,8 @@ namespace {
 
     /// Time from the start of the course to its end
     constexpr double PLAY_TIME_MS = 30000.;
+    /// Time in which the land fades over to its new owner
+    constexpr double FADE_TIME_MS = 500.;
     /// Land just taken lights up for this part of the course
     constexpr double FLASH_PART = 0.02;
 
@@ -203,7 +205,7 @@ void CourseWindow::setTab(const Tab tab)
 void CourseWindow::setPlaying(const bool playing)
 {
     isPlaying_ = playing;
-    lastTicks_.reset();
+    isFading_ = playing;
     std::string name = _("Pause");
     if(!playing)
         name = position_ >= 1. ? _("Play again") : _("Go on");
@@ -217,19 +219,29 @@ void CourseWindow::setPosition(const double position)
     playback_.seek(start + static_cast<unsigned>(std::lround(position_ * (course_.endGF - start))));
 }
 
-void CourseWindow::advance()
+void CourseWindow::msgPaintBefore()
 {
-    if(!isPlaying_ || tab_ != Tab::Map)
+    IngameWindow::msgPaintBefore();
+    if(tab_ != Tab::Map)
     {
         lastTicks_.reset();
+        fadeStep_ = 0.f;
         return;
     }
     const unsigned ticks = VIDEODRIVER.getTickCount();
-    if(lastTicks_)
-        setPosition(position_ + static_cast<double>(ticks - *lastTicks_) / PLAY_TIME_MS);
+    const double elapsed = lastTicks_ ? ticks - *lastTicks_ : 0u;
     lastTicks_ = ticks;
-    if(position_ >= 1.)
-        setPlaying(false);
+    if(isPlaying_)
+    {
+        setPosition(position_ + elapsed / PLAY_TIME_MS);
+        if(position_ >= 1.)
+        {
+            setPlaying(false);
+            // (the last changes of the land fade on)
+            isFading_ = true;
+        }
+    }
+    fadeStep_ = isFading_ ? static_cast<float>(std::min(1., elapsed / FADE_TIME_MS)) : 1.f;
 }
 
 void CourseWindow::choosePosition(const int x)
@@ -299,7 +311,6 @@ bool CourseWindow::msgMouseMove(const MouseCoords& mc)
 
 void CourseWindow::drawContent()
 {
-    advance();
     const Layout layout = getCurrentLayout();
     panels::drawTab(layout.tabs[0], _("Course of the game"), tab_ == Tab::Map);
     panels::drawTab(layout.tabs[1], _("Statistics"), tab_ == Tab::Statistics);
@@ -316,7 +327,8 @@ void CourseWindow::drawContent()
 void CourseWindow::drawMapTab(const Layout& layout)
 {
     const uiPainter::RectF map = uiPainter::snap(uiPainter::toRectF(layout.map), uiPainter::getScale());
-    map_.draw(map, playback_, static_cast<unsigned>(FLASH_PART * (course_.endGF - course_.getStartGF())));
+    const auto flashLength = static_cast<unsigned>(FLASH_PART * (course_.endGF - course_.getStartGF()));
+    map_.draw(map, playback_, flashLength, fadeStep_);
     uiPainter::strokeRoundRect(map, 0.f, tok::LINE_WIDTH, tok::ORNAMENT_FAINT);
     drawChart(layout.chart);
     drawSide(layout.side);

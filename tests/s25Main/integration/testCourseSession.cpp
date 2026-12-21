@@ -5,6 +5,7 @@
 #include "GamePlayer.h"
 #include "PointOutput.h"
 #include "WindowManager.h"
+#include "controls/ctrlTextButton.h"
 #include "desktops/dskGameInterface.h"
 #include "driver/MouseCoords.h"
 #include "graphicsMod/Register.h"
@@ -14,6 +15,7 @@
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "ingameWindows/iwVictory.h"
+#include "mockupDrivers/MockupVideoDriver.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
@@ -110,6 +112,39 @@ BOOST_FIXTURE_TEST_CASE(TheVictoryOpensTheReview, SessionFixture)
     click(*window, getCentre(layout.chart));
     BOOST_TEST(window->getShownGF() > start);
     BOOST_TEST(window->getShownGF() < start + 300u);
+}
+
+BOOST_FIXTURE_TEST_CASE(TheCourseRunsFor30SecondsAndStopsAtItsEnd, SessionFixture)
+{
+    openGame();
+    for(unsigned i = 0; i < 300; ++i)
+        worldFixture.game->runGF();
+    desktop->GI_Winner(0);
+    gc::CourseWindow* window = findReview();
+    BOOST_TEST_REQUIRE(window);
+    window->msgPaintBefore();
+    const unsigned start = window->getShownGF();
+    uiHelper::getVideoDriver()->tickCount_ += 15000;
+    window->msgPaintBefore();
+    BOOST_TEST(window->getShownGF() == start + 150u);
+    // The time a chosen moment is looked at does not count
+    const gc::Layout layout = window->getCurrentLayout();
+    click(*window, Position(layout.chart.left, getCentre(layout.chart).y));
+    uiHelper::getVideoDriver()->tickCount_ += 5000;
+    window->msgPaintBefore();
+    BOOST_TEST(window->getShownGF() == start);
+    const auto buttons = static_cast<Window&>(*window).getCtrls<ctrlTextButton>();
+    BOOST_TEST_REQUIRE(!buttons.empty());
+    static_cast<Window&>(*window).msgButtonClick(buttons.front()->getID());
+    BOOST_TEST(window->isPlaying());
+    window->msgPaintBefore();
+    uiHelper::getVideoDriver()->tickCount_ += 29000;
+    window->msgPaintBefore();
+    BOOST_TEST(window->isPlaying());
+    uiHelper::getVideoDriver()->tickCount_ += 1001;
+    window->msgPaintBefore();
+    BOOST_TEST(!window->isPlaying());
+    BOOST_TEST(window->getShownGF() == start + 300u);
 }
 
 BOOST_FIXTURE_TEST_CASE(WithoutTheSwitchOrTheInterfaceTheOldWindowOpens, SessionFixture)
