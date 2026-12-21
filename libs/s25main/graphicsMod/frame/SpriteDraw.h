@@ -47,6 +47,8 @@ struct SpriteTexture
     /// HD replacement whose entry asks for it: its ground mask on the CPU (hdAssets::Texture::groundFootMap, nullptr:
     /// none)
     const hdAssets::GroundMap* groundFootMap = nullptr;
+    /// HD replacement drawn on its own whose entry lies on the ground (hdAssets::DirectTexture::flatShadow)
+    bool flatShadow = false;
     /// HD replacement with a ground color (hdAssets::getGroundColorTexel, 0: none): the texture without the ground
     /// parts and the shade of the ground under them, in the same layout
     unsigned groundBody = 0;

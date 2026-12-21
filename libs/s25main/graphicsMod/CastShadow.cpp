@@ -105,6 +105,9 @@ namespace {
         GLfloat originY;
         /// The shadow bitmap of a ship (Foot::Hull): flat, only its rows at the waterline (getHullPad), soft
         bool pad = false;
+        /// The shadow bitmap of an object lying on the ground (flatShadow): flat, all of it, darkness and softness
+        /// LYING_DARKNESS, LYING_SOFTNESS
+        bool lying = false;
         /// Ground mask of the texture (isGroundLeftOut, 0: none): its ground parts cast no shadow
         GLuint ground = 0;
         PointF groundScale;
@@ -731,6 +734,16 @@ namespace {
             s.seen.push_back(std::move(q));
     }
 
+    /// Collects the shadow bitmap drawn now of an object lying on the ground (flatShadow) flat as it is: the sheared
+    /// silhouette of a trunk that reaches up on the screen because it lies towards the back would stand like a board
+    void collectLying(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays, const DrawPoint& foot)
+    {
+        collect(texture, arrays, foot, true, 0.f);
+        State& s = state();
+        if(!s.quads.empty() && s.quads.back().flat && s.quads.back().texture == texture.texture)
+            s.quads.back().lying = true;
+    }
+
     /// Collects the shadow bitmap of a ship drawn now (Foot::Hull) as the pad at its waterline
     void collectPad(const frame::SpriteTexture& texture, const frame::SpriteArrays* arrays, const DrawPoint& foot)
     {
@@ -931,8 +944,8 @@ namespace {
             if(q.flat)
             {
                 h = 0.f;
-                darkness = q.darkness;
-                far = 0.f;
+                darkness = q.lying ? p.strength * q.strengthScale * LYING_DARKNESS : q.darkness;
+                far = q.lying ? LYING_SOFTNESS : 0.f;
             } else
             {
                 h = std::max(h, 0.f);
@@ -1932,7 +1945,10 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
     // A ship keeps the rows of its shadow bitmap at the waterline as a pad (Foot::Hull).
     if(shadow)
     {
-        if(s.ownShadowOn && !s.casterOn)
+        // An object lying on the ground (HD entry "schatten_flach"): its own shadow, flat
+        if(texture.flatShadow && s.casterOn)
+            collectLying(texture, arrays, s.casterFoot);
+        else if(s.ownShadowOn && !s.casterOn)
         {
             s.ownShadowFeet.push_back(texture.foot);
             if(s.ownShadowStand == Foot::Hull)
@@ -1962,7 +1978,10 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
         collect(texture, arrays, texture.foot, false, 0.f, body);
         return SpriteUse::DrawBody;
     }
-    if(s.casterOn)
+    // (an object lying on the ground casts its shadow bitmap instead of its silhouette and takes on the others)
+    if(s.casterOn && texture.flatShadow && !body)
+        collectSeen(texture, arrays);
+    else if(s.casterOn)
         collect(texture, arrays, s.casterFoot, false, 0.f, body);
     else if(s.ownShadowOn && !texture.smartBitmap)
     {

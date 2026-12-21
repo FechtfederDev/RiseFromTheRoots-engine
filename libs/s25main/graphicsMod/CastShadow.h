@@ -122,6 +122,11 @@ enum class Foot
 /// Rows (sprite pixels) above the foot of a ship that keep the shadow bitmap of the original (Foot::Hull); its rows
 /// above belong to the sails, which cast through the sheared silhouette
 constexpr float HULL_PAD_HEIGHT = 16.f;
+/// Darkness of the flat shadow of an object lying on the ground (HD entry "schatten_flach") relative to the darkness at
+/// the foot (Params::strength), and its share of the soft shadow buffer (the rest from the sharp one): the sliver of
+/// shadow beside a lying trunk is narrow: sharp and at full darkness it showed as black specks
+constexpr float LYING_DARKNESS = 0.85f;
+constexpr float LYING_SOFTNESS = 0.6f;
 /// Darkness of the pad relative to the darkness at the foot (Params::strength)
 constexpr float HULL_PAD_DARKNESS = 0.8f;
 /// The shadow bitmaps have an alpha of at most 0x40: texels of the pad above this (soft edges of the HD shadows)

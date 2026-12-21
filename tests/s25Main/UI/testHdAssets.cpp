@@ -504,6 +504,9 @@ BOOST_AUTO_TEST_CASE(ShadowsDrawnOnTheirOwn)
     const auto* body = hdAssets::getDirectTexture(getBitmap(*archive));
     BOOST_TEST_REQUIRE(body);
     BOOST_TEST(body->margin == 0);
+    // Without the field "schatten_flach" the object stands: its silhouette casts
+    BOOST_TEST(!tex->flatShadow);
+    BOOST_TEST(!body->flatShadow);
 
     // Areas of a draw call: extended at the edges of the bitmap only
     Rect dst(10, 20, 4, 3), src(0, 0, 4, 3);
@@ -512,6 +515,44 @@ BOOST_AUTO_TEST_CASE(ShadowsDrawnOnTheirOwn)
     BOOST_TEST(dst.bottom == 24);
     BOOST_TEST(src.left == -1);
     BOOST_TEST(src.right == 5);
+}
+
+BOOST_AUTO_TEST_CASE(FlatShadowOfALyingObject)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // A trunk lying on the ground: image and shadow of the entry carry the field, other entries do not
+    writePng(dir / "shadow.png", PixelBufferBGRA(12, 10, ColorBGRA(0, 0, 0, 0x40)));
+    std::string lying = entry("testarch", 1, "img.png", 2);
+    lying.pop_back();
+    lying += R"(, "schatten_flach": true, "schatten": {"archiv": "testarch", "index": 2, "nx": 1, "ny": 2, )"
+             R"("groesse": [4, 3], "rand": 1, "bild": "shadow.png"}})";
+    writePackage(dir, lying + ", " + entry("otherarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+
+    auto archive = makeArchive();
+    archive->allocInc(1);
+    auto shadowBmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Shadow>();
+    BOOST_TEST_REQUIRE(shadowBmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF000000))) == 0);
+    shadowBmp->setNx(1);
+    shadowBmp->setNy(2);
+    archive->set(2, std::move(shadowBmp));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    const auto other = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("otherarch"), *other);
+
+    const hdAssets::WorldScope world;
+    const auto* shadow =
+      hdAssets::getDirectTexture(dynamic_cast<const libsiedler2::ArchivItem_BitmapBase&>(*(*archive)[2]));
+    BOOST_TEST_REQUIRE(shadow);
+    BOOST_TEST(shadow->flatShadow);
+    BOOST_TEST(shadow->margin == 1);
+    const auto* body = hdAssets::getDirectTexture(getBitmap(*archive));
+    BOOST_TEST_REQUIRE(body);
+    BOOST_TEST(body->flatShadow);
+    const auto* standing = hdAssets::getDirectTexture(getBitmap(*other));
+    BOOST_TEST_REQUIRE(standing);
+    BOOST_TEST(!standing->flatShadow);
 }
 
 BOOST_AUTO_TEST_CASE(EntriesForALandscape)

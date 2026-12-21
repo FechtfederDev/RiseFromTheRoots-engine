@@ -90,6 +90,8 @@ namespace {
         std::string groundColorMap;
         /// Field "fuss_ohne_boden": the ground mask is kept on the CPU (Texture::groundFootMap)
         bool groundFoot = false;
+        /// Field "schatten_flach": the object lies on the ground, its shadow is flat (DirectTexture::flatShadow)
+        bool flatShadow = false;
         bool isShadow = false;
         /// Shadow only: index in State::specs of the building layer of the same entry (-1: none). The shadow is bound
         /// only while that layer is bound, so several variants of the same graphic (an addon replaces the archive with
@@ -997,6 +999,7 @@ namespace {
             return std::nullopt;
         result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
         result.margin = static_cast<int>(spec.border);
+        result.flatShadow = spec.flatShadow;
         return result;
     }
 
@@ -1060,6 +1063,7 @@ namespace {
                      loadHalfMap(spec, spec.groundMap, "ground mask", imageSize), Position(-border, -border));
         geometry.upload(bufSize, result);
         result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
+        result.flatShadow = spec.flatShadow;
         return result;
     }
     /// Item at index of the archive the indices of the entries refer to. A BOB file (carrier.bob, jobs.bob, boat.bob)
@@ -1227,6 +1231,7 @@ namespace {
             readPath("bodenmaske", spec.groundMap);
             readPath("bodenfarbe", spec.groundColorMap);
             spec.groundFoot = entry.get<bool>("fuss_ohne_boden", false);
+            spec.flatShadow = entry.get<bool>("schatten_flach", false);
             std::optional<LayerSpec> shadow;
             if(const auto shadowNode = entry.get_child_optional("schatten"))
             {
@@ -1236,6 +1241,7 @@ namespace {
                 shadow->landscape = spec.landscape;
                 shadow->variant = spec.variant;
                 shadow->isShadow = true;
+                shadow->flatShadow = spec.flatShadow;
             }
             const Unit unit = getUnit(spec.archive, spec.index);
             units.insert(unit);

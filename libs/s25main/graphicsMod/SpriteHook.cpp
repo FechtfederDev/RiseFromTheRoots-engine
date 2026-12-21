@@ -96,6 +96,7 @@ Texture getTexture(glArchivItem_BitmapBase& bmp)
             result.texSize = hdTex->texSize;
             result.margin = hdTex->margin;
             result.hd = true;
+            result.flatShadow = hdTex->flatShadow;
             result.light = hdTex->lightTexture;
             result.lightScale = hdTex->lightScale;
             result.height = hdTex->heightTexture;

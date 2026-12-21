@@ -267,6 +267,9 @@ struct DirectTexture
     unsigned normalTexture = 0;
     unsigned groundTexture = 0;
     PointF geometryScale = PointF(1.f, 1.f);
+    /// The entry lies on the ground (field "schatten_flach"): under cast shadows it casts no silhouette, its shadow
+    /// bitmap goes flat into the shadow buffer (castShadow::onSprite)
+    bool flatShadow = false;
 };
 
 /// The loader (re)loaded the archive with this resource id: map the package entries to its bitmaps.
