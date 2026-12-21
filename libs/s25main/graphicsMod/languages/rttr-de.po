@@ -4085,8 +4085,8 @@ msgid "Assets & shaders"
 msgstr "Assets & Shader"
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
-msgid "The new graphics of the mod with light, shadows and water. Off: the original graphics"
-msgstr "Die neue Grafik der Mod mit Licht, Schatten und Wasser. Aus: die Originalgrafik"
+msgid "The new graphics of the mod with light, shadows and water, and maps as pictures. Off: the original graphics"
+msgstr "Die neue Grafik der Mod mit Licht, Schatten und Wasser und die Karten als Bilder. Aus: die Originalgrafik"
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
 msgid "New GUI"
@@ -4159,6 +4159,14 @@ msgstr "Die Bauplatzsymbole des Grafiksets (0 die des Originals)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Show the sliders of the class"
 msgstr "Regler dieser Klasse anzeigen"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Maps as pictures"
+msgstr "Karten als Bild"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Maps in the game and in the menus: the ground from above with its HD textures, relief, shores, trees, borders and roads, unknown land stays black (0 the original maps, also without HD ground, 1 the pictures)"
+msgstr "Karten im Spiel und in den Menüs: der Boden von oben mit seinen HD-Texturen, Relief, Küsten, Bäumen, Grenzen und Straßen, Unbekanntes bleibt schwarz (0 die Karten des Originals, auch ohne HD-Boden, 1 die Bilder)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Messages as cards"
@@ -4399,3 +4407,4 @@ msgstr "Alle Nachrichten des Spiels stehen in diesem Fenster, die neueste oben, 
 #: libs/s25main/graphicsMod/postcards/PostWindow.cpp
 msgid "General messages"
 msgstr "Allgemein"
+

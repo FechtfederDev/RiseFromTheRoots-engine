@@ -82,6 +82,11 @@ GM_SWITCH(ui_post_cards, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, 
 GM_VALUE_PAGE(ui_post_cards, 175, Listed, gettext_noop("Messages as cards"))
 GM_SLIDER(ui_post_cards_s, ui_post_cards, gettext_noop("A card stays"))
 GM_SLIDER(ui_post_cards_attack_s, ui_post_cards, gettext_noop("A card of an attack stays"))
+GM_SWITCH(ui_minimap_picture, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-20",
+          gettext_noop("Top level"), "", gettext_noop("Maps as pictures"), "",
+          gettext_noop("Maps in the game and in the menus: the ground from above with its HD textures, relief, shores, "
+                       "trees, borders and roads, unknown land stays black (0 the original maps, also without HD "
+                       "ground, 1 the pictures)"))
 GM_SWITCH(ui_post_cards_s, Main, false, true, 2, 60, 0, 8, 8, Switch, Accepted, "2026-12-19",
           gettext_noop("Top level"), "", gettext_noop("A card stays"), "ui_post_cards",
           gettext_noop("Messages as cards: seconds a card stays"))

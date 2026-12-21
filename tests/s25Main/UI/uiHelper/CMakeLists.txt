@@ -3,6 +3,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 add_library(testUIHelper STATIC
+    uiHelper/glFunctions.hpp
+    uiHelper/glFunctions.cpp
+    uiHelper/groundPackage.hpp
+    uiHelper/groundPackage.cpp
     uiHelper/pngFiles.hpp
     uiHelper/pngFiles.cpp
     uiHelper/uiHelpers.hpp

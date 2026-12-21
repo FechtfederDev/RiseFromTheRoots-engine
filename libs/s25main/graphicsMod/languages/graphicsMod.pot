@@ -4049,7 +4049,7 @@ msgid "Assets & shaders"
 msgstr ""
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
-msgid "The new graphics of the mod with light, shadows and water. Off: the original graphics"
+msgid "The new graphics of the mod with light, shadows and water, and maps as pictures. Off: the original graphics"
 msgstr ""
 
 #: libs/s25main/graphicsMod/PlayerOptions.cpp
@@ -4122,6 +4122,14 @@ msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Show the sliders of the class"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Maps as pictures"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Maps in the game and in the menus: the ground from above with its HD textures, relief, shores, trees, borders and roads, unknown land stays black (0 the original maps, also without HD ground, 1 the pictures)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
@@ -4363,3 +4371,4 @@ msgstr ""
 #: libs/s25main/graphicsMod/postcards/PostWindow.cpp
 msgid "General messages"
 msgstr ""
+

@@ -51,6 +51,9 @@ public:
     void toggleTerritory();
     void toggleHouses();
     void toggleRoads();
+    bool isTerritoryShown() const { return territory; }
+    bool areHousesShown() const { return houses; }
+    bool areRoadsShown() const { return roads; }
 
 protected:
     /// Berechnet die Farbe für einen bestimmten Pixel der Minimap (t = Terrain1 oder 2)

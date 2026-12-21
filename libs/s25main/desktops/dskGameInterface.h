@@ -11,6 +11,7 @@
 #include "IngameMinimap.h"
 #include "Messenger.h"
 #include "customborderbuilder.h"
+#include "graphicsMod/overview/OverviewHooks.h"
 #include "ingameWindows/iwAction.h"
 #include "ingameWindows/iwChat.h"
 #include "network/ClientInterface.h"
@@ -174,6 +175,7 @@ protected:
     Messenger messenger;
     /// Minimap-Instanz
     IngameMinimap minimap;
+    std::shared_ptr<graphicsMod::overview::OverviewMap> detailedMap;
 
     // How long is finger on screen (contextclick or scrolling?)
     unsigned int touchDuration;

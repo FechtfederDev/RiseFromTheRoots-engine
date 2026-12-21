@@ -15,7 +15,8 @@ namespace {
 
     constexpr std::array<Option, NUM_OPTIONS> OPTIONS{{
       {Key::new_look, Section::Graphics, gettext_noop("Assets & shaders"),
-       gettext_noop("The new graphics of the mod with light, shadows and water. Off: the original graphics")},
+       gettext_noop("The new graphics of the mod with light, shadows and water, and maps as pictures. Off: the "
+                    "original graphics")},
       {Key::ui_theme, Section::Interface, gettext_noop("New GUI"),
        gettext_noop("The new design of the menus and windows. Off: the original design")},
       {Key::far_view, Section::Interface, gettext_noop("Additional views"),

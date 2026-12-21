@@ -31,6 +31,7 @@
 #include "graphicsMod/course/CourseSession.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
+#include "graphicsMod/overview/OverviewWindow.h"
 #include "graphicsMod/postcards/PostCards.h"
 #include "graphicsMod/postcards/PostWindow.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -153,6 +154,7 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
     // The views of the far view follow the building sites: this game starts without a view, as the aid stands
     graphicsMod::farView::switcher::startGame(gwv.isShowBQ());
     graphicsMod::postCards::clear();
+    graphicsMod::overview::prepare(detailedMap, worldViewer);
 
     const glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
 
@@ -391,6 +393,7 @@ void dskGameInterface::msgPaintBefore()
 
     // Spiel ausführen
     run();
+    graphicsMod::overview::syncWindow(detailedMap, minimap, gwv);
 
     if(const auto heldTarget = graphicsMod::holdZoom::getHeldTarget(gwv.getCurrentTargetZoomFactor(),
                                                                     ZOOM_FACTORS.front(), ZOOM_FACTORS.back()))
