@@ -164,7 +164,8 @@ float getFade(const float position, const float length, const float fade)
     return std::min(math::smoothstep(0.f, fade, position), math::smoothstep(0.f, fade, length - position));
 }
 
-void draw(const frame::FrameContext& context, const std::vector<Flow>& flows, const float period)
+void draw(const frame::FrameContext& context, const goods::Threads& threads, const std::vector<Flow>& flows,
+          const float period)
 {
     if(flows.empty() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
@@ -182,7 +183,7 @@ void draw(const frame::FrameContext& context, const std::vector<Flow>& flows, co
     {
         if(!(flow.opacity > 0.f))
             continue;
-        const std::vector<PointF> points = goods::placeWay(world, flow.nodes);
+        const std::vector<PointF> points = threads.placeWay(world, flow.nodes);
         if(points.size() < 2)
             continue;
         const Path path = getPath(viewer, flow.nodes, points, maxDeviation);

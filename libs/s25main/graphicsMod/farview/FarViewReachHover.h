@@ -15,6 +15,9 @@ class nobUsual;
 namespace graphicsMod::frame {
 struct FrameContext;
 }
+namespace graphicsMod::farView::workshops {
+class Rest;
+}
 
 /// The reach of an own workshop the mouse rests on in the workshops view as a plan (register
 /// far_view_workshop_reach_rest_ms): once the mouse has stayed on the workshop that long, a pulse of light runs out
@@ -44,9 +47,9 @@ std::optional<float> getPhase(double restS, unsigned restMs, const reachPulse::P
 bool isOnWorkshop(const PointF& mouse, const PointF& foot, BuildingQuality size, float plateRadiusPx);
 
 /// A new frame of the objects starts in view: the own workshop with a reach the mouse was on in the last frame
-/// (observe), in the workshops view as a plan with the mouse on the map.
-/// Nothing in the mask pass (it keeps the workshop of the image).
-void beginFrame(const frame::FrameContext& context, const GameWorldView& view);
+/// (observe), in the workshops view as a plan with the mouse on the map, how long it rests there kept by mouseRest
+/// (workshops::ViewState::getMouseRest). Nothing in the mask pass (it keeps the workshop of the image).
+void beginFrame(const frame::FrameContext& context, const GameWorldView& view, workshops::Rest& mouseRest);
 
 /// An own workshop of the workshops view drawn with its foot at (x, y) in pixels of the world view: notes whether the
 /// mouse is on it (isOnWorkshop, the one drawn last in front) and gives its pulse if it is the one the mouse rests

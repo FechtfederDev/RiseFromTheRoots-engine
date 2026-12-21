@@ -189,15 +189,15 @@ namespace {
 namespace {
     /// The goods and roads view as a plan: the own flags for the threads, the own buildings of the chain for the light
     /// of their roles
-    void observeChain(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
-                      const DrawPoint& pos)
+    void observeChain(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
+                      const noBase& object, const DrawPoint& pos)
     {
         const unsigned viewerId = context.world.viewer->getPlayerId();
         if(object.getGOT() == GO_Type::Flag)
         {
             const auto& flag = static_cast<const noFlag&>(object);
             if(isOwnLand(viewerId, flag.getPlayer() + 1u))
-                goods::addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+                threads.addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
             return;
         }
         if(!isBuilding(object.getGOT()))
@@ -306,12 +306,13 @@ std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Par
     return mapTable::getEnemyMark(params, middle.x, middle.y, world.getPlayer(building.getPlayer()).color);
 }
 
-void observeGround(const GameWorldViewer& viewer, const Position& firstPt, const Position& lastPt)
+void observeGround(mapTable::GroundTexture& ground, const GameWorldViewer& viewer, const Position& firstPt,
+                   const Position& lastPt)
 {
     const mapTable::Params params = mapTable::getParams();
     if(!mapTable::needsGround(params))
     {
-        mapTable::setGround({});
+        ground.setNodes({});
         return;
     }
     const GameWorldBase& world = viewer.getWorld();
@@ -341,10 +342,10 @@ void observeGround(const GameWorldViewer& viewer, const Position& firstPt, const
         for(unsigned i = 0; i < world.getNumPlayers(); i++)
             nodes.colors[i] = world.getPlayer(i).color;
     }
-    mapTable::setGround(std::move(nodes));
+    ground.setNodes(std::move(nodes));
 }
 
-bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
+bool isHighlightedBuilding(const unsigned viewerId, const noBase& object, const workshopChain::Chain& chain)
 {
     // (called for every object drawn: the cheap tests first)
     if(showsMilitaryPlan())
@@ -370,22 +371,23 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
         const auto& building = static_cast<const noBaseBuilding&>(object);
         return isOwnLand(viewerId, building.getPlayer() + 1u)
                && ((isUsualBuilding(object.getGOT()) && isHighlightedWorkshop(building.getBuildingType()))
-                   || workshopChain::isPartner(building.getPos()));
+                   || chain.isPartner(building.getPos()));
     }
     return false;
 }
 
-HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object, const MapPoint pt)
+HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase& object, const MapPoint pt,
+                               const workshopChain::Chain& chain, workshops::ViewState& workshopView)
 {
     // (called for every object drawn: the cheap tests first)
     if(!showsPlanLook() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
-    if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object))
+    if(isHighlightedBuilding(context.world.viewer->getPlayerId(), object, chain))
     {
         isHighlighted_ = true;
         // (the workshops view lets its workshops pulse by their productivity, not the stores of the chain)
         const bool isPulsing = showsEconomyPlan() && isUsualBuilding(object.getGOT());
-        mapLook::setHighlight(true, isPulsing ? workshops::getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
+        mapLook::setHighlight(true, isPulsing ? workshopView.getPulseLevel(static_cast<const nobUsual&>(object)) : 0.f);
         return;
     }
     if(showsMilitaryPlan() && isBuilding(object.getGOT()))
@@ -399,7 +401,7 @@ HighlightScope::HighlightScope(const frame::FrameContext& context, const noBase&
             mapLook::setHighlight(true, 0.f, enemy);
         return;
     }
-    isHighlighted_ = showsEconomyPlan() && workshops::isLit(context, pt, object);
+    isHighlighted_ = showsEconomyPlan() && workshopView.isLit(context, pt, object);
     if(isHighlighted_)
         mapLook::setHighlight(true);
 }
@@ -665,13 +667,13 @@ bool hidesObject(const frame::FrameContext& context, const captureMask::Layer la
     return hidesObject(context, layer);
 }
 
-void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
-                   const DrawPoint& pos)
+void observeObject(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
+                   const noBase& object, const DrawPoint& pos)
 {
     // (called for every object drawn: the cheap tests first)
     if(showsGoodsPlan() && context.world.viewer)
     {
-        observeChain(context, world, object, pos);
+        observeChain(context, threads, world, object, pos);
         return;
     }
     if(showsMilitaryPlan() && context.world.viewer)
@@ -684,7 +686,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     {
         const auto& flag = static_cast<const noFlag&>(object);
         if(isOwnLand(context.world.viewer->getPlayerId(), flag.getPlayer() + 1u))
-            goods::addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+            threads.addFlag(flag.getPos(), PointF(static_cast<float>(pos.x), static_cast<float>(pos.y)));
         return;
     }
     if(object.getGOT() != GO_Type::NobMilitary && !isUsualBuilding(object.getGOT()))
@@ -741,7 +743,7 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
         overlay::add(spot);
 }
 
-void observeSurroundings(const frame::FrameContext& context, const GameWorldBase& world,
+void observeSurroundings(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
                          const TerrainRenderer& terrainRenderer, const DrawPoint& offset, const Position& firstPt,
                          const Position& lastPt)
 {
@@ -766,7 +768,7 @@ void observeSurroundings(const frame::FrameContext& context, const GameWorldBase
             const noBase* object = world.getNO(pt);
             if(!isBuilding(object->getGOT()))
                 continue;
-            observeObject(context, world, *object, world.getNodePos(pt) - offset + nodeOffset);
+            observeObject(context, threads, world, *object, world.getNodePos(pt) - offset + nodeOffset);
         }
     }
 }

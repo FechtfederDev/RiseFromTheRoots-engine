@@ -37,25 +37,6 @@ namespace {
     /// Depth of the chain of the goods and roads view in which a building needs a good straight on
     constexpr goods::Depth DIRECT{0, 1};
 
-    struct State
-    {
-        /// The links found last, for the world, the player, the game frame period, the types and the links set
-        const GameWorldBase* world = nullptr;
-        unsigned player = 0;
-        unsigned period = 0;
-        std::vector<BuildingType> types;
-        std::pair<unsigned, unsigned> numLinks;
-        std::vector<Link> links;
-        /// The nodes of the partners of the links
-        std::set<MapPoint, MapPointLess> partners;
-    };
-
-    State& state()
-    {
-        static State s;
-        return s;
-    }
-
     /// The nodes of the way over the roads from the flag to the source of the ways, both flags included
     std::vector<MapPoint> getWayNodes(const GameWorldBase& world, const std::map<const noFlag*, blueprint::Way>& ways,
                                       const noFlag* to)
@@ -337,16 +318,15 @@ std::map<const RoadSegment*, float> getRoads(const GameWorldBase& world, const s
     return roads;
 }
 
-void update(const GameWorldViewer& viewer)
+void Chain::update(const GameWorldViewer& viewer)
 {
-    State& s = state();
     const GameWorldBase& world = viewer.getWorld();
     const std::vector<BuildingType> types = showsEconomyPlan() ? getChainTypes() : std::vector<BuildingType>{};
     if(types.empty())
     {
-        if(!s.types.empty())
+        if(!types_.empty())
         {
-            s = State{};
+            *this = Chain{};
             blueprint::setChainRoads(world, {});
         }
         return;
@@ -354,39 +334,38 @@ void update(const GameWorldViewer& viewer)
     const Params p = getParams();
     const unsigned period = world.getEvMgr().getCurrentGF() / SEARCH_PERIOD_GF;
     const std::pair<unsigned, unsigned> numLinks(p.supplyLinks, p.consumerLinks);
-    if(s.world == &world && s.player == viewer.getPlayerId() && s.period == period && s.types == types
-       && s.numLinks == numLinks)
+    if(world_ == &world && player_ == viewer.getPlayerId() && period_ == period && types_ == types
+       && numLinks_ == numLinks)
         return;
-    s.world = &world;
-    s.player = viewer.getPlayerId();
-    s.period = period;
-    s.types = types;
-    s.numLinks = numLinks;
-    s.links =
-      getChainLinks(world, world.getPlayer(s.player), types, p.supplyLinks, p.consumerLinks, MAX_CONSUMERS, MAX_LINKS);
-    s.partners.clear();
-    for(const Link& link : s.links)
-        s.partners.insert(link.isSupply ? link.nodes.front() : link.nodes.back());
-    blueprint::setChainRoads(world, getRoads(world, s.links));
+    world_ = &world;
+    player_ = viewer.getPlayerId();
+    period_ = period;
+    types_ = types;
+    numLinks_ = numLinks;
+    links_ =
+      getChainLinks(world, world.getPlayer(player_), types, p.supplyLinks, p.consumerLinks, MAX_CONSUMERS, MAX_LINKS);
+    partners_.clear();
+    for(const Link& link : links_)
+        partners_.insert(link.isSupply ? link.nodes.front() : link.nodes.back());
+    blueprint::setChainRoads(world, getRoads(world, links_));
 }
 
-bool isPartner(const MapPoint pt)
+bool Chain::isPartner(const MapPoint pt) const
 {
-    return state().partners.count(pt) > 0;
+    return partners_.count(pt) > 0;
 }
 
-void draw(const frame::FrameContext& context)
+void Chain::draw(const frame::FrameContext& context, const goods::Threads& threads) const
 {
-    const State& s = state();
-    if(s.links.empty() || !showsEconomyPlan())
+    if(links_.empty() || !showsEconomyPlan())
         return;
     const Params p = getParams();
     std::vector<chainFlow::Flow> flows;
-    flows.reserve(s.links.size());
-    for(const Link& link : s.links)
+    flows.reserve(links_.size());
+    for(const Link& link : links_)
         flows.push_back(chainFlow::Flow{link.nodes, link.isSupply,
                                         p.opacity * p.pulse * goods::getLinkShare(static_cast<int>(link.stage))});
-    chainFlow::draw(context, flows, p.period);
+    chainFlow::draw(context, threads, flows, p.period);
 }
 
 } // namespace graphicsMod::farView::workshopChain

@@ -242,14 +242,13 @@ BOOST_FIXTURE_TEST_CASE(AWayIsPlacedNodeByNodeFromAFlagDrawnOnIt, ChainFixture)
     const std::vector<chain::Link> links = chain::getLinks(world, world.getPlayer(VIEWER), sawmill, MAX_CONSUMERS);
     BOOST_TEST_REQUIRE(!links.empty());
     const std::vector<MapPoint>& nodes = links.front().nodes;
-    namespace goods = graphicsMod::farView::goods;
-    goods::beginFrame();
-    BOOST_TEST(goods::placeWay(world, nodes).empty());
+    graphicsMod::farView::goods::Threads threads;
+    BOOST_TEST(threads.placeWay(world, nodes).empty());
     // The flag of the sawmill drawn somewhere: the way is placed from it as the nodes lie on the map
     const MapPoint flag = sawmill.getFlag()->getPos();
     const PointF drawnAt(1000.f, 500.f);
-    goods::addFlag(flag, drawnAt);
-    const std::vector<PointF> points = goods::placeWay(world, nodes);
+    threads.addFlag(flag, drawnAt);
+    const std::vector<PointF> points = threads.placeWay(world, nodes);
     BOOST_TEST_REQUIRE(points.size() == nodes.size());
     for(size_t i = 0; i < nodes.size(); i++)
     {
@@ -257,7 +256,9 @@ BOOST_FIXTURE_TEST_CASE(AWayIsPlacedNodeByNodeFromAFlagDrawnOnIt, ChainFixture)
         BOOST_TEST(points[i].x == drawnAt.x + static_cast<float>(offset.x));
         BOOST_TEST(points[i].y == drawnAt.y + static_cast<float>(offset.y));
     }
-    goods::beginFrame();
+    // A new frame: the flags of the one before are gone
+    threads.beginFrame();
+    BOOST_TEST(threads.placeWay(world, nodes).empty());
 }
 
 BOOST_FIXTURE_TEST_CASE(TheChainHoldsAtMostTheLinksGivenEachWay, ChainFixture)

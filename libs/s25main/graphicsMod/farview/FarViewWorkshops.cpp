@@ -46,27 +46,6 @@ namespace {
     /// The fraction of the golden ratio: the start phases of the ids spread evenly over the cycle
     constexpr double GOLDEN_FRACTION = 0.6180339887498949;
 
-    /// The clocks of the view, kept from frame to frame
-    struct Clocks
-    {
-        PulseClock pulses;
-        Rest mouse;
-    };
-
-    Clocks& clocks()
-    {
-        static Clocks c;
-        return c;
-    }
-
-    PulseClock& clock() { return clocks().pulses; }
-
-    std::vector<WorkArea>& frameAreas()
-    {
-        static std::vector<WorkArea> areas;
-        return areas;
-    }
-
     /// Where the world view draws a node, of all the places of the node on the map that wraps round: the one nearest
     /// to the middle of the drawn nodes (as GameWorldView::Draw places it, its offset subtracted)
     DrawPoint getNearestPos(const GameWorldBase& world, const MapPoint pt, const DrawPoint& middle,
@@ -231,19 +210,13 @@ double Rest::update(const unsigned objId, const double seconds)
     return seconds - since_;
 }
 
-Rest& getMouseRest()
+void ViewState::beginFrame(const frame::FrameContext& context, const GameWorldView& view, const HoveredType getHovered)
 {
-    return clocks().mouse;
-}
-
-void beginFrame(const frame::FrameContext& context, const GameWorldView& view, const HoveredType getHovered)
-{
-    clock().forget(overlay::getSeconds());
+    pulses_.forget(overlay::getSeconds());
     // (the mask pass draws the objects again: it keeps the areas of the image)
     if(context.isMaskPass())
         return;
-    std::vector<WorkArea>& areas = frameAreas();
-    areas.clear();
+    areas_.clear();
     const float share = getAreaShare();
     if(share <= 0.f || !showsEconomyPlan() || !context.world.viewer || !mapLook::isGlowing(context))
         return;
@@ -272,34 +245,28 @@ void beginFrame(const frame::FrameContext& context, const GameWorldView& view, c
             if(std::abs(pos.x - middle.x) > half.x + (reach * TR_W)
                || std::abs(pos.y - middle.y) > half.y + (reach * TR_H))
                 continue;
-            areas.push_back(WorkArea{building->getPos(), radius, *resource});
+            areas_.push_back(WorkArea{building->getPos(), radius, *resource});
             overlay::add(Spot{static_cast<float>(pos.x), static_cast<float>(pos.y), reach, share, AREA_COLOR,
                               *resource == Resource::Water ? SpotKind::WaterBand : SpotKind::Band});
         }
     }
 }
 
-const std::vector<WorkArea>& getAreas()
-{
-    return frameAreas();
-}
-
-bool isLit(const frame::FrameContext& context, const MapPoint pt, const noBase& object)
+bool ViewState::isLit(const frame::FrameContext& context, const MapPoint pt, const noBase& object) const
 {
     // (called for every object drawn: the cheap tests first)
-    const std::vector<WorkArea>& areas = getAreas();
-    if(areas.empty() || !context.world.viewer)
+    if(areas_.empty() || !context.world.viewer)
         return false;
-    return isLitIn(context.world.viewer->getWorld(), context.world.viewer->getPlayerId(), areas, pt, object);
+    return isLitIn(context.world.viewer->getWorld(), context.world.viewer->getPlayerId(), areas_, pt, object);
 }
 
-float getPulseLevel(const nobUsual& building)
+float ViewState::getPulseLevel(const nobUsual& building)
 {
     const PulseParams params = getPulseParams();
     if(params.share <= 0.f)
         return 0.f;
     const unsigned productivity = building.getProductivity();
-    const double phase = clock().getPhase(building.getObjId(), getPeriod(params, productivity), overlay::getSeconds());
+    const double phase = pulses_.getPhase(building.getObjId(), getPeriod(params, productivity), overlay::getSeconds());
     return getLevel(phase, productivity);
 }
 

@@ -131,7 +131,7 @@ std::optional<float> getPhase(const double restS, const unsigned restMs, const r
     return static_cast<float>(loops - std::floor(loops));
 }
 
-void beginFrame(const frame::FrameContext& context, const GameWorldView& view)
+void beginFrame(const frame::FrameContext& context, const GameWorldView& view, workshops::Rest& mouseRest)
 {
     if(context.isMaskPass())
         return;
@@ -140,13 +140,13 @@ void beginFrame(const frame::FrameContext& context, const GameWorldView& view)
     frameMouse().reset();
     if(!looksForHovered(context))
     {
-        workshops::getMouseRest().update(0u, overlay::getSeconds());
+        mouseRest.update(0u, overlay::getSeconds());
         return;
     }
     frameMouse() = PointF(view.viewPosToMap(VIDEODRIVER.getMousePos()));
     unsigned reach = 0;
     const nobUsual* building = getHovered(view, hit, reach);
-    const double restS = workshops::getMouseRest().update(building ? building->getObjId() : 0u, overlay::getSeconds());
+    const double restS = mouseRest.update(building ? building->getObjId() : 0u, overlay::getSeconds());
     const reachPulse::Params params = getPulseParams();
     if(!building || params.strength <= 0.f)
         return;

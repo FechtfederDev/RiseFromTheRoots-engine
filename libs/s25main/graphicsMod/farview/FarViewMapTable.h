@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "gameTypes/Nation.h"
 #include "gameData/MaxPlayers.h"
@@ -136,12 +137,26 @@ struct Ground
     /// Colour of each player (0xAARRGGBB) for the land of enemies
     std::array<unsigned, MAX_PLAYERS> colors{};
 };
-/// The nodes of the ground of this frame for the grid and the zones
-void setGround(Ground nodes);
+/// The nodes of the ground of a frame for the grid and the zones and their texture: a texel per node, its luminance
+/// the altitude and its alpha the code of the zone. The adapter keeps it from frame to frame.
+class GroundTexture
+{
+public:
+    /// The nodes of the ground of this frame
+    void setNodes(Ground nodes);
+    const Ground& getNodes() const { return nodes_; }
+    /// Uploads the nodes into the texture and binds it to the unit of the ground, false without any nodes
+    bool upload();
 
-/// Sets the uniforms of the map table in the colour program (bound) of the map look, every frame: the circles glow as
-/// much as runeGlow, the glow of the military view as a plan (militaryPlan::Params::glow)
-void upload(unsigned program, float runeGlow);
+private:
+    Ground nodes_;
+    gl::Texture texture_;
+};
+
+/// Sets the uniforms of the map table in the colour program (bound) of the map look, every frame, and binds the
+/// texture of the ground: the circles glow as much as runeGlow, the glow of the military view as a plan
+/// (militaryPlan::Params::glow)
+void upload(unsigned program, float runeGlow, GroundTexture& ground);
 /// Unbinds the texture of the ground after the colour pass drew
 void unbind();
 

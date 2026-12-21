@@ -11,6 +11,9 @@
 namespace graphicsMod::frame {
 struct FrameContext;
 }
+namespace graphicsMod::farView::goods {
+class Threads;
+}
 
 /// The flow of the chain of the workshops view as a plan (workshopChain): soft lights gliding slowly along its lit
 /// roads the way the goods go, telling the ways to the workshops of the chosen types (from their suppliers) from those
@@ -40,8 +43,9 @@ std::vector<float> getLightPositions(float length, float speed, float spacing, f
 float getFade(float position, float length, float fade);
 
 /// The lights of the flows over the map of the far view, in the matrices of the objects, placed from the flags drawn
-/// (goods::placeWay) along the light of the roads with its bends rounded: one every period seconds on each way, those
-/// away from the workshops half a period after those to them, only over the own land the viewer sees
-void draw(const frame::FrameContext& context, const std::vector<Flow>& flows, float period);
+/// (goods::Threads::placeWay) along the light of the roads with its bends rounded: one every period seconds on each
+/// way, those away from the workshops half a period after those to them, only over the own land the viewer sees
+void draw(const frame::FrameContext& context, const goods::Threads& threads, const std::vector<Flow>& flows,
+          float period);
 
 } // namespace graphicsMod::farView::chainFlow

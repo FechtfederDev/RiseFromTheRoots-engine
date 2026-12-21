@@ -13,6 +13,7 @@
 #include "figures/nofBuildingWorker.h"
 #include "figures/nofWorkman.h"
 #include "graphicsMod/EffectBatch.h"
+#include "graphicsMod/FarViewHooks.h"
 #include "graphicsMod/Fire.h"
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
@@ -604,7 +605,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     : list_(objectList::Kind::Node, &world, &obj, nullptr, pt, pos, 0.f,
             objectList::isRecording() && drawsOtherInMask(obj)),
       maskLayer_(captureMask::layerOf(obj)), wallLight_(frameContext(), world, pt, static_cast<float>(pos.y)),
-      gbuffer_(world, pt, static_cast<float>(pos.y)), highlight_(frameContext(), obj, pt),
+      gbuffer_(world, pt, static_cast<float>(pos.y)),
+      highlight_(frameContext(), obj, pt, farViewHooks::getViewsState().chain, farViewHooks::getViewsState().workshops),
       flagWares_(frameContext(), obj),
       plumes_(objectList::isRecording() && canSmoke(obj) ? std::optional<unsigned>(smoke::getDrawCount()) :
                                                            std::nullopt),
@@ -651,7 +653,7 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
     }
     // The views of the far view add their spots for the own buildings of the viewer
     if(mapLook::isGlowing(frameContext()))
-        farView::observeObject(frameContext(), world, obj, pos);
+        farView::observeObject(frameContext(), farViewHooks::getViewsState().threads, world, obj, pos);
     if(!castShadow::isActive())
         return;
     // Cast shadows of the objects whose whole drawing casts with the foot of the node (their shadow bitmaps are left
@@ -738,7 +740,9 @@ bool FigureScope::TurningSails::replace(const glArchivItem_Bitmap& bmp, const Po
 FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawPoint& pos, const MapPoint pt)
     : list_(objectList::Kind::Figure, &world, &figure, nullptr, pt, pos), maskLayer_(figureLayer(figure)),
       gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos),
-      soldier_(frameContext(), figure, pos, pt), highlight_(frameContext(), figure, pt)
+      soldier_(frameContext(), figure, pos, pt),
+      highlight_(frameContext(), figure, pt, farViewHooks::getViewsState().chain,
+                 farViewHooks::getViewsState().workshops)
 {
     if(farView::FightLight* fight = soldier_.getFight())
         fightSprites_.emplace(*fight);

@@ -44,19 +44,6 @@ namespace {
     /// Texture unit of the nodes of the ground in the colour pass of the map look (it binds 0 to 2)
     constexpr int GROUND_UNIT = 3;
 
-    /// The nodes of this frame for the grid and the zones and their texture: a texel per node, its luminance the
-    /// altitude and its alpha the code of the zone
-    struct GroundTexture
-    {
-        Ground nodes;
-        gl::Texture texture;
-    };
-    GroundTexture& ground()
-    {
-        static GroundTexture g;
-        return g;
-    }
-
     workshops::PulseClock& clock()
     {
         static workshops::PulseClock pulses;
@@ -207,46 +194,42 @@ float getGridLinePx(const Params& params, const float guiScale)
     return params.gridWidth * guiScale;
 }
 
-void setGround(Ground nodes)
+void GroundTexture::setNodes(Ground nodes)
 {
     RTTR_Assert(nodes.columns > 0u || nodes.altitudes.empty());
     RTTR_Assert(nodes.altitudes.empty() || nodes.altitudes.size() % nodes.columns == 0u);
     RTTR_Assert(nodes.zones.empty() || nodes.zones.size() == nodes.altitudes.size());
-    ground().nodes = std::move(nodes);
+    nodes_ = std::move(nodes);
 }
 
-namespace {
-    /// Uploads the nodes of the frame into the texture of the ground, false without any
-    bool uploadGround(GroundTexture& g)
+bool GroundTexture::upload()
+{
+    if(nodes_.altitudes.empty())
+        return false;
+    std::vector<uint8_t> texels(nodes_.altitudes.size() * 2u);
+    for(size_t i = 0; i < nodes_.altitudes.size(); i++)
     {
-        const Ground& nodes = g.nodes;
-        if(nodes.altitudes.empty())
-            return false;
-        std::vector<uint8_t> texels(nodes.altitudes.size() * 2u);
-        for(size_t i = 0; i < nodes.altitudes.size(); i++)
-        {
-            texels[2u * i] = nodes.altitudes[i];
-            texels[2u * i + 1u] = nodes.zones.empty() ? 0u : nodes.zones[i];
-        }
-        if(!g.texture.isValid())
-            g.texture.create();
-        glActiveTexture(GL_TEXTURE0 + GROUND_UNIT);
-        glBindTexture(GL_TEXTURE_2D, g.texture.get());
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE_ALPHA, static_cast<GLsizei>(nodes.columns),
-                     static_cast<GLsizei>(nodes.altitudes.size() / nodes.columns), 0, GL_LUMINANCE_ALPHA,
-                     GL_UNSIGNED_BYTE, texels.data());
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glActiveTexture(GL_TEXTURE0);
-        return true;
+        texels[2u * i] = nodes_.altitudes[i];
+        texels[2u * i + 1u] = nodes_.zones.empty() ? 0u : nodes_.zones[i];
     }
-} // namespace
+    if(!texture_.isValid())
+        texture_.create();
+    glActiveTexture(GL_TEXTURE0 + GROUND_UNIT);
+    glBindTexture(GL_TEXTURE_2D, texture_.get());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE_ALPHA, static_cast<GLsizei>(nodes_.columns),
+                 static_cast<GLsizei>(nodes_.altitudes.size() / nodes_.columns), 0, GL_LUMINANCE_ALPHA,
+                 GL_UNSIGNED_BYTE, texels.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glActiveTexture(GL_TEXTURE0);
+    return true;
+}
 
-void upload(const unsigned program, const float runeGlow)
+void upload(const unsigned program, const float runeGlow, GroundTexture& ground)
 {
     const Params p = getParams();
     const float rune = hasRuneCircle(p) ? p.rune * runeGlow : 0.f;
@@ -258,9 +241,8 @@ void upload(const unsigned program, const float runeGlow)
     const float guiScale = static_cast<float>(VIDEODRIVER.getGuiScale().percent()) / 100.f;
     glUniform4f(glGetUniformLocation(program, "fvGrid"), p.isShown ? p.grid : 0.f, static_cast<float>(p.gridNodes),
                 getGridLinePx(p, guiScale), guiScale);
-    GroundTexture& g = ground();
-    const Ground& nodes = g.nodes;
-    const bool hasGround = needsGround(p) && uploadGround(g);
+    const Ground& nodes = ground.getNodes();
+    const bool hasGround = needsGround(p) && ground.upload();
     // (a ground holds whole rows: setGround)
     const auto rows = hasGround ? static_cast<unsigned>(nodes.altitudes.size() / nodes.columns) : 0u;
     glUniform1i(glGetUniformLocation(program, "fvGround"), GROUND_UNIT);

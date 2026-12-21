@@ -9,6 +9,8 @@
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/MapCoordinates.h"
 #include <map>
+#include <set>
+#include <utility>
 #include <vector>
 
 class GameWorldBase;
@@ -18,6 +20,9 @@ class nobUsual;
 class RoadSegment;
 namespace graphicsMod::frame {
 struct FrameContext;
+}
+namespace graphicsMod::farView::goods {
+class Threads;
 }
 
 /// The chain of the types of workshops chosen in the window of the workshops view as a plan: from all own workshops of
@@ -75,12 +80,29 @@ std::vector<Link> getChainLinks(const GameWorldBase& world, const GamePlayer& pl
 /// a link by its stage (goods::getLinkShare), as the gold roads of the goods and roads view
 std::map<const RoadSegment*, float> getRoads(const GameWorldBase& world, const std::vector<Link>& links);
 
-/// The frame of the viewer starts, before the terrain draws its roads: finds the links of the chain again once a second
-/// of the game or when the choice changed, and lays its roads (blueprint::setChainRoads)
-void update(const GameWorldViewer& viewer);
-/// The building at pt is a partner in the chain shown: it keeps its colours as the workshops of the chosen types
-bool isPartner(MapPoint pt);
-/// The lights gliding along the roads of the chain over the map of the far view, in the matrices of the objects
-void draw(const frame::FrameContext& context);
+/// The links of the chain shown, kept from frame to frame. The adapter keeps it.
+class Chain
+{
+public:
+    /// The frame of the viewer starts, before the terrain draws its roads: finds the links of the chain again once a
+    /// second of the game or when the choice changed, and lays its roads (blueprint::setChainRoads)
+    void update(const GameWorldViewer& viewer);
+    /// The building at pt is a partner in the chain shown: it keeps its colours as the workshops of the chosen types
+    bool isPartner(MapPoint pt) const;
+    /// The lights gliding along the roads of the chain over the map of the far view, in the matrices of the objects,
+    /// placed from the flags of the frame
+    void draw(const frame::FrameContext& context, const goods::Threads& threads) const;
+
+private:
+    /// The links found last, for the world, the player, the game frame period, the types and the links set
+    const GameWorldBase* world_ = nullptr;
+    unsigned player_ = 0;
+    unsigned period_ = 0;
+    std::vector<BuildingType> types_;
+    std::pair<unsigned, unsigned> numLinks_;
+    std::vector<Link> links_;
+    /// The nodes of the partners of the links
+    std::set<MapPoint, MapPointLess> partners_;
+};
 
 } // namespace graphicsMod::farView::workshopChain

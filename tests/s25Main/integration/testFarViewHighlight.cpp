@@ -9,6 +9,7 @@
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/farview/FarViewWorkshopChain.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
 #include <boost/test/unit_test.hpp>
@@ -47,6 +48,8 @@ struct HighlightFixture : WorldFixture<CreateEmptyWorld, 2, 40, 40>
     }
 
     static constexpr unsigned char VIEWER = 0;
+    /// The chain of the workshops view, never updated: no partners
+    const farView::workshopChain::Chain chain;
 };
 
 /// Distance of a workshop from the headquarters and the next workshop in nodes, enough for large buildings
@@ -67,10 +70,10 @@ BOOST_AUTO_TEST_CASE(TheWorkshopsViewHighlightsEveryWorkshopWhateverItsClass)
     {
         const noBaseBuilding& building = build(type, dx);
         BOOST_TEST_REQUIRE(farView::isWorkshop(type));
-        BOOST_TEST(farView::isHighlightedBuilding(VIEWER, building));
+        BOOST_TEST(farView::isHighlightedBuilding(VIEWER, building, chain));
         // Chosen alone, the workshop stays highlighted
         farView::chooseWorkshop(type);
-        BOOST_TEST(farView::isHighlightedBuilding(VIEWER, building));
+        BOOST_TEST(farView::isHighlightedBuilding(VIEWER, building, chain));
         farView::clearChosenWorkshops();
     }
 }
@@ -80,14 +83,14 @@ BOOST_AUTO_TEST_CASE(AWorkshopOfAnotherTypeChosenLeavesTheTempleAndTheShipyardOu
     const noBaseBuilding& temple = build(BuildingType::Temple, -SPACING_NODES);
     const noBaseBuilding& shipyard = build(BuildingType::Shipyard, SPACING_NODES);
     farView::chooseWorkshop(BuildingType::Sawmill);
-    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, temple));
-    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, shipyard));
+    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, temple, chain));
+    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, shipyard, chain));
 }
 
 BOOST_AUTO_TEST_CASE(TheTempleOfAnotherPlayerIsNotHighlighted)
 {
     const noBaseBuilding& temple = build(BuildingType::Temple, SPACING_NODES, 1);
-    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, temple));
+    BOOST_TEST(!farView::isHighlightedBuilding(VIEWER, temple, chain));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

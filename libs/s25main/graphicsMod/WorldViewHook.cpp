@@ -8,6 +8,7 @@
 #include "RTTR_Assert.h"
 #include "WindowManager.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/FarViewHooks.h"
 #include "graphicsMod/FrameStats.h"
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/OverlayFont.h"
@@ -80,7 +81,7 @@ void DrawScope::beginTerrain()
 {
     objectHook::observeShips(view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
     // (the terrain draws the roads of the chain of the workshops view in its light)
-    farView::workshopChain::update(view_.getViewer());
+    farViewHooks::getViewsState().chain.update(view_.getViewer());
 }
 
 bool DrawScope::beginObjects()
@@ -88,16 +89,18 @@ bool DrawScope::beginObjects()
     RTTR_Assert(!profile_); // once per frame, before endObjects
     profile_.emplace(frameProfile::Objects);
     const bool drawObjects = objectHook::beginObjects(view_);
-    farView::goods::beginFrame();
+    farViewHooks::ViewsState& views = farViewHooks::getViewsState();
+    views.threads.beginFrame();
     farView::militaryPlan::beginFrame();
-    farView::workshops::beginFrame(frame::current(), view_, farView::economyPanel::getHovered);
+    views.workshops.beginFrame(frame::current(), view_, farView::economyPanel::getHovered);
     farView::workshopCauses::beginFrame();
-    farView::reachHover::beginFrame(frame::current(), view_);
-    farView::observeGround(view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
+    farView::reachHover::beginFrame(frame::current(), view_, views.workshops.getMouseRest());
+    farView::observeGround(views.ground, view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
-        farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),
-                                     view_.getOffset(), view_.getFirstPt(), view_.getLastPt());
+        farView::observeSurroundings(frame::current(), views.threads, view_.getWorld(),
+                                     view_.getViewer().getTerrainRenderer(), view_.getOffset(), view_.getFirstPt(),
+                                     view_.getLastPt());
     return drawObjects;
 }
 
@@ -111,12 +114,13 @@ void DrawScope::endObjects()
     // The map of the far view onto the world with its look
     mapLook::apply(frame::current());
     // The threads of the goods and roads view over the map
-    farView::goods::drawThreads(frame::current(), view_.getWorld());
+    const farViewHooks::ViewsState& views = farViewHooks::getViewsState();
+    views.threads.draw(frame::current(), view_.getWorld());
     mapLook::endObjects();
     // The symbols of the troops of the military view over the map (after the sprites of the map look are collected)
     farView::militaryPlan::drawTroops(frame::current());
     // The lights of the chain and the causes of a low productivity over the workshops of the workshops view
-    farView::workshopChain::draw(frame::current());
+    views.chain.draw(frame::current(), views.threads);
     farView::workshopCauses::draw(frame::current(), PointF(view_.viewPosToMap(VIDEODRIVER.getMousePos())));
     profile_.emplace(frameProfile::Gui);
 }

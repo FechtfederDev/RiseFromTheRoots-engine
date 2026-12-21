@@ -124,24 +124,36 @@ private:
     double since_ = 0.;
 };
 
-/// The rest of the mouse on a workshop, kept from frame to frame beside the clock of the pulses (farView::reachHover)
-Rest& getMouseRest();
-
 /// The type of workshop under the mouse in the window of the workshops for the player, none elsewhere
 using HoveredType = std::optional<BuildingType> (*)(const GamePlayer& player);
-/// A new frame of the objects starts in view: the work areas of the own workshops of the chosen types and of the type
-/// getHovered tells are collected, those reaching into the view laid on the overlay as bands (the band of a fisher
-/// fills the water only). Nothing in the mask pass or without the workshops view as a plan.
-void beginFrame(const frame::FrameContext& context, const GameWorldView& view, HoveredType getHovered);
 
-/// The work areas collected for this frame
-const std::vector<WorkArea>& getAreas();
+/// What the workshops view keeps from frame to frame: the clock of the pulses, the rest of the mouse and the work areas
+/// of the frame. The adapter keeps it.
+class ViewState
+{
+public:
+    /// The rest of the mouse on a workshop, kept beside the clock of the pulses (farView::reachHover)
+    Rest& getMouseRest() { return mouseRest_; }
 
-/// The object drawn at node pt is lit in the work areas of this frame (isLitIn)
-bool isLit(const frame::FrameContext& context, MapPoint pt, const noBase& object);
+    /// A new frame of the objects starts in view: the work areas of the own workshops of the chosen types and of the
+    /// type getHovered tells are collected, those reaching into the view laid on the overlay as bands (the band of a
+    /// fisher fills the water only). Nothing in the mask pass or without the workshops view as a plan.
+    void beginFrame(const frame::FrameContext& context, const GameWorldView& view, HoveredType getHovered);
 
-/// The level of the pulse of a highlighted workshop as it is drawn now: its productivity and the time of the views
-/// (overlay::getSeconds), 0 without the pulse (setting 0)
-float getPulseLevel(const nobUsual& building);
+    /// The work areas collected for this frame
+    const std::vector<WorkArea>& getAreas() const { return areas_; }
+
+    /// The object drawn at node pt is lit in the work areas of this frame (isLitIn)
+    bool isLit(const frame::FrameContext& context, MapPoint pt, const noBase& object) const;
+
+    /// The level of the pulse of a highlighted workshop as it is drawn now: its productivity and the time of the views
+    /// (overlay::getSeconds), 0 without the pulse (setting 0)
+    float getPulseLevel(const nobUsual& building);
+
+private:
+    PulseClock pulses_;
+    Rest mouseRest_;
+    std::vector<WorkArea> areas_;
+};
 
 } // namespace graphicsMod::farView::workshops

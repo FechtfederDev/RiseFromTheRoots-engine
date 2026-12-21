@@ -29,6 +29,15 @@ enum class Visibility : uint8_t;
 namespace graphicsMod::frame {
 struct FrameContext;
 }
+namespace graphicsMod::farView::goods {
+class Threads;
+}
+namespace graphicsMod::farView::workshopChain {
+class Chain;
+}
+namespace graphicsMod::farView::workshops {
+class ViewState;
+}
 
 namespace graphicsMod::farView {
 
@@ -38,11 +47,13 @@ namespace graphicsMod::farView {
 /// hides).
 /// While it lives, what is drawn of an object at node pt (MapPoint::Invalid() for a figure that knows its own) is
 /// highlighted for the colour pass of the map look if the plan look shows it so: a building of the viewer the view
-/// highlights (isHighlightedBuilding), in the workshops view also a resource lit in a work area (workshops::isLit)
+/// highlights (isHighlightedBuilding with the chain shown), in the workshops view also a resource lit in a work area
+/// of workshopView (workshops::ViewState::isLit), a workshop pulsing by its clock
 class HighlightScope
 {
 public:
-    HighlightScope(const frame::FrameContext& context, const noBase& object, MapPoint pt);
+    HighlightScope(const frame::FrameContext& context, const noBase& object, MapPoint pt,
+                   const workshopChain::Chain& chain, workshops::ViewState& workshopView);
     ~HighlightScope();
     HighlightScope(const HighlightScope&) = delete;
     HighlightScope& operator=(const HighlightScope&) = delete;
@@ -167,8 +178,9 @@ private:
 };
 
 /// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an
-/// own building of the goods chosen in the view, or an own military building in the military view as a plan
-bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
+/// own building of the goods chosen in the view, an own military building in the military view as a plan, or in the
+/// workshops view an own workshop of the chosen types or a partner in the chain shown
+bool isHighlightedBuilding(unsigned viewerId, const noBase& object, const workshopChain::Chain& chain);
 
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
 /// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves
@@ -180,8 +192,9 @@ bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer, G
 /// The flags glow in the colour of their player only where the far map shows the roads: in the view of the goods and
 /// roads (and without the views, where the far map is the light of the roads alone), not over the other views
 bool glowsFlags();
-void observeObject(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
-                   const DrawPoint& pos);
+/// The own flags drawn go into threads for the threads of the goods and roads view and of the workshops view
+void observeObject(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
+                   const noBase& object, const DrawPoint& pos);
 
 /// The glow of a building reaches into the screen from beyond its edge: the buildings of the viewer in the ring of
 /// nodes round [firstPt, lastPt] (the nodes the world view draws, the world view draws the ring not) add their spots
@@ -201,10 +214,11 @@ std::optional<Spot> getEnemyMark(const GameWorldBase& world, const mapTable::Par
 
 /// The grid of the map table follows the ground and the zones of the land lie on it: the altitudes of the nodes the
 /// world view draws for viewer ([firstPt, lastPt], a node more round them) and their zones for the frame
-/// (mapTable::setGround), none while neither is shown
-void observeGround(const GameWorldViewer& viewer, const Position& firstPt, const Position& lastPt);
+/// (mapTable::GroundTexture::setNodes of ground), none while neither is shown
+void observeGround(mapTable::GroundTexture& ground, const GameWorldViewer& viewer, const Position& firstPt,
+                   const Position& lastPt);
 
-void observeSurroundings(const frame::FrameContext& context, const GameWorldBase& world,
+void observeSurroundings(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
                          const TerrainRenderer& terrainRenderer, const DrawPoint& offset, const Position& firstPt,
                          const Position& lastPt);
 

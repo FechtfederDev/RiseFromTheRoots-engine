@@ -32,22 +32,6 @@ namespace {
     constexpr tok::Rgba THREAD_GOLD(0xff, 0xd8, 0x8a, 0xff);
     constexpr tok::Rgba THREAD_COPPER(0xff, 0xc0, 0x96, 0xff);
 
-    /// A flag drawn in the frame: its node and where it is drawn
-    struct DrawnFlag
-    {
-        MapPoint pt;
-        PointF pos;
-    };
-    struct Frame
-    {
-        std::map<MapPoint, DrawnFlag, MapPointLess> flags;
-    };
-    Frame& frameState()
-    {
-        static Frame f;
-        return f;
-    }
-
     /// The way from node a to node b in pixels of the world, the short way across the edge of the map
     PointF getWay(const GameWorldBase& world, const MapPoint a, const MapPoint b)
     {
@@ -59,34 +43,32 @@ namespace {
     }
 } // namespace
 
-void beginFrame()
+void Threads::beginFrame()
 {
-    frameState().flags.clear();
+    flags_.clear();
 }
 
-void addFlag(const MapPoint pt, const PointF& pos)
+void Threads::addFlag(const MapPoint pt, const PointF& pos)
 {
-    Frame& f = frameState();
-    f.flags[pt] = DrawnFlag{pt, pos};
+    flags_[pt] = DrawnFlag{pt, pos};
 }
 
-std::vector<PointF> placeWay(const GameWorldBase& world, const std::vector<MapPoint>& nodes)
+std::vector<PointF> Threads::placeWay(const GameWorldBase& world, const std::vector<MapPoint>& nodes) const
 {
-    const Frame& f = frameState();
-    if(nodes.empty() || f.flags.empty())
+    if(nodes.empty() || flags_.empty())
         return {};
     const auto findDrawn = [&]() -> const DrawnFlag& {
         for(const MapPoint end : {nodes.front(), nodes.back()})
         {
-            if(const auto it = f.flags.find(end); it != f.flags.end())
+            if(const auto it = flags_.find(end); it != flags_.end())
                 return it->second;
         }
         for(const MapPoint pt : nodes)
         {
-            if(const auto it = f.flags.find(pt); it != f.flags.end())
+            if(const auto it = flags_.find(pt); it != flags_.end())
                 return it->second;
         }
-        return f.flags.begin()->second;
+        return flags_.begin()->second;
     };
     const DrawnFlag& drawn = findDrawn();
     std::vector<PointF> points;
@@ -97,11 +79,10 @@ std::vector<PointF> placeWay(const GameWorldBase& world, const std::vector<MapPo
     return points;
 }
 
-void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
+void Threads::draw(const frame::FrameContext& context, const GameWorldBase& world) const
 {
-    Frame& f = frameState();
     const float opacity = getParams().threads;
-    if((!showsGoodsPlan() && !showsEconomyPlan()) || f.flags.empty() || opacity <= 0.f || !mapLook::isGlowing(context))
+    if((!showsGoodsPlan() && !showsEconomyPlan()) || flags_.empty() || opacity <= 0.f || !mapLook::isGlowing(context))
         return;
     const tok::Rgba threadColor = showsEconomyPlan() ? THREAD_COPPER : THREAD_GOLD;
     const double seconds = overlay::getSeconds();
@@ -115,7 +96,7 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     // (the whole network has threads only on the segments with a flag on the screen, there are too many off it)
     const bool isNetwork = showsGoodsPlan() && getGoods().empty();
     const auto isDrawn = [&](const blueprint::GoldSegment& segment) {
-        return helpers::contains(f.flags, segment.nodes.front()) || helpers::contains(f.flags, segment.nodes.back());
+        return helpers::contains(flags_, segment.nodes.front()) || helpers::contains(flags_, segment.nodes.back());
     };
     uiPainter::Batch batch;
     for(const blueprint::GoldSegment& segment : blueprint::getGoldSegments())
