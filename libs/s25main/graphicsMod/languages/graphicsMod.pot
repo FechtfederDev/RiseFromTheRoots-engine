@@ -668,6 +668,26 @@ msgstr ""
 msgid "Overlay font"
 msgstr ""
 
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: loose floes of many sizes with open water between them, larger ones deep in large fields, and calm water"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: share of floes around in percent from which large floes form"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: size of the largest floes in world pixels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: share of the water covered by floes in the middle of a field in percent"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Reeds at the coast"
 msgstr ""

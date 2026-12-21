@@ -668,6 +668,26 @@ msgstr "Verwilderung"
 msgid "Overlay font"
 msgstr "Overlay-Schrift"
 
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice"
+msgstr "Treibeis"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: loose floes of many sizes with open water between them, larger ones deep in large fields, and calm water"
+msgstr "Treibeis: lose Schollen vieler Größen mit offenem Wasser dazwischen, größere tief in großen Feldern, und ruhiges Wasser"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: share of floes around in percent from which large floes form"
+msgstr "Treibeis: Schollenanteil der Umgebung in Prozent, ab dem sich große Schollen bilden"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: size of the largest floes in world pixels"
+msgstr "Treibeis: Größe der größten Schollen in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Drift ice: share of the water covered by floes in the middle of a field in percent"
+msgstr "Treibeis: Anteil des Wassers in Prozent, den die Schollen in der Mitte eines Felds bedecken"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Reeds at the coast"
 msgstr "Schilf an der Küste"

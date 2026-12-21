@@ -37,6 +37,19 @@ GM_SWITCH(water_surf_winter, Water, false, true, 0, 3, 0x0F, 0, 1, Stages, Proto
 GM_SWITCH(water_floes, Water, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-14",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Ice floes"), "water",
           gettext_noop("Ice floes (0 from the texture, 1 a few floes of the ice, swaying in place)"))
+GM_SWITCH(water_floes_pack, Water, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-15",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Drift ice"), "water_floes",
+          gettext_noop("Drift ice: loose floes of many sizes with open water between them, larger ones deep in large "
+                       "fields, and calm water"))
+GM_SWITCH(water_floes_pack_from, Water, false, true, 0, 95, 0, 50, 50, Switch, Prototype, "2026-11-15",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Drift ice"), "water_floes_pack",
+          gettext_noop("Drift ice: share of floes around in percent from which large floes form"))
+GM_SWITCH(water_floes_pack_px, Water, false, true, 30, 240, 0, 140, 140, Switch, Prototype, "2026-11-15",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Drift ice"), "water_floes_pack",
+          gettext_noop("Drift ice: size of the largest floes in world pixels"))
+GM_SWITCH(water_floes_pack_cover, Water, false, true, 5, 80, 0, 40, 40, Switch, Prototype, "2026-11-15",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Drift ice"), "water_floes_pack",
+          gettext_noop("Drift ice: share of the water covered by floes in the middle of a field in percent"))
 GM_SWITCH(water_swash, Water, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water",
           gettext_noop("Bolder waves on the beach"))
