@@ -16,6 +16,7 @@
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/SettingsTypes.h"
 #include "gameTypes/StatisticTypes.h"
+#include "s25util/colors.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
@@ -107,6 +108,34 @@ BOOST_AUTO_TEST_CASE(EachViewOffersThreeGraphsTheFirstChosenAtFirst)
     BOOST_TEST((statistics::getGraph(farView::View::Military, false) == strength));
     BOOST_TEST((statistics::getGraph(farView::View::Economy, false) == Graph{StatisticType::Productivity}));
     statistics::setGraph(farView::View::Military, country);
+}
+
+BOOST_AUTO_TEST_CASE(TheCurvesOfEveryPlayerTheOwnOneTooHaveHisColour)
+{
+    namespace tok = graphicsMod::uiTokens;
+    const Chart country = statistics::getChart(Graph{StatisticType::Country}, {}, 1, Players{0, 1, 2});
+    for(size_t i = 0; i < country.curves.size(); ++i)
+    {
+        const unsigned color = PLAYER_COLORS[country.curves[i].player];
+        const tok::Rgba curve = statistics::getCurveColor(country, i, color);
+        BOOST_TEST(tok::toArgb(curve) == color);
+    }
+    // Opaque whatever the alpha of the colour of the player
+    BOOST_TEST(statistics::getPlayerCurveColor(0x00123456u).a == 0xff);
+    // The goods produced, which the game counts for the own player alone, in the metals of the plan look: each curve
+    // its own
+    const Chart produced =
+      statistics::getChart(Graph{}, {GoodType::Wood, GoodType::Boards, GoodType::Stones}, 1, Players{0, 1});
+    BOOST_TEST_REQUIRE(produced.curves.size() == 3u);
+    const unsigned ownColor = PLAYER_COLORS[1];
+    for(size_t i = 0; i < produced.curves.size(); ++i)
+    {
+        for(size_t j = 0; j < i; ++j)
+        {
+            BOOST_TEST(tok::toArgb(statistics::getCurveColor(produced, i, ownColor))
+                       != tok::toArgb(statistics::getCurveColor(produced, j, ownColor)));
+        }
+    }
 }
 
 BOOST_AUTO_TEST_CASE(AGraphOfACategoryHasACurveForEachPlayerSwitchedOnTheOwnFirst)

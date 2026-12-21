@@ -9,6 +9,7 @@
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewWindowPlace.h"
+#include "graphicsMod/ui/UiTokens.h"
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/StatisticTypes.h"
 #include <array>
@@ -111,6 +112,12 @@ std::vector<unsigned char> getShownPlayers(const GameWorldBase& world, unsigned 
 Chart getChart(const Graph& graph, const std::vector<GoodType>& goods, unsigned char ownPlayer,
                const std::vector<unsigned char>& players);
 
+/// The colour of the curves of a player of this colour, the own player as the others, as in the statistics window of
+/// the game: opaque
+uiTokens::Rgba getPlayerCurveColor(unsigned playerColor);
+/// The colour of the curve at index of the chart: a curve of a category in the colour of its player (playerColor), the
+/// groups of the goods produced in the metals of the plan look one by one
+uiTokens::Rgba getCurveColor(const Chart& chart, size_t index, unsigned playerColor);
 /// A row of the list at the right of the window: a player shown, under the own player the groups of the goods it
 /// produced while the chart shows them
 struct ListEntry

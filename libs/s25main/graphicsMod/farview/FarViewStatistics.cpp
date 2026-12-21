@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
+#include "graphicsMod/ui/UiCharts.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -118,14 +119,11 @@ namespace {
     /// The window unfolds from its title bar as it opens, quick enough not to keep the player waiting
     constexpr std::chrono::milliseconds OPENING_DURATION(200);
 
-    /// The curves of the own player: bronze for the first, then verdigris, copper, ivory, pale gold and pewter, the
-    /// metals of the plan look, told apart on the dark sheet. The other players have their colours, as in the
-    /// statistics window and on the map table, the own player keeps the bronze.
+    /// The curves of the groups of the goods produced: bronze for the first, then verdigris, copper, ivory, pale gold
+    /// and pewter, the metals of the plan look, told apart on the dark sheet
     constexpr std::array<tok::Rgba, MAX_CURVES + 1> CURVE_COLORS = {
       tok::ORNAMENT,   tok::Rgba(0x4e, 0x9e, 0x86, 0xff), tok::Rgba(0xc8, 0x64, 0x2e, 0xff),
       tok::TEXT_TITLE, tok::Rgba(0xe2, 0xc8, 0x7a, 0xff), tok::Rgba(0x8f, 0xa3, 0xb0, 0xff)};
-    /// Verdigris under a single curve
-    constexpr tok::Rgba AREA_COLOR(0x4e, 0x9e, 0x86, 0xff);
 
     StatisticTime time_ = StatisticTime::T15Minutes;
     bool isOpen_ = false;
@@ -467,11 +465,11 @@ namespace {
     }
 
     /// The area under the curve from its colour at the curve to nothing at the bottom of the sheet
-    void drawArea(const std::vector<DrawPoint>& curve, const Rect& sheet)
+    void drawArea(const std::vector<DrawPoint>& curve, const Rect& sheet, const tok::Rgba color)
     {
         const auto bottom = static_cast<float>(sheet.bottom);
-        const tok::Rgba top = tok::withAlpha(AREA_COLOR, AREA_ALPHA);
-        const tok::Rgba none = tok::withAlpha(AREA_COLOR, 0.f);
+        const tok::Rgba top = tok::withAlpha(color, AREA_ALPHA);
+        const tok::Rgba none = tok::withAlpha(color, 0.f);
         for(size_t i = 1; i < curve.size(); ++i)
         {
             const PointF a(curve[i - 1]);
@@ -485,23 +483,22 @@ namespace {
         return category == StatisticType::Productivity ? std::to_string(value) + "%" : std::to_string(value);
     }
 
-    /// The colour of the curves of a player: the own player keeps the bronze, the others have their colours, as in the
-    /// statistics window and on the map table
-    tok::Rgba getPlayerColor(const GameWorldBase& world, const unsigned char player, const unsigned char ownPlayer)
+    tok::Rgba getPlayerColor(const GameWorldBase& world, const unsigned char player)
     {
-        if(player == ownPlayer)
-            return CURVE_COLORS[0];
-        const tok::Rgba color = tok::fromArgb(world.getPlayer(player).color);
-        return tok::Rgba(color.r, color.g, color.b, 0xff);
+        return getPlayerCurveColor(world.getPlayer(player).color);
     }
-    /// The colour of a curve: that of its player, the groups of the goods produced in the metals one by one
-    tok::Rgba getColor(const GameWorldBase& world, const Chart& chart, const size_t index,
-                       const unsigned char ownPlayer)
+    tok::Rgba getColor(const GameWorldBase& world, const Chart& chart, const size_t index)
     {
-        const Curve& curve = chart.curves[index];
-        if(curve.category)
-            return getPlayerColor(world, curve.player, ownPlayer);
-        return CURVE_COLORS[index % CURVE_COLORS.size()];
+        return getCurveColor(chart, index, world.getPlayer(chart.curves[index].player).color);
+    }
+
+    /// A curve on a halo, dark round a light colour and light round a dark one, so the colours of all players stand
+    /// out on the dark sheet, as in the statistics window of the game in the theme
+    void drawCurve(const std::vector<DrawPoint>& curve, const tok::Rgba color, const float pixel)
+    {
+        const tok::Rgba halo = uiCharts::isLight(tok::toArgb(color)) ? tok::CHART_HALO_DARK : tok::CHART_HALO_LIGHT;
+        uiPainter::polyline(curve, CURVE_WIDTH + 2.f * tok::CHART_HALO_WIDTH, halo, pixel);
+        uiPainter::polyline(curve, CURVE_WIDTH, color, pixel);
     }
 
     /// The time span of the series of the time the window shows
@@ -601,8 +598,8 @@ namespace {
             const std::optional<size_t> curve = getCurveOf(layout.chart, entry);
             if(isActiveRow && !isHeading)
             {
-                const tok::Rgba color = curve ? getColor(world, layout.chart, *curve, own) :
-                                                tok::withAlpha(getPlayerColor(world, entry.player, own), OFF_ALPHA);
+                const tok::Rgba color = curve ? getColor(world, layout.chart, *curve) :
+                                                tok::withAlpha(getPlayerColor(world, entry.player), OFF_ALPHA);
                 if(entry.group)
                 {
                     const auto x = static_cast<float>(left);
@@ -705,10 +702,10 @@ namespace {
         {
             const size_t i = graph.category ? (n + 1) % series.size() : n;
             curves[i] = getCurve(series[i], area, axis.scale);
+            const tok::Rgba color = getColor(world, chart, i);
             if(series.size() == 1u)
-                drawArea(curves[i], area);
-            const tok::Rgba color = getColor(world, chart, i, own);
-            uiPainter::polyline(curves[i], CURVE_WIDTH, color, pixel);
+                drawArea(curves[i], area, color);
+            drawCurve(curves[i], color, pixel);
             if(!curves[i].empty())
                 uiPainter::glow(PointF(curves[i].back()), DOT_RADIUS, color);
         }
@@ -723,7 +720,7 @@ namespace {
         std::vector<ReadoutRow> rows{{std::nullopt, seconds < 0 ? std::string("-") : getTimeText(seconds)}};
         for(size_t i = 0; i < series.size(); ++i)
         {
-            const tok::Rgba color = getColor(world, chart, i, own);
+            const tok::Rgba color = getColor(world, chart, i);
             uiPainter::glow(PointF(curves[i][*step]), DOT_RADIUS, color);
             rows.push_back({color, getCurveName(world, chart.curves[i]) + ": "
                                      + getValueText(chart.curves[i].category, series[i][*step])});
@@ -859,6 +856,20 @@ Chart getChart(const Graph& graph, const std::vector<GoodType>& goods, const uns
     for(const MerchandiseGroup group : groups)
         chart.curves.push_back(Curve{std::nullopt, group, ownPlayer});
     return chart;
+}
+
+uiTokens::Rgba getPlayerCurveColor(const unsigned playerColor)
+{
+    const tok::Rgba color = tok::fromArgb(playerColor);
+    return tok::Rgba(color.r, color.g, color.b, 0xff);
+}
+
+uiTokens::Rgba getCurveColor(const Chart& chart, const size_t index, const unsigned playerColor)
+{
+    RTTR_Assert(index < chart.curves.size());
+    if(chart.curves[index].category)
+        return getPlayerCurveColor(playerColor);
+    return CURVE_COLORS[index % CURVE_COLORS.size()];
 }
 
 std::vector<ListEntry> getList(const Chart& chart, const unsigned char ownPlayer,
