@@ -2839,6 +2839,14 @@ msgstr "Militär als Kartentisch: Militärgebäude und Katapulte der Gegner, wo 
 msgid "Highlight of enemies seen"
 msgstr "Hervorhebung sichtbarer Gegner"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Mark of enemies"
+msgstr "Marke der Gegner"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: the military buildings and catapults of enemies where they are seen now bear a plain mark on the ground in the colour of their owner instead of being highlighted, its opacity that of the highlight (0 highlight, 1 mark)"
+msgstr "Militär als Kartentisch: Militärgebäude und Katapulte der Gegner, wo sie gerade zu sehen sind, tragen eine schlichte Marke am Boden in der Farbe ihres Besitzers statt hervorgehoben zu werden, ihre Deckkraft die der Hervorhebung (0 Hervorhebung, 1 Marke)"
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Enemies as a mark (0 highlight, 1 mark)"
 msgstr "Gegner als Marke (0 Hervorhebung, 1 Marke)"

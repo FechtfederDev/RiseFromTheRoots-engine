@@ -218,6 +218,11 @@ GM_SWITCH(far_view_military_enemy_percent, Main, false, true, 0, 100, 0, 80, 80,
           gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
                        "seen now keep their colours, nothing of their troops, in percent of the highlight of the own "
                        "(0 none)"))
+GM_SWITCH(far_view_military_enemy_mark, Main, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-24",
+          gettext_noop("Top level"), "", gettext_noop("Mark of enemies"), "far_view_military_table",
+          gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
+                       "seen now bear a plain mark on the ground in the colour of their owner instead of being "
+                       "highlighted, its opacity that of the highlight (0 highlight, 1 mark)"))
 GM_SWITCH(far_view_blueprint_opacity_percent, Main, false, true, 10, 100, 0, 40, 40, Switch, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Blueprint opacity"), "far_view_mode",
           gettext_noop("Plan look: opacity of the toned objects over the ground in percent"))
