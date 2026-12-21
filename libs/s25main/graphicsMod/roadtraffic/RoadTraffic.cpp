@@ -94,6 +94,9 @@ namespace {
     }
 } // namespace
 
+// The stages of the setting are those of the shares
+static_assert(static_cast<int>(MAX_STAGE) == reg::entry(reg::Key::map_look_traffic).maxValue);
+
 float getWeight(const RoadLoad& load)
 {
     const float wares = std::min(static_cast<float>(load.numWaresWaiting) / WARES_FULL, 1.f);

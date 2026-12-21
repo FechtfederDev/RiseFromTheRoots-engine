@@ -919,7 +919,8 @@ Style getStyle()
     // The stage 0 draws only the glow as the stage 2 does, so every stage a settings file holds stays valid
     if(farView::showsPlanLook())
         return Style::Blueprint;
-    return reg::value(reg::Key::map_look_style) == 1 ? Style::SepiaPlan : Style::GlowOnly;
+    const bool isSepiaPlan = reg::value(reg::Key::map_look_style) == static_cast<int>(Style::SepiaPlan);
+    return isSepiaPlan ? Style::SepiaPlan : Style::GlowOnly;
 }
 
 float getSaturation(const std::array<float, 3>& rgb)

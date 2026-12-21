@@ -41,7 +41,7 @@ std::vector<std::string> getKeys(const std::vector<K>& keys)
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 49 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 52 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -68,6 +68,9 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Map look starts"},
                             {"Top level", "Map look by screen size"},
                             {"Top level", "Map look roads"},
+                            {"Top level", "Map look traffic"},
+                            {"Top level", "Map look style"},
+                            {"Top level", "Map look smooth borders"},
                             {"Top level", "Map look smooth roads"},
                             {"Top level", "Colour world"},
                             {"Sprites", "HD graphics"},
