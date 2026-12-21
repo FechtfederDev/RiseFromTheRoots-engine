@@ -2,9 +2,14 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "GlslInterface.h"
+#include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "gameTypes/MapTypes.h"
+#include "gameData/MapConsts.h"
 #include <boost/test/unit_test.hpp>
 #include <cmath>
 #include <utility>
@@ -12,6 +17,7 @@
 namespace farView = graphicsMod::farView;
 namespace overlay = graphicsMod::farView::overlay;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
+namespace mapTable = graphicsMod::farView::mapTable;
 
 namespace {
 float getBrightness(const std::array<float, 3>& c)
@@ -147,6 +153,116 @@ BOOST_AUTO_TEST_CASE(TheGlowUnderAMilitaryBuildingGrowsWithThePowerOfItsTroops)
     // Other buildings get nothing
     farView::BuildingFacts workshop;
     BOOST_TEST(renderer.getSpots(workshop).empty());
+}
+
+BOOST_AUTO_TEST_CASE(TheCircleOfTheMapTableTakesThePowerOfTheTroops)
+{
+    militaryPlan::Params params{1.f, 0.2f, 1.f};
+    params.hasRuneCircle = true;
+    const militaryPlan::PlanRenderer renderer(params);
+    BOOST_TEST(renderer.getSpots(makeFortress(11, 0)).empty());
+    farView::BuildingFacts generals = makeFortress(11, 0);
+    generals.soldiersByRank = {0, 0, 0, 0, 9};
+    const auto weak = renderer.getSpots(makeFortress(11, 1));
+    const auto strong = renderer.getSpots(generals);
+    BOOST_TEST_REQUIRE(weak.size() == 1u);
+    BOOST_TEST_REQUIRE(strong.size() == 1u);
+    BOOST_TEST((strong[0].kind == farView::SpotKind::RuneCircle));
+    // The strength is the power itself, the size that of the plain light
+    BOOST_TEST(strong[0].strength == farView::getMilitaryStrength(generals.soldiersByRank));
+    BOOST_TEST(weak[0].strength < strong[0].strength);
+    const float plain = militaryPlan::PlanRenderer(militaryPlan::Params{1.f, 0.2f, 1.f}).getSpots(generals)[0].radius;
+    BOOST_TEST(std::floor(strong[0].radius) == std::floor(plain));
+    // The phase of the pulse is the fraction of the radius
+    generals.pulsePhase = 0.25f;
+    const float withPhase = renderer.getSpots(generals)[0].radius;
+    BOOST_TEST(std::floor(withPhase) == std::floor(plain));
+    BOOST_TEST(withPhase - std::floor(withPhase) == 0.25f, boost::test_tools::tolerance(0.01f));
+}
+
+BOOST_AUTO_TEST_CASE(TheStrongerCircleLoopsFaster)
+{
+    const mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    BOOST_TEST(mapTable::hasRuneCircle(params));
+    BOOST_TEST(!mapTable::hasRuneCircle(mapTable::Params{false, 1.f, 5.f, 2.5f}));
+    BOOST_TEST(!mapTable::hasRuneCircle(mapTable::Params{true, 0.f, 5.f, 2.5f}));
+    BOOST_TEST(mapTable::getLoopSeconds(params, 0.f) == 5.f);
+    BOOST_TEST(mapTable::getLoopSeconds(params, 1.f) == 2.5f);
+    BOOST_TEST(mapTable::getLoopSeconds(params, 0.5f) < mapTable::getLoopSeconds(params, 0.25f));
+}
+
+BOOST_AUTO_TEST_CASE(OnTheMapTableTheOwnBorderIsStrongThoseOfOthersDashed)
+{
+    mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    params.hasBorders = true;
+    // Viewer 1 owns the boundary stones with 2 (the player number plus one)
+    BOOST_TEST(!mapTable::isDashedBorder(params, 1, 2));
+    BOOST_TEST(mapTable::isDashedBorder(params, 1, 1));
+    BOOST_TEST(mapTable::isDashedBorder(params, 1, 3));
+    BOOST_TEST(mapTable::getBorderGain(params) > 1.f);
+    // Off, or not on the map table: every border as before
+    for(const bool isShown : {false, true})
+    {
+        mapTable::Params plain = params;
+        plain.isShown = isShown;
+        plain.hasBorders = !isShown;
+        BOOST_TEST(!mapTable::isDashedBorder(plain, 1, 3));
+        BOOST_TEST(mapTable::getBorderGain(plain) == 1.f);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheReachOfACatapultIsARimWithTheSwitch)
+{
+    farView::BuildingFacts catapult;
+    catapult.kind = farView::BuildingFacts::Kind::Catapult;
+    militaryPlan::Params params{1.f, 0.2f, 1.f};
+    params.hasBandRim = true;
+    const auto rim = militaryPlan::PlanRenderer(params).getSpots(catapult);
+    const auto band = militaryPlan::PlanRenderer(militaryPlan::Params{1.f, 0.2f, 1.f}).getSpots(catapult);
+    BOOST_TEST_REQUIRE(rim.size() == 1u);
+    BOOST_TEST_REQUIRE(band.size() == 1u);
+    BOOST_TEST((rim[0].kind == farView::SpotKind::BandRim));
+    BOOST_TEST((band[0].kind == farView::SpotKind::Band));
+    // The same reach and opacity, only drawn as a rim
+    BOOST_TEST(rim[0].radius == band[0].radius);
+    BOOST_TEST(rim[0].strength == band[0].strength);
+}
+
+BOOST_AUTO_TEST_CASE(AnEnemyIsMarkedOnlyWhereTheViewerSeesItNow)
+{
+    mapTable::Params params{true, 1.f, 5.f, 2.5f};
+    params.enemies = 0.8f;
+    BOOST_TEST(mapTable::marksEnemy(params, true, Visibility::Visible));
+    // In the fog of war the map shows what the viewer saw last, the mark nothing
+    BOOST_TEST(!mapTable::marksEnemy(params, true, Visibility::FogOfWar));
+    BOOST_TEST(!mapTable::marksEnemy(params, true, Visibility::Invisible));
+    // Allies and the own buildings bear none
+    BOOST_TEST(!mapTable::marksEnemy(params, false, Visibility::Visible));
+    // Not on the map table or with the marks at 0: none
+    mapTable::Params off = params;
+    off.enemies = 0.f;
+    BOOST_TEST(!mapTable::marksEnemy(off, true, Visibility::Visible));
+    off = params;
+    off.isShown = false;
+    BOOST_TEST(!mapTable::marksEnemy(off, true, Visibility::Visible));
+    // The mark has the colour of the owner and its opacity, the same size everywhere
+    const farView::Spot mark = mapTable::getEnemyMark(params, 10.f, 20.f, 0xFF102030);
+    BOOST_TEST((mark.kind == farView::SpotKind::EnemyMark));
+    BOOST_TEST(mark.color == 0xFF102030u);
+    BOOST_TEST(mark.strength == params.enemies);
+    BOOST_TEST(mark.radius == mapTable::getEnemyMark(params, 500.f, 900.f, 0xFF405060).radius);
+}
+
+BOOST_AUTO_TEST_CASE(TheGridFollowsTheNodesOfTheGround)
+{
+    const glslTest::Interface fs =
+      glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
+    BOOST_TEST(fs.uniforms.at("fvGround").type == "sampler2D");
+    BOOST_TEST(fs.uniforms.at("fvGroundArea").type == "vec4");
+    // The ground of the shader lies as the world view draws its nodes
+    BOOST_TEST(fs.constants.at("FV_NODE_PX") == static_cast<double>(TR_W));
+    BOOST_TEST(fs.constants.at("FV_ROW_PX") == static_cast<double>(TR_H));
+    BOOST_TEST(fs.constants.at("FV_HEIGHT_PX") == static_cast<double>(HEIGHT_FACTOR));
 }
 
 BOOST_AUTO_TEST_SUITE_END()
