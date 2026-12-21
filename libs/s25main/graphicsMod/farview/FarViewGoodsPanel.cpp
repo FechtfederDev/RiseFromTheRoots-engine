@@ -13,6 +13,7 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
+#include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -57,6 +58,12 @@ namespace {
     /// At most this many rows of the buildings of the chain, fewer where the screen is lower
     constexpr int CHAIN_MOST_ROWS = 6;
     constexpr float CHAIN_TEXT_SIZE = 12.f;
+    /// The button of the window beside it: as high as the buttons of that window
+    constexpr int BUTTON_HEIGHT = 24;
+    /// Half the height of the chevron of that button and its distance from the right end of the button
+    constexpr float CHEVRON_HALF = 5.f;
+    constexpr float CHEVRON_INSET = 14.f;
+    constexpr float CHEVRON_WIDTH = 1.5f;
     /// Width of the number before the name of a building of the chain
     constexpr int CHAIN_COUNT_WIDTH = 22;
 
@@ -130,6 +137,24 @@ namespace {
             uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::LINE);
         drawText(uiFont::Face::Text, AMOUNT_TEXT_SIZE, getCentre(box.rect), std::to_string(box.links),
                  FontStyle::CENTER | FontStyle::VCENTER, isChosen ? tok::TEXT_SELECTED : tok::TEXT);
+    }
+
+    /// The button of the window beside it: a chevron points to where that window opens, back while it is open
+    void drawSidePanelButton(const Rect& button)
+    {
+        const bool isOpen = sidePanel::isOpen();
+        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+        const uiPainter::RectF r = toRect(button);
+        uiPainter::fillRoundRect(r, tok::RADIUS,
+                                 isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
+        drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, getCentre(button), _("Transport and distribution"),
+                 FontStyle::CENTER | FontStyle::VCENTER, isOpen ? tok::TEXT_SELECTED : tok::TEXT);
+        const float tip = r.right - CHEVRON_INSET + (isOpen ? -CHEVRON_HALF : CHEVRON_HALF) / 2.f;
+        const float back = r.right - CHEVRON_INSET - (isOpen ? -CHEVRON_HALF : CHEVRON_HALF) / 2.f;
+        const float cy = (r.top + r.bottom) / 2.f;
+        uiPainter::line(back, cy - CHEVRON_HALF, tip, cy, CHEVRON_WIDTH, tok::ORNAMENT);
+        uiPainter::line(tip, cy, back, cy + CHEVRON_HALF, CHEVRON_WIDTH, tok::ORNAMENT);
     }
 
     /// The buildings of the chain, each with its number in the own land in the colour of its role; the last field
@@ -247,7 +272,9 @@ Layout getLayout(const Extent& screenSize)
               DepthBox{Rect(Position(boxLeft, y + 1), Extent(DEPTH_BOX_WIDTH, HEADING_HEIGHT - 2)), isUp, links});
         }
     }
-    y += HEADING_HEIGHT;
+    y += HEADING_HEIGHT + SECTION_GAP;
+    layout.sidePanelButton = Rect(Position(PAD, y), Extent(innerWidth, BUTTON_HEIGHT));
+    y += BUTTON_HEIGHT;
     // (as many rows of the buildings of the chain as the screen has room for below the rest, none on a low screen)
     const int roomRows =
       (static_cast<int>(screenSize.y) - 2 * panels::SCREEN_MARGIN - (y + SECTION_GAP + HEADING_HEIGHT + PAD))
@@ -277,7 +304,7 @@ Layout getLayout(const Extent& screenSize)
         box.rect.move(offset);
     for(ChainCell& cell : layout.chainCells)
         cell.rect.move(offset);
-    for(Rect* rect : {&layout.upLine, &layout.downLine, &layout.chainHeading})
+    for(Rect* rect : {&layout.upLine, &layout.downLine, &layout.sidePanelButton, &layout.chainHeading})
         rect->move(offset);
     return layout;
 }
@@ -301,6 +328,8 @@ Hit getHit(const Layout& layout, const Position& pos)
         if(isPointInRect(pos, box.rect))
             return Hit{true, std::nullopt, std::nullopt, box};
     }
+    if(isPointInRect(pos, layout.sidePanelButton))
+        return Hit{true, std::nullopt, std::nullopt, std::nullopt, true};
     return Hit{true, std::nullopt, std::nullopt, std::nullopt};
 }
 
@@ -340,6 +369,7 @@ void draw(const GamePlayer& player)
     drawDepthLine(layout.downLine, _("After"));
     for(const DepthBox& box : layout.depthBoxes)
         drawDepthBox(box);
+    drawSidePanelButton(layout.sidePanelButton);
     drawChain(layout, player);
 }
 
@@ -357,7 +387,8 @@ bool onClick(const Position& pos)
     {
         const reg::Key key = hit.depth->isUp ? reg::Key::far_view_goods_up : reg::Key::far_view_goods_down;
         switches::setByKey(reg::entry(key).key, static_cast<int>(hit.depth->links));
-    }
+    } else if(hit.isSidePanelButton)
+        sidePanel::setOpen(!sidePanel::isOpen());
     return hit.isInside;
 }
 

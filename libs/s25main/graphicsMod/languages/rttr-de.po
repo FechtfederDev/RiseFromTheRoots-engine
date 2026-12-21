@@ -2694,3 +2694,7 @@ msgstr "Arbeitsbereiche (Prozent)"
 #: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
 msgid "Distribution"
 msgstr "Verteilung"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
+msgid "Transport and distribution"
+msgstr "Transport und Verteilung"

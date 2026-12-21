@@ -32,9 +32,14 @@ namespace {
     /// The button of the standard values: space above it and its size
     constexpr int BUTTON_GAP = 8;
     constexpr Extent BUTTON_SIZE(120, 24);
-    constexpr float BUTTON_TEXT_SIZE = 13.f;
+    /// The cross that closes the window: as high as the names of the tabs, beside them in the corner
+    constexpr int CLOSE_SIZE = TAB_HEIGHT;
+    /// Half the length of a stroke of the cross, from its centre
+    constexpr float CROSS_HALF = 5.f;
+    constexpr float CROSS_WIDTH = 2.f;
 
     Tab tab_ = Tab::Transport;
+    bool isOpen_ = false;
 
     std::string getTabName(const Tab tab)
     {
@@ -68,8 +73,22 @@ namespace {
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isHovered ? tok::ORNAMENT : tok::LINE);
         const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2,
                                button.top + static_cast<int>(button.getSize().y) / 2);
-        goodsPanel::drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, centre, _("Default"),
+        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, _("Default"),
                              FontStyle::CENTER | FontStyle::VCENTER, isEnabled ? tok::TEXT : tok::TEXT_QUIET);
+    }
+
+    /// The cross, lighter under the mouse
+    void drawCloseButton(const Rect& button)
+    {
+        namespace tok = uiTokens;
+        const uiPainter::RectF r = uiPainter::toRectF(button);
+        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+        if(isHovered)
+            uiPainter::fillRoundRect(r, tok::RADIUS, tok::SURFACE_HOVER);
+        const float cx = (r.left + r.right) / 2.f, cy = (r.top + r.bottom) / 2.f;
+        const tok::Rgba color = isHovered ? tok::TEXT : tok::ORNAMENT;
+        uiPainter::line(cx - CROSS_HALF, cy - CROSS_HALF, cx + CROSS_HALF, cy + CROSS_HALF, CROSS_WIDTH, color);
+        uiPainter::line(cx - CROSS_HALF, cy + CROSS_HALF, cx + CROSS_HALF, cy - CROSS_HALF, CROSS_WIDTH, color);
     }
 
     /// Sends the standard values of the chosen tab, as the button "Default" of its window of the game does
@@ -101,13 +120,15 @@ Layout getLayout(const Extent& screenSize, const unsigned contentHeight)
     const int left = layout.frame.left;
     const int top = layout.frame.top;
     const int innerWidth = WIDTH - 2 * PAD;
-    const int tabWidth = innerWidth / static_cast<int>(NUM_TABS);
+    // (the tabs leave the corner at the right to the cross)
+    const int tabWidth = (innerWidth - CLOSE_SIZE) / static_cast<int>(NUM_TABS);
     for(unsigned i = 0; i < NUM_TABS; ++i)
     {
         layout.tabs.push_back(
           TabBox{Rect(Position(left + PAD + static_cast<int>(i) * tabWidth, top + PAD), Extent(tabWidth, TAB_HEIGHT)),
                  static_cast<Tab>(i)});
     }
+    layout.closeButton = Rect(Position(left + WIDTH - PAD - CLOSE_SIZE, top + PAD), Extent(CLOSE_SIZE, CLOSE_SIZE));
     layout.content = Rect(Position(left + PAD, top + PAD + TAB_HEIGHT + TAB_GAP), Extent(innerWidth, contentHeight));
     layout.standardButton = Rect(
       Position(left + (WIDTH - static_cast<int>(BUTTON_SIZE.x)) / 2, layout.content.bottom + BUTTON_GAP), BUTTON_SIZE);
@@ -136,9 +157,21 @@ void setTab(const Tab tab)
     distribution::cancelDrag();
 }
 
+bool isOpen()
+{
+    return isOpen_;
+}
+
+void setOpen(const bool open)
+{
+    isOpen_ = open;
+    transportOrder::cancelDrag();
+    distribution::cancelDrag();
+}
+
 bool isShown()
 {
-    return goodsPanel::isShown();
+    return isOpen_ && goodsPanel::isShown();
 }
 
 bool canChange(const GamePlayer& player)
@@ -154,6 +187,7 @@ void draw(const GamePlayer& player)
     goodsPanel::drawFrame(layout.frame);
     for(const TabBox& box : layout.tabs)
         goodsPanel::drawHeadingLine(box.rect, getTabName(box.tab), box.tab == tab_);
+    drawCloseButton(layout.closeButton);
     drawStandardButton(layout.standardButton, canChange(player));
     switch(tab_)
     {
@@ -169,6 +203,11 @@ bool onLeftDown(const Position& pos, const GamePlayer& player)
     const Layout layout = getLayoutFor(player);
     if(!isPointInRect(pos, layout.frame))
         return false;
+    if(isPointInRect(pos, layout.closeButton))
+    {
+        setOpen(false);
+        return true;
+    }
     if(const std::optional<Tab> tab = getTabAt(layout, pos))
     {
         setTab(*tab);

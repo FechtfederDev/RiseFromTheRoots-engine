@@ -59,6 +59,9 @@ struct Layout
     /// with its name at the left and a field for each depth
     Rect upLine, downLine;
     std::vector<DepthBox> depthBoxes;
+    /// The button under the goods that opens and closes the window of the transport and the distribution beside it
+    /// (FarViewSidePanel)
+    Rect sidePanelButton;
     /// The buildings of the chain of the goods shown under them: the heading and the fields, two in each row (none
     /// where the screen is too low)
     Rect chainHeading;
@@ -74,6 +77,7 @@ struct Hit
     std::optional<GoodType> good;
     std::optional<goods::Category> category;
     std::optional<DepthBox> depth;
+    bool isSidePanelButton = false;
 };
 Hit getHit(const Layout& layout, const Position& pos);
 
@@ -85,13 +89,16 @@ unsigned getAmount(const GamePlayer& player, GoodType good);
 unsigned getChainCount(const GamePlayer& player, BuildingType type);
 /// Draws the window with the stock of player, if it is shown
 void draw(const GamePlayer& player);
-/// Chooses what a click hits; true if it is inside the window (the click is used up)
+/// Chooses what a click hits or opens and closes the window beside it; true if it is inside the window (the click is
+/// used up)
 bool onClick(const Position& pos);
 
 /// The size of the text of the amounts in the windows of the views
 constexpr float AMOUNT_TEXT_SIZE = 13.f;
 /// The size of the text of the rows in the lists of the window at the right
 constexpr float ROW_TEXT_SIZE = 13.f;
+/// The size of the text of the buttons of the windows of the views
+constexpr float BUTTON_TEXT_SIZE = 13.f;
 
 /// Parts of the drawing the window shares with the window at the right (FarViewSidePanel)
 void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,

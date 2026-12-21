@@ -620,6 +620,48 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheGoodsHoldsAllGoodsByTheirCategoriesOnTheScree
     }
 }
 
+BOOST_AUTO_TEST_CASE(TheWindowOfTheTransportAndTheDistributionFoldsOutOfTheWindowOfTheGoods)
+{
+    choose(farView::View::Transport);
+    BOOST_TEST_REQUIRE(goodsPanel::isShown());
+    // Closed at first, it takes no room of the map
+    BOOST_TEST(!sidePanel::isOpen());
+    BOOST_TEST(!sidePanel::isShown());
+    sidePanel::setOpen(true);
+    BOOST_TEST(sidePanel::isShown());
+    // Open, it is shown only with the window of the goods and keeps open while the view changes
+    choose(farView::View::Military);
+    BOOST_TEST(!sidePanel::isShown());
+    choose(farView::View::Transport);
+    BOOST_TEST(sidePanel::isShown());
+    for(const Extent screen : {Extent(1280, 800), Extent(1828, 1028), Extent(1024, 600)})
+    {
+        const goodsPanel::Layout panel = goodsPanel::getLayout(screen);
+        const Rect& button = panel.sidePanelButton;
+        BOOST_TEST(button.left >= panel.frame.left);
+        BOOST_TEST(button.right <= panel.frame.right);
+        BOOST_TEST(button.bottom <= panel.frame.bottom);
+        const goodsPanel::Hit hit = goodsPanel::getHit(panel, button.getOrigin() + Position(button.getSize() / 2u));
+        BOOST_TEST(hit.isInside);
+        BOOST_TEST(hit.isSidePanelButton);
+        BOOST_TEST(!hit.good);
+        BOOST_TEST(!hit.category);
+        BOOST_TEST(!hit.depth);
+        // The cross sits in the top right corner of the window beside it, clear of its tabs
+        const sidePanel::Layout side = sidePanel::getLayout(screen, transportOrder::getHeight(15));
+        const Rect& cross = side.closeButton;
+        BOOST_TEST(cross.right <= side.frame.right);
+        BOOST_TEST(cross.top >= side.frame.top);
+        BOOST_TEST(cross.bottom <= side.content.top);
+        for(const sidePanel::TabBox& box : side.tabs)
+            BOOST_TEST(box.rect.right <= cross.left);
+        BOOST_TEST(!sidePanel::getTabAt(side, cross.getOrigin() + Position(cross.getSize() / 2u)));
+    }
+    sidePanel::setOpen(false);
+    BOOST_TEST(!sidePanel::isShown());
+    reset();
+}
+
 BOOST_AUTO_TEST_CASE(TheChainsOfACategoryKeepThePlaceNearestTheHeart)
 {
     goods::PlaceTable into;
