@@ -2574,3 +2574,51 @@ msgstr ""
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore: opacity of the spray in percent"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military as a plan"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view on the slate blue plan: the own military buildings highlighted, glowing by their troops, the reach of the catapults and the troops over the buildings (0 the aura only)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Glow of the troops"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan: strength of the white light under a military building at its full troops in percent (fewer and lower soldiers glow less)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Reach of the catapults"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan: opacity of the band of the reach of a catapult inside of its edge in percent (0 the edge only)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Symbols of the troops"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a plan: size of the symbols of the soldiers over a military building in percent of their size in the window of the building (0 none)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Far view military plan"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Glow at full troops"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Band of the catapults"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Size of the symbols"
+msgstr ""
