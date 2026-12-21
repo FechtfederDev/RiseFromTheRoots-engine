@@ -178,6 +178,10 @@ GM_SWITCH(far_view_blueprint_glow_percent, Main, false, true, 0, 100, 0, 50, 50,
           gettext_noop("Top level"), "", gettext_noop("Blueprint gold"), "far_view_mode",
           gettext_noop("Blueprint view: strength of the golden shimmer round the highlighted buildings and of the gold "
                        "roads in percent"))
+GM_SWITCH(far_view_blueprint_highlight_outline, Main, false, true, 0, 1, 0, 0, 0, Switch, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Blueprint outline of the highlighted"), "far_view_mode",
+          gettext_noop("Blueprint view: the highlighted buildings have a golden outline and the outline of the toned "
+                       "objects (0 off, 1 on)"))
 GM_SWITCH(far_view_goods_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Goods and roads as a plan"), "far_view_mode",
           gettext_noop("Goods and roads view on the slate blue plan: the chain of a chosen good in the own land, the "
