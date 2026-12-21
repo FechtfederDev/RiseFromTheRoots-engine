@@ -234,15 +234,20 @@ BOOST_AUTO_TEST_CASE(TrunkStaysAndCrownLeansWithTheWind)
     // The crown (60 px) leans by the lean: 60 * tan(lean) px to the left
     BOOST_TEST(topX == 50.f - 60.f * std::tan(params.tiltDeg * 3.14159265f / 180.f),
                boost::test_tools::tolerance(1e-3));
-    // The tint of the light grows with the height in the crown: none on the trunk, the brightening at the top
+    // The tint of the light grows with the height in the crown: none on the trunk, the brightening at the top; its
+    // alpha is that of the sprite
     for(unsigned i = 0; i < strips.numVertices; i++)
     {
         const float y = strips.vertices[i * 2 + 1];
-        const auto alpha = static_cast<float>(strips.lightColors[i * 4 + 3]);
         const float crown = std::max(0.f, (trunkTopY - y) / (trunkTopY - 20.f));
-        BOOST_TEST(alpha == std::lround(255.f * params.brighten * crown), boost::test_tools::tolerance(0.01));
-        if(y >= trunkTopY)
-            BOOST_TEST(alpha == 0.f);
+        for(unsigned c = 0; c < 3; c++)
+        {
+            const auto tint = static_cast<float>(strips.lightColors[i * 4 + c]);
+            BOOST_TEST(tint == std::lround(fw::TINT[c] * params.brighten * crown), boost::test_tools::tolerance(0.01));
+            if(y >= trunkTopY)
+                BOOST_TEST(tint == 0.f);
+        }
+        BOOST_TEST(strips.lightColors[i * 4 + 3] == 255);
     }
     // Same texture area: the strips cover 0..1
     BOOST_TEST(*std::min_element(strips.texCoords.begin(), strips.texCoords.end()) == 0.f);
@@ -374,9 +379,11 @@ BOOST_AUTO_TEST_CASE(LightFadesWithTheSprite)
     BOOST_REQUIRE(faded.lightColors.size() == opaque.lightColors.size());
     for(unsigned i = 0; i < opaque.numVertices; i++)
     {
+        // The light is as opaque as the sprite: the same tint, the alpha of the sprite
         BOOST_TEST(faded.colors[i * 4 + 3] == 64);
-        const long expected = std::lround(opaque.lightColors[i * 4 + 3] * 64.f / 255.f);
-        BOOST_TEST(std::abs(faded.lightColors[i * 4 + 3] - expected) <= 1);
+        BOOST_TEST(faded.lightColors[i * 4 + 3] == 64);
+        for(unsigned c = 0; c < 3; c++)
+            BOOST_TEST(faded.lightColors[i * 4 + c] == opaque.lightColors[i * 4 + c]);
     }
     // A sprite that is not drawn adds no light
     arrays.color = {255, 255, 255, 0};

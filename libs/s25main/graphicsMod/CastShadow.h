@@ -327,6 +327,10 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
                    const frame::SpriteArrays* arrays = nullptr);
 /// Alpha of the pixels of a body: the shadow baked into a glSmartBitmap has alpha 0x40 (at most, in HD)
 constexpr GLfloat BODY_MIN_ALPHA = 0x40 / 255.f + 0.02f;
+/// The body of a tree leaning in the wind drawn now as given (DrawBody, minAlpha its alpha test): its soft edges take
+/// the shadow on the ground behind them in their share, as behind the effects. Without them an edge pixel that the
+/// alpha test lets through in one frame and not in the next would switch between the bright and the shaded ground.
+void addCover(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha);
 
 /// Statistics of the last frame with cast shadows (control channel)
 struct Stats

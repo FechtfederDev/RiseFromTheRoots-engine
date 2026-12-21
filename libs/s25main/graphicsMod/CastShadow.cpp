@@ -8,6 +8,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/core/GlContext.h"
@@ -219,6 +220,11 @@ namespace {
         std::vector<ReceiverDraw> receivers;
         std::vector<GLfloat> receiverPos, receiverTexCoords;
         std::vector<GLubyte> receiverColors;
+        /// The bodies of the trees leaning in the wind (addCover): their cover into the alpha of the snapshot of the
+        /// ground
+        std::vector<ReceiverDraw> covers;
+        std::vector<GLfloat> coverPos, coverTexCoords;
+        std::vector<GLubyte> coverColors;
         std::vector<Quad> quads;
         std::vector<Vertex> vertices;
         std::vector<unsigned> order, sorted;
@@ -266,6 +272,10 @@ namespace {
         s.receiverTexCoords.clear();
         s.receiverColors.clear();
         s.seen.clear();
+        s.covers.clear();
+        s.coverPos.clear();
+        s.coverTexCoords.clear();
+        s.coverColors.clear();
     }
 
     void deleteTargets(Gl& gl)
@@ -858,6 +868,48 @@ namespace {
         gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
         glBindTexture(GL_TEXTURE_2D, 0);
         VIDEODRIVER.bindTexture(0);
+    }
+
+    /// The cover of the bodies of the trees leaning in the wind (addCover) into the alpha of the snapshot of the
+    /// ground, over that of the effects: the composite lays the shadow on the ground behind their soft edges as behind
+    /// the effects. Leaves the alpha test and blending as they were.
+    void drawCover(State& s)
+    {
+        if(s.covers.empty())
+            return;
+        Gl& gl = s.gl;
+        GLint prevFbo = 0;
+        glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
+        const bool blend = glIsEnabled(GL_BLEND) == GL_TRUE;
+        const bool alphaTest = glIsEnabled(GL_ALPHA_TEST) == GL_TRUE;
+        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, gl.groundFbo.get());
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+        glEnable(GL_BLEND);
+        glEnable(GL_ALPHA_TEST);
+        blendCover();
+        glEnableClientState(GL_COLOR_ARRAY);
+        glVertexPointer(2, GL_FLOAT, 0, s.coverPos.data());
+        glTexCoordPointer(2, GL_FLOAT, 0, s.coverTexCoords.data());
+        glColorPointer(4, GL_UNSIGNED_BYTE, 0, s.coverColors.data());
+        // (with the soft edge they are drawn with, spriteBatch::bindSoftEdge)
+        for(const ReceiverDraw& d : s.covers)
+        {
+            glBindTexture(GL_TEXTURE_2D, d.texture);
+            glAlphaFunc(GL_GREATER, spriteBatch::bindSoftEdge(d.alphaMin) ? 0.f : d.alphaMin);
+            glDrawArrays(GL_QUADS, d.first, d.count);
+        }
+        spriteBatch::unbindSoftEdge();
+        glDisableClientState(GL_COLOR_ARRAY);
+        glAlphaFunc(GL_GREATER, 0.f);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        if(!blend)
+            glDisable(GL_BLEND);
+        if(!alphaTest)
+            glDisable(GL_ALPHA_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        VIDEODRIVER.bindTexture(0);
+        gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
     }
 
     /// Alpha of the vertex colour of a silhouette: the length of its shadow (world pixels) in the height buffer
@@ -1467,6 +1519,8 @@ namespace {
         step.reset();
         step.emplace(frameProfile::ShadowComposite);
 
+        // (after the received shadow: the objects keep it under the cover of the leaning trees)
+        drawCover(s);
         // 3. The frame as it is now, 4. the shadows onto the pixels that are still ground
         gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
         glBindTexture(GL_TEXTURE_2D, gl.frame.get());
@@ -1928,6 +1982,25 @@ SpriteUse onSprite(const frame::SpriteTexture& texture, GLsizei numVertices, boo
     } else
         collectSeen(texture, arrays);
     return SpriteUse::Draw;
+}
+
+void addCover(const unsigned texture, const GLsizei numVertices, const frame::SpriteArrays& arrays,
+              const GLfloat minAlpha)
+{
+    State& s = state();
+    if(!s.active || s.silent || !s.hasCover || numVertices <= 0 || !arrays.vertices || !arrays.texCoords)
+        return;
+    const auto n = static_cast<size_t>(numVertices);
+    s.covers.push_back(ReceiverDraw{texture, minAlpha, static_cast<GLint>(s.coverPos.size() / 2), numVertices});
+    s.coverPos.insert(s.coverPos.end(), arrays.vertices, arrays.vertices + 2 * n);
+    s.coverTexCoords.insert(s.coverTexCoords.end(), arrays.texCoords, arrays.texCoords + 2 * n);
+    if(arrays.colors)
+        s.coverColors.insert(s.coverColors.end(), arrays.colors, arrays.colors + 4 * n);
+    else
+    {
+        for(size_t i = 0; i < n; ++i)
+            s.coverColors.insert(s.coverColors.end(), arrays.color.begin(), arrays.color.end());
+    }
 }
 
 Stats getStats()

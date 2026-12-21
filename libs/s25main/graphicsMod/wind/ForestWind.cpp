@@ -236,11 +236,13 @@ bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& p
             out.colors.push_back(static_cast<GLubyte>(std::lround(lerp(colorAt(from, comp), colorAt(to, comp), t))));
         if(light)
         {
-            // (a sprite drawn translucent, e.g. the frame the smooth sway blends in, lets its light fade in with it)
-            const float bodyAlpha = lerp(colorAt(from, 3), colorAt(to, 3), t) / 255.f;
-            out.lightColors.insert(out.lightColors.end(), {TINT[0], TINT[1], TINT[2]});
-            out.lightColors.push_back(static_cast<GLubyte>(std::lround(
-              255.f * std::clamp(params.brighten * sway.gust * getCrownShare(h, trunk), 0.f, 1.f) * bodyAlpha)));
+            // The brightening in the colour, the alpha that of the body: the light covers the pixels of the body and
+            // no others, also under the alpha test of the cast shadows (a sprite drawn translucent, e.g. the frame the
+            // smooth sway blends in, lets its light fade in with it)
+            const float brightening = std::clamp(params.brighten * sway.gust * getCrownShare(h, trunk), 0.f, 1.f);
+            for(const GLubyte tint : TINT)
+                out.lightColors.push_back(static_cast<GLubyte>(std::lround(static_cast<float>(tint) * brightening)));
+            out.lightColors.push_back(out.colors.back());
         }
     };
     // The boundaries of the strips from the foot up: the trunk in one, the crown in equal strips

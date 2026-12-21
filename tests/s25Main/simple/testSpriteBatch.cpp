@@ -2,9 +2,13 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "GlslInterface.h"
 #include "graphicsMod/SpriteBatch.h"
+#include "graphicsMod/core/Glsl.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace sb = graphicsMod::spriteBatch;
@@ -100,6 +104,37 @@ BOOST_AUTO_TEST_CASE(ShadingDrawsKeepTheColorAndRunApart)
     batch.clear();
     batch.add(2, 4, shade, 0.f, sb::Blend::Shade);
     BOOST_TEST(!batch.hasColor());
+}
+
+BOOST_AUTO_TEST_CASE(SoftEdgesRunApart)
+{
+    sb::Batch batch;
+    const std::array<float, 8> v = {};
+    graphicsMod::frame::SpriteArrays a;
+    a.vertices = v.data();
+    a.texCoords = v.data();
+    // A body with the alpha test, the same leaning with a soft edge (a tree in a gust), its light with it
+    batch.add(1, 4, a, 0.3f);
+    batch.add(1, 4, a, 0.3f, sb::Blend::Normal, true);
+    batch.add(1, 4, a, 0.3f, sb::Blend::Normal, true);
+    batch.add(1, 4, a, 0.3f, sb::Blend::add, true);
+    BOOST_TEST(!batch.getDraws()[0].softEdge);
+    BOOST_TEST(batch.getDraws()[1].softEdge);
+    BOOST_TEST(batch.runEnd(0) == 1u);
+    BOOST_TEST(batch.runEnd(1) == 3u);
+    BOOST_TEST(batch.runEnd(3) == 4u);
+}
+
+BOOST_AUTO_TEST_CASE(SoftEdgeProgramTakesTheTextureAndTheAlphaTest)
+{
+    namespace glsl = graphicsMod::glsl;
+    const glslTest::Interface vertex = glslTest::parse(glsl::Source("sprites/SoftEdge.vert.glsl").text());
+    const glslTest::Interface fragment = glslTest::parse(glsl::Source("sprites/SoftEdge.frag.glsl").text());
+    BOOST_TEST(fragment.getUniformNames() == (std::set<std::string>{"uMinAlpha", "uTex"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(fragment.uniforms.at("uTex").type == "sampler2D");
+    BOOST_TEST(fragment.uniforms.at("uMinAlpha").type == "float");
+    BOOST_TEST(glslTest::getLinkErrors(vertex, fragment).empty(), boost::test_tools::per_element());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

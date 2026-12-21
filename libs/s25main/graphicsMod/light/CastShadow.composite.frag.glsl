@@ -58,7 +58,8 @@ void main()
     vec3 d = abs(frame.rgb - groundTexel.rgb);
     float ground = 1.0 - step(0.5 / 255.0, max(d.r, max(d.g, d.b)));
     float cover = groundTexel.a;
-    if(cover > 0.0 && ground < 0.5)
+    bool object = ground < 0.5;
+    if(cover > 0.0 && object)
         ground = isGroundUnderEffects(frame.rgb, groundTexel.rgb, cover);
     vec3 sharp = texture2D(uSharp, vUv).rgb;
     vec3 soft = texture2D(uSoft, vUv).rgb;
@@ -73,14 +74,18 @@ void main()
         edge = n > 0.5 ? uPadEdge : 0.0;
     }
     float dark = shadow * max(ground, edge);
-    if(uReceivedOn > 0.5 && ground < 0.5)
+    float received = 0.0;
+    if(uReceivedOn > 0.5 && object)
     {
-        vec4 received = texture2D(uReceived, vUv);
-        dark = max(dark, received.r * (1.0 - received.a));
+        vec4 receivedTexel = texture2D(uReceived, vUv);
+        received = receivedTexel.r * (1.0 - receivedTexel.a);
     }
-    // Under the effects only the ground behind them takes the shadow
+    // Under the effects and the soft edges of the leaning trees only the ground behind them takes the shadow, the
+    // objects in the cover the shadow of the others on them
     if(cover > 0.0 && ground > 0.5)
-        gl_FragColor = vec4(frame.rgb - dark * (1.0 - cover) * groundTexel.rgb, frame.a);
-    else
-        gl_FragColor = vec4(frame.rgb * (1.0 - dark), frame.a);
+    {
+        vec3 behind = (1.0 - cover) * groundTexel.rgb;
+        gl_FragColor = vec4(frame.rgb - dark * behind - received * (frame.rgb - behind), frame.a);
+    } else
+        gl_FragColor = vec4(frame.rgb * (1.0 - max(dark, received)), frame.a);
 }

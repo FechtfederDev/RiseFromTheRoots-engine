@@ -51,6 +51,8 @@ struct Draw
     GLint first = 0;
     GLsizei count = 0;
     Blend blend = Blend::Normal;
+    /// The alpha above the alpha test rises from 0 (bindSoftEdge), the edge of a moving sprite fades in
+    bool softEdge = false;
 };
 
 /// The data of a batch, without GL
@@ -62,11 +64,11 @@ public:
     /// Copies a sprite (numVertices vertices from arrays: 2 floats each, colors 4 bytes each or arrays.color). A draw
     /// that shades leaves the current color after the batch as it is.
     void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
-             Blend blend = Blend::Normal);
+             Blend blend = Blend::Normal, bool softEdge = false);
     const std::vector<Vertex>& getVertices() const { return vertices_; }
     const std::vector<Draw>& getDraws() const { return draws_; }
-    /// Index of the draw a run of consecutive draws of the same texture, alpha test and blending ends before, from
-    /// begin
+    /// Index of the draw a run of consecutive draws of the same texture, alpha test, blending and edge ends before,
+    /// from begin
     size_t runEnd(size_t begin) const;
     /// The current color after drawing the batch: the constant color of its last sprite with one (hasColor)
     bool hasColor() const { return hasColor_; }
@@ -85,9 +87,15 @@ void begin();
 void end();
 /// True between begin and end if the batch works in this context
 bool isCollecting();
-/// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting
+/// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting. softEdge: see Draw.
 void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
-         Blend blend = Blend::Normal);
+         Blend blend = Blend::Normal, bool softEdge = false);
+/// Binds the program of the soft edge (Draw::softEdge) with the alpha test minAlpha, which it does itself: the
+/// alpha test of the fixed function is to be off (GL_GREATER 0). False if there is no such program in this context:
+/// then nothing is bound and the sprite draws with the alpha test.
+bool bindSoftEdge(GLfloat minAlpha);
+/// Unbinds it (glUseProgram(0): the sprites draw with the fixed function)
+void unbindSoftEdge();
 /// True if the batch can draw with Blend::Shade in this context (separate blending of the alpha)
 bool canShade();
 /// Draws what is collected (before anything else draws in the objects)

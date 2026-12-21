@@ -65,12 +65,18 @@ namespace {
                 // (a constant color stays one, the batch leaves it as the current color)
                 if(arrays.colors)
                     leaning.colors = strips.colors.data();
-                spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha);
+                // Under the alpha test (cast shadows) with a soft edge, its cover into the shadows: an edge that
+                // moves by a part of a pixel does not switch a pixel between leaf and the bright or shaded ground
+                const bool soft = minAlpha > 0.f;
+                spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha,
+                                 spriteBatch::Blend::Normal, soft);
+                if(soft)
+                    castShadow::addCover(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha);
                 if(!strips.lightColors.empty() && spriteBatch::canShade())
                 {
                     leaning.colors = strips.lightColors.data();
-                    spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, 0.f,
-                                     spriteBatch::Blend::add);
+                    spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha,
+                                     spriteBatch::Blend::add, soft);
                 }
                 return;
             }
