@@ -34,6 +34,19 @@ constexpr unsigned FIRST_MAP_STAGE = 2;
 /// Highest stage of the setting map_look_roads (light of the roads)
 constexpr unsigned MAX_ROAD_STAGE = 4;
 
+/// Style of the map the world turns into (setting map_look_style)
+enum class Style
+{
+    /// The ground and the nature grow paler towards a warm grey with a little more contrast (not chosen by the setting)
+    PalerWorld,
+    /// The landscape drawn in ink on parchment, the water light and hatched (MapLook.sepia.glsl, only in the shader)
+    SepiaPlan,
+    /// The colours of the world stay as they are, only the glow and the light of the roads are added
+    GlowOnly
+};
+/// Style chosen now: the sepia plan or only the glow
+Style getStyle();
+
 /// Look of a stage at the full far view
 struct Params
 {
@@ -84,9 +97,10 @@ struct Cover
     float roadLight = 0.f;
     std::array<float, 3> glow = {0.f, 0.f, 0.f};
 };
-/// The colour of an sRGB pixel with the map look of params (the shader of the colour pass does the same per pixel)
+/// The colour of an sRGB pixel with the map look of params in the style PalerWorld (the shader of the colour pass does
+/// the same per pixel). In the style GlowOnly the colour stays and only the light is added.
 std::array<float, 3> applyColour(const std::array<float, 3>& rgb, const Params& params, const Colours& playerColours,
-                                 const Cover& cover = {});
+                                 const Cover& cover = {}, Style style = Style::PalerWorld);
 
 /// One light of the glow: a line from (x - dx, y - dy) to (x + dx, y + dy) in world pixels of the view (as drawn), a
 /// point for dx = dy = 0, its light falling off within radius world pixels of it, its share of the opacity of the

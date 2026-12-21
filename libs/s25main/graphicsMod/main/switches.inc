@@ -63,3 +63,6 @@ GM_SWITCH(map_look_roads, Main, false, true, 0, 4, 0x1F, 3, 3, Stages, Accepted,
 GM_SWITCH(map_look_traffic, Main, false, true, 0, 3, 0x0F, 2, 2, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Map look traffic"), "map_look",
           gettext_noop("Light of the roads by their traffic (0 all alike, 1 slight, 2 clear, 3 strong difference)"))
+GM_SWITCH(map_look_style, Main, false, true, 0, 2, 0x06, 2, 2, Stages, Prototype, "2026-11-09",
+          gettext_noop("Top level"), "", gettext_noop("Map look style"), "map_look",
+          gettext_noop("Style of the map look (1 sepia plan drawn in ink, 2 only the glow; 0 as 2)"))

@@ -77,6 +77,8 @@ namespace {
         int targetWidth = 0, targetHeight = 0;
         GLint invSize = -1, colour = -1, contrast = -1, colourKept = -1, roadKept = -1, pivot = -1, paper = -1,
               roadLight = -1, playerTints = -1, numPlayerTints = -1, saturation = -1, hue = -1;
+        /// Style of the map and the place of the sepia plan (MapLook.sepia.glsl)
+        GLint style = -1, planShare = -1, planStrong = -1, planOrigin = -1, planScale = -1;
     };
 
     /// A sprite that keeps its colour: its quads in State::spriteVertices and spriteTexCoords
@@ -205,6 +207,11 @@ namespace {
         g.numPlayerTints = glGetUniformLocation(program, "numPlayerTints");
         g.saturation = glGetUniformLocation(program, "saturation");
         g.hue = glGetUniformLocation(program, "hue");
+        g.style = glGetUniformLocation(program, "style");
+        g.planShare = glGetUniformLocation(program, "planShare");
+        g.planStrong = glGetUniformLocation(program, "planStrong");
+        g.planOrigin = glGetUniformLocation(program, "planOrigin");
+        g.planScale = glGetUniformLocation(program, "planScale");
         glUseProgram(0);
         createLightTexture(g);
         return true;
@@ -518,7 +525,47 @@ namespace {
         glPopAttrib();
     }
 
-    void drawColour(Gl& g, const Params& p, const Colours& playerColours, unsigned width, unsigned height)
+    /// Style of the map, share of the far view and place of the map on the screen for the colour pass
+    struct Plan
+    {
+        Style style = Style::PalerWorld;
+        float share = 0.f;
+        bool isStrong = false;
+        /// Pixel of the map at the pixel (0, 0) of the viewport and per pixel of it
+        std::array<float, 2> origin = {0.f, 0.f};
+        std::array<float, 2> scale = {1.f, 1.f};
+    };
+
+    /// The plan of this frame: its place from the matrices of the objects (orthographic, without rotation) in a
+    /// viewport of width x height and the offset of the view (the objects are drawn mapOffset before the map)
+    Plan getPlan(const frame::FrameContext& context, const DrawPoint& mapOffset, int width, int height)
+    {
+        Plan plan;
+        plan.style = getStyle();
+        plan.share = context.farViewShare();
+        plan.isStrong = context.farViewStage() >= MAX_STAGE;
+        std::array<GLfloat, 16> projection{}, modelview{};
+        glGetFloatv(GL_PROJECTION_MATRIX, projection.data());
+        glGetFloatv(GL_MODELVIEW_MATRIX, modelview.data());
+        // Entry (row, column) of projection * modelview, both column major
+        const auto entry = [&projection, &modelview](size_t row, size_t column) {
+            float sum = 0.f;
+            for(size_t k = 0; k < 4u; k++)
+                sum += projection[(k * 4u) + row] * modelview[(column * 4u) + k];
+            return sum;
+        };
+        const float scaleX = entry(0, 0), shiftX = entry(0, 3), scaleY = entry(1, 1), shiftY = entry(1, 3);
+        if(scaleX == 0.f || scaleY == 0.f)
+            return plan;
+        // A pixel of the viewport is at (ndc + 1) / 2 * size, an object at ndc = scale * position + shift
+        plan.scale = {2.f / (static_cast<float>(width) * scaleX), 2.f / (static_cast<float>(height) * scaleY)};
+        plan.origin = {(-(1.f + shiftX) / scaleX) + static_cast<float>(mapOffset.x),
+                       (-(1.f + shiftY) / scaleY) + static_cast<float>(mapOffset.y)};
+        return plan;
+    }
+
+    void drawColour(Gl& g, const Params& p, const Plan& plan, const Colours& playerColours, unsigned width,
+                    unsigned height)
     {
         glPushAttrib(GL_COLOR_BUFFER_BIT | GL_ENABLE_BIT | GL_VIEWPORT_BIT);
         glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
@@ -547,6 +594,11 @@ namespace {
         glUniform1i(g.numPlayerTints, numTints);
         glUniform2f(g.saturation, PLAYER_FROM_SATURATION, PLAYER_FULL_SATURATION);
         glUniform2f(g.hue, PLAYER_HUE_NEAR, PLAYER_HUE_FAR);
+        glUniform1i(g.style, static_cast<GLint>(plan.style));
+        glUniform1f(g.planShare, plan.share);
+        glUniform1f(g.planStrong, plan.isStrong ? 1.f : 0.f);
+        glUniform2fv(g.planOrigin, 1, plan.origin.data());
+        glUniform2fv(g.planScale, 1, plan.scale.data());
         glBegin(GL_QUADS);
         glVertex2f(-1.f, -1.f);
         glVertex2f(1.f, -1.f);
@@ -613,6 +665,7 @@ namespace {
 
 static_assert(static_cast<int>(MAX_STAGE) == reg::entry(reg::Key::map_look).maxValue);
 static_assert(static_cast<int>(MAX_ROAD_STAGE) == reg::entry(reg::Key::map_look_roads).maxValue);
+static_assert(reg::entry(reg::Key::map_look_style).maxValue == static_cast<int>(Style::GlowOnly));
 // The far view starts by default where its exponent of the screen area was fitted
 static_assert(reg::entry(reg::Key::map_look_exponent).defaultValue == frame::FAR_VIEW_DEFAULT_EXPONENT_STAGE);
 // The onset by default is the middle one, as many stages earlier as later (frame::getFarViewOnset)
@@ -650,6 +703,12 @@ Params getParams(unsigned stage, unsigned roadStage, float share, float glowShar
                       full.glow * std::clamp(glowShare, 0.f, 1.f), mix(1.f, full.roadKept), full.roadGlow * t);
 }
 
+Style getStyle()
+{
+    // The stage 0 draws only the glow as the stage 2 does, so every stage a settings file holds stays valid
+    return reg::value(reg::Key::map_look_style) == 1 ? Style::SepiaPlan : Style::GlowOnly;
+}
+
 float getSaturation(const std::array<float, 3>& rgb)
 {
     const float high = std::max({rgb[0], rgb[1], rgb[2]});
@@ -674,7 +733,7 @@ float getPlayerShare(const std::array<float, 3>& rgb, const Colours& playerColou
 }
 
 std::array<float, 3> applyColour(const std::array<float, 3>& rgb, const Params& params, const Colours& playerColours,
-                                 const Cover& cover)
+                                 const Cover& cover, const Style style)
 {
     const auto mix = [](float a, float b, float t) { return a + ((b - a) * t); };
     const float luma = (LUMA[0] * rgb[0]) + (LUMA[1] * rgb[1]) + (LUMA[2] * rgb[2]);
@@ -682,14 +741,16 @@ std::array<float, 3> applyColour(const std::array<float, 3>& rgb, const Params& 
     float keep = mix(params.colour, std::max(params.colour, params.colourKept), player);
     keep = mix(keep, std::max(keep, params.roadKept), cover.road);
     keep = mix(keep, 1.f, cover.object);
-    const float shift = (luma - CONTRAST_PIVOT) * (params.contrast - 1.f) * (1.f - cover.object);
+    const bool isGlowOnly = style == Style::GlowOnly;
+    const float shift = isGlowOnly ? 0.f : (luma - CONTRAST_PIVOT) * (params.contrast - 1.f) * (1.f - cover.object);
     const float roadLight = params.roadGlow * cover.roadLight * (1.f - cover.object);
     std::array<float, 3> out{};
     for(unsigned i = 0; i < 3; i++)
     {
         const float paper = luma * PAPER_TINT[i];
-        out[i] = std::clamp(
-          paper + ((rgb[i] - paper) * keep) + shift + (ROAD_LIGHT_TINT[i] * roadLight) + cover.glow[i], 0.f, 1.f);
+        out[i] = std::clamp(paper + ((rgb[i] - paper) * (isGlowOnly ? 1.f : keep)) + shift
+                              + (ROAD_LIGHT_TINT[i] * roadLight) + cover.glow[i],
+                            0.f, 1.f);
     }
     return out;
 }
@@ -868,8 +929,9 @@ void apply(const frame::FrameContext& context)
     const auto width = static_cast<unsigned>(viewport[2]), height = static_cast<unsigned>(viewport[3]);
     Params p = getParams(context.farViewStage(), s.roadStage, context.farViewShare(), context.farViewGlowShare());
     p.roadGlow *= s.roadLightScale;
+    const Plan plan = getPlan(context, s.mapOffset, viewport[2], viewport[3]);
     drawTargets(g, s, p, isColouring(context), static_cast<GLuint>(prevFbo));
-    drawColour(g, p, getLightColours(s.lights), width, height);
+    drawColour(g, p, plan, getLightColours(s.lights), width, height);
     clearFrame(s);
     // The texture cache of the video driver: texture 0 is bound
     VIDEODRIVER.bindTexture(0);

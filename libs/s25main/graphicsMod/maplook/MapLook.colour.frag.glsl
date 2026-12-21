@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #version 120
-// Colours of the map look (graphicsMod::mapLook::applyColour does the same per pixel)
+// Colours of the map look (graphicsMod::mapLook::applyColour does the same per pixel for the paler world)
 uniform sampler2D image;
 // What covers each pixel: r a building, flag or figure, g the body of a road, b the light of a road
 uniform sampler2D cover;
@@ -28,6 +28,10 @@ uniform int numPlayerTints;
 uniform vec2 saturation;
 uniform vec2 hue;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+// Style of the map: 0 the world grows paler towards the paper, 1 a sepia plan drawn in ink (MapLook.sepia.glsl), 2 the
+// colours stay and only the light is added
+uniform int style;
+#include "maplook/MapLook.sepia.glsl"
 
 void main()
 {
@@ -51,6 +55,13 @@ void main()
     keep = mix(keep, 1.0, covered.r);
     float shift = (luma - pivot) * (contrast - 1.0) * (1.0 - covered.r);
     vec3 grey = luma * paper;
-    vec3 light = roadLight * (covered.b * (1.0 - covered.r)) + texture2D(glow, uv).rgb;
-    gl_FragColor = vec4(clamp(grey + (rgb - grey) * keep + shift + light, 0.0, 1.0), 1.0);
+    vec3 roadLit = roadLight * (covered.b * (1.0 - covered.r));
+    vec3 glowLit = texture2D(glow, uv).rgb;
+    vec3 light = roadLit + glowLit;
+    if(style == 1)
+        gl_FragColor = vec4(clamp(sepiaPlan(uv, rgb, covered, player, roadLit, glowLit), 0.0, 1.0), 1.0);
+    else if(style == 2)
+        gl_FragColor = vec4(clamp(rgb + light, 0.0, 1.0), 1.0);
+    else
+        gl_FragColor = vec4(clamp(grey + (rgb - grey) * keep + shift + light, 0.0, 1.0), 1.0);
 }
