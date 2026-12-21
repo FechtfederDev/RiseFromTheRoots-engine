@@ -9,6 +9,7 @@
 #include "graphicsMod/OverlayFont.h"
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/farview/FarViewGame.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "ogl/FontStyle.h"
@@ -41,6 +42,11 @@ DrawScope::~DrawScope()
 bool DrawScope::isZoomAdvancing() const
 {
     return !worldLook::isMaskPass();
+}
+
+bool DrawScope::drawsConstructionAid() const
+{
+    return farView::showsConstructionAid();
 }
 
 void DrawScope::beginTerrain()

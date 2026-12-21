@@ -78,6 +78,11 @@ bool showsView()
     return isEnabled() && current() != View::Off;
 }
 
+bool showsConstructionAid()
+{
+    return !showsView();
+}
+
 bool showsRoadLight()
 {
     return current() == View::Transport;

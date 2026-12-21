@@ -48,6 +48,9 @@ void setSitesShown(bool shown);
 View current();
 /// A view other than the building sites is shown (it takes the whole map at every zoom)
 bool showsView();
+/// The symbols of the building sites (construction aid) are drawn: only in the view of the building sites, the other
+/// views hide them though the building site button stays on (they would confuse there)
+bool showsConstructionAid();
 /// Makes a view the current one and remembers it (settings file). False if the register refuses (nothing changes).
 bool set(View view);
 /// The light of the roads is part of the view (only the transport view shows it)

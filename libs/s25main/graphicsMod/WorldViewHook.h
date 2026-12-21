@@ -45,6 +45,9 @@ public:
     bool beginObjects();
     /// After the objects: the world look is applied to the world drawn so far, the GUI of the view follows
     void endObjects();
+    /// The construction aid of the view is drawn: not while a view of the far view (other than the building sites)
+    /// is shown
+    bool drawsConstructionAid() const;
     /// What the viewer sees of the node in this frame (cached per frame for the terrain and the objects)
     Visibility getVisibility(MapPoint pt) const;
 

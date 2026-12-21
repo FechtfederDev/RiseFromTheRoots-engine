@@ -61,6 +61,24 @@ BOOST_AUTO_TEST_CASE(HidingTheBuildingSitesStartsAgainWithThem)
     reset();
 }
 
+BOOST_AUTO_TEST_CASE(OnlyTheViewOfTheBuildingSitesShowsTheirSymbols)
+{
+    // The building site button stays on in every view, its symbols would confuse the other views
+    reset();
+    BOOST_TEST(farView::showsConstructionAid());
+    farView::setSitesShown(true);
+    BOOST_TEST(farView::showsConstructionAid());
+    for(const farView::View view :
+        {farView::View::Transport, farView::View::Military, farView::View::Economy, farView::View::Blueprint})
+    {
+        choose(view);
+        BOOST_TEST(!farView::showsConstructionAid());
+    }
+    reg::set(reg::Key::far_view, 0);
+    BOOST_TEST(farView::showsConstructionAid());
+    reset();
+}
+
 BOOST_AUTO_TEST_CASE(ViewsFollowEachOtherInTheOrderOfTheSwitcher)
 {
     // Building sites, military, goods and roads, workshops, blueprint, round

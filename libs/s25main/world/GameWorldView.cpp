@@ -220,7 +220,7 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
                 drawMovingFiguresFromBelow(terrainRenderer, Position(x, y), objsBetweenRows);
                 drawFigures(curPt, curPos, objsBetweenRows);
 
-                if(show_bq)
+                if(show_bq && modScope.drawsConstructionAid())
                     drawConstructionAid(curPt, curPos);
                 if(resourceRevealMode != Cheats::ResourceRevealMode::Nothing)
                     drawResource(curPt, curPos, resourceRevealMode);
