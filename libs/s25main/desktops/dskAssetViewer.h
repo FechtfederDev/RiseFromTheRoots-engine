@@ -22,7 +22,8 @@ struct PackageInfo;
 /// missing version is marked as not converted. A building of a people is one entry of the list for both seasons, named
 /// as in the game; a click on it opens its winter and its other states (construction, door) below it, the winter of a
 /// state only where it looks different, and closes those of another building; a click on it again closes them. Only
-/// shows files, nothing is made or changed. Offered while the theme of the interface is.
+/// shows files, nothing is made or changed. A search keeps the entries whose name or that of a part has its text.
+/// Offered while the theme of the interface is.
 class dskAssetViewer : public Desktop
 {
 public:
@@ -50,6 +51,7 @@ private:
     void msgComboSelectItem(unsigned ctrl_id, unsigned selection) override;
     void msgTableSelectItem(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
     void msgTableLeftButton(unsigned ctrl_id, const std::optional<unsigned>& selection) override;
+    void msgEditChange(unsigned ctrl_id) override;
 
     /// Rectangle of a picture inside its frame (a control)
     Rect getPictureRect(unsigned frameId) const;

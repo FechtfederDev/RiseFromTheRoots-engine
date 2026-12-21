@@ -7,6 +7,7 @@
 #include "WindowManager.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlDeepening.h"
+#include "controls/ctrlEdit.h"
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
@@ -22,7 +23,9 @@
 #include "gameTypes/BuildingType.h"
 #include "gameData/BuildingConsts.h"
 #include "s25util/colors.h"
+#include <s25util/utf8.h>
 #include <boost/filesystem/path.hpp>
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <mygettext/mygettext.h>
@@ -42,6 +45,8 @@ enum
     ID_cbCategory,
     ID_txtPeople,
     ID_cbPeople,
+    ID_txtSearch,
+    ID_edSearch,
     ID_tblGroups,
     ID_txtOriginal,
     ID_txtVersion,
@@ -67,7 +72,7 @@ constexpr unsigned short COMBO_LIST_HEIGHT = 200;
 constexpr int SET_TOP = 70;
 constexpr int ROW_HEIGHT = 26;
 constexpr int ROW_TOP = SET_TOP + 2 * ROW_HEIGHT;
-constexpr int TABLE_TOP = ROW_TOP + 2 * ROW_HEIGHT + 2;
+constexpr int TABLE_TOP = ROW_TOP + 3 * ROW_HEIGHT + 2;
 constexpr int CONTENT_BOTTOM = 540;
 constexpr int VIEW_LEFT = 330;
 constexpr int VIEW_RIGHT = 780;
@@ -184,6 +189,31 @@ std::string getPartName(const av::ListPart& part)
     return PART_INDENT + (part.isWinter ? helpers::format(_("%1% (winter)"), name) : name);
 }
 
+/// The text in small letters (also those of Latin-1 like the umlauts) to compare it without its case
+std::u32string getFolded(const std::string& text)
+{
+    // Capital letters of Latin-1 but the sign of multiplication are 32 before their small letters
+    constexpr char32_t FIRST_CAPITAL = 0xC0, LAST_CAPITAL = 0xDE, MULTIPLICATION_SIGN = 0xD7;
+    std::u32string folded = s25util::utf8to32(text);
+    for(char32_t& c : folded)
+    {
+        if((c >= U'A' && c <= U'Z') || (c >= FIRST_CAPITAL && c <= LAST_CAPITAL && c != MULTIPLICATION_SIGN))
+            c += U'a' - U'A';
+    }
+    return folded;
+}
+
+/// The entry is shown for the search: its name or that of a part has the text (folded), every entry for none
+bool isFound(const av::ListEntry& entry, const std::u32string& search)
+{
+    const auto has = [&search](const std::string& name) {
+        return getFolded(name).find(search) != std::u32string::npos;
+    };
+    return search.empty() || has(getEntryName(entry))
+           || std::any_of(entry.parts.begin(), entry.parts.end(),
+                          [&has](const av::ListPart& part) { return has(getPartName(part)); });
+}
+
 } // namespace
 
 dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
@@ -209,6 +239,8 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
                     COMBO_LIST_HEIGHT);
         top += ROW_HEIGHT;
     }
+    addText(ID_txtSearch, DrawPoint(LIST_LEFT, top + 3), _("Search:"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    addEdit(ID_edSearch, DrawPoint(COMBO_LEFT, top), COMBO_SIZE, TextureColor::Grey, NormalFont, 0, false, false, true);
     using SRT = ctrlTable::SortType;
     addTable(ID_tblGroups, DrawPoint(LIST_LEFT, TABLE_TOP), Extent(LIST_WIDTH, CONTENT_BOTTOM - TABLE_TOP),
              TextureColor::Grey, NormalFont,
@@ -364,6 +396,12 @@ void dskAssetViewer::msgComboSelectItem(const unsigned ctrl_id, const unsigned s
         case ID_cbCategory: fillPeople(); break;
         case ID_cbPeople: fillGroups(); break;
     }
+}
+
+void dskAssetViewer::msgEditChange(const unsigned ctrl_id)
+{
+    if(ctrl_id == ID_edSearch)
+        fillGroups();
 }
 
 void dskAssetViewer::msgTableSelectItem(const unsigned ctrl_id, const std::optional<unsigned>& selection)
@@ -525,8 +563,12 @@ void dskAssetViewer::fillGroups()
           av::filterGroups(*catalog_, catalog_->categories[*category].id, wantedPeople),
           [this](const av::Group& group, const av::Group& other) { return pictures_.isSameOriginal(group, other); });
     }
+    const std::u32string search = getFolded(getCtrl<ctrlEdit>(ID_edSearch)->getText());
     for(unsigned i = 0; i < entries_.size(); ++i)
-        table->addRow(makeRow(RowKey{i, std::nullopt}));
+    {
+        if(isFound(entries_[i], search))
+            table->addRow(makeRow(RowKey{i, std::nullopt}));
+    }
     std::optional<unsigned> keptRow = keptGroup ? findRow(*keptGroup) : std::nullopt;
     if(!keptRow && keptGroup)
     {
@@ -546,10 +588,14 @@ void dskAssetViewer::fillGroups()
         table->setSelection(keptRow);
         imageIdx_ = keptImageIdx;
         showImage();
-    } else if(!entries_.empty())
+    } else if(table->getNumRows() > 0u)
         table->setSelection(0u);
     else
+    {
+        // Nothing in the list (or nothing found) shows nothing
+        group_ = nullptr;
         showImage();
+    }
 }
 
 std::optional<av::PackageView> dskAssetViewer::getView() const

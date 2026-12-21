@@ -1112,6 +1112,11 @@ msgstr "Kategorie:"
 msgid "People:"
 msgstr "Volk:"
 
+#. Field above the list of the asset viewer: keeps the entries whose name has the text
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Search:"
+msgstr "Suche:"
+
 #: libs/s25main/desktops/dskAssetViewer.cpp
 msgid "Graphic"
 msgstr "Grafik"

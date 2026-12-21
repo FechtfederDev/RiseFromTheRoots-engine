@@ -4,6 +4,7 @@
 
 #include "WindowManager.h"
 #include "controls/ctrlComboBox.h"
+#include "controls/ctrlEdit.h"
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
@@ -441,6 +442,53 @@ BOOST_AUTO_TEST_CASE(BuildingShowsItsWinterAndTheStatesWhoseWinterLooksDifferent
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/winter/Tannery/fertig, AFR_Z.LST 260");
     table.setSelection(4u);
     BOOST_TEST(info.getLine(0) == "Graphic: gebaeude/Romans/winter/Tannery/tuer, AFR_Z.LST 262");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(SearchKeepsTheEntriesWhoseNameOrPartHasTheText)
+{
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "gebaeude", "titel": "Buildings"}],
+        "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+        "gruppen": [
+          {"id": "gebaeude/Romans/sommer/Tannery/fertig", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 250]]},
+          {"id": "gebaeude/Romans/sommer/Tannery/tuer", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 252]]},
+          {"id": "gebaeude/Africans/sommer/Well/fertig", "kategorie": "gebaeude", "volk": "Africans",
+           "bilder": [[0, 300]]},
+          {"id": "gebaeude/gruen/Truppenfahne", "kategorie": "gebaeude", "volk": "", "bilder": [[0, 400]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    const auto edits = desktop.getCtrls<ctrlEdit>();
+    BOOST_TEST_REQUIRE(edits.size() == 1u);
+    ctrlEdit& search = *edits.front();
+    const auto searchFor = [&desktop, &search](const std::string& text) {
+        search.setText(text);
+        static_cast<Window&>(desktop).msgEditChange(search.getID());
+    };
+    using Texts = std::vector<std::string>;
+    const std::string tannery = "Romans - Tannery";
+    const std::string well = "Africans - Well";
+    const std::string flag = "gruen/Truppenfahne";
+    BOOST_TEST((getColumn(table, 1) == Texts{tannery, well, flag}));
+
+    // In the shown name, without the case
+    searchFor("tANN");
+    BOOST_TEST((getColumn(table, 1) == Texts{tannery}));
+    BOOST_TEST((table.getSelection() == 0u));
+    searchFor("romans");
+    BOOST_TEST((getColumn(table, 1) == Texts{tannery}));
+    // A building stays if a part has the text
+    searchFor("Door");
+    BOOST_TEST((getColumn(table, 1) == Texts{tannery}));
+    searchFor("fahne");
+    BOOST_TEST((getColumn(table, 1) == Texts{flag}));
+    searchFor("nothing like it");
+    BOOST_TEST(table.getNumRows() == 0u);
+    searchFor("");
+    BOOST_TEST((getColumn(table, 1) == Texts{tannery, well, flag}));
     logAcc.clearLog();
 }
 
