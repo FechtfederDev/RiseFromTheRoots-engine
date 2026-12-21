@@ -28,6 +28,9 @@ GM_SWITCH(terrain_detail_style, Terrain, false, false, 0, 3, 0, 1, 1, Fixed, Acc
 GM_SWITCH(terrain_zoom_soft, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground shader"), "terrain",
           gettext_noop("Soft when zoomed in"))
+GM_SWITCH(terrain_shadow, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "terrain",
+          gettext_noop("Shadow of the mountains on the ground (0 off)"))
 GM_SWITCH(snow, Terrain, false, true, 0, 3, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Snow"), "", gettext_noop("Snow"))
 GM_SWITCH(terrain_lava_ground, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
