@@ -200,6 +200,32 @@ private:
     bool prevOn_;
 };
 
+/// One of two neighbouring frames of the sway of a tree drawn blended (set by the sprite hook of the adapter around
+/// their sprites, treePace::getDrawnShare): while an instance exists and cast shadows are active, the sprites drawn put
+/// their cover into the shadows (addCover, isBlending) and cast getBlendCast of the darkness. share: that of the frame
+/// (1 the frame below, up to 1/2 the one above). Without it the faint frame coming in turned a pixel from the shaded
+/// ground into an object out of the shadow at once and its silhouette cast at full darkness. Without cast shadows it
+/// does nothing.
+class BlendScope
+{
+public:
+    explicit BlendScope(float share);
+    ~BlendScope();
+    BlendScope(const BlendScope&) = delete;
+    BlendScope& operator=(const BlendScope&) = delete;
+
+private:
+    float prevShare_;
+};
+
+/// True while a BlendScope exists and cast shadows are active: the sprites drawn put their cover into the shadows
+bool isBlending();
+
+/// Share of the darkness a frame of a blend casts at its share of the blend (BlendScope): the frame coming in from 0 to
+/// the whole at the middle of the blend, where the two frames swap, so the silhouettes of both make the shadow there
+/// and it has no jump; the frame below casts the whole
+float getBlendCast(float share);
+
 /// Setting "cast_shadow_rock_length": length of the shadow of a rock relative to that of other objects, in percent
 /// (never shorter). The sheared silhouette of a low, wide rock lies mostly behind it, a longer one reaches the ground
 /// to its right as the shadow of a tree does.

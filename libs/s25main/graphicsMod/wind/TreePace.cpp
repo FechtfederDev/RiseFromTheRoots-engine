@@ -27,6 +27,8 @@ namespace {
 
     /// Node of the tree being drawn (TreeScope)
     std::optional<MapPoint> currentNode;
+    /// Share of the frame of a blend drawn now (getDrawnShare)
+    std::optional<float> drawnShare;
 
     /// Frame of the sway of a grown tree that bmp is
     struct Frame
@@ -117,11 +119,21 @@ bool draw(glSmartBitmap& bmp, const DrawPoint& drawPt, const unsigned color, con
     // Without an HD image of the other frame the blend would show the original in it
     if(!hdAssets::getTexture(below) || !hdAssets::getTexture(above))
         return false;
+    drawnShare = 1.f;
     drawWhole(below, drawPt, color, playerColor);
     const auto alpha = static_cast<unsigned>(std::lround(blend.aboveShare * static_cast<float>(MAX_ALPHA)));
     if(alpha > 0)
+    {
+        drawnShare = static_cast<float>(alpha) / static_cast<float>(MAX_ALPHA);
         drawWhole(above, drawPt, setAlpha(color, alpha), playerColor);
+    }
+    drawnShare.reset();
     return true;
+}
+
+std::optional<float> getDrawnShare()
+{
+    return drawnShare;
 }
 
 } // namespace graphicsMod::treePace

@@ -436,6 +436,23 @@ BOOST_AUTO_TEST_CASE(ShadersOfTheShadowOnTheObjects)
                boost::test_tools::per_element());
 }
 
+BOOST_AUTO_TEST_CASE(FramesOfABlendCastWithoutAJump)
+{
+    // The frame below casts the whole, the one coming in nothing at first
+    BOOST_TEST(cs::getBlendCast(1.f) == 1.f);
+    BOOST_TEST(cs::getBlendCast(0.f) == 0.f);
+    // Where the frames swap, both cast the whole: the shadow is the same before and after the swap
+    BOOST_TEST(cs::getBlendCast(0.5f) == 1.f);
+    BOOST_TEST(cs::getBlendCast(0.25f) == 0.5f);
+    // Without cast shadows a frame of a blend puts no cover into them
+    cs::beginObjects(graphicsMod::frame::current());
+    {
+        const cs::BlendScope blend(0.25f);
+        BOOST_TEST(!cs::isBlending());
+    }
+    cs::endObjects();
+}
+
 BOOST_AUTO_TEST_CASE(LowerEdgesOfABodyWithoutItsGround)
 {
     // A wall (columns 0-1, rows 0-5) behind a yard (columns 0-3, rows 6-7), the origin in row 8 below the yard

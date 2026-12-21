@@ -24,6 +24,7 @@
 #include "ogl/glSmartBitmap.h"
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 
 namespace graphicsMod::spriteHook {
 
@@ -70,7 +71,7 @@ namespace {
                 const bool hasLight = !strips.lightColors.empty();
                 // Under the alpha test (cast shadows) with a soft edge, its cover into the shadows: an edge that
                 // moves by a part of a pixel does not switch a pixel between leaf and the bright or shaded ground
-                if(minAlpha > 0.f)
+                if(minAlpha > 0.f || castShadow::isBlending())
                     castShadow::addCover(texture, numStripVertices, leaning, minAlpha);
                 if(spriteBatch::hasSoftEdge())
                 {
@@ -85,6 +86,18 @@ namespace {
                     leaning.colors = strips.lightColors.data();
                     spriteBatch::add(texture, numStripVertices, leaning, minAlpha, spriteBatch::Blend::add);
                 }
+                return;
+            }
+        }
+        // A frame of a blended sway: its cover into the shadows, the ground behind it takes the shadow in its share.
+        // Under the alpha test (cast shadows) with a soft edge, that tests the alpha of the texture alone: the frame
+        // coming in with its share as the alpha would appear at once where the share passes the alpha test.
+        if(!shadow && castShadow::isBlending())
+        {
+            castShadow::addCover(texture, numVertices, arrays, minAlpha);
+            if(minAlpha > 0.f && spriteBatch::hasSoftEdge())
+            {
+                spriteBatch::addSoftEdge(texture, numVertices, arrays, nullptr, minAlpha);
                 return;
             }
         }
@@ -236,7 +249,11 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor, boo
     // of the original (the mask keeps them)
     if(objectList::isRecording())
         objectList::addSprite(texture, numVertices, playerColor, shadow, arrays);
-    // Cast shadows: the shadows of the original are left out, the objects cast their own
+    // Cast shadows: the shadows of the original are left out, the objects cast their own (a frame of a blended sway
+    // in its share)
+    std::optional<castShadow::BlendScope> blend;
+    if(const std::optional<float> share = treePace::getDrawnShare())
+        blend.emplace(*share);
     const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, arrays);
     if(use == castShadow::SpriteUse::Skip)
         return;
@@ -277,6 +294,10 @@ bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, 
         objectList::addSprite(texture, numVertices, playerColor, shadow, &arrays);
     const bool groundShaded =
       !shadow && texture.groundShade && frame::current().world.hdGround && spriteBatch::canShade();
+    // (a frame of a blended sway casts and covers in its share)
+    std::optional<castShadow::BlendScope> blend;
+    if(const std::optional<float> share = treePace::getDrawnShare())
+        blend.emplace(*share);
     const castShadow::SpriteUse use = castShadow::onSprite(texture, numVertices, shadow, &arrays);
     if(use == castShadow::SpriteUse::Skip)
         return true;

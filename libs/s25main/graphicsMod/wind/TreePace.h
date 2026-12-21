@@ -69,4 +69,8 @@ private:
 /// draw bmp as it is.
 bool draw(glSmartBitmap& bmp, const DrawPoint& drawPt, unsigned color, unsigned playerColor);
 
+/// While draw draws the two frames of a blend: the share of the frame drawn now (1 the frame below, up to 1/2 the one
+/// above, its alpha), else empty
+std::optional<float> getDrawnShare();
+
 } // namespace graphicsMod::treePace

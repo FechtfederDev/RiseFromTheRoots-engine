@@ -121,6 +121,8 @@ namespace {
         GLfloat alphaMin = 0.f;
         /// A rock (RockScope): the edge of its sprite takes the shadow too (ROCK_EDGE_MARK)
         bool rock = false;
+        /// Share of the sprite in its pixels, a frame of a blend (BlendScope): it casts getBlendCast of it
+        float share = 1.f;
     };
 
     /// A vertex of a visible sprite in the receive pass (getReceiveRamp): where it is drawn, where the sun ray through
@@ -247,6 +249,8 @@ namespace {
         bool decoOn = false;
         /// Sprites under a RockScope
         bool rockOn = false;
+        /// Share of the frame of a blend drawn now (BlendScope), 0 without one
+        float blendShare = 0.f;
         /// Sprites under an Unshaded scope: drawn as they are
         bool unshadedOn = false;
         /// The objects take on the shadows of the others in this frame (getReceiveRamp): every visible sprite in the
@@ -729,6 +733,7 @@ namespace {
         q.flat = flat;
         q.lengthScale = s.lengthScale;
         q.rock = s.rockOn;
+        q.share = s.blendShare > 0.f ? s.blendShare : 1.f;
         if(s.decoOn)
             q.lengthScale *= getDecoBoost(q.v[3] - q.v[1]);
         q.darkness = darkness;
@@ -996,7 +1001,7 @@ namespace {
             {
                 h = std::max(h, 0.f);
                 farShare = std::min(h / fadeHeight, 1.f);
-                darkness = p.strength * q.strengthScale * (1.f - p.fade * farShare);
+                darkness = p.strength * q.strengthScale * (1.f - p.fade * farShare) * getBlendCast(q.share);
             }
             const float yOut = q.flat || y >= q.footY ? y : q.footY - shearY * h;
             const float dx = q.flat ? 0.f : shearX * h;
@@ -1952,6 +1957,28 @@ Unshaded::Unshaded() : prevOn_(state().unshadedOn)
 Unshaded::~Unshaded()
 {
     state().unshadedOn = prevOn_;
+}
+
+BlendScope::BlendScope(const float share) : prevShare_(state().blendShare)
+{
+    RTTR_Assert(share > 0.f && share <= 1.f);
+    state().blendShare = share;
+}
+
+BlendScope::~BlendScope()
+{
+    state().blendShare = prevShare_;
+}
+
+bool isBlending()
+{
+    const State& s = state();
+    return s.active && !s.silent && s.blendShare > 0.f;
+}
+
+float getBlendCast(const float share)
+{
+    return std::min(2.f * share, 1.f);
 }
 
 float getRockLength()
