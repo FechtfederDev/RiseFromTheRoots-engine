@@ -50,13 +50,26 @@ bool arePassesEnabled();
 /// Mood of the light (setting look_mood): 0 the package itself, n > 0 the package in its sub folder mood<n> (same
 /// format, e.g. the light net trained on another target). Moods are found when the package is loaded (mood1, mood2,
 /// ... as long as the folder has a look.json). A mood the package lacks falls back to the highest one it has (0
-/// without moods). The shaders of the new mood are set up on first use (needs the GL context). Display only.
+/// without moods). MOOD_GRASS_CLOSER is no sub folder: see there. The shaders of the new mood are set up on first use
+/// (needs the GL context). Display only.
 void setMood(unsigned mood);
+/// Mood of the package with the original light (the colour world Original)
+constexpr unsigned MOOD_ORIGINAL = 2;
+/// Setting look_mood that shows the mood MOOD_ORIGINAL with the HD ground of the grass of the greenland moved towards
+/// the colors of the original textures (getGroundColorMatch)
+constexpr unsigned MOOD_GRASS_CLOSER = 4;
 /// Highest mood of the setting look_mood
-constexpr unsigned MAX_MOOD = 3;
-/// Mood shown (after the fall back) and the number of moods of the package (without 0)
+constexpr unsigned MAX_MOOD = MOOD_GRASS_CLOSER;
+/// Mood shown (after the fall back; MOOD_GRASS_CLOSER while it shows MOOD_ORIGINAL for it) and the number of moods of
+/// the package (without 0)
 unsigned getMood();
 unsigned getNumMoods();
+/// How far the HD ground of the terrain with this name (in the game data) moves its mean color towards that of its
+/// original texture by the mood wanted (hdGround::getTint): GRASS_COLOR_MATCH for the grass of the greenland with
+/// MOOD_GRASS_CLOSER, else 0
+float getGroundColorMatch(const std::string& terrain);
+/// Share of the move of the grass with MOOD_GRASS_CLOSER: about half way, the HD ground keeps its own look
+constexpr float GRASS_COLOR_MATCH = 0.5f;
 
 /// State for status displays
 struct Info

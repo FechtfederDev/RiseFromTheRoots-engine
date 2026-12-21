@@ -158,9 +158,10 @@ const Tile* find(const std::string& terrain);
 /// it has none
 const Tile* findLava(const std::string& terrain);
 
-/// Factor per channel on the texture: its mean color moved by tile.colorMatch towards the mean color of the original
-/// texture (1 without one)
-std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean);
+/// Factor per channel on the texture: its mean color moved by colorMatch (0..1, the package says tile.colorMatch)
+/// towards the mean color of the original texture (1 without one)
+std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean,
+                             float colorMatch);
 
 /// What the terrain surface draws with: the texture and its tint
 struct Paint

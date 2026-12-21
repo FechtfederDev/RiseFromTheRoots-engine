@@ -240,16 +240,16 @@ BOOST_AUTO_TEST_CASE(ColorMatchMovesTheMeanToTheOriginal)
     BOOST_TEST(tile.meanColor[2] == 40.f / 255.f, boost::test_tools::tolerance(1e-5f));
     const std::array<float, 3> original = {{0.4f, 0.4f, 0.2f}};
     tile.colorMatch = 0.f;
-    BOOST_TEST(hdg::getTint(tile, original) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
+    BOOST_TEST(hdg::getTint(tile, original, tile.colorMatch) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
     tile.colorMatch = 1.f;
-    const auto full = hdg::getTint(tile, original);
+    const auto full = hdg::getTint(tile, original, tile.colorMatch);
     for(unsigned c = 0; c < 3; c++)
         BOOST_TEST(tile.meanColor[c] * full[c] == original[c], boost::test_tools::tolerance(1e-5f));
     tile.colorMatch = 0.5f;
-    const auto half = hdg::getTint(tile, original);
+    const auto half = hdg::getTint(tile, original, tile.colorMatch);
     for(unsigned c = 0; c < 3; c++)
         BOOST_TEST(half[c] == 0.5f * (1.f + full[c]), boost::test_tools::tolerance(1e-5f));
-    BOOST_TEST(hdg::getTint(tile, std::nullopt) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
+    BOOST_TEST(hdg::getTint(tile, std::nullopt, 1.f) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
 }
 
 BOOST_AUTO_TEST_CASE(ToneIsTheShownGroundAgainstTheOriginal)
@@ -283,7 +283,7 @@ BOOST_AUTO_TEST_CASE(ToneIsTheShownGroundAgainstTheOriginal)
     BOOST_TEST(clump[1] - clump[2] < 0.35f);
     // The ground matched fully to the original: its color
     tile.colorMatch = 1.f;
-    paint.tint = hdg::getTint(tile, original);
+    paint.tint = hdg::getTint(tile, original, tile.colorMatch);
     const cm::Matrix matched = hdg::getTone(paint, original);
     for(unsigned i = 0; i < matched.size(); i++)
         BOOST_TEST(matched[i] == cm::IDENTITY[i], boost::test_tools::tolerance(1e-4f));

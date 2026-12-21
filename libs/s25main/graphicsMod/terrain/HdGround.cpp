@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "HdGround.h"
+#include "RTTR_Assert.h"
 #include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -533,8 +534,10 @@ const Tile* findLava(const std::string& terrain)
     return findTile(state().lavaTiles, terrain);
 }
 
-std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean)
+std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean,
+                             float colorMatch)
 {
+    RTTR_Assert(colorMatch >= 0.f && colorMatch <= 1.f);
     std::array<float, 3> tint = {{1.f, 1.f, 1.f}};
     if(!originalMean)
         return tint;
@@ -542,7 +545,7 @@ std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<fl
     for(unsigned c = 0; c < 3; c++)
     {
         if(tile.meanColor[c] >= MIN_MEAN)
-            tint[c] = 1.f + (tile.colorMatch * (((*originalMean)[c] / tile.meanColor[c]) - 1.f));
+            tint[c] = 1.f + (colorMatch * (((*originalMean)[c] / tile.meanColor[c]) - 1.f));
     }
     return tint;
 }

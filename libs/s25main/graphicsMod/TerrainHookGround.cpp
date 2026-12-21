@@ -9,6 +9,7 @@
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/TerrainLavaGround.h"
 #include "graphicsMod/TerrainSnow.h"
+#include "graphicsMod/WorldLook.h"
 #include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/frame/FrameContext.h"
@@ -462,8 +463,10 @@ void TerrainHook::Ground::updateHdPaints()
             originalMeans_[t.value] = lavaSurface::getTextureMeanColor(getTexture(renderer_, t));
             isOriginalMeanRead_[t.value] = true;
         }
-        if(tile->colorMatch > 0.f)
-            paint.tint = hdGround::getTint(*tile, originalMeans_[t.value]);
+        // (the colour world may move the grass closer to the original than the package does)
+        const float colorMatch = std::max(tile->colorMatch, worldLook::getGroundColorMatch(view_.get(t).name));
+        if(colorMatch > 0.f)
+            paint.tint = hdGround::getTint(*tile, originalMeans_[t.value], colorMatch);
         hdTones_.resize(numTerrains, colorMatrix::IDENTITY);
         hdTones_[t.value] = hdGround::getTone(paint, originalMeans_[t.value]);
     }

@@ -20,6 +20,7 @@
 #include "graphicsMod/core/PostChain.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/Pass.h"
+#include "helpers/containerUtils.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "gameTypes/RoadBuildState.h"
@@ -28,6 +29,7 @@
 #include <glad/glad.h>
 #include <boost/filesystem.hpp>
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -101,6 +103,16 @@ namespace {
     {
         return mood == 0 ? dir : (boost::filesystem::path(dir) / ("mood" + std::to_string(mood))).string();
     }
+    /// Mood of the package a setting look_mood shows
+    unsigned getPackageMood(unsigned mood) { return mood == MOOD_GRASS_CLOSER ? MOOD_ORIGINAL : mood; }
+    /// The grass of the greenland in the game data (meadows, steppe, savannah, mountain meadow); not its sand
+    bool isGreenlandGrass(const std::string& terrain)
+    {
+        constexpr std::array<const char*, 7> grass = {"gl_meadow1",       "gl_meadow2", "gl_meadow3",
+                                                      "gl_meadowFlowers", "gl_steppe",  "gl_savannah",
+                                                      "gl_mountainMeadow"};
+        return helpers::contains(grass, terrain);
+    }
 
     /// Show the mood wanted (or the highest the package has): load its description, the chain is set up on first use
     void applyMood()
@@ -108,7 +120,7 @@ namespace {
         State& s = state();
         if(!s.desc)
             return;
-        const unsigned target = std::min(s.wantedMood, context().numMoods);
+        const unsigned target = std::min(getPackageMood(s.wantedMood), context().numMoods);
         if(target == context().mood)
             return;
         try
@@ -237,7 +249,13 @@ void setMood(unsigned mood)
 
 unsigned getMood()
 {
-    return context().mood;
+    const unsigned mood = context().mood;
+    return state().wantedMood == MOOD_GRASS_CLOSER && mood == MOOD_ORIGINAL ? MOOD_GRASS_CLOSER : mood;
+}
+
+float getGroundColorMatch(const std::string& terrain)
+{
+    return state().wantedMood == MOOD_GRASS_CLOSER && isGreenlandGrass(terrain) ? GRASS_COLOR_MATCH : 0.f;
 }
 
 unsigned getNumMoods()

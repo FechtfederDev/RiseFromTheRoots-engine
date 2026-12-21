@@ -16,6 +16,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
+#include <array>
 #include <clocale>
 #include <string>
 
@@ -254,6 +255,46 @@ BOOST_FIXTURE_TEST_CASE(LookMoods, LookFixture)
     BOOST_TEST(graphicsMod::worldLook::getMood() == 0u);
     BOOST_TEST(graphicsMod::worldLook::getInfo().name == "test");
     BOOST_TEST(graphicsMod::worldLook::isShown());
+}
+
+// Colour world 4: the original light, the grass of the greenland drawn closer to the colors of the original
+BOOST_FIXTURE_TEST_CASE(LookMoodGrassCloser, LookFixture)
+{
+    namespace wl = graphicsMod::worldLook;
+    const std::array<const char*, 7> grass = {"gl_meadow1", "gl_meadow2",  "gl_meadow3",       "gl_meadowFlowers",
+                                              "gl_steppe",  "gl_savannah", "gl_mountainMeadow"};
+    // Sand, swamp and rock of the greenland and the ground of the other landscapes
+    const std::array<const char*, 6> others = {"gl_desert1",  "gl_swamp",   "gl_mountain1",
+                                               "wl_pasture1", "wl_lSteppe", "ww_tundra1"};
+    wl::setMood(wl::MOOD_ORIGINAL);
+    for(const char* terrain : grass)
+        BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
+    wl::setMood(wl::MOOD_GRASS_CLOSER);
+    for(const char* terrain : grass)
+        BOOST_TEST(wl::getGroundColorMatch(terrain) == wl::GRASS_COLOR_MATCH);
+    for(const char* terrain : others)
+        BOOST_TEST(wl::getGroundColorMatch(terrain) == 0.f);
+    if(loaded)
+    {
+        for(const char* sub : {"mood1", "mood2", "mood3"})
+        {
+            boost::filesystem::create_directories(dir / sub);
+            boost::nowide::ofstream(dir / sub / "look.json")
+              << R"({"format": "s2rtt-look", "version": 1, "name": "test-)" << sub << R"(", )"
+              << R"("passes": [{"shader": "a.frag", "inputs": ["src"], "outputs": ["out"]}]})";
+            boost::nowide::ofstream(dir / sub / "a.frag") << "#version 120\nvoid main() {}\n";
+        }
+        // The light of the mood Original, not the highest mood of the package
+        BOOST_TEST_REQUIRE(wl::load(dir.get().string()));
+        BOOST_TEST(wl::getInfo().name == "test-mood2");
+        BOOST_TEST(wl::getInfo().mood == wl::MOOD_ORIGINAL);
+        BOOST_TEST(wl::getMood() == wl::MOOD_GRASS_CLOSER);
+        wl::setMood(wl::MOOD_ORIGINAL);
+        BOOST_TEST(wl::getMood() == wl::MOOD_ORIGINAL);
+        BOOST_TEST(wl::getInfo().name == "test-mood2");
+    }
+    wl::setMood(0);
+    BOOST_TEST(wl::getGroundColorMatch("gl_meadow1") == 0.f);
 }
 
 // Colour world of the options menu: contract of the moods, the choice sets look_mood

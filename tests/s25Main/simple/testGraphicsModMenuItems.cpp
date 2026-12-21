@@ -108,7 +108,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
     // Stages: on/off; the colour world and the color of the water without "off"; the shadows off, lighter, normal,
     // darker
     BOOST_TEST((menu::getStages(getItem("Ground shader")) == (std::vector<unsigned>{0, 1})));
-    BOOST_TEST((menu::getStages(getItem("Colour world")) == (std::vector<unsigned>{0, 1, 2, 3})));
+    BOOST_TEST((menu::getStages(getItem("Colour world")) == (std::vector<unsigned>{0, 1, 2, 3, 4})));
     BOOST_TEST((menu::getStages(getItem("Water color")) == (std::vector<unsigned>{0, 2, 3})));
     BOOST_TEST((menu::getStages(getItem("Shadows")) == (std::vector<unsigned>{0, 2, 3, 4})));
     BOOST_TEST((menu::getStages(getItem("Shadow softness")) == (std::vector<unsigned>{0, 1, 2, 3, 4})));
