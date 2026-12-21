@@ -2842,6 +2842,22 @@ msgstr "Abnehmer der Kette"
 msgid "Workshops view as a plan: links the chain reaches on from the workshops of the chosen type, the first those taking their goods, the second those taking what these make (0 none)"
 msgstr "Betriebe als Plan: Glieder, die die Kette von den Betrieben des gewählten Typs weiterreicht, das erste die Abnehmer ihrer Waren, das zweite die Abnehmer von deren Erzeugnissen (0 keine)"
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Speed of the chain (px/s)"
+msgstr "Geschwindigkeit der Kette (px/s)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: speed in pixels of the interface per second at which the lights glide along the roads of the chain"
+msgstr "Betriebe als Plan: Geschwindigkeit in Pixeln der Oberfläche je Sekunde, mit der die Lichter über die Wege der Kette gleiten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Outline of the chain (percent)"
+msgstr "Kontur der Kette (Prozent)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: opacity in percent of a fine copper outline round the buildings of the chain (0 none)"
+msgstr "Betriebe als Plan: Deckkraft in Prozent einer feinen Kupferkontur um die Gebäude der Kette (0 keine)"
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Suppliers of the chain (links)"
 msgstr "Zulieferer der Kette (Glieder)"

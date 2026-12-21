@@ -2841,6 +2841,22 @@ msgstr ""
 msgid "Workshops view as a plan: links the chain reaches on from the workshops of the chosen type, the first those taking their goods, the second those taking what these make (0 none)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Speed of the chain (px/s)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: speed in pixels of the interface per second at which the lights glide along the roads of the chain"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Outline of the chain (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Workshops view as a plan: opacity in percent of a fine copper outline round the buildings of the chain (0 none)"
+msgstr ""
+
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Suppliers of the chain (links)"
 msgstr ""

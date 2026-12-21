@@ -330,3 +330,12 @@ GM_SWITCH(far_view_workshop_chain_consumer_links, Main, false, true, 0, 2, 0, 1,
           gettext_noop("Top level"), "", gettext_noop("Consumers of the chain"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: links the chain reaches on from the workshops of the chosen type, "
                        "the first those taking their goods, the second those taking what these make (0 none)"))
+GM_SWITCH(far_view_workshop_chain_speed_px, Main, false, true, 5, 200, 0, 30, 30, Switch, Prototype, "2026-11-28",
+          gettext_noop("Top level"), "", gettext_noop("Speed of the chain (px/s)"), "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: speed in pixels of the interface per second at which the lights "
+                       "glide along the roads of the chain"))
+GM_SWITCH(far_view_workshop_chain_outline_percent, Main, false, true, 0, 100, 0, 35, 35, Switch, Prototype,
+          "2026-11-28", gettext_noop("Top level"), "", gettext_noop("Outline of the chain (percent)"),
+          "far_view_economy_plan",
+          gettext_noop("Workshops view as a plan: opacity in percent of a fine copper outline round the buildings of "
+                       "the chain (0 none)"))
