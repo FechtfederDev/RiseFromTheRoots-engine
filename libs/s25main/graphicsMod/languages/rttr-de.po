@@ -82,8 +82,8 @@ msgid "Cast shadows: softness (0 preset)"
 msgstr "Schlagschatten: Weichheit (0 Stufe)"
 
 #: libs/s25main/graphicsMod/light/switches.inc
-msgid "Cast shadows: the ground parts of the HD graphics cast none (0 off)"
-msgstr "Schlagschatten: Bodenteile der HD-Grafiken werfen keinen (0 aus)"
+msgid "Cast shadows: the ground parts of the HD graphics cast none (0 off, 2 walls on own foot)"
+msgstr "Schlagschatten: Bodenteile der HD-Grafiken werfen keinen (0 aus, 2 auch Mauern auf eigenem Fuß)"
 
 #: libs/s25main/graphicsMod/ModKeys.cpp
 msgid "Coast"

@@ -32,6 +32,7 @@
 #include <chrono>
 #include <cmath>
 #include <locale>
+#include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -86,6 +87,8 @@ namespace {
         std::string heightMap, normalMap, groundMap;
         /// Optional ground color (field "bodenfarbe", getGroundColorTexel): half the size of the image
         std::string groundColorMap;
+        /// Field "fuss_ohne_boden": the ground mask is kept on the CPU (Texture::groundFootMap)
+        bool groundFoot = false;
         bool isShadow = false;
         /// Shadow only: index in State::specs of the building layer of the same entry (-1: none). The shadow is bound
         /// only while that layer is bound, so several variants of the same graphic (an addon replaces the archive with
@@ -343,6 +346,19 @@ namespace {
             return texture;
         }
     };
+
+    /// The ground mask of a sprite texture on the CPU, taking the values of the map
+    std::shared_ptr<const GroundMap> makeGroundMap(HalfMap&& ground, const PointF& scale)
+    {
+        static unsigned lastId = 0;
+        auto map = std::make_shared<GroundMap>();
+        map->id = ++lastId;
+        map->width = ground.width;
+        map->height = ground.height;
+        map->scale = scale;
+        map->values = std::move(ground.values);
+        return map;
+    }
 
     /// The light map of a texture
     HalfMap makeLightMap(const Extent& textureSize) { return HalfMap(textureSize, 1, LIGHT_NEUTRAL); }
@@ -848,6 +864,7 @@ namespace {
         HalfMap light = makeLightMap(bufSize);
         GeometryMaps geometry(bufSize);
         HalfMap groundColor = makeGroundColorMap(bufSize);
+        bool groundFoot = false;
 
         // Same composition as glSmartBitmap::drawTo, in HD
         for(const glBitmapItem& item : bmp.getItems())
@@ -868,6 +885,7 @@ namespace {
                 light.put(*layers.light, offset + layers.lightPos);
             if(item.type != glBitmapItemType::ShadowBitmap)
             {
+                groundFoot = groundFoot || (spec && spec->groundFoot);
                 geometry.put(layers.height, layers.normal, layers.ground, offset + layers.lightPos);
                 if(layers.groundColor)
                     groundColor.put(*layers.groundColor, offset + layers.lightPos);
@@ -916,6 +934,8 @@ namespace {
         if(light.used)
             result.lightTexture = light.upload(bufSize, result.lightScale);
         geometry.upload(bufSize, result);
+        if(groundFoot && result.groundTexture)
+            result.groundFootMap = makeGroundMap(std::move(geometry.ground), result.geometryScale);
         if(groundColor.used)
             uploadGroundColor(buffer, groundColor, result);
 
@@ -1187,6 +1207,7 @@ namespace {
             readPath("normale", spec.normalMap);
             readPath("bodenmaske", spec.groundMap);
             readPath("bodenfarbe", spec.groundColorMap);
+            spec.groundFoot = entry.get<bool>("fuss_ohne_boden", false);
             std::optional<LayerSpec> shadow;
             if(const auto shadowNode = entry.get_child_optional("schatten"))
             {
@@ -1412,6 +1433,15 @@ unsigned getNumHeightMaps()
 unsigned getNumNormalMaps()
 {
     return state().numNormalMaps;
+}
+
+bool GroundMap::isGround(const PointF& texCoord) const
+{
+    const float x = std::floor(texCoord.x * scale.x * static_cast<float>(width));
+    const float y = std::floor(texCoord.y * scale.y * static_cast<float>(height));
+    if(x < 0.f || y < 0.f || x >= static_cast<float>(width) || y >= static_cast<float>(height))
+        return false;
+    return values[(static_cast<size_t>(y) * width) + static_cast<size_t>(x)] >= GBUFFER_GROUND_MIN;
 }
 
 unsigned getNumGroundMasks()

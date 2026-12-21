@@ -8,6 +8,9 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include <glad/glad.h>
+#include <functional>
+#include <limits>
+#include <vector>
 
 /// Cast shadows of the objects in the world instead of the shadow bitmaps of the original (graphics mod).
 ///
@@ -73,6 +76,18 @@ constexpr float BLUR_RADIUS = 7.f;
 /// a fortress) cast none. Else the texels of a yard just above its front edge cast a dark shadow at no height, which
 /// shows through the gaps of its frayed HD edge.
 bool isGroundLeftOut();
+/// Level 2 of the setting: a body (Foot::Body) whose HD graphic asks for it (hdAssets::Texture::groundFootMap: the
+/// farm with its yard and hay in front of the walls) stands on the lower edge of its parts that are not ground. Else
+/// its foot line lies on the front edge of the yard, and the walls behind cast as if high above it: a dark wedge on
+/// the ground right in front of them.
+bool isGroundFootLine();
+
+/// Lower edge of each column of the image of a body (Foot::Body, width x height texels, its origin in row originY): the
+/// number of rows the row below the lowest texel of the column that belongs to the body (isBody(x, y), y from the
+/// top) lies above the origin, NO_EDGE for a column without such a texel
+constexpr int NO_EDGE = std::numeric_limits<int>::min();
+std::vector<int> getLowerEdges(unsigned width, unsigned height, int originY,
+                               const std::function<bool(unsigned x, unsigned y)>& isBody);
 
 /// True if cast shadows are drawn now: switched on, the world look applies, not in the mask pass
 bool isShown(const frame::FrameContext& context);

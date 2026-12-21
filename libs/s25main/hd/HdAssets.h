@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -94,6 +95,23 @@ private:
 bool areVariantsShown();
 void setVariantsShown(bool shown);
 
+/// The ground mask of a sprite texture kept on the CPU (graphicsMod::castShadow: the lower edge of the parts of a body
+/// that are not ground), in the layout of Texture::groundTexture
+struct GroundMap
+{
+    /// Distinct for every map made while the game runs: what is made from a map remembers this instead of its address
+    unsigned id = 0;
+    unsigned width = 0, height = 0;
+    /// Texture coordinate of the sprite texture * scale = that of the map (Texture::geometryScale)
+    PointF scale = PointF(1.f, 1.f);
+    /// One byte per texel, rows from the top
+    std::vector<uint8_t> values;
+
+    /// True if the texel at the texture coordinate of the sprite texture is ground (GBUFFER_GROUND_MIN), false
+    /// outside the map
+    bool isGround(const PointF& texCoord) const;
+};
+
 struct Texture
 {
     unsigned texture = 0;
@@ -112,6 +130,10 @@ struct Texture
     /// Ground mask in the same layout (0: none, see GBUFFER_GROUND_MIN): parts of the sprite that are ground
     unsigned groundTexture = 0;
     PointF geometryScale = PointF(1.f, 1.f);
+    /// The ground mask on the CPU if an entry of the sprite asks for it (field "fuss_ohne_boden", nullptr: none): the
+    /// sprite stands on the lower edge of its parts that are not ground (a yard in front of the walls of a farm), not
+    /// on that of its ground (the mound of a fortress stands up from the ground)
+    std::shared_ptr<const GroundMap> groundFootMap;
     /// Ground color (0: none, see getGroundColorTexel): the texture without the ground parts and the shade of the
     /// ground drawn under them, both in the layout of the texture
     unsigned groundBodyTexture = 0;

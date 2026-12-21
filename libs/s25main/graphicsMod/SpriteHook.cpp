@@ -117,6 +117,7 @@ Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<
             result.height = hdTex->heightTexture;
             result.ground = hdTex->groundTexture;
             result.geometryScale = hdTex->geometryScale;
+            result.groundFootMap = hdTex->groundFootMap.get();
             result.groundBody = hdTex->groundBodyTexture;
             result.groundShade = hdTex->groundShadeTexture;
             hdAssets::extendToMargin(*hdTex, size, dstArea, srcArea);

@@ -13,6 +13,7 @@
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "hd/HdAssets.h"
 #include "ogl/glBitmapItem.h"
 #include "ogl/glSmartBitmap.h"
 #include "libsiedler2/PixelBufferBGRA.h"
@@ -53,6 +54,9 @@ namespace {
     /// stand on the ground there: their shadow would start next to them instead of further right on the ground (the
     /// shadow falls to the right, that of eaves on the left lies under the body).
     constexpr float BODY_FOOT_SLOPE = 0.6f;
+
+    /// Level of the setting "cast_shadow_ground" from which a body stands on its parts that are not ground
+    constexpr int GROUND_FOOT_LINE_LEVEL = 2;
 
     /// Foot line of a body (Foot::Body) in rows above the origin of its bitmap, at the columns 0, BODY_STRIP, ...,
     /// width: the lower edge of the columns, at least the median over all columns (the front edge of a yard stands
@@ -322,6 +326,8 @@ namespace {
         size_t numItems;
         Position origin;
         Extent size;
+        /// GroundMap::id of the ground left out of the body, 0: none
+        unsigned groundId;
         std::shared_ptr<const BodyFoot> foot;
     };
 
@@ -331,7 +337,10 @@ namespace {
         return edges;
     }
 
-    std::shared_ptr<const BodyFoot> computeBodyFoot(const glSmartBitmap& bmp)
+    /// ground: the ground mask of the HD texture of the bitmap (texture coordinates texCoords), its texels are not part
+    /// of the body (nullptr: every texel above the alpha of the baked shadow is)
+    std::shared_ptr<const BodyFoot> computeBodyFoot(const glSmartBitmap& bmp, const hdAssets::GroundMap* ground,
+                                                    const std::array<PointF, 8>* texCoords)
     {
         auto foot = std::make_shared<BodyFoot>();
         const Extent size = bmp.getSize();
@@ -342,24 +351,26 @@ namespace {
         const auto width = static_cast<uint16_t>(size.x), height = static_cast<uint16_t>(size.y);
         libsiedler2::PixelBufferBGRA buffer(width, height);
         bmp.drawTo(buffer);
-        // Per column the rows above the origin of the row below its lowest pixel of the body (the baked shadow has
-        // alpha 0x40), none for a column without body
-        constexpr int NONE = std::numeric_limits<int>::min();
-        const int originY = bmp.getOrigin().y;
-        std::vector<int> columnRaises(width, NONE);
+        // The baked shadow has alpha 0x40
+        const auto isBody = [&](unsigned x, unsigned y) {
+            if(buffer.get(x, y).getAlpha() <= 0x40)
+                return false;
+            if(!ground || !texCoords)
+                return true;
+            const PointF& first = (*texCoords)[0];
+            const PointF& last = (*texCoords)[2];
+            const PointF texCoord(
+              first.x + ((last.x - first.x) * (static_cast<float>(x) + 0.5f) / static_cast<float>(width)),
+              first.y + ((last.y - first.y) * (static_cast<float>(y) + 0.5f) / static_cast<float>(height)));
+            return !ground->isGround(texCoord);
+        };
+        const std::vector<int> columnRaises = getLowerEdges(width, height, bmp.getOrigin().y, isBody);
         std::vector<int> raises;
         raises.reserve(width);
-        for(uint16_t x = 0; x < width; ++x)
+        for(const int raise : columnRaises)
         {
-            for(uint16_t y = height; y-- > 0;)
-            {
-                if(buffer.get(x, y).getAlpha() > 0x40)
-                {
-                    columnRaises[x] = originY - (static_cast<int>(y) + 1);
-                    raises.push_back(columnRaises[x]);
-                    break;
-                }
-            }
+            if(raise != NO_EDGE)
+                raises.push_back(raise);
         }
         if(!raises.empty())
         {
@@ -387,14 +398,18 @@ namespace {
         return foot;
     }
 
-    std::shared_ptr<const BodyFoot> bodyFoot(const glSmartBitmap& bmp)
+    std::shared_ptr<const BodyFoot> bodyFoot(const frame::SpriteTexture& texture)
     {
+        const glSmartBitmap& bmp = *texture.smartBitmap;
         const std::vector<glBitmapItem>& items = bmp.getItems();
         const void* firstItem = items.empty() ? nullptr : items.front().bmp;
+        const hdAssets::GroundMap* ground = isGroundFootLine() ? texture.groundFootMap : nullptr;
+        const unsigned groundId = ground ? ground->id : 0;
         BodyEdge& edge = bodyEdges()[&bmp];
         if(!edge.foot || edge.firstItem != firstItem || edge.numItems != items.size() || edge.origin != bmp.getOrigin()
-           || edge.size != bmp.getSize())
-            edge = BodyEdge{firstItem, items.size(), bmp.getOrigin(), bmp.getSize(), computeBodyFoot(bmp)};
+           || edge.size != bmp.getSize() || edge.groundId != groundId)
+            edge = BodyEdge{firstItem,     items.size(), bmp.getOrigin(),
+                            bmp.getSize(), groundId,     computeBodyFoot(bmp, ground, texture.texCoords)};
         return edge.foot;
     }
 
@@ -435,7 +450,7 @@ namespace {
         }
         if(body && texture.smartBitmap)
         {
-            q.bodyFoot = bodyFoot(*texture.smartBitmap);
+            q.bodyFoot = bodyFoot(texture);
             if(q.bodyFoot->columns.size() < 2)
                 q.bodyFoot.reset();
             else
@@ -921,6 +936,29 @@ bool isGroundLeftOut()
     // The switch is looked up by its key, without it every texel casts
     static const reg::Entry* const entry = reg::find("cast_shadow_ground");
     return entry && reg::value(reg::keyOf(*entry)) > 0;
+}
+
+bool isGroundFootLine()
+{
+    return reg::value(reg::Key::cast_shadow_ground) >= GROUND_FOOT_LINE_LEVEL;
+}
+
+std::vector<int> getLowerEdges(const unsigned width, const unsigned height, const int originY,
+                               const std::function<bool(unsigned x, unsigned y)>& isBody)
+{
+    std::vector<int> edges(width, NO_EDGE);
+    for(unsigned x = 0; x < width; ++x)
+    {
+        for(unsigned y = height; y-- > 0;)
+        {
+            if(isBody(x, y))
+            {
+                edges[x] = originY - (static_cast<int>(y) + 1);
+                break;
+            }
+        }
+    }
+    return edges;
 }
 
 float getHullPad(float heightAboveFoot)

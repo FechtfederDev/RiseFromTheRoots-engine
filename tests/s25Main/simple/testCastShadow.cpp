@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <vector>
 
 namespace cs = graphicsMod::castShadow;
 
@@ -196,9 +197,30 @@ BOOST_AUTO_TEST_CASE(GroundIsLeftOutOnlyBySwitch)
     const int before = reg::value(key);
     reg::set(key, 0);
     BOOST_TEST(!cs::isGroundLeftOut());
+    BOOST_TEST(!cs::isGroundFootLine());
     reg::set(key, 1);
     BOOST_TEST(cs::isGroundLeftOut());
+    BOOST_TEST(!cs::isGroundFootLine());
+    reg::set(key, 2);
+    BOOST_TEST(cs::isGroundLeftOut());
+    BOOST_TEST(cs::isGroundFootLine());
     reg::set(key, before);
+}
+
+BOOST_AUTO_TEST_CASE(LowerEdgesOfABodyWithoutItsGround)
+{
+    // A wall (columns 0-1, rows 0-5) behind a yard (columns 0-3, rows 6-7), the origin in row 8 below the yard
+    constexpr unsigned width = 5, height = 8;
+    constexpr int originY = 8;
+    const auto isWall = [](unsigned x, unsigned y) { return x < 2 && y < 6; };
+    const auto isYard = [](unsigned x, unsigned y) { return x < 4 && y >= 6; };
+    const std::vector<int> all =
+      cs::getLowerEdges(width, height, originY, [&](unsigned x, unsigned y) { return isWall(x, y) || isYard(x, y); });
+    BOOST_TEST(all == (std::vector<int>{0, 0, 0, 0, cs::NO_EDGE}), boost::test_tools::per_element());
+    // Without the yard the wall stands on its own lower edge, the columns of the yard alone have none
+    const std::vector<int> walls = cs::getLowerEdges(width, height, originY, isWall);
+    BOOST_TEST(walls == (std::vector<int>{2, 2, cs::NO_EDGE, cs::NO_EDGE, cs::NO_EDGE}),
+               boost::test_tools::per_element());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

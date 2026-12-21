@@ -9,6 +9,9 @@
 #include <array>
 
 class glSmartBitmap;
+namespace hdAssets {
+struct GroundMap;
+}
 
 /// How a sprite is drawn: what the sprite hook of the adapter (graphicsMod::spriteHook) hands to the parts of the mod
 /// that take part in drawing the sprites (the cast shadows collect their silhouettes). Kept apart from the sprite hook,
@@ -41,6 +44,9 @@ struct SpriteTexture
     unsigned height = 0;
     unsigned ground = 0;
     PointF geometryScale = PointF(1.f, 1.f);
+    /// HD replacement whose entry asks for it: its ground mask on the CPU (hdAssets::Texture::groundFootMap, nullptr:
+    /// none)
+    const hdAssets::GroundMap* groundFootMap = nullptr;
     /// HD replacement with a ground color (hdAssets::getGroundColorTexel, 0: none): the texture without the ground
     /// parts and the shade of the ground under them, in the same layout
     unsigned groundBody = 0;

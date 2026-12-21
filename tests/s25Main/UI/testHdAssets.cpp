@@ -1036,6 +1036,49 @@ BOOST_AUTO_TEST_CASE(GroundMask)
     BOOST_TEST(hdAssets::getNumGroundMasks() == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(GroundFootMapOnlyWhenAsked)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    writePng(dir / "ground.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFFFFFFFF)));
+    const auto withMask = [](std::string entryJson, const std::string& extra) {
+        entryJson.pop_back();
+        return entryJson + ", \"bodenmaske\": \"ground.png\"" + extra + "}";
+    };
+    writePackage(dir, withMask(entry("footarch", 1, "img.png", 2), ", \"fuss_ohne_boden\": true") + ", "
+                        + withMask(entry("maskarch", 1, "img.png", 2), ""));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+
+    const std::array<const char*, 2> names = {"footarch", "maskarch"};
+    std::vector<std::unique_ptr<libsiedler2::Archiv>> archives;
+    for(const char* name : names)
+    {
+        archives.push_back(makeArchive());
+        hdAssets::onArchiveLoaded(ResourceId(name), *archives.back());
+    }
+    glSmartBitmap asked, notAsked;
+    asked.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[0])[1]));
+    notAsked.add(&dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[1])[1]));
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(asked);
+        BOOST_TEST_REQUIRE(tex);
+        // The mask is kept on the CPU: the sprite area is ground, beyond the map nothing is
+        BOOST_TEST_REQUIRE(tex->groundFootMap);
+        BOOST_TEST(tex->groundFootMap->id != 0u);
+        BOOST_TEST(tex->groundFootMap->isGround(tex->texCoords[0]));
+        BOOST_TEST(!tex->groundFootMap->isGround(PointF(-0.1f, 0.f)));
+        BOOST_TEST(!tex->groundFootMap->isGround(PointF(0.f, 1.5f)));
+        const hdAssets::Texture* other = hdAssets::getTexture(notAsked);
+        BOOST_TEST_REQUIRE(other);
+        BOOST_TEST(other->groundTexture != 0u);
+        BOOST_TEST(!other->groundFootMap);
+    }
+    asked.reset();
+    notAsked.reset();
+    hdAssets::unload();
+}
+
 BOOST_AUTO_TEST_CASE(GroundColorTexels)
 {
     // Not ground: the body as it is, the ground under it kept where it shows through

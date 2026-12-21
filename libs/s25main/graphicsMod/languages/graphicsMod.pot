@@ -82,7 +82,7 @@ msgid "Cast shadows: softness (0 preset)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/light/switches.inc
-msgid "Cast shadows: the ground parts of the HD graphics cast none (0 off)"
+msgid "Cast shadows: the ground parts of the HD graphics cast none (0 off, 2 walls on own foot)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/ModKeys.cpp
