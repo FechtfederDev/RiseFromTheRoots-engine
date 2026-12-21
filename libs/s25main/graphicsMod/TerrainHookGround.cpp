@@ -12,6 +12,7 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/NodeCache.h"
 #include "hd/HdAssets.h"
+#include "hd/HdPackages.h"
 #include "hd/HdPng.h"
 #include "helpers/EnumRange.h"
 #include "world/GameWorldViewer.h"
@@ -392,10 +393,16 @@ void TerrainHook::Ground::updateHdPaints()
 {
     const unsigned numTerrains = view_.getNumTerrains();
     hdPaints_.assign(numTerrains, hdGround::Paint{});
-    if(!surface_ || !hdGround::isOn() || !hdAssets::isShown() || !hdAssets::isAreaEnabled(hdAssets::Area::World))
+    if(!surface_)
         return;
-    for(const std::string& message : hdGround::sync(hdAssets::getDir(), decodePng))
+    const hdAssets::PackageInfo* const package = hdAssets::getGroundPackage();
+    // (the original ground drops the textures of a package chosen before; hidden HD keeps them for showing it again)
+    if(package && (!hdAssets::isShown() || !hdAssets::isAreaEnabled(hdAssets::Area::World)))
+        return;
+    for(const std::string& message : hdGround::sync(package ? package->dir : std::string(), decodePng))
         LOG.write("HD ground: %1%\n") % message;
+    if(!package)
+        return;
     if(originalMeans_.size() != numTerrains)
     {
         originalMeans_.assign(numTerrains, std::nullopt);

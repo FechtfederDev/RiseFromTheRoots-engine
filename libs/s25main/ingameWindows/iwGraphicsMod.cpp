@@ -6,19 +6,21 @@
 #include "Loader.h"
 #include "Settings.h"
 #include "controls/ctrlButton.h"
+#include "controls/ctrlComboBox.h"
 #include "controls/ctrlGroup.h"
 #include "controls/ctrlOptionGroup.h"
 #include "controls/ctrlText.h"
-#include "controls/ctrlTextButton.h"
 #include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "hd/HdPackages.h"
+#include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "helpers/toString.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/colors.h"
 #include <algorithm>
+#include <cstddef>
 #include <mygettext/mygettext.h>
 #include <vector>
 
@@ -32,7 +34,9 @@ enum
     ID_btDefaults,
     ID_txtHint,
     ID_txtPackage,
-    ID_btPackage,
+    ID_cbPackage,
+    ID_txtGround,
+    ID_cbGround,
     ID_grpCategory = 10, // + group
     ID_txtRow = 100,     // + index of the item
     ID_grpRow = 1000,    // + index of the item
@@ -53,10 +57,10 @@ constexpr unsigned buttonSpacing = 2;
 constexpr int right = left;
 /// Group shown above the others (Neue Optik, Farbwelt)
 constexpr unsigned topGroup = 0;
-/// Rows of the top group besides the items of the menu: the HD package
-constexpr unsigned numExtraTopRows = 1;
-/// The package button is as wide as five stage buttons
-constexpr unsigned packageButtonWidth = (5 * (levelButtonWidth + buttonSpacing)) - buttonSpacing;
+/// Rows of the top group besides the items of the menu: the HD packages for the graphics and for the ground
+constexpr unsigned numExtraTopRows = 2;
+/// Height of the opened list of a package choice
+constexpr unsigned short packageListHeight = 150;
 
 unsigned getGroupOf(const menu::Item& item)
 {
@@ -144,6 +148,13 @@ ctrlText* getRowText(Window& wnd, unsigned index)
     return wnd.getCtrl<ctrlGroup>(ID_grpCategory + getGroupOf(item))->getCtrl<ctrlText>(ID_txtRow + index);
 }
 
+/// Selects the item of a choice, none for a negative index
+void showChoice(ctrlComboBox& choice, const std::ptrdiff_t index)
+{
+    if(index >= 0 && choice.getSelection() != static_cast<unsigned>(index))
+        choice.setSelection(static_cast<unsigned>(index));
+}
+
 /// Checks the button of the stage
 void showStage(ctrlOptionGroup& stages, const unsigned value)
 {
@@ -176,9 +187,21 @@ iwGraphicsMod::iwGraphicsMod()
         addRow(*this, i, pos);
         pos.y += rowHeight;
     }
+    const Extent packageChoiceSize(getSize().x - right - contentX, ctrlHeight);
     addText(ID_txtPackage, pos + DrawPoint(0, 4), _("Texture pack"), COLOR_YELLOW, FontStyle{}, NormalFont);
-    addTextButton(ID_btPackage, DrawPoint(stagesX, pos.y), Extent(packageButtonWidth, ctrlHeight), TextureColor::Grey,
-                  "", NormalFont, _("Next texture pack, saved in [graphics_mod] hd_package_id"));
+    ctrlComboBox* packages = addComboBox(ID_cbPackage, DrawPoint(contentX, pos.y), packageChoiceSize,
+                                         TextureColor::Grey, NormalFont, packageListHeight);
+    for(const hdAssets::PackageInfo* package : hdAssets::getTexturePacks())
+        packages->addItem(getPackageLabel(*package));
+    if(packages->getNumItems() == 0)
+        packages->addItem(_("No texture pack"));
+    pos.y += rowHeight;
+    addText(ID_txtGround, pos + DrawPoint(0, 4), _("Ground textures"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    ctrlComboBox* grounds = addComboBox(ID_cbGround, DrawPoint(contentX, pos.y), packageChoiceSize, TextureColor::Grey,
+                                        NormalFont, packageListHeight);
+    grounds->addItem(_("Original"));
+    for(const hdAssets::PackageInfo* package : hdAssets::getGroundPackages())
+        grounds->addItem(getPackageLabel(*package));
     pos.y += rowHeight;
     const int contentTop = pos.y + 10;
 
@@ -257,13 +280,16 @@ void iwGraphicsMod::msgGroupOptionGroupChange(unsigned /*group_id*/, const unsig
         setItem(ctrl_id - ID_grpRow, selection - ID_btRowValue0);
 }
 
+void iwGraphicsMod::msgComboSelectItem(const unsigned ctrl_id, const unsigned selection)
+{
+    if(ctrl_id == ID_cbPackage)
+        selectPackage(selection);
+    else if(ctrl_id == ID_cbGround)
+        selectGround(selection);
+}
+
 void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
 {
-    if(ctrl_id == ID_btPackage)
-    {
-        selectNextPackage();
-        return;
-    }
     if(ctrl_id != ID_btDefaults)
         return;
     switches::restoreDefaults(SETTINGS.getGraphicsMod());
@@ -287,14 +313,28 @@ void iwGraphicsMod::setItem(const unsigned index, const unsigned value)
     updateRows();
 }
 
-void iwGraphicsMod::selectNextPackage()
+void iwGraphicsMod::selectPackage(const unsigned index)
 {
-    const std::string id = hdAssets::getNextPackageId();
-    if(id.empty() || !hdAssets::selectPackage(id))
-        return;
-    SETTINGS.getGraphicsMod().hdPackageId = id;
-    SETTINGS.save();
-    updatePackageRow();
+    const auto texturePacks = hdAssets::getTexturePacks();
+    if(index < texturePacks.size() && hdAssets::selectPackage(texturePacks[index]->id))
+    {
+        SETTINGS.getGraphicsMod().hdPackageId = texturePacks[index]->id;
+        SETTINGS.save();
+    }
+    updatePackageRows();
+}
+
+void iwGraphicsMod::selectGround(const unsigned index)
+{
+    // The first item is the original ground
+    const auto groundPackages = hdAssets::getGroundPackages();
+    const std::string id = (index > 0 && index <= groundPackages.size()) ? groundPackages[index - 1]->id : "";
+    if(hdAssets::selectGroundPackage(id))
+    {
+        SETTINGS.getGraphicsMod().hdGroundPackageId = id;
+        SETTINGS.save();
+    }
+    updatePackageRows();
 }
 
 void iwGraphicsMod::showGroup(const unsigned group)
@@ -318,13 +358,17 @@ void iwGraphicsMod::updateRows()
         showStage(*getRowGroup(*this, i), menu::getCurrent(items[i]));
         getRowText(*this, i)->setTextColor(menu::isAvailable(items[i]) ? COLOR_YELLOW : COLOR_GREY);
     }
-    updatePackageRow();
+    updatePackageRows();
 }
 
-void iwGraphicsMod::updatePackageRow()
+void iwGraphicsMod::updatePackageRows()
 {
-    const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
-    getCtrl<ctrlTextButton>(ID_btPackage)->setText(active ? getPackageLabel(*active) : _("No texture pack"));
-    // Something to choose from only with two packages or more
-    getCtrl<ctrlText>(ID_txtPackage)->setTextColor(hdAssets::getPackages().size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+    const auto texturePacks = hdAssets::getTexturePacks();
+    showChoice(*getCtrl<ctrlComboBox>(ID_cbPackage), helpers::indexOf(texturePacks, hdAssets::getActivePackage()));
+    // Something to choose from only with two texture packs or more
+    getCtrl<ctrlText>(ID_txtPackage)->setTextColor(texturePacks.size() > 1 ? COLOR_YELLOW : COLOR_GREY);
+    const auto groundPackages = hdAssets::getGroundPackages();
+    const hdAssets::PackageInfo* ground = hdAssets::getGroundPackage();
+    showChoice(*getCtrl<ctrlComboBox>(ID_cbGround), ground ? helpers::indexOf(groundPackages, ground) + 1 : 0);
+    getCtrl<ctrlText>(ID_txtGround)->setTextColor(groundPackages.empty() ? COLOR_GREY : COLOR_YELLOW);
 }

@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GlslInterface.h"
-#include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/terrain/HdGround.h"
 #include "rttr/test/TmpFolder.hpp"
@@ -23,7 +22,6 @@
 namespace bfs = boost::filesystem;
 namespace bnw = boost::nowide;
 namespace hdg = graphicsMod::hdGround;
-namespace reg = graphicsMod::reg;
 
 namespace {
 boost::property_tree::ptree parseJson(const std::string& text)
@@ -44,19 +42,6 @@ bool isWhole(float value)
 } // namespace
 
 BOOST_AUTO_TEST_SUITE(HdGroundSuite)
-
-BOOST_AUTO_TEST_CASE(SwitchIsOffByDefault)
-{
-    const reg::Entry* entry = reg::find(hdg::SWITCH_KEY);
-    BOOST_TEST_REQUIRE(entry);
-    const reg::Key key = reg::keyOf(*entry);
-    BOOST_TEST(entry->defaultValue == 0);
-    reg::set(key, entry->defaultValue);
-    BOOST_TEST(!hdg::isOn());
-    reg::set(key, 1);
-    BOOST_TEST(hdg::isOn());
-    reg::set(key, entry->defaultValue);
-}
 
 BOOST_AUTO_TEST_CASE(SpecsOfTheGroundBlock)
 {

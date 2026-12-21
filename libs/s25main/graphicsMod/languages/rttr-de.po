@@ -190,6 +190,10 @@ msgstr "Bodendetail: Stil"
 msgid "Ground details"
 msgstr "Streudetails"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Ground textures"
+msgstr "Bodentexturen"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Ground details overall"
 msgstr "Streudetails gesamt"
@@ -218,14 +222,6 @@ msgstr "HD-Grafik"
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "HD graphics (F6)"
 msgstr "HD-Grafik (F6)"
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "HD ground textures"
-msgstr "HD-Bodentexturen"
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "HD ground textures of the package"
-msgstr "HD-Bodentexturen des Pakets"
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "HD in the world"
@@ -354,15 +350,12 @@ msgstr "Neue Optik"
 msgid "New look (F5)"
 msgstr "Neue Optik (F5)"
 
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Next texture pack, saved in [graphics_mod] hd_package_id"
-msgstr "Nächstes Texturpaket, gespeichert in [graphics_mod] hd_package_id"
-
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr "Objekte beschatten einander (0 aus, G-Buffer)"
 
 #: libs/s25main/graphicsMod/ColourWorld.cpp
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Original"
 msgstr "Original"
 

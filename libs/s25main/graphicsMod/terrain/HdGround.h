@@ -26,14 +26,9 @@
 /// without an element keeps its original texture.
 ///
 /// Display only: nothing in game state, savegames, replays or network changes. Game independent: the caller gives the
-/// folder of the active package and a decoder for its images, the shader gets the texture of a terrain by its name.
-/// Own switch "terrain_hd", level 0 is the ground as before (bit identical).
+/// folder of the package chosen for the ground (hdAssets::selectGroundPackage) and a decoder for its images, the shader
+/// gets the texture of a terrain by its name. Without a package the ground is as before (bit identical).
 namespace graphicsMod::hdGround {
-
-/// Key of the setting: 0 original textures, 1 the HD ground textures of the active package
-constexpr const char* SWITCH_KEY = "terrain_hd";
-/// True if the setting is there and on
-bool isOn();
 
 /// Texture pixels per node distance without a value in the package
 constexpr float DEFAULT_PX_PER_NODE = 64.f;

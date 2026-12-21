@@ -27,6 +27,8 @@ struct GraphicsModSettings
     std::string hdPackage;
     /// Id of the HD package chosen in the menu (hdAssets::selectPackage), empty: the default package
     std::string hdPackageId;
+    /// Id of the HD package the ground textures are from (hdAssets::selectGroundPackage), empty: the original ground
+    std::string hdGroundPackageId;
     /// Look package folder (look.json) loaded at start, empty: none. The command line option --look takes precedence.
     std::string lookPackage;
     /// Font folder (overlay_font.txt and its atlases) for the texts over the buildings, empty: original font. The

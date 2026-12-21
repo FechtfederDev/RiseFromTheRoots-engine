@@ -465,13 +465,15 @@ int runProgram(po::variables_map& options)
         if(options.count("control") && !capture::start(options["control"].as<std::string>()))
             return 1;
 
-        // HD graphics: --hd or the package folder from the settings of the graphics mod, with the package chosen in the
-        // settings. The soft player color is part of the textures made from it.
+        // HD graphics: --hd or the package folder from the settings of the graphics mod, with the packages chosen in
+        // the settings for the graphics and the ground. The soft player color is part of the textures made from it.
         const std::string hdPackage =
           options.count("hd") ? options["hd"].as<std::string>() : SETTINGS.getGraphicsMod().hdPackage;
         hdAssets::setPlayerSmooth(
           static_cast<unsigned>(SETTINGS.getGraphicsMod().get(graphicsMod::reg::Key::hd_player_smooth)));
-        if(!hdPackage.empty() && !hdAssets::loadPackages(hdPackage, SETTINGS.getGraphicsMod().hdPackageId))
+        if(!hdPackage.empty()
+           && !hdAssets::loadPackages(hdPackage, SETTINGS.getGraphicsMod().hdPackageId,
+                                      SETTINGS.getGraphicsMod().hdGroundPackageId))
             return 1;
 
         // Font of the texts over the buildings: --overlay-font or the folder from the settings; without a usable

@@ -716,11 +716,31 @@ struct HdPackagesFixture : HdFixture
         return "\"id\": \"" + id + "\", \"titel\": \"" + title
                + "\", \"experimentell\": " + (isExperimental ? "true" : "false") + ", ";
     }
+    /// Part of the head: a block "boden" with one ground texture
+    static std::string groundBlock()
+    {
+        return "\"boden\": [{\"terrain\": \"gl_meadow1\", \"datei\": \"ground.png\"}], ";
+    }
+    /// Package in the sub folder with ground textures only
+    bfs::path addGroundPackage(const std::string& folder, const std::string& head)
+    {
+        const bfs::path packageDir = dir / folder;
+        bfs::create_directories(packageDir);
+        writePackage(packageDir, "", 1, head + groundBlock());
+        return packageDir;
+    }
     static std::vector<std::string> getIds(const std::vector<hdAssets::PackageInfo>& packages)
     {
         std::vector<std::string> ids;
         for(const hdAssets::PackageInfo& package : packages)
             ids.push_back(package.id);
+        return ids;
+    }
+    static std::vector<std::string> getIds(const std::vector<const hdAssets::PackageInfo*>& packages)
+    {
+        std::vector<std::string> ids;
+        for(const hdAssets::PackageInfo* package : packages)
+            ids.push_back(package->id);
         return ids;
     }
 };
@@ -786,6 +806,11 @@ BOOST_AUTO_TEST_CASE(DefaultChoice)
     // Without it the first one that is not experimental, else the first one
     BOOST_TEST(hdAssets::choosePackage({package("a-exp", true), package("b", false)}, "") == 1u);
     BOOST_TEST(hdAssets::choosePackage({package("a-exp", true), package("c-exp", true)}, "unknown") == 0u);
+    // A package with ground textures only is chosen only without texture packs
+    PackageInfo ground = package("a-ground", false);
+    ground.numGroundTextures = 1;
+    BOOST_TEST(hdAssets::choosePackage({ground, package("b-exp", true)}, "a-ground") == 1u);
+    BOOST_TEST(hdAssets::choosePackage({ground}, "") == 0u);
 }
 
 BOOST_AUTO_TEST_CASE(SwitchLoadsTheOtherPackage)
@@ -798,7 +823,6 @@ BOOST_AUTO_TEST_CASE(SwitchLoadsTheOtherPackage)
     BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "unknown"));
     BOOST_TEST_REQUIRE(hdAssets::getActivePackage());
     BOOST_TEST(hdAssets::getActivePackage()->id == "oshd");
-    BOOST_TEST(hdAssets::getNextPackageId() == "uhd-exp");
     RTTR_REQUIRE_LOG_CONTAINS_SOME("package uhd-exp \"Experimental UHD\" (experimental) with 1 entries", false);
 
     const auto archive = makeArchive(), other = makeArchive();
@@ -832,7 +856,6 @@ BOOST_AUTO_TEST_CASE(SwitchLoadsTheOtherPackage)
         BOOST_TEST(!hdAssets::getDirectTexture(bmp));
         BOOST_TEST(hdAssets::getDirectTexture(getBitmap(*other)));
     }
-    BOOST_TEST(hdAssets::getNextPackageId() == "oshd");
 
     // Unknown id: the active package stays
     BOOST_TEST(!hdAssets::selectPackage("unknown"));
@@ -874,7 +897,64 @@ BOOST_AUTO_TEST_CASE(NoPackageInTheFolder)
     BOOST_TEST(!hdAssets::loadPackages(dir.get().string(), ""));
     BOOST_TEST(!hdAssets::isLoaded());
     BOOST_TEST(!hdAssets::getActivePackage());
-    BOOST_TEST(hdAssets::getNextPackageId().empty());
+    BOOST_TEST(hdAssets::getTexturePacks().empty());
+    BOOST_TEST(!hdAssets::getGroundPackage());
+}
+
+BOOST_AUTO_TEST_CASE(GroundIsChosenApartFromTheTexturePack)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    addPackage("welt61", "testarch", head("oshd", "Open Source HD", false));
+    addGroundPackage("boden-a", head("boden-a", "Ground A", false));
+    addPackage("both", "testarch", head("both", "Both", false) + groundBlock());
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "boden-a"));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("package boden-a \"Ground A\" with 0 entries and 1 ground textures", false);
+    // A package with ground textures only is no texture pack, one with both is both
+    BOOST_TEST(getIds(hdAssets::getTexturePacks()) == (std::vector<std::string>{"both", "oshd"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(getIds(hdAssets::getGroundPackages()) == (std::vector<std::string>{"boden-a", "both"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(hdAssets::getActivePackage()->id == "oshd");
+    BOOST_TEST(!hdAssets::selectPackage("boden-a"));
+    BOOST_TEST(hdAssets::getActivePackage()->id == "oshd");
+    // The original ground by default
+    BOOST_TEST(!hdAssets::getGroundPackage());
+
+    BOOST_TEST(hdAssets::selectGroundPackage("boden-a"));
+    BOOST_TEST_REQUIRE(hdAssets::getGroundPackage());
+    BOOST_TEST(hdAssets::getGroundPackage()->dir == (dir / "boden-a").string());
+    // The texture pack does not change the ground and the other way round
+    BOOST_TEST(hdAssets::selectPackage("both"));
+    BOOST_TEST(hdAssets::getGroundPackage()->id == "boden-a");
+    BOOST_TEST(hdAssets::getActivePackage()->id == "both");
+    // A package without ground textures keeps the choice
+    BOOST_TEST(!hdAssets::selectGroundPackage("oshd"));
+    BOOST_TEST(!hdAssets::selectGroundPackage("unknown"));
+    BOOST_TEST(hdAssets::getGroundPackage()->id == "boden-a");
+    BOOST_TEST(hdAssets::selectGroundPackage(""));
+    BOOST_TEST(!hdAssets::getGroundPackage());
+
+    // The ground of the settings when loading, an unknown one leaves the ground original
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "both"));
+    BOOST_TEST(hdAssets::getGroundPackage()->id == "both");
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "unknown"));
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("the ground stays original", false);
+    BOOST_TEST(!hdAssets::getGroundPackage());
+}
+
+BOOST_AUTO_TEST_CASE(FolderWithGroundPackagesOnly)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    addGroundPackage("boden-b", head("boden-b", "Ground B", false));
+    addGroundPackage("boden-a", head("boden-a", "Ground A", true));
+    // One of them is loaded, so the HD key shows and hides the ground
+    BOOST_TEST_REQUIRE(hdAssets::loadPackages(dir.get().string(), "", "boden-a"));
+    BOOST_TEST(hdAssets::getActivePackage()->id == "boden-b");
+    BOOST_TEST(getIds(hdAssets::getTexturePacks()) == (std::vector<std::string>{"boden-a", "boden-b"}),
+               boost::test_tools::per_element());
+    BOOST_TEST(hdAssets::getGroundPackage()->id == "boden-a");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

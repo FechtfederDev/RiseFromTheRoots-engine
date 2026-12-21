@@ -20,6 +20,8 @@ namespace {
 
     /// Packages found by loadPackages, in the order of their ids
     std::vector<PackageInfo> packages;
+    /// Id of the package chosen for the ground, empty: the original ground
+    std::string groundPackageId;
 
     /// Name of the folder, also when the path ends with a separator
     std::string getFolderName(const bfs::path& dir)
@@ -42,6 +44,8 @@ namespace {
             info.dir = dir.string();
             const auto entries = tree.get_child_optional("eintraege");
             info.numEntries = entries ? static_cast<unsigned>(entries->size()) : 0u;
+            const auto ground = tree.get_child_optional("boden");
+            info.numGroundTextures = ground ? static_cast<unsigned>(ground->size()) : 0u;
             return info;
         } catch(const std::exception& e)
         {
@@ -52,10 +56,38 @@ namespace {
 
     void logPackage(const PackageInfo& info)
     {
-        LOG.write("HD assets: package %1% \"%2%\"%3% with %4% entries in %5%\n") % info.id % info.title
-          % (info.isExperimental ? " (experimental)" : "") % info.numEntries % info.dir;
+        LOG.write("HD assets: package %1% \"%2%\"%3% with %4% entries and %5% ground textures in %6%\n") % info.id
+          % info.title % (info.isExperimental ? " (experimental)" : "") % info.numEntries % info.numGroundTextures
+          % info.dir;
+    }
+
+    /// The texture packs among the packages, all of them if none is one
+    std::vector<const PackageInfo*> filterTexturePacks(std::vector<const PackageInfo*> candidates)
+    {
+        if(helpers::containsIf(candidates, [](const PackageInfo* info) { return isTexturePack(*info); }))
+            helpers::eraseIf(candidates, [](const PackageInfo* info) { return !isTexturePack(*info); });
+        return candidates;
+    }
+
+    std::vector<const PackageInfo*> getPointers(const std::vector<PackageInfo>& infos)
+    {
+        std::vector<const PackageInfo*> result;
+        result.reserve(infos.size());
+        for(const PackageInfo& info : infos)
+            result.push_back(&info);
+        return result;
     }
 } // namespace
+
+bool isTexturePack(const PackageInfo& package)
+{
+    return package.numEntries > 0 || !hasGround(package);
+}
+
+bool hasGround(const PackageInfo& package)
+{
+    return package.numGroundTextures > 0;
+}
 
 std::vector<PackageInfo> findPackages(const std::string& dir)
 {
@@ -96,13 +128,14 @@ std::vector<PackageInfo> findPackages(const std::string& dir)
 
 std::optional<unsigned> choosePackage(const std::vector<PackageInfo>& packages, const std::string& wantedId)
 {
-    if(packages.empty())
+    const std::vector<const PackageInfo*> candidates = filterTexturePacks(getPointers(packages));
+    if(candidates.empty())
         return std::nullopt;
-    const auto findIndex = [&packages](auto predicate) -> std::optional<unsigned> {
-        const std::ptrdiff_t index = helpers::indexOfIf(packages, predicate);
-        if(index < 0)
+    const auto findIndex = [&packages, &candidates](auto predicate) -> std::optional<unsigned> {
+        const auto it = helpers::findIf(candidates, [&predicate](const PackageInfo* info) { return predicate(*info); });
+        if(it == candidates.end())
             return std::nullopt;
-        return static_cast<unsigned>(index);
+        return static_cast<unsigned>(*it - packages.data());
     };
     if(!wantedId.empty())
     {
@@ -113,12 +146,13 @@ std::optional<unsigned> choosePackage(const std::vector<PackageInfo>& packages, 
         return index;
     if(const auto index = findIndex([](const PackageInfo& info) { return !info.isExperimental; }))
         return index;
-    return 0u;
+    return static_cast<unsigned>(candidates.front() - packages.data());
 }
 
-bool loadPackages(const std::string& dir, const std::string& wantedId)
+bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId)
 {
     packages = findPackages(dir);
+    groundPackageId.clear();
     const std::optional<unsigned> chosen = choosePackage(packages, wantedId);
     if(!chosen)
     {
@@ -130,12 +164,26 @@ bool loadPackages(const std::string& dir, const std::string& wantedId)
     const PackageInfo& info = packages[*chosen];
     if(!wantedId.empty() && info.id != wantedId)
         LOG.write("HD assets: no package %1%, using %2%\n") % wantedId % info.id;
+    if(!wantedGroundId.empty() && !selectGroundPackage(wantedGroundId))
+        LOG.write("HD assets: the ground stays original\n");
     return load(info.dir);
 }
 
 const std::vector<PackageInfo>& getPackages()
 {
     return packages;
+}
+
+std::vector<const PackageInfo*> getTexturePacks()
+{
+    return filterTexturePacks(getPointers(packages));
+}
+
+std::vector<const PackageInfo*> getGroundPackages()
+{
+    std::vector<const PackageInfo*> result = getPointers(packages);
+    helpers::eraseIf(result, [](const PackageInfo* info) { return !hasGround(*info); });
+    return result;
 }
 
 const PackageInfo* getActivePackage()
@@ -148,33 +196,54 @@ const PackageInfo* getActivePackage()
 
 bool selectPackage(const std::string& id)
 {
-    const auto it = helpers::findIf(packages, [&id](const PackageInfo& info) { return info.id == id; });
-    if(it == packages.end())
+    const std::vector<const PackageInfo*> texturePacks = getTexturePacks();
+    const auto it = helpers::findIf(texturePacks, [&id](const PackageInfo* info) { return info->id == id; });
+    if(it == texturePacks.end())
     {
-        LOG.write("HD assets: no package %1%\n") % id;
+        LOG.write("HD assets: no texture pack %1%\n") % id;
         return false;
     }
-    if(&*it == getActivePackage())
+    const PackageInfo& package = **it;
+    if(&package == getActivePackage())
         return true;
     const bool wasShown = isShown();
     // Fails before it drops the active package if the description cannot be read
-    if(!load(it->dir))
+    if(!load(package.dir))
         return false;
     setShown(wasShown);
     repeatPreload();
-    LOG.write("HD assets: switched to package %1% \"%2%\"\n") % it->id % it->title;
+    LOG.write("HD assets: switched to package %1% \"%2%\"\n") % package.id % package.title;
     return true;
 }
 
-std::string getNextPackageId()
+bool selectGroundPackage(const std::string& id)
 {
-    if(packages.empty())
-        return "";
-    const PackageInfo* active = getActivePackage();
-    if(!active)
-        return packages.front().id;
-    const auto next = static_cast<size_t>(active - packages.data()) + 1;
-    return packages[next % packages.size()].id;
+    if(id.empty())
+    {
+        if(!groundPackageId.empty())
+            LOG.write("HD assets: original ground\n");
+        groundPackageId.clear();
+        return true;
+    }
+    const auto it =
+      helpers::findIf(packages, [&id](const PackageInfo& info) { return info.id == id && hasGround(info); });
+    if(it == packages.end())
+    {
+        LOG.write("HD assets: no package %1% with ground textures\n") % id;
+        return false;
+    }
+    if(groundPackageId != id)
+        LOG.write("HD assets: ground from package %1% \"%2%\"\n") % it->id % it->title;
+    groundPackageId = id;
+    return true;
+}
+
+const PackageInfo* getGroundPackage()
+{
+    if(groundPackageId.empty())
+        return nullptr;
+    const auto it = helpers::findIf(packages, [](const PackageInfo& info) { return info.id == groundPackageId; });
+    return it == packages.end() ? nullptr : &*it;
 }
 
 } // namespace hdAssets

@@ -190,6 +190,10 @@ msgstr ""
 msgid "Ground details"
 msgstr ""
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Ground textures"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Ground details overall"
 msgstr ""
@@ -217,14 +221,6 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "HD graphics (F6)"
-msgstr ""
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "HD ground textures"
-msgstr ""
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "HD ground textures of the package"
 msgstr ""
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
@@ -354,15 +350,12 @@ msgstr ""
 msgid "New look (F5)"
 msgstr ""
 
-#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Next texture pack, saved in [graphics_mod] hd_package_id"
-msgstr ""
-
 #: libs/s25main/graphicsMod/light/switches.inc
 msgid "Objects shade each other (0 off, G-buffer)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/ColourWorld.cpp
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Original"
 msgstr ""
 

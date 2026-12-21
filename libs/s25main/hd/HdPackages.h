@@ -11,7 +11,9 @@
 /// Several HD packages in one folder (--hd <dir>): the folder is a single package if it has a description hd.json,
 /// else every direct sub folder with one is a package. One package is loaded at a time (hdAssets::load), another one
 /// can replace it in the running game. A graphic the active package has no HD version of is drawn as the original,
-/// never from another package. Display only: nothing here touches game state, savegames, replays or network.
+/// never from another package. The ground textures of a package (block "boden", graphicsMod::hdGround) are chosen apart
+/// from it: any package with ground textures, or none for the original ground. A package with ground textures only is
+/// not one to choose the graphics from. Display only: nothing here touches game state, savegames, replays or network.
 namespace hdAssets {
 
 /// Id of the package chosen when no valid one is wanted
@@ -27,27 +29,44 @@ struct PackageInfo
     bool isExperimental = false;
     std::string dir;
     unsigned numEntries = 0;
+    /// Elements of the block "boden": ground textures
+    unsigned numGroundTextures = 0;
 };
+
+/// True for a package to choose the graphics from: it has graphics or no ground textures
+bool isTexturePack(const PackageInfo& package);
+/// True for a package to choose the ground textures from
+bool hasGround(const PackageInfo& package);
 
 /// Packages of the folder sorted by id, empty if it has none. A package whose description cannot be read and a second
 /// package with the same id are left out (with a log line).
 std::vector<PackageInfo> findPackages(const std::string& dir);
-/// Index of the package with the wanted id, else of DEFAULT_PACKAGE_ID, else of the first package that is not
-/// experimental, else of the first one; nullopt without packages
+/// Index of the texture pack with the wanted id, else of DEFAULT_PACKAGE_ID, else of the first one that is not
+/// experimental, else of the first one; nullopt without packages. Without texture packs the same among all packages,
+/// so the HD key still shows and hides the ground textures.
 std::optional<unsigned> choosePackage(const std::vector<PackageInfo>& packages, const std::string& wantedId);
 
-/// Find the packages of the folder and load the chosen one (choosePackage). Returns false if the folder has no package
-/// or the chosen one cannot be loaded.
-bool loadPackages(const std::string& dir, const std::string& wantedId);
+/// Find the packages of the folder, load the chosen one (choosePackage) and choose the ground package with the id
+/// wantedGroundId (empty or unknown: none). Returns false if the folder has no package or the chosen one cannot be
+/// loaded.
+bool loadPackages(const std::string& dir, const std::string& wantedId, const std::string& wantedGroundId = "");
 /// Packages found by the last loadPackages
 const std::vector<PackageInfo>& getPackages();
+/// Packages of getPackages to choose the graphics from (choosePackage)
+std::vector<const PackageInfo*> getTexturePacks();
+/// Packages of getPackages with ground textures
+std::vector<const PackageInfo*> getGroundPackages();
 /// Package loaded now, nullptr without one
 const PackageInfo* getActivePackage();
-/// Load the package with this id instead of the active one and create its textures (repeatPreload). HD stays shown or
-/// hidden as before. Returns false and keeps the active package for an unknown id or a package that cannot be loaded.
+/// Load the texture pack with this id instead of the active one and create its textures (repeatPreload). HD stays shown
+/// or hidden as before. Returns false and keeps the active package for an unknown id or a package that cannot be
+/// loaded.
 bool selectPackage(const std::string& id);
-/// Id of the package after the active one in the order of the ids (the first one after the last), empty without
-/// packages
-std::string getNextPackageId();
+/// Draw the ground with the textures of the package with this id, empty id: the original ground. Returns false and
+/// keeps the choice for an id that is no package with ground textures. The textures are loaded when the ground is
+/// drawn.
+bool selectGroundPackage(const std::string& id);
+/// Package chosen for the ground, nullptr: the original ground
+const PackageInfo* getGroundPackage();
 
 } // namespace hdAssets

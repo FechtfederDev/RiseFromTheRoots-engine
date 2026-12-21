@@ -104,6 +104,8 @@ BOOST_AUTO_TEST_CASE(SaveAndLoadPackagesAndKeys)
 {
     GraphicsModSettings settings;
     settings.hdPackage = "/data/hd/test";
+    settings.hdPackageId = "oshd";
+    settings.hdGroundPackageId = "boden-a";
     settings.lookPackage = "/data/look/farbe";
     settings.overlayFont = "/data/font.ttf";
     settings.wallLightK = -35;
@@ -121,6 +123,8 @@ BOOST_AUTO_TEST_CASE(SaveAndLoadPackagesAndKeys)
 
     const GraphicsModSettings loaded = loadSection(section);
     BOOST_TEST(loaded.hdPackage == "/data/hd/test");
+    BOOST_TEST(loaded.hdPackageId == "oshd");
+    BOOST_TEST(loaded.hdGroundPackageId == "boden-a");
     BOOST_TEST(loaded.lookPackage == "/data/look/farbe");
     BOOST_TEST(loaded.overlayFont == "/data/font.ttf");
     BOOST_TEST(loaded.wallLightK == -35);

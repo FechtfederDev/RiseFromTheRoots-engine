@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "HdGround.h"
-#include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/Glsl.h"
@@ -20,7 +19,6 @@
 #include <unordered_map>
 
 namespace graphicsMod::hdGround {
-namespace reg = graphicsMod::reg;
 
 namespace {
     const graphicsMod::glsl::Source GLSL("terrain/HdGround.glsl");
@@ -114,13 +112,6 @@ namespace {
         return repeats / periodPx;
     }
 } // namespace
-
-bool isOn()
-{
-    // (the switch is looked up by its key: without it the ground keeps its original textures)
-    static const reg::Entry* const entry = reg::find(SWITCH_KEY);
-    return entry && reg::value(reg::keyOf(*entry)) > 0;
-}
 
 std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description)
 {
