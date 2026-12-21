@@ -13,7 +13,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
 #include "figures/nofPassiveSoldier.h"
-#include "graphicsMod/farview/FarViewMapTable.h"
+#include "graphicsMod/farview/FarViewMilitaryDrawings.h"
 #include "graphicsMod/farview/FarViewMilitaryNotes.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
@@ -21,6 +21,7 @@
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "helpers/containerUtils.h"
+#include "helpers/format.hpp"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
@@ -29,57 +30,104 @@
 #include "world/GameWorld.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
+#include "gameTypes/JobTypes.h"
 #include "gameData/BuildingProperties.h"
 #include "gameData/JobConsts.h"
 #include "gameData/SettingTypeConv.h"
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace graphicsMod::farView::militaryPanel {
 
 namespace {
     namespace tok = uiTokens;
-    /// The fields of the types and ranks: as those of the window of the goods (FarViewGoodsPanel), six side by side
-    constexpr int COLUMNS = 6;
-    constexpr Extent CELL_SIZE(38, 46);
+    namespace drawings = militaryDrawings;
+    using militaryNotes::getScale;
+    using militaryNotes::Setting;
+    using uiPainter::RectF;
+
+    constexpr int WIDTH = 300;
+    constexpr int PAD = 12;
+    constexpr int INNER = WIDTH - 2 * PAD;
+    constexpr int HEADING_HEIGHT = 22;
+    /// Space between the sections
+    constexpr int SECTION_GAP = 8;
+    /// The fields of the types and the ranks: the picture over its number
+    constexpr int CELL_HEIGHT = 46;
     constexpr int PICTURE_SIZE = 26;
     constexpr int AMOUNT_HEIGHT = 16;
-    constexpr int HEADING_HEIGHT = 22;
-    constexpr int PAD = 10;
-    /// A row of a setting: as high as its pictures of fewer and more, the steps of its bar a little apart
-    constexpr int SETTING_HEIGHT = 22;
-    constexpr int SETTING_GAP = 3;
-    constexpr int STEP_GAP = 2;
-    /// Space between the sections
-    constexpr int SECTION_GAP = 6;
-    /// The note under the bar of a setting: one line of small text
-    constexpr int NOTE_HEIGHT = 14;
-    constexpr float NOTE_TEXT_SIZE = 11.f;
-    /// The text of the tabs, as that of the rows; the line under the chosen tab is thicker
-    constexpr float TAB_TEXT_SIZE = 13.f;
+    /// The soldiers by their ranks and beside them the coins
+    constexpr int RANK_CELL_WIDTH = 40;
+    constexpr int COINS_GAP = 12;
+    constexpr Extent COINS_BUTTON_SIZE(44, 30);
+    constexpr int COINS_PICTURE_PAD = 4;
+    constexpr int COINS_STATE_HEIGHT = 14;
+    /// The tabs of the settings and the diplomacy
+    constexpr int TAB_HEIGHT = 26;
+    constexpr float TAB_TEXT_SIZE = 14.f;
     constexpr float CHOSEN_TAB_LINE_WIDTH = 2.f;
+    /// A section of the settings: its heading without a line, at its right what the setting does now
+    constexpr int SECTION_HEADING_HEIGHT = 20;
+    constexpr float SUMMARY_TEXT_SIZE = 11.f;
+    /// Small texts under a slider or a heading
+    constexpr int NOTE_HEIGHT = 14;
+    constexpr float NOTE_TEXT_SIZE = 10.f;
+    /// A row of the occupation of a zone: the symbol, the name over its meaning, the places over the slider, the
+    /// number of soldiers
+    constexpr int ZONE_ROW_HEIGHT = 34;
+    constexpr Extent ZONE_SYMBOL_SIZE(30, 26);
+    constexpr int ZONE_NAME_WIDTH = 96;
+    constexpr int ZONE_AMOUNT_WIDTH = 30;
+    constexpr int ZONE_FIGURES_HEIGHT = 20;
+    constexpr float ZONE_NAME_TEXT_SIZE = 13.f;
+    /// The track of a slider, as high as its handle
+    constexpr int TRACK_HEIGHT = 12;
+    /// The soldiers of a fortress in the attack and the tiles of the active defence and of the primary defender
+    constexpr int ATTACK_FIGURES_HEIGHT = 24;
+    constexpr int TILE_HEIGHT = 34;
+    constexpr int TILE_GAP = 4;
+    constexpr float ATTACK_FIGURE_SCALE = 0.65f;
+    constexpr float TILE_FIGURE_SCALE = 0.75f;
+    constexpr float CHOSEN_TILE_LINE_WIDTH = 2.f;
+    /// The button of the statistics at the bottom
+    constexpr Extent STATISTICS_BUTTON_SIZE(132, 26);
+    constexpr int CHART_SYMBOL_SIZE = 14;
     /// Tooltips of the settings and the treaties break into lines this wide, in pixels of the interface
     constexpr int TOOLTIP_WIDTH = 320;
     /// The tab chosen, until the end of the game
     Tab chosenTab = Tab::Settings;
-    /// The pictures of fewer and more of the settings in the window of the military settings (iwMilitary): numbers of
-    /// "io", those from 1000 on of "io_new"
-    constexpr std::array<std::array<unsigned, 2>, NUM_SETTINGS> SETTING_PICTURES = {
-      {{119, 120}, {121, 122}, {123, 124}, {209, 210}, {129, 130}, {127, 128}, {1000, 1001}, {125, 126}}};
-    constexpr unsigned NEW_PICTURES = 1000;
-    /// The settings the game hides by its options (as iwMilitary does)
-    constexpr unsigned DEFENDERS_SETTING = 2;
     /// The choices of the addon of the defenders (AddonDefenderBehavior): 1 hides their setting, 2 limits the soldiers
     /// a building under attack calls to it
     constexpr unsigned HIDING_DEFENDERS = 1;
     constexpr unsigned LIMITING_REOCCUPATION = 2;
-    constexpr unsigned HARBOR_SETTING = 6;
-    /// The button of the coins: the coin of the window of a military building in it with free space round it
-    constexpr Extent COINS_BUTTON_SIZE(44, 32);
-    constexpr int COINS_PICTURE_PAD = 4;
+    /// A zone of the occupation: its name, what it means and its symbol (the harbours have the picture of the window
+    /// of the military settings instead)
+    struct ZoneInfo
+    {
+        Setting setting;
+        const char* name;
+        const char* meaning;
+        std::optional<militaryDrawings::Zone> symbol;
+    };
+    /// The zones from the border inwards, the harbours between the centre and the interior as the game ranks them
+    constexpr std::array<ZoneInfo, 4> ZONES = {
+      {{Setting::Border, gettext_noop("Border"), gettext_noop("touches enemy land"), militaryDrawings::Zone::Border},
+       {Setting::Centre, gettext_noop("Center of country"), gettext_noop("in reach of attacks"),
+        militaryDrawings::Zone::Centre},
+       {Setting::Harbours, gettext_noop("Harbours"), gettext_noop("near harbour points"), std::nullopt},
+       {Setting::Interior, gettext_noop("Inland"), gettext_noop("no enemy near"), militaryDrawings::Zone::Interior}}};
+    const ZoneInfo& getZoneInfo(const Setting setting)
+    {
+        const auto* info = helpers::findIf(ZONES, [setting](const ZoneInfo& zone) { return zone.setting == setting; });
+        RTTR_Assert(info != ZONES.end());
+        return *info;
+    }
     /// The coin as the button of the window of a military building shows it while the building takes coins (number of
     /// "io"; the game shows another picture while it takes none, here the stroke over the coin tells that)
     constexpr unsigned COIN_PICTURE = 227;
+    /// The picture of the harbours in the window of the military settings (number of "io_new")
+    constexpr unsigned HARBOUR_PICTURE = 1;
     /// The stroke over the coin: its width and the width of the dark edge under it that lifts it from the coin
     constexpr float STROKE_WIDTH = 3.5f;
     constexpr float STROKE_EDGE_WIDTH = 5.5f;
@@ -90,23 +138,20 @@ namespace {
     /// The first of the bitmaps of the ranks in the map textures (as the window of a military building draws them)
     constexpr unsigned RANK_TEXTURE = 2321;
 
-    uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
+    unsigned getIndex(const Setting setting) { return static_cast<unsigned>(setting); }
 
-    Position getCentre(const Rect& rect)
-    {
-        return Position(rect.left + static_cast<int>(rect.getSize().x) / 2,
-                        rect.top + static_cast<int>(rect.getSize().y) / 2);
-    }
+    Position getCentre(const Rect& rect) { return panels::getCentre(rect); }
 
-    ITexture* getSettingPicture(const unsigned picture)
+    /// The rectangle from the top left of first to the bottom right of last
+    Rect span(const Rect& first, const Rect& last)
     {
-        return picture >= NEW_PICTURES ? LOADER.getImageN("io_new", picture - NEW_PICTURES) :
-                                         LOADER.getImageN("io", picture);
+        return Rect(first.getOrigin(), Extent(static_cast<unsigned>(last.right - first.left),
+                                              static_cast<unsigned>(last.bottom - first.top)));
     }
 
     void drawCell(const Rect& cell, ITexture* picture, const unsigned amount, const bool isChosen)
     {
-        const uiPainter::RectF r = toRect(cell).grown(-1.f);
+        const RectF r = uiPainter::toRectF(cell).grown(-1.f);
         if(isChosen)
         {
             uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
@@ -122,24 +167,26 @@ namespace {
                          amount == 0 ? tok::BAD : tok::TEXT);
     }
 
-    void drawSetting(const Rect& row, const unsigned setting, const unsigned value)
+    /// A text at the right of rect, centred in its height
+    void drawRightText(const Rect& rect, const std::string& text, const float size, const tok::Rgba color)
     {
-        const SettingRow parts = getSettingRow(row);
-        for(const auto& [box, picture] :
-            {std::pair(parts.fewer, SETTING_PICTURES[setting][0]), std::pair(parts.more, SETTING_PICTURES[setting][1])})
-        {
-            if(ITexture* texture = getSettingPicture(picture))
-                panels::drawFittedPicture(*texture, box);
-        }
-        const unsigned scale = MILITARY_SETTINGS_SCALE[setting];
-        const float stepWidth = (static_cast<float>(parts.bar.getSize().x) + STEP_GAP) / static_cast<float>(scale);
-        const uiPainter::RectF bar = toRect(parts.bar);
-        for(unsigned step = 0; step < scale; step++)
-        {
-            const float left = bar.left + (stepWidth * static_cast<float>(step));
-            const uiPainter::RectF r{left, bar.top + 4.f, left + stepWidth - STEP_GAP, bar.bottom - 4.f};
-            uiPainter::fillRoundRect(r, tok::RADIUS, step < value ? tok::ORNAMENT : tok::LINE);
-        }
+        panels::drawText(uiFont::Face::Text, size, DrawPoint(rect.right, panels::getCentreY(rect)), text,
+                         FontStyle::RIGHT | FontStyle::VCENTER, color);
+    }
+
+    void drawLeftText(const Rect& rect, const std::string& text, const float size, const tok::Rgba color)
+    {
+        panels::drawText(uiFont::Face::Text, size, DrawPoint(rect.left, panels::getCentreY(rect)), text,
+                         FontStyle::LEFT | FontStyle::VCENTER, color);
+    }
+
+    /// A text at the left of rect, smaller where it would be wider than rect
+    void drawFittedText(const Rect& rect, const std::string& text, const float size, const tok::Rgba color)
+    {
+        const int width = panels::getTextWidth(text, size);
+        const float fitted =
+          width > 0 ? std::min(size, size * static_cast<float>(rect.getSize().x) / static_cast<float>(width)) : size;
+        drawLeftText(rect, text, fitted, color);
     }
 
     std::string getCoinsTooltip(const Coins coins)
@@ -154,15 +201,27 @@ namespace {
         return {};
     }
 
-    /// The button of the coins as the button of the standard values of the window at the right of the goods, with the
-    /// coin in it: struck through in red while no military building takes coins, in amber while only some do
+    std::string getCoinsState(const Coins coins)
+    {
+        switch(coins)
+        {
+            case Coins::None: return _("no buildings");
+            case Coins::On: return _("accepted");
+            case Coins::Off: return _("refused");
+            case Coins::Mixed: return _("partly");
+        }
+        return {};
+    }
+
+    /// The button of the coins with the coin in it: struck through in red while no military building takes coins, in
+    /// amber while only some do
     void drawCoins(const Rect& button, const Coins coins, const bool isChangeable)
     {
-        const uiPainter::RectF r = toRect(button);
+        const RectF r = uiPainter::toRectF(button);
         const bool isHovered = isChangeable && coins != Coins::None && isPointInRect(VIDEODRIVER.getMousePos(), button);
         uiPainter::fillRoundRect(r, tok::RADIUS, isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED);
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isHovered ? tok::ORNAMENT : tok::LINE);
-        const uiPainter::RectF inner = r.grown(-static_cast<float>(COINS_PICTURE_PAD));
+        const RectF inner = r.grown(-static_cast<float>(COINS_PICTURE_PAD));
         const Rect pictureBox(button.getOrigin() + Position(COINS_PICTURE_PAD, COINS_PICTURE_PAD),
                               button.getSize() - Extent(2 * COINS_PICTURE_PAD, 2 * COINS_PICTURE_PAD));
         if(ITexture* coin = LOADER.getImageN("io", COIN_PICTURE))
@@ -178,23 +237,42 @@ namespace {
                         coins == Coins::Off ? STROKE_OFF : tok::WARN);
     }
 
-    /// A tab as a heading in the text of the rows, the chosen one in the colour of the choice over a thicker line
+    /// A tab: its name centred, the chosen one in the colour of the choice over a thicker line
     void drawTab(const Rect& tab, const std::string& name, const bool isChosen)
     {
         const bool isHovered = !isChosen && isPointInRect(VIDEODRIVER.getMousePos(), tab);
         const tok::Rgba color = isChosen ? tok::TEXT_SELECTED : (isHovered ? tok::TEXT : tok::TEXT_QUIET);
         panels::drawText(uiFont::Face::Text, TAB_TEXT_SIZE, getCentre(tab), name,
                          FontStyle::CENTER | FontStyle::VCENTER, color);
-        const uiPainter::RectF r = toRect(tab);
+        const RectF r = uiPainter::toRectF(tab);
         const float lineWidth = isChosen ? CHOSEN_TAB_LINE_WIDTH : tok::LINE_WIDTH;
         uiPainter::line(r.left, r.bottom - lineWidth / 2.f, r.right, r.bottom - lineWidth / 2.f, lineWidth,
-                        isChosen ? tok::ORNAMENT : tok::LINE);
+                        isChosen ? tok::ACCENT : tok::LINE);
     }
 
-    void drawNote(const Rect& note, const std::string& text)
+    /// A tile of the active defence or of the primary defender
+    void drawTile(const Rect& tile, const bool isLit, const bool isChosen)
     {
-        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, DrawPoint(note.left, panels::getCentreY(note)), text,
-                         FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+        const RectF r = uiPainter::toRectF(tile);
+        if(isChosen)
+        {
+            uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
+            uiPainter::strokeRoundRect(r, tok::RADIUS, CHOSEN_TILE_LINE_WIDTH, tok::ACCENT);
+            return;
+        }
+        uiPainter::fillRoundRect(r, tok::RADIUS, isLit ? tok::BAR : tok::SURFACE);
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::LINE);
+    }
+
+    std::array<Rect, NUM_RANKS> getTiles(const Rect& row)
+    {
+        std::array<Rect, NUM_RANKS> tiles;
+        const int width = (static_cast<int>(row.getSize().x) - (static_cast<int>(NUM_RANKS) - 1) * TILE_GAP)
+                          / static_cast<int>(NUM_RANKS);
+        for(unsigned i = 0; i < NUM_RANKS; i++)
+            tiles[i] = Rect(Position(row.left + static_cast<int>(i) * (width + TILE_GAP), row.top),
+                            Extent(width, row.getSize().y));
+        return tiles;
     }
 
     std::array<bool, NUM_SETTINGS> getShownSettings(const GamePlayer& player)
@@ -202,8 +280,8 @@ namespace {
         std::array<bool, NUM_SETTINGS> shown{};
         shown.fill(true);
         const GlobalGameSettings& settings = player.getGameWorld().getGGS();
-        shown[DEFENDERS_SETTING] = settings.getSelection(AddonId::DEFENDER_BEHAVIOR) != HIDING_DEFENDERS;
-        shown[HARBOR_SETTING] = settings.isEnabled(AddonId::SEA_ATTACK);
+        shown[getIndex(Setting::Defenders)] = settings.getSelection(AddonId::DEFENDER_BEHAVIOR) != HIDING_DEFENDERS;
+        shown[getIndex(Setting::Harbours)] = settings.isEnabled(AddonId::SEA_ATTACK);
         return shown;
     }
 
@@ -220,125 +298,167 @@ namespace {
     {
         return !GAMECLIENT.isReplayModeOn() && player.getPlayerId() == GAMECLIENT.getPlayerId();
     }
+
+    /// Lays out the window from origin down; the height of its content is the bottom of the last part
+    class Builder
+    {
+    public:
+        explicit Builder(const Position& origin) : origin_(origin), y_(origin.y + PAD) {}
+
+        Rect take(const int height, const int left = 0, const int width = INNER)
+        {
+            const Rect rect(Position(origin_.x + PAD + left, y_), Extent(width, height));
+            y_ += height;
+            return rect;
+        }
+        Rect peek(const int height, const int left = 0, const int width = INNER) const
+        {
+            return Rect(Position(origin_.x + PAD + left, y_), Extent(width, height));
+        }
+        void skip(const int height) { y_ += height; }
+        int getY() const { return y_; }
+        void setY(const int y) { y_ = y; }
+
+    private:
+        Position origin_;
+        int y_;
+    };
+
+    Slider makeSlider(const Setting setting, const Rect& above, const Rect& track)
+    {
+        return Slider{getIndex(setting), span(above, track), track};
+    }
+
+    SettingsPart layOutSettings(Builder& b, const std::array<bool, NUM_SETTINGS>& isSettingShown)
+    {
+        SettingsPart part;
+        part.occupationHeading = b.take(SECTION_HEADING_HEIGHT);
+        for(const ZoneInfo& info : ZONES)
+        {
+            const Setting zone = info.setting;
+            if(!isSettingShown[getIndex(zone)])
+                continue;
+            const Rect row = b.take(ZONE_ROW_HEIGHT);
+            ZoneRow zoneRow;
+            zoneRow.symbol =
+              Rect(Position(row.left, row.top + (ZONE_ROW_HEIGHT - ZONE_SYMBOL_SIZE.y) / 2), ZONE_SYMBOL_SIZE);
+            zoneRow.name = Rect(Position(zoneRow.symbol.right + 6, row.top), Extent(ZONE_NAME_WIDTH, ZONE_ROW_HEIGHT));
+            const int figuresLeft = zoneRow.name.right;
+            const int figuresWidth = row.right - ZONE_AMOUNT_WIDTH - figuresLeft;
+            zoneRow.figures = Rect(Position(figuresLeft, row.top), Extent(figuresWidth, ZONE_FIGURES_HEIGHT));
+            const Rect track(Position(figuresLeft, zoneRow.figures.bottom), Extent(figuresWidth, TRACK_HEIGHT));
+            zoneRow.amount =
+              Rect(Position(row.right - ZONE_AMOUNT_WIDTH, row.top), Extent(ZONE_AMOUNT_WIDTH, ZONE_ROW_HEIGHT));
+            zoneRow.slider = makeSlider(zone, zoneRow.figures, track);
+            part.zones.push_back(zoneRow);
+        }
+        b.skip(SECTION_GAP);
+        part.attackHeading = b.take(SECTION_HEADING_HEIGHT);
+        part.attackFigures = b.take(ATTACK_FIGURES_HEIGHT);
+        part.attack = makeSlider(Setting::Attackers, part.attackFigures, b.take(TRACK_HEIGHT));
+        part.attackLabels = b.take(NOTE_HEIGHT);
+        if(isSettingShown[getIndex(Setting::Defenders)])
+        {
+            b.skip(SECTION_GAP);
+            InterceptPart intercept;
+            intercept.heading = b.take(SECTION_HEADING_HEIGHT);
+            intercept.note = b.take(NOTE_HEIGHT);
+            intercept.tiles = b.take(TILE_HEIGHT);
+            intercept.slider = makeSlider(Setting::Defenders, intercept.tiles, b.take(TRACK_HEIGHT));
+            intercept.labels = b.take(NOTE_HEIGHT);
+            part.intercept = intercept;
+        }
+        b.skip(SECTION_GAP);
+        part.defenceHeading = b.take(SECTION_HEADING_HEIGHT);
+        part.defenceRanks = getTiles(b.take(TILE_HEIGHT));
+        b.skip(2);
+        part.defenceNote = b.take(NOTE_HEIGHT);
+        return part;
+    }
+
+    Layout layOut(const Position& origin, const std::array<bool, NUM_SETTINGS>& isSettingShown, const Extras& extras)
+    {
+        Layout layout;
+        Builder b(origin);
+        layout.buildingsHeading = b.take(HEADING_HEIGHT);
+        const int cellWidth = INNER / static_cast<int>(layout.buildings.size());
+        const Rect buildingsRow = b.take(CELL_HEIGHT);
+        for(size_t i = 0; i < layout.buildings.size(); i++)
+            layout.buildings[i] = Rect(Position(buildingsRow.left + static_cast<int>(i) * cellWidth, buildingsRow.top),
+                                       Extent(cellWidth, CELL_HEIGHT));
+        b.skip(SECTION_GAP);
+        const int ranksWidth = RANK_CELL_WIDTH * static_cast<int>(NUM_RANKS);
+        const int coinsLeft = ranksWidth + COINS_GAP;
+        const int coinsWidth = INNER - coinsLeft;
+        layout.coinsHeading = b.peek(HEADING_HEIGHT, coinsLeft, coinsWidth);
+        layout.soldiersHeading = b.take(HEADING_HEIGHT, 0, ranksWidth);
+        const Rect ranksRow = b.take(CELL_HEIGHT, 0, ranksWidth);
+        for(unsigned rank = 0; rank < NUM_RANKS; rank++)
+            layout.ranks[rank] = Rect(Position(ranksRow.left + static_cast<int>(rank) * RANK_CELL_WIDTH, ranksRow.top),
+                                      Extent(RANK_CELL_WIDTH, CELL_HEIGHT));
+        layout.coinsButton =
+          Rect(Position(layout.coinsHeading.left + (coinsWidth - static_cast<int>(COINS_BUTTON_SIZE.x)) / 2,
+                        ranksRow.top + 2),
+               COINS_BUTTON_SIZE);
+        layout.coinsState = Rect(Position(layout.coinsHeading.left, layout.coinsButton.bottom + 1),
+                                 Extent(coinsWidth, COINS_STATE_HEIGHT));
+        b.skip(SECTION_GAP);
+        layout.settingsTab = b.peek(TAB_HEIGHT, 0, INNER / 2);
+        layout.diplomacyTab = b.take(TAB_HEIGHT, INNER / 2, INNER - INNER / 2);
+        b.skip(SECTION_GAP);
+        const int contentTop = b.getY();
+        SettingsPart settings = layOutSettings(b, isSettingShown);
+        const int settingsBottom = b.getY();
+        b.setY(contentTop);
+        for(const unsigned char partner : extras.partners)
+        {
+            layout.diplomacy.push_back(diplomacy::getRow(b.take(diplomacy::ROW_HEIGHT).getOrigin(), INNER, partner));
+            b.skip(diplomacy::ROW_GAP);
+        }
+        b.setY(std::max(settingsBottom, b.getY()));
+        if(extras.tab == Tab::Settings)
+        {
+            layout.settings = std::move(settings);
+            layout.diplomacy.clear();
+        }
+        b.skip(SECTION_GAP + 2);
+        layout.statisticsButton =
+          b.take(static_cast<int>(STATISTICS_BUTTON_SIZE.y), (INNER - static_cast<int>(STATISTICS_BUTTON_SIZE.x)) / 2,
+                 static_cast<int>(STATISTICS_BUTTON_SIZE.x));
+        layout.frame = Rect(origin, Extent(WIDTH, b.getY() + PAD - origin.y));
+        return layout;
+    }
 } // namespace
 
 Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>& isSettingShown, const Extras& extras)
 {
-    Layout layout;
-    const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
-    // (laid out from the origin, then moved to its place)
-    const int inner = width - 2 * PAD;
-    int y = PAD;
-    const auto heading = [&]() {
-        const Rect rect(Position(PAD, y), Extent(inner, HEADING_HEIGHT));
-        y += HEADING_HEIGHT;
-        return rect;
-    };
-    const auto cell = [&](const size_t i) {
-        return Rect(Position(PAD + static_cast<int>(i) * static_cast<int>(CELL_SIZE.x), y), CELL_SIZE);
-    };
-    const statistics::HeadingRow buildingsRow = statistics::getHeadingRow(heading());
-    layout.buildingsHeading = buildingsRow.heading;
-    layout.statisticsButton = buildingsRow.button;
-    for(size_t i = 0; i < layout.buildings.size(); i++)
-        layout.buildings[i] = cell(i);
-    y += static_cast<int>(CELL_SIZE.y) + SECTION_GAP;
-    layout.soldiersHeading = heading();
-    for(size_t i = 0; i < layout.ranks.size(); i++)
-        layout.ranks[i] = cell(i);
-    y += static_cast<int>(CELL_SIZE.y) + SECTION_GAP;
-    layout.settingsHeading = heading();
-    const bool hasTabs = !extras.partners.empty();
-    const bool showsDiplomacy = hasTabs && extras.tab == Tab::Diplomacy;
-    if(hasTabs)
-    {
-        const Extent tabSize(static_cast<unsigned>(inner / 2), HEADING_HEIGHT);
-        layout.settingsTab = Rect(layout.settingsHeading.getOrigin(), tabSize);
-        layout.diplomacyTab = Rect(Position(layout.settingsTab->right, layout.settingsHeading.top), tabSize);
-    }
-    y += SETTING_GAP;
-    const int contentTop = y;
-    for(unsigned i = 0; i < NUM_SETTINGS; i++)
-    {
-        if(!isSettingShown[i])
-            continue;
-        layout.settings[i] = Rect(Position(PAD, y), Extent(inner, SETTING_HEIGHT));
-        y += SETTING_HEIGHT;
-        if(extras.hasNotes)
-        {
-            layout.notes[i] = Rect(Position(PAD, y), Extent(inner, NOTE_HEIGHT));
-            y += NOTE_HEIGHT;
-        }
-        y += SETTING_GAP;
-    }
-    if(hasTabs)
-    {
-        const auto numRows = static_cast<int>(extras.partners.size());
-        y = std::max(y, contentTop + (numRows * (diplomacy::ROW_HEIGHT + diplomacy::ROW_GAP)));
-    }
-    if(showsDiplomacy)
-    {
-        layout.settings = {};
-        layout.notes = {};
-    }
-    y += SECTION_GAP;
-    layout.coinsButton = Rect(Position((width - static_cast<int>(COINS_BUTTON_SIZE.x)) / 2, y), COINS_BUTTON_SIZE);
-    y += static_cast<int>(COINS_BUTTON_SIZE.y);
-    const int height = y + PAD;
-    layout.frame = panels::getFrame(screenSize, Extent(width, height));
-    const Position offset = layout.frame.getOrigin();
-    for(Rect* rect : {&layout.buildingsHeading, &layout.statisticsButton, &layout.soldiersHeading,
-                      &layout.settingsHeading, &layout.coinsButton})
-        rect->move(offset);
-    for(Rect& rect : layout.buildings)
-        rect.move(offset);
-    for(Rect& rect : layout.ranks)
-        rect.move(offset);
-    for(auto* rows : {&layout.settings, &layout.notes})
-    {
-        for(std::optional<Rect>& rect : *rows)
-        {
-            if(rect)
-                rect->move(offset);
-        }
-    }
-    for(std::optional<Rect>* tab : {&layout.settingsTab, &layout.diplomacyTab})
-    {
-        if(*tab)
-            (*tab)->move(offset);
-    }
-    if(showsDiplomacy)
-    {
-        Position origin = offset + Position(PAD, contentTop);
-        for(const unsigned char partner : extras.partners)
-        {
-            layout.diplomacy.push_back(diplomacy::getRow(origin, inner, partner));
-            origin.y += diplomacy::ROW_HEIGHT + diplomacy::ROW_GAP;
-        }
-    }
-    return layout;
+    const Extent size = layOut(Position(0, 0), isSettingShown, extras).frame.getSize();
+    return layOut(panels::getFrame(screenSize, size).getOrigin(), isSettingShown, extras);
 }
 
-SettingRow getSettingRow(const Rect& row)
-{
-    const unsigned side = row.getSize().y;
-    const Extent pictureSize(side, side);
-    const Rect fewer(row.getOrigin(), pictureSize);
-    const Rect more(Position(row.right - static_cast<int>(side), row.top), pictureSize);
-    const Rect bar(Position(fewer.right + STEP_GAP * 2, row.top),
-                   Extent(static_cast<unsigned>(more.left - fewer.right - STEP_GAP * 4), side));
-    return SettingRow{fewer, bar, more};
-}
-
-unsigned getValueAt(const Rect& bar, const int x, const unsigned scale)
+unsigned getStepAt(const Rect& track, const int x, const unsigned scale)
 {
     RTTR_Assert(scale > 0);
-    const int width = std::max(static_cast<int>(bar.getSize().x), 1);
-    const int step = std::clamp((x - bar.left) * static_cast<int>(scale) / width, 0, static_cast<int>(scale) - 1);
-    return static_cast<unsigned>(step) + 1u;
+    const RectF r = uiPainter::toRectF(track);
+    const float left = drawings::getHandleX(r, 0, scale);
+    const float right = drawings::getHandleX(r, scale, scale);
+    const float step = (static_cast<float>(x) - left) / std::max(right - left, 1.f) * static_cast<float>(scale);
+    return static_cast<unsigned>(std::clamp(std::lround(step), 0l, static_cast<long>(scale)));
 }
 
-Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& settings)
+unsigned getDefenceValue(const unsigned rank)
+{
+    RTTR_Assert(rank < NUM_RANKS);
+    // The smallest value that gives the rank, the weakest at 0 (1 gives it as well)
+    for(unsigned value = 0; value <= getScale(Setting::Defence); value++)
+    {
+        if(militaryNotes::getDefenceRank(NUM_RANKS, value) == rank)
+            return value;
+    }
+    return getScale(Setting::Defence);
+}
+
+Hit getHit(const Layout& layout, const Position& pos)
 {
     if(!isPointInRect(pos, layout.frame))
         return Hit{};
@@ -354,25 +474,32 @@ Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& se
         if(isPointInRect(pos, layout.ranks[rank]))
             hit.rank = rank;
     }
-    for(unsigned i = 0; i < NUM_SETTINGS; i++)
+    const auto hitSlider = [&](const Slider& slider) {
+        if(!isPointInRect(pos, slider.area))
+            return;
+        hit.setting = slider.setting;
+        hit.value = getStepAt(slider.track, pos.x, MILITARY_SETTINGS_SCALE[slider.setting]);
+    };
+    if(layout.settings)
     {
-        if(!layout.settings[i] || !isPointInRect(pos, *layout.settings[i]))
-            continue;
-        const SettingRow row = getSettingRow(*layout.settings[i]);
-        const unsigned scale = MILITARY_SETTINGS_SCALE[i];
-        hit.setting = i;
-        if(isPointInRect(pos, row.fewer))
-            hit.value = settings[i] > 0 ? settings[i] - 1u : 0u;
-        else if(isPointInRect(pos, row.more))
-            hit.value = std::min<unsigned>(settings[i] + 1u, scale);
-        else
-            hit.value = getValueAt(row.bar, pos.x, scale);
+        for(const ZoneRow& zone : layout.settings->zones)
+            hitSlider(zone.slider);
+        hitSlider(layout.settings->attack);
+        if(layout.settings->intercept)
+            hitSlider(layout.settings->intercept->slider);
+        for(unsigned rank = 0; rank < NUM_RANKS; rank++)
+        {
+            if(!isPointInRect(pos, layout.settings->defenceRanks[rank]))
+                continue;
+            hit.setting = getIndex(Setting::Defence);
+            hit.value = getDefenceValue(rank);
+        }
     }
     hit.isCoins = isPointInRect(pos, layout.coinsButton);
     hit.isStatistics = isPointInRect(pos, layout.statisticsButton);
-    if(layout.settingsTab && isPointInRect(pos, *layout.settingsTab))
+    if(isPointInRect(pos, layout.settingsTab))
         hit.tab = Tab::Settings;
-    else if(layout.diplomacyTab && isPointInRect(pos, *layout.diplomacyTab))
+    else if(isPointInRect(pos, layout.diplomacyTab))
         hit.tab = Tab::Diplomacy;
     for(const diplomacy::Row& row : layout.diplomacy)
     {
@@ -380,6 +507,19 @@ Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& se
             hit.pact = button;
     }
     return hit;
+}
+
+bool changeSetting(const Hit& hit, MilitarySettings& settings, GameCommandFactory& factory)
+{
+    if(!hit.setting || settings[*hit.setting] == hit.value)
+        return false;
+    RTTR_Assert(hit.value <= MILITARY_SETTINGS_SCALE[*hit.setting]);
+    MilitarySettings changed = settings;
+    changed[*hit.setting] = static_cast<uint8_t>(hit.value);
+    if(!factory.ChangeMilitary(changed))
+        return false;
+    settings = changed;
+    return true;
 }
 
 Counts getCounts(const GamePlayer& player)
@@ -437,9 +577,6 @@ unsigned setCoins(const std::vector<nobMilitary*>& buildings, const bool accepts
 Extras getExtras(const GamePlayer& player)
 {
     Extras extras;
-    extras.hasNotes = mapTable::getParams().isShown;
-    if(!extras.hasNotes)
-        return extras;
     extras.partners = diplomacy::getPartners(diplomacy::getFacts(player.getGameWorld(), player.getPlayerId()));
     extras.tab = chosenTab;
     return extras;
@@ -449,6 +586,168 @@ bool isShown()
 {
     return isEnabled() && sitesShown() && showsMilitaryPlan();
 }
+
+namespace {
+    /// What the settings do in the buildings of the player, read for the texts and the figures
+    struct Now
+    {
+        const MilitarySettings& settings;
+        const militaryNotes::Effects& effects;
+        /// The places of a fortress of the nation, the largest military building
+        unsigned fortressTroops;
+    };
+
+    /// The x of the foot of figure i of count spread over the places of the steps of a slider on the track
+    float getFigureX(const Rect& track, const unsigned i, const unsigned count)
+    {
+        return drawings::getHandleX(uiPainter::toRectF(track), i, std::max(count, 2u) - 1u);
+    }
+
+    void drawZone(const ZoneRow& row, const Now& now)
+    {
+        const ZoneInfo& zone = getZoneInfo(Setting(row.slider.setting));
+        if(zone.symbol)
+            drawings::drawZoneSymbol(uiPainter::toRectF(row.symbol), *zone.symbol);
+        else if(ITexture* picture = LOADER.getImageN("io_new", HARBOUR_PICTURE))
+            panels::drawFittedPicture(*picture, row.symbol);
+        // The name and its meaning keep clear of the figures
+        const Rect upper(row.name.getOrigin(), Extent(row.name.getSize().x - 4, row.name.getSize().y / 2));
+        const Rect lower(Position(row.name.left, upper.bottom), upper.getSize());
+        drawFittedText(upper, _(zone.name), ZONE_NAME_TEXT_SIZE, tok::TEXT);
+        drawFittedText(lower, _(zone.meaning), NOTE_TEXT_SIZE, tok::TEXT_QUIET);
+        const unsigned value = now.settings[row.slider.setting];
+        const unsigned occupation = militaryNotes::getOccupation(now.fortressTroops, value);
+        for(unsigned i = 0; i < now.fortressTroops; i++)
+            drawings::drawSoldier(
+              PointF(getFigureX(row.slider.track, i, now.fortressTroops), static_cast<float>(row.figures.bottom - 1)),
+              static_cast<float>(row.figures.getSize().y - 2) / drawings::FIGURE_HEIGHT, drawings::BRONZE_LIGHT,
+              i < occupation);
+        drawings::drawSlider(uiPainter::toRectF(row.slider.track), value, getScale(zone.setting));
+        drawRightText(row.amount, helpers::format("%1%/%2%", occupation, now.fortressTroops), ZONE_NAME_TEXT_SIZE,
+                      tok::TEXT);
+    }
+
+    void drawAttack(const SettingsPart& part, const Now& now)
+    {
+        const unsigned value = now.settings[part.attack.setting];
+        const unsigned attackers = militaryNotes::getAttackers(now.fortressTroops, value);
+        const unsigned staying = now.fortressTroops - attackers;
+        panels::drawHeading(part.attackHeading, _("Attack"), tok::TEXT_TITLE);
+        drawRightText(part.attackHeading, helpers::format(_("%1% attackers, %2% defenders remain"), attackers, staying),
+                      SUMMARY_TEXT_SIZE, tok::TEXT);
+        const float cellWidth =
+          static_cast<float>(part.attackFigures.getSize().x) / static_cast<float>(std::max(now.fortressTroops, 1u));
+        const auto foot = static_cast<float>(part.attackFigures.bottom - 1);
+        for(unsigned i = 0; i < now.fortressTroops; i++)
+        {
+            const float centre =
+              static_cast<float>(part.attackFigures.left) + cellWidth * (static_cast<float>(i) + 0.5f);
+            if(i < staying)
+                drawings::drawSoldier(PointF(centre, foot), ATTACK_FIGURE_SCALE, drawings::BRONZE_LIGHT, true);
+            else
+                drawings::drawFighter(PointF(centre - 6.f, foot), ATTACK_FIGURE_SCALE, drawings::ATTACKER, true);
+        }
+        drawings::drawSlider(uiPainter::toRectF(part.attack.track), value, getScale(Setting::Attackers));
+        drawLeftText(part.attackLabels, _("always stays"), NOTE_TEXT_SIZE, tok::TEXT_QUIET);
+        drawRightText(part.attackLabels,
+                      helpers::format(_("the strongest attack, up to %1% in all"), now.effects.attackers),
+                      NOTE_TEXT_SIZE, tok::TEXT_QUIET);
+    }
+
+    void drawIntercept(const InterceptPart& part, const Now& now)
+    {
+        const unsigned value = now.settings[part.slider.setting];
+        const unsigned scale = getScale(Setting::Defenders);
+        panels::drawHeading(part.heading, _("Active defence"), tok::TEXT_TITLE);
+        drawRightText(part.heading, helpers::format(_("%1% of %2% attackers"), value, scale), SUMMARY_TEXT_SIZE,
+                      tok::TEXT);
+        drawLeftText(part.note, _("Soldiers of buildings nearby go out to meet attackers"), NOTE_TEXT_SIZE,
+                     tok::TEXT_QUIET);
+        const auto tiles = getTiles(part.tiles);
+        for(unsigned i = 0; i < tiles.size(); i++)
+        {
+            const bool isIntercepted = i < value;
+            drawTile(tiles[i], isIntercepted, false);
+            const PointF centre(static_cast<float>(getCentre(tiles[i]).x), static_cast<float>(tiles[i].bottom - 4));
+            if(isIntercepted)
+            {
+                drawings::drawFighter(centre - PointF(14.f, 0.f), TILE_FIGURE_SCALE, drawings::BRONZE_LIGHT, true);
+                drawings::drawFighter(centre + PointF(14.f, 0.f), TILE_FIGURE_SCALE, drawings::ENEMY, false);
+                drawings::drawSpark(centre - PointF(0.f, 16.f * TILE_FIGURE_SCALE), 5.f);
+            } else
+            {
+                drawings::drawGate(centre - PointF(12.f, 0.f), TILE_FIGURE_SCALE, drawings::BRONZE_LIGHT);
+                drawings::drawFighter(centre + PointF(16.f, 0.f), TILE_FIGURE_SCALE, drawings::ENEMY, false);
+            }
+        }
+        drawings::drawSlider(uiPainter::toRectF(part.slider.track), value, scale);
+        const Rect left(part.labels.getOrigin(), Extent(part.labels.getSize().x / 2, part.labels.getSize().y));
+        const Rect right(Position(left.right, part.labels.top), left.getSize());
+        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(left), _("intercepted on the way"),
+                         FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
+        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(right), _("fight at the gate"),
+                         FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
+    }
+
+    void drawDefence(const SettingsPart& part, const Now& now)
+    {
+        const unsigned chosen = militaryNotes::getDefenceRank(NUM_RANKS, now.settings[getIndex(Setting::Defence)]);
+        panels::drawHeading(part.defenceHeading, _("Primary defender"), tok::TEXT_TITLE);
+        drawRightText(part.defenceHeading, _(JOB_NAMES[SOLDIER_JOBS[chosen]]), SUMMARY_TEXT_SIZE + 2.f,
+                      tok::TEXT_SELECTED);
+        for(unsigned rank = 0; rank < NUM_RANKS; rank++)
+        {
+            const Rect& tile = part.defenceRanks[rank];
+            drawTile(tile, true, rank == chosen);
+            if(ITexture* picture = LOADER.getMapImage(RANK_TEXTURE + rank))
+                panels::drawPicture(*picture, tile);
+        }
+        drawLeftText(part.defenceNote, _("fights first at the gate and goes out for the active defence"),
+                     NOTE_TEXT_SIZE, tok::TEXT_QUIET);
+    }
+
+    void drawStatisticsButton(const Rect& button)
+    {
+        const RectF r = uiPainter::toRectF(button);
+        const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), button);
+        const bool isOpen = statistics::isOpen();
+        uiPainter::fillRoundRect(r, tok::RADIUS, isHovered || isOpen ? tok::SURFACE_HOVER : tok::SURFACE_RAISED);
+        uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isHovered || isOpen ? tok::ORNAMENT : tok::LINE);
+        const std::string name = _("Statistics");
+        const int textWidth = panels::getTextWidth(name, panels::BUTTON_TEXT_SIZE);
+        const int left = getCentre(button).x - (textWidth + CHART_SYMBOL_SIZE + 8) / 2;
+        const float top = static_cast<float>(panels::getCentreY(button)) - static_cast<float>(CHART_SYMBOL_SIZE) / 2.f;
+        drawings::drawChartSymbol(
+          RectF(static_cast<float>(left), top, static_cast<float>(left + CHART_SYMBOL_SIZE), top + CHART_SYMBOL_SIZE),
+          drawings::BRONZE_LIGHT);
+        panels::drawText(uiFont::Face::Text, panels::BUTTON_TEXT_SIZE,
+                         DrawPoint(left + CHART_SYMBOL_SIZE + 8, panels::getCentreY(button)), name,
+                         FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+    }
+
+    /// The meaning of the setting under the mouse as a tooltip
+    std::string getSettingTooltip(const SettingsPart& part, const Position& mouse, const GamePlayer& player,
+                                  const Now& now)
+    {
+        const bool isLimitingReoccupation =
+          player.getGameWorld().getGGS().getSelection(AddonId::DEFENDER_BEHAVIOR) == LIMITING_REOCCUPATION;
+        const auto tooltip = [&](const Setting setting) {
+            return militaryNotes::getTooltip(setting, now.settings, now.effects, isLimitingReoccupation);
+        };
+        for(const ZoneRow& row : part.zones)
+        {
+            if(isPointInRect(mouse, span(row.symbol, row.amount)))
+                return tooltip(Setting(row.slider.setting));
+        }
+        if(isPointInRect(mouse, span(part.attackHeading, part.attackLabels)))
+            return tooltip(Setting::Attackers);
+        if(part.intercept && isPointInRect(mouse, span(part.intercept->heading, part.intercept->labels)))
+            return tooltip(Setting::Defenders);
+        if(isPointInRect(mouse, span(part.defenceHeading, part.defenceNote)))
+            return tooltip(Setting::Defence);
+        return {};
+    }
+} // namespace
 
 void draw(const GamePlayer& player)
 {
@@ -460,7 +759,6 @@ void draw(const GamePlayer& player)
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
     panels::drawFrame(layout.frame);
     panels::drawHeadingLine(layout.buildingsHeading, _("Military buildings"), !choice.types.empty());
-    statistics::drawButton(layout.statisticsButton);
     for(size_t i = 0; i < layout.buildings.size(); i++)
     {
         const BuildingType type = militaryPlan::MILITARY_TYPES[i];
@@ -471,40 +769,43 @@ void draw(const GamePlayer& player)
     for(unsigned rank = 0; rank < NUM_RANKS; rank++)
         drawCell(layout.ranks[rank], LOADER.getMapImage(RANK_TEXTURE + rank), counts.soldiers[rank],
                  choice.hasRank(rank));
-    if(layout.settingsTab && layout.diplomacyTab)
-    {
-        drawTab(*layout.settingsTab, _("Settings"), extras.tab == Tab::Settings);
-        drawTab(*layout.diplomacyTab, _("Diplomacy"), extras.tab == Tab::Diplomacy);
-    } else
-        panels::drawHeadingLine(layout.settingsHeading, _("Military settings"), false);
-    const MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
+    const bool isPlayerChangeable = isChangeable(player);
+    const Coins coins = getCoins(getAcceptsCoins(player));
+    panels::drawHeadingLine(layout.coinsHeading, _("Coins"), false);
+    drawCoins(layout.coinsButton, coins, isPlayerChangeable);
+    panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, getCentre(layout.coinsState), getCoinsState(coins),
+                     FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
+    drawTab(layout.settingsTab, _("Settings"), extras.tab == Tab::Settings);
+    drawTab(layout.diplomacyTab, _("Diplomacy"), extras.tab == Tab::Diplomacy);
     const Position mouse = VIDEODRIVER.getMousePos();
     std::string tooltip;
-    const militaryNotes::Effects effects =
-      extras.hasNotes ? militaryNotes::getEffects(player, settings) : militaryNotes::Effects{};
-    const bool isLimitingReoccupation =
-      player.getGameWorld().getGGS().getSelection(AddonId::DEFENDER_BEHAVIOR) == LIMITING_REOCCUPATION;
-    for(unsigned i = 0; i < NUM_SETTINGS; i++)
+    if(layout.settings)
     {
-        if(!layout.settings[i])
-            continue;
-        drawSetting(*layout.settings[i], i, settings[i]);
-        if(!layout.notes[i])
-            continue;
-        const auto setting = militaryNotes::Setting(i);
-        drawNote(*layout.notes[i], militaryNotes::getNote(setting, settings, effects));
-        if(isPointInRect(mouse, *layout.settings[i]) || isPointInRect(mouse, *layout.notes[i]))
-            tooltip = militaryNotes::getTooltip(setting, settings, effects, isLimitingReoccupation);
+        const MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
+        const militaryNotes::Effects effects = militaryNotes::getEffects(player, settings);
+        const Now now{settings, effects, effects.maxTroops.back()};
+        panels::drawHeading(layout.settings->occupationHeading, _("Occupation"), tok::TEXT_TITLE);
+        drawRightText(layout.settings->occupationHeading, _("per fortress"), SUMMARY_TEXT_SIZE, tok::TEXT);
+        for(const ZoneRow& row : layout.settings->zones)
+            drawZone(row, now);
+        drawAttack(*layout.settings, now);
+        if(layout.settings->intercept)
+            drawIntercept(*layout.settings->intercept, now);
+        drawDefence(*layout.settings, now);
+        tooltip = getSettingTooltip(*layout.settings, mouse, player, now);
+    } else if(layout.diplomacy.empty())
+    {
+        const Rect note(Position(layout.settingsTab.left, layout.settingsTab.bottom + SECTION_GAP),
+                        Extent(INNER, NOTE_HEIGHT));
+        drawLeftText(note, _("No treaties are possible in this game"), SUMMARY_TEXT_SIZE, tok::TEXT_QUIET);
     }
-    const bool isPlayerChangeable = isChangeable(player);
     for(const diplomacy::Row& row : layout.diplomacy)
     {
         diplomacy::drawRow(row, player, isPlayerChangeable);
         if(const auto button = diplomacy::getButton(row, mouse))
             tooltip = diplomacy::getTooltip(*button, player);
     }
-    const Coins coins = getCoins(getAcceptsCoins(player));
-    drawCoins(layout.coinsButton, coins, isPlayerChangeable);
+    drawStatisticsButton(layout.statisticsButton);
     if(isPointInRect(mouse, layout.coinsButton))
         panels::drawTooltip(getCoinsTooltip(coins));
     else
@@ -517,8 +818,7 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
         return false;
     const GamePlayer& player = viewer.getPlayer();
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), getExtras(player));
-    MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
-    const Hit hit = getHit(layout, pos, settings);
+    const Hit hit = getHit(layout, pos);
     if(hit.isStatistics)
         statistics::setOpen(!statistics::isOpen());
     else if(hit.tab)
@@ -531,12 +831,10 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
         militaryPlan::chooseType(*hit.type);
     else if(hit.rank)
         militaryPlan::chooseRank(*hit.rank);
-    else if(hit.setting && isChangeable(player) && settings[*hit.setting] != hit.value)
+    else if(hit.setting)
     {
-        MilitarySettings changed = settings;
-        changed[*hit.setting] = static_cast<uint8_t>(hit.value);
-        if(GAMECLIENT.ChangeMilitary(changed))
-            settings = changed;
+        if(isChangeable(player))
+            changeSetting(hit, GAMECLIENT.visual_settings.military_settings, GAMECLIENT);
     } else if(hit.isCoins && isChangeable(player))
     {
         // All on unless all are on already: a mixed state becomes on

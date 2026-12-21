@@ -77,13 +77,17 @@ void drawFrame(const Rect& frame)
     uiPainter::strokeRoundRect(r, FRAME_RADIUS, tok::LINE_WIDTH, tok::ORNAMENT_FAINT);
 }
 
+void drawHeading(const Rect& rect, const std::string& name, const uiTokens::Rgba color)
+{
+    const std::string caption = uiFont::encode(uiFont::toUpper(uiFont::decode(name)));
+    drawText(uiFont::Face::Title, HEADING_TEXT_SIZE, DrawPoint(rect.left, getCentreY(rect)), caption,
+             FontStyle::LEFT | FontStyle::VCENTER, color);
+}
+
 void drawHeadingLine(const Rect& rect, const std::string& name, const bool isChosen)
 {
     namespace tok = uiTokens;
-    const std::string caption = uiFont::encode(uiFont::toUpper(uiFont::decode(name)));
-    const DrawPoint pos(rect.left, getCentreY(rect));
-    drawText(uiFont::Face::Title, HEADING_TEXT_SIZE, pos, caption, FontStyle::LEFT | FontStyle::VCENTER,
-             isChosen ? tok::TEXT_SELECTED : tok::TEXT_TITLE);
+    drawHeading(rect, name, isChosen ? tok::TEXT_SELECTED : tok::TEXT_TITLE);
     const uiPainter::RectF r = uiPainter::toRectF(rect);
     uiPainter::line(r.left, r.bottom - 1.f, r.right, r.bottom - 1.f, tok::LINE_WIDTH,
                     isChosen ? tok::ORNAMENT : tok::LINE);

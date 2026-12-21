@@ -164,56 +164,95 @@ BOOST_FIXTURE_TEST_CASE(TheFactsOfTheDiplomacyAreThoseOfTheGame, WorldWithGCExec
     BOOST_TEST(diplomacy::getPartners(diplomacy::getFacts(world, 0)).empty());
 }
 
-BOOST_AUTO_TEST_CASE(TheDiplomacyIsATabBesideTheSettingsOnlyWithPartners)
+BOOST_AUTO_TEST_CASE(TheDiplomacyIsATabBesideTheSettings)
 {
-    const militaryPanel::Layout plain = militaryPanel::getLayout(SCREEN, allSettings());
     militaryPanel::Extras extras;
-    extras.hasNotes = true;
-    const militaryPanel::Layout noted = militaryPanel::getLayout(SCREEN, allSettings(), extras);
-    // Without partners no tabs; the notes stand under the bars, the window is as wide
-    BOOST_TEST(!noted.settingsTab.has_value());
-    BOOST_TEST(!noted.diplomacyTab.has_value());
-    BOOST_TEST(noted.frame.getSize().x == plain.frame.getSize().x);
-    BOOST_TEST(noted.frame.getSize().y > plain.frame.getSize().y);
-    for(unsigned i = 0; i < militaryPanel::NUM_SETTINGS; i++)
-    {
-        BOOST_TEST_REQUIRE(noted.notes[i].has_value());
-        BOOST_TEST(!plain.notes[i].has_value());
-        BOOST_TEST(noted.notes[i]->top == noted.settings[i]->bottom);
-    }
+    extras.tab = militaryPanel::Tab::Diplomacy;
+    const militaryPanel::Layout noPartners = militaryPanel::getLayout(SCREEN, allSettings(), extras);
+    // Without partners the tab is there but empty
+    BOOST_TEST(!noPartners.settings.has_value());
+    BOOST_TEST(noPartners.diplomacy.empty());
+    BOOST_TEST(noPartners.settingsTab.right == noPartners.diplomacyTab.left);
+    extras.tab = militaryPanel::Tab::Settings;
     extras.partners = {1, 2, 3};
     const militaryPanel::Layout settingsTab = militaryPanel::getLayout(SCREEN, allSettings(), extras);
     extras.tab = militaryPanel::Tab::Diplomacy;
     const militaryPanel::Layout diplomacyTab = militaryPanel::getLayout(SCREEN, allSettings(), extras);
     for(const militaryPanel::Layout* layout : {&settingsTab, &diplomacyTab})
     {
-        BOOST_TEST_REQUIRE(layout->settingsTab.has_value());
-        BOOST_TEST_REQUIRE(layout->diplomacyTab.has_value());
-        BOOST_TEST(layout->settingsTab->right == layout->diplomacyTab->left);
+        BOOST_TEST(layout->settingsTab.right == layout->diplomacyTab.left);
         // The window stays where it is when the tab changes
         BOOST_TEST((layout->frame == settingsTab.frame));
         const auto centre = [](const Rect& r) { return r.getOrigin() + Position(r.getSize() / 2u); };
-        const militaryPanel::Hit hit = militaryPanel::getHit(*layout, centre(*layout->diplomacyTab), {});
+        const militaryPanel::Hit hit = militaryPanel::getHit(*layout, centre(layout->diplomacyTab));
         BOOST_TEST_REQUIRE(hit.tab.has_value());
         BOOST_TEST((*hit.tab == militaryPanel::Tab::Diplomacy));
     }
     BOOST_TEST(settingsTab.diplomacy.empty());
-    BOOST_TEST(settingsTab.settings.front().has_value());
+    BOOST_TEST(settingsTab.settings.has_value());
     BOOST_TEST_REQUIRE(diplomacyTab.diplomacy.size() == 3u);
-    BOOST_TEST(!diplomacyTab.settings.front().has_value());
+    BOOST_TEST(!diplomacyTab.settings.has_value());
+    BOOST_TEST((noPartners.frame == diplomacyTab.frame));
     for(size_t i = 0; i < diplomacyTab.diplomacy.size(); i++)
     {
         const diplomacy::Row& row = diplomacyTab.diplomacy[i];
         BOOST_TEST(row.player == extras.partners[i]);
         BOOST_TEST(
           (row.nonAggression.right <= diplomacyTab.frame.right && row.status.bottom < diplomacyTab.frame.bottom));
-        BOOST_TEST(row.status.bottom < diplomacyTab.coinsButton.top);
+        BOOST_TEST(row.status.bottom < diplomacyTab.statisticsButton.top);
         const Position inAlliance = row.alliance.getOrigin() + Position(row.alliance.getSize() / 2u);
-        const militaryPanel::Hit hit = militaryPanel::getHit(diplomacyTab, inAlliance, {});
+        const militaryPanel::Hit hit = militaryPanel::getHit(diplomacyTab, inAlliance);
         BOOST_TEST_REQUIRE(hit.pact.has_value());
         BOOST_TEST(hit.pact->player == row.player);
         BOOST_TEST((hit.pact->pact == PactType::TreatyOfAlliance));
     }
+}
+
+BOOST_FIXTURE_TEST_CASE(EachSliderAndRankSendsTheCommandOfTheWindowOfTheMilitarySettings, WorldWithGCExecution2P)
+{
+    const militaryPanel::Layout layout = militaryPanel::getLayout(SCREEN, allSettings());
+    BOOST_TEST_REQUIRE(layout.settings.has_value());
+    const militaryPanel::SettingsPart& part = *layout.settings;
+    std::vector<militaryPanel::Slider> sliders = {part.attack};
+    for(const militaryPanel::ZoneRow& row : part.zones)
+        sliders.push_back(row.slider);
+    BOOST_TEST_REQUIRE(part.intercept.has_value());
+    sliders.push_back(part.intercept->slider);
+    // Clicks along each slider from the left to the right and on each rank
+    std::vector<Position> clicks;
+    for(const militaryPanel::Slider& slider : sliders)
+    {
+        for(int x = slider.area.left; x < slider.area.right; x += 3)
+            clicks.emplace_back(x, slider.track.top + 1);
+    }
+    for(const Rect& tile : part.defenceRanks)
+        clicks.push_back(tile.getOrigin() + Position(tile.getSize() / 2u));
+    curPlayer = 0;
+    MilitarySettings shown = getSettings(world.getPlayer(0));
+    unsigned numSent = 0;
+    for(const Position& click : clicks)
+    {
+        const militaryPanel::Hit hit = militaryPanel::getHit(layout, click);
+        BOOST_TEST_REQUIRE(hit.setting.has_value());
+        // The very command the window of the game sends for these settings
+        MilitarySettings wanted = shown;
+        wanted[*hit.setting] = static_cast<uint8_t>(hit.value);
+        CommandRecorder fromPanel, fromWindow;
+        MilitarySettings recorded = shown;
+        const bool isSent = militaryPanel::changeSetting(hit, recorded, fromPanel);
+        BOOST_TEST(isSent == (wanted != shown));
+        if(isSent)
+        {
+            fromWindow.ChangeMilitary(wanted);
+            BOOST_TEST((fromPanel.sent == fromWindow.sent));
+        }
+        // In the game the player has the settings the window shows
+        if(militaryPanel::changeSetting(hit, shown, *this))
+            numSent++;
+        BOOST_TEST((shown == wanted));
+        BOOST_TEST((getSettings(world.getPlayer(0)) == shown));
+    }
+    BOOST_TEST(numSent > sliders.size());
 }
 
 BOOST_FIXTURE_TEST_CASE(TheButtonsOfTheTreatiesSendWhatTheWindowOfTheDiplomacySends, WorldWithGCExecution2P)

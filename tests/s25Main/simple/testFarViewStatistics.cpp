@@ -399,7 +399,7 @@ BOOST_AUTO_TEST_CASE(TheWindowsOfTheStatisticsTheDistributionAndTheTransportClos
     resetViews();
 }
 
-BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsAtTheRightOfTheFirstHeadingOfEachWindowAtTheLeft)
+BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsBesideTheFirstHeadingOrUnderTheMilitarySettings)
 {
     const Rect row(Position(40, 50), Extent(228, 22));
     const statistics::HeadingRow split = statistics::getHeadingRow(row);
@@ -431,11 +431,9 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStatisticsStandsAtTheRightOfTheFirstHeadingOf
             const farView::militaryPanel::Layout military = farView::militaryPanel::getLayout(screen, allSettings);
             const Rect& militaryButton = military.statisticsButton;
             BOOST_TEST(isInside(militaryButton, military.frame));
-            BOOST_TEST(militaryButton.top == military.buildingsHeading.top);
-            BOOST_TEST(militaryButton.left > military.buildingsHeading.right);
-            const MilitarySettings settings{};
+            BOOST_TEST(militaryButton.top > military.buildingsHeading.bottom);
             const farView::militaryPanel::Hit militaryHit = farView::militaryPanel::getHit(
-              military, militaryButton.getOrigin() + Position(militaryButton.getSize() / 2u), settings);
+              military, militaryButton.getOrigin() + Position(militaryButton.getSize() / 2u));
             BOOST_TEST(militaryHit.isStatistics);
             BOOST_TEST(!militaryHit.type);
 

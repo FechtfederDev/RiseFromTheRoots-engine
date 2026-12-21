@@ -13,8 +13,8 @@
 
 class GamePlayer;
 
-/// What each military setting does, in words and in the numbers of the own player: a short note under its bar in the
-/// window of the military view and a tooltip with its exact meaning. The numbers follow the rules of the game
+/// What each military setting does, in words and in the numbers of the own player: the numbers the window of the
+/// military view draws and a tooltip with the exact meaning of each setting. The numbers follow the rules of the game
 /// (nobBaseWarehouse, nobMilitary, nofAttacker) for the settings shown, which may not have reached the game yet; the
 /// notes read the buildings and stores of the own player and change nothing.
 namespace graphicsMod::farView::militaryNotes {
@@ -38,6 +38,8 @@ constexpr auto maxEnumValue(Setting)
 
 /// The setting of the occupation of the buildings in the zone: the four last ones, in the order of FrontierDistance
 Setting getZoneSetting(FrontierDistance zone);
+/// The steps of the bar of the setting, as a number (the scales are bytes)
+unsigned getScale(Setting setting);
 
 /// Helpers a store must hold before it recruits at the value of the recruits (as nobBaseWarehouse::canRecruitSoldiers)
 unsigned getRecruitHelpers(unsigned value);
@@ -68,8 +70,6 @@ struct Effects
 };
 Effects getEffects(const GamePlayer& player, const MilitarySettings& settings);
 
-/// The note under the bar: the name of the setting and what its value does now
-std::string getNote(Setting setting, const MilitarySettings& settings, const Effects& effects);
 /// The tooltip: what the setting does exactly. isLimitingReoccupation: the addon of the defenders limits the soldiers
 /// a building under attack calls to the setting of the defenders.
 std::string getTooltip(Setting setting, const MilitarySettings& settings, const Effects& effects,

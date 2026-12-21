@@ -14,6 +14,7 @@
 #include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewMilitaryNotes.h"
 #include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -46,6 +47,7 @@ namespace economyPanel = graphicsMod::farView::economyPanel;
 namespace transportOrder = graphicsMod::farView::transportOrder;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
 namespace militaryPanel = graphicsMod::farView::militaryPanel;
+namespace militaryNotes = graphicsMod::farView::militaryNotes;
 namespace sidePanel = graphicsMod::farView::sidePanel;
 namespace panels = graphicsMod::farView::panels;
 namespace distribution = graphicsMod::farView::distribution;
@@ -1113,7 +1115,7 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheLeftOfTheScreen)
     constexpr int margin = panels::SCREEN_MARGIN;
     std::array<bool, militaryPanel::NUM_SETTINGS> all{};
     all.fill(true);
-    for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1024, 600)})
+    for(const Extent screen : {Extent(1280, 800), Extent(1920, 1080), Extent(1828, 1028)})
     {
         const militaryPanel::Layout layout = militaryPanel::getLayout(screen, all);
         BOOST_TEST(layout.frame.left == margin);
@@ -1121,48 +1123,77 @@ BOOST_AUTO_TEST_CASE(TheWindowOfTheMilitaryViewFloatsAtTheLeftOfTheScreen)
         BOOST_TEST(layout.frame.bottom <= static_cast<int>(screen.y) - margin);
         for(const Rect& cell : layout.buildings)
             BOOST_TEST((cell.left >= layout.frame.left && cell.right <= layout.frame.right));
-        for(const auto& row : layout.settings)
-            BOOST_TEST_REQUIRE(row.has_value());
-        // The coins as a button with the coin under the settings, inside the window
-        BOOST_TEST(layout.coinsButton.top > layout.settings.back()->bottom);
-        BOOST_TEST(layout.coinsButton.bottom < layout.frame.bottom);
-        BOOST_TEST((layout.coinsButton.left > layout.frame.left && layout.coinsButton.right < layout.frame.right));
-        const Position coinsCentre = layout.coinsButton.getOrigin() + Position(layout.coinsButton.getSize() / 2u);
-        BOOST_TEST(militaryPanel::getHit(layout, coinsCentre, MilitarySettings{}).isCoins);
-        BOOST_TEST(!militaryPanel::getHit(layout, layout.settings.back()->getOrigin(), MilitarySettings{}).isCoins);
+        BOOST_TEST_REQUIRE(layout.settings.has_value());
+        BOOST_TEST(layout.settings->zones.size() == 4u);
+        // The coins beside the soldiers, the statistics under the settings, all inside the window
+        BOOST_TEST(layout.coinsButton.left > layout.ranks.back().right);
+        BOOST_TEST(layout.coinsButton.top >= layout.ranks.back().top);
+        BOOST_TEST(layout.statisticsButton.top > layout.settings->defenceNote.bottom);
+        BOOST_TEST(layout.statisticsButton.bottom < layout.frame.bottom);
+        BOOST_TEST((layout.coinsButton.right < layout.frame.right && layout.statisticsButton.left > layout.frame.left));
+        const auto centre = [](const Rect& r) { return r.getOrigin() + Position(r.getSize() / 2u); };
+        BOOST_TEST(militaryPanel::getHit(layout, centre(layout.coinsButton)).isCoins);
+        BOOST_TEST(militaryPanel::getHit(layout, centre(layout.statisticsButton)).isStatistics);
+        BOOST_TEST(!militaryPanel::getHit(layout, centre(layout.ranks.back())).isCoins);
     }
-    // The settings the game hides have no row, the window gets shorter
+    // The settings the game hides have no part, the window gets shorter
     std::array<bool, militaryPanel::NUM_SETTINGS> some = all;
     some[2] = some[6] = false;
     const militaryPanel::Layout full = militaryPanel::getLayout(Extent(1280, 800), all);
     const militaryPanel::Layout less = militaryPanel::getLayout(Extent(1280, 800), some);
-    BOOST_TEST(!less.settings[2].has_value());
-    BOOST_TEST(!less.settings[6].has_value());
+    BOOST_TEST_REQUIRE(less.settings.has_value());
+    BOOST_TEST(!less.settings->intercept.has_value());
+    BOOST_TEST(less.settings->zones.size() == 3u);
+    for(const militaryPanel::ZoneRow& row : less.settings->zones)
+        BOOST_TEST(row.slider.setting != 6u);
     BOOST_TEST(less.frame.getSize().y < full.frame.getSize().y);
 }
 
-BOOST_AUTO_TEST_CASE(AClickOnASettingGivesTheStepUnderItAndThePicturesOneLessOrMore)
+BOOST_AUTO_TEST_CASE(AClickOnASliderGivesTheStepUnderItAndARankMakesItTheDefender)
 {
     std::array<bool, militaryPanel::NUM_SETTINGS> all{};
     all.fill(true);
     const militaryPanel::Layout layout = militaryPanel::getLayout(Extent(1280, 800), all);
-    const MilitarySettings settings = {5, 3, 0, 5, 8, 8, 8, 8};
-    const auto rowOf = [&](const unsigned setting) { return militaryPanel::getSettingRow(*layout.settings[setting]); };
-    const auto click = [&](const Rect& part) {
-        return militaryPanel::getHit(layout, Position((part.left + part.right) / 2, (part.top + part.bottom) / 2),
-                                     settings);
-    };
-    BOOST_TEST(militaryPanel::getValueAt(rowOf(0).bar, rowOf(0).bar.left, 10) == 1u);
-    BOOST_TEST(militaryPanel::getValueAt(rowOf(0).bar, rowOf(0).bar.right - 1, 10) == 10u);
-    const militaryPanel::Hit fewer = click(rowOf(0).fewer);
-    BOOST_TEST_REQUIRE(fewer.setting.has_value());
-    BOOST_TEST(*fewer.setting == 0u);
-    BOOST_TEST(fewer.value == 4u);
-    BOOST_TEST(click(rowOf(0).more).value == 6u);
-    // Not below 0 and not above the scale
-    BOOST_TEST(click(rowOf(2).fewer).value == 0u);
-    BOOST_TEST(click(rowOf(4).more).value == 8u);
-    BOOST_TEST(!militaryPanel::getHit(layout, Position(0, 0), settings).isInside);
+    BOOST_TEST_REQUIRE(layout.settings.has_value());
+    const militaryPanel::SettingsPart& part = *layout.settings;
+    // The zones from the border inwards: border, centre, harbours, interior
+    std::vector<unsigned> zones;
+    for(const militaryPanel::ZoneRow& row : part.zones)
+        zones.push_back(row.slider.setting);
+    BOOST_TEST(zones == (std::vector<unsigned>{7, 5, 6, 4}), boost::test_tools::per_element());
+    const militaryPanel::Slider& border = part.zones.front().slider;
+    const auto at = [&](const Rect& r, const int x) { return militaryPanel::getHit(layout, Position(x, r.top + 1)); };
+    // The ends of the track are 0 and the scale, a click above the track on the figures counts as on it
+    BOOST_TEST(militaryPanel::getStepAt(border.track, border.track.left, 8) == 0u);
+    BOOST_TEST(militaryPanel::getStepAt(border.track, border.track.right, 8) == 8u);
+    BOOST_TEST(militaryPanel::getStepAt(border.track, border.track.left - 50, 8) == 0u);
+    const militaryPanel::Hit right = at(border.area, border.track.right - 1);
+    BOOST_TEST_REQUIRE(right.setting.has_value());
+    BOOST_TEST(*right.setting == 7u);
+    BOOST_TEST(right.value == 8u);
+    const militaryPanel::Hit attack = at(part.attack.track, part.attack.track.left + 1);
+    BOOST_TEST_REQUIRE(attack.setting.has_value());
+    BOOST_TEST(*attack.setting == 3u);
+    BOOST_TEST(attack.value == 0u);
+    BOOST_TEST_REQUIRE(part.intercept.has_value());
+    const Rect& lastTile = part.intercept->tiles;
+    const militaryPanel::Hit intercept = at(lastTile, lastTile.right - 2);
+    BOOST_TEST_REQUIRE(intercept.setting.has_value());
+    BOOST_TEST(*intercept.setting == 2u);
+    BOOST_TEST(intercept.value == 5u);
+    // A rank of the primary defender sets the defence that makes it the first defender among all ranks
+    for(unsigned rank = 0; rank < farView::NUM_RANKS; rank++)
+    {
+        const Rect& tile = part.defenceRanks[rank];
+        const militaryPanel::Hit hit = at(tile, tile.left + 2);
+        BOOST_TEST_REQUIRE(hit.setting.has_value());
+        BOOST_TEST(*hit.setting == 1u);
+        BOOST_TEST(hit.value == militaryPanel::getDefenceValue(rank));
+        BOOST_TEST(militaryNotes::getDefenceRank(farView::NUM_RANKS, hit.value) == rank);
+    }
+    BOOST_TEST(militaryPanel::getDefenceValue(0) == 0u);
+    BOOST_TEST(militaryPanel::getDefenceValue(farView::NUM_RANKS - 1) == 5u);
+    BOOST_TEST(!militaryPanel::getHit(layout, Position(0, 0)).isInside);
 }
 
 BOOST_AUTO_TEST_CASE(TheCoinsOfAllAreMixedUntilAllAreAlike)

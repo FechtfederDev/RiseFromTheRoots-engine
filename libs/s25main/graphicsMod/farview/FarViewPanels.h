@@ -54,6 +54,8 @@ void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::st
 void drawPicture(ITexture& texture, const Rect& box);
 /// The frame of a floating window with its shadow
 void drawFrame(const Rect& frame);
+/// A heading in capitals at the left of rect, centred in its height
+void drawHeading(const Rect& rect, const std::string& name, uiTokens::Rgba color);
 /// A heading in capitals over a line, in the colour of the choice if chosen
 void drawHeadingLine(const Rect& rect, const std::string& name, bool isChosen);
 /// The middle of rect, where a field centres its picture and its text

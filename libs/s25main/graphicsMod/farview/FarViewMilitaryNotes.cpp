@@ -17,8 +17,6 @@ namespace graphicsMod::farView::militaryNotes {
 namespace {
     /// The first of the settings of the occupation, that of the interior (FrontierDistance::Far)
     constexpr unsigned FIRST_ZONE_SETTING = rttr::enumCast(Setting::Interior);
-    /// The ranks a player may hold, all of which the note of the defence assumes
-    constexpr unsigned ALL_RANKS = NUM_SOLDIER_RANKS;
     /// The helpers a store wants at the value 0 of the recruits, ten fewer for each step up, at least one
     /// (nobBaseWarehouse::canRecruitSoldiers)
     constexpr int RECRUIT_HELPERS_AT_NONE = 100;
@@ -27,15 +25,6 @@ namespace {
     constexpr std::array<BuildingType, NUM_MILITARY_BLDS> SIZES = {BuildingType::Barracks, BuildingType::Guardhouse,
                                                                    BuildingType::Watchtower, BuildingType::Fortress};
 
-    /// What the soldier going out against an attacker is, from the weakest of all ranks to the strongest
-    constexpr std::array<const char*, ALL_RANKS> DEFENCE_NOTES = {
-      gettext_noop("Defence: the weakest steps out"), gettext_noop("Defence: a weak one steps out"),
-      gettext_noop("Defence: a middle rank steps out"), gettext_noop("Defence: a strong one steps out"),
-      gettext_noop("Defence: the strongest steps out")};
-    /// The notes of the occupation of the zones in the order of FrontierDistance, with the soldiers of a fortress
-    constexpr helpers::EnumArray<const char*, FrontierDistance> ZONE_NOTES = {
-      {gettext_noop("Interior: fortress %1% of %2% soldiers"), gettext_noop("Centre: fortress %1% of %2% soldiers"),
-       gettext_noop("Harbours: fortress %1% of %2% soldiers"), gettext_noop("Border: fortress %1% of %2% soldiers")}};
     /// Which buildings stand in a zone, as nobMilitary::lookForEnemyBuildings sorts them
     constexpr helpers::EnumArray<const char*, FrontierDistance> ZONE_MEANINGS = {
       {gettext_noop("Military buildings no enemy military building can reach with an attack."),
@@ -43,16 +32,6 @@ namespace {
                     "more for larger buildings, but not at the border."),
        gettext_noop("Military buildings near a harbour point where enemies can land by sea, unless at the border."),
        gettext_noop("Military buildings whose land touches the land of an enemy military building.")}};
-
-    /// The steps of the bar of the setting, as a number (the scales are bytes)
-    unsigned getScale(const Setting setting) { return MILITARY_SETTINGS_SCALE[rttr::enumCast(setting)]; }
-
-    /// Percent of the kits a store recruits at the value
-    unsigned getRecruitPercent(const unsigned value)
-    {
-        constexpr unsigned percent = 100;
-        return value * percent / getScale(Setting::Recruits);
-    }
 
     unsigned getValue(const MilitarySettings& settings, const Setting setting)
     {
@@ -87,6 +66,11 @@ namespace {
         return text;
     }
 } // namespace
+
+unsigned getScale(const Setting setting)
+{
+    return MILITARY_SETTINGS_SCALE[rttr::enumCast(setting)];
+}
 
 Setting getZoneSetting(const FrontierDistance zone)
 {
@@ -143,37 +127,6 @@ Effects getEffects(const GamePlayer& player, const MilitarySettings& settings)
           getOccupation(getMaxTroops(player, building->getBuildingType()), getValue(settings, getZoneSetting(zone)));
     }
     return effects;
-}
-
-std::string getNote(const Setting setting, const MilitarySettings& settings, const Effects& effects)
-{
-    const unsigned value = getValue(settings, setting);
-    switch(setting)
-    {
-        case Setting::Recruits:
-            if(value == 0)
-                return _("Recruits: none");
-            if(effects.kits == 0)
-                return helpers::format(_("Recruits: %1% %% of the kits"), getRecruitPercent(value));
-            return helpers::format(_("Recruits: %1% %% of %2% kits"), getRecruitPercent(value), effects.kits);
-        case Setting::Defence: return _(DEFENCE_NOTES[getDefenceRank(ALL_RANKS, value)]);
-        case Setting::Defenders:
-            if(value == 0)
-                return _("Intercept: no attacker");
-            return helpers::format(_("Intercept: %1% of %2% attackers"), value, getScale(setting));
-        case Setting::Attackers:
-            return helpers::format(_("Attack: up to %1% of %2% soldiers"), effects.attackers, effects.soldiers);
-        case Setting::Interior:
-        case Setting::Centre:
-        case Setting::Harbours:
-        case Setting::Border:
-        {
-            const auto zone = FrontierDistance(rttr::enumCast(setting) - FIRST_ZONE_SETTING);
-            const unsigned fortress = effects.maxTroops.back();
-            return helpers::format(_(ZONE_NOTES[zone]), getOccupation(fortress, value), fortress);
-        }
-    }
-    return {};
 }
 
 std::string getTooltip(const Setting setting, const MilitarySettings& settings, const Effects& effects,

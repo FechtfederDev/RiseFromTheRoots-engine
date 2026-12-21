@@ -2492,10 +2492,6 @@ msgid "Soldiers"
 msgstr "Soldaten"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
-msgid "Military settings"
-msgstr "Militäreinstellungen"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
 msgid "Coins for all military buildings: none built yet"
 msgstr "Münzen für alle Militärgebäude: noch keines gebaut"
 
@@ -2948,42 +2944,6 @@ msgid "Light of enemy soldiers seen"
 msgstr "Licht sichtbarer gegnerischer Soldaten"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Defence: the weakest steps out"
-msgstr "Verteidigung: der Schwächste tritt an"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Defence: a weak one steps out"
-msgstr "Verteidigung: ein Schwacher tritt an"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Defence: a middle rank steps out"
-msgstr "Verteidigung: ein mittlerer Rang tritt an"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Defence: a strong one steps out"
-msgstr "Verteidigung: ein Starker tritt an"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Defence: the strongest steps out"
-msgstr "Verteidigung: der Stärkste tritt an"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Interior: fortress %1% of %2% soldiers"
-msgstr "Landesinneres: Festung %1% von %2% Soldaten"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Centre: fortress %1% of %2% soldiers"
-msgstr "Landesmitte: Festung %1% von %2% Soldaten"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Harbours: fortress %1% of %2% soldiers"
-msgstr "Häfen: Festung %1% von %2% Soldaten"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Border: fortress %1% of %2% soldiers"
-msgstr "Grenze: Festung %1% von %2% Soldaten"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
 msgid "Military buildings no enemy military building can reach with an attack."
 msgstr "Militärgebäude, die kein gegnerisches Militärgebäude mit einem Angriff erreicht."
 
@@ -3010,30 +2970,6 @@ msgstr "%1% %2% von %3%"
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
 msgid "Buildings there now: %1%, wanting %2% soldiers. The flag at a building shows its zone."
 msgstr "Gebäude dort jetzt: %1%, sie wollen %2% Soldaten. Die Fahne am Gebäude zeigt seine Lage."
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Recruits: none"
-msgstr "Rekruten: keine"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Recruits: %1% %% of the kits"
-msgstr "Rekruten: %1% %% der Ausrüstung"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Recruits: %1% %% of %2% kits"
-msgstr "Rekruten: %1% %% von %2% Ausrüstungen"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Intercept: no attacker"
-msgstr "Abfangen: kein Angreifer"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Intercept: %1% of %2% attackers"
-msgstr "Abfangen: %1% von %2% Angreifern"
-
-#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
-msgid "Attack: up to %1% of %2% soldiers"
-msgstr "Angriff: bis %1% von %2% Soldaten"
 
 #: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
 msgid "Each round a store makes this share of its kits into privates: a sword, a shield and a beer with a helper each. Helpers a store needs before it recruits: %1%. Kits in your stores now: %2%."
@@ -3138,3 +3074,99 @@ msgstr "Klick daneben blendet sie aus"
 #: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
 msgid "no treaty, the AI does not answer"
 msgstr "kein Vertrag, KI antwortet nicht"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "no buildings"
+msgstr "keine Gebäude"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "accepted"
+msgstr "Annahme an"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "refused"
+msgstr "Annahme aus"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Occupation"
+msgstr "Besatzung"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "per fortress"
+msgstr "je Festung"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Border"
+msgstr "Grenze"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Harbours"
+msgstr "Hafen"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Inland"
+msgstr "Inland"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "touches enemy land"
+msgstr "berührt Feindland"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "in reach of attacks"
+msgstr "in Angriffsreichweite"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "near harbour points"
+msgstr "nahe Hafenplätzen"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "no enemy near"
+msgstr "keine Feindgefahr"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Attack"
+msgstr "Angriff"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "%1% attackers, %2% defenders remain"
+msgstr "%1% Angreifer · %2% Verteidiger verbleibend"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "always stays"
+msgstr "bleibt immer"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "the strongest attack, up to %1% in all"
+msgstr "die Stärksten greifen an · gesamt bis %1%"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Active defence"
+msgstr "Aktive Verteidigung"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "%1% of %2% attackers"
+msgstr "%1% von %2% Angreifern"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Soldiers of buildings nearby go out to meet attackers"
+msgstr "Soldaten aus Gebäuden in der Nähe rücken Angreifern entgegen"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "intercepted on the way"
+msgstr "im Vorfeld abgefangen"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "fight at the gate"
+msgstr "kämpfen am Tor"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Primary defender"
+msgstr "Primärer Verteidiger"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "fights first at the gate and goes out for the active defence"
+msgstr "kämpft zuerst am Tor und rückt zur aktiven Verteidigung aus"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "No treaties are possible in this game"
+msgstr "In diesem Spiel sind keine Verträge möglich"
