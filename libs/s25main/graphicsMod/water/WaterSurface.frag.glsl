@@ -202,8 +202,9 @@ void main()
     vec2 surfGrad = abs(surfDet) > 1e-12 ? vec2(dFdx(surfD) * posDy.y - posDx.y * dFdy(surfD),
                                                posDx.x * dFdy(surfD) - dFdx(surfD) * posDy.x) / surfDet : vec2(0.0);
     // Rocky shore (water_surf_rock): the rock of the nearest shore, and the burst of white water where a breaker hits
-    // the rock, once per cycle with the surge: it shoots up the screen from the water line (up the rock, or over the
-    // water behind a rock that faces away) and falls back; along the line a band of white water in any direction
+    // the rock, once per cycle with the surge: it shoots up the screen from the water line over the water behind a
+    // rock that faces away and falls back, on the land it stays at the foot of the rock; along the line a band of white
+    // water in any direction
     float rock = 0.0;
     float rockHit = 0.0;
     float rockBurst = 0.0;

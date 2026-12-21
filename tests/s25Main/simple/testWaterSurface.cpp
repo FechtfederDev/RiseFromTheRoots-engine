@@ -1298,6 +1298,8 @@ BOOST_AUTO_TEST_CASE(SurfAtRockyShores)
     BOOST_TEST(ROCK_LEAD < ROCK_RISE);
     BOOST_TEST(ROCK_RISE < ROCK_FALL);
     BOOST_TEST(ROCK_FALL < 1.f);
+    // (the white water stays at the foot of the rock, below the reach of the swash on a beach)
+    BOOST_TEST(ROCK_FOOT < SWASH_RUN);
     const unsigned before = getSurfRock();
     setSurfRock(MAX_SURF_ROCK + 1);
     BOOST_TEST(getSurfRock() == MAX_SURF_ROCK);
@@ -1339,6 +1341,10 @@ BOOST_AUTO_TEST_CASE(SurfAtRockyShores)
     };
     BOOST_TEST(texel(5.f, 3.f) > 220);
     BOOST_TEST(texel(5.f, 17.f) < 30);
+    // On the land the rock of its own nodes: the swash stays off the rocky land and runs up the beach
+    BOOST_TEST(texel(5.f, 0.5f) / 255.f > SWASH_ROCK_TO);
+    BOOST_TEST(texel(5.f, 30.f) / 255.f < SWASH_ROCK_FROM);
+    BOOST_TEST(SWASH_ROCK_FROM < SWASH_ROCK_TO);
     BOOST_TEST(std::all_of(sandOnly.getSurfRockTexture().begin(), sandOnly.getSurfRockTexture().end(),
                            [](uint8_t v) { return v == 0; }));
 }
@@ -1668,11 +1674,14 @@ BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
       {"SWASH_LAND", SWASH_LAND},
       {"SWASH_LAND_FADE", SWASH_LAND_FADE},
       {"SWASH_FRONT_BULGE_PX", SWASH_FRONT_BULGE_PX},
+      {"SWASH_ROCK_FROM", SWASH_ROCK_FROM},
+      {"SWASH_ROCK_TO", SWASH_ROCK_TO},
       {"SWASH_MAX_COVER", SWASH_MAX_COVER},
       {"ROCK_LEAD", ROCK_LEAD},
       {"ROCK_RISE", ROCK_RISE},
       {"ROCK_FALL", ROCK_FALL},
       {"ROCK_OPEN", ROCK_OPEN},
+      {"ROCK_FOOT", ROCK_FOOT},
       {"SWELL_CAP_STRETCH", SWELL_CAP_STRETCH},
       {"RIVER_TEXELS", static_cast<float>(graphicsMod::riverFlow::TEXELS)},
       {"WAKE_MAX_POINTS", static_cast<float>(graphicsMod::shipWake::MAX_POINTS)},

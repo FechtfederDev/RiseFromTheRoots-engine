@@ -212,6 +212,11 @@ constexpr float SWASH_LAND_FADE = 0.35f;
 /// straight over a hundred pixels). The lines of equal phase move across by up to this, fixed to the world, by the rate
 /// of the phase per ground pixel: the same bulges on every beach, steady in time.
 constexpr float SWASH_FRONT_BULGE_PX = 16.f;
+/// The swash runs up beaches and grass shores, never up the rock of the mountains: share of rock of the land under it
+/// (ShoreDistance::getSurfRockTexture, on land the share of rock around the nearest node) from which it thins out and
+/// where it is gone. The surf at rocky shores (water_surf_rock) breaks in the water and bursts up at the water line.
+constexpr float SWASH_ROCK_FROM = 0.2f;
+constexpr float SWASH_ROCK_TO = 0.5f;
 /// Foam of the surf (grainy and hard rather than soft): grain
 /// of bubbles in ground pixels (fades out where it gets finer than a few screen pixels), half width of the edge of the
 /// foam in units of its cover (before: 0.25), cover where it turns white (before: 0.5 with the soft edge), strength of
@@ -264,8 +269,9 @@ unsigned getSwash();
 /// before (bit identical), 1..MAX_SURF_ROCK stronger. Where the
 /// nearest shore is rock (mountain terrain, not the mountain meadow; ShoreDistance::getNodeRock) the surf is as strong
 /// as at a beach or stronger, the water churns white along the rock, and once per cycle, when a crest reaches the water
-/// line, a burst of white water shoots up the screen from the line (up the rock, or over the water behind a rock that
-/// faces away) and falls back, the rock it hit stays wet until it dries. Fixed to the world and the cycle of the surge
+/// line, a burst of white water shoots up the screen from the line over the water behind a rock that faces away and
+/// falls back; on the land it stays at the foot of the rock (ROCK_FOOT), which stays wet until it dries. The swash
+/// never runs up the rock (SWASH_ROCK_FROM). Fixed to the world and the cycle of the surge
 /// (no flicker). Beaches and grass shores stay as they are. Only with the surf (water_surf). Per stage: strength of the
 /// surf at rock (instead of SURF_GRASS), white water of the breakers, height of the burst in nodes, spray over it.
 /// The burst starts ROCK_LEAD of the cycle before the crest reaches the line, has risen at ROCK_RISE and fallen back
@@ -287,6 +293,9 @@ constexpr float ROCK_RISE = 0.08f;
 constexpr float ROCK_FALL = 0.5f;
 /// Rocks break the waves even in a sheltered bay: the strength of the surf at rock is at least ROCK_OPEN
 constexpr float ROCK_OPEN = 0.7f;
+/// The white water of a breaker and the wet rock it leaves stay at the foot of the rock: height above the mean line of
+/// the swash in nodes up to which they reach on the land (the burst up the screen shows over the water only)
+constexpr float ROCK_FOOT = 0.1f;
 void setSurfRock(unsigned stage);
 unsigned getSurfRock();
 /// Water line under the swash (setting "water_swash_edge", against a visible edge under the water). The water layer of

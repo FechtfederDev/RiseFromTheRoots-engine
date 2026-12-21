@@ -39,6 +39,10 @@ const float SWASH_LAYER_GUARD = 0.02;
 const float SWASH_LAND = 0.75;
 const float SWASH_LAND_FADE = 0.35;
 const float SWASH_FRONT_BULGE_PX = 16.0;
+// (waterSurface::SWASH_ROCK_FROM, SWASH_ROCK_TO) share of rock of the land under it from which the swash thins out and
+// where it is gone: it runs up beaches and grass shores, never up the rock of the mountains
+const float SWASH_ROCK_FROM = 0.2;
+const float SWASH_ROCK_TO = 0.5;
 // (waterSurface::SWASH_MAX_COVER) and the blue of the sheet of the swash at its thin front and behind it (water_swash)
 const float SWASH_MAX_COVER = 0.8;
 const vec3 SWASH_BLUE_THIN = vec3(0.3, 0.56, 0.62);
@@ -49,6 +53,9 @@ const float ROCK_LEAD = 0.04;
 const float ROCK_RISE = 0.08;
 const float ROCK_FALL = 0.5;
 const float ROCK_OPEN = 0.7;
+// (waterSurface::ROCK_FOOT) height above the mean line of the swash in nodes up to which a breaker leaves white water
+// and wet rock on the land: only at the foot of the rock, it never runs up the mountain
+const float ROCK_FOOT = 0.1;
 // Height of the surf in ground pixels at full strength
 const float SURF_HEIGHT_PX = 1.6;
 // Height of a breaking wave over its phase q (0 at the crest, rising seaward): a steep face towards the shore (q near
@@ -172,7 +179,10 @@ const float SURF_LACE_WAVES = 16.0;
             float inFront = run - hs;
             // (a soft front: its outline must not show the triangles of the water layer)
             float soft = max(0.025, 0.7 * hsW);
-            float s = clamp(swashAmount, 0.0, 1.0) * layerEnd;
+            // (none on rock: the rock of the land at the fragment, also where the surf at rocky shores is off)
+            float landRock = uSurfRock.x > 0.0 ? rock : surfRock(vSurf.zw);
+            float s = clamp(swashAmount, 0.0, 1.0) * layerEnd
+                      * (1.0 - smoothstep(SWASH_ROCK_FROM, SWASH_ROCK_TO, landRock));
             // The sheet: thicker behind, thin at the front, thinning out while it runs back
             float depth = clamp(inFront / max(0.5 * reach, 1e-3), 0.0, 1.0);
             swashA = s * smoothstep(0.0, soft, inFront) * (0.08 + 0.2 * depth) * (1.0 - 0.6 * back);
@@ -206,10 +216,11 @@ const float SURF_LACE_WAVES = 16.0;
             float tauL = SWASH_UP + (SWASH_BACK - SWASH_UP) * r;
             float since = tau >= tauL ? tau - tauL : (tau < tauW ? tau + 1.0 - tauL : 0.0);
             swashWet = s * (1.0 - pow(clamp(since / SWASH_DRY, 0.0, 1.0), 0.7)) * (1.0 - smoothstep(0.85, 1.0, hr));
-            // (water_surf_rock: the burst up the rock, white, and the rock it hit stays wet until it dries)
+            // (water_surf_rock: the burst at the foot of the rock, white, and the rock it hit stays wet until it dries)
             if(rockBurst > 0.0)
             {
-                float b = rockBurst * rockOpen * (1.0 - swamp) * (1.0 - edgeIce) * layerEnd;
+                float b = rockBurst * rockOpen * (1.0 - swamp) * (1.0 - edgeIce) * layerEnd
+                          * (1.0 - smoothstep(0.0, ROCK_FOOT, hs));
                 swashFoam = max(swashFoam, uSurfRock.y * b);
                 swashWet = max(swashWet, min(2.0 * b, 1.0) * (1.0 - smoothstep(ROCK_FALL, 1.0, rockHit)));
             }
