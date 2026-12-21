@@ -6,6 +6,7 @@
 
 #include "Point.h"
 #include <array>
+#include <memory>
 
 namespace graphicsMod::frame {
 struct WorldOnScreen;
@@ -54,8 +55,28 @@ PointF getDrift(double seconds, const PointF& velocity, const PointF& mapSize);
 /// True if the next frame wants the pass: switched on and not failed
 bool isWanted();
 
-/// worldLook::DrawScope::finish: multiplies the cloud shadows onto the world just drawn into the bound framebuffer of
-/// width x height pixels (viewport at 0, 0). Does nothing if switched off or unavailable.
-void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height);
+/// The pass with its GL objects (program, pattern map), created on first use. The world look owns it and releases it
+/// with its GL context.
+class Pass
+{
+public:
+    Pass();
+    ~Pass();
+    Pass(const Pass&) = delete;
+    Pass& operator=(const Pass&) = delete;
+
+    /// worldLook::DrawScope::finish: multiplies the cloud shadows onto the world just drawn into the bound framebuffer
+    /// of width x height pixels (viewport at 0, 0). Does nothing if switched off or unavailable.
+    void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height);
+    /// Deletes the GL objects (only forgets them if their context is gone). The next apply creates them again, a
+    /// program that failed is tried again.
+    void release() noexcept;
+
+    /// GL objects of the pass (defined in the source)
+    struct Gl;
+
+private:
+    std::unique_ptr<Gl> gl_;
+};
 
 } // namespace graphicsMod::cloudShadow

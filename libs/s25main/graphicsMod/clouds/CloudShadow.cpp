@@ -18,39 +18,30 @@
 #include <glad/glad.h>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 namespace graphicsMod::cloudShadow {
 
+struct Pass::Gl
+{
+    bool tried = false;
+    gl::Program program;
+    GLint worldCenter = -1, screenCenter = -1, worldPerScreen = -1, mapInvSize = -1, cells = -1, driftLarge = -1,
+          driftSmall = -1, strength = -1, patternUnit = -1, hasPatternMap = -1;
+    /// Pattern map: both layers baked once per map (none: no framebuffer objects or the bake failed, the shader
+    /// computes them)
+    bool hasNoPatternMap = false;
+    glFramebuffer::Functions fb;
+    gl::Program bake;
+    GLint bakeCells = -1, bakeInvSize = -1;
+    gl::Texture patternMap;
+    /// Cells of the large layer the map was baked for
+    std::array<float, 2> mapCells{};
+};
+
 namespace {
-    struct Gl
-    {
-        bool tried = false;
-        gl::Program program;
-        GLint worldCenter = -1, screenCenter = -1, worldPerScreen = -1, mapInvSize = -1, cells = -1, driftLarge = -1,
-              driftSmall = -1, strength = -1, patternUnit = -1, hasPatternMap = -1;
-        /// Pattern map: both layers baked once per map (none: no framebuffer objects or the bake failed, the shader
-        /// computes them)
-        bool hasNoPatternMap = false;
-        glFramebuffer::Functions fb;
-        gl::Program bake;
-        GLint bakeCells = -1, bakeInvSize = -1;
-        gl::Texture patternMap;
-        /// Cells of the large layer the map was baked for
-        std::array<float, 2> mapCells{};
-    };
-
-    void releaseGl(bool /*contextCurrent*/);
-
-    Gl& gl()
-    {
-        static Gl g;
-        static const bool registered = (glContext::addReleaser(releaseGl), true);
-        (void)registered;
-        return g;
-    }
-
-    void releaseGl(bool /*contextCurrent*/) { gl() = Gl(); }
+    using Gl = Pass::Gl;
 
     // The full screen quad of the object shadows
     const graphicsMod::glsl::Source VERTEX_SHADER("light/ObjectShadow.vert.glsl");
@@ -172,11 +163,21 @@ bool isWanted()
     return getLevel() > 0 && !reg::isFailed(reg::Key::cloud_shadow);
 }
 
-void apply(const frame::WorldOnScreen& view, unsigned width, unsigned height)
+Pass::Pass() = default;
+Pass::~Pass() = default;
+
+void Pass::release() noexcept
+{
+    gl_.reset();
+}
+
+void Pass::apply(const frame::WorldOnScreen& view, unsigned width, unsigned height)
 {
     if(!isWanted() || !width || !height || view.mapSize.x <= 0.f || view.mapSize.y <= 0.f || view.screenPerWorld <= 0.f)
         return;
-    Gl& g = gl();
+    if(!gl_)
+        gl_ = std::make_unique<Gl>();
+    Gl& g = *gl_;
     if(!ensureProgram(g))
         return;
     const double seconds = frame::getWindSeconds();

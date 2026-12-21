@@ -56,6 +56,7 @@ namespace {
         unsigned objectShadowSize[2] = {0, 0};
         /// The passes of the light after the objects, with their GL objects
         graphicsMod::objectShadow::Pass objectShadowPass;
+        graphicsMod::cloudShadow::Pass cloudShadowPass;
         /// Water reflections in this frame and the world position at the centre of the view
         bool waterReflection = false;
         PointF reflectionCenter;
@@ -87,6 +88,7 @@ namespace {
         else
             (void)s.chain.release(); // NOLINT(bugprone-unused-return-value): its context is gone, only forget it
         s.objectShadowPass.release();
+        s.cloudShadowPass.release();
     }
     /// What the features read of the look (shown, suppressed, drawing, mood)
     graphicsMod::frame::FrameContext& context() { return graphicsMod::frame::detail::edit(); }
@@ -780,7 +782,7 @@ void DrawScope::finish()
         {
             const graphicsMod::frameProfile::Scope profileClouds(graphicsMod::frameProfile::CloudShadow);
             const auto size = s.chain->getSize();
-            graphicsMod::cloudShadow::apply(getWorldOnScreen(view_, size[1]), size[0], size[1]);
+            s.cloudShadowPass.apply(getWorldOnScreen(view_, size[1]), size[0], size[1]);
         }
         // Reflections of the shore in the water (after the object shadows, they are part of what is mirrored)
         if(s.waterReflection)
