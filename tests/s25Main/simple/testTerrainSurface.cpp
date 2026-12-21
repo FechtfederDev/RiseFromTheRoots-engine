@@ -10,6 +10,7 @@
 #include "graphicsMod/TerrainSnow.h"
 #include "graphicsMod/TerrainSurface.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/terrain/HdGround.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
@@ -591,6 +592,7 @@ BOOST_AUTO_TEST_CASE(FeaturesArePartOfTheTerrainProgram)
       {"mountain", graphicsMod::terrainMountain::getGlsl()},
       {"mountain meadow", graphicsMod::terrainMountainMeadow::getGlsl()},
       {"lava ground", graphicsMod::terrainLavaGround::getGlsl()},
+      {"hd ground", graphicsMod::hdGround::getGlsl()},
     };
     for(const auto& feature : features)
     {

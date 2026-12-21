@@ -11,9 +11,12 @@
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/NodeCache.h"
+#include "hd/HdAssets.h"
+#include "hd/HdPng.h"
 #include "helpers/EnumRange.h"
 #include "world/GameWorldViewer.h"
 #include "world/MapGeometry.h"
+#include "s25util/Log.h"
 #include <algorithm>
 
 // The ground layer of the terrain hook: the terrain surface shader for land, mountains and snow
@@ -117,6 +120,7 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
 {
     // Soft transitions of the terrain surface shader instead of the edges between soft terrains
     surface_ = terrainSurface::isShown(context) ? surfaceData_.get() : nullptr;
+    updateHdPaints();
     softTransitions_ = surface_ && terrainSurface::isBlendShown(context);
     // (and the coast: soft beaches, edge of the water on the land)
     coast_ = softTransitions_ && terrainSurface::isCoastShown(context) && surface_->coastWater && water_
@@ -340,7 +344,7 @@ void TerrainHook::Ground::openScope(std::optional<terrainSurface::DrawScope>& te
         const terrainMountain::Look look = getMountainLook(t);
         terrain.emplace(frame(), *surface->materials[t.value], period_, textureColorDivisor_, false,
                         surface->details[t.value], surface->textureExtents[t.value], look, surface->lavaGround[t.value],
-                        surface->meadow[t.value] ? &*surface->meadow[t.value] : nullptr);
+                        surface->meadow[t.value] ? &*surface->meadow[t.value] : nullptr, getHdPaint(t));
         if(calmZone_)
             calm.emplace(surface->calm.data());
         if(snow_ && snow_->isShown() && *surface->materials[t.value] == terrainSurface::Material::Snow)
@@ -370,6 +374,56 @@ void TerrainHook::Ground::openEdgeScope(std::optional<terrainSurface::DrawScope>
     }
 }
 
+namespace {
+    hdGround::Image decodePng(const std::string& path)
+    {
+        const libsiedler2::PixelBufferBGRA buffer = hdAssets::loadPng(path);
+        hdGround::Image image;
+        image.width = buffer.getWidth();
+        image.height = buffer.getHeight();
+        const uint8_t* pixels = buffer.getPixelPtr();
+        if(pixels)
+            image.bgra.assign(pixels, pixels + (static_cast<size_t>(image.width) * image.height * 4u));
+        return image;
+    }
+} // namespace
+
+void TerrainHook::Ground::updateHdPaints()
+{
+    const unsigned numTerrains = view_.getNumTerrains();
+    hdPaints_.assign(numTerrains, hdGround::Paint{});
+    if(!surface_ || !hdGround::isOn() || !hdAssets::isShown() || !hdAssets::isAreaEnabled(hdAssets::Area::World))
+        return;
+    for(const std::string& message : hdGround::sync(hdAssets::getDir(), decodePng))
+        LOG.write("HD ground: %1%\n") % message;
+    if(originalMeans_.size() != numTerrains)
+    {
+        originalMeans_.assign(numTerrains, std::nullopt);
+        isOriginalMeanRead_.assign(numTerrains, false);
+    }
+    for(const auto t : view_.terrainIndices())
+    {
+        const hdGround::Tile* tile = hdGround::find(view_.get(t).name);
+        if(!tile || !surface_->materials[t.value])
+            continue;
+        hdGround::Paint& paint = hdPaints_[t.value];
+        paint.tile = tile;
+        if(tile->colorMatch <= 0.f)
+            continue;
+        if(!isOriginalMeanRead_[t.value])
+        {
+            originalMeans_[t.value] = lavaSurface::getTextureMeanColor(getTexture(renderer_, t));
+            isOriginalMeanRead_[t.value] = true;
+        }
+        paint.tint = hdGround::getTint(*tile, originalMeans_[t.value]);
+    }
+}
+
+const hdGround::Paint* TerrainHook::Ground::getHdPaint(MapIdx<MapTerrain> t) const
+{
+    return t.value < hdPaints_.size() && hdPaints_[t.value].tile ? &hdPaints_[t.value] : nullptr;
+}
+
 void TerrainHook::Ground::drawTransitions()
 {
     const MapView& desc = view_;
@@ -389,7 +443,7 @@ void TerrainHook::Ground::drawTransitions()
             const terrainSurface::DrawScope terrainScope(
               frame(), *surface->materials[t.value], period_, textureColorDivisor_, false, surface->details[t.value],
               surface->textureExtents[t.value], getMountainLook(t), surface->lavaGround[t.value],
-              surface->meadow[t.value] ? &*surface->meadow[t.value] : nullptr);
+              surface->meadow[t.value] ? &*surface->meadow[t.value] : nullptr, getHdPaint(t));
             // (the ground only walked on with its narrower border; ice then blends with the land, otherwise its border
             // stays sharp)
             const auto drawOverlays = [&](bool sharp, float narrowing) {

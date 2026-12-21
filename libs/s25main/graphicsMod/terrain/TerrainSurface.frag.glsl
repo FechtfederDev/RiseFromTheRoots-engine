@@ -50,6 +50,9 @@ void main()
     vec2 vTex = vPos.zw;
     vec3 vColor = vColorKeep.rgb;
     vec4 tex = texture2D(uTexture, vTex);
+    // HD ground texture of the terrain (hdGround): the looks below that paint on the original texture are off then
+    if(uHdOn > 0.5)
+        tex.rgb = terrainHdGround(vGround);
     float shade = 1.0;
     // Snow (terrainSnow): the color without the dithering of the texture, grain and drifts, the slope light in a share
     if(uSnowOn > 0.5)

@@ -29,6 +29,7 @@
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace hdAssets {
@@ -910,7 +911,9 @@ bool load(const std::string& dir)
         // Wall light: range of the light maps, a broken value keeps the default (the maps stay usable)
         if(const auto range = tree.get_optional<std::string>("licht_bereich"))
             lightRange = parseLightRange(*range);
-        for(const auto& child : tree.get_child("eintraege"))
+        // (a package may bring only other data, e.g. ground textures)
+        const boost::property_tree::ptree noEntries;
+        for(const auto& child : std::as_const(tree).get_child("eintraege", noEntries))
         {
             const boost::property_tree::ptree& entry = child.second;
             numEntries++;

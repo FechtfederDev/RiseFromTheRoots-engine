@@ -20,6 +20,7 @@
 #include "graphicsMod/terrain/DecorationLayer.h"
 #include "graphicsMod/terrain/GroundOccupancy.h"
 #include "graphicsMod/terrain/GroundState.h"
+#include "graphicsMod/terrain/HdGround.h"
 #include "graphicsMod/terrain/LavaLayer.h"
 #include "graphicsMod/terrain/MapGame.h"
 #include "graphicsMod/terrain/RoadsLayer.h"
@@ -207,6 +208,10 @@ private:
     terrainMountain::Look getMountainLook(MapIdx<MapTerrain> t) const;
     void drawTransitions();
     void drawCoastWater(bool swashOnly);
+    /// HD ground textures of this frame (hdPaints_), read from the active HD package when it changed
+    void updateHdPaints();
+    /// HD ground texture of a terrain in this frame, nullptr: its original texture
+    const hdGround::Paint* getHdPaint(MapIdx<MapTerrain> t) const;
 
     const Water* const water_;
     const SnowLayer* snow_ = nullptr;
@@ -226,6 +231,11 @@ private:
     /// This frame: the vertices of the transitions and the coast are kept over the frames (nodeCache), made ready
     bool cached_ = false;
     bool prepared_ = false;
+    /// This frame: the HD ground texture per terrain (hdGround; without a tile its original texture)
+    std::vector<hdGround::Paint> hdPaints_;
+    /// Mean color of the original texture per terrain, read once for the color match of an HD ground texture
+    std::vector<std::optional<std::array<float, 3>>> originalMeans_;
+    std::vector<bool> isOriginalMeanRead_;
 };
 
 /// Plants at the water (TerrainHookDecoration.cpp): swamp plants (groundDecoration::addSwampClumps) in and at the swamp

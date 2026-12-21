@@ -16,6 +16,9 @@
 namespace graphicsMod::frame {
 struct FrameContext;
 }
+namespace graphicsMod::hdGround {
+struct Paint;
+}
 
 /// Terrain surface of the graphics mod: land terrain is drawn with a GLSL shader that adds large scale variation
 /// (lighter, darker and yellowish patches a few nodes apart, from noise in world coordinates) and blends neighbouring
@@ -285,12 +288,14 @@ public:
     /// of the terrain in its texture (terrainDetail::apply: smooth magnification; not for edges). mountain: the mean
     /// color of the snow (terrainSnow; the caller binds the field per vertex, terrainMountain::AttributeScope).
     /// lavaGround: the terrain is the cobble ground at the lava (terrainLavaGround). meadow: the palette of the
-    /// mountain meadow if the terrain is it (terrainMountainMeadow; nullptr: not this terrain)
+    /// mountain meadow if the terrain is it (terrainMountainMeadow; nullptr: not this terrain). hd: the HD ground
+    /// texture of the terrain (hdGround; nullptr: its original texture): it replaces the texture and the looks above
+    /// that change it (fine detail, snow, cobble ground, mountain meadow), not on edges
     DrawScope(const graphicsMod::frame::FrameContext& context, Material material, const std::array<float, 2>& periodPx,
               float shadeScale, bool edges = false, terrainDetail::Kind detail = terrainDetail::Kind::None,
               const std::array<float, 2>& textureExtent = std::array<float, 2>{{0.f, 0.f}},
               const terrainMountain::Look& mountain = terrainMountain::Look(), bool lavaGround = false,
-              const terrainMountainMeadow::Palette* meadow = nullptr);
+              const terrainMountainMeadow::Palette* meadow = nullptr, const hdGround::Paint* hd = nullptr);
     ~DrawScope();
     DrawScope(const DrawScope&) = delete;
     DrawScope& operator=(const DrawScope&) = delete;

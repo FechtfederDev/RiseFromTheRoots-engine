@@ -219,6 +219,14 @@ msgstr "HD-Grafik"
 msgid "HD graphics (F6)"
 msgstr "HD-Grafik (F6)"
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "HD ground textures"
+msgstr "HD-Bodentexturen"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "HD ground textures of the package"
+msgstr "HD-Bodentexturen des Pakets"
+
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "HD in the world"
 msgstr "HD in der Welt"

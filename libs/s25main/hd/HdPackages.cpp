@@ -40,7 +40,8 @@ namespace {
             info.title = tree.get<std::string>("titel", info.id);
             info.isExperimental = tree.get<bool>("experimentell", false);
             info.dir = dir.string();
-            info.numEntries = static_cast<unsigned>(tree.get_child("eintraege").size());
+            const auto entries = tree.get_child_optional("eintraege");
+            info.numEntries = entries ? static_cast<unsigned>(entries->size()) : 0u;
             return info;
         } catch(const std::exception& e)
         {

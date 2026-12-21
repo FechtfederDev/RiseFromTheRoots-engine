@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace graphicsMod {
@@ -92,6 +93,8 @@ struct MapEdgeType;
 struct MapTerrain
 {
     MapTerrainKind kind = MapTerrainKind::Land;
+    /// Name in the game data (e.g. gl_meadow1)
+    std::string name;
     /// Id of the terrain in the original game
     uint8_t s2Id = 0;
     MapIdx<MapLandscape> landscape;

@@ -18,6 +18,7 @@
 #include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/core/StreamArrays.h"
 #include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/terrain/HdGround.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
 #include <algorithm>
@@ -616,7 +617,7 @@ const char* getFragmentShader()
     static graphicsMod::glsl::Joined source([] {
         return std::string("#version 120\n") + NOISE_GLSL.text() + terrainDetail::getGlsl() + terrainMountain::getGlsl()
                + terrainSnow::getGlsl() + terrainLavaGround::getGlsl() + terrainMountainMeadow::getGlsl()
-               + FRAGMENT_SHADER.text();
+               + hdGround::getGlsl() + FRAGMENT_SHADER.text();
     });
     return source.text();
 }
@@ -637,7 +638,7 @@ Info getInfo()
 DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material material,
                      const std::array<float, 2>& periodPx, float shadeScale, bool edges, terrainDetail::Kind detail,
                      const std::array<float, 2>& textureExtent, const terrainMountain::Look& mountain, bool lavaGround,
-                     const terrainMountainMeadow::Palette* meadow)
+                     const terrainMountainMeadow::Palette* meadow, const hdGround::Paint* hd)
     : active_(false)
 {
     if(!isShown(context))
@@ -659,6 +660,14 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
         cells[2 * k + 1] = c[1];
         for(unsigned i = 0; i < 4; i++)
             lattice[4 * k + i] = static_cast<float>(NOISE_LAYERS[k].lattice[i]);
+    }
+    // (the HD ground texture replaces what the looks below paint on the original texture)
+    const bool isHd = hd && hd->tile && !edges;
+    if(isHd)
+    {
+        detail = terrainDetail::Kind::None;
+        lavaGround = false;
+        meadow = nullptr;
     }
     const MaterialParams params = getMaterialParams(material, getVariation());
     glUseProgram(prog->program.get());
@@ -688,9 +697,10 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, Material m
     terrainDetail::apply(prog->program.get(), detail, period, edges ? std::array<float, 2>{{0.f, 0.f}} : textureExtent);
     // (the caller marks snow it does not show with a mean color below 0)
     terrainSnow::apply(prog->program.get(), mountain.meanColor,
-                       material != Material::Snow || edges || mountain.meanColor[0] < 0.f, period);
+                       material != Material::Snow || edges || isHd || mountain.meanColor[0] < 0.f, period);
     terrainLavaGround::apply(prog->program.get(), lavaGround, edges ? std::array<float, 2>{{0.f, 0.f}} : textureExtent);
     terrainMountainMeadow::apply(prog->program.get(), edges ? nullptr : meadow, period);
+    hdGround::apply(prog->program.get(), isHd ? hd : nullptr, period);
     active_ = true;
 }
 

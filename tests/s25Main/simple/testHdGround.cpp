@@ -1,0 +1,293 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "GlslInterface.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/core/GlContext.h"
+#include "graphicsMod/terrain/HdGround.h"
+#include "rttr/test/TmpFolder.hpp"
+#include <glad/glad.h>
+#include <boost/filesystem/operations.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <boost/property_tree/json_parser.hpp>
+#include <boost/property_tree/ptree.hpp>
+#include <boost/test/unit_test.hpp>
+#include <array>
+#include <cmath>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace bfs = boost::filesystem;
+namespace bnw = boost::nowide;
+namespace hdg = graphicsMod::hdGround;
+namespace reg = graphicsMod::reg;
+
+namespace {
+boost::property_tree::ptree parseJson(const std::string& text)
+{
+    std::istringstream in(text);
+    boost::property_tree::ptree tree;
+    boost::property_tree::read_json(in, tree);
+    return tree;
+}
+
+/// A map of 64 x 64 nodes in ground pixels (node distance 56 in both directions on the ground plane)
+constexpr std::array<float, 2> PERIOD_PX = {{64.f * 56.f, 64.f * 28.f * 1.7320508f}};
+
+bool isWhole(float value)
+{
+    return std::abs(value - std::round(value)) < 1e-3f;
+}
+} // namespace
+
+BOOST_AUTO_TEST_SUITE(HdGroundSuite)
+
+BOOST_AUTO_TEST_CASE(SwitchIsOffByDefault)
+{
+    const reg::Entry* entry = reg::find(hdg::SWITCH_KEY);
+    BOOST_TEST_REQUIRE(entry);
+    const reg::Key key = reg::keyOf(*entry);
+    BOOST_TEST(entry->defaultValue == 0);
+    reg::set(key, entry->defaultValue);
+    BOOST_TEST(!hdg::isOn());
+    reg::set(key, 1);
+    BOOST_TEST(hdg::isOn());
+    reg::set(key, entry->defaultValue);
+}
+
+BOOST_AUTO_TEST_CASE(SpecsOfTheGroundBlock)
+{
+    BOOST_TEST(hdg::parseSpecs(parseJson(R"({"version": 1, "eintraege": []})")).empty());
+    const auto specs = hdg::parseSpecs(parseJson(R"({"version": 1, "boden": [
+        {"terrain": "gl_meadow1", "datei": "boden/meadow1.png", "px_pro_knoten": 128, "farbangleich": 0.5},
+        {"terrain": "gl_steppe", "datei": "boden/steppe.png"}]})"));
+    BOOST_TEST_REQUIRE(specs.size() == 2u);
+    BOOST_TEST(specs[0].terrain == "gl_meadow1");
+    BOOST_TEST(specs[0].file == "boden/meadow1.png");
+    BOOST_TEST(specs[0].pxPerNode == 128.f);
+    BOOST_TEST(specs[0].colorMatch == 0.5f);
+    BOOST_TEST(specs[1].pxPerNode == hdg::DEFAULT_PX_PER_NODE);
+    BOOST_TEST(specs[1].colorMatch == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(BrokenGroundBlocksAreRejected)
+{
+    for(const char* text : {R"({"boden": [{"datei": "a.png"}]})", R"({"boden": [{"terrain": "gl_meadow1"}]})",
+                            R"({"boden": [{"terrain": "a", "datei": "a.png", "farbangleich": 2}]})",
+                            R"({"boden": [{"terrain": "a", "datei": "a.png", "px_pro_knoten": 0}]})",
+                            R"({"boden": [{"terrain": "a", "datei": "a.png"}, {"terrain": "a", "datei": "b.png"}]})"})
+    {
+        BOOST_CHECK_THROW(hdg::parseSpecs(parseJson(text)), std::runtime_error);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(OnlySquarePowerOfTwoTextures)
+{
+    BOOST_TEST(hdg::isValidSize(512, 512));
+    BOOST_TEST(hdg::isValidSize(hdg::MIN_TEXTURE_SIZE, hdg::MIN_TEXTURE_SIZE));
+    BOOST_TEST(hdg::isValidSize(hdg::MAX_TEXTURE_SIZE, hdg::MAX_TEXTURE_SIZE));
+    BOOST_TEST(!hdg::isValidSize(512, 256));
+    BOOST_TEST(!hdg::isValidSize(500, 500));
+    BOOST_TEST(!hdg::isValidSize(hdg::MIN_TEXTURE_SIZE / 2, hdg::MIN_TEXTURE_SIZE / 2));
+    BOOST_TEST(!hdg::isValidSize(hdg::MAX_TEXTURE_SIZE * 2, hdg::MAX_TEXTURE_SIZE * 2));
+}
+
+BOOST_AUTO_TEST_CASE(ColorMatchMovesTheMeanToTheOriginal)
+{
+    hdg::Image image;
+    image.width = image.height = 2;
+    // BGRA: two pixels (r, g, b) = (100, 200, 50), two (60, 120, 30)
+    image.bgra = {50, 200, 100, 255, 50, 200, 100, 255, 30, 120, 60, 255, 30, 120, 60, 255};
+    hdg::Tile tile;
+    tile.meanColor = hdg::getMeanColor(image);
+    BOOST_TEST(tile.meanColor[0] == 80.f / 255.f, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(tile.meanColor[1] == 160.f / 255.f, boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(tile.meanColor[2] == 40.f / 255.f, boost::test_tools::tolerance(1e-5f));
+    const std::array<float, 3> original = {{0.4f, 0.4f, 0.2f}};
+    tile.colorMatch = 0.f;
+    BOOST_TEST(hdg::getTint(tile, original) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
+    tile.colorMatch = 1.f;
+    const auto full = hdg::getTint(tile, original);
+    for(unsigned c = 0; c < 3; c++)
+        BOOST_TEST(tile.meanColor[c] * full[c] == original[c], boost::test_tools::tolerance(1e-5f));
+    tile.colorMatch = 0.5f;
+    const auto half = hdg::getTint(tile, original);
+    for(unsigned c = 0; c < 3; c++)
+        BOOST_TEST(half[c] == 0.5f * (1.f + full[c]), boost::test_tools::tolerance(1e-5f));
+    BOOST_TEST(hdg::getTint(tile, std::nullopt) == (std::array<float, 3>{{1.f, 1.f, 1.f}}));
+}
+
+BOOST_AUTO_TEST_CASE(TextureAndCellsWrapWithTheMap)
+{
+    for(const float pxPerNode : {32.f, 64.f, 100.f, 128.f})
+    {
+        for(const unsigned size : {512u, 1024u, 2048u})
+        {
+            const hdg::Lattice lattice = hdg::getLattice(pxPerNode, size, PERIOD_PX);
+            // Whole repeats of the texture over one period in each direction
+            BOOST_TEST(isWhole(lattice.uv[0] * PERIOD_PX[0]));
+            BOOST_TEST(isWhole(lattice.uv[3] * PERIOD_PX[1]));
+            BOOST_TEST(lattice.uv[1] == 0.f);
+            BOOST_TEST(lattice.uv[2] == 0.f);
+            BOOST_TEST(lattice.uv[0] * PERIOD_PX[0] >= 1.f);
+            // The period vectors of the map are whole vectors of the cells: (cellsX, 0) and (-cellsY / 2, cellsY)
+            BOOST_TEST(lattice.cellsY % 2 == 0u);
+            const auto& m = lattice.cell;
+            BOOST_TEST(m[0] * PERIOD_PX[0] == float(lattice.cellsX), boost::test_tools::tolerance(1e-3f));
+            BOOST_TEST(m[2] * PERIOD_PX[0] == 0.f);
+            BOOST_TEST(m[1] * PERIOD_PX[1] == -0.5f * float(lattice.cellsY), boost::test_tools::tolerance(1e-3f));
+            BOOST_TEST(m[3] * PERIOD_PX[1] == float(lattice.cellsY), boost::test_tools::tolerance(1e-3f));
+            // A corner and its copies one period away get the same offset
+            const int cellsX = static_cast<int>(lattice.cellsX), cellsY = static_cast<int>(lattice.cellsY);
+            for(const auto& corner : {std::array<int, 2>{{0, 0}}, {{3, -5}}, {{-7, 11}}, {{cellsX - 1, cellsY - 1}}})
+            {
+                const auto wrapped = hdg::wrapCorner(corner[0], corner[1], lattice);
+                BOOST_TEST(wrapped[0] >= 0);
+                BOOST_TEST(wrapped[0] < cellsX);
+                BOOST_TEST(wrapped[1] >= 0);
+                BOOST_TEST(wrapped[1] < cellsY);
+                BOOST_TEST(hdg::wrapCorner(corner[0] + cellsX, corner[1], lattice) == wrapped);
+                BOOST_TEST(hdg::wrapCorner(corner[0] - cellsY / 2, corner[1] + cellsY, lattice) == wrapped);
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(CellsAreAboutHalfATile)
+{
+    // 1024 texels at 64 per node: a tile of 16 nodes, cells of about 8 nodes (rows sqrt(3) / 2 of that apart)
+    constexpr std::array<float, 2> largePeriod = {{1024.f * 56.f, 1024.f * 28.f * 1.7320508f}};
+    const hdg::Lattice lattice = hdg::getLattice(64.f, 1024, largePeriod);
+    const float tileNodes = 1.f / (lattice.uv[0] * 56.f);
+    BOOST_TEST(tileNodes == 16.f, boost::test_tools::tolerance(0.01f));
+    const float cellNodes = 1.f / (lattice.cell[0] * 56.f);
+    BOOST_TEST(cellNodes == hdg::CELL_PER_TILE * 16.f, boost::test_tools::tolerance(0.02f));
+    const float rowNodes = 1.f / (lattice.cell[3] * 56.f);
+    BOOST_TEST(rowNodes == cellNodes * std::sqrt(3.f) / 2.f, boost::test_tools::tolerance(0.02f));
+}
+
+namespace {
+/// A GL driver without a context for the upload of the textures: hands out names and records the names deleted
+struct FakeTextureGl
+{
+    static GLuint nextName;
+    static std::vector<GLuint> deleted;
+
+    static void APIENTRY gen(GLsizei n, GLuint* names)
+    {
+        for(GLsizei i = 0; i < n; i++)
+            names[i] = ++nextName;
+    }
+    static void APIENTRY remove(GLsizei n, const GLuint* names) { deleted.insert(deleted.end(), names, names + n); }
+    static void APIENTRY bind(GLenum, GLuint) {}
+    static void APIENTRY parameter(GLenum, GLenum, GLint) {}
+    static void APIENTRY image(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) {}
+    static void APIENTRY getInteger(GLenum, GLint* value) { *value = 0; }
+};
+GLuint FakeTextureGl::nextName = 0;
+std::vector<GLuint> FakeTextureGl::deleted;
+
+/// The fake driver in the glad pointers (in a context of its own), the real ones back and no package after the test
+struct FakeTextureGlFixture
+{
+    PFNGLGENTEXTURESPROC genTextures = glad_glGenTextures;
+    PFNGLDELETETEXTURESPROC deleteTextures = glad_glDeleteTextures;
+    PFNGLBINDTEXTUREPROC bindTexture = glad_glBindTexture;
+    PFNGLTEXPARAMETERIPROC texParameteri = glad_glTexParameteri;
+    PFNGLTEXIMAGE2DPROC texImage2D = glad_glTexImage2D;
+    PFNGLGETINTEGERVPROC getIntegerv = glad_glGetIntegerv;
+
+    FakeTextureGlFixture()
+    {
+        glad_glGenTextures = &FakeTextureGl::gen;
+        glad_glDeleteTextures = &FakeTextureGl::remove;
+        glad_glBindTexture = &FakeTextureGl::bind;
+        glad_glTexParameteri = &FakeTextureGl::parameter;
+        glad_glTexImage2D = &FakeTextureGl::image;
+        glad_glGetIntegerv = &FakeTextureGl::getInteger;
+        FakeTextureGl::deleted.clear();
+        graphicsMod::glContext::created();
+    }
+    ~FakeTextureGlFixture()
+    {
+        hdg::sync("", decode);
+        graphicsMod::glContext::destroying();
+        glad_glGenTextures = genTextures;
+        glad_glDeleteTextures = deleteTextures;
+        glad_glBindTexture = bindTexture;
+        glad_glTexParameteri = texParameteri;
+        glad_glTexImage2D = texImage2D;
+        glad_glGetIntegerv = getIntegerv;
+    }
+
+    /// Images by file name: "<edge>.png" gives a gray square of that edge, other names fail
+    static hdg::Image decode(const std::string& path)
+    {
+        const unsigned edge = std::stoul(bfs::path(path).stem().string());
+        hdg::Image image;
+        image.width = image.height = edge;
+        image.bgra.assign(static_cast<size_t>(edge) * edge * 4u, 128u);
+        return image;
+    }
+
+    /// A package in its own folder with the given block "boden"
+    static void writePackage(const bfs::path& dir, const std::string& ground)
+    {
+        bfs::create_directories(dir);
+        bnw::ofstream(dir / "hd.json") << R"({"version": 1, "eintraege": [], "boden": )" << ground << "}";
+    }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_CASE(SwitchingThePackageReadsItsGround, FakeTextureGlFixture)
+{
+    const rttr::test::TmpFolder tmp;
+    const bfs::path dirA = tmp.get() / "a", dirB = tmp.get() / "b";
+    writePackage(dirA, R"([{"terrain": "gl_meadow1", "datei": "512.png", "px_pro_knoten": 128},
+                          {"terrain": "gl_steppe", "datei": "broken.png"}])");
+    writePackage(dirB, R"([{"terrain": "gl_steppe", "datei": "1024.png"}])");
+
+    BOOST_TEST(!hdg::sync(dirA.string(), decode).empty());
+    const hdg::Tile* meadow = hdg::find("gl_meadow1");
+    BOOST_TEST_REQUIRE(meadow);
+    BOOST_TEST(meadow->size == 512u);
+    BOOST_TEST(meadow->pxPerNode == 128.f);
+    // A broken image keeps the original texture of its terrain only
+    BOOST_TEST(!hdg::find("gl_steppe"));
+    const unsigned textureA = meadow->texture;
+
+    // The same package again: nothing is read
+    BOOST_TEST(hdg::sync(dirA.string(), decode).empty());
+    BOOST_TEST(hdg::find("gl_meadow1") == meadow);
+
+    // Another package: its ground only, the textures of the first one are deleted
+    BOOST_TEST(!hdg::sync(dirB.string(), decode).empty());
+    BOOST_TEST(!hdg::find("gl_meadow1"));
+    const hdg::Tile* steppe = hdg::find("gl_steppe");
+    BOOST_TEST_REQUIRE(steppe);
+    BOOST_TEST(steppe->size == 1024u);
+    BOOST_TEST(steppe->pxPerNode == hdg::DEFAULT_PX_PER_NODE);
+    BOOST_TEST((FakeTextureGl::deleted == std::vector<GLuint>{textureA}));
+
+    // No package: every terrain original
+    BOOST_TEST(hdg::sync("", decode).empty());
+    BOOST_TEST(!hdg::find("gl_steppe"));
+}
+
+BOOST_AUTO_TEST_CASE(GlslIsPartOfTheTerrainShader)
+{
+    const glslTest::Interface glsl = glslTest::parse(hdg::getGlsl());
+    BOOST_TEST(glsl.functions.count("terrainHdGround") == 1u);
+    BOOST_TEST((glsl.uniforms.at("uHdOn") == glslTest::Variable{"float"}));
+    BOOST_TEST((glsl.uniforms.at("uHdTex") == glslTest::Variable{"sampler2D"}));
+    BOOST_TEST((glsl.uniforms.at("uHdUv") == glslTest::Variable{"vec4"}));
+    BOOST_TEST((glsl.uniforms.at("uHdCell") == glslTest::Variable{"vec4"}));
+    BOOST_TEST((glsl.uniforms.at("uHdCells") == glslTest::Variable{"vec4"}));
+    BOOST_TEST((glsl.uniforms.at("uHdMean") == glslTest::Variable{"vec3"}));
+    BOOST_TEST((glsl.uniforms.at("uHdTint") == glslTest::Variable{"vec3"}));
+}
+
+BOOST_AUTO_TEST_SUITE_END()

@@ -50,6 +50,7 @@ void TerrainHook::fillView(MapView& view, const TerrainRenderer& renderer, const
         const TerrainDesc& td = desc.get(t);
         MapTerrain mt;
         mt.kind = static_cast<MapTerrainKind>(td.kind);
+        mt.name = td.name;
         mt.s2Id = td.s2Id;
         mt.landscape = MapIdx<MapLandscape>(td.landscape.value);
         mt.edgeType = MapIdx<MapEdgeType>(td.edgeType.value);
