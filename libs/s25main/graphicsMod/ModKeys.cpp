@@ -8,9 +8,11 @@
 #include "LandscapeChoice.h"
 #include "SwitchNotice.h"
 #include "driver/KeyEvent.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "mygettext/mygettext.h"
 #include "s25util/Log.h"
 #include <array>
+#include <optional>
 #include <utility>
 
 namespace graphicsMod { namespace modKeys {
@@ -104,14 +106,29 @@ namespace graphicsMod { namespace modKeys {
             return nullptr;
         }
 
+        /// All key while the new look is held back: the pack and the theme of the interface go off and on together,
+        /// so the key is always the jump to the original. Nothing if neither is there.
+        std::optional<bool> toggleHeldBack(const GraphicsModSettings& settings)
+        {
+            std::optional<bool> on;
+            if(landscapeChoice::isPackChosen(settings))
+                on = landscapeChoice::togglePack(settings);
+            else if(uiTheme::isEnabled())
+                on = !uiTheme::isShown();
+            if(on)
+                uiTheme::setShown(*on);
+            return on;
+        }
+
         std::string perform(Action action, const GraphicsModSettings& settings)
         {
             // A texture pack or the original files hold the new look back, its parts have nothing to switch
             if(landscapeChoice::isHeldBack(settings))
             {
-                if(action == Action::All && landscapeChoice::isPackChosen(settings))
-                    return switchNotice::allText(landscapeChoice::togglePack(settings), "");
-                return {};
+                if(action != Action::All)
+                    return {};
+                const std::optional<bool> on = toggleHeldBack(settings);
+                return on ? switchNotice::allText(*on, "") : std::string();
             }
             const switches::Switch& look = getSwitch("look");
             const bool lookLoaded = switches::isAvailable(look);

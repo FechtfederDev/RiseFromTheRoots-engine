@@ -7,10 +7,14 @@
 #include "Settings.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlText.h"
+#include "driver/KeyEvent.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
+#include "graphicsMod/ModKeys.h"
 #include "graphicsMod/NewLook.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/WorldLook.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
 #include "ingameWindows/iwGraphicsMod.h"
@@ -37,6 +41,7 @@
 namespace bfs = boost::filesystem;
 namespace choice = graphicsMod::landscapeChoice;
 namespace newLook = graphicsMod::newLook;
+namespace uiTheme = graphicsMod::uiTheme;
 
 namespace {
 constexpr unsigned ATLAS_SIZE = 256;
@@ -320,6 +325,50 @@ BOOST_AUTO_TEST_CASE(AllKeySwitchesBetweenPackAndOriginalWithoutTheNewLook)
     BOOST_TEST(choice::sync(settings));
     BOOST_TEST(isPackAtlasShown());
     BOOST_TEST(!hdAssets::isShown());
+}
+
+BOOST_AUTO_TEST_CASE(AllKeyTakesTheThemeOfTheInterfaceWithThePackToTheOriginal)
+{
+    const graphicsMod::reg::Entry* const themeEntry = graphicsMod::reg::find("ui_theme");
+    if(!themeEntry)
+        return; // Register without the theme
+    // The theme chosen for the test only
+    struct ThemeChosen
+    {
+        graphicsMod::reg::Key key;
+        explicit ThemeChosen(graphicsMod::reg::Key themeKey) : key(themeKey)
+        {
+            graphicsMod::reg::set(key, 1);
+            uiTheme::setShown(true);
+        }
+        ~ThemeChosen()
+        {
+            graphicsMod::reg::set(key, 0);
+            uiTheme::setShown(true);
+        }
+    } const themeChosen(graphicsMod::reg::keyOf(*themeEntry));
+    const KeyEvent allKey(KeyType::F5);
+
+    selectEntry("good");
+    choice::sync(settings);
+    BOOST_TEST(uiTheme::isActive());
+    graphicsMod::modKeys::onKey(allKey, settings);
+    choice::sync(settings);
+    BOOST_TEST(!isPackAtlasShown());
+    BOOST_TEST(!uiTheme::isActive());
+    graphicsMod::modKeys::onKey(allKey, settings);
+    choice::sync(settings);
+    BOOST_TEST(isPackAtlasShown());
+    BOOST_TEST(uiTheme::isActive());
+
+    // The original files of the landscape: the key switches the interface alone
+    selectEntry("<original>");
+    choice::sync(settings);
+    graphicsMod::modKeys::onKey(allKey, settings);
+    BOOST_TEST(!uiTheme::isActive());
+    BOOST_TEST(uiTheme::isEnabled());
+    graphicsMod::modKeys::onKey(allKey, settings);
+    BOOST_TEST(uiTheme::isActive());
 }
 
 BOOST_AUTO_TEST_CASE(MainSwitchOffShowsTheOriginalUntilTheKeyOrTheMenuSaysOtherwise)
