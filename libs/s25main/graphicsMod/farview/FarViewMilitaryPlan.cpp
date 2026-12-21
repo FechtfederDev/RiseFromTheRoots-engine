@@ -82,9 +82,13 @@ Params getParams()
 {
     const auto share = [](const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; };
     const mapTable::Params table = mapTable::getParams();
-    return Params{share(reg::Key::far_view_military_glow_percent),      share(reg::Key::far_view_military_band_percent),
-                  share(reg::Key::far_view_military_troops_percent),    mapTable::hasRuneCircle(table),
-                  reg::value(reg::Key::far_view_military_band_rim) > 0, table.hasNationOrnament};
+    return Params{share(reg::Key::far_view_military_glow_percent),
+                  share(reg::Key::far_view_military_band_percent),
+                  share(reg::Key::far_view_military_troops_percent),
+                  mapTable::hasRuneCircle(table),
+                  reg::value(reg::Key::far_view_military_band_rim) > 0,
+                  table.hasNationOrnament,
+                  reachPulse::getParams()};
 }
 
 bool isMilitaryType(const BuildingType type)
@@ -170,6 +174,9 @@ std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
                          GLOW_COLOR}};
         }
         case BuildingFacts::Kind::Catapult:
+            if(reachPulse::isShown(params_.pulse, params_.hasBandRim))
+                return {reachPulse::getSpot(params_.pulse, building.x, building.y, CATAPULT_REACH_NODES,
+                                            building.pulsePhase, BAND_COLOR)};
             return {Spot{building.x, building.y, CATAPULT_REACH_NODES, params_.band, BAND_COLOR,
                          params_.hasBandRim ? SpotKind::BandRim : SpotKind::Band}};
         case BuildingFacts::Kind::Production:

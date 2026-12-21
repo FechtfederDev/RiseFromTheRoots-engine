@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Point.h"
+#include "graphicsMod/farview/FarViewReachPulse.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "gameTypes/BuildingQuality.h"
 #include "gameTypes/BuildingType.h"
@@ -41,6 +42,8 @@ struct Params
     bool hasBandRim = false;
     /// The circle bears the ornament of the nation of its building (mapTable::getCircleKind)
     bool hasNationOrnament = false;
+    /// The pulse of the reach of a catapult, drawn on its rim (reachPulse::isShown)
+    reachPulse::Params pulse;
 };
 Params getParams();
 

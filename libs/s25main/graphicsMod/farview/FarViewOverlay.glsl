@@ -609,6 +609,7 @@ void fvPlate(vec2 d, vec4 a, vec3 colour, bool hasEars, float screenPx, inout ve
 }
 
 #include "farview/FarViewMilitaryZones.glsl"
+#include "farview/FarViewReachPulse.glsl"
 
 // The overlay at the pixel w of the map with the share of water there: ink (premultiplied colour, opacity) laid over the
 // ground, add the light added onto it, mark the light of the marks added onto everything
@@ -625,6 +626,10 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     // opacity of the one reaching farthest
     float bandSd = -1e9, bandFill = 0.0, bandOnWater = 0.0, bandRim = 0.0;
     vec3 bandColour = vec3(0.0);
+    // The pulse of the one reaching farthest when it pulses (its phase, below 0 none), the strongest of the fronts
+    float bandPulse = -1.0;
+    float frontA = 0.0;
+    vec3 frontColour = vec3(0.0);
     // Plates: the one whose rim is nearest by the share of its radius, its spot and kind
     float plateNear = 1e9;
     vec4 plateA = vec4(0.0), plateB = vec4(0.0);
@@ -677,7 +682,18 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         if(abs(d.x) > FV_EXTENT_X * a.z || abs(d.y) > FV_EXTENT_Y * a.z)
             continue;
         float px;
-        float sd = (a.z - fvNodes(d, px)) * px;
+        float nodes = fvNodes(d, px);
+        float sd = (a.z - nodes) * px;
+        vec2 pulse = kind == FV_KIND_BAND_PULSE ? fvPulseOf(a.w) : vec2(0.0, -1.0);
+        if(pulse.y >= 0.0)
+        {
+            float front = pulse.x * fvPulseWave(nodes, a.z, pulse.y, px, abs(planScale.x));
+            if(front > frontA)
+            {
+                frontA = front;
+                frontColour = fvPulseFrontColour(b.rgb);
+            }
+        }
         if(sd > bandSd)
         {
             bandSd = sd;
@@ -685,13 +701,18 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
             bandColour = b.rgb;
             bandOnWater = kind == FV_KIND_WATER_BAND ? 1.0 : 0.0;
             bandRim = kind == FV_KIND_BAND_RIM ? 1.0 : 0.0;
+            bandPulse = pulse.y;
         }
     }
     float screenPx = abs(planScale.x);
+    if(frontA > 0.0)
+        ink = fvOver(ink, frontColour, min(frontA, 1.0));
     if(bandSd > -2.0 * screenPx)
     {
         float inside = smoothstep(-screenPx, screenPx, bandSd);
-        if(bandRim > 0.5)
+        if(bandPulse >= 0.0)
+            fvPulseRim(bandSd, inside, fvPulseOf(bandFill).x, bandPulse, bandColour, screenPx, ink, add);
+        else if(bandRim > 0.5)
         {
             // (in pixels of the screen times the width of a line, which grows when near)
             float unit = screenPx * max(1.0, FV_BAND_RIM_LINE / screenPx);

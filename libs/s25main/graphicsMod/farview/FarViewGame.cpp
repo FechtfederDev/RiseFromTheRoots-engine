@@ -26,6 +26,7 @@
 #include "graphicsMod/farview/FarViewMilitaryZones.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewReachPulse.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/farview/FarViewThreads.h"
 #include "graphicsMod/farview/FarViewWorkshopCauses.h"
@@ -252,8 +253,12 @@ namespace {
                                            static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())),
                                     facts.soldiersByRank);
         } else if(building.getBuildingType() == BuildingType::Catapult)
+        {
             facts.kind = BuildingFacts::Kind::Catapult;
-        else
+            const militaryPlan::Params plan = militaryPlan::getParams();
+            if(reachPulse::isShown(plan.pulse, plan.hasBandRim))
+                facts.pulsePhase = reachPulse::getPhase(plan.pulse, overlay::getSeconds());
+        } else
             return;
         const Renderer* renderer = getRenderer(View::Military);
         if(!renderer)

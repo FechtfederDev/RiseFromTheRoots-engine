@@ -95,7 +95,9 @@ std::array<float, 2> getExtent(const Spot& spot)
             return {spot.radius + ENEMY_MARK_BEYOND_PX, (spot.radius / 2.f) + ENEMY_MARK_BEYOND_PX};
         case SpotKind::Band:
         case SpotKind::WaterBand:
-        case SpotKind::BandRim: return {REACH_EXTENT_PER_NODE[0] * spot.radius, REACH_EXTENT_PER_NODE[1] * spot.radius};
+        case SpotKind::BandRim:
+        case SpotKind::BandPulse:
+            return {REACH_EXTENT_PER_NODE[0] * spot.radius, REACH_EXTENT_PER_NODE[1] * spot.radius};
     }
     RTTR_Assert(false);
     return {spot.radius, spot.radius};

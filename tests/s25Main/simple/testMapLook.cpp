@@ -9,6 +9,7 @@
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewReachPulse.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -629,9 +630,12 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
                                                                  {"FV_KIND_PLINTH_GEARS", SpotKind::PlinthGears},
                                                                  {"FV_KIND_PLINTH_EARS", SpotKind::PlinthEars},
                                                                  {"FV_KIND_CIRCLE_FIRST", SpotKind::CircleMeander},
-                                                                 {"FV_KIND_CIRCLE_LAST", SpotKind::CircleRosettes}};
+                                                                 {"FV_KIND_CIRCLE_LAST", SpotKind::CircleRosettes},
+                                                                 {"FV_KIND_BAND_PULSE", SpotKind::BandPulse}};
     for(const auto& [name, kind] : kinds)
         BOOST_TEST(fs.constants.at(name) == static_cast<double>(static_cast<unsigned>(kind)), name);
+    // The pulse of a catapult reads its strength in the steps the code packs it in
+    BOOST_TEST(fs.constants.at("FV_PULSE_WHOLE") == farView::reachPulse::STRENGTH_STEPS);
     // The sparks of the circle of the map table rise within its extent
     const farView::Spot rune{0.f, 0.f, 100.f, 1.f, 0u, farView::SpotKind::RuneCircle};
     BOOST_TEST(farView::overlay::getExtent(rune)[1] - (rune.radius * 0.6f) >= fs.constants.at("FV_RUNE_RISE"));

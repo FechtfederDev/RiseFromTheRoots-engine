@@ -10,6 +10,7 @@
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMilitaryZones.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
+#include "graphicsMod/farview/FarViewReachPulse.h"
 #include "helpers/EnumRange.h"
 #include "gameTypes/MapTypes.h"
 #include "gameData/MapConsts.h"
@@ -24,6 +25,7 @@ namespace farView = graphicsMod::farView;
 namespace overlay = graphicsMod::farView::overlay;
 namespace militaryPlan = graphicsMod::farView::militaryPlan;
 namespace mapTable = graphicsMod::farView::mapTable;
+namespace reachPulse = graphicsMod::farView::reachPulse;
 
 namespace {
 farView::BuildingFacts makeFortress(unsigned soldiers)
@@ -399,6 +401,56 @@ BOOST_AUTO_TEST_CASE(TheReachOfACatapultIsARimWithTheSwitch)
     // The same reach and opacity, only drawn as a rim
     BOOST_TEST(rim[0].radius == band[0].radius);
     BOOST_TEST(rim[0].strength == band[0].strength);
+}
+
+BOOST_AUTO_TEST_CASE(TheRimOfACatapultPulsesWithAStrengthOfThePulse)
+{
+    farView::BuildingFacts catapult;
+    catapult.kind = farView::BuildingFacts::Kind::Catapult;
+    catapult.pulsePhase = 0.25f;
+    militaryPlan::Params params{1.f, 0.2f, 1.f};
+    params.hasBandRim = true;
+    params.pulse = reachPulse::Params{1.5f, 3.5f};
+    const auto pulsing = militaryPlan::PlanRenderer(params).getSpots(catapult);
+    BOOST_TEST_REQUIRE(pulsing.size() == 1u);
+    BOOST_TEST((pulsing[0].kind == farView::SpotKind::BandPulse));
+    BOOST_TEST(pulsing[0].radius == militaryPlan::CATAPULT_REACH_NODES);
+    // The strength in whole percent, the phase as the fraction
+    BOOST_TEST(std::floor(pulsing[0].strength) == 150.f);
+    BOOST_TEST(pulsing[0].strength - 150.f == 0.25f, boost::test_tools::tolerance(0.002f));
+    // The same reach as the rim, only as wide a hull on the screen
+    const auto rim = militaryPlan::PlanRenderer(militaryPlan::Params{1.f, 0.2f, 1.f, false, true}).getSpots(catapult);
+    BOOST_TEST_REQUIRE(rim.size() == 1u);
+    BOOST_TEST(overlay::getExtent(pulsing[0]) == overlay::getExtent(rim[0]), boost::test_tools::per_element());
+    // Without a strength the rim of a front line, without the rim the band: no pulse
+    params.pulse.strength = 0.f;
+    BOOST_TEST((militaryPlan::PlanRenderer(params).getSpots(catapult)[0].kind == farView::SpotKind::BandRim));
+    params.pulse.strength = 1.f;
+    params.hasBandRim = false;
+    BOOST_TEST((militaryPlan::PlanRenderer(params).getSpots(catapult)[0].kind == farView::SpotKind::Band));
+    BOOST_TEST(!reachPulse::isShown(params.pulse, false));
+    BOOST_TEST(reachPulse::isShown(params.pulse, true));
+}
+
+BOOST_AUTO_TEST_CASE(AllCatapultsPulseTogetherOnceALoop)
+{
+    const reachPulse::Params params{1.f, 4.f};
+    BOOST_TEST(reachPulse::getPhase(params, 0.) == 0.f);
+    BOOST_TEST(reachPulse::getPhase(params, 1.) == 0.25f);
+    // A loop later the same phase, the next pulse
+    BOOST_TEST(reachPulse::getPhase(params, 9.) == reachPulse::getPhase(params, 5.));
+    BOOST_TEST(reachPulse::getPhase(params, 3999.) < 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(ThePhaseOfAPulseStaysBelowAWholeStepOfItsStrength)
+{
+    for(const float phase : {0.f, 0.5f, 1.f})
+    {
+        const float packed = reachPulse::packStrengthAndPhase(1.f, phase);
+        BOOST_TEST(std::floor(packed) == reachPulse::STRENGTH_STEPS);
+        BOOST_TEST(packed - reachPulse::STRENGTH_STEPS < 1.f);
+    }
+    BOOST_TEST(reachPulse::packStrengthAndPhase(2.f, 0.f) == 2.f * reachPulse::STRENGTH_STEPS);
 }
 
 BOOST_AUTO_TEST_CASE(OnTheMapTableASoldierWalkingHasAFainterLightThanOnThePlan)

@@ -81,7 +81,10 @@ enum class SpotKind : unsigned
     CircleMeander,
     CircleZigzag,
     CircleWaves,
-    CircleRosettes
+    CircleRosettes,
+    /// The reach as BandRim with a pulse of light running out to its rim (FarViewReachPulse, radius in nodes, strength
+    /// in whole percent with the phase of the pulse as the fraction)
+    BandPulse
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius
