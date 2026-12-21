@@ -849,6 +849,8 @@ void GameWorldView::drawRadiusOutline()
 {
     if(!radiusPreview_)
         return;
+    if(graphicsMod::worldViewHook::drawRadiusPreview(*this))
+        return;
 
     const auto& world = getWorld();
 

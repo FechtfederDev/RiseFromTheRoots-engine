@@ -19,6 +19,7 @@
 #include "graphicsMod/farview/FarViewWorkshops.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
+#include "graphicsMod/ui/UiRadiusPreview.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
 #include "world/GameWorldBase.h"
@@ -26,6 +27,7 @@
 #include "world/GameWorldViewer.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
+#include <vector>
 
 namespace graphicsMod::worldViewHook {
 
@@ -130,6 +132,22 @@ unsigned getOverlayLineHeight()
     if(!height)
         return SmallFont->getHeight();
     return std::max(1u, static_cast<unsigned>(height * OVERLAY_LINE_SPACING));
+}
+
+bool drawRadiusPreview(const GameWorldView& view)
+{
+    const auto& preview = view.getRadiusPreview();
+    if(!preview)
+        return false;
+    const GameWorldBase& world = view.getWorld();
+    const Extent mapPx = world.getSize() * Extent(TR_W, TR_H);
+    const DrawPoint middle = view.getOffset() + DrawPoint(view.getSize() / 2u);
+    const DrawPoint centre = GameWorldView::snapToNearestCopy(world.getNodePos(preview->center), middle, mapPx);
+    std::vector<DrawPoint> edge;
+    edge.reserve(preview->outline.size());
+    for(const Position& pt : preview->outline)
+        edge.push_back(GameWorldView::snapToNearestCopy(pt, centre, mapPx) - view.getOffset());
+    return uiRadiusPreview::draw(frame::current(), centre - view.getOffset(), edge);
 }
 
 namespace {

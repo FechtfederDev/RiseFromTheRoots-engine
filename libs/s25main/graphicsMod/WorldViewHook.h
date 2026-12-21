@@ -76,6 +76,9 @@ public:
 void drawOverlayText(const DrawPoint& pos, const std::string& text, unsigned color);
 /// Distance of the lines of the texts over the buildings (name, then productivity or soldiers)
 unsigned getOverlayLineHeight();
+/// The reach of a building the view shows (GameWorldView::getRadiusPreview) drawn by the interface theme round the
+/// copy of its centre nearest the middle of the view (uiRadiusPreview). False: the view draws its original outline.
+bool drawRadiusPreview(const GameWorldView& view);
 
 /// One boundary stone of node pt at its position bPos, drawn with its foot at foot (objectHook::StoneScope on the
 /// altitude of the ground there: of the node, or halfway to the neighbour the stone stands towards)
