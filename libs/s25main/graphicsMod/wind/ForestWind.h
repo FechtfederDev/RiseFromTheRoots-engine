@@ -21,6 +21,13 @@
 /// over the border of the map without a seam, and no tree has a phase of its own: one sees a wave go through the
 /// forest. Time as the clouds (cloudShadow::getSeconds: real time, with reproducible frames the time of the game).
 ///
+/// The gusts come now and then, not all the time: in the time between them the forests are calm (no lean, no
+/// brightening). Time is cut into slots as long as the gap set (wind_forest_gust_gap_s); in each slot one front of
+/// gusts starts at a random time in its middle half, runs GUST_DURATION_S and fades in and out smoothly (GUST_FADE_S).
+/// The fronts follow each other between half and one and a half times the gap. The luck comes from the time and a seed
+/// of its own (never from the game: no state of the game, no random numbers of the game). Gap 0: the gusts blow all
+/// the time.
+///
 /// Display only: the sprites of the trees keep their texture, only the corners of the quads of the body move (the mask
 /// pass, shadows and the object list keep the sprite as the original draws it). Without the setting "wind_forest" (the
 /// default 0) nothing changes.
@@ -39,6 +46,8 @@ struct Params
     float recoil = 0.3f;
     /// Brightening of the leaves in the middle of a gust (0 .. 1: share of their colour added at the top)
     float brighten = 0.5f;
+    /// Mean time between two fronts of gusts (seconds); 0: the gusts never rest
+    float gapSeconds = 120.f;
 };
 /// The settings now; unchanged defaults without register entries are the values above
 Params getParams();
@@ -50,6 +59,14 @@ constexpr double RECOIL_LAG_S = 0.8;
 /// Strips a sprite is cut into across, and the exponent of the weight of the height of a strip
 constexpr unsigned NUM_STRIPS = 4;
 constexpr float HEIGHT_EXPONENT = 2.f;
+/// Time a front of gusts lasts including the fading in and out, and the time of each fade (seconds)
+constexpr double GUST_DURATION_S = 24.;
+constexpr double GUST_FADE_S = 6.;
+/// Strength of the fronts at a time (0 .. 1: calm .. full gusts); pure function of the time, the gap and the seed
+float getEnvelope(double seconds, float gapSeconds, unsigned seed);
+/// The seed of this run: fixed with reproducible frames, else from the clock at the first use
+unsigned getSeed();
+
 /// Gusts weaker than this brighten nothing
 constexpr float MIN_BRIGHT = 0.04f;
 /// Tint of the added light (display colour: a little yellow, the underside of leaves)

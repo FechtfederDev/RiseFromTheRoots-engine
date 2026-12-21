@@ -6,11 +6,14 @@
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/clouds/CloudShadow.h"
+#include "graphicsMod/core/DevConfig.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 
 namespace graphicsMod::forestWind {
 
@@ -64,8 +67,49 @@ namespace {
         return smoothstep(-0.15f, 0.55f, sum / weights);
     }
 
+    /// Number 0 .. 1 of a slot (mixing of the bits, same on every machine)
+    float slotRandom(const std::int64_t slot, const unsigned seed)
+    {
+        std::uint64_t z = static_cast<std::uint64_t>(slot) * 0x9E3779B97F4A7C15ULL + seed;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+        z ^= z >> 31;
+        return static_cast<float>(z >> 40) / static_cast<float>(1u << 24);
+    }
+
     float lerp(float a, float b, float t) { return a + (b - a) * t; }
 } // namespace
+
+float getEnvelope(const double seconds, const float gapSeconds, const unsigned seed)
+{
+    if(gapSeconds <= 0.f)
+        return 1.f;
+    const double gap = gapSeconds;
+    const auto slot = static_cast<std::int64_t>(std::floor(seconds / gap));
+    // The fronts that may still run: those of this slot and of the slots before it as far as a front lasts
+    const auto back = static_cast<std::int64_t>(std::ceil(GUST_DURATION_S / gap));
+    float env = 0.f;
+    for(std::int64_t s = slot; s >= slot - back; s--)
+    {
+        const double start = (static_cast<double>(s) + 0.25 + 0.5 * slotRandom(s, seed)) * gap;
+        const double x = seconds - start;
+        if(x < 0. || x > GUST_DURATION_S)
+            continue;
+        env =
+          std::max(env, smoothstep(0.f, static_cast<float>(GUST_FADE_S), static_cast<float>(x))
+                          * smoothstep(0.f, static_cast<float>(GUST_FADE_S), static_cast<float>(GUST_DURATION_S - x)));
+    }
+    return env;
+}
+
+unsigned getSeed()
+{
+    if(devConfig::isReproducible())
+        return 0x5EED5EEDu;
+    static const unsigned seed = static_cast<unsigned>(
+      std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
+    return seed;
+}
 
 Params getParams()
 {
@@ -75,6 +119,7 @@ Params getParams()
     p.widthNodes = static_cast<float>(reg::value(reg::Key::wind_forest_width_nodes));
     p.recoil = static_cast<float>(reg::value(reg::Key::wind_forest_recoil_percent)) / 100.f;
     p.brighten = static_cast<float>(reg::value(reg::Key::wind_forest_brighten_percent)) / 100.f;
+    p.gapSeconds = static_cast<float>(reg::value(reg::Key::wind_forest_gust_gap_s));
     return p;
 }
 
@@ -100,8 +145,28 @@ Sway getSway(const PointF& groundPos, const PointF& mapSize, const double second
 {
     RTTR_Assert(mapSize.x > 0.f && mapSize.y > 0.f);
     Sway sway;
-    sway.gust = getGust(groundPos, mapSize, seconds, params);
-    const float before = getGust(groundPos, mapSize, seconds - RECOIL_LAG_S, params);
+    // (between the fronts: calm, and the field is not even computed; the envelope is the same for all trees of a frame)
+    static double lastSeconds[2] = {-1., -1.};
+    static float lastGap[2] = {-1.f, -1.f}, lastEnv[2] = {0.f, 0.f};
+    static unsigned lastSeed[2] = {0, 0};
+    const auto envelope = [&](const int i, const double t) {
+        const unsigned seed = getSeed();
+        if(lastSeconds[i] != t || lastGap[i] != params.gapSeconds || lastSeed[i] != seed)
+        {
+            lastSeconds[i] = t;
+            lastGap[i] = params.gapSeconds;
+            lastSeed[i] = seed;
+            lastEnv[i] = getEnvelope(t, params.gapSeconds, seed);
+        }
+        return lastEnv[i];
+    };
+    const float envNow = envelope(0, seconds);
+    const float envBefore = envelope(1, seconds - RECOIL_LAG_S);
+    if(envNow <= 0.f && envBefore <= 0.f)
+        return sway;
+    sway.gust = envNow > 0.f ? envNow * getGust(groundPos, mapSize, seconds, params) : 0.f;
+    const float before =
+      envBefore > 0.f ? envBefore * getGust(groundPos, mapSize, seconds - RECOIL_LAG_S, params) : 0.f;
     sway.lean = sway.gust - params.recoil * before;
     return sway;
 }

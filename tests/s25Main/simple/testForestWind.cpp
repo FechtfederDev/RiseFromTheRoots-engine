@@ -20,9 +20,10 @@ struct Defaults
     ~Defaults() { reset(); }
     static void reset()
     {
-        for(const reg::Key key : {reg::Key::wind_forest, reg::Key::wind_forest_tilt_deg,
-                                  reg::Key::wind_forest_speed_nodes_s, reg::Key::wind_forest_width_nodes,
-                                  reg::Key::wind_forest_recoil_percent, reg::Key::wind_forest_brighten_percent})
+        for(const reg::Key key :
+            {reg::Key::wind_forest, reg::Key::wind_forest_tilt_deg, reg::Key::wind_forest_speed_nodes_s,
+             reg::Key::wind_forest_width_nodes, reg::Key::wind_forest_recoil_percent,
+             reg::Key::wind_forest_brighten_percent, reg::Key::wind_forest_gust_gap_s})
             reg::set(key, reg::entry(key).defaultValue);
     }
 };
@@ -69,13 +70,94 @@ BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
     BOOST_TEST(p.widthNodes == 9.f);
     BOOST_TEST(p.recoil == 0.3f);
     BOOST_TEST(p.brighten == 0.5f);
+    BOOST_TEST(p.gapSeconds == 120.f);
     reg::set(reg::Key::wind_forest_tilt_deg, 12);
     BOOST_TEST(fw::getParams().tiltDeg == 12.f);
+    reg::set(reg::Key::wind_forest_gust_gap_s, 300);
+    BOOST_TEST(fw::getParams().gapSeconds == 300.f);
+}
+
+BOOST_AUTO_TEST_CASE(GustsComeNowAndThen)
+{
+    constexpr unsigned seed = 1234;
+    // Gap 0: the gusts never rest
+    BOOST_TEST(fw::getEnvelope(17.3, 0.f, seed) == 1.f);
+    // Default gap: calm most of the time, a front now and then, fading in and out without a jump
+    const float gap = 120.f;
+    const double step = 0.25, total = 7200.;
+    unsigned visible = 0, calm = 0, fronts = 0, samples = 0;
+    float last = 0.f, maxJump = 0.f, maxEnv = 0.f;
+    double lastStart = -1., minSpacing = 1e9, maxSpacing = 0.;
+    for(double t = 0.; t < total; t += step, samples++)
+    {
+        const float e = fw::getEnvelope(t, gap, seed);
+        BOOST_REQUIRE(e >= 0.f && e <= 1.f);
+        maxJump = std::max(maxJump, std::abs(e - last));
+        maxEnv = std::max(maxEnv, e);
+        if(e > 0.5f)
+            visible++;
+        if(e == 0.f)
+            calm++;
+        if(e > 0.f && last == 0.f)
+        {
+            fronts++;
+            if(lastStart >= 0.)
+            {
+                minSpacing = std::min(minSpacing, t - lastStart);
+                maxSpacing = std::max(maxSpacing, t - lastStart);
+            }
+            lastStart = t;
+        }
+        last = e;
+    }
+    BOOST_TEST(maxEnv == 1.f);
+    // Smooth: no step between two frames of a quarter second
+    BOOST_TEST(maxJump < 0.1f);
+    // About one front per 2 minutes (60 in two hours), between one and three minutes apart
+    BOOST_TEST(fronts >= 50u);
+    BOOST_TEST(fronts <= 70u);
+    BOOST_TEST(minSpacing > 50.);
+    BOOST_TEST(maxSpacing < 190.);
+    // The share of the time with a gust to see (above half strength) is a fifth or less, the rest mostly calm
+    BOOST_TEST(static_cast<double>(visible) / samples < 0.2);
+    BOOST_TEST(static_cast<double>(visible) / samples > 0.08);
+    BOOST_TEST(static_cast<double>(calm) / samples > 0.7);
+    BOOST_TEST_MESSAGE("share with a visible gust (> 0.5): " << 100. * visible / samples << " % of the time, " << fronts
+                                                             << " fronts in 2 h");
+    // Same time, same seed: same luck; another seed: another luck
+    BOOST_TEST(fw::getEnvelope(95., gap, seed) == fw::getEnvelope(95., gap, seed));
+    bool differs = false;
+    for(double t = 0.; t < 600.; t += 1.)
+        differs |= fw::getEnvelope(t, gap, seed) != fw::getEnvelope(t, gap, seed + 1);
+    BOOST_TEST(differs);
+    // A short gap: fronts overlap without exceeding one
+    for(double t = 0.; t < 200.; t += 0.5)
+        BOOST_TEST(fw::getEnvelope(t, 5.f, seed) <= 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(CalmBetweenTheFrontsHasNoSway)
+{
+    const PointF size = fw::getGroundSize(128, 128);
+    fw::Params params;
+    const unsigned seed = fw::getSeed();
+    // A time in the calm: the field is zero everywhere
+    double calmTime = 0.;
+    while(fw::getEnvelope(calmTime, params.gapSeconds, seed) > 0.f
+          || fw::getEnvelope(calmTime - fw::RECOIL_LAG_S, params.gapSeconds, seed) > 0.f)
+        calmTime += 1.;
+    for(int i = 0; i < 20; i++)
+    {
+        const fw::Sway s = fw::getSway(fw::getGroundPos(i * 5, i * 3), size, calmTime, params);
+        BOOST_TEST(s.gust == 0.f);
+        BOOST_TEST(s.lean == 0.f);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(FieldRepeatsWithTheMapAndTravels)
 {
-    const fw::Params params = fw::getParams();
+    fw::Params params = fw::getParams();
+    // (the field itself, without the pauses)
+    params.gapSeconds = 0.f;
     const PointF size = fw::getGroundSize(128, 128);
     float maxGust = 0.f, minGust = 1.f;
     for(int i = 0; i < 40; i++)
