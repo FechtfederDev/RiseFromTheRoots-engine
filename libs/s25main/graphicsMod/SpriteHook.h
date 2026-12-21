@@ -25,6 +25,9 @@ struct Entry;
 namespace graphicsMod::groundPatches {
 class Patches;
 }
+namespace graphicsMod::signLayer {
+class Renderer;
+}
 
 /// The graphics mod where sprites are drawn (glArchivItem_Bitmap, glArchivItem_Bitmap_Player, glSmartBitmap): the HD
 /// replacement of the texture (hdAssets) and the mask pass (captureMask). The sprite classes ask for the texture, set
@@ -163,19 +166,21 @@ private:
     Observer* prev_;
 };
 
-/// While an instance exists, draw() and collect() hand each sprite to shadows (castShadow::Renderer::onSprite: set by
-/// the object hook of the adapter from the begin to the end of the objects of an image). Without one every sprite is
-/// drawn as in the original.
-class ShadowScope
+/// While an instance exists, draw() and collect() hand each sprite to shadows (castShadow::Renderer::onSprite), and the
+/// sprites collected hide the signs behind them (signLayer::Renderer::cover, nullptr in a mask pass): set by the object
+/// hook of the adapter from the begin to the end of the objects of an image. Without one every sprite is drawn as in
+/// the original.
+class RendererScope
 {
 public:
-    explicit ShadowScope(castShadow::Renderer& shadows);
-    ~ShadowScope();
-    ShadowScope(const ShadowScope&) = delete;
-    ShadowScope& operator=(const ShadowScope&) = delete;
+    RendererScope(castShadow::Renderer& shadows, signLayer::Renderer* signs);
+    ~RendererScope();
+    RendererScope(const RendererScope&) = delete;
+    RendererScope& operator=(const RendererScope&) = delete;
 
 private:
-    castShadow::Renderer* prev_;
+    castShadow::Renderer* prevShadows_;
+    signLayer::Renderer* prevSigns_;
 };
 
 /// Draws the sprite from the current vertex arrays (replaces glDrawArrays(GL_QUADS, 0, numVertices)): 4 vertices for
@@ -188,10 +193,6 @@ void draw(const Texture& texture, GLsizei numVertices, unsigned playerColor = 0,
 /// does what draw() does, the draw itself comes with the batch. The sprite classes call it before they set up their
 /// GL arrays. false: no batch, the sprite class draws as before (set up the arrays, then draw()).
 bool collect(const Texture& texture, GLsizei numVertices, unsigned playerColor, bool shadow, const Arrays& arrays);
-
-/// A quad of a single bitmap whose arrays are set up (4 vertices, no player color): collected into the batch of the
-/// objects, else drawn now from these arrays with their color, as glArchivItem_Bitmap::draw draws a bitmap
-void drawQuad(const Texture& texture, const Arrays& arrays);
 
 /// Mask pass: draws a sprite of the object list (graphicsMod::objectList) as draw() would draw it in the mask pass,
 /// from its recorded vertex arrays (objectList::glData, bound with objectList::bindData)

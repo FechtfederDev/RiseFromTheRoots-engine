@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/SpriteBatch.h"
+#include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/core/Fallback.h"
 #include "graphicsMod/core/GlContext.h"
@@ -73,6 +74,16 @@ void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays
         hasColor_ = true;
     }
     draws_.push_back(Draw{texture, minAlpha, first, numVertices, blend, false});
+}
+
+void Batch::addErasing(const Batch& batch, const Draw& draw, const GLfloat minAlpha)
+{
+    RTTR_Assert(&batch != this);
+    RTTR_Assert(draw.first >= 0 && draw.first + draw.count <= static_cast<GLint>(batch.vertices_.size()));
+    const auto first = static_cast<GLint>(vertices_.size());
+    const auto from = batch.vertices_.begin() + draw.first;
+    vertices_.insert(vertices_.end(), from, from + draw.count);
+    draws_.push_back(Draw{draw.texture, minAlpha, first, draw.count, Blend::Erase, draw.softEdge});
 }
 
 size_t Batch::runEnd(size_t begin) const
@@ -167,15 +178,21 @@ namespace {
 
     const GLvoid* offset(size_t bytes) { return reinterpret_cast<const GLvoid*>(bytes); }
 
-    void setBlend(Blend blend)
+    void setBlend(Blend blend, Target target)
     {
         switch(blend)
         {
-            case Blend::Normal: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); break;
+            case Blend::Normal:
+                if(target == Target::Image)
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                else
+                    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+                break;
             // dst * src + src * dst: twice the texture times what is drawn, the alpha of the frame buffer kept
             case Blend::Shade: glBlendFuncSeparate(GL_DST_COLOR, GL_SRC_COLOR, GL_ZERO, GL_ONE); break;
             // dst + src * alpha, the alpha of the frame buffer kept
             case Blend::add: glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE); break;
+            case Blend::Erase: glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA); break;
         }
     }
 } // namespace
@@ -199,6 +216,11 @@ void end()
 bool isCollecting()
 {
     return state().collecting;
+}
+
+const Batch& getCollected()
+{
+    return state().batch;
 }
 
 void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend)
@@ -241,13 +263,27 @@ bool canShade()
     return glBlendFuncSeparate != nullptr;
 }
 
+bool canDrawLayer()
+{
+    return canShade();
+}
+
 void flush()
 {
     State& s = state();
     if(s.batch.empty())
         return;
-    const std::vector<Vertex>& vertices = s.batch.getVertices();
-    const std::vector<Draw>& draws = s.batch.getDraws();
+    draw(s.batch, Target::Image);
+    s.batch.clear();
+}
+
+void draw(const Batch& batch, const Target target)
+{
+    if(batch.empty())
+        return;
+    State& s = state();
+    const std::vector<Vertex>& vertices = batch.getVertices();
+    const std::vector<Draw>& draws = batch.getDraws();
     if(!s.buffer.isValid())
         s.buffer.create();
     glBindBuffer(GL_ARRAY_BUFFER, s.buffer.get());
@@ -260,12 +296,19 @@ void flush()
     glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), offset(offsetof(Vertex, color)));
     GLfloat minAlpha = 0.f, softMinAlpha = 0.f;
     Blend blend = Blend::Normal;
+    if(target == Target::Layer)
+        setBlend(blend, target);
     bool soft = false;
     unsigned numDraws = 0;
     for(size_t begin = 0; begin < draws.size();)
     {
-        const size_t end = s.batch.runEnd(begin);
+        const size_t end = batch.runEnd(begin);
         const Draw& d = draws[begin];
+        if(d.blend == Blend::Erase && target == Target::Image)
+        {
+            begin = end;
+            continue;
+        }
         VIDEODRIVER.bindTexture(d.texture);
         // (the soft edge does the alpha test in its program)
         if(d.softEdge && (!soft || d.minAlpha != softMinAlpha)) //-V550
@@ -282,7 +325,7 @@ void flush()
         }
         if(d.blend != blend)
         {
-            setBlend(d.blend);
+            setBlend(d.blend, target);
             blend = d.blend;
         }
         if(end - begin == 1)
@@ -305,19 +348,18 @@ void flush()
         unbindSoftEdge();
     if(minAlpha != 0.f) //-V550
         glAlphaFunc(GL_GREATER, 0.f);
-    if(blend != Blend::Normal)
-        setBlend(Blend::Normal);
+    if(blend != Blend::Normal || target == Target::Layer)
+        setBlend(Blend::Normal, Target::Image);
     glDisableClientState(GL_COLOR_ARRAY);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
-    if(s.batch.hasColor())
+    if(batch.hasColor())
     {
-        const GLubyte* c = s.batch.getColor();
+        const GLubyte* c = batch.getColor();
         glColor4ub(c[0], c[1], c[2], c[3]);
     }
     s.stats.sprites += static_cast<unsigned>(draws.size());
     s.stats.draws += numDraws;
     s.stats.batches++;
-    s.batch.clear();
 }
 
 Stats getStats()

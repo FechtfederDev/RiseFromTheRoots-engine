@@ -47,7 +47,17 @@ enum class Blend
     /// Multiplied by twice the color of the texture, its alpha kept (128 keeps it; alpha 0 left out by the alpha test)
     Shade,
     /// Added to it: the texture times the color, with the alpha of both as the weight (lighter leaves in a gust)
-    add
+    add,
+    /// Takes its opacity out of a layer (Target::Layer), draws nothing onto the image
+    Erase
+};
+/// What a batch is drawn onto
+enum class Target
+{
+    /// The image of the world
+    Image,
+    /// A transparent layer laid over the image afterwards: color premultiplied, alpha the opacity
+    Layer
 };
 /// A sprite of the batch: its vertices in the buffer and its state
 struct Draw
@@ -74,6 +84,8 @@ public:
     /// The same with a soft edge (spriteBatch::addSoftEdge)
     void addSoftEdge(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays,
                      const GLubyte* lightColors, GLfloat minAlpha);
+    /// Copies draw of batch to take its opacity out of a layer (Blend::Erase), with the alpha test minAlpha
+    void addErasing(const Batch& batch, const Draw& draw, GLfloat minAlpha);
     const std::vector<Vertex>& getVertices() const { return vertices_; }
     const std::vector<Draw>& getDraws() const { return draws_; }
     /// Index of the draw a run of consecutive draws of the same texture, alpha test, blending and edge ends before,
@@ -96,6 +108,8 @@ void begin();
 void end();
 /// True between begin and end if the batch works in this context
 bool isCollecting();
+/// The sprites collected since the batch was drawn last
+const Batch& getCollected();
 /// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting
 void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
          Blend blend = Blend::Normal);
@@ -114,8 +128,13 @@ bool bindSoftEdge(GLfloat minAlpha);
 void unbindSoftEdge();
 /// True if the batch can draw with Blend::Shade in this context (separate blending of the alpha)
 bool canShade();
+/// True if a batch can be drawn onto a layer in this context (separate blending of the alpha)
+bool canDrawLayer();
 /// Draws what is collected (before anything else draws in the objects)
 void flush();
+/// Draws batch onto target, bound now, with the vertex and texture coordinate arrays on (as in the world); leaves the
+/// blending of the sprites and the current color as drawing them at once would
+void draw(const Batch& batch, Target target);
 
 struct Stats
 {

@@ -19,6 +19,7 @@
 #include "graphicsMod/GameTime.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/ShipWake.h"
+#include "graphicsMod/SignLayer.h"
 #include "graphicsMod/Smoke.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/SpriteHook.h"
@@ -180,15 +181,16 @@ namespace {
         fire::Renderer fireRenderer_;
     };
 
-    /// What the hook keeps from image to image: the effects that replace sprites, the cast shadows of the objects and
-    /// their ground patches, released with the GL context
+    /// What the hook keeps from image to image: the effects that replace sprites, the cast shadows of the objects,
+    /// their ground patches and the signs between them, released with the GL context
     struct HookState
     {
         ObjectEffects effects;
         castShadow::Renderer castShadows;
         groundPatches::Patches groundPatches;
-        /// Hands the sprites drawn to the cast shadows from beginObjects to endObjects
-        std::optional<spriteHook::ShadowScope> spriteShadows;
+        signLayer::Renderer signs;
+        /// Hands the sprites drawn to the cast shadows and the signs from beginObjects to endObjects
+        std::optional<spriteHook::RendererScope> spriteRenderers;
     };
 
     HookState& hookState()
@@ -198,6 +200,7 @@ namespace {
                                             s.effects.releaseGl();
                                             s.castShadows.release();
                                             s.groundPatches.releaseGl();
+                                            s.signs.releaseGl();
                                         }),
                                         true);
         (void)registered;
@@ -593,8 +596,7 @@ bool beginObjects(const GameWorldView& view)
         const frameProfile::Scope profileShadow(frameProfile::Shadow);
         castShadows().beginObjects(frameContext());
     }
-    hookState().spriteShadows.reset();
-    hookState().spriteShadows.emplace(castShadows());
+    hookState().spriteRenderers.emplace(castShadows(), captureMask::isActive() ? nullptr : &hookState().signs);
     objectEffects().beginObjects();
     mapLook::beginObjects(frameContext(), view.getOffset());
     const GameWorldBase& world = view.getWorld();
@@ -605,6 +607,7 @@ bool beginObjects(const GameWorldView& view)
     else
     {
         objectList::beginImage(key);
+        hookState().signs.begin();
         effectBatch::begin();
         // (fire and smoke stay out of the shadows of other objects)
         effectBatch::setCover(castShadows().getEffectCover());
@@ -643,7 +646,7 @@ void endObjects()
         const frameProfile::Scope profileShadow(frameProfile::Shadow);
         castShadows().endObjects();
     }
-    hookState().spriteShadows.reset();
+    hookState().spriteRenderers.reset();
     // G-buffer: the bodies of the objects (in the mask pass with the G-buffer, else nothing)
     gbuffer::flushBodies();
     if(treesOfImage)
@@ -759,6 +762,11 @@ fire::Stats takeFireStats()
 const castShadow::Renderer& getCastShadows()
 {
     return castShadows();
+}
+
+void drawSigns()
+{
+    hookState().signs.draw();
 }
 
 NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPoint& pos, noBase& obj)
@@ -967,13 +975,16 @@ ConstructionAidScope::FloatingSymbols::FloatingSymbols(const MapPoint pt) : pt_(
 bool ConstructionAidScope::FloatingSymbols::replace(const glArchivItem_Bitmap& bmp, const Position& origin,
                                                     const unsigned color)
 {
-    std::optional<floatingAid::Symbol> symbol = floatingAid::getSymbol(bmp, pt_, origin, color);
+    const std::optional<floatingAid::Symbol> symbol = floatingAid::getSymbol(bmp, pt_, origin, color);
     if(!symbol)
         return false;
-    // In an image of the world the symbol waits until the look is applied (floatingAid::defer); a mask leaves it out,
-    // it is drawn over the image after the look, the world below it is the ground
+    // In an image of the world the symbol waits until the look is applied (signLayer); a mask leaves it out, it is
+    // drawn over the image after the look, the world below it is the ground
     if(!captureMask::isActive())
-        floatingAid::defer(std::move(*symbol), origin);
+    {
+        for(const floatingAid::Layer* layer : {&symbol->shadow, &symbol->body})
+            hookState().signs.add(layer->texture, floatingAid::getArrays(*layer));
+    }
     return true;
 }
 

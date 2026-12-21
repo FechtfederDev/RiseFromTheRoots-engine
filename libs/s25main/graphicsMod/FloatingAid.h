@@ -5,10 +5,10 @@
 #pragma once
 
 #include "Point.h"
+#include "graphicsMod/frame/SpriteDraw.h"
 #include "gameTypes/MapCoordinates.h"
 #include <array>
 #include <optional>
-#include <vector>
 
 class glArchivItem_Bitmap;
 
@@ -88,29 +88,17 @@ struct Placement
 Layer makeLayer(unsigned texture, const Placement& placement, const PointF& pivot, float scale, float liftPx,
                 unsigned color);
 
-/// A floating symbol: its shadow on the ground, then the symbol over it, both with the texture size of the HD texture
+/// A floating symbol: its shadow on the ground, then the symbol over it. A sign of the interface, not a thing of the
+/// world: objectHook::ConstructionAidScope gives it to the layer drawn after the look of the world (signLayer)
 struct Symbol
 {
     Layer shadow;
     Layer body;
-    /// Texture size and margin of the HD texture, see Placement
-    PointF texSize;
-    int margin = 0;
 };
 /// The floating symbol of bmp drawn with its origin at origin in color as the construction aid of node pt; nothing if
 /// it does not float (switch off, no HD graphics, no ground part)
 std::optional<Symbol> getSymbol(const glArchivItem_Bitmap& bmp, MapPoint pt, const Position& origin, unsigned color);
-/// A symbol kept for the image of the world being drawn, with the foot of its bitmap
-struct Deferred
-{
-    Symbol symbol;
-    Position origin;
-};
-/// Keeps symbol until the look of the world is applied (objectHook::ConstructionAidScope): the symbols are signs of
-/// the interface, not things of the world, so worldViewHook::DrawScope::endObjects draws them after the look (cloud
-/// shadows, light, colour balance) over the objects
-void defer(Symbol symbol, const Position& origin);
-/// The symbols kept by defer since the last call, in their order; none are kept afterwards
-std::vector<Deferred> takeDeferred();
+/// The vertex arrays of layer, valid as long as it is
+frame::SpriteArrays getArrays(const Layer& layer);
 
 } // namespace graphicsMod::floatingAid

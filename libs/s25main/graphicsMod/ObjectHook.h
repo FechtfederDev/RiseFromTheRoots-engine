@@ -88,6 +88,9 @@ fire::Stats takeFireStats();
 /// The cast shadows of the objects (owned by the hook, released with the GL context)
 const castShadow::Renderer& getCastShadows();
 
+/// After the world look: the signs between the objects of the image (symbols of the construction aid, signLayer)
+void drawSigns();
+
 /// GameWorldView::drawObject: the object at node pt, drawn at pos. Left by an exception, the effects of the mod that
 /// follow the object (the flames of a fire) are not drawn.
 class NodeScope

@@ -12,7 +12,6 @@
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 namespace graphicsMod::floatingAid {
 
@@ -101,29 +100,17 @@ std::optional<Symbol> getSymbol(const glArchivItem_Bitmap& bmp, const MapPoint p
     symbol.shadow =
       makeLayer(hdTex->patch.texture, placement, foot, pose.shadowScale, 0.f, setAlpha(color, shadowAlpha));
     symbol.body = makeLayer(hdTex->patch.body, placement, middle, pose.symbolScale, pose.liftPx, color);
-    symbol.texSize = hdTex->texSize;
-    symbol.margin = hdTex->margin;
     return symbol;
 }
 
-namespace {
-    std::vector<Deferred>& deferredSymbols()
-    {
-        static std::vector<Deferred> symbols;
-        return symbols;
-    }
-} // namespace
-
-void defer(Symbol symbol, const Position& origin)
+frame::SpriteArrays getArrays(const Layer& layer)
 {
-    deferredSymbols().push_back({std::move(symbol), origin});
-}
-
-std::vector<Deferred> takeDeferred()
-{
-    std::vector<Deferred> symbols;
-    symbols.swap(deferredSymbols());
-    return symbols;
+    frame::SpriteArrays arrays;
+    arrays.vertices = &layer.vertices[0].x;
+    arrays.texCoords = &layer.texCoords[0].x;
+    arrays.color = {static_cast<GLubyte>(getRed(layer.color)), static_cast<GLubyte>(getGreen(layer.color)),
+                    static_cast<GLubyte>(getBlue(layer.color)), static_cast<GLubyte>(getAlpha(layer.color))};
+    return arrays;
 }
 
 } // namespace graphicsMod::floatingAid

@@ -10,6 +10,7 @@
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/GBuffer.h"
 #include "graphicsMod/ObjectList.h"
+#include "graphicsMod/SignLayer.h"
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/WallLight.h"
 #include "graphicsMod/flagpace/FlagPace.h"
@@ -38,6 +39,7 @@ namespace {
     Replacement* currentReplacement = nullptr;
     Observer* currentObserver = nullptr;
     castShadow::Renderer* currentShadows = nullptr;
+    signLayer::Renderer* currentSigns = nullptr;
     std::optional<Position> currentFoot;
     const glSmartBitmap* currentAttachmentBody = nullptr;
     groundPatches::Patches* currentPatches = nullptr;
@@ -80,7 +82,7 @@ namespace {
                && !currentShadows->isActive() && spriteBatch::isCollecting() && !captureMask::isActive();
     }
 
-    /// A sprite drawn now handed to the cast shadows of the ShadowScope (castShadow::Renderer::onSprite): how it is
+    /// A sprite drawn now handed to the cast shadows of the RendererScope (castShadow::Renderer::onSprite): how it is
     /// drawn, as always without them. A frame of a blended sway casts and covers in its share while the instance
     /// exists.
     class SpriteShadows
@@ -105,8 +107,9 @@ namespace {
         castShadow::SpriteUse use_ = castShadow::SpriteUse::Draw;
     };
 
-    /// The body of a collected sprite into the batch (a rock in lava draws after what is collected before it) and into
-    /// the colours of the map look, under their alpha test colourMinAlpha, with the quads as they are drawn
+    /// The body of a collected sprite into the batch (a rock in lava draws after what is collected before it and hides
+    /// the signs behind it here, it is not in the batch) and into the colours of the map look, under their alpha test
+    /// colourMinAlpha, with the quads as they are drawn
     void addBody(const unsigned texture, const GLsizei numVertices, const Arrays& arrays, const GLfloat minAlpha,
                  const GLfloat colourMinAlpha, const bool shadow)
     {
@@ -120,6 +123,8 @@ namespace {
             if(lavaFoot::draw(texture, numVertices, arrays, minAlpha))
             {
                 addToMapLook(numVertices, arrays);
+                if(currentSigns)
+                    currentSigns->cover(texture, numVertices, arrays, minAlpha);
                 return;
             }
         }
@@ -260,14 +265,17 @@ ObserveScope::~ObserveScope()
     currentObserver = prev_;
 }
 
-ShadowScope::ShadowScope(castShadow::Renderer& shadows) : prev_(currentShadows)
+RendererScope::RendererScope(castShadow::Renderer& shadows, signLayer::Renderer* signs)
+    : prevShadows_(currentShadows), prevSigns_(currentSigns)
 {
     currentShadows = &shadows;
+    currentSigns = signs;
 }
 
-ShadowScope::~ShadowScope()
+RendererScope::~RendererScope()
 {
-    currentShadows = prev_;
+    currentShadows = prevShadows_;
+    currentSigns = prevSigns_;
 }
 
 Texture getTexture(glArchivItem_BitmapBase& bmp)
@@ -424,6 +432,7 @@ bool collect(const Texture& wholeTexture, GLsizei numVertices, unsigned playerCo
         return true;
     // (outside of the mask pass the sprite draws its quads as they are, shadows as bodies)
     const GLfloat minAlpha = use == castShadow::SpriteUse::DrawBody ? castShadow::BODY_MIN_ALPHA : 0.f;
+    const size_t firstDraw = spriteBatch::getCollected().getDraws().size();
     if(groundShaded)
     {
         // Ground parts in the color of the HD ground drawn under them: shade that ground with the body quad, then
@@ -435,20 +444,12 @@ bool collect(const Texture& wholeTexture, GLsizei numVertices, unsigned playerCo
         addBody(texture.groundBody, numVertices, arrays, minAlpha, getColourMinAlpha(texture, use), shadow);
     } else
         addBody(texture.texture, numVertices, arrays, minAlpha, getColourMinAlpha(texture, use), shadow);
+    // Its body hides the signs behind it, its shadow does not
+    if(!shadow && currentSigns)
+        currentSigns->cover(firstDraw, getColourMinAlpha(texture, use));
     if(use == castShadow::SpriteUse::DrawBody)
         captureMask::forgetState();
     return true;
-}
-
-void drawQuad(const Texture& texture, const Arrays& arrays)
-{
-    if(collect(texture, QUAD_VERTICES, 0, false, arrays))
-        return;
-    glVertexPointer(2, GL_FLOAT, 0, arrays.vertices);
-    glTexCoordPointer(2, GL_FLOAT, 0, arrays.texCoords);
-    VIDEODRIVER.bindTexture(texture.texture);
-    glColor4ub(arrays.color[0], arrays.color[1], arrays.color[2], arrays.color[3]);
-    draw(texture, QUAD_VERTICES, 0, false, &arrays);
 }
 
 void drawListed(const objectList::Entry& sprite)
