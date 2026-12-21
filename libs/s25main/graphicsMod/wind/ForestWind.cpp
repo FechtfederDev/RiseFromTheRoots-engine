@@ -311,7 +311,7 @@ bool shear(const frame::SpriteArrays& in, const GLsizei numVertices, Strips& out
     // would be hard for one image)
     if(current->gust == 0.f && current->lean == 0.f)
         return false;
-    // The wind blows towards the left on the screen (frame::WIND_DIRECTION)
+    // The wind blows towards the right on the screen (frame::WIND_DIRECTION)
     return makeStrips(in, *current, imageField->getParams(), std::copysign(1.f, frame::WIND_DIRECTION.x), out);
 }
 

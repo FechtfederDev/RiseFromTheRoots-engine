@@ -60,7 +60,7 @@ BOOST_AUTO_TEST_CASE(DriftWrapsIntoTheMap)
 {
     const PointF wind = frame::WIND_DIRECTION * cs::WIND_SPEED_PX;
     BOOST_TEST(std::abs(std::hypot(frame::WIND_DIRECTION.x, frame::WIND_DIRECTION.y) - 1.f) < 1e-5f);
-    // Against the right and the front: the shift wraps into [0, size)
+    // Towards the right and the back: the shift wraps into [0, size)
     for(const double seconds : {0., 1., 10., 1000., 1e6})
     {
         const PointF drift = cs::getDrift(seconds, wind, MAP_SIZE);
@@ -69,10 +69,13 @@ BOOST_AUTO_TEST_CASE(DriftWrapsIntoTheMap)
         BOOST_TEST(drift.y >= 0.f);
         BOOST_TEST(drift.y < MAP_SIZE.y);
     }
-    // One second moves by the velocity (here back from the start of the map)
+    // One second moves by the velocity (a negative part back from the end of the map)
     const PointF oneSecond = cs::getDrift(1., wind, MAP_SIZE);
-    BOOST_TEST(std::abs(oneSecond.x - (MAP_SIZE.x + wind.x)) < 1e-3f);
-    BOOST_TEST(std::abs(oneSecond.y - (MAP_SIZE.y + wind.y)) < 1e-3f);
+    BOOST_TEST(std::abs(oneSecond.x - (wind.x < 0.f ? MAP_SIZE.x + wind.x : wind.x)) < 1e-3f);
+    BOOST_TEST(std::abs(oneSecond.y - (wind.y < 0.f ? MAP_SIZE.y + wind.y : wind.y)) < 1e-3f);
+    // The wind blows towards the upper right like the flags of the original
+    BOOST_TEST(frame::WIND_DIRECTION.x > 0.f);
+    BOOST_TEST(frame::WIND_DIRECTION.y < 0.f);
     // A whole map later the same shift (the speed does not lose precision in a long session)
     const PointF slow(10.f, 0.f);
     const double period = MAP_SIZE.x / slow.x;

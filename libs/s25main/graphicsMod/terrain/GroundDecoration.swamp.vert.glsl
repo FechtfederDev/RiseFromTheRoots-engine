@@ -15,5 +15,5 @@ void main()
     vLocal = gl_Vertex.xy - root;
     vClump = vec4(gl_MultiTexCoord1.zw, gl_Color.g, gl_Color.r);
     vRand = gl_MultiTexCoord2;
-    vSway = uWind.z * sin(uWind.x + dot(root, vec2(0.045, 0.027))) * (0.6 + 0.4 * sin(uWind.y + root.x * 0.011 + root.y * 0.004));
+    vSway = uWind.z * sin(uWind.x + dot(root, vec2(-0.045, 0.027))) * (0.6 + 0.4 * sin(uWind.y + root.x * 0.011 + root.y * 0.004));
 }

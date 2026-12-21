@@ -70,15 +70,20 @@ BOOST_AUTO_TEST_CASE(OnByDefaultWithHdGraphicsOnly)
 
 BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
 {
-    // Defaults: lean 9 degrees, gusts 4 nodes per second, 9 nodes wide, swing back 12 %, brightening 50 %
+    // Defaults (tuned in the game): lean 2 degrees, gusts 7 nodes per second, 26 nodes wide, swing
+    // back 24 %, brightening 2 %, a front every 45 s, rigid trunk 65 %; the same as those of the struct
     const fw::Params p = fw::getParams();
-    BOOST_TEST(p.tiltDeg == 9.f);
-    BOOST_TEST(p.speedNodesPerSec == 4.f);
-    BOOST_TEST(p.widthNodes == 9.f);
-    BOOST_TEST(p.recoil == 0.12f);
-    BOOST_TEST(p.brighten == 0.5f);
-    BOOST_TEST(p.gapSeconds == 120.f);
-    BOOST_TEST(p.trunkShare == 0.25f);
+    BOOST_TEST(p.tiltDeg == 2.f);
+    BOOST_TEST(p.speedNodesPerSec == 7.f);
+    BOOST_TEST(p.widthNodes == 26.f);
+    BOOST_TEST(p.recoil == 0.24f);
+    BOOST_TEST(p.brighten == 0.02f);
+    BOOST_TEST(p.gapSeconds == 45.f);
+    BOOST_TEST(p.trunkShare == 0.65f);
+    const fw::Params defaults;
+    BOOST_TEST((p.tiltDeg == defaults.tiltDeg && p.speedNodesPerSec == defaults.speedNodesPerSec
+                && p.widthNodes == defaults.widthNodes && p.recoil == defaults.recoil && p.brighten == defaults.brighten
+                && p.gapSeconds == defaults.gapSeconds && p.trunkShare == defaults.trunkShare));
     reg::set(reg::Key::wind_forest_trunk_percent, 40);
     BOOST_TEST(fw::getParams().trunkShare == 0.4f);
     reg::set(reg::Key::wind_forest_tilt_deg, 12);
@@ -209,7 +214,11 @@ BOOST_AUTO_TEST_CASE(TrunkStaysAndCrownLeansWithTheWind)
 {
     Quad quad;
     fw::Strips strips;
+    // (a strong lean, a quarter trunk and much light: large moves to check)
     fw::Params params;
+    params.tiltDeg = 9.f;
+    params.trunkShare = 0.25f;
+    params.brighten = 0.5f;
     fw::Sway sway;
     sway.gust = 1.f;
     sway.lean = 1.f;

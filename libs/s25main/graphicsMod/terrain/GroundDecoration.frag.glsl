@@ -296,7 +296,7 @@ void main()
                 float fan = (0.3 + 0.3 * g.y) * (1.0 - 0.3 * tall);
                 float step = 2.0 * fan / (blades - 1.0);
                 float tilt = (g.z - 0.5) * 0.2 + uWind.z * (1.0 + 0.1 * tall) * HEIGHT_PX / max(height, HEIGHT_PX)
-                             * sin(uWind.x + dot(root, vec2(0.045, 0.027)))
+                             * sin(uWind.x + dot(root, vec2(-0.045, 0.027)))
                              * (0.6 + 0.4 * sin(uWind.y + root.x * 0.011 + root.y * 0.004));
                 // (the blade whose slope is nearest to that of the fragment; a flower sits on the tip of blade 0 or 1)
                 float near = clamp(floor((d.x / max(-d.y, 0.3) - tilt + fan) / step + 0.5), 0.0, blades - 1.0);

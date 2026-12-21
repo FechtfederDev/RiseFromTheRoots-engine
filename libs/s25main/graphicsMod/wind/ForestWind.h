@@ -39,19 +39,19 @@ namespace graphicsMod::forestWind {
 struct Params
 {
     /// Largest lean of the crown against the vertical (degrees)
-    float tiltDeg = 9.f;
+    float tiltDeg = 2.f;
     /// Speed of the gusts over the ground (nodes per second)
-    float speedNodesPerSec = 4.f;
+    float speedNodesPerSec = 7.f;
     /// Width of a gust across its way (nodes); the gusts follow each other at twice this distance
-    float widthNodes = 9.f;
+    float widthNodes = 26.f;
     /// Share of the lean the crown swings back beyond upright after the gust (0 .. 1)
-    float recoil = 0.12f;
+    float recoil = 0.24f;
     /// Brightening of the leaves in the middle of a gust (0 .. 1: share of their colour added at the top)
-    float brighten = 0.5f;
+    float brighten = 0.02f;
     /// Mean time between two fronts of gusts (seconds); 0: the gusts never rest
-    float gapSeconds = 120.f;
+    float gapSeconds = 45.f;
     /// Share of the height of the sprite from its foot that stays rigid (0 .. 1); the crown above it bends
-    float trunkShare = 0.25f;
+    float trunkShare = 0.65f;
 };
 /// The settings now; unchanged defaults without register entries are the values above
 Params getParams();

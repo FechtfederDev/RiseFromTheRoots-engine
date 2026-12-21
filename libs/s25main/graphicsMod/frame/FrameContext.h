@@ -98,9 +98,10 @@ std::array<float, 2> getSunOnGround();
 std::array<float, 3> getSunLight(float yScale) noexcept;
 
 /// Direction of the wind on the screen (x right, y down), unit length, the same for everything that moves with it (the
-/// shadows of the clouds, the crowns of the trees): the direction in which the gusts of the ground decoration run over
-/// the grass (their phase wave sin(t + dot(root, (0.045, 0.027))) travels against that vector)
-constexpr PointF WIND_DIRECTION(-0.857493f, -0.514496f);
+/// shadows of the clouds, the crowns of the trees): towards the upper right like the flags of the original, which wave
+/// to the right; the direction in which the gusts of the ground decoration run over the grass (their phase wave
+/// sin(t + dot(root, (-0.045, 0.027))) travels against that vector)
+constexpr PointF WIND_DIRECTION(0.857493f, -0.514496f);
 /// Time of the wind in seconds: the real time (the clouds and the trees move on while the game is paused); with
 /// reproducible frames (devConfig::isReproducible) the time of the game, so every capture shows the same; setting
 /// "cloud_shadow_still" holds it at time 0 (measurements of flicker)
