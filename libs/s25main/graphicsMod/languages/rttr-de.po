@@ -379,6 +379,14 @@ msgstr "HD-Bodentexturen"
 msgid "HD ground: blend of materials (0 one texture per terrain)"
 msgstr "HD-Boden: Mischung der Materialien (0 eine Textur je Terrain)"
 
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "HD ground: sharpness"
+msgstr "HD-Boden: Schärfe"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "HD ground: shift of the mipmap level in hundredths of a level (negative sharper)"
+msgstr "HD-Boden: Verschiebung der Mipmap-Stufe in Hundertstel einer Stufe (negativ schärfer)"
+
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "HD in the world"
 msgstr "HD in der Welt"
