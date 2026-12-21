@@ -425,6 +425,82 @@ msgstr "Berg-Optik"
 msgid "Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light, 6 by landscape)"
 msgstr "Berg-Optik (0 aus, 1 Saum, 2-4 Material mittel bis sehr stark, 5 Hang-Licht, 6 je Landschaft)"
 
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Colour of the mountains"
+msgstr "Farbe der Berge"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: hue"
+msgstr "Grünland: Farbton"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: hue turned in degrees"
+msgstr "Farbe der Berge im Grünland: Farbton gedreht in Grad"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: saturation"
+msgstr "Grünland: Sättigung"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: saturation change in percent"
+msgstr "Farbe der Berge im Grünland: Sättigung geändert in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: brightness"
+msgstr "Grünland: Helligkeit"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: brightness change in percent"
+msgstr "Farbe der Berge im Grünland: Helligkeit geändert in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: hue"
+msgstr "Ödland: Farbton"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: hue turned in degrees"
+msgstr "Farbe der Berge im Ödland: Farbton gedreht in Grad"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: saturation"
+msgstr "Ödland: Sättigung"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: saturation change in percent"
+msgstr "Farbe der Berge im Ödland: Sättigung geändert in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: brightness"
+msgstr "Ödland: Helligkeit"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: brightness change in percent"
+msgstr "Farbe der Berge im Ödland: Helligkeit geändert in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: hue"
+msgstr "Winterwelt: Farbton"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: hue turned in degrees"
+msgstr "Farbe der Berge in der Winterwelt: Farbton gedreht in Grad"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: saturation"
+msgstr "Winterwelt: Sättigung"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: saturation change in percent"
+msgstr "Farbe der Berge in der Winterwelt: Sättigung geändert in Prozent"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: brightness"
+msgstr "Winterwelt: Helligkeit"
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: brightness change in percent"
+msgstr "Farbe der Berge in der Winterwelt: Helligkeit geändert in Prozent"
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava look"
 msgstr "Lava-Optik"

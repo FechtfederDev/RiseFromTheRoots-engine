@@ -59,6 +59,33 @@ GM_SWITCH(mountain_look, Terrain, false, true, 0, 6, 0x7F, 6, 6, Stages, Prototy
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Mountain look"), "terrain",
           gettext_noop("Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light, 6 by "
                        "landscape)"))
+GM_SWITCH(mountain_colour_hue_deg, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-12-11",
+          gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Greenland: hue"), "mountain_look",
+          gettext_noop("Colour of the mountains in the greenland: hue turned in degrees"))
+GM_SWITCH(mountain_colour_saturation_percent, Terrain, false, true, -100, 50, 0, 0, 0, Switch, Prototype, "2026-12-11",
+          gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Greenland: saturation"),
+          "mountain_look", gettext_noop("Colour of the mountains in the greenland: saturation change in percent"))
+GM_SWITCH(mountain_colour_brightness_percent, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-12-11",
+          gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Greenland: brightness"),
+          "mountain_look", gettext_noop("Colour of the mountains in the greenland: brightness change in percent"))
+GM_SWITCH(mountain_colour_wasteland_hue_deg, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-12-11",
+          gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Wasteland: hue"), "mountain_look",
+          gettext_noop("Colour of the mountains in the wasteland: hue turned in degrees"))
+GM_SWITCH(mountain_colour_wasteland_saturation_percent, Terrain, false, true, -100, 50, 0, 0, 0, Switch, Prototype,
+          "2026-12-11", gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Wasteland: saturation"),
+          "mountain_look", gettext_noop("Colour of the mountains in the wasteland: saturation change in percent"))
+GM_SWITCH(mountain_colour_wasteland_brightness_percent, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-12-11", gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Wasteland: brightness"),
+          "mountain_look", gettext_noop("Colour of the mountains in the wasteland: brightness change in percent"))
+GM_SWITCH(mountain_colour_winter_hue_deg, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype, "2026-12-11",
+          gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Winter world: hue"), "mountain_look",
+          gettext_noop("Colour of the mountains in the winter world: hue turned in degrees"))
+GM_SWITCH(mountain_colour_winter_saturation_percent, Terrain, false, true, -100, 50, 0, 0, 0, Switch, Prototype,
+          "2026-12-11", gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Winter world: saturation"),
+          "mountain_look", gettext_noop("Colour of the mountains in the winter world: saturation change in percent"))
+GM_SWITCH(mountain_colour_winter_brightness_percent, Terrain, false, true, -30, 30, 0, 0, 0, Switch, Prototype,
+          "2026-12-11", gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Winter world: brightness"),
+          "mountain_look", gettext_noop("Colour of the mountains in the winter world: brightness change in percent"))
 GM_SWITCH(lava, Lava, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava"), "", gettext_noop("Lava shader"))
 GM_SWITCH(lava_style, Lava, false, false, 0, 2, 0, 1, 1, Internal, Accepted, "2026-10-24",

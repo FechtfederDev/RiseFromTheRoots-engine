@@ -425,6 +425,82 @@ msgstr ""
 msgid "Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light, 6 by landscape)"
 msgstr ""
 
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Colour of the mountains"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: hue turned in degrees"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: saturation change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Greenland: brightness"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the greenland: brightness change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: hue turned in degrees"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: saturation change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Wasteland: brightness"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the wasteland: brightness change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: hue"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: hue turned in degrees"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: saturation"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: saturation change in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Winter world: brightness"
+msgstr ""
+
+#: libs/s25main/graphicsMod/terrain/switches.inc
+msgid "Colour of the mountains in the winter world: brightness change in percent"
+msgstr ""
+
 #: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava look"
 msgstr ""
