@@ -51,19 +51,20 @@ namespace {
     /// Share of the light and the gold of each link of suppliers beyond the first
     constexpr float FARTHER_LINK_SHARE = 0.5f;
 
-    /// Flags at most this far apart (pixels of the world) are joined by a thread: those of a segment of a gold road,
-    /// and the nearest neighbours among the flags of the chain, as the chronicle joins them
-    constexpr float THREAD_REACH_SEGMENT = 6.f * NODE_WIDTH;
-    constexpr float THREAD_REACH_NEIGHBOUR = 3.5f * NODE_WIDTH;
-    constexpr unsigned NEIGHBOURS_PER_FLAG = 2;
     /// Width of the threads against those of the chronicle, so they read on the map from far away too
     constexpr float THREAD_SIZE = 2.2f;
     /// Gold of the threads
     constexpr tok::Rgba THREAD_GOLD(0xff, 0xd8, 0x8a, 0xff);
 
+    /// A flag drawn in the frame: its node and where it is drawn
+    struct DrawnFlag
+    {
+        MapPoint pt;
+        PointF pos;
+    };
     struct Frame
     {
-        std::unordered_map<unsigned, PointF> flags;
+        std::unordered_map<unsigned, DrawnFlag> flags;
     };
     Frame& frameState()
     {
@@ -327,7 +328,7 @@ void beginFrame()
 void addFlag(const MapPoint pt, const PointF& pos)
 {
     Frame& f = frameState();
-    f.flags[(static_cast<unsigned>(pt.y) << 16u) | pt.x] = pos;
+    f.flags[(static_cast<unsigned>(pt.y) << 16u) | pt.x] = DrawnFlag{pt, pos};
 }
 
 void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
@@ -337,54 +338,14 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     if(!showsGoodsPlan() || f.flags.empty() || opacity <= 0.f || !mapLook::isGlowing(context))
         return;
     const auto keyOf = [](const MapPoint pt) { return (static_cast<unsigned>(pt.y) << 16u) | pt.x; };
-    // The flag b drawn or not as seen from the drawn flag a: its node the short way across the edge of the map
+    // The way from node a to node b the short way across the edge of the map
     const Position mapSize(world.getWidth() * TR_W, world.getHeight() * TR_H);
-    const auto placeFrom = [&](const MapPoint a, const PointF& at, const MapPoint b) {
+    const auto getWay = [&](const MapPoint a, const MapPoint b) {
         Position way = world.getNodePos(b) - world.getNodePos(a);
         way.x = wrapShortest(way.x, mapSize.x);
         way.y = wrapShortest(way.y, mapSize.y);
-        return PointF(at.x + static_cast<float>(way.x), at.y + static_cast<float>(way.y));
+        return PointF(static_cast<float>(way.x), static_cast<float>(way.y));
     };
-    std::vector<blueprint::GoldSegment> pairs = blueprint::getGoldSegments();
-    /// The drawn flags of the gold roads with the largest share of the gold of their segments
-    struct Drawn
-    {
-        MapPoint pt;
-        PointF pos;
-        float share;
-    };
-    std::vector<Drawn> drawn;
-    for(const blueprint::GoldSegment& segment : pairs)
-    {
-        for(const MapPoint pt : {segment.from, segment.to})
-        {
-            const auto it = f.flags.find(keyOf(pt));
-            if(it == f.flags.end())
-                continue;
-            const auto known = std::ranges::find(drawn, pt, &Drawn::pt);
-            if(known == drawn.end())
-                drawn.push_back(Drawn{pt, it->second, segment.share});
-            else
-                known->share = std::max(known->share, segment.share);
-        }
-    }
-    // The nearest drawn flags of the chain, as the chronicle joins its flags
-    for(size_t i = 0; i < drawn.size(); i++)
-    {
-        std::vector<std::pair<float, size_t>> nearest;
-        for(size_t j = i + 1; j < drawn.size(); j++)
-        {
-            const float d = chronicleEffects::getDistance(drawn[i].pos, drawn[j].pos);
-            if(d < THREAD_REACH_NEIGHBOUR)
-                nearest.emplace_back(d, j);
-        }
-        std::ranges::sort(nearest);
-        for(size_t k = 0; k < std::min<size_t>(NEIGHBOURS_PER_FLAG, nearest.size()); k++)
-        {
-            const Drawn& other = drawn[nearest[k].second];
-            pairs.push_back(blueprint::GoldSegment{drawn[i].pt, other.pt, std::min(drawn[i].share, other.share)});
-        }
-    }
     const double seconds = overlay::getSeconds();
     const auto time = static_cast<float>(std::fmod(seconds, 1000.0));
     const float scale = context.world.zoom * context.world.screenPerView;
@@ -393,19 +354,31 @@ void drawThreads(const frame::FrameContext& context, const GameWorldBase& world)
     glEnable(GL_BLEND);
     // The threads shine: their light is added to the map
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-    for(const auto& [a, b, share] : pairs)
+    for(const blueprint::GoldSegment& segment : blueprint::getGoldSegments())
     {
-        const auto itA = f.flags.find(keyOf(a));
-        const auto itB = f.flags.find(keyOf(b));
-        if(itA == f.flags.end() && itB == f.flags.end())
+        if(segment.nodes.size() < 2)
             continue;
-        const PointF from = itA != f.flags.end() ? itA->second : placeFrom(b, itB->second, a);
-        const PointF to = itB != f.flags.end() ? itB->second : placeFrom(a, itA->second, b);
-        if(chronicleEffects::getDistance(from, to) > THREAD_REACH_SEGMENT)
-            continue;
-        for(const chronicleEffects::Strand& strand : chronicleEffects::getStrandsBetween(a, b, time))
-            chronicleEffects::drawStrand(strand, from, to, time, same, THREAD_SIZE,
-                                         tok::withAlpha(THREAD_GOLD, opacity * share), scale);
+        // The first node of the way placed from a drawn flag: one of its ends, else any (those off the screen are not)
+        const auto placeFirst = [&]() {
+            for(const MapPoint end : {segment.nodes.front(), segment.nodes.back()})
+            {
+                if(const auto it = f.flags.find(keyOf(end)); it != f.flags.end())
+                    return it->second.pos + getWay(end, segment.nodes.front());
+            }
+            const DrawnFlag& any = f.flags.begin()->second;
+            return any.pos + getWay(any.pt, segment.nodes.front());
+        };
+        PointF pos = placeFirst();
+        const std::vector<chronicleEffects::Strand> strands =
+          chronicleEffects::getStrandsBetween(segment.nodes.front(), segment.nodes.back(), time);
+        const uiTokens::Rgba color = tok::withAlpha(THREAD_GOLD, opacity * segment.share);
+        for(const auto& [a, b] : blueprint::getThreadPieces(segment))
+        {
+            const PointF next = pos + getWay(a, b);
+            for(const chronicleEffects::Strand& strand : strands)
+                chronicleEffects::drawStrand(strand, pos, next, time, same, THREAD_SIZE, color, scale);
+            pos = next;
+        }
     }
     glPopAttrib();
 }

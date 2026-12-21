@@ -123,7 +123,8 @@ void beginFrame();
 /// A flag of the viewer is drawn at pos (pixels of the world as the objects are drawn): kept if it is on the gold
 /// roads of the chain
 void addFlag(MapPoint pt, const PointF& pos);
-/// The threads between the flags of the chain over the map of the far view, in the matrices of the objects
+/// The threads along the gold roads of the chain over the map of the far view, in the matrices of the objects: each
+/// runs along the way of a segment from its flag to the next one
 void drawThreads(const frame::FrameContext& context, const GameWorldBase& world);
 
 } // namespace graphicsMod::farView::goods

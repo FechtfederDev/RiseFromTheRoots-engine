@@ -219,7 +219,10 @@ namespace {
         for(const auto& [segment, share] : segments)
         {
             addEdges(world, *segment, share, c.edges);
-            c.segments.push_back(GoldSegment{segment->getF1()->getPos(), segment->getF2()->getPos(), share});
+            GoldSegment gold{{segment->getF1()->getPos()}, share};
+            for(unsigned i = 0; i < segment->getLength(); i++)
+                gold.nodes.push_back(world.getNeighbour(gold.nodes.back(), segment->getRoute(i)));
+            c.segments.push_back(std::move(gold));
         }
     }
 } // namespace
@@ -336,6 +339,14 @@ float GoldRoads::getShare(const MapPoint pt, const RoadDir dir) const
 const goods::ChainPlace& getChainPlace(const BuildingType type)
 {
     return cache().chainPlaces[type];
+}
+
+std::vector<std::pair<MapPoint, MapPoint>> getThreadPieces(const GoldSegment& segment)
+{
+    std::vector<std::pair<MapPoint, MapPoint>> pieces;
+    for(size_t i = 0; i + 1 < segment.nodes.size(); i++)
+        pieces.emplace_back(segment.nodes[i], segment.nodes[i + 1]);
+    return pieces;
 }
 
 const std::vector<GoldSegment>& getGoldSegments()

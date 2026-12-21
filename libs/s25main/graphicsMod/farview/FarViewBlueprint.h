@@ -66,12 +66,16 @@ private:
     unsigned width_ = 0;
 };
 
-/// A segment of the gold roads: the flags at its two ends as nodes, and its share of the gold (1 in full)
+/// A segment of the gold roads: the nodes of its way from the flag at one end to the flag at the other, and its share
+/// of the gold (1 in full)
 struct GoldSegment
 {
-    MapPoint from, to;
+    std::vector<MapPoint> nodes;
     float share;
 };
+/// The pieces of the threads along a segment: one between each two nodes of its way that follow each other, so a
+/// thread runs along the road from one flag to the next and never across to a flag farther off
+std::vector<std::pair<MapPoint, MapPoint>> getThreadPieces(const GoldSegment& segment);
 /// The segments of the gold roads of the last search (GoldRoads)
 const std::vector<GoldSegment>& getGoldSegments();
 /// The place of a type of building in the chain of the goods and roads view of the last search (GoldRoads)
