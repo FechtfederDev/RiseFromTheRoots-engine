@@ -29,7 +29,7 @@ struct Pass::Gl
     gl::Texture image;
     int imageWidth = 0, imageHeight = 0;
     GLint invSize = -1, shadow = -1, contrast = -1, saturation = -1, hueCos = -1, hueSin = -1, median = -1,
-          darkEnd = -1;
+          darkEnd = -1, midtones = -1;
 };
 
 namespace {
@@ -62,6 +62,16 @@ namespace {
          K::colour_balance_ground_saturation_percent_winter, K::colour_balance_ground_hue_degrees_winter},
       }},
     }};
+
+    /// Lift of the mid tones of the ground and the foliage per landscape, in L* points at L* 50
+    constexpr std::array<K, NUM_LANDSCAPES> MIDTONE_KEYS = {K::colour_balance_midtones_lstar,
+                                                            K::colour_balance_midtones_lstar_wasteland,
+                                                            K::colour_balance_midtones_lstar_winter};
+
+    float getMidtoneLift()
+    {
+        return static_cast<float>(reg::value(MIDTONE_KEYS[static_cast<unsigned>(getLandscape())]));
+    }
 
     /// Median L* and dark end (3rd percentile of L*) of a class in the greenland of the new look, measured over
     /// recordings of reference scenes
@@ -108,6 +118,7 @@ namespace {
         g.invSize = glGetUniformLocation(program, "invSize");
         g.shadow = glGetUniformLocation(program, "shadow");
         g.contrast = glGetUniformLocation(program, "contrast");
+        g.midtones = glGetUniformLocation(program, "midtones");
         g.saturation = glGetUniformLocation(program, "saturation");
         g.hueCos = glGetUniformLocation(program, "hueCos");
         g.hueSin = glGetUniformLocation(program, "hueSin");
@@ -244,7 +255,7 @@ bool isWanted()
         if(isClassSet(keys, cls))
             return true;
     }
-    return false;
+    return getMidtoneLift() > 0.f;
 }
 
 Pass::Pass() = default;
@@ -295,6 +306,7 @@ void Pass::apply(unsigned maskTexture, unsigned width, unsigned height)
     glUniform3fv(g.hueSin, 1, hueSin.data());
     glUniform3fv(g.median, 1, median.data());
     glUniform3fv(g.darkEnd, 1, darkEnd.data());
+    glUniform1f(g.midtones, getMidtoneLift());
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, maskTexture);
     glActiveTexture(GL_TEXTURE0);

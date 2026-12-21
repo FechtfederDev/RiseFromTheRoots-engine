@@ -108,6 +108,22 @@ BOOST_AUTO_TEST_CASE(FineValuesReplaceThePreset)
     BOOST_TEST(cs::getParams(3, 50, 0, 0).strength == cs::getParams(3, cs::MAX_FINE, 0, 0).strength);
 }
 
+// The darkness of the player scales that of the stage; the bitmaps of the original (level 0) keep theirs
+BOOST_AUTO_TEST_CASE(DarknessInPercentScalesTheStage)
+{
+    namespace reg = graphicsMod::reg;
+    BOOST_TEST(reg::entry(reg::Key::cast_shadow_darkness_percent).defaultValue == 100);
+    cs::setLevel(2);
+    cs::setStrength(2);
+    const float stage = cs::getParams(2, 2, 0, 0).strength;
+    BOOST_TEST(cs::getParams().strength == stage, boost::test_tools::tolerance(1e-5f));
+    reg::set(reg::Key::cast_shadow_darkness_percent, 50);
+    BOOST_TEST(cs::getParams().strength == stage / 2.f, boost::test_tools::tolerance(1e-5f));
+    cs::setLevel(0);
+    BOOST_TEST(cs::getParams().strength == cs::getParams(0, 2, 0, 0).strength);
+    reg::resetToDefaults();
+}
+
 BOOST_AUTO_TEST_CASE(SunFromTheFrontLeft)
 {
     // Measured on the shadow bitmaps of the original trees: the shadow falls to the right and backwards (up)

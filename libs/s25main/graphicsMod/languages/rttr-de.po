@@ -2221,6 +2221,22 @@ msgstr "Farbbilanz: Farbstärke der Klasse in Prozent"
 msgid "Colour balance: hue of the class turned in degrees"
 msgstr "Farbbilanz: Farbton der Klasse, gedreht in Grad"
 
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: brighten the mid tones"
+msgstr "Farbbilanz: Mitteltöne aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance in the wasteland: brighten the mid tones"
+msgstr "Farbbilanz im Ödland: Mitteltöne aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance in the winter: brighten the mid tones"
+msgstr "Farbbilanz im Winter: Mitteltöne aufhellen"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: L* points added to the ground and the foliage at L* 50, less towards black and white"
+msgstr "Farbbilanz: L*-Punkte mehr für Boden und Laub bei L* 50, zu Schwarz und Weiß hin weniger"
+
 #: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
 msgid "Buildings"
 msgstr "Gebäude"
@@ -4007,3 +4023,15 @@ msgstr "Verteilung der Pulse"
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Opacity of the shadow"
 msgstr "Deckkraft des Schattens"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Brighter greenland: ground and foliage (L*)"
+msgstr "Grünland heller: Boden und Laub (L*)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Darkness of the cast shadows (percent)"
+msgstr "Dunkelheit der Schlagschatten (Prozent)"
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: darkness in percent of that of the stage"
+msgstr "Schlagschatten: Dunkelheit in Prozent der Stufe"

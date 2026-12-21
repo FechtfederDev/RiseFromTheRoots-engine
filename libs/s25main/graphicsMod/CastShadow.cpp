@@ -307,7 +307,11 @@ Params getParams(unsigned level, unsigned strength, unsigned length, unsigned so
 
 Params getParams()
 {
-    return getParams(getLevel(), getStrength(), getLength(), getSoftness());
+    Params p = getParams(getLevel(), getStrength(), getLength(), getSoftness());
+    // The darkness of the stage scaled by the player (cast_shadow_darkness_percent), not the bitmaps of the original
+    if(getLevel() > 0)
+        p.strength *= static_cast<float>(reg::value(reg::Key::cast_shadow_darkness_percent)) / 100.f;
+    return p;
 }
 
 bool isShown(const frame::FrameContext& context)

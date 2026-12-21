@@ -11,11 +11,16 @@
 #include "graphicsMod/colourbalance/ColourBalance.h"
 #include "graphicsMod/core/Glsl.h"
 #include <boost/test/unit_test.hpp>
+#include <array>
 
 namespace cb = graphicsMod::colourBalance;
 namespace reg = graphicsMod::reg;
 
 namespace {
+constexpr std::array<reg::Key, cb::NUM_LANDSCAPES> MIDTONE_KEYS = {reg::Key::colour_balance_midtones_lstar,
+                                                                   reg::Key::colour_balance_midtones_lstar_wasteland,
+                                                                   reg::Key::colour_balance_midtones_lstar_winter};
+
 struct NeutralFixture
 {
     GraphicsModSettings settings;
@@ -34,6 +39,11 @@ struct NeutralFixture
                     reg::set(key, 0);
                 }
             }
+        }
+        for(const auto key : MIDTONE_KEYS)
+        {
+            settings.set(key, 0);
+            reg::set(key, 0);
         }
     }
     ~NeutralFixture()
@@ -71,6 +81,23 @@ BOOST_AUTO_TEST_CASE(GreenlandAndWastelandAreBalancedByDefault)
     BOOST_TEST(reg::entry(reg::Key::colour_balance_building_shadow_percent).defaultValue == 9);
     BOOST_TEST(reg::entry(reg::Key::colour_balance_foliage_saturation_percent).defaultValue == -5);
     BOOST_TEST(reg::entry(reg::Key::colour_balance_ground_contrast_percent_wasteland).defaultValue == 9);
+    // Only the greenland is brightened: it was measured darker than the original, the wasteland stays as it is
+    BOOST_TEST(reg::entry(MIDTONE_KEYS[0]).defaultValue == 12);
+    BOOST_TEST(reg::entry(MIDTONE_KEYS[1]).defaultValue == 0);
+    BOOST_TEST(reg::entry(MIDTONE_KEYS[2]).defaultValue == 0);
+    for(const auto key : MIDTONE_KEYS)
+        BOOST_TEST(!graphicsMod::menu::findItem(key));
+}
+
+// The lift of the mid tones alone wants the pass, in its own landscape only
+BOOST_AUTO_TEST_CASE(MidtonesWantThePassInTheirLandscape)
+{
+    reg::set(MIDTONE_KEYS[0], 12);
+    BOOST_TEST(cb::isWanted());
+    graphicsMod::landscapeChoice::enterGame(1);
+    BOOST_TEST(!cb::isWanted());
+    reg::set(MIDTONE_KEYS[1], 3);
+    BOOST_TEST(cb::isWanted());
 }
 
 BOOST_AUTO_TEST_CASE(NeutralIsSkipped)
@@ -162,9 +189,9 @@ BOOST_AUTO_TEST_CASE(ShaderReadsWhatTheCodeSets)
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
     const std::map<std::string, glslTest::Variable> expected = {
-      {"image", {"sampler2D", 0}}, {"mask", {"sampler2D", 0}},  {"invSize", {"vec2", 0}}, {"shadow", {"vec3", 0}},
-      {"contrast", {"vec3", 0}},   {"saturation", {"vec3", 0}}, {"hueCos", {"vec3", 0}},  {"hueSin", {"vec3", 0}},
-      {"median", {"vec3", 0}},     {"darkEnd", {"vec3", 0}}};
+      {"image", {"sampler2D", 0}}, {"mask", {"sampler2D", 0}},  {"invSize", {"vec2", 0}},  {"shadow", {"vec3", 0}},
+      {"contrast", {"vec3", 0}},   {"saturation", {"vec3", 0}}, {"hueCos", {"vec3", 0}},   {"hueSin", {"vec3", 0}},
+      {"median", {"vec3", 0}},     {"darkEnd", {"vec3", 0}},    {"midtones", {"float", 0}}};
     BOOST_TEST((fs.uniforms == expected));
 }
 

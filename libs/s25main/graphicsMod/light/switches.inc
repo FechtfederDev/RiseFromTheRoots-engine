@@ -11,6 +11,7 @@ GM_SWITCH(cast_shadow, Light, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "202
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "",
           gettext_noop("Cast shadows (0 original)"))
 GM_VALUE_PAGE(cast_shadow, 50, Listed, gettext_noop("Shadows of rocks, buildings and decoration"))
+GM_SLIDER(cast_shadow_darkness_percent, cast_shadow, gettext_noop("Darkness of the cast shadows (percent)"))
 GM_SLIDER(cast_shadow_rock_length, cast_shadow, gettext_noop("Length of the shadow of rocks (percent)"))
 GM_SLIDER(cast_shadow_building_length, cast_shadow, gettext_noop("Length of the shadow of buildings (percent)"))
 GM_SLIDER(cast_shadow_deco_length, cast_shadow, gettext_noop("Length of the shadow of low decoration (percent)"))
@@ -28,6 +29,9 @@ GM_SWITCH(cloud_shadow_still, Light, false, false, 0, 1, 0, 0, 0, Internal, Acce
 GM_SWITCH(cast_shadow_strength, Light, false, true, 0, 4, 0x1c, 3, 3, Stages, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
           gettext_noop("Cast shadows: darkness (0 preset)"))
+GM_SWITCH(cast_shadow_darkness_percent, Light, false, true, 25, 200, 0, 100, 100, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadows"), "cast_shadow",
+          gettext_noop("Cast shadows: darkness in percent of that of the stage"))
 GM_SWITCH(cast_shadow_length, Light, false, false, 0, 4, 0, 2, 2, Fixed, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Shadows"), gettext_noop("Shadow length"), "cast_shadow",
           gettext_noop("Cast shadows: length (0 preset, 3 original)"))
@@ -73,6 +77,7 @@ GM_SLIDER(sun_elevation, wall_light, gettext_noop("Height of the sun (degrees)")
 GM_SLIDER(wall_light_percent, wall_light, gettext_noop("Wall light strength"))
 GM_SLIDER(wall_light_slope_foot, wall_light, gettext_noop("Foot on a shaded slope"))
 GM_SLIDER(look_grass_match, wall_light, gettext_noop("Grass colour of the colour world"))
+GM_SLIDER(colour_balance_midtones_lstar, wall_light, gettext_noop("Brighter greenland: ground and foliage (L*)"))
 GM_SLIDER(terrain_hd_mip_bias_percent, wall_light, gettext_noop("HD ground: sharpness"))
 GM_SWITCH(wall_light_slope, Light, false, false, 0, 3, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Light & shadow"), gettext_noop("Light"), gettext_noop("Wall light: fine values"), "wall_light",
@@ -165,8 +170,8 @@ GM_SWITCH(colour_balance_building_contrast_percent_wasteland, Light, false, true
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance buildings in the wasteland: contrast"), "",
           gettext_noop("Colour balance: contrast of the class around its median in percent"))
-GM_SWITCH(colour_balance_building_saturation_percent_wasteland, Light, false, true, -50, 30, 0, -9, -9, Switch, Accepted,
-          "2026-12-11",
+GM_SWITCH(colour_balance_building_saturation_percent_wasteland, Light, false, true, -50, 30, 0, -9, -9, Switch,
+          Accepted, "2026-12-11",
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance buildings in the wasteland: saturation"), "",
           gettext_noop("Colour balance: colour strength of the class in percent"))
@@ -280,3 +285,18 @@ GM_SWITCH(colour_balance_ground_hue_degrees_winter, Light, false, true, -30, 30,
           gettext_noop("Light & shadow"), gettext_noop("Light"),
           gettext_noop("Colour balance ground in the winter: hue"), "",
           gettext_noop("Colour balance: hue of the class turned in degrees"))
+GM_SWITCH(colour_balance_midtones_lstar, Light, false, true, 0, 25, 0, 12, 12, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance: brighten the mid tones"), "",
+          gettext_noop("Colour balance: L* points added to the ground and the foliage at L* 50, "
+                       "less towards black and white"))
+GM_SWITCH(colour_balance_midtones_lstar_wasteland, Light, false, true, 0, 25, 0, 0, 0, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance in the wasteland: brighten the mid tones"), "",
+          gettext_noop("Colour balance: L* points added to the ground and the foliage at L* 50, "
+                       "less towards black and white"))
+GM_SWITCH(colour_balance_midtones_lstar_winter, Light, false, true, 0, 25, 0, 0, 0, Switch, Accepted, "2026-12-16",
+          gettext_noop("Light & shadow"), gettext_noop("Light"),
+          gettext_noop("Colour balance in the winter: brighten the mid tones"), "",
+          gettext_noop("Colour balance: L* points added to the ground and the foliage at L* 50, "
+                       "less towards black and white"))

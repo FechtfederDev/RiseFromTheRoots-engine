@@ -2217,6 +2217,22 @@ msgstr ""
 msgid "Colour balance: hue of the class turned in degrees"
 msgstr ""
 
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: brighten the mid tones"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance in the wasteland: brighten the mid tones"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance in the winter: brighten the mid tones"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Colour balance: L* points added to the ground and the foliage at L* 50, less towards black and white"
+msgstr ""
+
 #: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
 msgid "Buildings"
 msgstr ""
@@ -3970,4 +3986,16 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Opacity of the shadow"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Brighter greenland: ground and foliage (L*)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Darkness of the cast shadows (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/light/switches.inc
+msgid "Cast shadows: darkness in percent of that of the stage"
 msgstr ""

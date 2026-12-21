@@ -102,6 +102,7 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
          {"wall_light_percent", "Wall light strength", "0 %", "100 %"},
          {"wall_light_slope_foot", "Foot on a shaded slope", "0", "64"},
          {"look_grass_match", "Grass colour of the colour world", "0", "100"},
+         {"colour_balance_midtones_lstar", "Brighter greenland: ground and foliage (L*)", "0", "25"},
          {"terrain_hd_mip_bias_percent", "HD ground: sharpness", "-200 %", "100 %"},
        }},
       {"Colour of the mountains",
@@ -123,6 +124,7 @@ BOOST_AUTO_TEST_CASE(PagesAsShown)
       {"Shadows of rocks, buildings and decoration",
        "cast_shadow",
        {
+         {"cast_shadow_darkness_percent", "Darkness of the cast shadows (percent)", "25 %", "200 %"},
          {"cast_shadow_rock_length", "Length of the shadow of rocks (percent)", "100", "400"},
          {"cast_shadow_building_length", "Length of the shadow of buildings (percent)", "25", "400"},
          {"cast_shadow_deco_length", "Length of the shadow of low decoration (percent)", "100", "400"},

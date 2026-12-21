@@ -15,6 +15,9 @@ uniform vec3 hueCos;
 uniform vec3 hueSin;
 uniform vec3 median;
 uniform vec3 darkEnd;
+// L* points added to the ground and the foliage at L* 50, less towards black and white (a parabola, keeps both ends),
+// chroma in proportion; buildings and cast shadows keep their tones
+uniform float midtones;
 #include "core/glsl/color.glsl"
 
 const float BUILDING = 5.0;
@@ -60,9 +63,12 @@ void main()
     vec4 c = texture2D(image, uv);
     vec3 lab = toLab(c.rgb);
     vec3 out_lab = lab;
+    float lifted = 0.0;
     for(int cls = 0; cls < 3; cls++)
     {
         float w = share(uv, cls);
+        if(cls > 0)
+            lifted += w;
         if(w <= 0.0 || lab.x <= DARK_LIMIT)
             continue;
         float med = median[cls];
@@ -75,5 +81,9 @@ void main()
                                           lab.y * hueSin[cls] + lab.z * hueCos[cls]);
         out_lab = mix(out_lab, vec3(clamp(l, 0.0, 100.0), ab), w);
     }
+    // The colour grows with the lightness (same saturation), a lifted tone does not get pale
+    float lift = midtones * lifted * out_lab.x * (100.0 - out_lab.x) / 2500.0;
+    out_lab.yz *= (out_lab.x + lift) / max(out_lab.x, 1.0);
+    out_lab.x += lift;
     gl_FragColor = vec4(fromLab(out_lab), c.a);
 }
