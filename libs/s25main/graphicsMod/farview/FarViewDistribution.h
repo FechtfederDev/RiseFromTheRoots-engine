@@ -43,9 +43,11 @@ struct Layout
     std::vector<Rect> groupBoxes;
     /// The name of the chosen group
     Rect heading;
-    /// One row per building of the chosen group, from the top down, each with its bar at the right
+    /// One row per building of the chosen group, from the top down, each with its bar at the right and its value in
+    /// percent before the bar
     std::vector<Rect> rows;
     std::vector<Rect> bars;
+    std::vector<Rect> percents;
 };
 /// The height of the tab for groups of at most mostEntries buildings
 unsigned getHeight(unsigned mostEntries);
@@ -57,6 +59,8 @@ std::optional<unsigned> getGroupAt(const Layout& layout, const Position& pos);
 std::optional<unsigned> getBarAt(const Layout& layout, const Position& pos);
 /// The value the bar gets for the mouse at x: 0 at its left end, MAX_VALUE at its right end
 uint8_t getValueAt(const Rect& bar, int x);
+/// The value of a bar in percent of the full bar, as the distribution window writes it on its bars
+unsigned getPercent(uint8_t value);
 
 /// Sets the building on place `index` of distributionMap to value: if that changes the distribution, sends the new one
 /// through factory and keeps it in current when the command is taken. True if a command was sent.

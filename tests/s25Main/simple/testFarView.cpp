@@ -1245,7 +1245,25 @@ BOOST_AUTO_TEST_CASE(TheBarsOfTheDistributionStandInTheWindowAtTheRight)
         }
         // The name at the left of a bar does not set it
         BOOST_TEST(!distribution::getBarAt(layout, layout.rows.front().getOrigin()));
+        // The value in percent stands in its row between the name and the bar
+        BOOST_TEST_REQUIRE(layout.percents.size() == mostEntries);
+        for(unsigned i = 0; i < mostEntries; i++)
+        {
+            const Rect& percent = layout.percents[i];
+            BOOST_TEST(percent.left > layout.rows[i].left);
+            BOOST_TEST(percent.right < layout.bars[i].left);
+            BOOST_TEST(percent.top >= layout.rows[i].top);
+            BOOST_TEST(percent.bottom <= layout.rows[i].bottom);
+        }
     }
+}
+
+BOOST_AUTO_TEST_CASE(EachBarShowsItsValueInPercentAsTheDistributionWindow)
+{
+    // The bars of the distribution window write position * 100 / maximum on themselves (ctrlProgress)
+    BOOST_TEST(distribution::getPercent(0) == 0u);
+    BOOST_TEST(distribution::getPercent(3) == 30u);
+    BOOST_TEST(distribution::getPercent(distribution::MAX_VALUE) == 100u);
 }
 
 BOOST_AUTO_TEST_CASE(SettingABarSendsTheDistributionAsTheDistributionWindowDoes)

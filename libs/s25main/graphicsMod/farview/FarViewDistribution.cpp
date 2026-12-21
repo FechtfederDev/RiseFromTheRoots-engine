@@ -35,11 +35,15 @@ namespace {
     /// Space between the fields of the groups and the name of the chosen one, and under that name
     constexpr int GAP = 4;
     constexpr int ROW_HEIGHT = 24;
-    /// The bar at the right of a row: room for the longest name of a building in German at its left
-    constexpr int BAR_WIDTH = 100;
+    /// The bar at the right of a row: room for the longest name of a building in German and the value in percent at
+    /// its left
+    constexpr int BAR_WIDTH = 90;
     constexpr int BAR_HEIGHT = 10;
     /// A bar takes the mouse this far off its ends, so its ends are easy to set
     constexpr int BAR_GRIP = 6;
+    /// The value in percent before the bar: wide enough for "100%", and the space between it and the bar
+    constexpr int PERCENT_WIDTH = 36;
+    constexpr int PERCENT_GAP = 4;
 
     /// The chosen group and the bar dragged now with its value: shown state of the interface, nothing of the game
     unsigned chosenGroup_ = 0;
@@ -167,8 +171,11 @@ Layout getLayout(const Rect& content, const unsigned numGroups, const unsigned n
     for(unsigned i = 0; i < numEntries; ++i, y += ROW_HEIGHT)
     {
         layout.rows.push_back(Rect(Position(content.left, y), Extent(width, ROW_HEIGHT)));
-        layout.bars.push_back(Rect(Position(content.right - BAR_GRIP - BAR_WIDTH, y + (ROW_HEIGHT - BAR_HEIGHT) / 2),
-                                   Extent(BAR_WIDTH, BAR_HEIGHT)));
+        const Rect& bar =
+          layout.bars.emplace_back(Position(content.right - BAR_GRIP - BAR_WIDTH, y + (ROW_HEIGHT - BAR_HEIGHT) / 2),
+                                   Extent(BAR_WIDTH, BAR_HEIGHT));
+        layout.percents.push_back(
+          Rect(Position(bar.left - PERCENT_GAP - PERCENT_WIDTH, y), Extent(PERCENT_WIDTH, ROW_HEIGHT)));
     }
     return layout;
 }
@@ -199,6 +206,12 @@ uint8_t getValueAt(const Rect& bar, const int x)
     const int width = std::max(1, static_cast<int>(bar.getSize().x));
     const int value = ((x - bar.left) * MAX_VALUE + width / 2) / width;
     return static_cast<uint8_t>(std::clamp(value, 0, static_cast<int>(MAX_VALUE)));
+}
+
+unsigned getPercent(const uint8_t value)
+{
+    // (as the bars of the distribution window, ctrlProgress: position * 100 / maximum)
+    return value * 100u / MAX_VALUE;
 }
 
 bool change(GameCommandFactory& factory, Distributions& current, const unsigned index, const uint8_t value)
@@ -258,7 +271,13 @@ void draw(const GamePlayer& player, const Rect& content)
         const Rect& row = layout.rows[i];
         goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(row.left, getCentreY(row)),
                              getEntryName(index), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
-        drawBar(layout.bars[i], isDragged ? dragValue_ : current[index], isDragged || (!dragEntry_ && hovered == i));
+        const uint8_t value = isDragged ? dragValue_ : current[index];
+        const bool isActive = isDragged || (!dragEntry_ && hovered == i);
+        const Rect& percent = layout.percents[i];
+        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(percent.right, getCentreY(percent)),
+                             std::to_string(getPercent(value)) + "%", FontStyle::RIGHT | FontStyle::VCENTER,
+                             isActive ? tok::TEXT_SELECTED : tok::TEXT_QUIET);
+        drawBar(layout.bars[i], value, isActive);
     }
 }
 
