@@ -404,12 +404,16 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
     for(const auto& it : USER_VALUES_20261023)
         BOOST_TEST(loaded.get(reg::keyOf(*reg::find(std::get<0>(it)))) == std::get<2>(it), std::get<0>(it));
     // Every switch of the settings file and every internal or fixed one is compared (not the switches of the running
-    // game only: hd, overlay_font_shown, water_river_view; not the prototypes, they are newer than this file)
+    // game only: hd, overlay_font_shown, water_river_view; not the prototypes, they are newer than this file, nor the
+    // values in units without an item of the menu, which keep what is saved)
     unsigned numCompared = 0;
     for(const reg::Entry& e : reg::ENTRIES)
     {
         if(e.status != reg::Status::Prototype)
-            numCompared += e.saved || e.art == reg::Art::Internal || e.art == reg::Art::Fixed ? 1u : 0u;
+            numCompared += (e.saved && graphicsMod::menu::findItem(reg::keyOf(e))) || e.art == reg::Art::Internal
+                               || e.art == reg::Art::Fixed ?
+                             1u :
+                             0u;
     }
     BOOST_TEST(USER_VALUES_20261023.size() == numCompared);
     BOOST_TEST(loaded.featureKeyTarget == "shore");

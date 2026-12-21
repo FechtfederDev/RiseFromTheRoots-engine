@@ -53,7 +53,8 @@ namespace graphicsMod { namespace menu {
     unsigned getGroupIndex(const std::string& group);
     /// All items, by group and within a group in the order of their first row in the register
     const std::vector<Item>& getItems();
-    /// Item of a row of the register, nullptr for an internal or fixed row and a prototype
+    /// Item of a row of the register, nullptr for an internal or fixed row, a prototype and an accepted value in units
+    /// (a slider of a page of values or a row with more values than the stages of the menu)
     const Item* findItem(reg::Key key);
     /// Item of this row alone, also of a prototype: on/off for a row with the stages 0 and 1, else its stages of the
     /// menu. The row may also be in an item of getItems().
@@ -108,8 +109,9 @@ namespace graphicsMod { namespace menu {
     /// single keys gets the values of the items, e.g. "shadows on" includes the shadows of the objects). A stage key
     /// with a value the menu does not show gets its onValue. Rows without item keep their value.
     void toItems(GraphicsModSettings& settings);
-    /// Values a row can get from the menu: those of its item, for a row without item its default (a prototype: every
-    /// stage). The tools of the harness set only these in the settings file (rttr/register.json "menuestufen").
+    /// Values a row can get from the menu: those of its item, for a row without item its default (a prototype and an
+    /// accepted value in units: every stage). External tools set only these in the settings file
+    /// (rttr/register.json "menuestufen").
     std::vector<int> getMenuValues(reg::Key key);
 
     /// Name of the item and of a group in the language of the game (the first group is "General" in the menu, its

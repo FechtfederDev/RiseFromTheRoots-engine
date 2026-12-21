@@ -18,15 +18,31 @@ namespace graphicsMod { namespace menu {
         using reg::Art;
         using reg::Key;
 
-        bool hasItem(const reg::Entry& e)
-        {
-            return e.status != reg::Status::Prototype
-                   && (e.art == Art::Switch || e.art == Art::Stages || e.art == Art::Diagnosis);
-        }
-
         bool isIn(const std::vector<Key>& keys, Key key)
         {
             return std::find(keys.begin(), keys.end(), key) != keys.end();
+        }
+
+        /// Stages the menu has room for: a row with more values is a value in units, no switch
+        constexpr int MAX_MENU_STAGES = 10;
+
+        /// An accepted value in units: a slider of a page of values or more values than stages of the menu. It keeps
+        /// its value, an item of the menu would set it back to its value when on.
+        bool isAcceptedValue(const reg::Entry& e)
+        {
+            if(e.status != reg::Status::Accepted || e.art != Art::Switch || !e.saved)
+                return false;
+            if(e.maxValue - e.minValue >= MAX_MENU_STAGES)
+                return true;
+            const auto& pages = getValuePages();
+            return std::any_of(pages.begin(), pages.end(),
+                               [&e](const ValuePage& page) { return isIn(page.values, reg::keyOf(e)); });
+        }
+
+        bool hasItem(const reg::Entry& e)
+        {
+            return e.status != reg::Status::Prototype
+                   && (e.art == Art::Switch || e.art == Art::Stages || e.art == Art::Diagnosis) && !isAcceptedValue(e);
         }
 
         /// The pages with a slider added for each further value of the register that needs the switch of a page taking
@@ -130,8 +146,6 @@ namespace graphicsMod { namespace menu {
         constexpr std::array NO_MORE_ACTING_KEYS{Key::map_look_onset, Key::map_look_exponent};
         /// Name of the first group of the register in the developer menu, below the overview
         constexpr const char* GENERAL_GROUP = gettext_noop("General");
-        /// A prototype with more values than this is a value in units, no switch to check
-        constexpr int MAX_PROTOTYPE_STAGES = 10;
         /// The rows of the colour balance (graphicsMod::colourBalance) begin with this, it has a page of its own
         constexpr const char* COLOUR_BALANCE_PREFIX = "colour_balance_";
 
@@ -140,7 +154,7 @@ namespace graphicsMod { namespace menu {
         bool isPrototypeFeature(const reg::Entry& e)
         {
             if(e.status != reg::Status::Prototype || !e.saved || e.art == Art::Internal
-               || e.maxValue - e.minValue >= MAX_PROTOTYPE_STAGES)
+               || e.maxValue - e.minValue >= MAX_MENU_STAGES)
                 return false;
             const Key key = reg::keyOf(e);
             for(const ValuePage& page : getValuePages())
@@ -582,7 +596,7 @@ namespace graphicsMod { namespace menu {
         const Item* item = findItem(key);
         if(!item)
         {
-            if(e.status == reg::Status::Prototype)
+            if(e.status == reg::Status::Prototype || isAcceptedValue(e))
             {
                 for(int value = e.minValue; value <= e.maxValue; value++)
                     values.push_back(value);

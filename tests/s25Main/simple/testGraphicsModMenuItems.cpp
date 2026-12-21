@@ -264,6 +264,28 @@ BOOST_AUTO_TEST_CASE(LoadedSettingsGetItems)
     BOOST_TEST(settings.get(K::cast_shadow_soft) == 3);
 }
 
+// An accepted value in units (a slider of a page of values or a row with more values than the stages of the menu) has
+// no item of the menu, so loading keeps what is saved instead of the value an item has when on
+BOOST_AUTO_TEST_CASE(AcceptedValuesInUnitsKeepTheirValue)
+{
+    for(const reg::Entry& e : reg::ENTRIES)
+    {
+        const K key = reg::keyOf(e);
+        if(e.status != reg::Status::Accepted || !e.saved || menu::findItem(key))
+            continue;
+        BOOST_TEST_INFO(e.key);
+        BOOST_TEST((e.art == reg::Art::Switch));
+        for(const int value : {e.minValue, e.maxValue})
+        {
+            GraphicsModSettings settings;
+            settings.set(key, value);
+            menu::toItems(settings);
+            BOOST_TEST(settings.get(key) == value);
+        }
+        BOOST_TEST(menu::getMenuValues(key).size() == static_cast<unsigned>(e.maxValue - e.minValue + 1));
+    }
+}
+
 // The values a row gets from the menu (rttr/register.json "menuestufen", external tools set only these)
 BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)
 {
