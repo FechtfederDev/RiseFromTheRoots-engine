@@ -123,18 +123,28 @@ namespace {
         return isDisabled ? tok::withAlpha(color, tok::DISABLED_ALPHA) : color;
     }
 
+    /// Size of the face in screen pixels for a size in units of the interface
+    unsigned getPixels(float sizeView, float scale)
+    {
+        return std::max(MIN_FONT_PIXELS, static_cast<unsigned>(std::lround(sizeView * scale)));
+    }
+    /// Letter spacing of the face: the inscription capitals of titles are spaced
+    float getSpacing(uiFont::Face face) { return face == uiFont::Face::Title ? tok::TITLE_TRACKING : 0.f; }
+    /// Code points of the text as the face draws it: titles in capitals
+    std::u32string prepareText(uiFont::Face face, const std::string& text)
+    {
+        return face == uiFont::Face::Title ? uiFont::toUpper(uiFont::decode(text)) : uiFont::decode(text);
+    }
+
     /// Text with the TrueType face in a box of the given height (the line height of the bitmap font), aligned and
     /// shortened like glFont::Draw
     bool drawFaceText(uiFont::Face face, unsigned boxHeight, float sizeView, DrawPoint pos, const std::string& text,
                       FontStyle format, unsigned color, unsigned short maxWidth, const std::string& end)
     {
         const float scale = uiPainter::getScale();
-        const unsigned pixels = std::max(MIN_FONT_PIXELS, static_cast<unsigned>(std::lround(sizeView * scale)));
-        const bool isTitle = face == uiFont::Face::Title;
-        const float spacing = isTitle ? tok::TITLE_TRACKING : 0.f;
-        const auto prepare = [isTitle](const std::string& s) {
-            return isTitle ? uiFont::toUpper(uiFont::decode(s)) : uiFont::decode(s);
-        };
+        const unsigned pixels = getPixels(sizeView, scale);
+        const float spacing = getSpacing(face);
+        const auto prepare = [face](const std::string& s) { return prepareText(face, s); };
         std::u32string glyphs = prepare(text);
         const auto width = uiFont::getWidth(face, pixels, glyphs, spacing);
         if(!width)
@@ -390,6 +400,105 @@ bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontSt
     const unsigned lineHeight = font.getHeight() - 1;
     return drawFaceText(isTitle ? uiFont::Face::Title : uiFont::Face::Text, lineHeight,
                         getTextSize(lineHeight, isTitle), pos, text, format, color, maxWidth, end);
+}
+
+namespace {
+    /// The TrueType face that draws the texts of a bitmap font, with its size
+    struct FontMeasure
+    {
+        FontMeasure(uiFont::Face fontFace, unsigned fontPixels, float uiScale)
+            : face(fontFace), pixels(fontPixels), scale(uiScale)
+        {}
+        uiFont::Face face;
+        unsigned pixels;
+        float scale;
+
+        /// Width of the code points in units of the interface
+        std::optional<float> getWidth(const std::u32string& glyphs) const
+        {
+            const auto width = uiFont::getWidth(face, pixels, glyphs, getSpacing(face));
+            return width ? std::optional<float>(*width / scale) : std::nullopt;
+        }
+    };
+
+    std::optional<FontMeasure> getMeasure(const glFont& font)
+    {
+        if(!isActive() || !ensureFonts())
+            return std::nullopt;
+        const bool isTitle = &font == LOADER.getFont(FontSize::Large);
+        const float scale = uiPainter::getScale();
+        return FontMeasure(isTitle ? uiFont::Face::Title : uiFont::Face::Text,
+                           getPixels(getTextSize(font.getHeight() - 1, isTitle), scale), scale);
+    }
+
+    unsigned toUnits(float width) { return static_cast<unsigned>(std::lround(width)); }
+
+    /// Bytes of the code point in UTF-8
+    unsigned getUtf8Length(char32_t c)
+    {
+        if(c < 0x80)
+            return 1;
+        if(c < 0x800)
+            return 2;
+        return c < 0x10000 ? 3 : 4;
+    }
+} // namespace
+
+std::optional<unsigned> getTextWidth(const glFont& font, const std::string& text)
+{
+    const auto measure = getMeasure(font);
+    if(!measure)
+        return std::nullopt;
+    const auto width = measure->getWidth(prepareText(measure->face, text));
+    return width ? std::optional<unsigned>(toUnits(*width)) : std::nullopt;
+}
+
+std::optional<unsigned> getCharWidth(const glFont& font, char32_t c)
+{
+    const auto measure = getMeasure(font);
+    if(!measure)
+        return std::nullopt;
+    const auto width = measure->getWidth(prepareText(measure->face, uiFont::encode(std::u32string(1, c))));
+    return width ? std::optional<unsigned>(toUnits(*width)) : std::nullopt;
+}
+
+std::optional<TextFit> fitText(const glFont& font, const std::string& text, unsigned maxWidth)
+{
+    const auto measure = getMeasure(font);
+    if(!measure)
+        return std::nullopt;
+    const std::u32string glyphs = prepareText(measure->face, text);
+    const auto fullWidth = measure->getWidth(glyphs);
+    if(!fullWidth)
+        return std::nullopt;
+    size_t numFitting = glyphs.size();
+    float width = *fullWidth;
+    if(width > static_cast<float>(maxWidth) && glyphs.size() > 1)
+    {
+        // The width grows with every letter: search the longest start that fits, the first letter always counts
+        size_t lo = 1, hi = glyphs.size() - 1;
+        numFitting = 1;
+        while(lo <= hi)
+        {
+            const size_t mid = (lo + hi) / 2;
+            const float midWidth = measure->getWidth(glyphs.substr(0, mid)).value_or(0.f);
+            if(midWidth <= static_cast<float>(maxWidth))
+            {
+                numFitting = mid;
+                lo = mid + 1;
+            } else
+            {
+                hi = mid - 1;
+            }
+        }
+        width = measure->getWidth(glyphs.substr(0, numFitting)).value_or(0.f);
+    }
+    // Bytes of the text as given (the capitals of titles may have other code points)
+    const std::u32string codePoints = uiFont::decode(text);
+    unsigned numBytes = 0;
+    for(size_t i = 0; i < numFitting; ++i)
+        numBytes += getUtf8Length(codePoints[i]);
+    return TextFit(toUnits(width), numBytes);
 }
 
 } // namespace graphicsMod::uiTheme

@@ -65,7 +65,7 @@ public:
     /// prüft ob ein Buchstabe existiert.
     bool charExist(char32_t c) const;
     /// liefert die Breite eines Zeichens
-    unsigned charWidth(char32_t c) const { return getCharInfo(c).width; }
+    unsigned charWidth(char32_t c) const;
 
 private:
     struct CharInfo

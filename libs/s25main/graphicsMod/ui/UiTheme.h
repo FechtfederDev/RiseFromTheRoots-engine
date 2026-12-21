@@ -7,6 +7,7 @@
 #include "DrawPoint.h"
 #include "Rect.h"
 #include "ogl/FontStyle.h"
+#include <optional>
 #include <string>
 
 enum class TextureColor;
@@ -104,6 +105,22 @@ bool drawWindowFrame(const WindowFrame& frame);
 /// drawn into a zoomed view (the game world keeps its font).
 bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontStyle format, unsigned color,
               unsigned short maxWidth, const std::string& end);
+
+/// Measures of a text as drawText draws it, in units of the interface, for the layout with glFont (cursor of an
+/// edit, line breaks, shortened texts). Nothing if the bitmap font draws it: theme off, no TrueType font, a glyph
+/// missing.
+std::optional<unsigned> getTextWidth(const glFont& font, const std::string& text);
+/// Width of a single character
+std::optional<unsigned> getCharWidth(const glFont& font, char32_t c);
+struct TextFit
+{
+    TextFit(unsigned fitWidth, unsigned fitChars) : width(fitWidth), numChars(fitChars) {}
+    unsigned width;
+    /// Bytes of the UTF-8 text that fit
+    unsigned numChars;
+};
+/// The longest start of the text not wider than maxWidth, at least its first character (as glFont::getWidth)
+std::optional<TextFit> fitText(const glFont& font, const std::string& text, unsigned maxWidth);
 
 /// Colour of a text in the theme: the colours of the original texts (yellow, green, red ...) become those of the
 /// tokens, any other colour (players, statistics) stays

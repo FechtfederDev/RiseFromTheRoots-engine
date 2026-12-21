@@ -185,22 +185,22 @@ void glFont::draw(DrawPoint pos, const std::string& text, FontStyle format, unsi
     if(maxWidth == 0xFFFF)
     {
         maxNumChars = text.size();
-        textWidth = getWidth(text);
+        textWidth = getWidthInternal<false>(text.begin(), text.end(), 0, nullptr);
         drawEnd = false;
     } else
     {
         RTTR_Assert(s25util::isValidUTF8(end));
-        textWidth = getWidth(text, maxWidth, &maxNumChars);
+        textWidth = getWidthInternal<true>(text.begin(), text.end(), maxWidth, &maxNumChars);
         if(!end.empty() && maxNumChars < text.size())
         {
-            unsigned short endWidth = getWidth(end);
+            unsigned short endWidth = getWidthInternal<false>(end.begin(), end.end(), 0, nullptr);
 
             // If "end" does not fit, draw nothing
             if(textWidth < endWidth)
                 return;
 
             // Wieviele Buchstaben gehen in den "Rest" (ohne "end")
-            textWidth = getWidth(text, textWidth - endWidth, &maxNumChars) + endWidth;
+            textWidth = getWidthInternal<true>(text.begin(), text.end(), textWidth - endWidth, &maxNumChars) + endWidth;
             drawEnd = true;
         } else
             drawEnd = false;
@@ -273,7 +273,7 @@ unsigned glFont::getWidthInternal(const std::string::const_iterator& begin, cons
     {
         const auto itCurChar = it;
         const utf::code_point curChar = utf8::decode(it, end);
-        const unsigned cw = charWidth(curChar);
+        const unsigned cw = getCharInfo(curChar).width;
         // If we limit the width and the text will be longer, stop before it
         // Do not stop if this is the first char
         if(T_limitWidth && curLen != 0 && curLen + cw > maxWidth)
@@ -291,12 +291,26 @@ unsigned glFont::getWidthInternal(const std::string::const_iterator& begin, cons
 
 unsigned glFont::getWidth(const std::string& text) const
 {
+    if(const auto width = graphicsMod::uiTheme::getTextWidth(*this, text))
+        return *width;
     return getWidthInternal<false>(text.begin(), text.end(), 0, nullptr);
 }
 
 unsigned glFont::getWidth(const std::string& text, unsigned maxWidth, unsigned* maxNumChars) const
 {
+    if(const auto fit = graphicsMod::uiTheme::fitText(*this, text, maxWidth))
+    {
+        *maxNumChars = fit->numChars;
+        return fit->width;
+    }
     return getWidthInternal<true>(text.begin(), text.end(), maxWidth, maxNumChars);
+}
+
+unsigned glFont::charWidth(char32_t c) const
+{
+    if(const auto width = graphicsMod::uiTheme::getCharWidth(*this, c))
+        return *width;
+    return getCharInfo(c).width;
 }
 
 Rect glFont::getBounds(DrawPoint pos, const std::string& text, FontStyle format) const
