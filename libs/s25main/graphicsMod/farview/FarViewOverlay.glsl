@@ -498,9 +498,10 @@ void fvEnemyMark(vec2 d, vec4 a, vec3 colour, float screenPx, inout vec4 ink)
 }
 
 // The plate of a workshop on the map table, engraved in the bronze of the circle of the military buildings: a gauge
-// round its rim, filled with the colour of the productivity along the front from the left to the right as far as the
-// workshop works, a ring of gears or of ears of corn inside of it, and a wash of the colour over the plate the stronger
-// the worse the workshop works, so that one standing still stands out.
+// round its rim, filled with the colour of the productivity from the left along the front, the right and the back
+// round the whole rim as far as the workshop works (a full ring at full productivity), a ring of gears or of ears of
+// corn inside of it, and a wash of the colour over the plate the stronger the worse the workshop works, so that one
+// standing still stands out.
 const vec3 FV_PLATE_BRONZE = vec3(0.949, 0.831, 0.604);
 // Shares of the radius: the gauge between the rim and its inner line, the ring of the ornament
 const float FV_PLATE_GAUGE_IN = 0.84;
@@ -508,6 +509,8 @@ const float FV_PLATE_ORNAMENT_OUT = 0.74;
 const float FV_PLATE_ORNAMENT_IN = 0.54;
 // The gauge has a tick every tenth of the productivity; the groove of the gauge where it is not filled is this dark
 const float FV_PLATE_GAUGE_TICKS = 10.0;
+// A full productivity comes packed as a little less than 1 (packRadiusAndPhase): from this share the ring is closed
+const float FV_PLATE_GAUGE_FULL = 0.995;
 const float FV_PLATE_GROOVE = 0.35;
 // Opacity of the wash of a workshop standing still, fading out up to the productivity FV_PLATE_WASH_UNTIL; below
 // FV_PLATE_ALARM_BELOW the rim takes the colour of the productivity; the face of the plate a dark slate, sunk into
@@ -554,17 +557,17 @@ void fvPlate(vec2 d, vec4 a, vec3 colour, bool hasEars, float screenPx, inout ve
     float wash = FV_PLATE_WASH_IDLE * (1.0 - smoothstep(0.0, FV_PLATE_WASH_UNTIL, share));
     ink = fvOver(ink, colour, wash * opacity * inside);
 
-    // The gauge: from the left along the front (towards the viewer, below the middle) to the right
+    // The gauge: a turn from the left along the front (towards the viewer, below the middle), the right and the back
     float gaugeIn = radius * FV_PLATE_GAUGE_IN;
     float inGauge = inside * smoothstep(-0.5, 0.5, (r - gaugeIn) * perPx);
-    float along = atan(e.y, -e.x) / 3.14159265;
-    float filled = step(0.0, along) * (1.0 - smoothstep(-0.5, 0.5, (along - share) * alongPx * 0.5));
+    float along = fract(atan(e.y, -e.x) / FV_TAU);
+    float filled = max(step(FV_PLATE_GAUGE_FULL, share), 1.0 - smoothstep(-0.5, 0.5, (along - share) * alongPx));
     ink = fvOver(ink, vec3(0.02, 0.02, 0.03), FV_PLATE_GROOVE * opacity * inGauge * (1.0 - filled));
     ink = fvOver(ink, mix(colour, vec3(1.0), 0.15), 0.9 * opacity * inGauge * filled);
     add = max(add, colour * FV_PLATE_GAUGE_GLOW * opacity * inGauge * filled);
     float tickTurn = along * FV_PLATE_GAUGE_TICKS;
-    float tickPx = abs(tickTurn - floor(tickTurn + 0.5)) / FV_PLATE_GAUGE_TICKS * alongPx * 0.5;
-    float tickA = (1.0 - smoothstep(0.4, 1.2, tickPx)) * inGauge * step(0.0, along) * step(along, 1.0);
+    float tickPx = abs(tickTurn - floor(tickTurn + 0.5)) / FV_PLATE_GAUGE_TICKS * alongPx;
+    float tickA = (1.0 - smoothstep(0.4, 1.2, tickPx)) * inGauge;
 
     // The engraved lines: the rim, the inner line of the gauge, the ornament
     float rimA = 1.0 - smoothstep(0.6, 1.6, abs(edgePx + 0.8));
