@@ -212,15 +212,7 @@ void iwLoad::AddModPage()
     controls.columns = {1, 2, 3, 4};
     controls.gameFolder = RTTRCONFIG.expandPath(s25::folders::gamedata).parent_path().parent_path().string();
     controls.userFolder = RTTRCONFIG.expandPath(s25::folders::config).string();
-    controls.listMapFiles = []() {
-        std::vector<boost::filesystem::path> files;
-        for(unsigned category = 0; category < dskSelectMap::NUM_CATEGORIES; ++category)
-        {
-            const std::vector<boost::filesystem::path> more = dskSelectMap::GetMapFiles(category);
-            files.insert(files.end(), more.begin(), more.end());
-        }
-        return files;
-    };
+    controls.listMapFiles = &dskSelectMap::GetAllMapFiles;
     addCtrl(std::make_unique<page::Page>(*this, ID_modPage, contentOffset, std::move(controls)));
 }
 

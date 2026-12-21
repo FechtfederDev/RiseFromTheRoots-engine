@@ -44,6 +44,10 @@ std::vector<MapFile> readMapFiles(const std::vector<boost::filesystem::path>& fi
 /// (a saved game keeps both, not the file), nothing if there is none
 std::optional<std::string> findMapFile(const std::vector<MapFile>& maps, const std::string& name, unsigned numPlayers);
 
+/// The headers of all map files of the folders of the selection of maps, read once for the process (the window to load
+/// and the lobby of a loaded game both look for a map)
+const std::vector<MapFile>& getMapFiles(const std::function<std::vector<boost::filesystem::path>()>& listMapFiles);
+
 /// The places of the parts in the content of the window, in units
 class Geometry
 {
@@ -156,7 +160,6 @@ private:
         std::optional<std::string> mapFile;
     };
     Chosen chosen_;
-    std::optional<std::vector<MapFile>> maps_;
     uiMapGallery::PictureCache pictures_;
 };
 

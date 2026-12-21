@@ -204,6 +204,17 @@ std::vector<bfs::path> dskSelectMap::GetMapFiles(const unsigned category)
     return files;
 }
 
+std::vector<bfs::path> dskSelectMap::GetAllMapFiles()
+{
+    std::vector<bfs::path> files;
+    for(unsigned category = 0; category < NUM_CATEGORIES; ++category)
+    {
+        const std::vector<bfs::path> more = GetMapFiles(category);
+        files.insert(files.end(), more.begin(), more.end());
+    }
+    return files;
+}
+
 /// Load a map, throw on error
 static std::unique_ptr<libsiedler2::ArchivItem_Map> loadAndVerifyMap(const std::string& path)
 {

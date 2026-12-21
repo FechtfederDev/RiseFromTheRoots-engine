@@ -186,6 +186,20 @@ BOOST_AUTO_TEST_CASE(TheHeadersOfMapFilesAreRead)
     BOOST_TEST(maps.front().numPlayers == MAP_PLAYERS);
 }
 
+BOOST_AUTO_TEST_CASE(TheMapFilesAreListedOnceForTheWindowAndTheLobby)
+{
+    const boost::filesystem::path folder = RTTRCONFIG.expandPath(s25::folders::mapsRttr);
+    unsigned calls = 0;
+    const auto list = [&]() {
+        ++calls;
+        return std::vector<boost::filesystem::path>{folder / "Hochebene.swd"};
+    };
+    const auto& first = loadPage::getMapFiles(list);
+    const auto& second = loadPage::getMapFiles(list);
+    BOOST_TEST(calls <= 1u);
+    BOOST_TEST(&first == &second);
+}
+
 BOOST_AUTO_TEST_CASE(AChosenSavedGameShowsTheMapFileOfItsName)
 {
     const rttr::test::TmpFolder folder;

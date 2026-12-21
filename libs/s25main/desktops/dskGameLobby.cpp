@@ -27,7 +27,9 @@
 #include "desktops/dskGameLoader.h"
 #include "desktops/dskLAN.h"
 #include "desktops/dskLobby.h"
+#include "desktops/dskSelectMap.h"
 #include "desktops/dskSinglePlayer.h"
+#include "graphicsMod/ui/UiLoadPage.h"
 #include "graphicsMod/ui/UiLobbyPage.h"
 #include "graphicsMod/ui/UiLookPicker.h"
 #include "helpers/EnumRange.h"
@@ -307,10 +309,24 @@ dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gam
     combo->addItem(_("Very fast"));
 
     // Karte laden, um Kartenvorschau anzuzeigen
-    if(!gameLobby_->isSavegame())
+    // A loaded game shows the map file it was started on (with the new menus only), its place stays quiet without it
+    const bool showSavegameMap = gameLobby_->isSavegame() && graphicsMod::uiLoadPage::isShown();
+    if(!gameLobby_->isSavegame() || showSavegameMap)
     {
         const bool isMapPreviewEnabled = !lua || lua->isMapPreviewEnabled();
-        if(!isMapPreviewEnabled)
+        boost::filesystem::path mapPath = GAMECLIENT.getMapPath();
+        if(showSavegameMap)
+        {
+            namespace page = graphicsMod::uiLoadPage;
+            const std::optional<std::string> file = page::findMapFile(
+              page::getMapFiles(&dskSelectMap::GetAllMapFiles), GAMECLIENT.getMapTitle(), gameLobby_->getNumPlayers());
+            mapPath = file ? boost::filesystem::path(*file) : boost::filesystem::path();
+        }
+        libsiedler2::Archiv mapArchiv;
+        int ec = -1;
+        if(isMapPreviewEnabled && !mapPath.empty())
+            ec = libsiedler2::loader::loadMAP(mapPath, mapArchiv);
+        if(!isMapPreviewEnabled || (showSavegameMap && ec != 0))
         {
             addTextDeepening(ID_txtNoPreview, DrawPoint(560, 40), Extent(220, 220), TextureColor::Grey, _("No preview"),
                              LargeFont, COLOR_YELLOW);
@@ -318,10 +334,8 @@ dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gam
                     FontStyle::CENTER, NormalFont);
         } else
         {
-            // Map laden
-            libsiedler2::Archiv mapArchiv;
             // Karteninformationen laden
-            if(int ec = libsiedler2::loader::loadMAP(GAMECLIENT.getMapPath(), mapArchiv))
+            if(ec != 0)
             {
                 WINDOWMANAGER.showAfterSwitch(
                   std::make_unique<iwMsgbox>(_("Error"), _("Could not load map:\n") + libsiedler2::getErrorString(ec),

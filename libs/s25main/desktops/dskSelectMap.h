@@ -28,6 +28,8 @@ public:
     static constexpr unsigned NUM_CATEGORIES = 9;
     /// The map files of a category
     static std::vector<boost::filesystem::path> GetMapFiles(unsigned category);
+    /// The files of all categories
+    static std::vector<boost::filesystem::path> GetAllMapFiles();
 
 private:
     void drawImpl() override;

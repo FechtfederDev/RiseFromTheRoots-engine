@@ -111,6 +111,14 @@ std::vector<MapFile> readMapFiles(const std::vector<boost::filesystem::path>& fi
     return maps;
 }
 
+const std::vector<MapFile>& getMapFiles(const std::function<std::vector<boost::filesystem::path>()>& listMapFiles)
+{
+    static std::optional<std::vector<MapFile>> maps;
+    if(!maps)
+        maps = readMapFiles(listMapFiles());
+    return *maps;
+}
+
 std::optional<std::string> findMapFile(const std::vector<MapFile>& maps, const std::string& name,
                                        const unsigned numPlayers)
 {
@@ -308,9 +316,7 @@ void Page::follow()
     if(!save.load(path, SaveGameDataToLoad::HeaderAndSettings))
         return;
     chosen_.numPlayers = static_cast<unsigned>(save.getPlayerNames().size());
-    if(!maps_)
-        maps_ = readMapFiles(controls_.listMapFiles());
-    chosen_.mapFile = findMapFile(*maps_, save.getMapName(), save.getNumPlayers());
+    chosen_.mapFile = findMapFile(getMapFiles(controls_.listMapFiles), save.getMapName(), save.getNumPlayers());
 }
 
 void Page::drawImpl()
