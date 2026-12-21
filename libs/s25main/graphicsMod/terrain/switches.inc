@@ -45,6 +45,9 @@ GM_SWITCH(terrain_mountain_meadow, Terrain, false, false, 0, 3, 0, 0, 0, Fixed, 
 GM_SWITCH(terrain_mountain_meadow_size, Terrain, false, false, 0, 3, 0, 2, 2, Internal, Accepted, "2026-10-24",
           gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Mountain meadow: patch size"),
           "terrain_mountain_meadow", gettext_noop("Mountain meadow: patch size (0 large)"))
+GM_SWITCH(mountain_look, Terrain, false, true, 0, 5, 0x3F, 1, 1, Stages, Prototype, "2026-11-01",
+          gettext_noop("Mountains"), gettext_noop("Common"), gettext_noop("Mountain look"), "terrain",
+          gettext_noop("Mountain look (0 off, 1 seam, 2-4 material medium to very strong, 5 slope light)"))
 GM_SWITCH(lava, Lava, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Mountains"), gettext_noop("Lava"), gettext_noop("Lava"), "", gettext_noop("Lava shader"))
 GM_SWITCH(lava_style, Lava, false, false, 0, 2, 0, 1, 1, Internal, Accepted, "2026-10-24",
