@@ -18,7 +18,7 @@ struct Options
 {
     /// Folder of the HD graphics, of the look and of the font
     std::optional<std::string> hd, look, overlayFont;
-    /// --hd behaves as the folder of the settings does
+    /// --hd behaves as the folder of the settings does, which is tried next if nothing in it can be loaded
     bool lookNeedsHd = false;
     /// The shaders of the world also without a look package
     bool shaders = false;

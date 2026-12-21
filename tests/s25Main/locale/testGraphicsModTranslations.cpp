@@ -62,4 +62,20 @@ BOOST_AUTO_TEST_CASE(NoticesInGerman)
     BOOST_TEST(sn::switchText("Wasser", true) == "Wasser aktiv");
 }
 
+// Who misses the graphics reads in the own language where they belong
+BOOST_AUTO_TEST_CASE(NoticeOfMissingGraphicsInGerman)
+{
+    const std::map<std::string, std::string> catalog =
+      mygettext::readCatalog((RTTRCONFIG.expandPath(s25::folders::languages) / "rttr-de.mo").string(), "UTF-8");
+    for(const char* text :
+        {"Graphics not found",
+         "The graphics of %1% were not found. The game therefore runs with the original graphics, like Return to the "
+         "Roots.",
+         "The graphics of %1% are missing or incomplete. The game therefore runs with the original graphics, like "
+         "Return to the Roots.",
+         "They belong in this folder:",
+         "Please run the setup (%1%). It converts the graphics and puts them there. Then start the game again."})
+        BOOST_TEST(catalog.count(text) == 1u, text);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

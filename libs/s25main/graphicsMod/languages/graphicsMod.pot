@@ -4255,3 +4255,23 @@ msgstr ""
 #: libs/s25main/graphicsMod/course/CourseStatistics.cpp
 msgid "Military buildings captured"
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
+msgid "Graphics not found"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
+msgid "The graphics of %1% were not found. The game therefore runs with the original graphics, like Return to the Roots."
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
+msgid "The graphics of %1% are missing or incomplete. The game therefore runs with the original graphics, like Return to the Roots."
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
+msgid "They belong in this folder:"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMissingGraphics.cpp
+msgid "Please run the setup (%1%). It converts the graphics and puts them there. Then start the game again."
+msgstr ""

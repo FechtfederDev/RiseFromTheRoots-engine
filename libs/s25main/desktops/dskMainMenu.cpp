@@ -19,6 +19,7 @@
 #include "desktops/dskTest.h"
 #include "graphicsMod/ModKeys.h"
 #include "graphicsMod/ui/UiMenuTree.h"
+#include "graphicsMod/ui/UiMissingGraphics.h"
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwTextfile.h"
 
@@ -64,6 +65,7 @@ dskMainMenu::dskMainMenu()
     using namespace std::chrono_literals;
     if(SETTINGS.global.submitDebugData == SubmitDebugData::AskAtStart)
         addTimer(ID_tmrDebugData, 250ms);
+    graphicsMod::uiMissingGraphics::addTo(*this);
 
     /*addText(20, DrawPoint(50, 450), _("Font Test"), COLOR_YELLOW, FontStyle::LEFT, SmallFont);
     addText(21, DrawPoint(50, 470), _("Font Test"), COLOR_YELLOW, FontStyle::LEFT, NormalFont);
