@@ -188,6 +188,19 @@ std::vector<PackSection> listContents(const texturePacks::Pack& pack, const Worl
     return sections;
 }
 
+std::vector<PackImage> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world,
+                                   const unsigned landscape)
+{
+    std::vector<PackImage> textures;
+    for(const TerrainDesc& terrain : world.terrain)
+    {
+        const auto entry = makeTexture(pack, terrain.name, terrain.texturePath, terrain.posInTexture);
+        if(entry && entry->first == landscape)
+            textures.push_back(entry->second.images.front());
+    }
+    return textures;
+}
+
 PackInfo readInfo(const texturePacks::Pack& pack)
 {
     PackInfo info;

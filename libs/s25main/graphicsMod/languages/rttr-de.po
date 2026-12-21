@@ -1347,6 +1347,10 @@ msgstr "Grafikset von oben"
 msgid "A pack or the original files show their landscape without the new look"
 msgstr "Ein Pack oder die Originaldateien zeigen ihre Landschaft ohne die neue Optik"
 
+#: libs/s25main/desktops/dskModSettings.cpp
+msgid "Preview of the graphics set"
+msgstr "Vorschau des Grafiksets"
+
 #. %1% is the key that switches all of the mod (F5)
 #: libs/s25main/desktops/dskModSettings.cpp
 msgid "Press %1% in the main menu to turn the new interface back on."

@@ -16,6 +16,7 @@
 #include "driver/KeyEvent.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/assetViewer/AssetIndex.h"
+#include "graphicsMod/assetViewer/SetPreview.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdAssets.h"
 #include "hd/HdPackages.h"
@@ -691,6 +692,45 @@ BOOST_AUTO_TEST_CASE(CoverageCountsTheImagesOfEachCategoryForTheChosenSet)
     BOOST_TEST(findText(desktop, "Buildings 1/3 (+1 RttF)"));
     chooseItem(desktop, "Wares");
     BOOST_TEST(wares->getTextColor() == COLOR_ORANGE);
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(PreviewShowsAFewGraphicsOfTheSetTheOriginalWhereItHasNone)
+{
+    // The first building is in the package, the second among the crafted graphics, the others are not in the catalog
+    boost::nowide::ofstream((dir / av::CATALOG_FILE).string()) << R"({"version": 1,
+        "kategorien": [{"id": "gebaeude", "titel": "Buildings"}],
+        "archive": ["<RTTR_GAME>/DATA/MBOB/AFR_Z.LST"],
+        "gruppen": [
+          {"id": "gebaeude/Romans/sommer/Sawmill/fertig", "kategorie": "gebaeude", "volk": "Romans",
+           "bilder": [[0, 250]]},
+          {"id": "gebaeude/Vikings/sommer/Headquarters/fertig", "kategorie": "gebaeude", "volk": "Vikings",
+           "bilder": [[0, 255]]}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    const auto& packages = hdAssets::getPackages();
+    const auto findId = [&packages](const std::string& id) {
+        const auto it = std::find_if(packages.begin(), packages.end(),
+                                     [&id](const hdAssets::PackageInfo& package) { return package.id == id; });
+        BOOST_TEST_REQUIRE((it != packages.end()));
+        return &*it;
+    };
+    const hdAssets::PackageInfo* set = findId("oshd");
+    const hdAssets::PackageInfo* crafted = findId("eigenbau");
+    av::SetPreview preview(dir.get().string());
+    BOOST_TEST(!preview.getShownSet());
+
+    preview.showSet(set, crafted);
+    BOOST_TEST(*preview.getShownSet() == "oshd");
+    BOOST_TEST(!preview.isMissing(0));
+    BOOST_TEST(!preview.isMissing(1));
+    for(unsigned slot = 2; slot < av::SetPreview::GROUPS.size(); ++slot)
+        BOOST_TEST(preview.isMissing(slot));
+    // Without the crafted graphics the second building is missing, without a set everything
+    preview.showSet(set, nullptr);
+    BOOST_TEST(preview.isMissing(1));
+    preview.showSet(nullptr, nullptr);
+    BOOST_TEST(*preview.getShownSet() == "");
+    BOOST_TEST(preview.isMissing(0));
     logAcc.clearLog();
 }
 

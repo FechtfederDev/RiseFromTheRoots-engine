@@ -72,6 +72,9 @@ struct PackInfo
 /// read the archives of the pack and of the game.
 std::vector<PackSection> listContents(const texturePacks::Pack& pack, const WorldDescription& world,
                                       Pictures& pictures);
+/// The textures of the terrain of the landscape in the order of the description of the world: the part of the
+/// original atlas, in the atlas of the pack if it has one for the landscape
+std::vector<PackImage> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world, unsigned landscape);
 /// Origin, author and license from a text file of the pack (readme, info or license, lines "Author: ...",
 /// "License: ...", "Source: ..." or "Origin: ..."), the origin else from a folder name "<name>_by_<origin>"
 PackInfo readInfo(const texturePacks::Pack& pack);

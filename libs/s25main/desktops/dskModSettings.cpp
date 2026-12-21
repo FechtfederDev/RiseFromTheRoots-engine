@@ -19,18 +19,22 @@
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/MenuRows.h"
+#include "graphicsMod/assetViewer/SetPreview.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "ingameWindows/iwGraphicsModConsole.h"
 #include "ingameWindows/iwMsgbox.h"
+#include "lua/GameDataLoader.h"
 #include "texturePacks/TexturePacks.h"
+#include "gameData/WorldDescription.h"
 #include "s25util/colors.h"
 #include <algorithm>
 #include <memory>
 #include <mygettext/mygettext.h>
 
+namespace av = graphicsMod::assetViewer;
 namespace choice = graphicsMod::landscapeChoice;
 namespace menu = graphicsMod::menu;
 namespace menuRows = graphicsMod::menuRows;
@@ -60,8 +64,12 @@ enum
     ID_txtPacksHint,
     ID_txtLandscape0 = 10, // + landscape
     ID_cbLandscape0 = 20,  // + landscape
-    ID_txtRow = 100,       // + index of the item in the tab
-    ID_grpRow = 1000       // + index of the item in the tab, its buttons have the value of their stage as id
+    ID_txtPreview = 30,
+    ID_dpPreview0 = 40,  // + slot of the preview
+    ID_txtTerrain0 = 50, // + landscape
+    ID_dpTerrain0 = 60,  // + landscape
+    ID_txtRow = 100,     // + index of the item in the tab
+    ID_grpRow = 1000     // + index of the item in the tab, its buttons have the value of their stage as id
 };
 
 /// Layout in the units of the menus (800 x 600): the tabs on the left, the rows of the shown tab on the right
@@ -77,6 +85,17 @@ constexpr Extent CHOICE_SIZE(CONTENT_RIGHT - STAGES_LEFT, menuRows::CTRL_HEIGHT)
 constexpr unsigned short CHOICE_LIST_HEIGHT = 150;
 constexpr int TOOLS_TOP = 504;
 constexpr int HINT_TOP = 534;
+/// The preview below the choices: five frames side by side over the width of the rows, then a row of terrain each
+/// landscape
+constexpr int PREVIEW_GAP = 10;
+constexpr unsigned PREVIEW_SLOTS = 5;
+constexpr Extent PREVIEW_SIZE((CONTENT_RIGHT - ROWS_LEFT - (PREVIEW_SLOTS - 1) * PREVIEW_GAP) / PREVIEW_SLOTS, 100);
+constexpr int TERRAIN_LEFT = ROWS_LEFT + 110;
+constexpr int TERRAIN_HEIGHT = 24;
+/// Free space between a frame and its pictures
+constexpr int PREVIEW_INSET = 4;
+/// Color of the mark of a graphic the set does not have, as in the asset viewer
+constexpr unsigned MISSING_COLOR = 0xFFE05040;
 /// Tabs of a page for every player before those for development
 constexpr unsigned NUM_PLAYER_TABS = 1;
 /// Choices of a landscape before its packs
@@ -239,6 +258,72 @@ void dskModSettings::addPackageRows(Window& tab, int top)
     tab.addText(ID_txtPacksHint, DrawPoint(ROWS_LEFT, top + 4),
                 _("A pack or the original files show their landscape without the new look"), COLOR_GREY, FontStyle{},
                 NormalFont);
+    addPreview(tab, top + ROW_HEIGHT);
+}
+
+void dskModSettings::addPreview(Window& tab, int top)
+{
+    preview_ = std::make_unique<av::SetPreview>(hdAssets::getFolder());
+    static_assert(av::SetPreview::GROUPS.size() == PREVIEW_SLOTS, "A frame for each graphic of the preview");
+    tab.addText(ID_txtPreview, DrawPoint(ROWS_LEFT, top + 4), _("Preview of the graphics set"), COLOR_ORANGE,
+                FontStyle{}, NormalFont);
+    top += ROW_HEIGHT - 4;
+    for(unsigned slot = 0; slot < PREVIEW_SLOTS; slot++)
+    {
+        tab.addTextDeepening(ID_dpPreview0 + slot,
+                             DrawPoint(ROWS_LEFT + static_cast<int>(slot * (PREVIEW_SIZE.x + PREVIEW_GAP)), top),
+                             PREVIEW_SIZE, TextureColor::Grey, "", NormalFont, COLOR_YELLOW);
+    }
+    top += PREVIEW_SIZE.y + 6;
+    world_ = std::make_unique<WorldDescription>();
+    if(!GameDataLoader(*world_).load())
+        world_.reset();
+    for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; landscape++)
+    {
+        tab.addText(ID_txtTerrain0 + landscape, DrawPoint(ROWS_LEFT, top + 5), choice::getLandscapeName(landscape),
+                    COLOR_YELLOW, FontStyle{}, NormalFont);
+        tab.addTextDeepening(ID_dpTerrain0 + landscape, DrawPoint(TERRAIN_LEFT, top),
+                             Extent(CONTENT_RIGHT - TERRAIN_LEFT, TERRAIN_HEIGHT), TextureColor::Grey, "", NormalFont,
+                             COLOR_YELLOW);
+        top += TERRAIN_HEIGHT + 2;
+    }
+    updatePreview();
+}
+
+void dskModSettings::updatePreview()
+{
+    if(!preview_)
+        return;
+    const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
+    if(preview_->getShownSet() != (active ? active->id : std::string()))
+    {
+        const auto& packages = hdAssets::getPackages();
+        const auto crafted =
+          helpers::findIf(packages, [](const hdAssets::PackageInfo& package) { return package.isCrafted; });
+        preview_->showSet(active, crafted == packages.end() ? nullptr : &*crafted);
+    }
+    const auto& packs = SETTINGS.getGraphicsMod().texturePacks;
+    std::array<std::string, texturePacks::NUM_LANDSCAPES> names;
+    std::copy_n(packs.begin(), names.size(), names.begin());
+    if(world_ && preview_->getShownLandscapes() != names)
+        preview_->showLandscapes(*world_, names);
+}
+
+void dskModSettings::drawImpl()
+{
+    Desktop::drawImpl();
+    if(!preview_ || !tabs_[shownTab_].hasPackages)
+        return;
+    const auto& tab = *getCtrl<ctrlGroup>(ID_grpTab0 + shownTab_);
+    const auto inset = static_cast<int>(scaleIf(Extent::all(PREVIEW_INSET)).x);
+    const auto inner = [inset](const Window& frame) {
+        const Rect rect = frame.getDrawRect();
+        return Rect(rect.left + inset, rect.top + inset, rect.getSize().x - 2 * inset, rect.getSize().y - 2 * inset);
+    };
+    for(unsigned slot = 0; slot < PREVIEW_SLOTS; slot++)
+        preview_->drawGraphic(slot, inner(*tab.getCtrl<Window>(ID_dpPreview0 + slot)), MISSING_COLOR);
+    for(unsigned landscape = 0; landscape < texturePacks::NUM_LANDSCAPES; landscape++)
+        preview_->drawTerrain(landscape, inner(*tab.getCtrl<Window>(ID_dpTerrain0 + landscape)));
 }
 
 void dskModSettings::msgButtonClick(const unsigned ctrl_id)
@@ -357,7 +442,10 @@ void dskModSettings::updateRows()
                             *items[row]);
     }
     if(tabs_[shownTab_].hasPackages)
+    {
         updatePackageRows(tab);
+        updatePreview();
+    }
     auto* hint = getCtrl<ctrlText>(ID_txtHint);
     hint->setText(getHint());
     hint->setTextColor(choice::getFailedPack().empty() ? COLOR_GREY : COLOR_RED);
