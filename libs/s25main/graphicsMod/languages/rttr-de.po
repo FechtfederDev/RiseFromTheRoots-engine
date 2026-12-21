@@ -3855,3 +3855,76 @@ msgid ""
 msgstr ""
 "Natürliche Küste: wie offen ein großer See für den Wind ist, in Prozent der "
 "offenen See; je größer der See, desto mehr davon, Tümpel bleiben ruhig"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "A wave at the rim of calm water every"
+msgstr "Eine Welle am Rand ruhigen Wassers alle"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: seconds between two waves running up the shore of ponds and "
+"lakes below the large ones (the sea: 4 s)"
+msgstr ""
+"Natürliche Küste: Sekunden zwischen zwei Wellen, die am Ufer von Tümpeln "
+"und Seen unterhalb der großen hochlaufen (das Meer: 4 s)"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Calm up to a fetch of"
+msgstr "Ruhig bis zu einem Windweg von"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: fetch of the wind in nodes (the radius of the largest disc "
+"of water around a place) up to which the water is calm like a pond or river"
+msgstr ""
+"Natürliche Küste: Windweg in Knoten (Radius der größten Wasserscheibe um "
+"eine Stelle), bis zu dem das Wasser ruhig ist wie ein Tümpel oder Fluss"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Open from a fetch of"
+msgstr "Offen ab einem Windweg von"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: fetch of the wind in nodes from which the water has the "
+"waves of the open sea"
+msgstr ""
+"Natürliche Küste: Windweg in Knoten, ab dem das Wasser die Wellen der "
+"offenen See hat"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Lakes from a size of"
+msgstr "Seen ab einer Größe von"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: size of a water in nodes from which it counts as a lake with "
+"waves"
+msgstr ""
+"Natürliche Küste: Größe eines Gewässers in Knoten, ab der es als See mit "
+"Wellen zählt"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Large lakes from a size of"
+msgstr "Große Seen ab einer Größe von"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: size of a water in nodes from which it has the waves of a "
+"large lake in full"
+msgstr ""
+"Natürliche Küste: Größe eines Gewässers in Knoten, ab der es die Wellen "
+"eines großen Sees voll hat"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Lake waves fade behind a strait over"
+msgstr "Seewellen klingen hinter einer Engstelle aus über"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: nodes over which the waves of a lake fade out in a bay or "
+"pond behind a narrow strait (0: they end at the strait)"
+msgstr ""
+"Natürliche Küste: Knoten, über die die Wellen eines Sees in einer Bucht "
+"oder einem Tümpel hinter einer schmalen Engstelle ausklingen (0: sie enden "
+"an der Engstelle)"

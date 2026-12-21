@@ -3842,3 +3842,63 @@ msgid ""
 "Natural coast: how open a large lake is for the wind, in percent of the open "
 "sea; the larger the lake, the more of it, ponds keep calm"
 msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "A wave at the rim of calm water every"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: seconds between two waves running up the shore of ponds and "
+"lakes below the large ones (the sea: 4 s)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Calm up to a fetch of"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: fetch of the wind in nodes (the radius of the largest disc "
+"of water around a place) up to which the water is calm like a pond or river"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Open from a fetch of"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: fetch of the wind in nodes from which the water has the "
+"waves of the open sea"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Lakes from a size of"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: size of a water in nodes from which it counts as a lake with "
+"waves"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Large lakes from a size of"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: size of a water in nodes from which it has the waves of a "
+"large lake in full"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Lake waves fade behind a strait over"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid ""
+"Natural coast: nodes over which the waves of a lake fade out in a bay or "
+"pond behind a narrow strait (0: they end at the strait)"
+msgstr ""

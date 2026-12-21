@@ -149,8 +149,35 @@ GM_SWITCH(water_natural_rim_percent, Water, false, true, 0, 100, 0, 70, 70, Swit
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: what is left at least of the waves at the rim of ponds and calm water, in "
                        "percent of those of the open coast"))
+GM_SLIDER(water_natural_rim_period_s, water_natural, gettext_noop("A wave at the rim of calm water every"))
+GM_SWITCH(water_natural_rim_period_s, Water, false, true, 4, 16, 0, 6, 6, Switch, Prototype, "2026-12-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: seconds between two waves running up the shore of ponds and lakes below the "
+                       "large ones (the sea: 4 s)"))
 GM_SLIDER(water_natural_lake_percent, water_natural, gettext_noop("Waves on large lakes"))
 GM_SWITCH(water_natural_lake_percent, Water, false, true, 0, 100, 0, 70, 70, Switch, Prototype, "2026-12-13",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
           gettext_noop("Natural coast: how open a large lake is for the wind, in percent of the open sea; the larger "
                        "the lake, the more of it, ponds keep calm"))
+GM_SLIDER(water_natural_calm_fetch_nodes, water_natural, gettext_noop("Calm up to a fetch of"))
+GM_SWITCH(water_natural_calm_fetch_nodes, Water, false, true, 0, 24, 0, 3, 3, Switch, Prototype, "2026-12-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: fetch of the wind in nodes (the radius of the largest disc of water around a "
+                       "place) up to which the water is calm like a pond or river"))
+GM_SLIDER(water_natural_open_fetch_nodes, water_natural, gettext_noop("Open from a fetch of"))
+GM_SWITCH(water_natural_open_fetch_nodes, Water, false, true, 1, 24, 0, 8, 8, Switch, Prototype, "2026-12-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: fetch of the wind in nodes from which the water has the waves of the open sea"))
+GM_SLIDER(water_natural_lake_from_nodes, water_natural, gettext_noop("Lakes from a size of"))
+GM_SWITCH(water_natural_lake_from_nodes, Water, false, true, 10, 2000, 0, 100, 100, Switch, Prototype, "2026-12-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: size of a water in nodes from which it counts as a lake with waves"))
+GM_SLIDER(water_natural_lake_full_nodes, water_natural, gettext_noop("Large lakes from a size of"))
+GM_SWITCH(water_natural_lake_full_nodes, Water, false, true, 10, 5000, 0, 1000, 1000, Switch, Prototype, "2026-12-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: size of a water in nodes from which it has the waves of a large lake in full"))
+GM_SLIDER(water_natural_lake_fade_nodes, water_natural, gettext_noop("Lake waves fade behind a strait over"))
+GM_SWITCH(water_natural_lake_fade_nodes, Water, false, true, 0, 16, 0, 6, 6, Switch, Prototype, "2026-12-14",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Natural coast"), "water_natural",
+          gettext_noop("Natural coast: nodes over which the waves of a lake fade out in a bay or pond behind a narrow "
+                       "strait (0: they end at the strait)"))
