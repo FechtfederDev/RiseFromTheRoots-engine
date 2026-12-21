@@ -49,6 +49,7 @@ public:
     bool isGenerated() const { return texture != 0; }
     bool isPlayer() const { return hasPlayer; }
     bool empty() const { return items.empty(); }
+    const std::vector<glBitmapItem>& getItems() const { return items; }
 
     void setSharedTexture(unsigned tex)
     {

@@ -16,6 +16,12 @@ if(RTTR_CAPTURE_MODE)
     find_package(ZLIB REQUIRED)
 endif()
 
+# HD graphics (--hd <package>): replacement textures per graphic, loaded from PNG files. Needs zlib.
+# Off: --hd reports that PNG files cannot be loaded.
+option(RTTR_HD_ASSETS "Build support for HD graphics packages (--hd <folder>, needs zlib)" OFF)
+if(RTTR_HD_ASSETS)
+    find_package(ZLIB REQUIRED)
+endif()
 
 
 
@@ -46,6 +52,7 @@ AddDirectory(graphicsMod)
 AddDirectory(graphicsMod/frame)
 AddDirectory(graphicsMod/terrain)
 AddDirectory(graphicsMod/water)
+AddDirectory(hd)
 AddDirectory(helpers)
 AddDirectory(ingameWindows)
 AddDirectory(lua)
@@ -118,6 +125,10 @@ target_link_libraries(s25Main PUBLIC
 
 if(RTTR_CAPTURE_MODE)
     target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
+endif()
+if(RTTR_HD_ASSETS)
+    target_link_libraries(s25Main PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(s25Main PRIVATE RTTR_HD_ASSETS)
 endif()
 
 if(WIN32 OR CYGWIN)

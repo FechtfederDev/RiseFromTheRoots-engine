@@ -1,0 +1,18 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Rows of the register of the graphics mod (graphicsMod/Register.h) for this family, one per switch, the texts
+// in English (the translations are in graphicsMod/languages):
+// GM_SWITCH(key, tab, onOff, saved, min, max, menuStages, default, onValue, art, status, date, group, subgroup,
+//           menuItem, dependsOn, text)
+
+GM_SWITCH(hd_world, Hd, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("HD in the world"), "hd",
+          gettext_noop("HD in the world"))
+GM_SWITCH(hd_ui, Hd, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("HD in windows and menus"), "hd",
+          gettext_noop("HD in windows and menus"))
+GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted, "2026-10-24",
+          gettext_noop("Sprites"), gettext_noop("Figures"), gettext_noop("Soft player color"), "",
+          gettext_noop("Soft player color"))

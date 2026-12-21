@@ -7,6 +7,9 @@
 // GM_SWITCH(key, tab, onOff, saved, min, max, menuStages, default, onValue, art, status, date, group, subgroup,
 //           menuItem, dependsOn, text)
 
+GM_SWITCH(hd, Main, true, false, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
+          gettext_noop("Sprites"), gettext_noop("HD"), gettext_noop("HD graphics"), "",
+          gettext_noop("HD graphics (F6)"))
 GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("New look"), "", gettext_noop("New look (F5)"))
 GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis, "2026-10-24",

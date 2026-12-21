@@ -1,0 +1,698 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "hd/HdAssets.h"
+#include "hd/HdPng.h"
+#include "ogl/glSmartBitmap.h"
+#include "resources/ResourceId.h"
+#include "uiHelper/uiHelpers.hpp"
+#include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Bitmap_Raw.h"
+#include "libsiedler2/ArchivItem_Bitmap_Shadow.h"
+#include "libsiedler2/ArchivItem_Bob.h"
+#include "libsiedler2/PixelBufferBGRA.h"
+#include "rttr/test/LogAccessor.hpp"
+#include "rttr/test/TmpFolder.hpp"
+#include <boost/filesystem/operations.hpp>
+#include <boost/nowide/fstream.hpp>
+#include <boost/test/unit_test.hpp>
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <regex>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using libsiedler2::ColorBGRA;
+using libsiedler2::PixelBufferBGRA;
+namespace bfs = boost::filesystem;
+
+namespace {
+// Test images made with a reference encoder. RGBA uses a different row filter in each row (none, sub, up, average,
+// paeth), pixel (x, y) = (r, g, b, a) = (10x + 40y, 200 - 30x - y, 7y + x, 255 - 50y).
+const std::vector<uint8_t> PNG_RGBA = {
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00,
+  0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x05, 0x08, 0x06, 0x00, 0x00, 0x00, 0x80, 0x71, 0x56, 0xa2, 0x00,
+  0x00, 0x00, 0x3a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x38, 0xc1, 0xf0, 0x9f, 0x6b, 0x15,
+  0xe3, 0x7f, 0x91, 0x1e, 0xa6, 0xff, 0x8c, 0x1a, 0xc7, 0xd9, 0xcf, 0x72, 0x3d, 0x62, 0x64, 0x00, 0x61,
+  0x26, 0x8d, 0xff, 0xec, 0xe7, 0x60, 0x98, 0x39, 0x20, 0x89, 0x4f, 0x46, 0xf2, 0x23, 0xcb, 0x73, 0x10,
+  0x66, 0x01, 0x89, 0x70, 0xfd, 0x67, 0x64, 0x00, 0x61, 0x00, 0x08, 0x44, 0x17, 0x8e, 0xa6, 0xbe, 0x9d,
+  0xe2, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+const std::vector<uint8_t> PNG_GRAY = {
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+  0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x00, 0x00, 0x00, 0x00, 0x57, 0xdd, 0x52, 0xf8, 0x00, 0x00, 0x00,
+  0x0e, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x64, 0x68, 0x60, 0x39, 0x61, 0x0e, 0x00, 0x03, 0xdf, 0x01,
+  0x85, 0x64, 0xbb, 0xff, 0x9c, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+const std::vector<uint8_t> PNG_GRAYA = {
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+  0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x08, 0x04, 0x00, 0x00, 0x00, 0x5e, 0x2b, 0xb7, 0x01, 0x00, 0x00, 0x00,
+  0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x32, 0x62, 0xb0, 0xf9, 0x0f, 0x00, 0x02, 0x4e, 0x01, 0x70,
+  0x53, 0x25, 0x16, 0xd4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+const std::vector<uint8_t> PNG_RGB = {
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+  0x01, 0x00, 0x00, 0x00, 0x02, 0x08, 0x02, 0x00, 0x00, 0x00, 0x16, 0xe3, 0x21, 0x70, 0x00, 0x00, 0x00, 0x10, 0x49,
+  0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x66, 0x64, 0x62, 0x66, 0x66, 0x61, 0x61, 0x05, 0x00, 0x00, 0x67, 0x00, 0x1a,
+  0xb6, 0x25, 0xc9, 0xda, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+const std::vector<uint8_t> PNG_PALETTE = {
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00,
+  0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x03, 0x00, 0x00, 0x00, 0x28, 0xcb, 0x34, 0xbb, 0x00,
+  0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01,
+  0x48, 0xaf, 0xa4, 0x71, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+const std::vector<uint8_t> PNG_INTERLACED = {
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+  0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x01, 0x68, 0x12, 0xf4, 0x1f, 0x00, 0x00, 0x00,
+  0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x64, 0x62, 0x66, 0x01, 0x00, 0x00, 0x19, 0x00, 0x0b,
+  0xe7, 0x5a, 0x46, 0xa4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+
+void writeFile(const bfs::path& path, const std::vector<uint8_t>& data)
+{
+    boost::nowide::ofstream file(path.string(), std::ios::binary);
+    file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+}
+
+void appendU32(std::vector<uint8_t>& data, uint32_t value)
+{
+    for(int shift = 24; shift >= 0; shift -= 8)
+        data.push_back(static_cast<uint8_t>(value >> shift));
+}
+
+void appendChunk(std::vector<uint8_t>& data, const char* type, const std::vector<uint8_t>& content)
+{
+    appendU32(data, static_cast<uint32_t>(content.size()));
+    data.insert(data.end(), type, type + 4);
+    data.insert(data.end(), content.begin(), content.end());
+    appendU32(data, 0); // CRC is not checked by the loader
+}
+
+/// RGBA PNG without compression (stored deflate blocks), so the test needs no zlib
+void writePng(const bfs::path& path, const PixelBufferBGRA& buffer)
+{
+    std::vector<uint8_t> raw;
+    for(unsigned y = 0; y < buffer.getHeight(); y++)
+    {
+        raw.push_back(0);
+        for(unsigned x = 0; x < buffer.getWidth(); x++)
+        {
+            const ColorBGRA clr = buffer.get(x, y);
+            raw.insert(raw.end(), {clr.getRed(), clr.getGreen(), clr.getBlue(), clr.getAlpha()});
+        }
+    }
+    std::vector<uint8_t> zdata = {0x78, 0x01};
+    for(size_t pos = 0; pos < raw.size();)
+    {
+        const auto len = static_cast<uint16_t>(std::min<size_t>(raw.size() - pos, 0xFFFF));
+        const bool last = pos + len == raw.size();
+        zdata.insert(zdata.end(), {static_cast<uint8_t>(last ? 1 : 0), static_cast<uint8_t>(len & 0xFF),
+                                   static_cast<uint8_t>(len >> 8), static_cast<uint8_t>(~len & 0xFF),
+                                   static_cast<uint8_t>((~len >> 8) & 0xFF)});
+        zdata.insert(zdata.end(), raw.begin() + pos, raw.begin() + pos + len);
+        pos += len;
+    }
+    uint32_t a = 1, b = 0;
+    for(const uint8_t v : raw)
+    {
+        a = (a + v) % 65521;
+        b = (b + a) % 65521;
+    }
+    appendU32(zdata, (b << 16) | a);
+
+    std::vector<uint8_t> data = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    std::vector<uint8_t> header;
+    appendU32(header, buffer.getWidth());
+    appendU32(header, buffer.getHeight());
+    header.insert(header.end(), {8, 6, 0, 0, 0});
+    appendChunk(data, "IHDR", header);
+    appendChunk(data, "IDAT", zdata);
+    appendChunk(data, "IEND", {});
+    writeFile(path, data);
+}
+
+PixelBufferBGRA loadPngData(const std::vector<uint8_t>& data)
+{
+    rttr::test::TmpFolder tmp;
+    writeFile(tmp / "img.png", data);
+    return hdAssets::loadPng((tmp / "img.png").string());
+}
+
+void checkPngRejected(const std::vector<uint8_t>& data)
+{
+    BOOST_CHECK_THROW(loadPngData(data), std::runtime_error);
+}
+
+/// Writes a package with the given entries (JSON objects) to the folder
+void writePackage(const bfs::path& dir, const std::string& entries, int version = 1, const std::string& head = "")
+{
+    boost::nowide::ofstream file((dir / "hd.json").string());
+    file << "{\"version\": " << version << ", \"name\": \"test\", " << head << "\"eintraege\": [" << entries << "]}";
+}
+
+/// The entry (JSON object) with a light map of the wall light
+std::string withLight(std::string entryJson, const std::string& light)
+{
+    entryJson.pop_back();
+    return entryJson + ", \"licht\": \"" + light + "\"}";
+}
+
+std::string entry(const std::string& archive, unsigned index, const std::string& image, unsigned factor,
+                  const std::string& area = "", unsigned width = 4, unsigned height = 3, int nx = 1, int ny = 2)
+{
+    std::string result = "{\"archiv\": \"" + archive + "\", \"index\": " + std::to_string(index)
+                         + ", \"faktor\": " + std::to_string(factor) + ", \"nx\": " + std::to_string(nx)
+                         + ", \"ny\": " + std::to_string(ny) + ", \"groesse\": [" + std::to_string(width) + ", "
+                         + std::to_string(height) + "], \"ebenen\": {\"bild\": \"" + image + "\"}";
+    if(!area.empty())
+        result += ", \"bereich\": \"" + area + "\"";
+    return result + "}";
+}
+
+/// Archive with an opaque 4x3 bitmap with origin (1, 2) at index 1
+std::unique_ptr<libsiedler2::Archiv> makeArchive()
+{
+    auto archive = std::make_unique<libsiedler2::Archiv>();
+    archive->alloc(2);
+    auto bmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Raw>();
+    BOOST_TEST_REQUIRE(bmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF102030))) == 0);
+    bmp->setNx(1);
+    bmp->setNy(2);
+    archive->set(1, std::move(bmp));
+    return archive;
+}
+
+const libsiedler2::ArchivItem_BitmapBase& getBitmap(const libsiedler2::Archiv& archive)
+{
+    return dynamic_cast<const libsiedler2::ArchivItem_BitmapBase&>(*archive[1]);
+}
+
+struct HdFixture : uiHelper::Fixture
+{
+    rttr::test::TmpFolder dir;
+    rttr::test::LogAccessor logAcc;
+    HdFixture()
+    {
+        // 4x3 image, factor 2
+        writePng(dir / "img.png", PixelBufferBGRA(8, 6, ColorBGRA(0xFF808080)));
+    }
+    ~HdFixture()
+    {
+        hdAssets::unload();
+        hdAssets::setAreaEnabled(hdAssets::Area::World, true);
+        hdAssets::setAreaEnabled(hdAssets::Area::Ui, true);
+    }
+};
+
+/// What the log reports as left out: "<graphic> without <map>" for each line "HD assets: <graphic> without <map>: ..."
+std::set<std::string> getMissingMaps(const std::string& log)
+{
+    static const std::regex line("HD assets: (.+?) without ([a-z ]+?):");
+    std::set<std::string> missing;
+    for(std::sregex_iterator it(log.begin(), log.end(), line), end; it != end; ++it)
+        missing.insert((*it)[1].str() + " without " + (*it)[2].str());
+    return missing;
+}
+} // namespace
+
+BOOST_AUTO_TEST_SUITE(HdPng)
+
+BOOST_AUTO_TEST_CASE(DecodesAllFiltersAndColorTypes)
+{
+    if(!hdAssets::isPngSupported())
+    {
+        BOOST_CHECK_THROW(loadPngData(PNG_RGBA), std::runtime_error);
+        return;
+    }
+    const PixelBufferBGRA rgba = loadPngData(PNG_RGBA);
+    BOOST_TEST_REQUIRE(rgba.getWidth() == 3u);
+    BOOST_TEST_REQUIRE(rgba.getHeight() == 5u);
+    for(unsigned y = 0; y < 5; y++)
+    {
+        for(unsigned x = 0; x < 3; x++)
+        {
+            const ColorBGRA expected(static_cast<uint8_t>(7 * y + x), static_cast<uint8_t>(200 - 30 * x - y),
+                                     static_cast<uint8_t>(10 * x + 40 * y), static_cast<uint8_t>(255 - 50 * y));
+            BOOST_TEST(rgba.get(x, y).asValue() == expected.asValue());
+        }
+    }
+    const PixelBufferBGRA gray = loadPngData(PNG_GRAY);
+    BOOST_TEST(gray.get(0, 0).asValue() == ColorBGRA(0, 0, 0, 255).asValue());
+    BOOST_TEST(gray.get(1, 0).asValue() == ColorBGRA(128, 128, 128, 255).asValue());
+    BOOST_TEST(gray.get(0, 1).asValue() == ColorBGRA(200, 200, 200, 255).asValue());
+    BOOST_TEST(gray.get(1, 1).asValue() == ColorBGRA(255, 255, 255, 255).asValue());
+    const PixelBufferBGRA grayAlpha = loadPngData(PNG_GRAYA);
+    BOOST_TEST(grayAlpha.get(0, 0).asValue() == ColorBGRA(50, 50, 50, 0).asValue());
+    BOOST_TEST(grayAlpha.get(1, 0).asValue() == ColorBGRA(60, 60, 60, 255).asValue());
+    const PixelBufferBGRA rgb = loadPngData(PNG_RGB);
+    BOOST_TEST(rgb.get(0, 0).asValue() == ColorBGRA(3, 2, 1, 255).asValue());
+    BOOST_TEST(rgb.get(0, 1).asValue() == ColorBGRA(6, 5, 4, 255).asValue());
+}
+
+BOOST_AUTO_TEST_CASE(RejectsUnsupportedFiles)
+{
+    checkPngRejected(PNG_PALETTE);
+    checkPngRejected(PNG_INTERLACED);
+    checkPngRejected({'n', 'o', ' ', 'p', 'n', 'g', 0, 0, 0, 0});
+    std::vector<uint8_t> truncated = PNG_RGBA;
+    truncated.resize(40);
+    checkPngRejected(truncated);
+    BOOST_CHECK_THROW(hdAssets::loadPng("/nonexistent/img.png"), std::runtime_error);
+}
+
+BOOST_AUTO_TEST_CASE(ReadsUncompressedBlocks)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    rttr::test::TmpFolder tmp;
+    PixelBufferBGRA img(5, 2);
+    for(unsigned i = 0; i < 10; i++)
+        img.set(i, ColorBGRA(static_cast<uint8_t>(i), static_cast<uint8_t>(20 * i), 7, static_cast<uint8_t>(i * 25)));
+    writePng(tmp / "img.png", img);
+    const PixelBufferBGRA loaded = hdAssets::loadPng((tmp / "img.png").string());
+    BOOST_TEST_REQUIRE(loaded.getWidth() == 5u);
+    for(unsigned i = 0; i < 10; i++)
+        BOOST_TEST(loaded.get(i).asValue() == img.get(i).asValue());
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_FIXTURE_TEST_SUITE(HdAssets, HdFixture)
+
+BOOST_AUTO_TEST_CASE(AreaNames)
+{
+    BOOST_TEST(hdAssets::getAreaName(hdAssets::Area::World) == std::string("welt"));
+    BOOST_TEST(hdAssets::getAreaName(hdAssets::Area::Ui) == std::string("ui"));
+    BOOST_TEST((hdAssets::parseAreaName("welt") == hdAssets::Area::World));
+    BOOST_TEST((hdAssets::parseAreaName("ui") == hdAssets::Area::Ui));
+    BOOST_TEST(!hdAssets::parseAreaName("world"));
+}
+
+BOOST_AUTO_TEST_CASE(InvalidPackagesAreRejected)
+{
+    if(!hdAssets::isPngSupported())
+    {
+        writePackage(dir, entry("testarch", 1, "img.png", 2));
+        BOOST_TEST(!hdAssets::load(dir.get().string()));
+        return;
+    }
+    BOOST_TEST(!hdAssets::load((dir / "missing").string()));
+    writePackage(dir, entry("testarch", 1, "img.png", 2), 2);
+    BOOST_TEST(!hdAssets::load(dir.get().string()));
+    writePackage(dir, entry("testarch", 1, "img.png", 0));
+    BOOST_TEST(!hdAssets::load(dir.get().string()));
+    writePackage(dir, entry("testarch", 1, "img.png", 17));
+    BOOST_TEST(!hdAssets::load(dir.get().string()));
+    writePackage(dir, entry("testarch", 1, "img.png", 2, "menu"));
+    BOOST_TEST(!hdAssets::load(dir.get().string()));
+    BOOST_TEST(!hdAssets::isLoaded());
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(!hdAssets::toggle());
+}
+
+BOOST_AUTO_TEST_CASE(EntriesMatchLoadedArchives)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Second entry: size differs from the original
+    writePackage(dir, entry("testarch", 1, "img.png", 2) + ", " + entry("otherarch", 1, "img.png", 2, "welt", 5));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::isLoaded());
+    BOOST_TEST(hdAssets::isShown());
+    BOOST_TEST(hdAssets::getNumEntries() == 2u);
+    BOOST_TEST(hdAssets::getNumResolved() == 0u);
+
+    const auto archive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    const auto other = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("otherarch"), *other);
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("otherarch[1] 5x3 uses the original: size or origin differ", false);
+
+    // Entry without area is for the world
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::DirectTexture* tex = hdAssets::getDirectTexture(getBitmap(*archive));
+        BOOST_TEST_REQUIRE(tex);
+        BOOST_TEST(tex->texture != 0u);
+        // Texture size in pixels of the original: buffer (power of 2 >= 8 + gap) / factor
+        BOOST_TEST(tex->texSize.x >= 4.f);
+        BOOST_TEST(!hdAssets::getDirectTexture(getBitmap(*other)));
+    }
+    BOOST_TEST(!hdAssets::getDirectTexture(getBitmap(*archive)));
+
+    // Reloading the archive maps the entry to the new bitmap only
+    const auto reloaded = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *reloaded);
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    const hdAssets::WorldScope world;
+    BOOST_TEST(!hdAssets::getDirectTexture(getBitmap(*archive)));
+    BOOST_TEST(hdAssets::getDirectTexture(getBitmap(*reloaded)));
+}
+
+BOOST_AUTO_TEST_CASE(IndicesOfBobFilesReferToTheirImages)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // A BOB file is loaded as an archive with a single ArchivItem_Bob that holds bodies and overlays
+    auto bob = std::make_unique<libsiedler2::ArchivItem_Bob>();
+    bob->alloc(98);
+    for(const unsigned i : {1u, 97u})
+    {
+        auto bmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Raw>();
+        BOOST_TEST_REQUIRE(bmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF102030))) == 0);
+        bmp->setNx(1);
+        bmp->setNy(2);
+        bob->set(i, std::move(bmp));
+    }
+    libsiedler2::Archiv archive;
+    archive.alloc(1);
+    auto& body = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*bob)[1]);
+    auto& overlay = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*bob)[97]);
+    archive.set(0, std::move(bob));
+
+    // Overlay with HD, body without; an index without image in the BOB stays with the original
+    writePackage(dir, entry("testbob", 97, "img.png", 2) + ", " + entry("testbob", 0, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    hdAssets::onArchiveLoaded(ResourceId("testbob"), archive);
+    BOOST_TEST(hdAssets::getNumResolved() == 1u);
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("testbob[0] 4x3 uses the original: no bitmap at this index", false);
+
+    // Carrier: body and ware composed at runtime; the body falls back to the original per image
+    glSmartBitmap sprite;
+    sprite.add(&body);
+    sprite.add(&overlay);
+    hdAssets::preload({&sprite});
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("1 layers match the loaded graphics, 1 textures", false);
+    const hdAssets::WorldScope world;
+    BOOST_TEST(hdAssets::getTexture(sprite));
+    BOOST_TEST(hdAssets::getDirectTexture(overlay));
+    BOOST_TEST(!hdAssets::getDirectTexture(body));
+    sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(SwitchesPerArea)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    writePackage(dir, entry("worldarch", 1, "img.png", 2, "welt") + ", " + entry("uiarch", 1, "img.png", 2, "ui"));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const auto worldArchive = makeArchive(), uiArchive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("worldarch"), *worldArchive);
+    hdAssets::onArchiveLoaded(ResourceId("uiarch"), *uiArchive);
+    BOOST_TEST(hdAssets::getNumResolved() == 2u);
+    const auto& worldBmp = getBitmap(*worldArchive);
+    const auto& uiBmp = getBitmap(*uiArchive);
+
+    // Outside of the world only UI entries
+    BOOST_TEST(hdAssets::isActive());
+    BOOST_TEST(!hdAssets::getDirectTexture(worldBmp));
+    BOOST_TEST(hdAssets::getDirectTexture(uiBmp));
+    {
+        const hdAssets::WorldScope world;
+        BOOST_TEST(hdAssets::getDirectTexture(worldBmp));
+        BOOST_TEST(!hdAssets::getDirectTexture(uiBmp));
+        hdAssets::setAreaEnabled(hdAssets::Area::World, false);
+        BOOST_TEST(!hdAssets::isActive());
+        BOOST_TEST(!hdAssets::getDirectTexture(worldBmp));
+    }
+    // UI still on
+    BOOST_TEST(hdAssets::isActive());
+    BOOST_TEST(hdAssets::getDirectTexture(uiBmp));
+    hdAssets::setAreaEnabled(hdAssets::Area::World, true);
+
+    // Main switch
+    BOOST_TEST(hdAssets::toggle());
+    BOOST_TEST(!hdAssets::isShown());
+    BOOST_TEST(!hdAssets::getDirectTexture(uiBmp));
+    {
+        const hdAssets::WorldScope world;
+        BOOST_TEST(!hdAssets::getDirectTexture(worldBmp));
+    }
+    hdAssets::setShown(true);
+    BOOST_TEST(hdAssets::getDirectTexture(uiBmp));
+}
+
+BOOST_AUTO_TEST_CASE(PreloadCreatesSpriteTextures)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    writePackage(dir, entry("testarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    const auto archive = makeArchive();
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archive)[1]);
+    glSmartBitmap sprite, otherSprite;
+    sprite.add(&bmp);
+    hdAssets::preload({&sprite, &otherSprite});
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("1 layers match the loaded graphics, 1 textures", false);
+
+    const hdAssets::WorldScope world;
+    const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+    BOOST_TEST_REQUIRE(tex);
+    BOOST_TEST(tex->margin == 0);
+    // Same texture on every call
+    BOOST_TEST(hdAssets::getTexture(sprite) == tex);
+    BOOST_TEST(!hdAssets::getTexture(otherSprite));
+    // Drawn only as part of the sprite: no direct texture preloaded, but created on demand
+    BOOST_TEST(hdAssets::getDirectTexture(bmp));
+    sprite.reset();
+}
+
+BOOST_AUTO_TEST_CASE(ExtendToMargin)
+{
+    hdAssets::Texture tex;
+    tex.margin = 2;
+    Rect dst(10, 20, 4, 3), src(0, 0, 4, 3);
+    hdAssets::extendToMargin(tex, Extent(4, 3), dst, src);
+    BOOST_TEST(dst.left == 8);
+    BOOST_TEST(dst.top == 18);
+    BOOST_TEST(dst.right == 16);
+    BOOST_TEST(dst.bottom == 25);
+    BOOST_TEST(src.left == -2);
+    BOOST_TEST(src.bottom == 5);
+    // Cut edge (drawPercent) keeps its position
+    Rect dst2(10, 21, 4, 2), src2(0, 1, 4, 2);
+    hdAssets::extendToMargin(tex, Extent(4, 3), dst2, src2);
+    BOOST_TEST(src2.top == 1);
+    BOOST_TEST(dst2.top == 21);
+    BOOST_TEST(src2.bottom == 5);
+}
+
+BOOST_AUTO_TEST_CASE(ShadowsDrawnOnTheirOwn)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Soft HD shadow of a 4x3 shadow bitmap, factor 2, 1 pixel border for the soft edges
+    PixelBufferBGRA shadow(12, 10);
+    shadow.set(0, 0, ColorBGRA(0, 0, 0, 0x10));
+    shadow.set(6, 5, ColorBGRA(0, 0, 0, 0x40));
+    writePng(dir / "shadow.png", shadow);
+    std::string e = entry("testarch", 1, "img.png", 2);
+    e.pop_back();
+    e += R"(, "schatten": {"archiv": "testarch", "index": 2, "nx": 1, "ny": 2, "groesse": [4, 3], "rand": 1, )"
+         R"("bild": "shadow.png"}})";
+    writePackage(dir, e);
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+
+    auto archive = makeArchive();
+    archive->allocInc(1);
+    auto shadowBmp = std::make_unique<libsiedler2::ArchivItem_Bitmap_Shadow>();
+    BOOST_TEST_REQUIRE(shadowBmp->create(PixelBufferBGRA(4, 3, ColorBGRA(0xFF000000))) == 0);
+    shadowBmp->setNx(1);
+    shadowBmp->setNy(2);
+    BOOST_TEST_REQUIRE((shadowBmp->getBobType() == libsiedler2::BobType::BitmapShadow));
+    archive->set(2, std::move(shadowBmp));
+    hdAssets::onArchiveLoaded(ResourceId("testarch"), *archive);
+    BOOST_TEST(hdAssets::getNumResolved() == 2u);
+
+    const hdAssets::WorldScope world;
+    // A shadow drawn on its own does not keep the original
+    const auto* tex =
+      hdAssets::getDirectTexture(dynamic_cast<const libsiedler2::ArchivItem_BitmapBase&>(*(*archive)[2]));
+    BOOST_TEST_REQUIRE(tex);
+    BOOST_TEST(tex->texture != 0u);
+    // The texture starts at the border: 1 pixel of the original before the bitmap
+    BOOST_TEST(tex->margin == 1);
+    BOOST_TEST(tex->texSize.x >= 6.f);
+    BOOST_TEST(tex->texSize.y >= 5.f);
+    // The body keeps its texture without margin
+    const auto* body = hdAssets::getDirectTexture(getBitmap(*archive));
+    BOOST_TEST_REQUIRE(body);
+    BOOST_TEST(body->margin == 0);
+
+    // Areas of a draw call: extended at the edges of the bitmap only
+    Rect dst(10, 20, 4, 3), src(0, 0, 4, 3);
+    hdAssets::extendToMargin(tex->margin, Extent(4, 3), dst, src);
+    BOOST_TEST(dst.left == 9);
+    BOOST_TEST(dst.bottom == 24);
+    BOOST_TEST(src.left == -1);
+    BOOST_TEST(src.right == 5);
+}
+
+BOOST_AUTO_TEST_CASE(WallLightMaps)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Image 8x6 (4x3 at factor 2): the map has 4x3 texels, a broken or wrongly sized one leaves the graphic neutral
+    writePng(dir / "light.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFF404040)));
+    writePng(dir / "small.png", PixelBufferBGRA(3, 3, ColorBGRA(0xFF404040)));
+    writeFile(dir / "broken.png", {1, 2, 3});
+    writePackage(dir,
+                 withLight(entry("testarch", 1, "img.png", 2), "light.png") + ", "
+                   + withLight(entry("smallarch", 1, "img.png", 2), "small.png") + ", "
+                   + withLight(entry("brokenarch", 1, "img.png", 2), "broken.png") + ", "
+                   + withLight(entry("missingarch", 1, "img.png", 2), "missing.png") + ", "
+                   + entry("plainarch", 1, "img.png", 2),
+                 1, "\"licht_bereich\": 1.5, ");
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::getLightRange() == 1.5f);
+    BOOST_TEST(hdAssets::getNumLightMaps() == 4u);
+
+    std::vector<std::unique_ptr<libsiedler2::Archiv>> archives;
+    for(const char* name : {"testarch", "smallarch", "brokenarch", "missingarch", "plainarch"})
+    {
+        archives.push_back(makeArchive());
+        hdAssets::onArchiveLoaded(ResourceId(name), *archives.back());
+    }
+    BOOST_TEST(hdAssets::getNumResolved() == 5u);
+    {
+        const hdAssets::WorldScope world;
+        for(unsigned i = 0; i < archives.size(); i++)
+        {
+            const hdAssets::DirectTexture* tex = hdAssets::getDirectTexture(getBitmap(*archives[i]));
+            BOOST_TEST_REQUIRE(tex);
+            // The image itself is used in every case, the light only with a valid map
+            BOOST_TEST(tex->texture != 0u);
+            BOOST_TEST((tex->lightTexture != 0u) == (i == 0));
+        }
+    }
+    // getLog clears the log: read it once for all three
+    const std::string log = logAcc.getLog();
+    BOOST_TEST(
+      getMissingMaps(log)
+        == (std::set<std::string>{"brokenarch[1] 4x3 without wall light", "missingarch[1] 4x3 without wall light",
+                                  "smallarch[1] 4x3 without wall light"}),
+      boost::test_tools::per_element());
+
+    // Sprite of the caches: the map in the layout of its texture
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[0])[1]);
+    glSmartBitmap sprite;
+    sprite.add(&bmp);
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        BOOST_TEST(tex->lightTexture != 0u);
+        BOOST_TEST(tex->lightScale.x > 0.5f);
+        BOOST_TEST(tex->lightScale.x <= 1.f);
+    }
+    sprite.reset();
+
+    hdAssets::unload();
+    BOOST_TEST(hdAssets::getNumLightMaps() == 0u);
+    BOOST_TEST(hdAssets::getLightRange() == hdAssets::DEFAULT_LIGHT_RANGE);
+}
+
+BOOST_AUTO_TEST_CASE(GBufferMaps)
+{
+    if(!hdAssets::isPngSupported())
+        return;
+    // Height and normal like the light map (4x3 texels for the 8x6 image), independent of each other
+    writePng(dir / "height.png", PixelBufferBGRA(4, 3, ColorBGRA(0xFF404040)));
+    writePng(dir / "normal.png", PixelBufferBGRA(4, 3, ColorBGRA(0x60808080)));
+    writePng(dir / "small.png", PixelBufferBGRA(3, 3, ColorBGRA(0xFF404040)));
+    const auto withMaps = [](std::string entryJson, const std::string& height, const std::string& normal) {
+        entryJson.pop_back();
+        if(!height.empty())
+            entryJson += ", \"hoehe\": \"" + height + "\"";
+        if(!normal.empty())
+            entryJson += ", \"normale\": \"" + normal + "\"";
+        return entryJson + "}";
+    };
+    writePackage(dir, withMaps(entry("botharch", 1, "img.png", 2), "height.png", "normal.png") + ", "
+                        + withMaps(entry("heightarch", 1, "img.png", 2), "height.png", "") + ", "
+                        + withMaps(entry("normalarch", 1, "img.png", 2), "", "normal.png") + ", "
+                        + withMaps(entry("smallarch", 1, "img.png", 2), "small.png", "missing.png") + ", "
+                        + entry("plainarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::getNumHeightMaps() == 3u);
+    BOOST_TEST(hdAssets::getNumNormalMaps() == 3u);
+    BOOST_TEST(hdAssets::getNumLightMaps() == 0u);
+
+    const std::array<const char*, 5> names = {"botharch", "heightarch", "normalarch", "smallarch", "plainarch"};
+    const std::array<bool, 5> hasHeight = {true, true, false, false, false};
+    const std::array<bool, 5> hasNormal = {true, false, true, false, false};
+    std::vector<std::unique_ptr<libsiedler2::Archiv>> archives;
+    for(const char* name : names)
+    {
+        archives.push_back(makeArchive());
+        hdAssets::onArchiveLoaded(ResourceId(name), *archives.back());
+    }
+    {
+        const hdAssets::WorldScope world;
+        for(unsigned i = 0; i < archives.size(); i++)
+        {
+            const hdAssets::DirectTexture* tex = hdAssets::getDirectTexture(getBitmap(*archives[i]));
+            BOOST_TEST_REQUIRE(tex);
+            BOOST_TEST(tex->texture != 0u);
+            BOOST_TEST(tex->lightTexture == 0u);
+            BOOST_TEST((tex->heightTexture != 0u) == hasHeight[i], names[i]);
+            BOOST_TEST((tex->normalTexture != 0u) == hasNormal[i], names[i]);
+        }
+    }
+    const std::string log = logAcc.getLog();
+    BOOST_TEST(getMissingMaps(log)
+                 == (std::set<std::string>{"smallarch[1] 4x3 without height", "smallarch[1] 4x3 without normal"}),
+               boost::test_tools::per_element());
+
+    // Sprite of the caches: the maps in the layout of its texture, the shadow layer needs none
+    auto& bmp = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[0])[1]);
+    glSmartBitmap sprite;
+    sprite.add(&bmp);
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        BOOST_TEST(tex->heightTexture != 0u);
+        BOOST_TEST(tex->normalTexture != 0u);
+        BOOST_TEST(tex->geometryScale.x > 0.5f);
+        BOOST_TEST(tex->geometryScale.x <= 1.f);
+    }
+    sprite.reset();
+    // A sprite with a layer without map (original or no field) goes without: billboard height (fallback per sprite)
+    auto& plain = dynamic_cast<libsiedler2::baseArchivItem_Bitmap&>(*(*archives[4])[1]);
+    sprite.add(&bmp);
+    sprite.add(&plain);
+    {
+        const hdAssets::WorldScope world;
+        const hdAssets::Texture* tex = hdAssets::getTexture(sprite);
+        BOOST_TEST_REQUIRE(tex);
+        BOOST_TEST(tex->heightTexture == 0u);
+        BOOST_TEST(tex->normalTexture == 0u);
+    }
+    sprite.reset();
+
+    hdAssets::unload();
+    BOOST_TEST(hdAssets::getNumHeightMaps() == 0u);
+    BOOST_TEST(hdAssets::getNumNormalMaps() == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(WallLightRange)
+{
+    BOOST_TEST(hdAssets::parseLightRange(std::nullopt) == hdAssets::DEFAULT_LIGHT_RANGE);
+    BOOST_TEST(hdAssets::parseLightRange(std::string("1.5")) == 1.5f);
+    BOOST_TEST(hdAssets::parseLightRange(std::string("4")) == 4.f);
+    for(const char* bad : {"0", "-1", "4.5", "abc", "1.5x", ""})
+        BOOST_TEST(hdAssets::parseLightRange(std::string(bad)) == hdAssets::DEFAULT_LIGHT_RANGE);
+    if(!hdAssets::isPngSupported())
+        return;
+    // Without the head field: 1
+    writePackage(dir, entry("testarch", 1, "img.png", 2));
+    BOOST_TEST_REQUIRE(hdAssets::load(dir.get().string()));
+    BOOST_TEST(hdAssets::getLightRange() == hdAssets::DEFAULT_LIGHT_RANGE);
+    BOOST_TEST(hdAssets::getNumLightMaps() == 0u);
+}
+
+BOOST_AUTO_TEST_SUITE_END()

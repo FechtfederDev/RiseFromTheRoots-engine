@@ -46,5 +46,6 @@ private:
 public:
     bool pack();
     void add(glSmartBitmap& bmp) { items.push_back(&bmp); }
+    const std::vector<glSmartBitmap*>& getItems() const { return items; }
     const auto& getTextures() const { return textures; }
 };

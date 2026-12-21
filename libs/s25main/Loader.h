@@ -112,6 +112,8 @@ public:
     SoundEffectItem* getSoundN(const ResourceId& file, unsigned nr);
     std::string getTextN(const ResourceId& file, unsigned nr);
     libsiedler2::Archiv& getArchive(const ResourceId& file);
+    /// Archive of the resource or nullptr if it is not loaded
+    const libsiedler2::Archiv* findArchive(const ResourceId& file) const;
     glArchivItem_Bob* getBob(const ResourceId& file);
     glArchivItem_BitmapBase* getNationImageN(Nation nation, unsigned nr);
     glArchivItem_Bitmap* getNationImage(Nation nation, unsigned nr);

@@ -1,0 +1,1267 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "HdAssets.h"
+#include "HdPng.h"
+#include "Loader.h"
+#include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/core/GlContext.h"
+#include "ogl/glBitmapItem.h"
+#include "ogl/glSmartBitmap.h"
+#include "resources/ResourceId.h"
+#include "libsiedler2/Archiv.h"
+#include "libsiedler2/ArchivItem_Bitmap.h"
+#include "libsiedler2/ArchivItem_Bitmap_Player.h"
+#include "libsiedler2/ArchivItem_Bob.h"
+#include "libsiedler2/ArchivItem_Palette.h"
+#include "s25util/Log.h"
+#include <glad/glad.h>
+#include <boost/filesystem/path.hpp>
+#include <boost/property_tree/json_parser.hpp>
+#include <boost/property_tree/ptree.hpp>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <locale>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace hdAssets {
+namespace {
+    using libsiedler2::ColorBGRA;
+    using libsiedler2::PixelBufferBGRA;
+
+    /// Gap between image and player color part of a texture, so linear filtering and mipmaps do not mix them
+    constexpr unsigned PLAYER_GAP = 32;
+    /// Transparent pixels get the color of their neighbours up to this distance (no dark fringes when filtering)
+    constexpr unsigned BLEED_STEPS = 4;
+
+    /// One HD layer: replaces the original bitmap archive[index]
+    struct LayerSpec
+    {
+        std::string archive;
+        unsigned index = 0;
+        unsigned factor = 1;
+        int nx = 0, ny = 0;
+        unsigned width = 0, height = 0;
+        /// The image covers the original extended by this many pixels on each side (soft shadow edges)
+        unsigned border = 0;
+        std::string image;
+        std::string player; // optional
+        /// Optional light map of the wall light (layer "licht", graphicsMod::wallLight): half the size of the image
+        std::string light;
+        /// Optional G-buffer maps (fields "hoehe", "normale"): half the size of the image like the light map
+        std::string heightMap, normalMap;
+        bool isShadow = false;
+        /// Shadow only: index in State::specs of the building layer of the same entry (-1: none). The shadow is bound
+        /// only while that layer is bound, so several variants of the same graphic (an addon replaces the archive with
+        /// another building bitmap but the shadow stays pixel-identical) get the shadow of the matching variant only
+        int owner = -1;
+        Area area = Area::World;
+        /// Resource id of the archive, nullopt if the name is invalid
+        std::optional<ResourceId> resId;
+        /// Loaded original bitmap this layer replaces (nullptr: not loaded or not matching)
+        const libsiedler2::ArchivItem_BitmapBase* bitmap = nullptr;
+        mutable bool warned = false;
+
+        std::string name() const
+        {
+            return archive + "[" + std::to_string(index) + "] " + std::to_string(width) + "x" + std::to_string(height)
+                   + (isShadow ? " shadow" : "");
+        }
+        void warn(const std::string& msg) const
+        {
+            if(!warned)
+                LOG.write("HD assets: %1% uses the original: %2%\n") % name() % msg;
+            warned = true;
+        }
+    };
+
+    template<typename T>
+    using PerArea = std::array<T, NUM_AREAS>;
+    using SpecMap = std::unordered_map<const libsiedler2::ArchivItem_BitmapBase*, const LayerSpec*>;
+
+    struct State
+    {
+        bool loaded = false;
+        bool shown = false;
+        /// Folder of the loaded package (empty without one)
+        std::string dir;
+        PerArea<bool> areaEnabled = {true, true};
+        /// Area drawn right now (WorldScope)
+        Area currentArea = Area::Ui;
+        unsigned numEntries = 0;
+        /// Not resized after loading, the maps below point to its elements
+        std::vector<LayerSpec> specs;
+        PerArea<SpecMap> byBitmap;
+        PerArea<std::unordered_map<const glSmartBitmap*, std::optional<Texture>>> textures;
+        PerArea<std::unordered_map<const libsiedler2::ArchivItem_BitmapBase*, std::optional<DirectTexture>>>
+          directTextures;
+        /// Bytes uploaded to HD textures (without mipmaps), for the log
+        size_t uploadedBytes = 0;
+        /// Softening of the player color mask (setPlayerSmooth): 0 the blocks of the original, 1 and 2 softer
+        unsigned playerSmooth = 0;
+        /// Range of the light maps in stops (head "licht_bereich") and number of entries with a light map
+        float lightRange = DEFAULT_LIGHT_RANGE;
+        unsigned numLightMaps = 0;
+        /// Number of entries with a height and with a normal map, bytes of their textures uploaded (without mipmaps)
+        unsigned numHeightMaps = 0, numNormalMaps = 0;
+        size_t geometryBytes = 0;
+    };
+
+    unsigned idx(Area area) { return static_cast<unsigned>(area); }
+
+    /// The HD textures belong to a GL context: a new one creates them again on first use
+    void releaseGl(bool contextCurrent);
+    /// Constructed before main, so it outlives the glSmartBitmaps of the loader, which call forget() when they are
+    /// destroyed during exit
+    State hdState;
+    State& state()
+    {
+        static const bool registered = (graphicsMod::glContext::addReleaser(releaseGl), true);
+        (void)registered;
+        return hdState;
+    }
+
+    void deleteTextures()
+    {
+        for(auto& textures : state().textures)
+        {
+            for(auto& it : textures)
+            {
+                if(!it.second)
+                    continue;
+                VIDEODRIVER.deleteTexture(it.second->texture);
+                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture})
+                {
+                    if(map)
+                        VIDEODRIVER.deleteTexture(map);
+                }
+            }
+            textures.clear();
+        }
+        for(auto& textures : state().directTextures)
+        {
+            for(auto& it : textures)
+            {
+                if(!it.second)
+                    continue;
+                VIDEODRIVER.deleteTexture(it.second->texture);
+                for(const unsigned map : {it.second->lightTexture, it.second->heightTexture, it.second->normalTexture})
+                {
+                    if(map)
+                        VIDEODRIVER.deleteTexture(map);
+                }
+            }
+            textures.clear();
+        }
+    }
+
+    void releaseGl(bool contextCurrent)
+    {
+        if(contextCurrent)
+            deleteTextures();
+        for(auto& textures : state().textures)
+            textures.clear();
+        for(auto& textures : state().directTextures)
+            textures.clear();
+    }
+
+    /// Upload with mipmaps and linear filtering
+    unsigned uploadTexture(const PixelBufferBGRA& buffer)
+    {
+        const unsigned texture = VIDEODRIVER.generateTexture();
+        if(!texture)
+            return 0;
+        VIDEODRIVER.bindTexture(texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, buffer.getWidth(), buffer.getHeight(), 0, GL_BGRA, GL_UNSIGNED_BYTE,
+                     buffer.getPixelPtr());
+        state().uploadedBytes += size_t(buffer.getWidth()) * buffer.getHeight() * 4u;
+        return texture;
+    }
+
+    /// Map at half the resolution of a texture, one or two bytes per texel: light map of the wall light (128 =
+    /// neutral), height (0 = ground) and normal ((128, 128) = facing the viewer) of the G-buffer
+    struct HalfMap
+    {
+        unsigned width = 0, height = 0, channels = 1;
+        std::vector<uint8_t> values;
+        bool used = false;
+
+        /// Half the size of a texture of the given size (rounded up), filled with the neutral value. With 2 channels
+        /// they are the red and the alpha channel of the maps put in.
+        HalfMap(const Extent& textureSize, unsigned numChannels, uint8_t neutral)
+            : width((textureSize.x + 1) / 2), height((textureSize.y + 1) / 2), channels(numChannels),
+              values(static_cast<size_t>(width) * height * numChannels, neutral)
+        {}
+
+        /// Put a map whose texel (0, 0) covers the texture pixels (pos.x, pos.y) and (pos.x + 1, pos.y + 1). An odd
+        /// position is rounded down (at most one HD pixel off).
+        void put(const PixelBufferBGRA& map, const Position& pos)
+        {
+            const int x0 = pos.x >= 0 ? pos.x / 2 : -((1 - pos.x) / 2);
+            const int y0 = pos.y >= 0 ? pos.y / 2 : -((1 - pos.y) / 2);
+            for(unsigned y = 0; y < map.getHeight(); y++)
+            {
+                const int ty = y0 + static_cast<int>(y);
+                if(ty < 0 || ty >= static_cast<int>(height))
+                    continue;
+                for(unsigned x = 0; x < map.getWidth(); x++)
+                {
+                    const int tx = x0 + static_cast<int>(x);
+                    if(tx < 0 || tx >= static_cast<int>(width))
+                        continue;
+                    const size_t i = (static_cast<size_t>(ty) * width + tx) * channels;
+                    const ColorBGRA texel = map.get(x, y);
+                    values[i] = texel.getRed();
+                    if(channels == 2)
+                        values[i + 1] = texel.getAlpha();
+                }
+            }
+            used = true;
+        }
+
+        /// Upload as luminance (1 channel) or luminance alpha (2 channels), both available everywhere. Linear with
+        /// mipmaps, or nearest neighbour without (no heights in between at silhouettes). The scale maps texture
+        /// coordinates of the texture of textureSize to this one.
+        unsigned upload(const Extent& textureSize, PointF& scale, bool nearest = false) const
+        {
+            const unsigned texture = VIDEODRIVER.generateTexture();
+            if(!texture)
+                return 0;
+            VIDEODRIVER.bindTexture(texture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, nearest ? GL_NEAREST : GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            if(!nearest)
+                glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
+            // Rows padded to the default unpack alignment of 4 (no pixel store state to change and restore)
+            const unsigned rowBytes = width * channels;
+            const unsigned stride = (rowBytes + 3u) / 4u * 4u;
+            std::vector<uint8_t> rows(static_cast<size_t>(stride) * height, 128);
+            for(unsigned y = 0; y < height; y++)
+                std::copy_n(values.begin() + static_cast<std::ptrdiff_t>(y) * rowBytes, rowBytes,
+                            rows.begin() + static_cast<std::ptrdiff_t>(y) * stride);
+            if(channels == 2)
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8_ALPHA8, width, height, 0, GL_LUMINANCE_ALPHA,
+                             GL_UNSIGNED_BYTE, rows.data());
+            else
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE8, width, height, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE,
+                             rows.data());
+            state().uploadedBytes += values.size();
+            scale = PointF(textureSize.x / (2.f * width), textureSize.y / (2.f * height));
+            return texture;
+        }
+    };
+
+    /// The light map of a texture
+    HalfMap makeLightMap(const Extent& textureSize) { return HalfMap(textureSize, 1, LIGHT_NEUTRAL); }
+
+    /// Load a map at half the resolution of the HD image of a layer (light, height, normal): nullopt (with warning)
+    /// if it is missing, broken or not half the size of the image (rounded up). The layer goes without it then.
+    std::optional<PixelBufferBGRA> loadHalfMap(const LayerSpec& spec, const std::string& path, const char* what,
+                                               const Extent& imageSize)
+    {
+        if(path.empty())
+            return std::nullopt;
+        PixelBufferBGRA map;
+        try
+        {
+            map = loadPng(path);
+        } catch(const std::exception& e)
+        {
+            LOG.write("HD assets: %1% without %2%: %3%\n") % spec.name() % what % e.what();
+            return std::nullopt;
+        }
+        if(map.getWidth() != (imageSize.x + 1) / 2 || map.getHeight() != (imageSize.y + 1) / 2)
+        {
+            LOG.write("HD assets: %1% without %2%: %3% must be half the size of the image\n") % spec.name() % what
+              % path;
+            return std::nullopt;
+        }
+        return map;
+    }
+    std::optional<PixelBufferBGRA> loadLight(const LayerSpec& spec, const Extent& imageSize)
+    {
+        return loadHalfMap(spec, spec.light, "wall light", imageSize);
+    }
+
+    /// Height and normal maps of the G-buffer of a sprite in the layout of its texture (HalfMap)
+    struct GeometryMaps
+    {
+        HalfMap height, normal;
+        /// Every image layer so far had a map (fallback per sprite)
+        bool allHeight = true, allNormal = true;
+
+        explicit GeometryMaps(const Extent& textureSize)
+            : height(textureSize, 1, 0), normal(textureSize, 2, GBUFFER_NORMAL_NEUTRAL)
+        {}
+
+        void put(const std::optional<PixelBufferBGRA>& heightMap, const std::optional<PixelBufferBGRA>& normalMap,
+                 const Position& pos)
+        {
+            if(heightMap)
+                height.put(*heightMap, pos);
+            else
+                allHeight = false;
+            if(normalMap)
+                normal.put(*normalMap, pos);
+            else
+                allNormal = false;
+        }
+
+        /// Upload the maps every image layer had into the given texture fields
+        void upload(const Extent& textureSize, unsigned& heightTexture, unsigned& normalTexture, PointF& scale)
+        {
+            const size_t before = state().uploadedBytes;
+            if(allHeight && height.used)
+                heightTexture = height.upload(textureSize, scale, true);
+            if(allNormal && normal.used)
+                normalTexture = normal.upload(textureSize, scale);
+            state().geometryBytes += state().uploadedBytes - before;
+        }
+    };
+
+    LayerSpec readLayer(const boost::property_tree::ptree& node, const boost::filesystem::path& dir,
+                        const std::string& imageKey)
+    {
+        LayerSpec spec;
+        spec.archive = node.get<std::string>("archiv");
+        spec.index = node.get<unsigned>("index");
+        spec.nx = node.get<int>("nx");
+        spec.ny = node.get<int>("ny");
+        std::vector<unsigned> size;
+        for(const auto& child : node.get_child("groesse"))
+            size.push_back(child.second.get_value<unsigned>());
+        if(size.size() != 2)
+            throw std::runtime_error("'groesse' must be [width, height]");
+        spec.width = size[0];
+        spec.height = size[1];
+        spec.border = node.get<unsigned>("rand", 0);
+        if(spec.border > 64)
+            throw std::runtime_error("'rand' must be at most 64");
+        spec.image = (dir / node.get<std::string>(imageKey)).string();
+        return spec;
+    }
+
+    /// Scale up without filtering
+    PixelBufferBGRA upscale(const PixelBufferBGRA& src, unsigned factor)
+    {
+        PixelBufferBGRA result(src.getWidth() * factor, src.getHeight() * factor);
+        for(unsigned y = 0; y < result.getHeight(); y++)
+        {
+            for(unsigned x = 0; x < result.getWidth(); x++)
+                result.set(x, y, src.get(x / factor, y / factor));
+        }
+        return result;
+    }
+
+    PixelBufferBGRA crop(const PixelBufferBGRA& src, const Position& pos, const Extent& size)
+    {
+        PixelBufferBGRA result(size.x, size.y);
+        for(unsigned y = 0; y < size.y; y++)
+        {
+            for(unsigned x = 0; x < size.x; x++)
+                result.set(x, y, src.get(pos.x + x, pos.y + y));
+        }
+        return result;
+    }
+
+    /// Alpha blend src over dst (straight alpha)
+    ColorBGRA blendOver(ColorBGRA src, ColorBGRA dst)
+    {
+        const unsigned sa = src.getAlpha();
+        if(sa == 0xFF || dst.getAlpha() == 0)
+            return src;
+        if(sa == 0)
+            return dst;
+        const unsigned da = dst.getAlpha() * (255 - sa) / 255;
+        const unsigned outA = sa + da;
+        const auto mix = [&](uint8_t s, uint8_t d) { return static_cast<uint8_t>((s * sa + d * da) / outA); };
+        return ColorBGRA(mix(src.getBlue(), dst.getBlue()), mix(src.getGreen(), dst.getGreen()),
+                         mix(src.getRed(), dst.getRed()), static_cast<uint8_t>(outA));
+    }
+
+    /// HD version of the layers of one bitmap item: image, player color (player bitmaps only), both in the size of
+    /// the visible area of the item times factor
+    struct ItemLayers
+    {
+        PixelBufferBGRA image, player;
+        /// Image extends this many HD pixels beyond the visible area of the item on each side
+        int border = 0;
+        /// Light map of the whole HD image (wall light), its texel (0, 0) at lightPos of image
+        std::optional<PixelBufferBGRA> light;
+        Position lightPos;
+        /// G-buffer maps of the whole HD image, at lightPos like the light map
+        std::optional<PixelBufferBGRA> height, normal;
+    };
+
+    /// Load an HD image and check its size. Returns false (with warning) if it cannot be used.
+    bool loadChecked(const LayerSpec& spec, const std::string& path, unsigned factor, PixelBufferBGRA& out)
+    {
+        try
+        {
+            out = loadPng(path);
+        } catch(const std::exception& e)
+        {
+            spec.warn(e.what());
+            return false;
+        }
+        if(out.getWidth() != (spec.width + 2 * spec.border) * factor
+           || out.getHeight() != (spec.height + 2 * spec.border) * factor)
+        {
+            spec.warn(path + " must have the size of the original (plus 2 * rand) times " + std::to_string(factor));
+            return false;
+        }
+        return true;
+    }
+
+    /// Blur of one channel (separable Gaussian, edge pixels repeated)
+    void blurChannel(std::vector<float>& data, unsigned w, unsigned h, float sigma)
+    {
+        const int radius = std::max(1, static_cast<int>(std::ceil(2.f * sigma)));
+        std::vector<float> kernel(2 * radius + 1);
+        float sum = 0.f;
+        for(int i = -radius; i <= radius; i++)
+        {
+            kernel[i + radius] = std::exp(-0.5f * float(i * i) / (sigma * sigma));
+            sum += kernel[i + radius];
+        }
+        for(float& k : kernel)
+            k /= sum;
+        std::vector<float> tmp(data.size());
+        for(unsigned y = 0; y < h; y++)
+        {
+            for(unsigned x = 0; x < w; x++)
+            {
+                float acc = 0.f;
+                for(int i = -radius; i <= radius; i++)
+                    acc += kernel[i + radius]
+                           * data[y * w + std::clamp(static_cast<int>(x) + i, 0, static_cast<int>(w) - 1)];
+                tmp[y * w + x] = acc;
+            }
+        }
+        for(unsigned y = 0; y < h; y++)
+        {
+            for(unsigned x = 0; x < w; x++)
+            {
+                float acc = 0.f;
+                for(int i = -radius; i <= radius; i++)
+                    acc +=
+                      kernel[i + radius] * tmp[std::clamp(static_cast<int>(y) + i, 0, static_cast<int>(h) - 1) * w + x];
+                data[y * w + x] = acc;
+            }
+        }
+    }
+
+    /// The mask of the player color is the one of the original, enlarged without filtering (blocks of factor x factor
+    /// pixels: stepped edges, stepped shades, e.g. the cloth of a flag). Softened: shades and coverage are blurred by
+    /// about half a block, the shades by the covered part only, so no dark edge appears. Level 0 keeps the mask.
+    PixelBufferBGRA smoothPlayerMask(const PixelBufferBGRA& mask, unsigned factor, unsigned level)
+    {
+        if(level == 0 || factor < 2)
+            return mask;
+        const unsigned w = mask.getWidth(), h = mask.getHeight();
+        std::vector<float> value(size_t(w) * h, 0.f), cover(size_t(w) * h, 0.f);
+        for(unsigned i = 0; i < w * h; i++)
+        {
+            const ColorBGRA px = mask.get(i);
+            if(px.getRed() && px.getAlpha())
+            {
+                value[i] = float(px.getRed());
+                cover[i] = 1.f;
+            }
+        }
+        const float sigma = float(factor) * (level == 1 ? 0.35f : 0.6f);
+        blurChannel(value, w, h, sigma);
+        blurChannel(cover, w, h, sigma);
+        PixelBufferBGRA result(w, h);
+        for(unsigned i = 0; i < w * h; i++)
+        {
+            if(cover[i] < 0.02f)
+                continue;
+            const float t = std::clamp((cover[i] - 0.15f) / 0.7f, 0.f, 1.f);
+            const auto v = static_cast<uint8_t>(std::clamp(value[i] / cover[i] + 0.5f, 1.f, 255.f));
+            // Round half up of a non-negative value, lround would change exact halves
+            // NOLINTNEXTLINE(bugprone-incorrect-roundings)
+            result.set(i, ColorBGRA(v, v, v, static_cast<uint8_t>(t * t * (3.f - 2.f * t) * 255.f + 0.5f)));
+        }
+        return result;
+    }
+
+    /// Player color mask (gray value 64/128/192/255 = player color shade 0-3) to the colors of the original
+    PixelBufferBGRA playerMaskToColors(const PixelBufferBGRA& rawMask, unsigned factor)
+    {
+        const PixelBufferBGRA mask = smoothPlayerMask(rawMask, factor, state().playerSmooth);
+        const libsiedler2::ArchivItem_Palette* palette = LOADER.getPaletteN("colors");
+        PixelBufferBGRA result(mask.getWidth(), mask.getHeight());
+        for(unsigned i = 0; i < unsigned(mask.getWidth()) * mask.getHeight(); i++)
+        {
+            const ColorBGRA px = mask.get(i);
+            const unsigned value = px.getRed();
+            if(value == 0 || px.getAlpha() == 0)
+                continue;
+            const float shade = std::clamp(value / 64.f - 1.f, 0.f, 3.f);
+            const auto lower = static_cast<unsigned>(shade);
+            const unsigned upper = std::min(lower + 1u, 3u);
+            const float t = shade - lower;
+            const libsiedler2::ColorRGB c0 = palette->get(128 + lower), c1 = palette->get(128 + upper);
+            // Round half up of a non-negative value (see above)
+            // NOLINTNEXTLINE(bugprone-incorrect-roundings)
+            const auto lerp = [t](uint8_t a, uint8_t b) { return static_cast<uint8_t>(a + (b - a) * t + 0.5f); };
+            const unsigned alpha = std::min(255u, value * 4) * px.getAlpha() / 255;
+            result.set(i, ColorBGRA(lerp(c0.b, c1.b), lerp(c0.g, c1.g), lerp(c0.r, c1.r), alpha));
+        }
+        return result;
+    }
+
+    ItemLayers getItemLayers(const glBitmapItem& item, const LayerSpec* spec, unsigned factor)
+    {
+        const Extent hdSize(item.size.x * factor, item.size.y * factor);
+        const Position hdPos(item.pos.x * static_cast<int>(factor), item.pos.y * static_cast<int>(factor));
+        ItemLayers layers;
+        PixelBufferBGRA hdImage;
+        if(spec && loadChecked(*spec, spec->image, factor, hdImage))
+        {
+            // The HD image starts spec->border pixels before the original bitmap
+            layers.border = static_cast<int>(spec->border * factor);
+            layers.image = crop(hdImage, hdPos, Extent(hdSize.x + 2 * layers.border, hdSize.y + 2 * layers.border));
+            const Extent imageSize(hdImage.getWidth(), hdImage.getHeight());
+            layers.light = loadLight(*spec, imageSize);
+            layers.height = loadHalfMap(*spec, spec->heightMap, "height", imageSize);
+            layers.normal = loadHalfMap(*spec, spec->normalMap, "normal", imageSize);
+            layers.lightPos = Position(-hdPos.x, -hdPos.y);
+        } else
+            spec = nullptr;
+
+        const libsiedler2::ArchivItem_Palette* pal5 = LOADER.getPaletteN("pal5");
+        const libsiedler2::ArchivItem_Palette* colors = LOADER.getPaletteN("colors");
+        if(!spec)
+        {
+            PixelBufferBGRA orig(item.size.x, item.size.y);
+            if(item.type == glBitmapItemType::PlayerBitmap)
+            {
+                dynamic_cast<libsiedler2::ArchivItem_Bitmap_Player*>(item.bmp)->print(
+                  orig, colors, 128, 0, 0, item.pos.x, item.pos.y, item.size.x, item.size.y, false);
+            } else
+            {
+                dynamic_cast<libsiedler2::baseArchivItem_Bitmap*>(item.bmp)->print(
+                  orig, pal5, 0, 0, item.pos.x, item.pos.y, item.size.x, item.size.y);
+            }
+            if(item.type == glBitmapItemType::ShadowBitmap)
+            {
+                // Same as glSmartBitmap::drawTo: every shadow pixel is black with alpha 0x40
+                for(unsigned i = 0; i < unsigned(orig.getWidth()) * orig.getHeight(); i++)
+                {
+                    if(orig.get(i).getAlpha())
+                        orig.set(i, ColorBGRA(0, 0, 0, 0x40));
+                }
+            }
+            layers.image = upscale(orig, factor);
+        }
+
+        if(item.type == glBitmapItemType::PlayerBitmap)
+        {
+            PixelBufferBGRA hdPlayer;
+            if(spec && !spec->player.empty() && loadChecked(*spec, spec->player, factor, hdPlayer))
+                layers.player = playerMaskToColors(crop(hdPlayer, hdPos, hdSize), factor);
+            else
+            {
+                PixelBufferBGRA orig(item.size.x, item.size.y);
+                dynamic_cast<libsiedler2::ArchivItem_Bitmap_Player*>(item.bmp)->print(
+                  orig, colors, 128, 0, 0, item.pos.x, item.pos.y, item.size.x, item.size.y, true);
+                layers.player = upscale(orig, factor);
+            }
+        }
+        return layers;
+    }
+
+    /// Give transparent pixels the color of an opaque neighbour, so filtering does not darken the edges
+    void bleedColors(PixelBufferBGRA& buffer)
+    {
+        const int w = buffer.getWidth(), h = buffer.getHeight();
+        for(unsigned step = 0; step < BLEED_STEPS; step++)
+        {
+            PixelBufferBGRA src = buffer;
+            for(int y = 0; y < h; y++)
+            {
+                for(int x = 0; x < w; x++)
+                {
+                    if(src.get(x, y).getAlpha() || buffer.get(x, y).asValue())
+                        continue;
+                    for(const Position d : {Position(-1, 0), Position(1, 0), Position(0, -1), Position(0, 1)})
+                    {
+                        const Position p(x + d.x, y + d.y);
+                        if(p.x < 0 || p.y < 0 || p.x >= w || p.y >= h)
+                            continue;
+                        ColorBGRA clr = src.get(p.x, p.y);
+                        if(!clr.asValue())
+                            continue;
+                        clr.setAlpha(0);
+                        buffer.set(x, y, clr);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    std::optional<Texture> createTexture(const glSmartBitmap& bmp, Area area)
+    {
+        const SpecMap& byBitmap = state().byBitmap[idx(area)];
+        unsigned factor = 0, margin = 0;
+        for(const glBitmapItem& item : bmp.getItems())
+        {
+            const auto it = byBitmap.find(item.bmp);
+            if(it != byBitmap.end())
+            {
+                factor = std::max(factor, it->second->factor);
+                margin = std::max(margin, it->second->border);
+            }
+        }
+        if(!factor)
+            return std::nullopt;
+
+        // HD area of the original sprite, and of the whole texture region including the margin for soft edges
+        const Extent size(bmp.getSize().x * factor, bmp.getSize().y * factor);
+        const unsigned hdMargin = margin * factor;
+        const Extent regionSize(size.x + 2 * hdMargin, size.y + 2 * hdMargin);
+        const Position origin = bmp.getOrigin();
+        const bool hasPlayer = bmp.isPlayer();
+        const unsigned playerX = regionSize.x + PLAYER_GAP;
+        const Extent reqSize(hasPlayer ? playerX + regionSize.x : regionSize.x, regionSize.y);
+        const Extent bufSize = VIDEODRIVER.calcPreferredTextureSize(reqSize);
+        PixelBufferBGRA buffer(bufSize.x, bufSize.y);
+        HalfMap light = makeLightMap(bufSize);
+        GeometryMaps geometry(bufSize);
+
+        // Same composition as glSmartBitmap::drawTo, in HD
+        for(const glBitmapItem& item : bmp.getItems())
+        {
+            if(item.size.x == 0 || item.size.y == 0)
+                continue;
+            const auto it = byBitmap.find(item.bmp);
+            const LayerSpec* spec = it != byBitmap.end() ? it->second : nullptr;
+            if(spec && spec->factor != factor)
+            {
+                spec->warn("factor differs from the other layers of the sprite");
+                spec = nullptr;
+            }
+            const ItemLayers layers = getItemLayers(item, spec, factor);
+            const Position offset(
+              (origin.x - item.origin.x) * static_cast<int>(factor) + static_cast<int>(hdMargin) - layers.border,
+              (origin.y - item.origin.y) * static_cast<int>(factor) + static_cast<int>(hdMargin) - layers.border);
+            if(layers.light)
+                light.put(*layers.light, offset + layers.lightPos);
+            if(item.type != glBitmapItemType::ShadowBitmap)
+                geometry.put(layers.height, layers.normal, offset + layers.lightPos);
+            for(unsigned y = 0; y < layers.image.getHeight(); y++)
+            {
+                for(unsigned x = 0; x < layers.image.getWidth(); x++)
+                {
+                    const ColorBGRA src = layers.image.get(x, y);
+                    if(!src.getAlpha())
+                        continue;
+                    const unsigned bx = offset.x + x, by = offset.y + y;
+                    if(item.type == glBitmapItemType::ShadowBitmap)
+                    {
+                        if(!buffer.get(bx, by).getAlpha())
+                            buffer.set(bx, by, ColorBGRA(0, 0, 0, src.getAlpha()));
+                        continue;
+                    }
+                    buffer.set(bx, by, blendOver(src, buffer.get(bx, by)));
+                    // A later image covers the player color of the earlier ones
+                    if(hasPlayer)
+                        buffer.set(bx + playerX, by, ColorBGRA());
+                }
+            }
+            if(item.type == glBitmapItemType::PlayerBitmap)
+            {
+                for(unsigned y = 0; y < layers.player.getHeight(); y++)
+                {
+                    for(unsigned x = 0; x < layers.player.getWidth(); x++)
+                    {
+                        const ColorBGRA src = layers.player.get(x, y);
+                        if(!src.getAlpha())
+                            continue;
+                        const unsigned bx = offset.x + layers.border + x + playerX, by = offset.y + layers.border + y;
+                        buffer.set(bx, by, blendOver(src, buffer.get(bx, by)));
+                    }
+                }
+            }
+        }
+        bleedColors(buffer);
+
+        Texture result;
+        result.texture = uploadTexture(buffer);
+        if(!result.texture)
+            return std::nullopt;
+        if(light.used)
+            result.lightTexture = light.upload(bufSize, result.lightScale);
+        geometry.upload(bufSize, result.heightTexture, result.normalTexture, result.geometryScale);
+
+        // Layout as in glSmartBitmap::generateTexture:
+        //  0--3  4--7
+        //  |  |  |  |
+        //  1--2  5--6
+        // 0-3 cover the original sprite (without margin), 4-7 the whole player color region (drawRect extends the
+        // vertices by the margin, see extendToMargin)
+        auto& tc = result.texCoords;
+        const PointF texSize(bufSize);
+        tc[0] = PointF::all(static_cast<float>(hdMargin)) / texSize;
+        tc[2] = (PointF(size) + PointF::all(static_cast<float>(hdMargin))) / texSize;
+        tc[1] = PointF(tc[0].x, tc[2].y);
+        tc[3] = PointF(tc[2].x, tc[0].y);
+        result.margin = static_cast<int>(margin);
+        if(hasPlayer)
+        {
+            tc[4] = PointF(playerX / texSize.x, 0);
+            tc[6] = PointF((playerX + regionSize.x) / texSize.x, regionSize.y / texSize.y);
+            tc[5] = PointF(tc[4].x, tc[6].y);
+            tc[7] = PointF(tc[6].x, tc[4].y);
+        }
+        return result;
+    }
+    /// Shadow drawn on its own (glArchivItem_Bitmap with BobType::BitmapShadow): the original texture is opaque and
+    /// gets its strength from the color of the draw call (COLOR_SHADOW, alpha 0x40). The HD shadow has alpha 0x40 at
+    /// full strength (as in glSmartBitmap), so its alpha is scaled by 4 here. The soft edges beyond the original
+    /// (rand) stay in the texture, see DirectTexture::margin.
+    std::optional<DirectTexture> createDirectShadow(const LayerSpec& spec, const PixelBufferBGRA& hdImage)
+    {
+        const unsigned factor = spec.factor;
+        const Extent size(hdImage.getWidth(), hdImage.getHeight());
+        const Extent texSize = VIDEODRIVER.calcPreferredTextureSize(size);
+        PixelBufferBGRA buffer(texSize.x, texSize.y);
+        for(unsigned y = 0; y < size.y; y++)
+        {
+            for(unsigned x = 0; x < size.x; x++)
+            {
+                const unsigned alpha = std::min(255u, hdImage.get(x, y).getAlpha() * 4u);
+                if(alpha)
+                    buffer.set(x, y, ColorBGRA(0, 0, 0, static_cast<uint8_t>(alpha)));
+            }
+        }
+        DirectTexture result;
+        result.texture = uploadTexture(buffer);
+        if(!result.texture)
+            return std::nullopt;
+        result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
+        result.margin = static_cast<int>(spec.border);
+        return result;
+    }
+
+    std::optional<DirectTexture> createDirectTexture(const libsiedler2::ArchivItem_BitmapBase& bmp,
+                                                     const LayerSpec& spec)
+    {
+        const unsigned factor = spec.factor;
+        PixelBufferBGRA hdImage;
+        if(!loadChecked(spec, spec.image, factor, hdImage))
+            return std::nullopt;
+        if(bmp.getBobType() == libsiedler2::BobType::BitmapShadow)
+            return createDirectShadow(spec, hdImage);
+        const int border = static_cast<int>(spec.border * factor);
+        const Extent size(spec.width * factor, spec.height * factor);
+        const PixelBufferBGRA image = crop(hdImage, Position(border, border), size);
+
+        const bool isPlayer = bmp.getBobType() == libsiedler2::BobType::BitmapPlayer;
+        // Like the original texture: player color part in the right half
+        const Extent partSize = VIDEODRIVER.calcPreferredTextureSize(Extent(size.x + PLAYER_GAP, size.y));
+        PixelBufferBGRA buffer(isPlayer ? 2 * partSize.x : partSize.x, partSize.y);
+        for(unsigned y = 0; y < size.y; y++)
+        {
+            for(unsigned x = 0; x < size.x; x++)
+                buffer.set(x, y, image.get(x, y));
+        }
+        if(isPlayer)
+        {
+            const auto& playerBmp = dynamic_cast<const libsiedler2::ArchivItem_Bitmap_Player&>(bmp);
+            PixelBufferBGRA player, hdPlayer;
+            if(!spec.player.empty() && loadChecked(spec, spec.player, factor, hdPlayer))
+                player = playerMaskToColors(crop(hdPlayer, Position(border, border), size), factor);
+            else
+            {
+                PixelBufferBGRA orig(spec.width, spec.height);
+                playerBmp.print(orig, LOADER.getPaletteN("colors"), 128, 0, 0, 0, 0, 0, 0, true);
+                player = upscale(orig, factor);
+            }
+            for(unsigned y = 0; y < size.y; y++)
+            {
+                for(unsigned x = 0; x < size.x; x++)
+                    buffer.set(partSize.x + x, y, player.get(x, y));
+            }
+        }
+        bleedColors(buffer);
+
+        DirectTexture result;
+        result.texture = uploadTexture(buffer);
+        if(!result.texture)
+            return std::nullopt;
+        const Extent imageSize(hdImage.getWidth(), hdImage.getHeight());
+        const Extent bufSize(buffer.getWidth(), buffer.getHeight());
+        if(const auto map = loadLight(spec, imageSize))
+        {
+            HalfMap light = makeLightMap(bufSize);
+            light.put(*map, Position(-border, -border));
+            result.lightTexture = light.upload(bufSize, result.lightScale);
+        }
+        GeometryMaps geometry(bufSize);
+        geometry.put(loadHalfMap(spec, spec.heightMap, "height", imageSize),
+                     loadHalfMap(spec, spec.normalMap, "normal", imageSize), Position(-border, -border));
+        geometry.upload(bufSize, result.heightTexture, result.normalTexture, result.geometryScale);
+        result.texSize = PointF(buffer.getWidth(), buffer.getHeight()) / static_cast<float>(factor);
+        return result;
+    }
+    /// Item at index of the archive the indices of the entries refer to. A BOB file (carrier.bob, jobs.bob, boat.bob)
+    /// is loaded as a single ArchivItem_Bob: its bodies and overlays are the items of that one, as returned by getBody
+    /// and getOverlay
+    const libsiedler2::ArchivItem* getBitmapItem(const libsiedler2::Archiv& archive, const unsigned index)
+    {
+        if(archive.size() == 1)
+        {
+            if(const auto* bob = dynamic_cast<const libsiedler2::ArchivItem_Bob*>(archive[0]))
+                return bob->get(index);
+        }
+        return archive.get(index);
+    }
+
+    /// Map the layer to the bitmap of the archive if it matches
+    void resolveSpec(LayerSpec& spec, const libsiedler2::Archiv& archive)
+    {
+        const auto* bmp = dynamic_cast<const libsiedler2::ArchivItem_BitmapBase*>(getBitmapItem(archive, spec.index));
+        if(!bmp)
+        {
+            spec.warn("no bitmap at this index");
+            return;
+        }
+        if(spec.isShadow && spec.owner >= 0 && !state().specs[spec.owner].bitmap)
+        {
+            spec.warn("the building of this entry is not the one in the archive");
+            return;
+        }
+        if(bmp->getWidth() != spec.width || bmp->getHeight() != spec.height || bmp->getNx() != spec.nx
+           || bmp->getNy() != spec.ny)
+        {
+            spec.warn("size or origin differ from the original");
+            return;
+        }
+        spec.bitmap = bmp;
+        state().byBitmap[idx(spec.area)][bmp] = &spec;
+    }
+
+    void unresolveSpec(LayerSpec& spec)
+    {
+        if(!spec.bitmap)
+            return;
+        SpecMap& byBitmap = state().byBitmap[idx(spec.area)];
+        const auto it = byBitmap.find(spec.bitmap);
+        if(it != byBitmap.end() && it->second == &spec)
+            byBitmap.erase(it);
+        spec.bitmap = nullptr;
+    }
+} // namespace
+
+const char* getAreaName(Area area)
+{
+    return area == Area::World ? "welt" : "ui";
+}
+
+std::optional<Area> parseAreaName(const std::string& name)
+{
+    for(const Area area : {Area::World, Area::Ui})
+    {
+        if(name == getAreaName(area))
+            return area;
+    }
+    return std::nullopt;
+}
+
+bool load(const std::string& dir)
+{
+    const boost::filesystem::path dirPath(dir);
+    const std::string descPath = (dirPath / "hd.json").string();
+    if(!isPngSupported())
+    {
+        LOG.write("HD assets: this build cannot load PNG files (RTTR_HD_ASSETS is off)\n");
+        return false;
+    }
+    std::vector<LayerSpec> specs;
+    unsigned numEntries = 0, numLightMaps = 0, numHeightMaps = 0, numNormalMaps = 0;
+    float lightRange = DEFAULT_LIGHT_RANGE;
+    try
+    {
+        boost::property_tree::ptree tree;
+        boost::property_tree::read_json(descPath, tree);
+        if(tree.get<int>("version") != 1)
+            throw std::runtime_error("unsupported version");
+        // Wall light: range of the light maps, a broken value keeps the default (the maps stay usable)
+        if(const auto range = tree.get_optional<std::string>("licht_bereich"))
+            lightRange = parseLightRange(*range);
+        for(const auto& child : tree.get_child("eintraege"))
+        {
+            const boost::property_tree::ptree& entry = child.second;
+            numEntries++;
+            LayerSpec spec = readLayer(entry, dirPath, "ebenen.bild");
+            spec.factor = entry.get<unsigned>("faktor");
+            if(spec.factor == 0 || spec.factor > 16)
+                throw std::runtime_error("'faktor' must be in [1, 16]");
+            // Optional, packages without it are for the world
+            const auto area = parseAreaName(entry.get<std::string>("bereich", getAreaName(Area::World)));
+            if(!area)
+                throw std::runtime_error("'bereich' must be 'welt' or 'ui'");
+            spec.area = *area;
+            if(const auto player = entry.get_optional<std::string>("ebenen.spieler"))
+                spec.player = (dirPath / *player).string();
+            // Wall light (optional): on the top level of the entry, not in "ebenen"
+            if(const auto light = entry.get_optional<std::string>("licht"))
+            {
+                spec.light = (dirPath / *light).string();
+                numLightMaps++;
+            }
+            // G-buffer (optional, independent of each other): also on the top level
+            if(const auto height = entry.get_optional<std::string>("hoehe"))
+            {
+                spec.heightMap = (dirPath / *height).string();
+                numHeightMaps++;
+            }
+            if(const auto normal = entry.get_optional<std::string>("normale"))
+            {
+                spec.normalMap = (dirPath / *normal).string();
+                numNormalMaps++;
+            }
+            // The building layer first: the shadow is resolved after it (owner)
+            specs.push_back(spec);
+            if(const auto shadowNode = entry.get_child_optional("schatten"))
+            {
+                LayerSpec shadow = readLayer(*shadowNode, dirPath, "bild");
+                shadow.factor = spec.factor;
+                shadow.area = spec.area;
+                shadow.isShadow = true;
+                shadow.owner = static_cast<int>(specs.size()) - 1;
+                specs.push_back(shadow);
+            }
+        }
+    } catch(const std::exception& e)
+    {
+        LOG.write("HD assets: cannot load %1%: %2%\n") % descPath % e.what();
+        return false;
+    }
+    unload();
+    State& s = state();
+    s.specs = std::move(specs);
+    s.numEntries = numEntries;
+    s.numLightMaps = numLightMaps;
+    s.numHeightMaps = numHeightMaps;
+    s.numNormalMaps = numNormalMaps;
+    s.lightRange = lightRange;
+    s.loaded = true;
+    s.dir = dir;
+    s.shown = true;
+    // Archives loaded before the package (menus, or the previous game)
+    for(LayerSpec& spec : s.specs)
+    {
+        try
+        {
+            spec.resId = ResourceId::make(spec.archive);
+        } catch(const std::exception&)
+        {
+            spec.warn("invalid archive name");
+            continue;
+        }
+        if(const libsiedler2::Archiv* archive = LOADER.findArchive(*spec.resId))
+            resolveSpec(spec, *archive);
+    }
+    LOG.write("HD assets: %1% entries from %2%, the HD key switches HD on and off\n") % s.numEntries % descPath;
+    return true;
+}
+
+void unload()
+{
+    State& s = state();
+    deleteTextures();
+    for(SpecMap& byBitmap : s.byBitmap)
+        byBitmap.clear();
+    s.specs.clear();
+    s.numEntries = 0;
+    s.numLightMaps = 0;
+    s.numHeightMaps = s.numNormalMaps = 0;
+    s.geometryBytes = 0;
+    s.lightRange = DEFAULT_LIGHT_RANGE;
+    s.loaded = s.shown = false;
+    s.dir.clear();
+}
+
+bool isLoaded()
+{
+    return state().loaded;
+}
+
+const std::string& getDir()
+{
+    return state().dir;
+}
+
+bool isShown()
+{
+    return state().shown;
+}
+
+void setShown(bool shown)
+{
+    state().shown = shown && state().loaded;
+}
+
+unsigned getPlayerSmooth()
+{
+    return state().playerSmooth;
+}
+
+void setPlayerSmooth(unsigned level)
+{
+    level = std::min(level, 2u);
+    if(level == state().playerSmooth)
+        return;
+    state().playerSmooth = level;
+    // The textures made so far have the old mask: they are made again on first use
+    if(state().loaded)
+        releaseGl(true);
+}
+
+bool toggle()
+{
+    if(!state().loaded)
+        return false;
+    setShown(!state().shown);
+    return true;
+}
+
+bool isAreaEnabled(Area area)
+{
+    return state().areaEnabled[idx(area)];
+}
+
+void setAreaEnabled(Area area, bool enabled)
+{
+    state().areaEnabled[idx(area)] = enabled;
+}
+
+bool isActive()
+{
+    const State& s = state();
+    return s.shown && s.areaEnabled[idx(s.currentArea)];
+}
+
+float getLightRange()
+{
+    return state().lightRange;
+}
+
+unsigned getNumLightMaps()
+{
+    return state().numLightMaps;
+}
+
+unsigned getNumHeightMaps()
+{
+    return state().numHeightMaps;
+}
+
+unsigned getNumNormalMaps()
+{
+    return state().numNormalMaps;
+}
+
+size_t getGeometryBytes()
+{
+    return state().geometryBytes;
+}
+
+float parseLightRange(const std::optional<std::string>& value)
+{
+    if(!value)
+        return DEFAULT_LIGHT_RANGE;
+    // Independent of the locale of the game (decimal point)
+    std::istringstream stream(*value);
+    stream.imbue(std::locale::classic());
+    float range = 0.f;
+    if(stream >> range && stream.peek() == std::char_traits<char>::eof() && range > 0.f && range <= MAX_LIGHT_RANGE)
+        return range;
+    LOG.write("HD assets: 'licht_bereich' must be a number in (0, %1%], using %2%\n") % MAX_LIGHT_RANGE
+      % DEFAULT_LIGHT_RANGE;
+    return DEFAULT_LIGHT_RANGE;
+}
+
+unsigned getNumEntries()
+{
+    return state().numEntries;
+}
+
+unsigned getNumResolved()
+{
+    size_t result = 0;
+    for(const SpecMap& byBitmap : state().byBitmap)
+        result += byBitmap.size();
+    return static_cast<unsigned>(result);
+}
+
+WorldScope::WorldScope() : prevArea_(state().currentArea)
+{
+    state().currentArea = Area::World;
+}
+
+WorldScope::~WorldScope()
+{
+    state().currentArea = prevArea_;
+}
+
+void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive)
+{
+    State& s = state();
+    if(!s.loaded)
+        return;
+    bool found = false;
+    for(LayerSpec& spec : s.specs)
+    {
+        if(spec.resId != id)
+            continue;
+        unresolveSpec(spec);
+        resolveSpec(spec, archive);
+        found = true;
+    }
+    // HD textures may be made from bitmaps of the replaced archive: create them again (preload or on first use)
+    if(found)
+        deleteTextures();
+}
+
+void preload(const std::vector<glSmartBitmap*>& sprites)
+{
+    State& s = state();
+    if(!s.loaded)
+        return;
+    const auto start = std::chrono::steady_clock::now();
+    deleteTextures();
+    s.uploadedBytes = s.geometryBytes = 0;
+    unsigned numTextures = 0;
+
+    // Sprites of the world
+    const unsigned world = idx(Area::World);
+    std::unordered_set<const libsiedler2::ArchivItem_BitmapBase*> inSprites;
+    for(const glSmartBitmap* sprite : sprites)
+    {
+        bool hasLayer = false;
+        for(const glBitmapItem& item : sprite->getItems())
+        {
+            inSprites.insert(item.bmp);
+            hasLayer |= s.byBitmap[world].count(item.bmp) > 0;
+        }
+        if(!hasLayer)
+            continue;
+        const auto it = s.textures[world].emplace(sprite, createTexture(*sprite, Area::World)).first;
+        numTextures += it->second ? 1 : 0;
+    }
+    // Bitmaps drawn on their own: everything in the UI, in the world only what is not part of a sprite
+    for(const Area area : {Area::World, Area::Ui})
+    {
+        for(const auto& [bmp, spec] : s.byBitmap[idx(area)])
+        {
+            if(area == Area::World && inSprites.count(bmp))
+                continue;
+            const auto it = s.directTextures[idx(area)].emplace(bmp, createDirectTexture(*bmp, *spec)).first;
+            numTextures += it->second ? 1 : 0;
+        }
+    }
+    const auto ms =
+      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    LOG.write("HD assets: %1% layers match the loaded graphics, %2% textures (%3% MiB) preloaded in %4% ms\n")
+      % getNumResolved() % numTextures % ((s.uploadedBytes + (1u << 19)) >> 20) % ms;
+    if(s.geometryBytes)
+        LOG.write("HD assets: G-buffer maps (height, normal) %1% KiB of them\n") % ((s.geometryBytes + 512u) >> 10);
+}
+
+const Texture* getTexture(const glSmartBitmap& bmp)
+{
+    State& s = state();
+    const Area area = s.currentArea;
+    if(!isActive() || s.byBitmap[idx(area)].empty())
+        return nullptr;
+    auto& textures = s.textures[idx(area)];
+    auto it = textures.find(&bmp);
+    if(it == textures.end())
+        it = textures.emplace(&bmp, createTexture(bmp, area)).first;
+    return it->second ? &*it->second : nullptr;
+}
+
+const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& bmp)
+{
+    State& s = state();
+    if(!isActive())
+        return nullptr;
+    const unsigned area = idx(s.currentArea);
+    const auto spec = s.byBitmap[area].find(&bmp);
+    if(spec == s.byBitmap[area].end())
+        return nullptr;
+    auto& textures = s.directTextures[area];
+    auto it = textures.find(&bmp);
+    if(it == textures.end())
+        it = textures.emplace(&bmp, createDirectTexture(bmp, *spec->second)).first;
+    return it->second ? &*it->second : nullptr;
+}
+
+void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea)
+{
+    extendToMargin(texture.margin, size, dstArea, srcArea);
+}
+
+void extendToMargin(const int m, const Extent& size, Rect& dstArea, Rect& srcArea)
+{
+    if(!m)
+        return;
+    // Only at the edges of the sprite, not where drawPercent cuts it
+    if(srcArea.left == 0)
+    {
+        srcArea.left -= m;
+        dstArea.left -= m;
+    }
+    if(srcArea.top == 0)
+    {
+        srcArea.top -= m;
+        dstArea.top -= m;
+    }
+    if(srcArea.right == static_cast<int>(size.x))
+    {
+        srcArea.right += m;
+        dstArea.right += m;
+    }
+    if(srcArea.bottom == static_cast<int>(size.y))
+    {
+        srcArea.bottom += m;
+        dstArea.bottom += m;
+    }
+}
+
+void forget(const glSmartBitmap& bmp)
+{
+    for(auto& textures : state().textures)
+    {
+        if(textures.empty())
+            continue;
+        const auto it = textures.find(&bmp);
+        if(it == textures.end())
+            continue;
+        if(it->second)
+            VIDEODRIVER.deleteTexture(it->second->texture);
+        textures.erase(it);
+    }
+}
+
+} // namespace hdAssets

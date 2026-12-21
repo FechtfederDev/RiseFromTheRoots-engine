@@ -15,6 +15,7 @@
 #include "commonDefines.h"
 #include "convertSounds.h"
 #include "files.h"
+#include "hd/HdAssets.h"
 #include "helpers/EnumRange.h"
 #include "helpers/Range.h"
 #include "helpers/containerUtils.h"
@@ -132,6 +133,12 @@ libsiedler2::Archiv& Loader::getArchive(const ResourceId& file)
 {
     RTTR_Assert(helpers::contains(files_, file));
     return files_[file].archive;
+}
+
+const libsiedler2::Archiv* Loader::findArchive(const ResourceId& file) const
+{
+    const auto it = files_.find(file);
+    return it == files_.end() ? nullptr : &it->second.archive;
 }
 
 glArchivItem_Bob* Loader::getBob(const ResourceId& file)
@@ -1012,6 +1019,9 @@ void Loader::fillCaches()
         }
     }
 
+    // HD graphics (--hd) for the sprites, now instead of on first use
+    hdAssets::preload(stp->getItems());
+
     if(SETTINGS.video.sharedTextures)
     {
         // generate mega texture
@@ -1117,7 +1127,8 @@ bool Loader::loadImpl(const T& resIdOrPath, const libsiedler2::ArchivItem_Palett
         logger_.write(_("Failed to resolve resource %1%\n")) % resIdOrPath;
         return false;
     }
-    FileEntry& entry = files_[ResourceId::make(resIdOrPath)];
+    const ResourceId resId = ResourceId::make(resIdOrPath);
+    FileEntry& entry = files_[resId];
     // Do we really need to reload or can we reused the loaded version?
     if(entry.resolvedFile != resolvedFile)
     {
@@ -1130,6 +1141,8 @@ bool Loader::loadImpl(const T& resIdOrPath, const libsiedler2::ArchivItem_Palett
         }
         // Update how we loaded this
         entry.resolvedFile = resolvedFile;
+        // HD graphics (--hd) refer to the bitmaps of this archive
+        hdAssets::onArchiveLoaded(resId, entry.archive);
     }
     RTTR_Assert(!entry.archive.empty());
     return true;

@@ -1,0 +1,169 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "Rect.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+class glSmartBitmap;
+class ResourceId;
+namespace libsiedler2 {
+class Archiv;
+class ArchivItem_BitmapBase;
+} // namespace libsiedler2
+
+/// HD replacement textures for single graphics (archive + index), loaded from an HD package (--hd <dir>).
+///
+/// Size and origin of every graphic stay those of the original bitmap, the HD texture only has more pixels.
+/// Replacement happens per layer (image, player color, shadow) when a glSmartBitmap is drawn: a layer without
+/// a valid HD version is taken from the original (upscaled without filtering). Original textures stay loaded,
+/// so display can be switched between HD and original at any time (keys of graphicsMod::modKeys, capture command "hd").
+/// Every entry belongs to an area: the game world (drawn by GameWorldView) or the user interface (everything else).
+/// An entry is only used while its area is drawn, so a building in the world can get an HD texture while the same
+/// graphic in the building window stays original. Without a package nothing changes.
+namespace hdAssets {
+
+enum class Area : unsigned
+{
+    World,
+    Ui
+};
+constexpr unsigned NUM_AREAS = 2;
+/// Name of the area in the package ("welt", "ui")
+const char* getAreaName(Area area);
+/// Area from its name in the package or nullopt
+std::optional<Area> parseAreaName(const std::string& name);
+
+struct Texture
+{
+    unsigned texture = 0;
+    /// Same layout as glSmartBitmap::texCoords, 0-3 map to the area of the original sprite
+    std::array<PointF, 8> texCoords;
+    /// Soft edges (shadows) reach this many (logical) pixels beyond the original sprite on each side
+    int margin = 0;
+    /// Light map of the wall light (0: none, neutral) in the same layout at half the resolution, its texture
+    /// coordinate = that of the texture * lightScale
+    unsigned lightTexture = 0;
+    PointF lightScale = PointF(1.f, 1.f);
+    /// G-buffer maps in the layout of the light map (0: none, see GBUFFER_*): height above the foot (8 bit, nearest
+    /// neighbour) and normal (2 x 8 bit, linear), texture coordinate = that of the texture * geometryScale
+    unsigned heightTexture = 0;
+    unsigned normalTexture = 0;
+    PointF geometryScale = PointF(1.f, 1.f);
+};
+
+/// G-buffer (fields "hoehe" and "normale" next to "licht"): height of every texel
+/// above the foot of the sprite, 8 bit gray, value * GBUFFER_HEIGHT_STEP world pixels at zoom 1 (0 outside the
+/// silhouette); normal in image space (x right, y up), L = 127.5 + 127.5 * n_x, A = 127.5 + 127.5 * n_y, (128, 128)
+/// outside. Both half the size of the image like the light map and independent of each other. A sprite gets a map
+/// only if every image layer of it has a valid one (fallback per sprite): without a height map its height is that of
+/// a billboard (max(0, ny - y)), without a normal map (0, 0, 1).
+constexpr float GBUFFER_HEIGHT_STEP = 0.5f;
+constexpr uint8_t GBUFFER_NORMAL_NEUTRAL = 128;
+/// Number of entries of the loaded package with a height map and with a normal map
+unsigned getNumHeightMaps();
+unsigned getNumNormalMaps();
+/// Bytes of the G-buffer maps uploaded by the last preload (without mipmaps)
+size_t getGeometryBytes();
+
+/// Wall light (graphicsMod::wallLight): an entry may have a light map (field "licht" next to "ebenen", 8 bit gray,
+/// half the size of the image rounded up, texel (i, j) = block (2i..2i+1, 2j..2j+1), 128 = neutral). The head field
+/// "licht_bereich" is its range in stops (MAX_LIGHT_RANGE at most, DEFAULT_LIGHT_RANGE without it). A missing, broken
+/// or wrongly sized map leaves the graphic without light (neutral).
+constexpr float DEFAULT_LIGHT_RANGE = 1.f;
+constexpr float MAX_LIGHT_RANGE = 4.f;
+constexpr uint8_t LIGHT_NEUTRAL = 128;
+/// Range of the loaded package, DEFAULT_LIGHT_RANGE without one
+float getLightRange();
+/// Number of entries of the loaded package with a light map
+unsigned getNumLightMaps();
+/// Range from the text of "licht_bereich": DEFAULT_LIGHT_RANGE if missing or not a number in (0, MAX_LIGHT_RANGE]
+float parseLightRange(const std::optional<std::string>& value);
+
+/// Load the package description <dir>/hd.json and map its entries to the graphics loaded so far.
+/// Returns false on errors.
+bool load(const std::string& dir);
+/// Drop the package and all HD textures
+void unload();
+/// True if a package is loaded
+bool isLoaded();
+/// Folder of the loaded package (empty without one), for data of the package beyond the graphics
+const std::string& getDir();
+/// Main switch (HD key, graphicsMod::modKeys): true if a package is loaded and HD display is switched on
+bool isShown();
+void setShown(bool shown);
+/// Switch HD display on or off. Returns false (and does nothing) if no package is loaded
+bool toggle();
+/// Softening of the player color mask of the HD graphics (setting "hd_player_smooth"): 0 the mask of the original
+/// enlarged without filtering (blocks, stepped edges and shades, e.g. flags), 1 and 2 softened (about 0.35 and 0.6
+/// blocks). A change makes the textures again on first use.
+unsigned getPlayerSmooth();
+void setPlayerSmooth(unsigned level);
+/// Switch per area (default: on). HD is used in an area if the main switch and the switch of the area are on.
+bool isAreaEnabled(Area area);
+void setAreaEnabled(Area area, bool enabled);
+/// True if HD graphics are used for what is drawn right now (main switch, switch of the current area)
+bool isActive();
+/// Number of layers (images, shadows) of the package that matched a loaded original graphic
+unsigned getNumResolved();
+/// Number of entries of the package
+unsigned getNumEntries();
+
+/// While an instance exists, drawing belongs to the game world (else: user interface)
+class WorldScope
+{
+public:
+    WorldScope();
+    ~WorldScope();
+    WorldScope(const WorldScope&) = delete;
+    WorldScope& operator=(const WorldScope&) = delete;
+
+private:
+    Area prevArea_;
+};
+
+/// HD texture of a single bitmap drawn directly (glArchivItem_Bitmap, glArchivItem_Bitmap_Player)
+struct DirectTexture
+{
+    unsigned texture = 0;
+    /// Size of the whole texture in pixels of the original, i.e. texture coordinate = (position + margin) / texSize.
+    /// The player color part starts at half the width like in the original texture.
+    PointF texSize;
+    /// Soft edges (shadows drawn on their own) reach this many (logical) pixels beyond the original bitmap on each
+    /// side, the texture starts there
+    int margin = 0;
+    /// Light map of the wall light, see Texture
+    unsigned lightTexture = 0;
+    PointF lightScale = PointF(1.f, 1.f);
+    /// G-buffer maps, see Texture
+    unsigned heightTexture = 0;
+    unsigned normalTexture = 0;
+    PointF geometryScale = PointF(1.f, 1.f);
+};
+
+/// The loader (re)loaded the archive with this resource id: map the package entries to its bitmaps.
+/// Bitmaps of an archive loaded before under this id are forgotten.
+void onArchiveLoaded(const ResourceId& id, const libsiedler2::Archiv& archive);
+/// Create the HD textures of the given sprites and of the directly drawn bitmaps now instead of on first use
+/// (called after filling the sprite caches at game start)
+void preload(const std::vector<glSmartBitmap*>& sprites);
+/// HD texture for the given bitmap in the current area or nullptr if it has no HD layer (draw the original then)
+const Texture* getTexture(const glSmartBitmap& bmp);
+/// HD texture for a single bitmap in the current area or nullptr (draw the original then)
+const DirectTexture* getDirectTexture(const libsiedler2::ArchivItem_BitmapBase& bmp);
+/// The bitmap is reset or destroyed: drop its HD texture
+void forget(const glSmartBitmap& bmp);
+/// Extend the areas of a draw call by the margin of the texture at the edges of the sprite (size)
+void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea);
+/// Same for a single bitmap drawn directly with an HD texture that has a margin (DirectTexture::margin)
+void extendToMargin(int margin, const Extent& size, Rect& dstArea, Rect& srcArea);
+
+} // namespace hdAssets
