@@ -350,10 +350,11 @@ float naturalScree(vec2 g, float coarse)
         openWater = naturalOpenWater * (1.0 - (1.0 - NATURAL_CALM_SHEEN) * (1.0 - naturalOpen));
 #if WATER_SURF
     // Lapping at the rim of calm water (water_natural rim): low crests like those of the surf, without foam, roll in
-    // along the shore in pieces and reach the water line when it runs up, faded in from the line and out with the zoom
+    // along the shore in pieces and reach the water line when it runs up, faded in from the line and out with the zoom;
+    // never on the standing water of a swamp
     if(naturalRim > 0.0)
     {
-        float lap = naturalRim * (1.0 - smoothstep(0.12, 0.3, footprint / (SURF_WAVE * NODE_PX)));
+        float lap = naturalRim * (1.0 - smoothstep(0.12, 0.3, footprint / (SURF_WAVE * NODE_PX))) * (1.0 - swamp);
         float sd = surfD + 0.12 * stillA + 0.06 * stillB;
         float q = fract(sd / SURF_WAVE
                         + SURF_PER_CYCLE * (coastPhase + SURGE_SPREAD * (stillA + 0.5 * stillB) + naturalSurge.z));
