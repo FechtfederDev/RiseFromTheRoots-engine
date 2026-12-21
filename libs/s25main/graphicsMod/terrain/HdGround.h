@@ -136,11 +136,14 @@ enum class Source
     Materials
 };
 
-/// Makes the textures of the package in folder dir the current ones (dir empty: none). Reads the description and the
-/// images only when dir or source differ from the current ones; a terrain is blended if source is Materials, it has a
-/// mix and all of its materials could be read, else it shows its texture; an image that cannot be used leaves its
-/// terrain original. Needs the GL context. Returns lines for the log (empty when nothing was read).
-std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Source source = Source::Materials);
+/// Makes the textures of the package in folder dir the current ones for the terrains of the map with these names (dir
+/// empty: none). Reads the description and the images only when dir, terrains or source differ from the current ones,
+/// and only for these terrains, each image once however many terrains and materials use it; a terrain is blended if
+/// source is Materials, it has a mix and all of its materials could be read, else it shows its texture; an image that
+/// cannot be used leaves its terrain original. Needs the GL context. Returns lines for the log (empty when nothing
+/// was read).
+std::vector<std::string> sync(const std::string& dir, const Decoder& decode, const std::vector<std::string>& terrains,
+                              Source source = Source::Materials);
 /// Texture of the terrain with this name in the current package, nullptr if it has none
 const Tile* find(const std::string& terrain);
 

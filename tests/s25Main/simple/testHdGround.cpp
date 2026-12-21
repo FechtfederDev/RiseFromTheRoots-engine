@@ -35,6 +35,9 @@ boost::property_tree::ptree parseJson(const std::string& text)
     return tree;
 }
 
+/// Names of the terrains of the map in the tests of sync
+const std::vector<std::string> MAP_TERRAINS = {"gl_meadow1", "gl_meadow2", "gl_steppe", "gl_desert1", "gl_desert2"};
+
 /// A map of 64 x 64 nodes in ground pixels (node distance 56 in both directions on the ground plane)
 constexpr std::array<float, 2> PERIOD_PX = {{64.f * 56.f, 64.f * 28.f * 1.7320508f}};
 
@@ -384,7 +387,7 @@ struct FakeTextureGlFixture
     }
     ~FakeTextureGlFixture()
     {
-        hdg::sync("", decode);
+        hdg::sync("", decode, MAP_TERRAINS);
         graphicsMod::glContext::destroying();
         glad_glGenTextures = genTextures;
         glad_glDeleteTextures = deleteTextures;
@@ -424,7 +427,7 @@ BOOST_FIXTURE_TEST_CASE(SwitchingThePackageReadsItsGround, FakeTextureGlFixture)
                           {"terrain": "gl_steppe", "datei": "broken.png"}])");
     writePackage(dirB, R"([{"terrain": "gl_steppe", "datei": "1024.png"}])");
 
-    BOOST_TEST(!hdg::sync(dirA.string(), decode).empty());
+    BOOST_TEST(!hdg::sync(dirA.string(), decode, MAP_TERRAINS).empty());
     const hdg::Tile* meadow = hdg::find("gl_meadow1");
     BOOST_TEST_REQUIRE(meadow);
     BOOST_TEST(meadow->size == 512u);
@@ -434,11 +437,11 @@ BOOST_FIXTURE_TEST_CASE(SwitchingThePackageReadsItsGround, FakeTextureGlFixture)
     const unsigned textureA = meadow->texture;
 
     // The same package again: nothing is read
-    BOOST_TEST(hdg::sync(dirA.string(), decode).empty());
+    BOOST_TEST(hdg::sync(dirA.string(), decode, MAP_TERRAINS).empty());
     BOOST_TEST(hdg::find("gl_meadow1") == meadow);
 
     // Another package: its ground only, the textures of the first one are deleted
-    BOOST_TEST(!hdg::sync(dirB.string(), decode).empty());
+    BOOST_TEST(!hdg::sync(dirB.string(), decode, MAP_TERRAINS).empty());
     BOOST_TEST(!hdg::find("gl_meadow1"));
     const hdg::Tile* steppe = hdg::find("gl_steppe");
     BOOST_TEST_REQUIRE(steppe);
@@ -447,7 +450,7 @@ BOOST_FIXTURE_TEST_CASE(SwitchingThePackageReadsItsGround, FakeTextureGlFixture)
     BOOST_TEST((FakeTextureGl::deleted == std::vector<GLuint>{textureA}));
 
     // No package: every terrain original
-    BOOST_TEST(hdg::sync("", decode).empty());
+    BOOST_TEST(hdg::sync("", decode, MAP_TERRAINS).empty());
     BOOST_TEST(!hdg::find("gl_steppe"));
 }
 
@@ -464,7 +467,7 @@ BOOST_FIXTURE_TEST_CASE(TerrainsWithAMixBlendTheirMaterials, FakeTextureGlFixtur
                   {"terrain": "gl_meadow2", "datei": "1024.png", "mischung": {"gras": 0.5, "fels": 0.2}},
                   {"terrain": "gl_steppe", "datei": "64.png"}]})";
 
-    BOOST_TEST(!hdg::sync(dir.string(), decode).empty());
+    BOOST_TEST(!hdg::sync(dir.string(), decode, MAP_TERRAINS).empty());
     const hdg::Tile* meadow = hdg::find("gl_meadow1");
     BOOST_TEST_REQUIRE(meadow);
     BOOST_TEST(meadow->numMaterials == 2u);
@@ -488,12 +491,47 @@ BOOST_FIXTURE_TEST_CASE(TerrainsWithAMixBlendTheirMaterials, FakeTextureGlFixtur
 
     // The textures only: every terrain its texture, the materials are not read
     const GLuint before = FakeTextureGl::nextName;
-    BOOST_TEST(!hdg::sync(dir.string(), decode, hdg::Source::Texture).empty());
+    BOOST_TEST(!hdg::sync(dir.string(), decode, MAP_TERRAINS, hdg::Source::Texture).empty());
     BOOST_TEST(FakeTextureGl::nextName - before == 3u);
     meadow = hdg::find("gl_meadow1");
     BOOST_TEST_REQUIRE(meadow);
     BOOST_TEST(meadow->numMaterials == 0u);
     BOOST_TEST(meadow->size == 512u);
+}
+
+BOOST_FIXTURE_TEST_CASE(OnlyTheTerrainsOfTheMapAndEachImageOnce, FakeTextureGlFixture)
+{
+    const rttr::test::TmpFolder tmp;
+    const bfs::path dir = tmp.get() / "a";
+    bfs::create_directories(dir);
+    bnw::ofstream(dir / "hd.json") << R"({"version": 1, "eintraege": [],
+        "boden_materialien": {"gras": {"datei": "256.png"}, "trocken": {"datei": "512.png"},
+                              "schnee": {"datei": "128.png"}},
+        "boden": [{"terrain": "gl_meadow1", "datei": "1024.png", "mischung": {"gras": 0.5, "trocken": 0.1}},
+                  {"terrain": "gl_desert1", "datei": "512.png"}, {"terrain": "gl_desert2", "datei": "512.png"},
+                  {"terrain": "wi_snow", "datei": "64.png", "mischung": {"schnee": 0.5}}]})";
+
+    const GLuint before = FakeTextureGl::nextName;
+    BOOST_TEST(!hdg::sync(dir.string(), decode, MAP_TERRAINS).empty());
+    // A terrain not on the map is not read, nor the materials only it blends
+    BOOST_TEST(!hdg::find("wi_snow"));
+    // The deserts and the material share one texture: 256 and 512
+    BOOST_TEST(FakeTextureGl::nextName - before == 2u);
+    const hdg::Tile* desert1 = hdg::find("gl_desert1");
+    const hdg::Tile* desert2 = hdg::find("gl_desert2");
+    const hdg::Tile* meadow = hdg::find("gl_meadow1");
+    BOOST_TEST_REQUIRE(desert1);
+    BOOST_TEST_REQUIRE(desert2);
+    BOOST_TEST_REQUIRE(meadow);
+    BOOST_TEST(desert1->texture == desert2->texture);
+    BOOST_TEST_REQUIRE(meadow->numMaterials == 2u);
+    BOOST_TEST(meadow->materials[1]->texture == desert1->texture);
+
+    // Another map: its terrains read again
+    BOOST_TEST(!hdg::sync(dir.string(), decode, {"wi_snow"}).empty());
+    BOOST_TEST(!hdg::find("gl_desert1"));
+    BOOST_TEST_REQUIRE(hdg::find("wi_snow"));
+    BOOST_TEST(hdg::find("wi_snow")->numMaterials == 1u);
 }
 
 BOOST_FIXTURE_TEST_CASE(TexturesAreFilteredAnisotropicallyWhereTheDriverCan, FakeTextureGlFixture)
@@ -502,11 +540,11 @@ BOOST_FIXTURE_TEST_CASE(TexturesAreFilteredAnisotropicallyWhereTheDriverCan, Fak
     const bfs::path dirA = tmp.get() / "a", dirB = tmp.get() / "b";
     writePackage(dirA, R"([{"terrain": "gl_meadow1", "datei": "512.png"}])");
     writePackage(dirB, R"([{"terrain": "gl_meadow2", "datei": "512.png"}])");
-    hdg::sync(dirA.string(), decode);
+    hdg::sync(dirA.string(), decode, MAP_TERRAINS);
     BOOST_TEST(FakeTextureGl::anisotropy.empty());
 
     FakeTextureGl::extensions = "GL_ARB_texture_rg GL_EXT_texture_filter_anisotropic";
-    hdg::sync(dirB.string(), decode);
+    hdg::sync(dirB.string(), decode, MAP_TERRAINS);
     BOOST_TEST_REQUIRE(FakeTextureGl::anisotropy.size() == 1u);
     // (more than the shortening of the ground plane, less than the driver allows)
     BOOST_TEST(FakeTextureGl::anisotropy[0] > 1.8f);

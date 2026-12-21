@@ -34,6 +34,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -236,6 +237,8 @@ private:
     std::vector<hdGround::Paint> hdPaints_;
     /// This frame: getTone per terrain (empty: all the identity)
     std::vector<std::array<float, 9>> hdTones_;
+    /// Names of the terrains of the map (the HD ground reads only theirs)
+    std::vector<std::string> terrainNames_;
     /// Mean color of the original texture per terrain, read once for an HD ground texture (color match, tone)
     std::vector<std::optional<std::array<float, 3>>> originalMeans_;
     std::vector<bool> isOriginalMeanRead_;

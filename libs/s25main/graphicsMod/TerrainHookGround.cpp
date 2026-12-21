@@ -409,7 +409,13 @@ void TerrainHook::Ground::updateHdPaints()
     // (the original ground drops the textures of a package chosen before; hidden HD keeps them for showing it again)
     if(package && (!hdAssets::isShown() || !hdAssets::isAreaEnabled(hdAssets::Area::World)))
         return;
-    for(const std::string& message : hdGround::sync(package ? package->dir : std::string(), decodePng, getHdSource()))
+    if(terrainNames_.empty())
+    {
+        for(const auto t : view_.terrainIndices())
+            terrainNames_.push_back(view_.get(t).name);
+    }
+    for(const std::string& message :
+        hdGround::sync(package ? package->dir : std::string(), decodePng, terrainNames_, getHdSource()))
         LOG.write("HD ground: %1%\n") % message;
     if(!package)
         return;

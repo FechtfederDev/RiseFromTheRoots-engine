@@ -29,15 +29,13 @@ namespace {
     constexpr float MIN_MEAN = 1.f / 255.f;
     const graphicsMod::glsl::Source GLSL("terrain/HdGround.glsl");
 
-    struct LoadedTile
+    /// An image of the package uploaded once, however many terrains and materials use it
+    struct LoadedImage
     {
         gl::Texture texture;
-        Tile tile;
-    };
-    struct LoadedMaterial
-    {
-        gl::Texture texture;
-        Material material;
+        unsigned size = 0;
+        /// Mean color (RGB 0..1) and mean alpha (0..1)
+        std::array<float, 4> mean = {};
     };
 
     struct Uniforms
@@ -53,8 +51,11 @@ namespace {
         /// Folder of the package the tiles are from and the source they were read for; nullopt: nothing read yet
         std::optional<std::string> dir;
         Source source = Source::Materials;
-        std::unordered_map<std::string, std::unique_ptr<LoadedMaterial>> materials;
-        std::unordered_map<std::string, std::unique_ptr<LoadedTile>> tiles;
+        std::vector<std::string> terrains;
+        /// The images by their path in the package
+        std::unordered_map<std::string, std::unique_ptr<LoadedImage>> images;
+        std::unordered_map<std::string, std::unique_ptr<Material>> materials;
+        std::unordered_map<std::string, std::unique_ptr<Tile>> tiles;
         /// The weight map of the map with this period
         gl::Texture weights;
         std::array<float, 2> weightPeriod = {};
@@ -74,6 +75,7 @@ namespace {
         State& s = state();
         s.tiles.clear();
         s.materials.clear();
+        s.images.clear();
         s.weights.reset();
         s.weightPeriod = {};
         s.dir.reset();
@@ -136,49 +138,62 @@ namespace {
         return image;
     }
 
-    std::unique_ptr<LoadedTile> loadTile(const Spec& spec, const boost::filesystem::path& dir, const Decoder& decode)
+    /// The image of the package at file, read and uploaded on its first use
+    const LoadedImage& getImage(State& s, const std::string& file, const boost::filesystem::path& dir,
+                                const Decoder& decode)
     {
-        const Image image = readImage(dir / spec.file, decode);
-        auto loaded = std::make_unique<LoadedTile>();
-        loaded->texture = upload(image);
-        loaded->tile.texture = loaded->texture.get();
-        loaded->tile.size = image.width;
-        loaded->tile.pxPerNode = spec.pxPerNode;
-        loaded->tile.colorMatch = spec.colorMatch;
-        loaded->tile.meanColor = getMeanColor(image);
-        return loaded;
+        const auto it = s.images.find(file);
+        if(it != s.images.end())
+            return *it->second;
+        const Image image = readImage(dir / file, decode);
+        auto read = std::make_unique<LoadedImage>();
+        read->texture = upload(image);
+        read->size = image.width;
+        const std::array<float, 3> color = getMeanColor(image);
+        double alpha = 0.;
+        for(size_t i = 3; i < image.bgra.size(); i += 4u)
+            alpha += image.bgra[i];
+        read->mean = {{color[0], color[1], color[2],
+                       static_cast<float>(alpha / (255.0 * (static_cast<double>(image.bgra.size()) / 4.)))}};
+        return *(s.images[file] = std::move(read));
     }
 
-    std::unique_ptr<LoadedMaterial> loadMaterial(const MaterialSpec& spec, const boost::filesystem::path& dir,
-                                                 const Decoder& decode)
+    std::unique_ptr<Tile> loadTile(State& s, const Spec& spec, const boost::filesystem::path& dir,
+                                   const Decoder& decode)
     {
-        const Image image = readImage(dir / spec.file, decode);
-        auto loaded = std::make_unique<LoadedMaterial>();
-        loaded->texture = upload(image);
-        Material& material = loaded->material;
-        material.texture = loaded->texture.get();
-        material.size = image.width;
-        material.pxPerNode = spec.pxPerNode;
-        const std::array<float, 3> color = getMeanColor(image);
-        double height = 0.;
-        for(size_t i = 3; i < image.bgra.size(); i += 4u)
-            height += image.bgra[i];
-        material.mean = {{color[0], color[1], color[2],
-                          static_cast<float>(height / (255.0 * static_cast<double>(image.bgra.size() / 4u)))}};
-        return loaded;
+        const LoadedImage& image = getImage(s, spec.file, dir, decode);
+        auto tile = std::make_unique<Tile>();
+        tile->texture = image.texture.get();
+        tile->size = image.size;
+        tile->pxPerNode = spec.pxPerNode;
+        tile->colorMatch = spec.colorMatch;
+        tile->meanColor = {{image.mean[0], image.mean[1], image.mean[2]}};
+        return tile;
+    }
+
+    std::unique_ptr<Material> loadMaterial(State& s, const MaterialSpec& spec, const boost::filesystem::path& dir,
+                                           const Decoder& decode)
+    {
+        const LoadedImage& image = getImage(s, spec.file, dir, decode);
+        auto material = std::make_unique<Material>();
+        material->texture = image.texture.get();
+        material->size = image.size;
+        material->pxPerNode = spec.pxPerNode;
+        material->mean = image.mean;
+        return material;
     }
 
     /// The blend of the materials of spec (all of them read), nullptr if one is missing
-    std::unique_ptr<LoadedTile> makeBlend(const Spec& spec, const State& s)
+    std::unique_ptr<Tile> makeBlend(const Spec& spec, const State& s)
     {
-        auto loaded = std::make_unique<LoadedTile>();
-        Tile& tile = loaded->tile;
+        auto loaded = std::make_unique<Tile>();
+        Tile& tile = *loaded;
         for(const MaterialLead& m : spec.mix)
         {
             const auto it = s.materials.find(m.material);
             if(it == s.materials.end())
                 return nullptr;
-            tile.materials[tile.numMaterials] = &it->second->material;
+            tile.materials[tile.numMaterials] = it->second.get();
             tile.leads[tile.numMaterials] = m.lead;
             tile.numMaterials++;
         }
@@ -376,16 +391,19 @@ std::array<float, 3> getMeanColor(const Image& image)
     return mean;
 }
 
-std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Source source)
+std::vector<std::string> sync(const std::string& dir, const Decoder& decode, const std::vector<std::string>& terrains,
+                              Source source)
 {
     State& s = state();
     std::vector<std::string> messages;
-    if(s.dir == dir && s.source == source)
+    if(s.dir == dir && s.source == source && s.terrains == terrains)
         return messages;
     s.tiles.clear();
     s.materials.clear();
+    s.images.clear();
     s.dir = dir;
     s.source = source;
+    s.terrains = terrains;
     if(dir.empty())
         return messages;
     const boost::filesystem::path dirPath(dir);
@@ -398,6 +416,8 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Sou
         boost::property_tree::read_json(descPath, tree);
         specs = parseSpecs(tree);
         materialSpecs = parseMaterialSpecs(tree);
+        // (only the terrains of the map)
+        helpers::eraseIf(specs, [&](const Spec& spec) { return !helpers::contains(terrains, spec.terrain); });
     } catch(const std::exception& e)
     {
         messages.push_back("cannot read " + descPath + ": " + e.what());
@@ -418,7 +438,7 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Sou
                 continue;
             try
             {
-                s.materials[spec.name] = loadMaterial(spec, dirPath, decode);
+                s.materials[spec.name] = loadMaterial(s, spec, dirPath, decode);
             } catch(const std::exception& e)
             {
                 messages.push_back("material " + spec.name + " is missing, " + spec.file + ": " + e.what());
@@ -439,7 +459,7 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Sou
         }
         try
         {
-            s.tiles[spec.terrain] = loadTile(spec, dirPath, decode);
+            s.tiles[spec.terrain] = loadTile(s, spec, dirPath, decode);
         } catch(const std::exception& e)
         {
             messages.push_back(spec.terrain + " keeps its original texture, " + spec.file + ": " + e.what());
@@ -447,9 +467,10 @@ std::vector<std::string> sync(const std::string& dir, const Decoder& decode, Sou
     }
     if(!specs.empty())
     {
-        messages.push_back(std::to_string(s.tiles.size()) + " of " + std::to_string(specs.size()) + " terrains ("
-                           + std::to_string(numBlends) + " blended of " + std::to_string(s.materials.size())
-                           + " materials) from " + descPath);
+        messages.push_back(std::to_string(s.tiles.size()) + " of " + std::to_string(specs.size())
+                           + " terrains of the map (" + std::to_string(numBlends) + " blended of "
+                           + std::to_string(s.materials.size()) + " materials, " + std::to_string(s.images.size())
+                           + " images) from " + descPath);
     }
     return messages;
 }
@@ -458,7 +479,7 @@ const Tile* find(const std::string& terrain)
 {
     const State& s = state();
     const auto it = s.tiles.find(terrain);
-    return it == s.tiles.end() ? nullptr : &it->second->tile;
+    return it == s.tiles.end() ? nullptr : it->second.get();
 }
 
 std::array<float, 3> getTint(const Tile& tile, const std::optional<std::array<float, 3>>& originalMean)
