@@ -202,8 +202,31 @@ BOOST_AUTO_TEST_CASE(OffByDefault)
     BOOST_TEST(context.farViewKeep() == 1.f);
     BOOST_TEST(!mapLook::isGlowing(context));
     BOOST_TEST(!mapLook::isColouring(context));
-    // The far zoom simplification of before stays as it was
-    BOOST_TEST(context.farZoomKeep(1) == 1.f);
+    // The far zoom simplification stays as without the map look: by default both of its levels are left out far out
+    BOOST_TEST(context.farZoomKeep(1) == 0.f);
+    BOOST_TEST(context.farZoomKeep(2) == 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(FarZoomSimplificationIsStrongByDefault)
+{
+    BOOST_TEST(reg::entry(reg::Key::far_zoom_lod).defaultValue == reg::entry(reg::Key::far_zoom_lod).maxValue);
+    BOOST_TEST((reg::entry(reg::Key::far_zoom_lod).status == reg::Status::Accepted));
+    // Near nothing is simplified, far out the features of both levels are left out, smoothly in between
+    for(const unsigned level : {1u, 2u})
+    {
+        BOOST_TEST(contextAt(frame::FAR_ZOOM_FADE).farZoomKeep(level) == 1.f);
+        BOOST_TEST(contextAt(frame::FAR_ZOOM_GONE).farZoomKeep(level) == 0.f);
+        const float between = contextAt((frame::FAR_ZOOM_FADE + frame::FAR_ZOOM_GONE) / 2.f).farZoomKeep(level);
+        BOOST_TEST(between > 0.f);
+        BOOST_TEST(between < 1.f);
+    }
+    // The subtle stage keeps the features of the second level, off keeps all of them
+    reg::set(reg::Key::far_zoom_lod, 1);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(1) == 0.f);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(2) == 1.f);
+    reg::set(reg::Key::far_zoom_lod, 0);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(1) == 1.f);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(2) == 1.f);
 }
 
 BOOST_AUTO_TEST_CASE(WithTheViewsTheZoomStartsNoLookButAViewTakesTheWholeMap)
@@ -236,10 +259,10 @@ BOOST_AUTO_TEST_CASE(WithTheViewsTheZoomStartsNoLookButAViewTakesTheWholeMap)
     BOOST_TEST(contextAt(0.7f).farViewShare() > 0.f);
     BOOST_TEST(contextAt(0.7f).farViewShare() < 1.f);
     // The features follow far_zoom_lod as without the far view
-    BOOST_TEST(contextAt(0.5f).farZoomKeep(1) == 1.f);
-    reg::set(reg::Key::far_zoom_lod, 2);
     BOOST_TEST(contextAt(0.5f).farZoomKeep(2) == 0.f);
     reg::set(reg::Key::far_zoom_lod, 0);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(1) == 1.f);
+    reg::set(reg::Key::far_zoom_lod, 2);
     // The map look off: the effects stay at every zoom
     reg::set(reg::Key::map_look, 0);
     BOOST_TEST(contextAt(0.5f).farViewStage() == 0u);

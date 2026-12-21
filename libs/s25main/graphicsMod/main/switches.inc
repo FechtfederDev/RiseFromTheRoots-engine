@@ -87,7 +87,7 @@ GM_SWITCH(look_passes, Diagnosis, true, false, 0, 1, 0x03, 1, 1, Diagnosis, Diag
 GM_SWITCH(glsl_reload, Diagnosis, true, true, 0, 1, 0x03, 0, 1, Diagnosis, Diagnosis, "2026-10-25",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("GLSL from the source folder"), "",
           gettext_noop("GLSL from the source folder (reload)"))
-GM_SWITCH(far_zoom_lod, Main, false, true, 0, 2, 0x07, 0, 2, Stages, Prototype, "2026-10-26",
+GM_SWITCH(far_zoom_lod, Main, false, true, 0, 2, 0x07, 2, 2, Stages, Accepted, "2026-11-27",
           gettext_noop("Top level"), "", gettext_noop("Simplify far zoom"), "",
           gettext_noop("Simplify far zoom (0 off, 1 subtle, 2 strong)"))
 GM_SWITCH(far_zoom_shadows, Main, false, true, 0, 3, 0x0F, 3, 3, Stages, Accepted, "2026-11-26",

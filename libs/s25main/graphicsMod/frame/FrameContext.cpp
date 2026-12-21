@@ -291,9 +291,7 @@ float FrameContext::farZoomKeep(unsigned level) const
     // (leaving out the effects only, the features follow the far zoom simplification as without the far view)
     if(farViewStage() > 0 && !leavesOutEffectsOnly())
         return farViewKeep();
-    // (the switch is looked up by its key: without it, e.g. after it was removed, nothing is simplified)
-    static const reg::Entry* const entry = reg::find("far_zoom_lod");
-    if(!entry || world.zoom >= FAR_ZOOM_FADE || reg::value(reg::keyOf(*entry)) < static_cast<int>(level))
+    if(world.zoom >= FAR_ZOOM_FADE || reg::value(reg::Key::far_zoom_lod) < static_cast<int>(level))
         return 1.f;
     return getFarZoomKeep(world.zoom);
 }
