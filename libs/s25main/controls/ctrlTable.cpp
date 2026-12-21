@@ -8,6 +8,7 @@
 #include "ctrlScrollBar.h"
 #include "driver/KeyEvent.h"
 #include "driver/MouseCoords.h"
+#include "graphicsMod/ui/UiTable.h"
 #include "helpers/containerUtils.h"
 #include "helpers/mathFuncs.h"
 #include "ogl/glFont.h"
@@ -134,10 +135,9 @@ ctrlTable::ctrlTable(Window* parent, unsigned id, const DrawPoint& pos, const Ex
         throw std::range_error("Maximum amount of columns exceeded");
 
     header_height = font->getHeight() + 10;
-    line_count = (getSize().y - header_height - 2) / font->getHeight();
 
     // Scrollbar hinzufügen
-    addScrollBar(0, DrawPoint(getSize().x - 20, 0), Extent(20, getSize().y), 20, tc, line_count);
+    addScrollBar(0, DrawPoint(getSize().x - 20, 0), Extent(20, getSize().y), 20, tc, GetLineCount());
 
     for(unsigned i = 0; i < columns_.size(); ++i)
     {
@@ -165,7 +165,7 @@ void ctrlTable::resize(const Extent& newSize)
     scrollbar->resize(Extent(20, newSize.y));
     scrollbar->setPos(DrawPoint(newSize.x - scrollbar->getSize().x, 0));
 
-    line_count = (newSize.y - header_height - 2) / font->getHeight();
+    const unsigned line_count = GetLineCount();
     scrollbar->setPageSize(line_count);
 
     // If the size was enlarged we have to check that we don't try to
@@ -314,12 +314,19 @@ void ctrlTable::sortRows(unsigned column, const TableSortDir sortDir)
  */
 void ctrlTable::drawImpl()
 {
+    auto* scroll = getCtrl<ctrlScrollBar>(0);
+    // The height of the rows changes with the look of the table
+    const unsigned line_count = GetLineCount();
+    if(scroll->getPageSize() != line_count)
+        scroll->setPageSize(line_count);
+    if(DrawModLook())
+        return;
+
     draw3D(Rect(getDrawPos(), getSize()), tc, false);
 
     Window::drawImpl();
 
     const auto lines = static_cast<unsigned>(line_count > rows_.size() ? rows_.size() : line_count);
-    const auto* scroll = getCtrl<ctrlScrollBar>(0);
     DrawPoint curPos = getDrawPos() + DrawPoint(2, 2 + header_height);
     for(unsigned i = 0; i < lines; ++i)
     {
@@ -356,6 +363,35 @@ void ctrlTable::msgButtonClick(const unsigned ctrl_id)
                        TableSortDir::Descending :
                        TableSortDir::Ascending);
     setSelection(selection_);
+}
+
+bool ctrlTable::DrawModLook() const
+{
+    namespace table = graphicsMod::uiTable;
+    if(!table::isShown())
+        return false;
+    const auto* scroll = getCtrl<ctrlScrollBar>(0);
+    std::vector<table::Column> columns;
+    columns.reserve(columns_.size());
+    for(unsigned c = 0; c < columns_.size(); ++c)
+        columns.push_back({columns_[c].title, columns_[c].sortType, getCtrl<ctrlButton>(c + 1)->getDrawRect()});
+    const Rect content = getContentDrawArea();
+    return table::draw(
+      {Rect(getDrawPos(), getSize()), content, *font, std::move(columns),
+       sortColumn_ < 0 ? std::nullopt : std::optional<unsigned>(sortColumn_), sortDir_ == TableSortDir::Descending,
+       getNumRows(), scroll->getScrollPos(), GetLineCount(), selection_,
+       [this](const unsigned row, const unsigned column) -> const std::string& { return getItemText(row, column); }});
+}
+
+unsigned ctrlTable::GetRowHeight() const
+{
+    return graphicsMod::uiTable::getRowHeight(*font);
+}
+
+unsigned ctrlTable::GetLineCount() const
+{
+    const int height = static_cast<int>(getSize().y) - header_height - 2;
+    return height > 0 ? static_cast<unsigned>(height) / GetRowHeight() : 0u;
 }
 
 Rect ctrlTable::getContentDrawArea() const
@@ -401,7 +437,7 @@ bool ctrlTable::msgRightDown(const MouseCoords& mc)
 
 std::optional<unsigned> ctrlTable::getSelectionFromMouse(const MouseCoords& mc) const
 {
-    const int visibleItem = (mc.pos.y - getContentDrawArea().top) / font->getHeight();
+    const int visibleItem = (mc.pos.y - getContentDrawArea().top) / static_cast<int>(GetRowHeight());
     if(visibleItem < 0)
         return std::nullopt;
     const unsigned itemIdx = static_cast<unsigned>(visibleItem) + getCtrl<ctrlScrollBar>(0)->getScrollPos();

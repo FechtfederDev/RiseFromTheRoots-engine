@@ -85,13 +85,17 @@ protected:
     Rect getContentDrawArea() const;
     /// Get the full area (element less spacing)
     Rect getFullDrawArea() const;
+    /// Height of a row and the number of rows that fit below the header
+    unsigned GetRowHeight() const;
+    unsigned GetLineCount() const;
+    /// Draws the table in the look of the new menus, false if they are off
+    bool DrawModLook() const;
 
 private:
     TextureColor tc;
     const glFont* font;
 
     unsigned short header_height;
-    unsigned short line_count;
     Columns columns_;
 
     /// Selected row.
