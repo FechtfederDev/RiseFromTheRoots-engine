@@ -342,6 +342,8 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"map_look_exponent", 7, 7},
                                                                                  {"map_look_roads", 3, 3},
                                                                                  {"map_look_roads_smooth", 1, 1},
+                                                                                 {"hold_zoom", 0, 0},
+                                                                                 {"hold_zoom_speed", 1, 1},
                                                                                  {"cloud_shadow", 1, 1},
                                                                                  {"cloud_shadow_still", 0, 0},
                                                                                  {"ground_apron", 1, 1},

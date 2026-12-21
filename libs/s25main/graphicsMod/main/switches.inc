@@ -42,6 +42,12 @@ GM_SWITCH(smooth_zoom_near, Main, false, true, 0, 3, 0x0F, 2, 2, Stages, Prototy
 GM_SWITCH(smooth_zoom_ease, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-08",
           gettext_noop("Top level"), "", gettext_noop("Wheel zoom soft start"), "smooth_zoom",
           gettext_noop("Smooth wheel zoom: start of the glide (0 at once, 1 soft)"))
+GM_SWITCH(hold_zoom, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-09",
+          gettext_noop("Top level"), "", gettext_noop("Zoom keys"), "",
+          gettext_noop("Zoom with Page Up and Page Down (0 off, 1 on: a tap is a small step, holding zooms on)"))
+GM_SWITCH(hold_zoom_speed, Main, false, true, 0, 3, 0x0F, 1, 1, Stages, Accepted, "2026-11-09",
+          gettext_noop("Top level"), "", gettext_noop("Zoom keys speed"), "hold_zoom",
+          gettext_noop("Zoom keys held: whole zoom range in 1.5, 1, 0.7 or 0.5 seconds (0 to 3)"))
 GM_SWITCH(shaders, Diagnosis, true, true, 0, 1, 0x03, 0, 0, Diagnosis, Diagnosis, "2026-10-24",
           gettext_noop("Developer/diagnosis"), gettext_noop("Common"), gettext_noop("Shaders without look package"), "",
           gettext_noop("Shaders without look package"))

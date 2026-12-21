@@ -41,12 +41,14 @@ std::vector<std::string> getKeys(const std::vector<K>& keys)
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 32 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 34 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
     const Items expected = {{"Top level", "New look"},
                             {"Top level", "New interface"},
+                            {"Top level", "Zoom keys"},
+                            {"Top level", "Zoom keys speed"},
                             {"Top level", "Map look far out"},
                             {"Top level", "Map look starts"},
                             {"Top level", "Map look by screen size"},
