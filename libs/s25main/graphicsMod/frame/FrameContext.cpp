@@ -172,7 +172,7 @@ float getFarViewShare(const float zoom, const FarViewRange& range)
 }
 
 namespace {
-    /// Stage of the far view in the blueprint view: the strongest stage of map_look
+    /// Stage of the far view in a view of the far view: the strongest stage of map_look
     constexpr unsigned FAR_VIEW_BLUEPRINT_STAGE = 3;
 
     /// Value of a switch looked up by its key, fallback without it (the far view has no effect then)
@@ -184,9 +184,10 @@ namespace {
 
 unsigned FrameContext::farViewStage() const
 {
-    // The blueprint view takes the whole map at every zoom, at the strongest stage
-    if(farView::showsBlueprint())
-        return FAR_VIEW_BLUEPRINT_STAGE;
+    // A view takes the whole map at every zoom, at the strongest stage; the views on, none chosen is the map as it is,
+    // the zoom starts no view
+    if(farView::isEnabled())
+        return farView::showsView() ? FAR_VIEW_BLUEPRINT_STAGE : 0;
     static const reg::Entry* const stage = reg::find("map_look");
     return static_cast<unsigned>(std::max(valueOf(stage, 0), 0));
 }
@@ -203,15 +204,15 @@ FarViewRange FrameContext::farViewRange() const
 
 float FrameContext::farViewShare() const
 {
-    if(farView::showsBlueprint())
-        return 1.f;
+    if(farView::isEnabled())
+        return farView::showsView() ? 1.f : 0.f;
     return farViewStage() == 0 ? 0.f : getFarViewShare(world.zoom, farViewRange());
 }
 
 float FrameContext::farViewGlowShare() const
 {
-    if(farView::showsBlueprint())
-        return 1.f;
+    if(farView::isEnabled())
+        return farView::showsView() ? 1.f : 0.f;
     if(farViewStage() == 0)
         return 0.f;
     return getFarViewShare(world.zoom, getFarViewGlowRange(farViewRange()));
