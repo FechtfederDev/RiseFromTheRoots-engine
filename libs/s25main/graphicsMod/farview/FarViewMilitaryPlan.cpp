@@ -4,6 +4,7 @@
 
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "Loader.h"
+#include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -63,9 +64,49 @@ bool isMilitaryType(const BuildingType type)
     return BuildingProperties::isMilitary(type) || type == BuildingType::Catapult || type == BuildingType::LookoutTower;
 }
 
-bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const BuildingType type)
+bool isStoreType(const BuildingType type)
 {
-    return isOwnLand(viewerId, ownerId + 1u) && isMilitaryType(type);
+    return type == BuildingType::Headquarters || type == BuildingType::Storehouse
+           || type == BuildingType::HarborBuilding;
+}
+
+namespace {
+    Choice& choice()
+    {
+        static Choice chosen;
+        return chosen;
+    }
+} // namespace
+
+const Choice& getChoice()
+{
+    return choice();
+}
+
+void chooseType(const BuildingType type)
+{
+    choice() = choice().type == type ? Choice{} : Choice{type, std::nullopt};
+}
+
+void chooseRank(const unsigned rank)
+{
+    RTTR_Assert(rank < NUM_RANKS);
+    choice() = choice().rank == rank ? Choice{} : Choice{std::nullopt, rank};
+}
+
+void clearChoice()
+{
+    choice() = Choice{};
+}
+
+bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const BuildingType type,
+                   const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice)
+{
+    if(!isOwnLand(viewerId, ownerId + 1u))
+        return false;
+    if(choice.rank)
+        return (isMilitaryType(type) || isStoreType(type)) && soldiersByRank[*choice.rank] > 0;
+    return isMilitaryType(type) && (!choice.type || *choice.type == type);
 }
 
 std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const

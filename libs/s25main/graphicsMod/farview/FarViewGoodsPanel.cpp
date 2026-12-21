@@ -47,7 +47,6 @@ namespace {
     /// free of it, so the window floats
     constexpr int SCREEN_MARGIN = 28;
     constexpr float HEADING_TEXT_SIZE = 14.f;
-    constexpr float AMOUNT_TEXT_SIZE = 13.f;
     constexpr float FRAME_RADIUS = 4.f;
     /// Space between the last goods and the line of the transport order
     constexpr int ORDER_LINE_GAP = 4;

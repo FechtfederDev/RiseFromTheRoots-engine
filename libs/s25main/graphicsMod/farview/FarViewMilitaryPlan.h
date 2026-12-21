@@ -9,6 +9,7 @@
 #include "gameTypes/BuildingQuality.h"
 #include "gameTypes/BuildingType.h"
 #include <array>
+#include <optional>
 #include <vector>
 
 namespace graphicsMod::frame {
@@ -36,11 +37,37 @@ struct Params
 };
 Params getParams();
 
+/// The types of building of the military view, in the order of its window
+constexpr std::array<BuildingType, 6> MILITARY_TYPES = {BuildingType::Barracks,   BuildingType::Guardhouse,
+                                                        BuildingType::Watchtower, BuildingType::Fortress,
+                                                        BuildingType::Catapult,   BuildingType::LookoutTower};
+
 /// The type of building belongs to the military view: the military buildings, the catapult and the lookout tower
 bool isMilitaryType(BuildingType type);
+/// The type of building is a store of soldiers too: the headquarters, a storehouse, a harbour
+bool isStoreType(BuildingType type);
+
+/// What the window of the view chose to highlight: a type of building, or the buildings where soldiers of a rank stand
+/// (the stores too); neither, all military buildings
+struct Choice
+{
+    std::optional<BuildingType> type;
+    std::optional<unsigned> rank;
+};
+/// The choice of the window (kept while the game runs, not in the settings)
+const Choice& getChoice();
+/// Chooses a type alone, a click on the chosen one again chooses nothing
+void chooseType(BuildingType type);
+/// Chooses a rank alone, a click on the chosen one again chooses nothing
+void chooseRank(unsigned rank);
+/// Nothing chosen: all military buildings are highlighted
+void clearChoice();
+
 /// The building is highlighted in the military view as a plan: it belongs to the viewer (owner and viewer are player
-/// numbers) and is of a military type. What others own is never highlighted.
-bool isHighlighted(unsigned viewerId, unsigned ownerId, BuildingType type);
+/// numbers), and it is of a military type (of the type chosen) or soldiers of the rank chosen stand in it
+/// (soldiersByRank, its troops or the soldiers in a store). What others own is never highlighted.
+bool isHighlighted(unsigned viewerId, unsigned ownerId, BuildingType type,
+                   const std::array<unsigned, NUM_RANKS>& soldiersByRank, const Choice& choice);
 
 /// The spots of the military view as a plan: a white light on the ground under a military building, the stronger and
 /// wider the more power its troops have (getMilitaryStrength), and the band of the reach of a catapult

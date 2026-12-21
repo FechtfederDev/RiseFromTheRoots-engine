@@ -31,6 +31,7 @@
 #include "nodeObjs/noBase.h"
 #include "nodeObjs/noFlag.h"
 #include "gameTypes/GO_Type.h"
+#include "gameTypes/JobTypes.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
 #include <cmath>
@@ -48,6 +49,29 @@ namespace {
         facts.coinsAccepted = !building.isGoldDisabled();
         facts.reachNodes = building.getMilitaryRadius();
         return facts;
+    }
+
+    /// The soldiers standing in a building by their ranks: the troops of a military building, the soldiers in a store,
+    /// none in others
+    std::array<unsigned, NUM_RANKS> getSoldiers(const noBaseBuilding& building)
+    {
+        std::array<unsigned, NUM_RANKS> soldiers{};
+        switch(building.getGOT())
+        {
+            case GO_Type::NobMilitary:
+                return getMilitaryFacts(static_cast<const nobMilitary&>(building)).soldiersByRank;
+            case GO_Type::NobHq:
+            case GO_Type::NobStorehouse:
+            case GO_Type::NobHarborbuilding:
+            {
+                const auto& store = static_cast<const nobBaseWarehouse&>(building);
+                for(unsigned rank = 0; rank < NUM_RANKS; rank++)
+                    soldiers[rank] = store.getInventory()[SOLDIER_JOBS[rank]];
+                break;
+            }
+            default: break;
+        }
+        return soldiers;
     }
 
     bool isBuilding(const GO_Type got)
@@ -170,7 +194,7 @@ namespace {
             return;
         const auto& building = static_cast<const noBaseBuilding&>(object);
         if(!militaryPlan::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
-                                        building.getBuildingType()))
+                                        building.getBuildingType(), getSoldiers(building), militaryPlan::getChoice()))
             return;
         BuildingFacts facts;
         if(object.getGOT() == GO_Type::NobMilitary)
@@ -199,10 +223,11 @@ bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
     // (called for every object drawn: the cheap tests first)
     if(showsMilitaryPlan())
     {
-        if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+        if(!isBuilding(object.getGOT()))
             return false;
         const auto& building = static_cast<const noBaseBuilding&>(object);
-        return militaryPlan::isHighlighted(viewerId, building.getPlayer(), building.getBuildingType());
+        return militaryPlan::isHighlighted(viewerId, building.getPlayer(), building.getBuildingType(),
+                                           getSoldiers(building), militaryPlan::getChoice());
     }
     if(showsGoodsPlan())
     {

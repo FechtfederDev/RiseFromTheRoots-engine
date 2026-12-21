@@ -97,6 +97,9 @@ bool onMouseMove(const Position& pos, const GamePlayer& player);
 /// Hands the release to the list of the transport order; true if it dragged an entry
 bool onLeftUp(const Position& pos, const GamePlayer& player);
 
+/// The size of the text of the amounts in the windows of the views
+constexpr float AMOUNT_TEXT_SIZE = 13.f;
+
 /// Parts of the drawing the window shares with the list of the transport order
 void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,
               uiTokens::Rgba color);

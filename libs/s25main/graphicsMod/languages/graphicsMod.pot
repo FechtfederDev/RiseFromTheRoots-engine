@@ -2622,3 +2622,31 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Size of the symbols"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Military buildings"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Military settings"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Coins for all"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "on"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "off"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "mixed"
+msgstr ""

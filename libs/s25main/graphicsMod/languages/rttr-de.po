@@ -2622,3 +2622,31 @@ msgstr "Band der Katapulte"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Size of the symbols"
 msgstr "Größe der Symbole"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Military buildings"
+msgstr "Militärgebäude"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Soldiers"
+msgstr "Soldaten"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Military settings"
+msgstr "Militäreinstellungen"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "Coins for all"
+msgstr "Münzen für alle"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "on"
+msgstr "an"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "off"
+msgstr "aus"
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryPanel.cpp
+msgid "mixed"
+msgstr "gemischt"
