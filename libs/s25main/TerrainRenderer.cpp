@@ -13,6 +13,7 @@
 #include "helpers/containerUtils.h"
 #include "network/GameClient.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "texturePacks/TexturePacks.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "world/MapGeometry.h"
@@ -128,6 +129,7 @@ void TerrainRenderer::loadTextures(const WorldDescription& desc)
         glArchivItem_Bitmap* texBmp = LOADER.getImageN(textureName, 0);
         if(!texBmp)
             throw std::runtime_error("Invalid texture '" + cur.texturePath + "' for terrain '" + cur.name + "'");
+        texBmp = &texturePacks::getAtlas(textureName, *texBmp);
         if(cur.palAnimIdx >= 0)
         {
             libsiedler2::ArchivItem* animItem = LOADER.getArchive(textureName)[cur.palAnimIdx];
@@ -181,6 +183,7 @@ void TerrainRenderer::loadTextures(const WorldDescription& desc)
         glArchivItem_Bitmap* texBmp = LOADER.getImageN(textureName, 0);
         if(!texBmp)
             throw std::runtime_error("Invalid texture '" + cur.texturePath + "' for edge '" + cur.name + "'");
+        texBmp = &texturePacks::getAtlas(textureName, *texBmp);
         edgeTextures[curIdx] = LOADER.extractTexture(*texBmp, cur.posInTexture);
         edgeTextures[curIdx]->getTexture(); // Init texture
     }
@@ -194,6 +197,7 @@ void TerrainRenderer::loadTextures(const WorldDescription& desc)
             if(!texBmp)
                 throw std::runtime_error("Invalid texture '" + cur.roadTexDesc[i].texturePath
                                          + "' for road in landscape '" + cur.name + "'");
+            texBmp = &texturePacks::getAtlas(textureName, *texBmp);
             roadTextures[getFlatIndex(curIdx, i)] = LOADER.extractTexture(*texBmp, cur.roadTexDesc[i].posInTexture);
             roadTextures[getFlatIndex(curIdx, i)]->getTexture(); // Init texture
         }

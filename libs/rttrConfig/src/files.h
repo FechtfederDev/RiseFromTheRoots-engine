@@ -48,6 +48,8 @@ namespace folders {
     constexpr auto screenshots = "<RTTR_USERDATA>/screenshots";
     constexpr auto sng = "<RTTR_RTTR>/MUSIC/SNG"; // downloaded background music files
     constexpr auto texte = "<RTTR_RTTR>/texte";
+    constexpr auto texturePacks = "<RTTR_GAME>/textures";         // texture packs, one folder each
+    constexpr auto texturePacksUser = "<RTTR_USERDATA>/textures"; // texture packs of the user, one folder each
     constexpr auto textures = "<RTTR_GAME>/GFX/TEXTURES"; // Terrain textures
 } // namespace folders
 namespace files {

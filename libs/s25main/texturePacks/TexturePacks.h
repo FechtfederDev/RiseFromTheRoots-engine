@@ -1,0 +1,73 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include <boost/filesystem/path.hpp>
+#include <array>
+#include <optional>
+#include <string>
+#include <vector>
+
+class glArchivItem_Bitmap;
+class ResourceId;
+
+/// Texture packs: a folder textures/<name> with files in the format of the original game for some of the landscapes.
+/// While a pack is active the terrain is cut from its atlases. The palette animations of water and lava stay those of
+/// the original file and run over the colors of the pack. A landscape the pack has no file for stays original. A pack
+/// that cannot be read never becomes active. Display only: nothing here touches game state, savegames, replays or
+/// network.
+namespace texturePacks {
+
+/// Landscapes a pack can have files for: greenland, wasteland, winter
+constexpr unsigned NUM_LANDSCAPES = 3;
+
+enum class FileKind
+{
+    /// Image with the terrain, its edges and the roads (TEX5, TEX6, TEX7)
+    Atlas,
+    /// Archive with the objects of the map (MAP_0_Z, MAP_1_Z, MAP_2_Z)
+    Objects
+};
+
+struct PackFile
+{
+    FileKind kind;
+    unsigned landscape;
+};
+
+struct Pack
+{
+    /// Name of the folder
+    std::string name;
+    boost::filesystem::path dir;
+    /// The folder has the description of an HD package: not a pack of this kind, it cannot be activated
+    bool isHd = false;
+    /// Files by landscape, empty: the pack has none for it
+    std::array<boost::filesystem::path, NUM_LANDSCAPES> atlases;
+    std::array<boost::filesystem::path, NUM_LANDSCAPES> objects;
+};
+
+/// Meaning of a file in a pack, nullopt for a file to ignore. Case does not matter, a name in brackets may precede the
+/// extension: TEX5(Tropical).LBM, tex7.lbm, MAP_2_Z(x).lst
+std::optional<PackFile> parseFileName(const std::string& fileName);
+
+/// Folders with the packs, the ones of the user first
+std::vector<boost::filesystem::path> getDefaultRoots();
+/// Packs in the folders sorted by name. Of packs with the same name the one in the first folder counts. A missing
+/// folder has no packs. The files are not read.
+std::vector<Pack> findPacks(const std::vector<boost::filesystem::path>& roots);
+
+/// Read the files of the pack and make it the active one. Returns false (with a log line) and changes nothing if a
+/// file cannot be read or an atlas does not have the format of the original.
+bool activate(const Pack& pack);
+/// Back to the original files
+void deactivate();
+/// The active pack, nullptr: the original files
+const Pack* getActive();
+
+/// Image to cut the textures of this atlas from: the one of the active pack if it has one, else the original
+glArchivItem_Bitmap& getAtlas(const ResourceId& atlas, glArchivItem_Bitmap& original);
+
+} // namespace texturePacks
