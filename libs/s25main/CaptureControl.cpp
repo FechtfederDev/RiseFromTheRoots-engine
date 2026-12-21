@@ -783,6 +783,8 @@ namespace {
         info["areas"] = areas;
         const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
         info["package"] = active ? json::value(active->id) : json::value(nullptr);
+        const hdAssets::PackageInfo* crafted = hdAssets::getCraftedPackage();
+        info["crafted"] = crafted ? json::value(crafted->id) : json::value(nullptr);
         const hdAssets::PackageInfo* ground = hdAssets::getGroundPackage();
         info["ground"] = ground ? json::value(ground->id) : json::value(nullptr);
         json::array packages;
@@ -791,6 +793,7 @@ namespace {
             packages.push_back(json::object{{"id", package.id},
                                             {"title", package.title},
                                             {"experimental", package.isExperimental},
+                                            {"crafted", package.isCrafted},
                                             {"entries", package.numEntries},
                                             {"ground_textures", package.numGroundTextures},
                                             {"texture_pack", hdAssets::isTexturePack(package)}});
