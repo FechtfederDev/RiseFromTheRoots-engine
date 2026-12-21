@@ -479,10 +479,10 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.getUniformNames()
                  == (std::set<std::string>{
-                   "bpLook",     "bpTime",         "colour",   "colourKept", "contrast",   "cover",     "fvA",
-                   "fvB",        "fvCount",        "fvP",      "fvTime",     "glow",       "hue",       "image",
-                   "invSize",    "numPlayerTints", "paper",    "pivot",      "planOrigin", "planScale", "planShare",
-                   "planStrong", "playerTints",    "roadKept", "roadLight",  "saturation", "style"}),
+                   "bpLook",    "bpShimmer",  "bpTime",         "colour",   "colourKept", "contrast",   "cover",
+                   "fvA",       "fvB",        "fvCount",        "fvP",      "fvTime",     "glow",       "hue",
+                   "image",     "invSize",    "numPlayerTints", "paper",    "pivot",      "planOrigin", "planScale",
+                   "planShare", "planStrong", "playerTints",    "roadKept", "roadLight",  "saturation", "style"}),
                boost::test_tools::per_element());
     for(const char* sampler : {"image", "cover", "glow"})
         BOOST_TEST(fs.uniforms.at(sampler).type == "sampler2D", sampler);
