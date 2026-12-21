@@ -3289,3 +3289,51 @@ msgstr "Allgemein"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Values in units of the prototypes and features"
 msgstr "Werte in Einheiten der Prototypen und Features"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zones of the own land (percent)"
+msgstr "Zonen des eigenen Landes (Prozent)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: opacity in percent of the hatching of the own land by the distance of the military buildings holding it to the enemy, as their flags show it: crossed at the border, single in the middle, none inland (0 none)"
+msgstr "Militär als Kartentisch: Deckkraft in Prozent der Schraffur des eigenen Landes nach dem Abstand der Militärgebäude, die es halten, zum Feind, wie ihre Fahnen ihn zeigen: gekreuzt an der Grenze, einfach in der Mitte, keine im Landesinneren (0 keine)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Land of enemies seen (percent)"
+msgstr "Gesehenes Land der Gegner (Prozent)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: opacity in percent of the dots in the colour of their owner on the land of enemies where it is seen now or remembered under the fog of war (0 none)"
+msgstr "Militär als Kartentisch: Deckkraft in Prozent der Punkte in der Farbe ihres Besitzers auf dem Land der Gegner, wo es gerade zu sehen ist oder unter dem Nebel des Krieges in Erinnerung (0 keine)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Lines of the zones (percent of a pixel)"
+msgstr "Linien der Zonen (Prozent eines Pixels)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: width of a line of the hatching of the own land in percent of a pixel of the interface, the same at every zoom"
+msgstr "Militär als Kartentisch: Breite einer Linie der Schraffur des eigenen Landes in Prozent eines Pixels der Oberfläche, bei jedem Zoom gleich"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Spacing of the zones (pixels of the map)"
+msgstr "Abstand der Zonenlinien (Pixel der Karte)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: pixels of the map at zoom 1 from a line of the hatching of the own land to the next; the pattern lies on the map and grows with the zoom"
+msgstr "Militär als Kartentisch: Pixel der Karte bei Zoom 1 von einer Linie der Schraffur des eigenen Landes zur nächsten; das Muster liegt auf der Karte und wächst mit dem Zoom"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Dots of the land of enemies (percent of a pixel)"
+msgstr "Punkte des Gegnerlandes (Prozent eines Pixels)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: width of a dot on the land of enemies in percent of a pixel of the interface, the same at every zoom"
+msgstr "Militär als Kartentisch: Breite eines Punktes auf dem Land der Gegner in Prozent eines Pixels der Oberfläche, bei jedem Zoom gleich"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Spacing of the dots (pixels of the map)"
+msgstr "Abstand der Punkte (Pixel der Karte)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: pixels of the map at zoom 1 from a dot on the land of enemies to the next in its row; the rows lie as far apart, every other half a step aside"
+msgstr "Militär als Kartentisch: Pixel der Karte bei Zoom 1 von einem Punkt auf dem Land der Gegner zum nächsten in seiner Reihe; die Reihen liegen ebenso weit auseinander, jede zweite um einen halben Schritt versetzt"
