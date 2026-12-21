@@ -143,9 +143,7 @@ RoadLight getRoadLight(unsigned roadStage)
 {
     // From none over the faint light of before to a light that marks the network of the roads at first sight
     constexpr std::array<RoadLight, MAX_ROAD_STAGE + 1> stages = {
-      RoadLight{.strength = 0.f, .screenRadius = 6.f}, RoadLight{.strength = 0.2f, .screenRadius = 6.f},
-      RoadLight{.strength = 0.4f, .screenRadius = 8.f}, RoadLight{.strength = 0.6f, .screenRadius = 10.f},
-      RoadLight{.strength = 0.85f, .screenRadius = 12.f}};
+      RoadLight{0.f, 6.f}, RoadLight{0.2f, 6.f}, RoadLight{0.4f, 8.f}, RoadLight{0.6f, 10.f}, RoadLight{0.85f, 12.f}};
     return stages[std::min(roadStage, MAX_ROAD_STAGE)];
 }
 
@@ -258,34 +256,16 @@ void addStone(const frame::FrameContext& context, const float x, const float y, 
         // A dash in the middle of a step, none on the nodes; not a part of the band (its corners are not rounded)
         if(dx == 0.f && dy == 0.f)
             return;
-        addLight(context, Light{.x = x,
-                                .y = y,
-                                .dx = dx * DASH_SHARE,
-                                .dy = dy * DASH_SHARE,
-                                .radius = STONE_RADIUS * DASH_RADIUS_SHARE,
-                                .strength = STONE_GLOW * DASH_GLOW_SHARE,
-                                .color = color});
+        addLight(context, Light{x, y, dx * DASH_SHARE, dy * DASH_SHARE, STONE_RADIUS * DASH_RADIUS_SHARE,
+                                STONE_GLOW * DASH_GLOW_SHARE, color});
         return;
     }
-    addLight(context, Light{.x = x,
-                            .y = y,
-                            .dx = dx,
-                            .dy = dy,
-                            .radius = STONE_RADIUS,
-                            .strength = STONE_GLOW,
-                            .color = color,
-                            .isBorder = true});
+    addLight(context, Light{x, y, dx, dy, STONE_RADIUS, STONE_GLOW, color, true});
 }
 
 void addFlag(const frame::FrameContext& context, const float x, const float y, const unsigned color)
 {
-    addLight(context, Light{.x = x + FLAG_BANNER_X,
-                            .y = y + FLAG_BANNER_Y,
-                            .dx = 0.f,
-                            .dy = 0.f,
-                            .radius = FLAG_RADIUS,
-                            .strength = FLAG_GLOW,
-                            .color = color});
+    addLight(context, Light{x + FLAG_BANNER_X, y + FLAG_BANNER_Y, 0.f, 0.f, FLAG_RADIUS, FLAG_GLOW, color});
 }
 
 bool isGlowing(const frame::FrameContext& context)
@@ -336,8 +316,7 @@ void addRoad(const float x1, const float y1, const float x2, const float y2, con
     RTTR_Assert(s.roadsCollected);
     RTTR_Assert(lightShare >= 0.f && lightShare <= s.roadLightScale);
     RTTR_Assert(widthShare > 0.f);
-    s.roads.push_back(
-      RoadPiece{.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2, .lightShare = lightShare, .widthShare = widthShare});
+    s.roads.push_back(RoadPiece{x1, y1, x2, y2, lightShare, widthShare});
 }
 
 size_t getNumRoads()
@@ -376,15 +355,9 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
     if(!vertices || !texCoords)
         return;
     const auto count = static_cast<size_t>(numVertices);
-    s.sprites.push_back(Sprite{.texture = texture,
-                               .minAlpha = minAlpha,
-                               .layer = layer,
-                               .onlyCover = onlyCover,
-                               .isHighlighted = s.isHighlighting,
-                               .highlightShare = s.isHighlighting ? s.highlightShare : 1.f,
-                               .pulseLevel = s.isHighlighting ? s.highlightPulse : 0.f,
-                               .first = s.spriteVertices.size() / 2u,
-                               .count = count});
+    s.sprites.push_back(Sprite{texture, minAlpha, layer, onlyCover, s.isHighlighting,
+                               s.isHighlighting ? s.highlightShare : 1.f, s.isHighlighting ? s.highlightPulse : 0.f,
+                               s.spriteVertices.size() / 2u, count});
     s.spriteVertices.insert(s.spriteVertices.end(), vertices, vertices + (count * 2u));
     s.spriteTexCoords.insert(s.spriteTexCoords.end(), texCoords, texCoords + (count * 2u));
 }
@@ -401,7 +374,8 @@ void setHighlight(const bool isHighlighted, const float pulseLevel, const float 
 size_t getNumSprites()
 {
     // (the objects collected only for the cover of the ground are not kept for the colours)
-    return static_cast<size_t>(std::ranges::count_if(state().sprites, [](const Sprite& s) { return !s.onlyCover; }));
+    return static_cast<size_t>(
+      std::count_if(state().sprites.begin(), state().sprites.end(), [](const Sprite& s) { return !s.onlyCover; }));
 }
 
 } // namespace graphicsMod::mapLook

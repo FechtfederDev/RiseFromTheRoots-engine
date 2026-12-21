@@ -111,7 +111,7 @@ namespace terrainKinds {
             if(desc.get(t).edgeType != edge || !isDrawn(t))
                 continue;
             if(!look)
-                look = EdgeLook{.terrain = t, .isHd = true};
+                look = EdgeLook{t, true};
             look->isHd = look->isHd && hasHd(t);
         }
         return look;

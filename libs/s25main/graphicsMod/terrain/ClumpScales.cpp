@@ -36,7 +36,7 @@ float ClumpScales::get(const unsigned clumpIdx, const tallGrass::Clump& clump,
     unsigned& slot = slots_[clumpIdx];
     if(slot == 0)
     {
-        entries_.push_back(Entry{.corners = corners, .scale = tallGrass::getScaleAtCorners(clump, corners, profile_)});
+        entries_.push_back(Entry{corners, tallGrass::getScaleAtCorners(clump, corners, profile_)});
         slot = static_cast<unsigned>(entries_.size());
         return entries_.back().scale;
     }

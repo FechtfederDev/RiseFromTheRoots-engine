@@ -21,12 +21,12 @@ namespace {
 
     /// Material per stage (see getMaterial): the strong slope light of stage 5 for comparison
     constexpr std::array<Material, MAX_STAGE + 1> MATERIALS = {{
-      {.strength = 0.f, .contrast = 1.f, .tint = 0.f},
-      {.strength = 0.f, .contrast = 1.f, .tint = 0.f},
-      {.strength = 1.f, .contrast = 0.8f, .tint = 0.3f},
-      {.strength = 2.f, .contrast = 0.6f, .tint = 0.6f},
-      {.strength = 3.f, .contrast = 0.5f, .tint = 0.8f},
-      {.strength = 2.f, .contrast = 1.8f, .tint = 1.f},
+      {0.f, 1.f, 0.f},
+      {0.f, 1.f, 0.f},
+      {1.f, 0.8f, 0.3f},
+      {2.f, 0.6f, 0.6f},
+      {3.f, 0.5f, 0.8f},
+      {2.f, 1.8f, 1.f},
     }};
     /// Stage of the automatic value per landscape (greenland, wasteland, winter), the judgement of the user
     constexpr std::array<unsigned, 3> AUTO_STAGES = {2u, 1u, 2u};

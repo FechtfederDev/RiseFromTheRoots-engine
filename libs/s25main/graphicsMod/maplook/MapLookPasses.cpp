@@ -191,7 +191,7 @@ namespace {
         if(s.sprites.empty())
             return;
         // The sprites keep their vertices where they were collected: sorted by texture, alpha test and layer in place
-        std::ranges::stable_sort(s.sprites, [](const Sprite& a, const Sprite& b) {
+        std::stable_sort(s.sprites.begin(), s.sprites.end(), [](const Sprite& a, const Sprite& b) {
             if(a.texture != b.texture)
                 return a.texture < b.texture;
             return a.minAlpha != b.minAlpha ? a.minAlpha < b.minAlpha : a.layer < b.layer;

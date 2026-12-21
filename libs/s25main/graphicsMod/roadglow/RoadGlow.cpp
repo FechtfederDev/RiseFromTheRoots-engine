@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <utility>
 
 namespace graphicsMod::roadGlow {
 
@@ -64,7 +63,7 @@ Lines roundBends(const std::vector<std::array<Vec2, 2>>& pieces, const float max
                 continue;
             const Vec2& node = piece[end];
             const unsigned otherEnd = pieces[j][0] == node ? 0 : 1;
-            if(std::cmp_less(j, i))
+            if(static_cast<size_t>(j) < i)
             {
                 corners[i][end] = corners[j][otherEnd];
             } else

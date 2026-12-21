@@ -41,8 +41,7 @@ namespace {
         float quiet, busy;
     };
     constexpr std::array<StageShares, MAX_STAGE + 1> STAGE_SHARES = {
-      StageShares{.quiet = 1.f, .busy = 1.f}, StageShares{.quiet = 0.6f, .busy = 1.3f},
-      StageShares{.quiet = 0.3f, .busy = 1.8f}, StageShares{.quiet = 0.15f, .busy = MAX_LIGHT_SHARE}};
+      StageShares{1.f, 1.f}, StageShares{0.6f, 1.3f}, StageShares{0.3f, 1.8f}, StageShares{0.15f, MAX_LIGHT_SHARE}};
     /// Roads not updated for this many game frames are forgotten, checked every FORGET_INTERVAL_GF game frames
     constexpr unsigned FORGET_AFTER_GF = 6000;
     constexpr unsigned FORGET_INTERVAL_GF = 1000;

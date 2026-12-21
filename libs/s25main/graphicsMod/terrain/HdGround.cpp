@@ -225,7 +225,7 @@ namespace {
     {
         GLint units = 0;
         glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
-        return std::cmp_greater(units, WEIGHT_UNIT);
+        return units > static_cast<GLint>(WEIGHT_UNIT);
     }
 
     float checkValue(float value, const std::string& key, float minValue, float maxValue, const std::string& owner)
@@ -281,7 +281,7 @@ namespace {
             const auto size = getWeightMapSize(SAMPLE_PERIOD_PX);
             const std::vector<uint8_t> map = getWeightMap(SAMPLE_PERIOD_PX, size[0], size[1]);
             std::vector<float> values(map.size());
-            std::ranges::transform(map, values.begin(), fromWeightByte);
+            std::transform(map.begin(), map.end(), values.begin(), fromWeightByte);
             return values;
         }();
         return samples;
@@ -360,13 +360,13 @@ std::vector<Spec> parseSpecs(const boost::property_tree::ptree& description)
         {
             for(const auto& lead : *mix)
             {
-                spec.mix.push_back(MaterialLead{.material = lead.first,
-                                                .lead = checkValue(jsonNumber::get<float>(lead.second), "mischung",
-                                                                   -MAX_BLEND_VALUE, MAX_BLEND_VALUE, spec.terrain)});
+                spec.mix.push_back(
+                  MaterialLead{lead.first, checkValue(jsonNumber::get<float>(lead.second), "mischung", -MAX_BLEND_VALUE,
+                                                      MAX_BLEND_VALUE, spec.terrain)});
             }
             // (the materials with the highest leads, the others would hardly ever show)
-            std::ranges::stable_sort(spec.mix,
-                                     [](const MaterialLead& a, const MaterialLead& b) { return a.lead > b.lead; });
+            std::stable_sort(spec.mix.begin(), spec.mix.end(),
+                             [](const MaterialLead& a, const MaterialLead& b) { return a.lead > b.lead; });
             if(spec.mix.size() > MAX_MATERIALS)
                 spec.mix.resize(MAX_MATERIALS);
             spec.variety = readValue(element, "vielfalt", spec.variety, 0.f, MAX_BLEND_VALUE, spec.terrain);
@@ -627,7 +627,7 @@ std::vector<uint8_t> getWeightMap(const std::array<float, 2>& periodPx, unsigned
     std::vector<float> noise(numTexels);
     for(unsigned c = 0; c < MAX_MATERIALS; c++)
     {
-        std::ranges::fill(noise, 0.f);
+        std::fill(noise.begin(), noise.end(), 0.f);
         for(unsigned o = 0; o < WEIGHT_WAVE_NODES.size(); o++)
         {
             const std::array<float, 2>& rotation = WEIGHT_ROTATIONS[(c * WEIGHT_WAVE_NODES.size()) + o];
@@ -747,8 +747,8 @@ bool apply(unsigned program, const Paint* paint, const std::array<float, 2>& per
             glActiveTexture(GL_TEXTURE0 + MATERIAL_UNIT + k);
             glBindTexture(GL_TEXTURE_2D, material.texture);
             const Lattice own = getLattice(material.pxPerNode, material.size, periodPx);
-            std::ranges::copy(own.uv, uv.begin() + (4 * k));
-            std::ranges::copy(material.mean, mean.begin() + (4 * k));
+            std::copy(own.uv.begin(), own.uv.end(), uv.begin() + (4 * k));
+            std::copy(material.mean.begin(), material.mean.end(), mean.begin() + (4 * k));
             leads[k] = k < tile.numMaterials ? tile.leads[k] : UNUSED_LEAD;
         }
         glActiveTexture(GL_TEXTURE0 + WEIGHT_UNIT);

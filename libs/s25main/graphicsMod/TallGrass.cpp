@@ -1113,7 +1113,7 @@ Footprint getFootprint(Obstacle obstacle)
         case Obstacle::Stone: return {14.f, 7.f, 0.f, 0.f};
         case Obstacle::Field: return {25.f, 12.f, 0.f, 0.f};
         // (the yard of a small building is 40 to 56 wide in front of its walls, with the widest strip around it)
-        case Obstacle::Building: return {.rx = 34.f, .ry = 17.f, .bodyHalfWidth = 0.f, .bodyHeight = 0.f};
+        case Obstacle::Building: return {34.f, 17.f, 0.f, 0.f};
     }
     return {0.f, 0.f, 0.f, 0.f};
 }

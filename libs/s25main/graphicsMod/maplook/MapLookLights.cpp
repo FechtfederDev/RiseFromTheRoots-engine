@@ -99,14 +99,7 @@ namespace {
         }
         for(const borderBand::Stone& piece : borderBand::roundCorners(stones, STONE_RADIUS))
         {
-            rounded.push_back(Light{.x = piece.x,
-                                    .y = piece.y,
-                                    .dx = piece.dx,
-                                    .dy = piece.dy,
-                                    .radius = STONE_RADIUS,
-                                    .strength = STONE_GLOW,
-                                    .color = piece.color,
-                                    .isBorder = true});
+            rounded.push_back(Light{piece.x, piece.y, piece.dx, piece.dy, STONE_RADIUS, STONE_GLOW, piece.color, true});
         }
         return rounded;
     }
@@ -160,8 +153,7 @@ namespace {
         const roadGlow::Vec2* const last = first + numPoints - 1;
         for(const roadGlow::Vec2* end : {first, last})
         {
-            const Light point{
-              .x = (*end)[0], .y = (*end)[1], .dx = 0.f, .dy = 0.f, .radius = radius, .strength = 1.f, .color = 0u};
+            const Light point{(*end)[0], (*end)[1], 0.f, 0.f, radius, 1.f, 0u};
             addLightQuad(s, point, color);
         }
         for(const roadGlow::Vec2* to = first + 1; to <= last; to++)
@@ -175,13 +167,13 @@ namespace {
             const float after = to < last ? getJoinReach(from, *to, *(to + 1)) * radius : 0.f;
             const float ux = dx / length, uy = dy / length;
             const float halfLength = (length + before + after) / 2.f;
-            const Light piece{.x = from[0] + (ux * (halfLength - before)),
-                              .y = from[1] + (uy * (halfLength - before)),
-                              .dx = ux * halfLength,
-                              .dy = uy * halfLength,
-                              .radius = radius,
-                              .strength = 1.f,
-                              .color = 0u};
+            const Light piece{from[0] + (ux * (halfLength - before)),
+                              from[1] + (uy * (halfLength - before)),
+                              ux * halfLength,
+                              uy * halfLength,
+                              radius,
+                              1.f,
+                              0u};
             addLightQuad(s, piece, color);
         }
     }
@@ -290,13 +282,7 @@ void drawRoads(const Gl& g, State& s)
         // Round ends: where pieces meet at an angle the light goes on around the corner
         for(const float side : {-1.f, 1.f})
         {
-            const Light end{.x = piece.x + (side * piece.dx),
-                            .y = piece.y + (side * piece.dy),
-                            .dx = 0.f,
-                            .dy = 0.f,
-                            .radius = piece.radius,
-                            .strength = 1.f,
-                            .color = 0u};
+            const Light end{piece.x + (side * piece.dx), piece.y + (side * piece.dy), 0.f, 0.f, piece.radius, 1.f, 0u};
             addLightQuad(s, end, light);
         }
     }
