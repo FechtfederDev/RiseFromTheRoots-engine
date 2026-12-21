@@ -111,6 +111,9 @@ enum
     ID_modPage,
     ID_txtsStart, // First ID for texts used by options (ID of option is used as offset on top)
 };
+/// The decoration of the graphics mod below all controls: an ID below the others (this is no dskMenuBase)
+constexpr unsigned ID_rootDecoration = 0;
+static_assert(ID_rootDecoration < ID_btBack, "The decoration is drawn before the controls");
 // Use these as IDs in dedicated groups
 constexpr auto ID_btOn = 1;
 constexpr auto ID_btOff = 0;
@@ -608,6 +611,7 @@ void dskOptions::addModPage()
       std::array<page::BottomButton, 2>{page::BottomButton{getCtrl<Window>(ID_btAddons), Symbol::Puzzle},
                                         page::BottomButton{getCtrl<Window>(ID_btBack), Symbol::Back}},
       std::vector<Window*>{graphics.getCtrl<Window>(ID_btModOptions)}));
+    getCtrl<page::Page>(ID_modPage)->addDecoration(ID_rootDecoration, *background);
 }
 
 void dskOptions::msgPaintBefore()

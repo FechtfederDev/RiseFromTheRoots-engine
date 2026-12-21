@@ -210,19 +210,32 @@ namespace {
     unsigned toColor(tok::Rgba c) { return makeColor(c.a, c.r, c.g, c.b); }
 } // namespace
 
+namespace {
+    /// Top of the status line at the bottom of the desktop
+    float getStatusTop(const RectF& desktop)
+    {
+        return desktop.bottom
+               - (static_cast<float>(uiFooter::getLineCount() * NormalFont->getHeight()) + STATUS_PADDING);
+    }
+
+    /// Bottom of the frame: above the meander over the status line, else the bottom of the desktop
+    float getFrameBottom(const RectF& desktop, const bool hasStatusLine)
+    {
+        return hasStatusLine ? getStatusTop(desktop) - FRIEZE_GAP - FRIEZE_HEIGHT : desktop.bottom;
+    }
+} // namespace
+
 void drawDesktopFrame(const RectF& desktop, bool hasStatusLine, float scale)
 {
-    float frameBottom = desktop.bottom;
+    const float frameBottom = getFrameBottom(desktop, hasStatusLine);
     // The pages of the main menu have room for the meander above their status line, the others not
     if(hasStatusLine)
     {
-        const float statusTop =
-          desktop.bottom - (static_cast<float>(uiFooter::getLineCount() * NormalFont->getHeight()) + STATUS_PADDING);
+        const float statusTop = getStatusTop(desktop);
         uiPainter::fillRect(RectF(desktop.left, statusTop, desktop.right, desktop.bottom), tok::BAR);
         drawPlanLine(desktop.left, statusTop, desktop.right, statusTop, tok::LINE, scale);
-        const RectF band(desktop.left, statusTop - FRIEZE_GAP - FRIEZE_HEIGHT, desktop.right, statusTop - FRIEZE_GAP);
+        const RectF band(desktop.left, frameBottom, desktop.right, statusTop - FRIEZE_GAP);
         uiOrnament::meander(band, tok::withAlpha(tok::ORNAMENT, FRIEZE_ALPHA));
-        frameBottom = band.top;
     }
     const auto frame = [&](float inset, tok::Rgba color) {
         const RectF r(desktop.left + inset, desktop.top + inset, desktop.right - inset, frameBottom - inset);
@@ -233,6 +246,11 @@ void drawDesktopFrame(const RectF& desktop, bool hasStatusLine, float scale)
     };
     frame(FRAME_OUTER, tok::ORNAMENT_FAINT);
     frame(FRAME_INNER, tok::LINE);
+}
+
+float getDesktopFrameBottom(const RectF& desktop, const bool hasStatusLine)
+{
+    return getFrameBottom(desktop, hasStatusLine) - FRAME_INNER;
 }
 
 bool drawTitle(const RectF& logo)

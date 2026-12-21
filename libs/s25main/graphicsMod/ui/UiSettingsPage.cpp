@@ -18,6 +18,7 @@
 #include "s25util/colors.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <mygettext/mygettext.h>
 
 namespace graphicsMod::uiSettingsPage {
@@ -335,6 +336,43 @@ Page::Page(Window* parent, const unsigned id, ctrlText& title, std::vector<Tab> 
 Switch* Page::getSwitch(const ctrlOptionGroup& group) const
 {
     return group.getParent()->getCtrl<Switch>(group.getID() + SWITCH_ID_OFFSET);
+}
+
+void Page::addDecoration(const unsigned id, const glArchivItem_Bitmap& background)
+{
+    Window& desktop = *getParent();
+    desktop.addCtrl(std::make_unique<Decoration>(&desktop, id, *this, background));
+}
+
+float Page::getBottom() const
+{
+    float bottom = 0.f;
+    for(const BottomButton& button : bottom_)
+    {
+        if(button.button->isVisible())
+            bottom = std::max(bottom, static_cast<float>(button.button->getDrawRect().bottom));
+    }
+    return bottom;
+}
+
+Decoration::Decoration(Window* parent, const unsigned id, const Page& page, const glArchivItem_Bitmap& background)
+    : Window(parent, id, DrawPoint(0, 0)), page_(page), background_(background)
+{}
+
+void Decoration::drawImpl()
+{
+    if(!page_.isPlaced())
+        return;
+    const Window& desktop = *getParent();
+    const std::optional<float> frameBottom = uiTheme::getDesktopFrameBottom(desktop.getDrawRect(), background_);
+    if(!frameBottom)
+        return;
+    const DrawPoint origin = desktop.getDrawPos();
+    const RectF visible = uiMenuTree::getVisible(desktop.getSize());
+    uiMenuTree::drawRootDecoration(
+      RectF(visible.left + static_cast<float>(origin.x), visible.top + static_cast<float>(origin.y),
+            visible.right + static_cast<float>(origin.x), visible.bottom + static_cast<float>(origin.y)),
+      *frameBottom, page_.getBottom(), uiTheme::getEntranceAlpha());
 }
 
 void Page::place()

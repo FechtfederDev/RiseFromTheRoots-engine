@@ -230,6 +230,36 @@ BOOST_AUTO_TEST_CASE(ChronicleKeepsTheRightMarginOfTheCanvasOnANarrowerScreen)
               RectF(2050.f * scale, 640.f * scale, 1280.f - 230.f * scale, 1740.f * scale));
 }
 
+BOOST_AUTO_TEST_CASE(DecorationDivesUnderTheFrameAndKeepsTheRightEdge)
+{
+    // Pictures of the decoration at 1080 pixels: the left one from the left edge, the right one to the right edge of
+    // the canvas, both ending on the line of the frame of the design at 2028 (1014 at 1080)
+    const std::string pictures = "image decoleft decoleft-1080.png 0 927 832 87\n"
+                                 "image decoright decoright-1080.png 1101 928 819 86\n";
+    writeDescription(std::string(DESCRIPTION) + pictures);
+    tree::reload();
+    const RectF fullHd(0.f, 0.f, 1920.f, 1080.f);
+    BOOST_TEST(!tree::getRootDecoration(fullHd, 1073.f));
+
+    writeDescription(std::string(DESCRIPTION) + pictures + "decoration 2028\n");
+    tree::reload();
+    // The line of the design on the line of the frame
+    const auto onFullHd = tree::getRootDecoration(fullHd, 1073.f);
+    BOOST_TEST_REQUIRE(onFullHd.has_value());
+    checkRect((*onFullHd)[0], RectF(0.f, 986.f, 832.f, 1073.f));
+    checkRect((*onFullHd)[1], RectF(1101.f, 987.f, 1920.f, 1073.f));
+    // 16:10 at 800 pixels: the canvas is wider than the screen, the right part stays at the right edge
+    const float scale = 800.f / 1080.f;
+    const RectF deck(0.f, 0.f, 1280.f, 800.f);
+    const auto onDeck = tree::getRootDecoration(deck, 793.f);
+    BOOST_TEST_REQUIRE(onDeck.has_value());
+    checkRect((*onDeck)[0], RectF(0.f, 793.f - 87.f * scale, 832.f * scale, 793.f));
+    checkRect((*onDeck)[1], RectF(1280.f - 819.f * scale, 793.f - 86.f * scale, 1280.f, 793.f));
+
+    set("ui_menu_tree", 0);
+    BOOST_TEST(!tree::getRootDecoration(fullHd, 1073.f));
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(UiMenuTreeMotionSuite)

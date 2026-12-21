@@ -352,26 +352,44 @@ bool drawBox(const Box& box)
     return true;
 }
 
+namespace {
+    /// Only the backgrounds of the menus: the pictures of the loading screens and the splash stay
+    bool isMenuBackground(const glArchivItem_Bitmap& original)
+    {
+        return &original == LOADER.getImageN("menu", 0) || &original == LOADER.getImageN("setup013", 0)
+               || &original == LOADER.getImageN("setup015", 0);
+    }
+
+    /// The main menu and its pages show the version texts in a status line at the bottom of the part on the screen
+    bool hasStatusLine(const glArchivItem_Bitmap& original) { return &original == LOADER.getImageN("menu", 0); }
+
+    /// The frame stands around the part of the desktop on the screen
+    RectF getFrameRect(const Rect& rect)
+    {
+        const RectF r = toRectF(rect);
+        const Extent visible = uiFooter::getVisibleSize(rect.getSize());
+        return RectF(r.left, r.top, r.left + static_cast<float>(visible.x), r.top + static_cast<float>(visible.y));
+    }
+} // namespace
+
 bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original)
 {
-    if(!isActive())
-        return false;
-    // Only the backgrounds of the menus: the pictures of the loading screens and the splash stay
-    const bool isMenuBackground = &original == LOADER.getImageN("menu", 0)
-                                  || &original == LOADER.getImageN("setup013", 0)
-                                  || &original == LOADER.getImageN("setup015", 0);
-    if(!isMenuBackground)
+    if(!isActive() || !isMenuBackground(original))
         return false;
     const float scale = uiPainter::getScale();
     const RectF r = toRectF(rect);
     uiPainter::fillRect(r, tok::GROUND);
     uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
     uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
-    // The main menu and its pages show the version texts in a status line at the bottom of the part on the screen
-    const Extent visible = uiFooter::getVisibleSize(rect.getSize());
-    const RectF frame(r.left, r.top, r.left + static_cast<float>(visible.x), r.top + static_cast<float>(visible.y));
-    uiMenus::drawDesktopFrame(frame, &original == LOADER.getImageN("menu", 0), scale);
+    uiMenus::drawDesktopFrame(getFrameRect(rect), hasStatusLine(original), scale);
     return true;
+}
+
+std::optional<float> getDesktopFrameBottom(const Rect& rect, const glArchivItem_Bitmap& original)
+{
+    if(!isActive() || !isMenuBackground(original))
+        return std::nullopt;
+    return uiMenus::getDesktopFrameBottom(getFrameRect(rect), hasStatusLine(original));
 }
 
 bool drawWindowBackground(const Rect& rect)

@@ -14,6 +14,8 @@ namespace graphicsMod::uiMenus {
 /// Frame of the plan around a desktop: two bronze hairlines; with a status line (the version texts of RttR on the main
 /// menu and its pages) the status line as a bar with a meander frieze above it
 void drawDesktopFrame(const uiPainter::RectF& desktop, bool hasStatusLine, float scale);
+/// The inner, lower hairline of that frame
+float getDesktopFrameBottom(const uiPainter::RectF& desktop, bool hasStatusLine);
 
 /// Title of the title page in place of the logo of RttR: the name in inscription capitals, a terracotta stroke and the
 /// subtitle (an HD mod for RttR). False without the fonts of the theme.

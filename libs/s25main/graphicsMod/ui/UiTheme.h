@@ -73,6 +73,8 @@ bool drawBox(const Box& box);
 /// Background of a desktop of the menus (the original backgrounds of the main menu and its pages); others, like
 /// the loading screens, stay
 bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original);
+/// The inner, lower line of the frame drawDesktopBackground draws on the desktop, none where it draws none
+std::optional<float> getDesktopFrameBottom(const Rect& rect, const glArchivItem_Bitmap& original);
 
 /// Entrance of a desktop of the menus: its controls fade in and rise into place. Restarted when a desktop is made.
 void restartEntrance();

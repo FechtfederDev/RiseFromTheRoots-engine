@@ -40,6 +40,9 @@ namespace {
     using Clock = std::chrono::steady_clock;
 
     constexpr const char* DESCRIPTION_FILE = "menutree.txt";
+    /// Pictures of the decoration of the pages without the tree, at the left and at the right edge of the canvas
+    constexpr const char* DECORATION_LEFT = "decoleft";
+    constexpr const char* DECORATION_RIGHT = "decoright";
     constexpr const char* FORMAT = "rttr-menu-tree 2";
     /// The buttons of the main menu of RttR are 30 units apart, the first one at 180
     constexpr float ORIGINAL_ROW = 30.f;
@@ -116,6 +119,8 @@ namespace {
         float symbolWidth = 0.f, symbolGap = 0.f;
         float subtitleLeft = 0.f, subtitleBaseline = 0.f, subtitleSize = 0.f;
         RectF chronicle{0.f, 0.f, 0.f, 0.f};
+        /// Line of the frame on the canvas the roots of the decoration dive under, 0 without a decoration
+        float decorationBottom = 0.f;
         /// Pictures per screen height, by name
         std::map<unsigned, std::map<std::string, Picture>> pictures;
         float wavePeriod = 0.f;
@@ -213,6 +218,8 @@ namespace {
                 in >> d.chronicle.left >> d.chronicle.top >> d.chronicle.right >> d.chronicle.bottom;
             else if(kind == "wave")
                 in >> d.wavePeriod;
+            else if(kind == "decoration")
+                in >> d.decorationBottom;
             else if(kind == "sap")
                 in >> d.sap.period >> d.sap.speed >> d.sap.length;
             else if(kind == "height")
@@ -405,11 +412,16 @@ namespace {
                      (p.fileLeft + part.right - p.left) / t.width, (p.fileTop + part.bottom - p.top) / t.height);
     }
 
+    /// The whole picture in the rectangle of the desktop
+    void drawPictureAt(const RectF& place, const Picture& p, float alpha)
+    {
+        uiPainter::texturedRect(place, getTexCoords(p, RectF(p.left, p.top, p.left + p.width, p.top + p.height)),
+                                getTexture(p).texture.get(), tok::withAlpha(tok::Rgba(0xff, 0xff, 0xff, 0xff), alpha));
+    }
+
     void drawPicture(const RectF& visible, unsigned height, const Picture& p, float alpha)
     {
-        uiPainter::texturedRect(getPlace(visible, height, p),
-                                getTexCoords(p, RectF(p.left, p.top, p.left + p.width, p.top + p.height)),
-                                getTexture(p).texture.get(), tok::withAlpha(tok::Rgba(0xff, 0xff, 0xff, 0xff), alpha));
+        drawPictureAt(getPlace(visible, height, p), p, alpha);
     }
 
     /// Seconds since the tree was first shown; nothing for the still of reproducible frames (grown, the wave at
@@ -673,6 +685,40 @@ bool draw(const RectF& visible, const float alpha)
 
     if(const Picture* p = findPicture(*pictures, "front"))
         drawPicture(visible, height, *p, alpha);
+    return true;
+}
+
+std::optional<std::array<RectF, 2>> getRootDecoration(const RectF& visible, const float frameBottom)
+{
+    if(!isShown())
+        return std::nullopt;
+    Description& d = *getDescription();
+    const unsigned height = chooseHeight(d, visible.getHeight() * uiPainter::getScale());
+    const std::map<std::string, Picture>& pictures = d.pictures[height];
+    const Picture* left = findPicture(pictures, DECORATION_LEFT);
+    const Picture* right = findPicture(pictures, DECORATION_RIGHT);
+    if(!left || !right || d.decorationBottom <= 0.f)
+        return std::nullopt;
+    const float scale = getCanvasScale(d, visible);
+    // The line of the design lies on the line of the frame, the right part keeps its distance to the right edge
+    const float down = frameBottom - (visible.top + d.decorationBottom * scale);
+    const float toRight = visible.right - (visible.left + d.canvasWidth * scale);
+    const RectF atLeft(visible.left, visible.top + down, visible.right, visible.bottom + down);
+    const RectF atRight(atLeft.left + toRight, atLeft.top, atLeft.right + toRight, atLeft.bottom);
+    return std::array<RectF, 2>{getPlace(atLeft, height, *left), getPlace(atRight, height, *right)};
+}
+
+bool drawRootDecoration(const RectF& visible, const float frameBottom, const float contentBottom, const float alpha)
+{
+    const std::optional<std::array<RectF, 2>> places = getRootDecoration(visible, frameBottom);
+    if(!places || std::min((*places)[0].top, (*places)[1].top) < contentBottom)
+        return false;
+    const std::map<std::string, Picture>* pictures = getPictures(*getDescription(), visible);
+    if(!pictures)
+        return false;
+    const std::array<const char*, 2> names{DECORATION_LEFT, DECORATION_RIGHT};
+    for(unsigned i = 0; i < names.size(); ++i)
+        drawPictureAt((*places)[i], *findPicture(*pictures, names[i]), alpha);
     return true;
 }
 

@@ -15,6 +15,7 @@
 
 class ctrlOptionGroup;
 class ctrlText;
+class glArchivItem_Bitmap;
 
 /// The settings of RttR (dskOptions) in the compact layout of the interface theme: the tabs at the top under the title,
 /// the rows in two columns with headings, a switch for each choice between on and off and the buttons below at a fixed
@@ -165,6 +166,14 @@ public:
     /// Switch shown for the group of a row, nullptr if there is none
     Switch* getSwitch(const ctrlOptionGroup& group) const;
 
+    /// Adds the roots at the bottom of the desktop with this background below the page (uiMenuTree::
+    /// drawRootDecoration), as a control with the id: the lowest id of the desktop draws them below its controls
+    void addDecoration(unsigned id, const glArchivItem_Bitmap& background);
+    /// The page is in the compact layout
+    bool isPlaced() const { return isPlaced_; }
+    /// Bottom of the lowest control of the page on the screen, the buttons below the rows
+    float getBottom() const;
+
 protected:
     void drawImpl() override;
 
@@ -193,6 +202,20 @@ private:
     std::vector<std::pair<Window*, std::string>> savedActionTexts_;
     bool isPlaced_ = false;
     Extent placedSize_;
+};
+
+/// The roots at the bottom of a page in the compact layout, below its controls, where they leave them free
+class Decoration : public Window
+{
+public:
+    Decoration(Window* parent, unsigned id, const Page& page, const glArchivItem_Bitmap& background);
+
+protected:
+    void drawImpl() override;
+
+private:
+    const Page& page_;
+    const glArchivItem_Bitmap& background_;
 };
 
 } // namespace graphicsMod::uiSettingsPage

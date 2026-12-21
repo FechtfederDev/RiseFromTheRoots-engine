@@ -6,6 +6,8 @@
 
 #include "UiPainter.h"
 #include "UiTokens.h"
+#include <array>
+#include <optional>
 #include <string>
 
 /// The main menu as a tree (switch ui_menu_tree): a bronze engraving of a tree at the left edge of the desktop, its
@@ -32,6 +34,14 @@ uiPainter::RectF getChronicleRoom(const uiPainter::RectF& visible);
 /// Draws the tree with its roots and the subtitle onto the visible part of the desktop with the opacity alpha, false if
 /// it is not shown
 bool draw(const uiPainter::RectF& visible, float alpha);
+
+/// Places of the two pictures of the roots of the decoration of a page of the menus without the tree, at the bottom of
+/// the visible part of the desktop: one at the left edge, one at the right edge on any width, both diving under the
+/// line of the frame at frameBottom. None while the tree is not shown or without the pictures of the decoration.
+std::optional<std::array<uiPainter::RectF, 2>> getRootDecoration(const uiPainter::RectF& visible, float frameBottom);
+/// Draws the roots of the decoration (getRootDecoration). Nothing and false where there are none or where they would
+/// reach above contentBottom (a page that fills the screen keeps its bottom).
+bool drawRootDecoration(const uiPainter::RectF& visible, float frameBottom, float contentBottom, float alpha);
 
 /// Symbols of the buttons of the main menu and its sub menus, in the order of the picture of the symbols
 enum class Symbol
