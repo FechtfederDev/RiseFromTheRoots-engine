@@ -15,6 +15,7 @@
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include "graphicsMod/roadglow/RoadGlow.h"
@@ -1067,6 +1068,9 @@ void apply(const frame::FrameContext& context)
     const auto width = static_cast<unsigned>(viewport[2]), height = static_cast<unsigned>(viewport[3]);
     Params p = getParams(context.farViewStage(), s.roadStage, context.farViewShare(), context.farViewGlowShare());
     p.roadGlow *= s.roadLightScale;
+    // Only the transport view of the far view shows the light of the roads
+    if(!farView::showsRoadLight())
+        p.roadGlow = 0.f;
     const Plan plan = getPlan(context, s.mapOffset, viewport[2], viewport[3]);
     drawTargets(g, s, p, isColouring(context), static_cast<GLuint>(prevFbo));
     drawColour(g, p, plan, getLightColours(s.lights), width, height);
