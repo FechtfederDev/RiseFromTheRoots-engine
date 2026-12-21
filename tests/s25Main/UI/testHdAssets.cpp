@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/CastShadow.h"
 #include "graphicsMod/ObjectHook.h"
 #include "graphicsMod/SpriteHook.h"
 #include "hd/HdAssets.h"
@@ -516,6 +517,19 @@ BOOST_AUTO_TEST_CASE(ShadowsDrawnOnTheirOwn)
     BOOST_TEST(dst.bottom == 24);
     BOOST_TEST(src.left == -1);
     BOOST_TEST(src.right == 5);
+}
+
+BOOST_AUTO_TEST_CASE(ShadowLayerStaysBelowTheAlphaTestOfTheBody)
+{
+    // The soft edge keeps its alpha, the overshoot of an upscaled shadow image is cut to that of the original
+    BOOST_TEST(static_cast<unsigned>(hdAssets::getShadowAlpha(0)) == 0u);
+    BOOST_TEST(static_cast<unsigned>(hdAssets::getShadowAlpha(0x20)) == 0x20u);
+    BOOST_TEST(static_cast<unsigned>(hdAssets::getShadowAlpha(0x40)) == 0x40u);
+    BOOST_TEST(static_cast<unsigned>(hdAssets::getShadowAlpha(0x5F)) == 0x40u);
+    // Under cast shadows the body is drawn with an alpha test that drops every texel of its shadow
+    const float bodyMinAlpha = graphicsMod::castShadow::BODY_MIN_ALPHA;
+    for(unsigned alpha = 0; alpha <= UINT8_MAX; alpha++)
+        BOOST_TEST(hdAssets::getShadowAlpha(static_cast<uint8_t>(alpha)) / 255.f < bodyMinAlpha, alpha);
 }
 
 BOOST_AUTO_TEST_CASE(FlatShadowOfALyingObject)

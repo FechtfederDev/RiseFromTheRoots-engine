@@ -54,6 +54,8 @@ namespace {
     constexpr unsigned PLAYER_GAP = 32;
     /// Transparent pixels get the color of their neighbours up to this distance (no dark fringes when filtering)
     constexpr unsigned BLEED_STEPS = 4;
+    /// Alpha of every pixel of a shadow bitmap of the original in the sprite caches (glSmartBitmap::drawTo)
+    constexpr uint8_t ORIGINAL_SHADOW_ALPHA = 0x40;
     /// Landscapes of the game data (LandscapeDesc::name) and their names in the package (field "landschaft")
     constexpr std::array<std::pair<std::string_view, std::string_view>, 3> LANDSCAPE_NAMES = {
       {{"greenland", "gruen"}, {"wasteland", "oed"}, {"winterworld", "winter"}}};
@@ -757,11 +759,11 @@ namespace {
             }
             if(item.type == glBitmapItemType::ShadowBitmap)
             {
-                // Same as glSmartBitmap::drawTo: every shadow pixel is black with alpha 0x40
+                // Same as glSmartBitmap::drawTo: every shadow pixel is black with alpha ORIGINAL_SHADOW_ALPHA
                 for(unsigned i = 0; i < unsigned(orig.getWidth()) * orig.getHeight(); i++)
                 {
                     if(orig.get(i).getAlpha())
-                        orig.set(i, ColorBGRA(0, 0, 0, 0x40));
+                        orig.set(i, ColorBGRA(0, 0, 0, ORIGINAL_SHADOW_ALPHA));
                 }
             }
             layers.image = upscale(orig, factor);
@@ -967,7 +969,7 @@ namespace {
                     if(item.type == glBitmapItemType::ShadowBitmap)
                     {
                         if(!buffer.get(bx, by).getAlpha())
-                            buffer.set(bx, by, ColorBGRA(0, 0, 0, src.getAlpha()));
+                            buffer.set(bx, by, ColorBGRA(0, 0, 0, getShadowAlpha(src.getAlpha())));
                         continue;
                     }
                     buffer.set(bx, by, blendOver(src, buffer.get(bx, by)));
@@ -1570,6 +1572,11 @@ GroundColorTexel getGroundColorTexel(uint8_t alpha, uint8_t share, uint8_t shadi
     const float f = rest > 1.f / 255.f ? ((a * w * k) + 1.f - a) / rest : 1.f;
     const auto shade = static_cast<uint8_t>(std::min(std::lround(f * GROUND_SHADING_NEUTRAL), 255L));
     return GroundColorTexel{.bodyAlpha = static_cast<uint8_t>(std::lround(bodyAlpha * 255.f)), .shade = shade};
+}
+
+uint8_t getShadowAlpha(const uint8_t alpha)
+{
+    return std::min(alpha, ORIGINAL_SHADOW_ALPHA);
 }
 
 size_t getGeometryBytes()

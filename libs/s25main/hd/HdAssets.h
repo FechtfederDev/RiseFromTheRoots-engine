@@ -180,6 +180,11 @@ struct GroundColorTexel
     uint8_t shade;
 };
 GroundColorTexel getGroundColorTexel(uint8_t alpha, uint8_t share, uint8_t shading);
+/// Alpha of a texel of the shadow layer of an HD sprite in its texture (sprite caches): at most that of the shadow
+/// bitmaps of the original, the soft edge below it as it is. A shadow image upscaled with overshoot (Lanczos) rises
+/// above it along its outline, where the alpha test of the body under cast shadows (castShadow::BODY_MIN_ALPHA) would
+/// keep it as dark dots.
+uint8_t getShadowAlpha(uint8_t alpha);
 /// Number of entries of the loaded package with a ground color
 unsigned getNumGroundColors();
 /// Bytes of the G-buffer maps uploaded by the last preload (without mipmaps)
