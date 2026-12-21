@@ -34,7 +34,7 @@ struct BuildingFacts
 {
     enum class Kind
     {
-        Military,   ///< a military building: soldiersByRank and coinsAccepted are valid
+        Military,   ///< a military building: soldiersByRank is valid
         Production, ///< a building that produces: productivity is valid
         Chain,      ///< a building in the chain of the chosen good: role, stage and stored are valid
         Catapult    ///< a catapult: only where it stands
@@ -49,11 +49,8 @@ struct BuildingFacts
     /// Colour of the owner (0xAARRGGBB)
     unsigned color = 0;
     std::array<unsigned, NUM_RANKS> soldiersByRank{};
-    bool coinsAccepted = false;
     /// Phase of the pulse of the building in cycles (0 to 1), from the clock of its view (mapTable::getPulsePhase)
     float pulsePhase = 0.f;
-    /// Reach of the land of the building in nodes as the game gives it (fixed per type, not by the soldiers)
-    unsigned reachNodes = 8;
     /// Productivity in per cent as the window of the building shows it (0 to 100)
     unsigned productivity = 0;
     ChainRole role = ChainRole::None;
@@ -67,9 +64,6 @@ struct BuildingFacts
 enum class SpotKind : unsigned
 {
     Round, ///< a soft round light of the colour, on the ground only (radius in world pixels)
-    Lines, ///< lines of the strength round the building like contour lines, on the ground only (radius in nodes)
-    Aura,  ///< an aura of the reach with a bright edge, on the ground only (radius in nodes)
-    Mark,  ///< a small mark that shines over the building too (radius in world pixels)
     Band,  ///< an even band of a reach with a fixed edge, on the ground only (radius in nodes as the game counts them)
     WaterBand,   ///< a band as Band whose fill lies on the water only, its edge everywhere
     RuneCircle,  ///< the pulsing circle of the map table on the ground (radius in whole world pixels, its fraction the
@@ -91,8 +85,7 @@ enum class SpotKind : unsigned
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius
-/// (pixels or nodes by the kind), strength 0 to 1 (the power of the building for Lines and Aura), colour 0xAARRGGBB
-/// (alpha ignored)
+/// (pixels or nodes by the kind), strength 0 to 1 (its meaning by the kind), colour 0xAARRGGBB (alpha ignored)
 struct Spot
 {
     float x, y, radius, strength;

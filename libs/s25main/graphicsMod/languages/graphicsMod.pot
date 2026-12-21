@@ -2085,14 +2085,6 @@ msgid "View of the map (0 building sites, 1 goods and roads, 2 military, 3 works
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview
-msgid "Far view military radius"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Military view: reach of the strength of a building in nodes (2 to 12)"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
 msgid "Far view workshops radius"
 msgstr ""
 
@@ -2188,70 +2180,6 @@ msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "nodes"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Far view military look"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Military view: 0 tint of the ground in the colour of the player, 1 lines of the strength, 2 aura of the reach (all on the ground only)"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Far view aura edge"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Military view, aura and lines: width of the bright edge in pixels of the world"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Far view aura fill"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Military view, aura: colour inside of the edge in percent"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Far view aura flicker"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Military view, aura: flicker of the edge in percent (stronger buildings a little livelier)"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Far view aura merge"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Military view, aura: how near auras join, 0 maximum of the single ones, 100 sum of the field with soft colour transition"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Far view military"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Look (0 tint, 1 lines, 2 aura)"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Edge width"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Inner fill"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Flicker"
-msgstr ""
-
-#: libs/s25main/graphicsMod/farview
-msgid "Merge (0 maximum, 100 sum)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/farview

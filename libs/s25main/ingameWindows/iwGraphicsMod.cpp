@@ -117,10 +117,10 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 10>& getSliderPages()
+const std::array<SliderPage, 9>& getSliderPages()
 {
     // Built on the first call, so a failing allocation does not throw during the static initialization
-    static const std::array<SliderPage, 10> pages = {{
+    static const std::array<SliderPage, 9> pages = {{
       {gettext_noop("Mud bank"),
        graphicsMod::reg::Key::water_mud_bank,
        {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -148,13 +148,6 @@ const std::array<SliderPage, 10>& getSliderPages()
          graphicsMod::reg::Key::cast_shadow_receive_batch}},
        {{gettext_noop("Variant (0 all, 1 none, 2 cast shadows, 3 on the ground)"), gettext_noop("Darkness far out"),
          gettext_noop("Sorted at every zoom (0 off, 1 on)")}}},
-      {gettext_noop("Far view military"),
-       graphicsMod::reg::Key::far_view,
-       {{graphicsMod::reg::Key::far_view_military_look, graphicsMod::reg::Key::far_view_aura_edge_px,
-         graphicsMod::reg::Key::far_view_aura_fill_percent, graphicsMod::reg::Key::far_view_aura_flicker_percent,
-         graphicsMod::reg::Key::far_view_aura_merge_percent}},
-       {{gettext_noop("Look (0 tint, 1 lines, 2 aura)"), gettext_noop("Edge width"), gettext_noop("Inner fill"),
-         gettext_noop("Flicker"), gettext_noop("Merge (0 maximum, 100 sum)")}}},
       {gettext_noop("Far view military plan"),
        graphicsMod::reg::Key::far_view_military_plan,
        {{graphicsMod::reg::Key::far_view_military_glow_percent, graphicsMod::reg::Key::far_view_military_band_percent,

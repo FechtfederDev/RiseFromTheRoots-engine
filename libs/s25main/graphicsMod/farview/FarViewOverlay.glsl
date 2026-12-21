@@ -4,16 +4,8 @@
 
 // Overlay of the views of the far view (FarViewOverlay.h), included by the colour pass of the map look. It needs
 // planOrigin and planScale (the pixel of the map at a pixel of the screen) and the sampler cover.
-// Spots: fvA = (x, y in pixels of the map, radius, strength), fvB = (colour rgb, kind). Kinds: 0 a soft round light
-// on
-// the ground (radius in pixels), 1 lines of the strength (radius = reach in nodes), 2 an aura of the reach (nodes),
-// 3 a mark that shines over everything (pixels), 4 an even band of a reach with a fixed edge (radius in nodes as the
-// game counts them, strength the opacity inside of the edge), 5 a band whose fill lies on the water only, 6 the circle of
-// the map table (radius in pixels, strength the power), 7 a band as 4 without its fill: a strong edge with a glow
-// inwards, 8 the mark of an enemy on the map table (radius in pixels, strength its opacity), 9 and 10 the
-// plate of a workshop on the map table with gears or with ears of corn (radius across in whole pixels, half of it in
-// depth, its fraction the productivity; colour that of the productivity, strength the opacity), 11 to 14 the circle
-// as 6 with the ornament of a nation instead of the ticks: a meander, a zigzag, waves, rosettes.
+// Spots: fvA = (x, y in pixels of the map, radius, strength), fvB = (colour rgb, kind). The kinds are those of
+// farView::SpotKind (FarViewRenderer.h) in its order, FV_KIND_*.
 #ifndef GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 #define GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 
@@ -21,58 +13,38 @@
 uniform int fvCount;
 uniform vec4 fvA[FV_MAX];
 uniform vec4 fvB[FV_MAX];
-// Width of the edge in pixels of the map, colour inside of it, flicker, merge (0 maximum, 1 sum of the field)
-uniform vec4 fvP;
 uniform float fvTime;
 
-// Pixels of the map per node of the radius of a reach (lines, aura, band) beyond which a spot is skipped, across and
-// down (the field of an aura is below 3 % there; FarViewOverlay::getExtent gives the code the same)
+// A soft round light of the colour on the ground (radius in pixels, strength the opacity)
+const int FV_KIND_ROUND = 0;
+// An even band of a reach with a fixed edge (radius in nodes as the game counts them, strength the opacity inside of
+// the edge), the same band whose fill lies on the water only, and one without its fill: a strong edge with a glow
+// inwards
+const int FV_KIND_BAND = 1;
+const int FV_KIND_WATER_BAND = 2;
+// The circle of the map table (radius in pixels, strength the power)
+const int FV_KIND_RUNE_CIRCLE = 3;
+const int FV_KIND_BAND_RIM = 4;
+// The mark of an enemy on the map table (radius in pixels, strength its opacity)
+const int FV_KIND_ENEMY_MARK = 5;
+// The plate of a workshop on the map table with gears or with ears of corn (radius across in whole pixels, half of it
+// in depth, its fraction the productivity; colour that of the productivity, strength the opacity)
+const int FV_KIND_PLINTH_GEARS = 6;
+const int FV_KIND_PLINTH_EARS = 7;
+// The circle of the map table with the ornament of a nation instead of the ticks, from the first to the last: a
+// meander, a zigzag, waves, rosettes (the ornament fvCircleOrnament draws is the kind after FV_KIND_CIRCLE_FIRST, 1 to
+// 4)
+const int FV_KIND_CIRCLE_FIRST = 8;
+const int FV_KIND_CIRCLE_LAST = 11;
+
+// Pixels of the map per node of the radius of a band beyond which a spot is skipped, across and down
+// (FarViewOverlay::getExtent gives the code the same)
 const float FV_EXTENT_X = 80.0;
 const float FV_EXTENT_Y = 40.0;
-
-// Value of the aura field at its rim, and the ln of it (the field falls as T ^ (r ^ 4) with r the distance in reaches)
-const float FV_RIM = 0.4;
-const float FV_LN_RIM = 0.9163;
 
 float fvHash(vec2 p)
 {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float fvNoise(vec2 p)
-{
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(fvHash(i), fvHash(i + vec2(1.0, 0.0)), f.x), mix(fvHash(i + vec2(0.0, 1.0)), fvHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
-// Glow of a power: dark red matt, orange, gold, white hot (the brightness only rises; FarViewOverlay::getGlowColour)
-vec3 fvGlow(float power)
-{
-    float p = clamp(power, 0.0, 1.0) * 3.0;
-    vec3 c0 = vec3(0.38, 0.07, 0.05);
-    vec3 c1 = vec3(0.90, 0.36, 0.07);
-    vec3 c2 = vec3(1.00, 0.74, 0.22);
-    vec3 c3 = vec3(1.00, 0.96, 0.82);
-    if(p < 1.0)
-        return mix(c0, c1, p);
-    if(p < 2.0)
-        return mix(c1, c2, p - 1.0);
-    return mix(c2, c3, p - 2.0);
-}
-
-// Distance in nodes as a rounded hexagon (the reach of the land), its gradient in nodes per pixel in g
-float fvReach(vec2 d, out vec2 g)
-{
-    vec2 a = abs(d);
-    float v = a.y / 28.0;
-    float h = (a.x + a.y) / 56.0;
-    float s = v * v * v * v + h * h * h * h;
-    float r = sqrt(sqrt(s));
-    float r3 = max(r * r * r, 1e-4);
-    g = vec2(h * h * h * sign(d.x) / 56.0, (v * v * v / 28.0 + h * h * h / 56.0) * sign(d.y)) / r3;
-    return r;
 }
 
 // Width of the fixed edge of a band in pixels of the screen, and its opacity
@@ -637,12 +609,6 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
     mark = vec3(0.0);
     if(fvGrid.x > 0.0)
         ink = fvOver(ink, FV_GRID_COLOUR, fvGridLine(fvGroundPoint(w), abs(planScale.x)));
-    float edge = fvP.x;
-    // Aura: sum and maximum of the fields, the power of the strongest and the mean by field
-    float fSum = 0.0, fMax = 0.0, pWeighted = 0.0, pMax = 0.0;
-    // Lines: the nearest building by its reach
-    float nearR = 1e9, nearPower = 0.0, nearReach = 1.0;
-    vec2 nearGrad = vec2(0.0);
     // Bands: the signed distance of the union of all to their edge in pixels of the map (positive inside), the colour and
     // opacity of the one reaching farthest
     float bandSd = -1e9, bandFill = 0.0, bandOnWater = 0.0, bandRim = 0.0;
@@ -659,34 +625,32 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         vec4 b = fvB[i];
         vec2 d = w - a.xy;
         int kind = int(b.w + 0.5);
-        if(kind == 6 || (kind >= 11 && kind <= 14))
+        if(kind == FV_KIND_RUNE_CIRCLE || (kind >= FV_KIND_CIRCLE_FIRST && kind <= FV_KIND_CIRCLE_LAST))
         {
             if(abs(d.x) > a.z * 1.1 || d.y > a.z * 0.6 || d.y < -(a.z * 0.6 + FV_RUNE_RISE + 4.0))
                 continue;
-            fvRuneCircle(d, a, b.rgb, fvHash(a.xy), kind == 6 ? 0 : kind - 10, abs(planScale.x), ink, add, mark);
+            int ornament = kind == FV_KIND_RUNE_CIRCLE ? 0 : kind - FV_KIND_CIRCLE_FIRST + 1;
+            fvRuneCircle(d, a, b.rgb, fvHash(a.xy), ornament, abs(planScale.x), ink, add, mark);
             continue;
         }
-        if(kind == 8)
+        if(kind == FV_KIND_ENEMY_MARK)
         {
             if(abs(d.x) > a.z + 4.0 * abs(planScale.x) || abs(d.y) > a.z * 0.5 + 4.0 * abs(planScale.x))
                 continue;
             fvEnemyMark(d, a, b.rgb, abs(planScale.x), ink);
             continue;
         }
-        if(kind == 0 || kind == 3)
+        if(kind == FV_KIND_ROUND)
         {
             float rr = dot(d, d) / (a.z * a.z);
             if(rr < 1.0)
             {
                 float f = (1.0 - rr) * (1.0 - rr);
-                if(kind == 0)
-                    add = max(add, b.rgb * a.w * f);
-                else
-                    mark = max(mark, b.rgb * a.w * f);
+                add = max(add, b.rgb * a.w * f);
             }
             continue;
         }
-        if(kind == 9 || kind == 10)
+        if(kind == FV_KIND_PLINTH_GEARS || kind == FV_KIND_PLINTH_EARS)
         {
             float near = length(vec2(d.x, d.y * FV_RUNE_FLAT)) / max(floor(a.z), 1.0);
             if(near < plateNear)
@@ -700,36 +664,15 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         }
         if(abs(d.x) > FV_EXTENT_X * a.z || abs(d.y) > FV_EXTENT_Y * a.z)
             continue;
-        if(kind == 4 || kind == 5 || kind == 7)
+        float px;
+        float sd = (a.z - fvNodes(d, px)) * px;
+        if(sd > bandSd)
         {
-            float px;
-            float sd = (a.z - fvNodes(d, px)) * px;
-            if(sd > bandSd)
-            {
-                bandSd = sd;
-                bandFill = a.w;
-                bandColour = b.rgb;
-                bandOnWater = kind == 5 ? 1.0 : 0.0;
-                bandRim = kind == 7 ? 1.0 : 0.0;
-            }
-            continue;
-        }
-        vec2 g;
-        float r = fvReach(d, g) / a.z;
-        if(kind == 2)
-        {
-            float f = exp(-FV_LN_RIM * r * r * r * r);
-            fSum += f;
-            fMax = max(fMax, f);
-            pWeighted += f * a.w;
-            if(r < 1.15)
-                pMax = max(pMax, a.w);
-        } else if(r < nearR)
-        {
-            nearR = r;
-            nearPower = a.w;
-            nearReach = a.z;
-            nearGrad = g;
+            bandSd = sd;
+            bandFill = a.w;
+            bandColour = b.rgb;
+            bandOnWater = kind == FV_KIND_WATER_BAND ? 1.0 : 0.0;
+            bandRim = kind == FV_KIND_BAND_RIM ? 1.0 : 0.0;
         }
     }
     float screenPx = abs(planScale.x);
@@ -759,47 +702,7 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         }
     }
     if(plateNear < 1.5)
-        fvPlate(plateB.xy, plateA, plateColour, plateB.z > 9.5, screenPx, ink, add);
-    // (the derivatives are taken for every pixel, outside of the branches)
-    float merge = fvP.w;
-    float field = mix(fMax, fSum, merge);
-    float slope = length(vec2(dFdx(field), dFdy(field)));
-    if(fSum > 0.01)
-    {
-        // Distance to the rim in pixels of the map, positive inside; the rim breathes a little like embers
-        float sd = (field - FV_RIM) / max(slope, 1e-6) * abs(planScale.x);
-        sd = clamp(sd, -4.0 * edge, 4.0 * edge);
-        float power = mix(pMax, pWeighted / max(fSum, 1e-4), merge);
-        if(pMax <= 0.0)
-            power = pWeighted / max(fSum, 1e-4);
-        float lively = 0.5 + power;
-        float n = fvNoise(w / 90.0 + vec2(fvTime * 0.12 * lively, -fvTime * 0.07 * lively));
-        float n2 = fvNoise(w / 37.0 + vec2(-fvTime * 0.31 * lively, fvTime * 0.19));
-        float flicker = fvP.z * (0.6 + 0.6 * power);
-        sd += edge * 0.35 * flicker * (2.0 * n - 1.0);
-        vec3 glow = fvGlow(power);
-        float inside = smoothstep(0.0, edge * 0.2, sd);
-        float fillA = fvP.y * smoothstep(0.0, edge * 0.6, sd);
-        float rimA = inside * (1.0 - smoothstep(edge * 0.2, edge, sd)) * 0.9 * (1.0 - flicker * 0.3 * n2);
-        float saumA = 0.7 * smoothstep(-edge * 0.9, -edge * 0.05, sd) * (1.0 - smoothstep(0.0, edge * 0.3, sd));
-        vec3 rimColour = mix(glow, vec3(1.0, 0.95, 0.8), 0.2 + 0.2 * power) * (1.0 + 0.3 * power);
-        ink = fvOver(ink, glow, fillA);
-        ink = fvOver(ink, vec3(0.07, 0.03, 0.02), saumA);
-        ink = fvOver(ink, rimColour, rimA);
-    }
-    if(nearR < 1.3)
-    {
-        // Lines like contour lines: one per step of the strength, the outermost at the reach of the land
-        float count = 1.0 + floor(clamp(nearPower, 0.0, 1.0) * 5.0 + 0.01);
-        float t = nearR * count;
-        float line = clamp(floor(t + 0.5), 1.0, count);
-        float qPx = abs(t - line) / max(count * length(nearGrad) / nearReach, 1e-6);
-        float coreA = 1.0 - smoothstep(edge * 0.12, edge * 0.3, qPx);
-        float saumA = 0.7 * (1.0 - smoothstep(edge * 0.3, edge * 0.8, qPx));
-        vec3 core = mix(fvGlow(nearPower), vec3(1.0, 0.95, 0.8), 0.35);
-        ink = fvOver(ink, vec3(0.07, 0.03, 0.02), saumA);
-        ink = fvOver(ink, core, coreA);
-    }
+        fvPlate(plateB.xy, plateA, plateColour, int(plateB.z + 0.5) == FV_KIND_PLINTH_EARS, screenPx, ink, add);
 }
 
 #endif

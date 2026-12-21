@@ -60,22 +60,16 @@ namespace {
     const Renderer* getRenderer(const View view)
     {
         // The renderers take their values from the register whenever a frame asks for them
-        static MilitaryRenderer military(0.f, 0.f);
         static EconomyRenderer economy(0.f, 0.f);
         static goods::GoodsRenderer goodsPlan(0.f);
         static militaryPlan::PlanRenderer militaryPlan(militaryPlan::Params{});
         switch(view)
         {
             case View::Military:
-                if(showsMilitaryPlan())
-                {
-                    militaryPlan = militaryPlan::PlanRenderer(militaryPlan::getParams());
-                    return &militaryPlan;
-                }
-                military =
-                  MilitaryRenderer(static_cast<float>(reg::value(reg::Key::far_view_heat_radius)), getOpacity(),
-                                   static_cast<MilitaryLook>(reg::value(reg::Key::far_view_military_look)));
-                return &military;
+                if(!showsMilitaryPlan())
+                    break;
+                militaryPlan = militaryPlan::PlanRenderer(militaryPlan::getParams());
+                return &militaryPlan;
             case View::Economy:
                 economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity(),
                                           getEconomyLook(), getPlinthParams());
@@ -96,8 +90,6 @@ namespace {
         facts.kind = BuildingFacts::Kind::Military;
         for(const nofPassiveSoldier& soldier : building.getTroops())
             facts.soldiersByRank[std::min<unsigned>(soldier.getRank(), NUM_RANKS - 1)]++;
-        facts.coinsAccepted = !building.isGoldDisabled();
-        facts.reachNodes = building.getMilitaryRadius();
         return facts;
     }
 
@@ -176,8 +168,6 @@ namespace {
         return facts;
     }
 
-    /// Nodes of a reach of the land the aura and the lines of the military look draw (the fortress reaches 11)
-    constexpr float AURA_REACH_NODES = 12.f;
     /// Nodes the light of a role of the goods and roads view reaches (with a little to spare)
     constexpr float GOODS_GLOW_REACH_NODES = 2.f;
 
@@ -186,13 +176,7 @@ namespace {
     {
         switch(current())
         {
-            case View::Military:
-                if(showsMilitaryPlan())
-                    return militaryPlan::CATAPULT_REACH_NODES * NODE_WIDTH;
-                return (reg::value(reg::Key::far_view_military_look) == 0 ?
-                          static_cast<float>(reg::value(reg::Key::far_view_heat_radius)) :
-                          AURA_REACH_NODES)
-                       * NODE_WIDTH;
+            case View::Military: return showsMilitaryPlan() ? militaryPlan::CATAPULT_REACH_NODES * NODE_WIDTH : 0.f;
             case View::Economy: return static_cast<float>(reg::value(reg::Key::far_view_spot_radius)) * NODE_WIDTH;
             case View::Transport: return showsGoodsPlan() ? GOODS_GLOW_REACH_NODES * NODE_WIDTH : 0.f;
             default: return 0.f;

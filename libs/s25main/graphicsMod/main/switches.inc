@@ -129,32 +129,12 @@ GM_SWITCH(far_view_sites, Main, false, false, 0, 1, 0, 0, 0, Internal, Prototype
 GM_SWITCH(far_view_mode, Main, false, true, 0, 3, 0x0F, 0, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
           gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops)"))
-GM_SWITCH(far_view_heat_radius, Main, false, true, 2, 12, 0x1FFC, 6, 6, Stages, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view military radius"), "far_view_mode",
-          gettext_noop("Military view: reach of the strength of a building in nodes (2 to 12)"))
 GM_SWITCH(far_view_spot_radius, Main, false, true, 1, 8, 0x1FE, 3, 3, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view workshops radius"), "far_view_mode",
           gettext_noop("Workshops view: radius of the spot under a building in nodes (1 to 8)"))
 GM_SWITCH(far_view_opacity, Main, false, true, 1, 10, 0x7FE, 7, 7, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view opacity"), "far_view_mode",
           gettext_noop("Military and workshops view: opacity in tens of per cent (1 to 10)"))
-GM_SWITCH(far_view_military_look, Main, false, true, 0, 2, 0, 2, 2, Switch, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view military look"), "far_view_mode",
-          gettext_noop("Military view: 0 tint of the ground in the colour of the player, 1 lines of the strength, 2 "
-                       "aura of the reach (all on the ground only)"))
-GM_SWITCH(far_view_aura_edge_px, Main, false, true, 4, 60, 0, 22, 22, Switch, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view aura edge"), "far_view_mode",
-          gettext_noop("Military view, aura and lines: width of the bright edge in pixels of the world"))
-GM_SWITCH(far_view_aura_fill_percent, Main, false, true, 0, 40, 0, 16, 16, Switch, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view aura fill"), "far_view_mode",
-          gettext_noop("Military view, aura: colour inside of the edge in percent"))
-GM_SWITCH(far_view_aura_flicker_percent, Main, false, true, 0, 100, 0, 35, 35, Switch, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view aura flicker"), "far_view_mode",
-          gettext_noop("Military view, aura: flicker of the edge in percent (stronger buildings a little livelier)"))
-GM_SWITCH(far_view_aura_merge_percent, Main, false, true, 0, 100, 0, 60, 60, Switch, Prototype, "2026-11-22",
-          gettext_noop("Top level"), "", gettext_noop("Far view aura merge"), "far_view_mode",
-          gettext_noop("Military view, aura: how near auras join, 0 maximum of the single ones, 100 sum of the field "
-                       "with soft colour transition"))
 GM_SWITCH(far_view_military_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
           gettext_noop("Top level"), "", gettext_noop("Military as a plan"), "far_view_mode",
           gettext_noop("Military view on the slate blue plan: the own military buildings highlighted, glowing by "

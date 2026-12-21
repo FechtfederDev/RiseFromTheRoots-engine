@@ -21,6 +21,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace farView = graphicsMod::farView;
 namespace frame = graphicsMod::frame;
@@ -590,19 +591,44 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
     const glslTest::Interface fs =
       glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
-    BOOST_TEST(fs.getUniformNames() == (std::set<std::string>{"bpBorderGain", "bpCopper",     "bpHighlightOutline",
-                                                              "bpLook",       "bpPulse",      "bpShimmer",
-                                                              "bpTime",       "colour",       "colourKept",
-                                                              "contrast",     "cover",        "fvA",
-                                                              "fvB",          "fvCount",      "fvGrid",
-                                                              "fvGround",     "fvGroundArea", "fvP",
-                                                              "fvRune",       "fvRuneNation", "fvRuneRise",
-                                                              "fvTime",       "glow",         "hue",
-                                                              "image",        "invSize",      "numPlayerTints",
-                                                              "paper",        "pivot",        "planOrigin",
-                                                              "planScale",    "planShare",    "planStrong",
-                                                              "playerTints",  "roadKept",     "roadLight",
-                                                              "saturation",   "style"}),
+    BOOST_TEST(fs.getUniformNames()
+                 == (std::set<std::string>{"bpBorderGain",
+                                           "bpCopper",
+                                           "bpHighlightOutline",
+                                           "bpLook",
+                                           "bpPulse",
+                                           "bpShimmer",
+                                           "bpTime",
+                                           "colour",
+                                           "colourKept",
+                                           "contrast",
+                                           "cover",
+                                           "fvA",
+                                           "fvB",
+                                           "fvCount",
+                                           "fvGrid",
+                                           "fvGround",
+                                           "fvGroundArea",
+                                           "fvRune",
+                                           "fvRuneNation",
+                                           "fvRuneRise",
+                                           "fvTime",
+                                           "glow",
+                                           "hue",
+                                           "image",
+                                           "invSize",
+                                           "numPlayerTints",
+                                           "paper",
+                                           "pivot",
+                                           "planOrigin",
+                                           "planScale",
+                                           "planShare",
+                                           "planStrong",
+                                           "playerTints",
+                                           "roadKept",
+                                           "roadLight",
+                                           "saturation",
+                                           "style"}),
                boost::test_tools::per_element());
     for(const char* sampler : {"image", "cover", "glow"})
         BOOST_TEST(fs.uniforms.at(sampler).type == "sampler2D", sampler);
@@ -615,9 +641,23 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
     // knows it (the tiles take the spots by that)
     for(const char* spots : {"fvA", "fvB"})
         BOOST_TEST(fs.uniforms.at(spots).count == farView::overlay::MAX_SPOTS, spots);
-    const auto extent = farView::overlay::getExtent(farView::Spot{0.f, 0.f, 1.f, 1.f, 0u, farView::SpotKind::Aura});
+    const auto extent = farView::overlay::getExtent(farView::Spot{0.f, 0.f, 1.f, 1.f, 0u, farView::SpotKind::Band});
     BOOST_TEST(fs.constants.at("FV_EXTENT_X") == extent[0]);
     BOOST_TEST(fs.constants.at("FV_EXTENT_Y") == extent[1]);
+    // The shader tells the spots apart by the kinds of the code
+    using farView::SpotKind;
+    const std::vector<std::pair<const char*, SpotKind>> kinds = {{"FV_KIND_ROUND", SpotKind::Round},
+                                                                 {"FV_KIND_BAND", SpotKind::Band},
+                                                                 {"FV_KIND_WATER_BAND", SpotKind::WaterBand},
+                                                                 {"FV_KIND_RUNE_CIRCLE", SpotKind::RuneCircle},
+                                                                 {"FV_KIND_BAND_RIM", SpotKind::BandRim},
+                                                                 {"FV_KIND_ENEMY_MARK", SpotKind::EnemyMark},
+                                                                 {"FV_KIND_PLINTH_GEARS", SpotKind::PlinthGears},
+                                                                 {"FV_KIND_PLINTH_EARS", SpotKind::PlinthEars},
+                                                                 {"FV_KIND_CIRCLE_FIRST", SpotKind::CircleMeander},
+                                                                 {"FV_KIND_CIRCLE_LAST", SpotKind::CircleRosettes}};
+    for(const auto& [name, kind] : kinds)
+        BOOST_TEST(fs.constants.at(name) == static_cast<double>(static_cast<unsigned>(kind)), name);
     // The sparks of the circle of the map table rise within its extent
     const farView::Spot rune{0.f, 0.f, 100.f, 1.f, 0u, farView::SpotKind::RuneCircle};
     BOOST_TEST(farView::overlay::getExtent(rune)[1] - (rune.radius * 0.6f) >= fs.constants.at("FV_RUNE_RISE"));

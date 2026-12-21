@@ -7,20 +7,6 @@
 
 namespace farView = graphicsMod::farView;
 
-namespace {
-farView::BuildingFacts makeMilitary(const std::array<unsigned, farView::NUM_RANKS>& soldiers, bool coins)
-{
-    farView::BuildingFacts facts;
-    facts.kind = farView::BuildingFacts::Kind::Military;
-    facts.x = 100.f;
-    facts.y = 200.f;
-    facts.color = 0xFF3366CC;
-    facts.soldiersByRank = soldiers;
-    facts.coinsAccepted = coins;
-    return facts;
-}
-} // namespace
-
 BOOST_AUTO_TEST_SUITE(FarViewMilitarySuite)
 
 BOOST_AUTO_TEST_CASE(HigherRanksWeighMore)
@@ -43,26 +29,6 @@ BOOST_AUTO_TEST_CASE(MoreSoldiersNeverWeaken)
         BOOST_TEST(strength <= 1.f);
         last = strength;
     }
-}
-
-BOOST_AUTO_TEST_CASE(HeatSpotAndCoinMark)
-{
-    const farView::MilitaryRenderer renderer(6.f, 0.5f);
-    const auto spots = renderer.getSpots(makeMilitary({0, 0, 0, 0, 6}, true));
-    BOOST_REQUIRE_EQUAL(spots.size(), 2u);
-    BOOST_TEST(spots[0].radius == 6.f * farView::NODE_WIDTH);
-    BOOST_TEST(spots[0].strength == 0.5f);
-    BOOST_TEST(spots[0].color == 0xFF3366CCu);
-    BOOST_TEST(spots[1].color == farView::COIN_ON_COLOR);
-    BOOST_TEST(renderer.getSpots(makeMilitary({1, 0, 0, 0, 0}, false))[1].color == farView::COIN_OFF_COLOR);
-}
-
-BOOST_AUTO_TEST_CASE(OnlyMilitaryBuildingsGetSpots)
-{
-    const farView::MilitaryRenderer renderer(6.f, 1.f);
-    farView::BuildingFacts farm;
-    farm.productivity = 100;
-    BOOST_TEST(renderer.getSpots(farm).empty());
 }
 
 BOOST_AUTO_TEST_SUITE_END()
