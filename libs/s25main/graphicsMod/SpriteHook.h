@@ -90,9 +90,10 @@ bool replace(const glArchivItem_Bitmap& bmp, const Position& origin, unsigned co
 /// Extends the areas of a single bitmap (size) drawn with this texture by its margin at the edges of the bitmap and
 /// moves the source area into the texture. Without margin nothing changes.
 void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, Rect& srcArea);
-/// The sprite of the sprite caches to draw for bmp drawn with color: another frame of its animation where the mod gives
-/// it its own pace (graphicsMod::flagPace), else bmp
-glSmartBitmap& getFrame(glSmartBitmap& bmp, unsigned color);
+/// glSmartBitmap::draw: draws the whole sprite bmp of the sprite caches at drawPt with color and playerColor, or
+/// another frame of its animation where the mod gives it its own pace (graphicsMod::flagPace), or its animation
+/// smoothly (graphicsMod::treePace)
+void drawFrame(glSmartBitmap& bmp, const Position& drawPt, unsigned color, unsigned playerColor);
 /// Texture of a sprite of the sprite caches (its own texture and coordinates). An HD texture with soft edges beyond the
 /// sprite extends the areas of the draw call.
 Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<PointF, 8>& texCoords,

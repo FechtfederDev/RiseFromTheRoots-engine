@@ -16,6 +16,7 @@
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/millsails/MillSails.h"
 #include "graphicsMod/wind/ForestWind.h"
+#include "graphicsMod/wind/TreePace.h"
 #include "hd/HdAssets.h"
 #include "gameTypes/MapCoordinates.h"
 #include <optional>
@@ -44,6 +45,7 @@ class noBase;
 ///   buildings and charcoal piles (smoke::draw), the fire sprites of a noFire (the charred heap, then fire::draw),
 /// - the HD variant of a tree and of the decoration of the map (environment and static objects, granite), chosen by
 ///   their node (hdAssets::VariantScope and hdAssets::NodeVariantScope, switch hd_variants),
+/// - the smooth sway of a tree with HD images (treePace::TreeScope, switch tree_smooth),
 /// - the object list of the mask pass (objectList): the image records its objects, the mask pass of the same frame
 ///   draws the list instead of going through the objects again (beginObjects),
 /// - whether granite and the decoration of the map stand in lava (lavaFoot).
@@ -121,6 +123,8 @@ private:
     std::optional<lavaFoot::NodeScope> lavaFoot_;
     /// A tree leaning in the gusts
     std::optional<forestWind::TreeScope> wind_;
+    /// A tree swaying smoothly
+    std::optional<treePace::TreeScope> pace_;
     /// The idle catapult on the roof of a catapult house sits on its HD body
     std::optional<spriteHook::AttachmentScope> attachment_;
     bool isObjectDrawn_;

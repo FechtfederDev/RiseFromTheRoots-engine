@@ -17,6 +17,7 @@
 #include "graphicsMod/lavafoot/LavaFoot.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "graphicsMod/wind/ForestWind.h"
+#include "graphicsMod/wind/TreePace.h"
 #include "hd/HdAssets.h"
 #include "ogl/glArchivItem_BitmapBase.h"
 #include "ogl/glBitmapItem.h"
@@ -29,6 +30,8 @@ namespace graphicsMod::spriteHook {
 namespace {
     /// Vertices of the quad of the body of a sprite (the quad of its player color follows)
     constexpr GLsizei QUAD_VERTICES = 4;
+    /// Percent drawn of a sprite of the sprite caches (glSmartBitmap::drawPercent): the whole of it
+    constexpr unsigned WHOLE_PERCENT = 100;
     Replacement* currentReplacement = nullptr;
     Observer* currentObserver = nullptr;
     std::optional<Position> currentFoot;
@@ -170,9 +173,11 @@ void extendToMargin(const Texture& texture, const Extent& size, Rect& dstArea, R
     srcArea.move(Position::all(texture.margin));
 }
 
-glSmartBitmap& getFrame(glSmartBitmap& bmp, const unsigned color)
+void drawFrame(glSmartBitmap& bmp, const Position& drawPt, const unsigned color, const unsigned playerColor)
 {
-    return flagPace::getFrame(bmp, color);
+    if(treePace::draw(bmp, drawPt, color, playerColor))
+        return;
+    flagPace::getFrame(bmp, color).drawPercent(drawPt, WHOLE_PERCENT, color, playerColor);
 }
 
 Texture getTexture(const glSmartBitmap& bmp, unsigned texture, const std::array<PointF, 8>& texCoords,

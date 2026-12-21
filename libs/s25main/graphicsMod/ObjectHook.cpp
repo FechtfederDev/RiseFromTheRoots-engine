@@ -566,6 +566,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         decoVariant_.emplace(pt);
     if(obj.getGOT() == GO_Type::Tree && forestWind::isOn())
         wind_.emplace(pt.x, pt.y, world.getWidth(), world.getHeight());
+    if(obj.getGOT() == GO_Type::Tree && treePace::isOn())
+        pace_.emplace(pt);
     if(captureMask::layerOf(obj) == captureMask::Layer::Nature)
         lavaFoot_.emplace(world, pt);
     if(obj.getGOT() == GO_Type::NobUsual)

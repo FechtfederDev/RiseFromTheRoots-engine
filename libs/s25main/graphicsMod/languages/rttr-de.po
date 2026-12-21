@@ -376,6 +376,16 @@ msgid "Mill sails with HD in-between images (0 original, 1 same speed, 2 slower,
 msgstr "Mühlenflügel mit HD-Zwischenbildern (0 Original, 1 gleich schnell, 2 langsamer, 3 halb so schnell)"
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Smooth trees"
+msgstr "Sanfte Bäume"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid ""
+"Trees with HD images sway smoothly: the in-between images of the package, "
+"else the frames blended (0 frames of the original)"
+msgstr "Bäume mit HD-Bildern wiegen sich flüssig: die Zwischenbilder des Pakets, sonst die Bilder überblendet (0 Bilder des Originals)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
 msgid "Faster flags"
 msgstr "Schnellere Fahnen"
 
