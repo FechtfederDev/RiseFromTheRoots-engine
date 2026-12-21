@@ -84,8 +84,6 @@ namespace {
         return std::binary_search(sortedKeys.begin(), sortedKeys.end(), getKey(pt));
     }
 
-    float getDistance(PointF a, PointF b) { return std::hypot(a.x - b.x, a.y - b.y); }
-
     bool isPlaced(const chronicle::Flag& flag, float gf)
     {
         return static_cast<float>(flag.placedGf) <= gf
@@ -159,6 +157,11 @@ namespace {
         }
     }
 } // namespace
+
+float getDistance(const PointF a, const PointF b)
+{
+    return std::hypot(a.x - b.x, a.y - b.y);
+}
 
 std::vector<BorderDot> getGrowingBorder(const Chronicle& c, float gf, float growFrames)
 {
@@ -274,64 +277,76 @@ std::vector<std::pair<MapPoint, MapPoint>> getThreadPairs(const Chronicle& c, fl
     return pairs;
 }
 
+std::vector<Strand> getStrandsBetween(const MapPoint a, const MapPoint b, const float seconds)
+{
+    std::vector<Strand> strands;
+    const float pairSeed = math::hashCell(static_cast<float>(a.x + b.x), static_cast<float>(a.y + b.y));
+    for(unsigned k = 0; k < STRANDS_PER_PAIR; ++k)
+    {
+        const float seed = math::hashCell((pairSeed * 131.f) + static_cast<float>(k), static_cast<float>(k) * 5.3f);
+        float life = 0.f;
+        const float strandAlpha = getStrandAlpha(seed, seconds, life);
+        if(strandAlpha > 0.f)
+            strands.push_back(Strand{a, b, math::hashCell(seed * 53.f + life, life * 1.7f), strandAlpha});
+    }
+    return strands;
+}
+
 std::vector<Strand> getStrands(const Chronicle& c, float gf, float seconds)
 {
     std::vector<Strand> strands;
     for(const auto& [a, b] : getThreadPairs(c, gf))
     {
-        const float pairSeed = math::hashCell(static_cast<float>(a.x + b.x), static_cast<float>(a.y + b.y));
-        for(unsigned k = 0; k < STRANDS_PER_PAIR; ++k)
-        {
-            const float seed = math::hashCell((pairSeed * 131.f) + static_cast<float>(k), static_cast<float>(k) * 5.3f);
-            float life = 0.f;
-            const float strandAlpha = getStrandAlpha(seed, seconds, life);
-            if(strandAlpha > 0.f)
-                strands.push_back(Strand{a, b, math::hashCell(seed * 53.f + life, life * 1.7f), strandAlpha});
-        }
+        const std::vector<Strand> between = getStrandsBetween(a, b, seconds);
+        strands.insert(strands.end(), between.begin(), between.end());
     }
     return strands;
+}
+
+void drawStrand(const Strand& strand, const PointF from, const PointF to, float seconds, const Transform& toDesktop,
+                float size, tok::Rgba color, float scale)
+{
+    const PointF along = to - from;
+    const float length = getDistance(from, to);
+    if(length <= 0.f)
+        return;
+    const PointF normal(-along.y / length, along.x / length);
+    const float seed = strand.seed;
+    // Each strand of its own life bows to its own side, by its own amount
+    const float amount = THREAD_SWING * (0.4f + seed) * (seed < 0.5f ? -1.f : 1.f);
+    const float swing =
+      amount * (0.6f + (0.4f * std::sin((seconds * THREAD_SWING_SPEED * 2.f * math::PI) + (seed * 6.f))));
+    const float light = math::fract((seconds / THREAD_LIGHT_PERIOD) + seed);
+    std::vector<PointF> points;
+    std::vector<float> widths;
+    for(unsigned i = 0; i < THREAD_POINTS; ++i)
+    {
+        const float t = static_cast<float>(i) / static_cast<float>(THREAD_POINTS - 1);
+        // A bow with a second, slower wave on it, so the thread looks loose
+        const float bend = (swing * std::sin(math::PI * t))
+                           + (0.3f * THREAD_SWING * std::sin((2.f * math::PI * t) + (seconds * 1.3f) + seed * 9.f));
+        points.push_back(toDesktop(from + (along * t) + (normal * (bend * std::sin(math::PI * t)))));
+        widths.push_back(THREAD_WIDTH * size * std::sin(math::PI * t) + (THREAD_MIN_WIDTH / scale));
+    }
+    // The threads are drawn in pieces, brighter where the wandering light is
+    constexpr unsigned PIECES = THREAD_POINTS - 1;
+    for(unsigned i = 0; i < PIECES; ++i)
+    {
+        const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(PIECES);
+        const float dist = std::abs(t - light);
+        const float gain = 1.f + (THREAD_LIGHT_GAIN * std::max(0.f, 1.f - (dist / THREAD_LIGHT_LENGTH)));
+        uiPainter::taperedLine({points[i], points[i + 1]}, {widths[i], widths[i + 1]},
+                               tok::withAlpha(color, std::min(1.f, gain * std::sin(math::PI * t) * strand.alpha)),
+                               scale);
+    }
 }
 
 void drawThreads(const Chronicle& c, float gf, float seconds, const Transform& toDesktop, float size, tok::Rgba color,
                  float scale)
 {
     for(const Strand& strand : getStrands(c, gf, seconds))
-    {
-        const PointF from = chronicle::getWorldPos(strand.from), to = chronicle::getWorldPos(strand.to);
-        const PointF along = to - from;
-        const float length = getDistance(from, to);
-        if(length <= 0.f)
-            continue;
-        const PointF normal(-along.y / length, along.x / length);
-        const float seed = strand.seed;
-        // Each strand of its own life bows to its own side, by its own amount
-        const float amount = THREAD_SWING * (0.4f + seed) * (seed < 0.5f ? -1.f : 1.f);
-        const float swing =
-          amount * (0.6f + (0.4f * std::sin((seconds * THREAD_SWING_SPEED * 2.f * math::PI) + (seed * 6.f))));
-        const float light = math::fract((seconds / THREAD_LIGHT_PERIOD) + seed);
-        std::vector<PointF> points;
-        std::vector<float> widths;
-        for(unsigned i = 0; i < THREAD_POINTS; ++i)
-        {
-            const float t = static_cast<float>(i) / static_cast<float>(THREAD_POINTS - 1);
-            // A bow with a second, slower wave on it, so the thread looks loose
-            const float bend = (swing * std::sin(math::PI * t))
-                               + (0.3f * THREAD_SWING * std::sin((2.f * math::PI * t) + (seconds * 1.3f) + seed * 9.f));
-            points.push_back(toDesktop(from + (along * t) + (normal * (bend * std::sin(math::PI * t)))));
-            widths.push_back(THREAD_WIDTH * size * std::sin(math::PI * t) + (THREAD_MIN_WIDTH / scale));
-        }
-        // The threads are drawn in pieces, brighter where the wandering light is
-        constexpr unsigned PIECES = THREAD_POINTS - 1;
-        for(unsigned i = 0; i < PIECES; ++i)
-        {
-            const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(PIECES);
-            const float dist = std::abs(t - light);
-            const float gain = 1.f + (THREAD_LIGHT_GAIN * std::max(0.f, 1.f - (dist / THREAD_LIGHT_LENGTH)));
-            uiPainter::taperedLine({points[i], points[i + 1]}, {widths[i], widths[i + 1]},
-                                   tok::withAlpha(color, std::min(1.f, gain * std::sin(math::PI * t) * strand.alpha)),
-                                   scale);
-        }
-    }
+        drawStrand(strand, chronicle::getWorldPos(strand.from), chronicle::getWorldPos(strand.to), seconds, toDesktop,
+                   size, color, scale);
 }
 
 } // namespace graphicsMod::chronicleEffects
