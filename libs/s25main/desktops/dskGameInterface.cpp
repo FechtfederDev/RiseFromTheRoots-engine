@@ -29,6 +29,7 @@
 #include "graphicsMod/NewLook.h"
 #include "graphicsMod/SwitchNotice.h"
 #include "graphicsMod/ui/UiTheme.h"
+#include "graphicsMod/zoom/HoldZoom.h"
 #include "graphicsMod/zoom/SmoothZoom.h"
 #include "helpers/format.hpp"
 #include "helpers/strUtils.h"
@@ -371,6 +372,10 @@ void dskGameInterface::msgPaintBefore()
 
     // Spiel ausführen
     run();
+
+    if(const auto heldTarget = graphicsMod::holdZoom::getHeldTarget(gwv.getCurrentTargetZoomFactor(),
+                                                                    ZOOM_FACTORS.front(), ZOOM_FACTORS.back()))
+        gwv.setZoomFactor(*heldTarget);
 
     /// Padding of the figures
     const DrawPoint figPadding(12, 12);
@@ -843,6 +848,15 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
         return true;
     }
 
+    // Zoom keys of the graphics mod (Page Up/Down), only while they are switched on
+    if(const auto keyTarget = graphicsMod::holdZoom::onKeyDown(ke, gwv.getCurrentTargetZoomFactor(),
+                                                               ZOOM_FACTORS.front(), ZOOM_FACTORS.back()))
+    {
+        gwv.setZoomFactor(*keyTarget);
+        cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
+        return true;
+    }
+
     cheatCommandTracker_.onKeyEvent(ke);
 
     switch(ke.kt)
@@ -997,6 +1011,11 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
     }
 
     return false;
+}
+
+bool dskGameInterface::msgKeyUp(const KeyEvent& ke)
+{
+    return graphicsMod::holdZoom::onKeyUp(ke);
 }
 
 bool dskGameInterface::msgWheelUp(const MouseCoords& mc)

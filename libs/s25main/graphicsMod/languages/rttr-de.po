@@ -462,6 +462,22 @@ msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
 msgstr "Weicher Mausrad-Zoom: Anlauf des Gleitens (0 sofort, 1 sanft)"
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom keys"
+msgstr "Zoomtasten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom with Page Up and Page Down (0 off, 1 on: a tap is a small step, holding zooms on)"
+msgstr "Zoom mit Bild auf und Bild ab (0 aus, 1 an: Antippen ist ein kleiner Schritt, Halten zoomt weiter)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom keys speed"
+msgstr "Zoomtasten: Tempo"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom keys held: whole zoom range in 1.5, 1, 0.7 or 0.5 seconds (0 to 3)"
+msgstr "Zoomtasten gehalten: ganzer Zoombereich in 1,5, 1, 0,7 oder 0,5 Sekunden (0 bis 3)"
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Settlement chronicle"
 msgstr "Siedlungs-Chronik"
 

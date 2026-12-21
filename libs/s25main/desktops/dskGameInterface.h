@@ -132,6 +132,7 @@ protected:
     bool msgRightDown(const MouseCoords& mc) override;
     bool msgRightUp(const MouseCoords& mc) override;
     bool msgKeyDown(const KeyEvent& ke) override;
+    bool msgKeyUp(const KeyEvent& ke) override;
 
     bool msgWheelUp(const MouseCoords& mc) override;
     bool msgWheelDown(const MouseCoords& mc) override;

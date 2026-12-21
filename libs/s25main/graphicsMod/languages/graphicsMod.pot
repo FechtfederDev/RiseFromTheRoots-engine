@@ -462,6 +462,22 @@ msgid "Smooth wheel zoom: start of the glide (0 at once, 1 soft)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom keys"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom with Page Up and Page Down (0 off, 1 on: a tap is a small step, holding zooms on)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom keys speed"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Zoom keys held: whole zoom range in 1.5, 1, 0.7 or 0.5 seconds (0 to 3)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
 msgid "Settlement chronicle"
 msgstr ""
 
