@@ -149,6 +149,7 @@ void TerrainHook::Ground::beginFrame(const frame::FrameContext& context)
     rockSeam_ = softTransitions_ && mountainLook::hasSeam() && !surface_->rockBorder.empty();
     map_.swamp = swamp_;
     map_.floes = floes_;
+    map_.floeIce = floes_ ? getFloeIce() : waterSurface::FloeIce();
     // (the mask pass shows no water surface: the G-buffer marks the swamp as the frame drawn in colour showed it)
     if(!captureMask::isActive())
         swampShown_ = swamp_;
@@ -492,6 +493,26 @@ const hdGround::Paint* TerrainHook::Ground::getHdPaint(MapIdx<MapTerrain> t) con
     return t.value < hdPaints_.size() && hdPaints_[t.value].tile ? &hdPaints_[t.value] : nullptr;
 }
 
+waterSurface::FloeIce TerrainHook::Ground::getFloeIce() const
+{
+    waterSurface::FloeIce ice;
+    for(const auto t : view_.terrainIndices())
+    {
+        const hdGround::Paint* paint = getHdPaint(t);
+        if(!isIceTerrain(view_, t) || !paint || !paint->tile->texture)
+            continue;
+        const hdGround::Tile& tile = *paint->tile;
+        const std::array<float, 2> groundPeriod = {{period_[0], period_[1] * frame::GROUND_Y_SCALE}};
+        ice.texture = tile.texture;
+        ice.uv = hdGround::getLattice(tile.pxPerNode, tile.size, groundPeriod).uv;
+        ice.tint = paint->tint;
+        for(unsigned c = 0; c < ice.mean.size(); c++)
+            ice.mean[c] = tile.meanColor[c] * paint->tint[c];
+        break;
+    }
+    return ice;
+}
+
 void TerrainHook::Ground::drawTransitions()
 {
     const MapView& desc = view_;
@@ -537,7 +558,7 @@ void TerrainHook::Ground::drawCoastWater(bool swashOnly)
     TerrainSurfaceData* const surface = surface_;
     const MapIdx<MapTerrain> w(*surface->coastWater);
     const waterSurface::DrawScope waterScope(frame(), *shore(), getTexture(renderer_, w), period_, textureColorDivisor_,
-                                             getWaterLandscape(view_, w));
+                                             getWaterLandscape(view_, w), false, &map_.floeIce);
     const auto drawShore = [&](bool swash) {
         if(cached_)
         {

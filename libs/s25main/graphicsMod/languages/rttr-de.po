@@ -875,8 +875,8 @@ msgid "Ice floes"
 msgstr "Eisschollen"
 
 #: libs/s25main/graphicsMod/water/switches.inc
-msgid "Ice floes (0 from the texture, 1 drifting floes in the color of the ice)"
-msgstr "Eisschollen (0 aus der Textur, 1 treibende Schollen in der Farbe des Eises)"
+msgid "Ice floes (0 from the texture, 1 a few floes of the ice, swaying in place)"
+msgstr "Eisschollen (0 aus der Textur, 1 einige Schollen aus dem Eis, schaukeln an ihrem Platz)"
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Surf at rocky shores"

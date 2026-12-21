@@ -875,7 +875,7 @@ msgid "Ice floes"
 msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc
-msgid "Ice floes (0 from the texture, 1 drifting floes in the color of the ice)"
+msgid "Ice floes (0 from the texture, 1 a few floes of the ice, swaying in place)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc

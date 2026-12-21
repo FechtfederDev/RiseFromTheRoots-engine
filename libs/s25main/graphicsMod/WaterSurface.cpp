@@ -14,6 +14,7 @@
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/core/StreamArrays.h"
 #include "graphicsMod/core/TriangleBorder.h"
 #include "graphicsMod/core/WorldNoise.h"
@@ -42,10 +43,10 @@ namespace {
     // worldNoise::getGlsl() goes after line 1
     const graphicsMod::glsl::Source FRAGMENT_SHADER("water/WaterSurface.frag.glsl");
 
-    // Ice floes (water_floes): drift in world pixels per second (slowly towards the lower right) and a slow sway
-    constexpr std::array<double, 2> FLOE_DRIFT = {{1.6, 0.7}};
-    constexpr double FLOE_SWAY_PX = 3.0;
-    constexpr double FLOE_SWAY_RATE = 0.21;
+    // Ice floes (water_floes): phase rate of their sway in radians per second of the game time (a period of about 7
+    // seconds, calm as a floe in still water) and of their motion across (not in step with it)
+    constexpr double FLOE_SWAY_RATE = 0.9;
+    constexpr double FLOE_ACROSS_RATE = 0.63;
 
     const std::array<WaveLayer, NUM_WAVE_LAYERS> WAVE_LAYERS = {{
       // Lattices rotated by 26.6, 56.3, 18.4, 63.4, 33.7 and 71.6 degrees (modulo 90): no common axis
@@ -73,7 +74,8 @@ namespace {
         GLint texture = -1, dark = -1, depth = -1, flowPhase = -1, mud = -1, waveHeight = -1, foam = -1, floes = -1;
         GLint edge = -1, coast = -1, iceEdge = -1, iceBreaks = -1;
         GLint swamp = -1, swampShallow = -1, swampDeep = -1, swampShift = -1, coastSwamp = -1;
-        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, snowShore = -1, coastSnow = -1;
+        GLint toxic = -1, mudSize = -1, mudShore = -1, floeLook = -1, floeTexture = -1, floeUv = -1, floeTint = -1,
+              floeMean = -1, snowShore = -1, coastSnow = -1;
         GLint mudLife = -1, mudNoise = -1, mudNoiseOn = -1;
         GLint surf = -1, surfTexture = -1, surfTextureSize = -1, swashLook = -1, surfRock = -1, swashEdge = -1,
               surfLace = -1;
@@ -167,6 +169,10 @@ namespace {
             p.foam = glGetUniformLocation(program, "uFoam");
             p.floes = glGetUniformLocation(program, "uFloes");
             p.floeLook = glGetUniformLocation(program, "uFloeLook");
+            p.floeTexture = glGetUniformLocation(program, "uFloeTexture");
+            p.floeUv = glGetUniformLocation(program, "uFloeUv");
+            p.floeTint = glGetUniformLocation(program, "uFloeTint");
+            p.floeMean = glGetUniformLocation(program, "uFloeMean");
             p.snowShore = glGetUniformLocation(program, "uSnowShore");
             p.coastSnow = glGetUniformLocation(program, "uCoastSnow");
             p.edge = glGetUniformLocation(program, "uEdge");
@@ -670,6 +676,19 @@ namespace {
     bool mudNoiseOff() { return !devConfig::get().mudNoise; }
     /// Texture unit of the baked noise of the mud
     constexpr GLenum MUD_NOISE_UNIT = GL_TEXTURE7;
+    /// Texture unit of the ice of the floes
+    constexpr GLenum FLOE_TEXTURE_UNIT = GL_TEXTURE8;
+    /// The driver has this texture unit
+    bool hasTextureUnit(GLenum unit)
+    {
+        State& s = state();
+        if(s.textureUnits < 0)
+        {
+            s.textureUnits = 0;
+            glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &s.textureUnits);
+        }
+        return s.textureUnits > static_cast<GLint>(unit - GL_TEXTURE0);
+    }
     /// Texels of the baked noise per lattice cell of the finer layer (the cells are smoothed, 8 keep the filtering
     /// error of the linear lookup below a gray level), and the most texels per axis
     constexpr unsigned MUD_NOISE_TEXELS = 8;
@@ -679,14 +698,9 @@ namespace {
     GLuint getMudNoiseTexture(const std::array<float, 2 * NUM_WAVE_LAYERS>& cells,
                               const std::array<float, 2 * NUM_WAVE_LAYERS>& rots, std::array<unsigned, 2>& size)
     {
-        State& s = state();
-        if(s.textureUnits < 0)
-        {
-            s.textureUnits = 0;
-            glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &s.textureUnits);
-        }
-        if(s.textureUnits <= static_cast<GLint>(MUD_NOISE_UNIT - GL_TEXTURE0))
+        if(!hasTextureUnit(MUD_NOISE_UNIT))
             return 0;
+        State& s = state();
         const std::array<float, 2> base1 = {{cells[2], cells[3]}}, base2 = {{cells[4], cells[5]}};
         const std::array<float, 2> rot1 = {{rots[2], rots[3]}}, rot2 = {{rots[5], rots[4]}};
         const std::array<float, 8> key = {{base1[0], base1[1], base2[0], base2[1], rot1[0], rot1[1], rot2[0], rot2[1]}};
@@ -734,7 +748,7 @@ namespace {
 
 DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const ShoreDistance& shore,
                      unsigned originalTexture, const std::array<float, 2>& periodPx, float shadeScale,
-                     Landscape landscape, bool floes)
+                     Landscape landscape, bool floes, const FloeIce* floeIce)
     : active_(false)
 {
     if(!isShown(context))
@@ -815,10 +829,25 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     glUniform1f(prog->floes, floes && !profile.mud && !floeShare ? 1.f : 0.f);
     if(floeShare)
     {
-        // (the floes drift slowly with the game time and sway a little, in world pixels)
+        // (the floes sway with the game time: the phases wrapped here, the float of the shader stays exact)
         const double t = getTime();
-        glUniform4f(prog->floeLook, static_cast<float>(t * FLOE_DRIFT[0]),
-                    static_cast<float>(t * FLOE_DRIFT[1] + FLOE_SWAY_PX * std::sin(t * FLOE_SWAY_RATE)), 0.f, 0.f);
+        const FloeIce ice = floeIce ? *floeIce : FloeIce();
+        floeBound_ = ice.texture && hasTextureUnit(FLOE_TEXTURE_UNIT);
+        glUniform4f(prog->floeLook, static_cast<float>(std::fmod(t * FLOE_SWAY_RATE, math::TWO_PI)),
+                    static_cast<float>(std::fmod(t * FLOE_ACROSS_RATE, math::TWO_PI)), floeBound_ ? 1.f : 0.f, 0.f);
+        glUniform4fv(prog->floeUv, 1, ice.uv.data());
+        glUniform3fv(prog->floeTint, 1, ice.tint.data());
+        glUniform3fv(prog->floeMean, 1, ice.mean.data());
+        if(floeBound_)
+        {
+            GLint unit = GL_TEXTURE0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+            glActiveTexture(FLOE_TEXTURE_UNIT);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prevFloeTexture_);
+            glBindTexture(GL_TEXTURE_2D, ice.texture);
+            glActiveTexture(static_cast<GLenum>(unit));
+            glUniform1i(prog->floeTexture, static_cast<GLint>(FLOE_TEXTURE_UNIT - GL_TEXTURE0));
+        }
     }
     glUniform1f(prog->edge, 0.f);
     std::array<float, 4 * 3 * NUM_SHORE_KINDS> coast;
@@ -1075,6 +1104,14 @@ DrawScope::~DrawScope()
         glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
         glActiveTexture(MUD_NOISE_UNIT);
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevMudNoiseTexture_));
+        glActiveTexture(static_cast<GLenum>(unit));
+    }
+    if(floeBound_)
+    {
+        GLint unit = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(FLOE_TEXTURE_UNIT);
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(prevFloeTexture_));
         glActiveTexture(static_cast<GLenum>(unit));
     }
     glClientActiveTexture(GL_TEXTURE1);

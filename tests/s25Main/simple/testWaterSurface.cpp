@@ -1537,7 +1537,7 @@ const std::array<std::set<std::string>, ws::NUM_PARTS> PART_UNIFORMS = {{
   {"uMud", "uMudLife", "uMudNoise", "uMudNoiseOn", "uMudShore", "uMudSize", "uToxic"},
   {"uRiverTexture", "uRiverTextureSize"},
   {"uWake", "uWakePts"},
-  {"uFloeLook"},
+  {"uFloeLook", "uFloeMean", "uFloeTexture", "uFloeTint", "uFloeUv"},
   {"uCoastSnow", "uSnowShore"},
 }};
 /// vec4 per kind of shore in uCoast and in uCoastSwamp, uCoastSnow (the profile of the coast)
@@ -1637,6 +1637,20 @@ BOOST_AUTO_TEST_CASE(ArraysHoldWhatTheCodeUploads)
     }
     for(const auto& array : arrays)
         BOOST_TEST(fs.uniforms.count(array.first) == 1u, array.first);
+}
+
+BOOST_AUTO_TEST_CASE(IceFloesNeverTouch)
+{
+    using namespace graphicsMod::waterSurface;
+    // At most one floe per cell of the lattice, its center in the middle FLOE_JITTER of the cell: its farthest edge
+    // (1.2 radii) and its side below it stay inside half the smallest distance of two centers, so neighbouring floes
+    // keep open water between them and none is cut by another
+    const glslTest::Interface fs = glslTest::parse(getFragmentShader(PART_FLOES));
+    const double cellPx = fs.constants.at("FLOE_CELL_PX");
+    const double maxRadius = fs.constants.at("FLOE_RADIUS") + fs.constants.at("FLOE_RADIUS_RANGE");
+    const double halfGap = (1.0 - fs.constants.at("FLOE_JITTER")) / 2.0;
+    BOOST_TEST(1.2 * maxRadius * cellPx + fs.constants.at("FLOE_SIDE_PX") * 1.25 < halfGap * cellPx);
+    BOOST_TEST(fs.constants.at("FLOE_CELLS") <= 1.0);
 }
 
 BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)

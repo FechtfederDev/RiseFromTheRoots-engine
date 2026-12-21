@@ -65,10 +65,21 @@ unsigned getDepth();
 constexpr unsigned MAX_SWAMP = 3;
 void setSwamp(unsigned swamp);
 unsigned getSwamp();
-/// Ice floes (water_floes, prototype): 1 draws drifting floes in the color of the ice where the share of floes of the
-/// corners says (a shore distance built with the floes as its share, ShoreDistance::isFloeShare), instead of the
-/// floes of the texture. Only with the coast (terrain_blend 2), the caller decides (TerrainHook).
+/// Ice floes (water_floes, prototype): 1 draws a few single floes of the ice of the ground where the share of floes of
+/// the corners says (a shore distance built with the floes as its share, ShoreDistance::isFloeShare), instead of the
+/// floes of the texture; they keep their place and only sway a little. Only with the coast (terrain_blend 2), the
+/// caller decides (TerrainHook).
 unsigned getFloes();
+/// The ice the floes are made of: the HD ground of the ice terrain (texture 0: none, the floes take the mean color)
+struct FloeIce
+{
+    unsigned texture = 0;
+    /// Ground position (world pixels, y on the ground plane) -> uv of the texture (row major 2 x 2, hdGround::Lattice)
+    std::array<float, 4> uv = {};
+    /// Factor on the color of the texture (the tint of the HD ground) and the mean color of the ice with it
+    std::array<float, 3> tint = {{1.f, 1.f, 1.f}};
+    std::array<float, 3> mean = {{0.24f, 0.5f, 0.72f}};
+};
 /// Width of the wet band on the land at the coast (setting "water_wet"): 0 narrow, 1 to 3 wider (COAST_WET_STAGES), at
 /// stage 3 the grass shore as wide as the narrow beach and the beach about twice as wide; WET_NARROW_BEACH the grass
 /// shore as at 3 and the beach as narrow as at 0. A key of the settings file without a menu item (default 3).
@@ -771,7 +782,7 @@ enum Part : unsigned
     PART_MUD = 1u << 4,   ///< mud of the wasteland with its shore and the toxic mud (water_mud_shore, water_toxic)
     PART_RIVER = 1u << 5, ///< flow of the rivers and its data view (water_river, water_river_view)
     PART_WAKE = 1u << 6,  ///< wake of the ships (water_wake)
-    PART_FLOES = 1u << 7, ///< drifting ice floes (water_floes)
+    PART_FLOES = 1u << 7, ///< a few swaying ice floes (water_floes)
     PART_SNOW = 1u << 8,  ///< snow shores of the winter (water_surf_winter SNOW_SHORE_STAGE)
 };
 constexpr unsigned NUM_PARTS = 9;
@@ -817,10 +828,11 @@ public:
     /// periodPx: size of the map in world pixels (it wraps around), shadeScale: factor of the vertex colors as in
     /// the fixed function path (GL_RGB_SCALE), landscape: chooses the water profile (getProfile).
     /// floes: what is drawn is a texture of ice floes on water (winter): the light floes stay from the texture on
-    /// unit 0, the water between them is drawn by the shader; originalTexture is then the water of the landscape
+    /// unit 0, the water between them is drawn by the shader; originalTexture is then the water of the landscape.
+    /// floeIce: the ice of the floes the shader draws (getFloes; nullptr: their mean color of FloeIce)
     DrawScope(const graphicsMod::frame::FrameContext& context, const ShoreDistance& shore, unsigned originalTexture,
               const std::array<float, 2>& periodPx, float shadeScale, Landscape landscape = Landscape::Greenland,
-              bool floes = false);
+              bool floes = false, const FloeIce* floeIce = nullptr);
     ~DrawScope();
     DrawScope(const DrawScope&) = delete;
     DrawScope& operator=(const DrawScope&) = delete;
@@ -858,6 +870,9 @@ private:
     int prevRiverTexture_ = 0;
     bool mudNoiseBound_ = false;
     int prevMudNoiseTexture_ = 0;
+    /// The texture of the ice of the floes is bound on its unit (the texture bound there before is restored)
+    bool floeBound_ = false;
+    int prevFloeTexture_ = 0;
     /// Parts of the program in use (see Part)
     unsigned parts_ = 0;
 };

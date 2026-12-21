@@ -86,8 +86,10 @@ struct TerrainHook::Map : TerrainMap
     /// nullptr: nothing is left out
     const GameWorldViewer* viewer = nullptr;
     bool swamp = false;
-    /// The ice floes are drawn by the water shader (waterSurface::getFloes), not from their texture
+    /// The ice floes are drawn by the water shader (waterSurface::getFloes), not from their texture, of this ice (the
+    /// ground layer takes it from the HD ground of the ice)
     bool floes = false;
+    waterSurface::FloeIce floeIce;
     GroundOccupancy occupancy;
     bool allVisible = false;
     Game gameView;
@@ -226,6 +228,8 @@ private:
     void updateHdPaints();
     /// HD ground texture of a terrain in this frame, nullptr: its original texture
     const hdGround::Paint* getHdPaint(MapIdx<MapTerrain> t) const;
+    /// The ice of the floes drawn by the water shader: the HD ground of the first ice terrain that has a texture
+    waterSurface::FloeIce getFloeIce() const;
 
     const Water* const water_;
     const SnowLayer* snow_ = nullptr;

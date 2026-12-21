@@ -2,99 +2,162 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Building block of the family water: drifting ice floes in the color of the ice (water_floes, prototype;
+// Building block of the family water: a few single ice floes of the ice of the ground (water_floes, prototype;
 // waterSurface::PART_FLOES). The share of floes of the corners (vSwamp: the shore distance is built with the floes as
-// its share, ShoreDistance::isFloeShare) fades over several nodes; where it is, the cells of a Voronoi pattern that
-// drifts slowly over the water become floes, more and closer together the higher the share, and the water between
-// them is slush instead of the dark open water. Far out (cells of a few pixels) only their mean color stays.
+// its share, ShoreDistance::isFloeShare) fades over several nodes; where it is, some cells of a lattice fixed to the
+// world get one floe each, more of them the higher the share, the open water stays between them. A floe keeps its
+// place and only sways a little to and fro and tilts with it; its top is the texture of the ice of the ground (the HD
+// ground of the ice terrain, waterSurface::FloeIce) with a frosted rim, its side shows below it. Far out (floes of a
+// few pixels) only their mean color stays.
 #if WATER_FLOES
 #if WATER_AT == WATER_AT_DECL
-// uFloeLook = (drift x, drift y in world pixels, 0, 0)
+// uFloeLook = (phase of the sway, phase of its motion across in radians, 1 with the texture of the ice, -)
 uniform vec4 uFloeLook;
+// Texture of the ice, ground position -> its uv (row major 2 x 2), factor on its color; mean color of the ice
+uniform sampler2D uFloeTexture;
+uniform vec4 uFloeUv;
+uniform vec3 uFloeTint;
+uniform vec3 uFloeMean;
 #if !WATER_SWAMP
 varying float vSwamp;
 #endif
-// Size of a cell of the floes in world pixels (a floe is about a third of a node, as the floes of the original)
-const float FLOE_CELL_PX = 17.0;
-// Top of a floe: the blue of the ice of the HD ground (boden8, ww_ice1/2), a frosted rim lighter, the slush between
-const vec3 FLOE_TOP = vec3(0.24, 0.52, 0.75);
-const vec3 FLOE_RIM = vec3(0.64, 0.78, 0.88);
-const vec3 FLOE_SLUSH = vec3(0.22, 0.42, 0.56);
+// Lattice of the floes in ground pixels: at most one floe per cell, its center in the middle FLOE_JITTER of the cell
+const float FLOE_CELL_PX = 48.0;
+const float FLOE_JITTER = 0.34;
+// Radius of a floe as a share of the cell (smallest, added at most): its edges reach at most 1.2 radii and its side
+// lies below it, so floes of neighbouring cells never touch ((1 - FLOE_JITTER) / 2 cells > 1.2 radii and the side)
+const float FLOE_RADIUS = 0.13;
+const float FLOE_RADIUS_RANGE = 0.1;
+// Share of the cells with a floe where the share of floes of the corners is FLOE_FULL or more ("a few floes"; on the
+// ice floes of the map the share is a third to a half, it fades out over the water around them)
+const float FLOE_CELLS = 0.6;
+const float FLOE_FULL = 0.35;
+// Straight edges of a floe
+const int FLOE_SIDES = 7;
+// Sway: shift in ground pixels (along, across), tilt in radians, change of the light with the tilt
+const vec2 FLOE_SWAY_PX = vec2(1.1, 0.5);
+const float FLOE_TILT = 0.025;
+const float FLOE_TILT_LIGHT = 0.05;
+// Side of a floe below its top in ground pixels, its brightness against the top; width of the frosted rim in ground
+// pixels, its color and strength; how far the lighter ice under the water shows around a floe in ground pixels
+const float FLOE_SIDE_PX = 1.6;
+const float FLOE_SIDE_DARK = 0.8;
+const float FLOE_RIM_PX = 1.4;
+const vec3 FLOE_RIM = vec3(0.86, 0.91, 0.95);
+const float FLOE_RIM_STRENGTH = 0.35;
+// Thin snow on the top: patches of this size in ground pixels, their largest share of white
+const float FLOE_SNOW_PX = 5.0;
+const float FLOE_SNOW = 0.3;
+const float FLOE_UNDER_PX = 3.5;
+// The ice of the ground a little whiter and bluer (as the material of the ice of the terrain surface, ICE_PALE)
+const float FLOE_PALE = 0.4;
 
 vec2 floeHash2(vec2 c)
 {
     return fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
 }
 
-// Voronoi cells of p (in cells): x distance to the border of the nearest cell (in cells), y and z two hashes of it
-vec3 floeCells(vec2 p)
+// Smooth value noise 0..1 on a lattice of cells of one unit
+float floeNoise(vec2 p)
 {
     vec2 c = floor(p);
     vec2 f = p - c;
-    vec2 nearest = vec2(0.0);
-    vec2 nearestCell = vec2(0.0);
-    float best = 8.0;
-    for(int j = -1; j <= 1; j++)
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(floeHash2(c).x, floeHash2(c + vec2(1.0, 0.0)).x, f.x),
+               mix(floeHash2(c + vec2(0.0, 1.0)).x, floeHash2(c + vec2(1.0, 1.0)).x, f.x), f.y);
+}
+
+// Signed distance of q (ground pixels from the center of a floe) to its border in ground pixels (< 0 inside): a plate
+// broken off with FLOE_SIDES straight edges of their own direction and distance per shape seed s, turned by angle
+float floeBorder(vec2 q, float angle, float radius, vec2 s)
+{
+    float d = -radius;
+    for(int k = 0; k < FLOE_SIDES; k++)
     {
-        for(int i = -1; i <= 1; i++)
-        {
-            vec2 g = vec2(float(i), float(j));
-            vec2 r = g + 0.15 + 0.7 * floeHash2(c + g) - f;
-            float d = dot(r, r);
-            if(d < best)
-            {
-                best = d;
-                nearest = r;
-                nearestCell = c + g;
-            }
-        }
+        float fk = float(k);
+        vec2 h = floeHash2(s * 97.0 + vec2(fk, 3.0 * fk));
+        float a = angle + 6.2831853 * (fk + 0.8 * (h.x - 0.5)) / float(FLOE_SIDES);
+        d = max(d, dot(q, vec2(cos(a), sin(a))) - radius * (0.7 + 0.5 * h.y));
     }
-    float border = 8.0;
-    for(int j = -2; j <= 2; j++)
-    {
-        for(int i = -2; i <= 2; i++)
-        {
-            vec2 g = vec2(float(i), float(j));
-            vec2 r = g + 0.15 + 0.7 * floeHash2(c + g) - f;
-            vec2 d = r - nearest;
-            if(dot(d, d) > 1e-5)
-                border = min(border, dot(0.5 * (nearest + r), normalize(d)));
-        }
-    }
-    return vec3(border, floeHash2(nearestCell + vec2(31.0, 17.0)));
+    return d;
 }
 #endif
 #if WATER_AT == WATER_AT_SHARE
     // Share of floes of the water here (soft: the share already fades over several nodes)
     float floeShare = smoothstep(0.0, 1.0, min(vSwamp, 1.0));
 #endif
-#if WATER_AT == WATER_AT_COLOR
-    // (no dark open water between the floes: slush)
-    body = mix(body, FLOE_SLUSH * (0.94 + 0.12 * stillB), 0.6 * floeShare);
-#endif
 #if WATER_AT == WATER_AT_FOAM
     if(floeShare > 0.001)
     {
-        vec2 p = (vGround - uFloeLook.xy) / FLOE_CELL_PX;
-        // (slightly bent borders, not a regular pavement)
-        vec3 cell = floeCells(p + 0.14 * vec2(sin(1.9 * p.y + 0.7), sin(2.3 * p.x + 1.3)));
-        // (a floe where its cell is below the share, fading in and out as it drifts over the share; the higher the
-        // share, the narrower the gaps)
-        // (some open water even where the share is full; none on the water line over land and beach, at ice they stay)
-        float present = smoothstep(cell.y - 0.12, cell.y + 0.12, min(1.15 * floeShare, 0.82))
-                        * mix(1.0, smoothstep(0.02, 0.1, colorShore), uEdge);
-        float gap = (mix(0.2, 0.06, floeShare) + 0.04 * stillB) * (0.6 + 0.8 * cell.z);
-        float aa = max(fwidth(cell.x), 0.01);
-        float inside = smoothstep(gap - aa, gap + aa, cell.x) * present;
-        float rim = inside * (1.0 - smoothstep(gap + 0.02, gap + 0.07 + aa, cell.x));
-        vec3 top = FLOE_TOP * (0.93 + 0.12 * cell.z) * (0.95 + 0.08 * stillA);
-        vec3 floeColor = mix(top, FLOE_RIM, 0.55 * rim);
-        // (a soft shadow in the water beside the floe)
-        float shadow = present * (1.0 - smoothstep(0.0, gap + aa, cell.x)) * (1.0 - inside);
-        // Far out the cells get too small: their mean color only (no flicker)
-        float far = smoothstep(0.12, 0.35, fwidth(p.x));
-        vec3 near = mix(color * (1.0 - 0.15 * shadow), floeColor, inside);
-        vec3 mean = mix(color, top, 0.6 * min(1.15 * floeShare, 1.0));
+        vec2 p = vGround / FLOE_CELL_PX;
+        vec2 c = floor(p);
+        // The floe of the cells around closest to here: distance to the border of its top and of its side, its shift
+        // and tilt now; the distance to the closest floe for the ice under the water
+        float best = 8.0 * FLOE_CELL_PX;
+        float bestSide = best;
+        float bestUnder = best;
+        vec2 bestShift = vec2(0.0);
+        float bestTilt = 0.0;
+        float found = 0.0;
+        for(int j = -1; j <= 1; j++)
+        {
+            for(int i = -1; i <= 1; i++)
+            {
+                vec2 cell = c + vec2(float(i), float(j));
+                vec2 h = floeHash2(cell);
+                // (a floe where the hash of its cell is below the share, smaller close to the limit; the share does
+                // not move)
+                float present = smoothstep(h.x, h.x + 0.15, FLOE_CELLS * min(floeShare / FLOE_FULL, 1.0));
+                if(present <= 0.0)
+                    continue;
+                vec2 s = floeHash2(cell + vec2(31.0, 17.0));
+                float phase = 6.2831853 * h.y;
+                vec2 shift = FLOE_SWAY_PX * vec2(sin(uFloeLook.x + phase), sin(uFloeLook.y + 1.7 * phase));
+                float tilt = sin(uFloeLook.x + phase + 1.3);
+                vec2 q = vGround - (cell + 0.5 + FLOE_JITTER * (s - 0.5)) * FLOE_CELL_PX - shift;
+                float angle = 6.2831853 * s.x + FLOE_TILT * tilt;
+                float radius = (FLOE_RADIUS + FLOE_RADIUS_RANGE * h.y) * FLOE_CELL_PX * (0.4 + 0.6 * present);
+                float d = floeBorder(q, angle, radius, s);
+                // (the side: the outline moved down by the height of the floe, higher on the side it tilts to)
+                float dSide = floeBorder(q - vec2(0.0, FLOE_SIDE_PX * (1.0 + 0.25 * tilt)), angle, radius, s);
+                float m = min(d, dSide);
+                if(m < min(best, bestSide))
+                {
+                    best = d;
+                    bestSide = dSide;
+                    bestShift = shift;
+                    bestTilt = tilt;
+                    found = 1.0;
+                }
+                bestUnder = min(bestUnder, m);
+            }
+        }
+        // (none on the water line over land and beach, at ice they stay)
+        float keep = mix(1.0, smoothstep(0.02, 0.1, colorShore), uEdge);
+        float aa = max(footprint, 0.5);
+        float top = (1.0 - smoothstep(-aa, aa, best)) * found * keep;
+        float side = (1.0 - smoothstep(-aa, aa, bestSide)) * found * keep * (1.0 - top);
+        float rim = smoothstep(-FLOE_RIM_PX - aa, -0.3 * FLOE_RIM_PX, best);
+        // Top: the ice of the ground where the floe is now (the texture moves with it), as the ice of the terrain
+        // surface a little whiter and bluer, lighter or darker as the floe tilts
+        vec3 ice = uFloeMean;
+        vec2 g = vGround - bestShift;
+        if(uFloeLook.z > 0.5)
+            ice = texture2D(uFloeTexture, vec2(dot(uFloeUv.xy, g), dot(uFloeUv.zw, g))).rgb * uFloeTint;
+        float l = dot(ice, vec3(0.299, 0.587, 0.114));
+        ice = mix(ice, min(mix(vec3(l), ice, 0.6) * vec3(0.95, 1.02, 1.1) + 0.07, 1.0), FLOE_PALE);
+        ice *= 1.0 + FLOE_TILT_LIGHT * bestTilt;
+        // (snow: two scales of the noise, fixed to the floe, faded out where its patches get smaller than a pixel)
+        float snow = floeNoise(g / FLOE_SNOW_PX) * 0.65 + floeNoise(g / (2.7 * FLOE_SNOW_PX) + 7.0) * 0.35;
+        snow = FLOE_SNOW * smoothstep(0.55, 0.85, snow) * (1.0 - smoothstep(1.0, 2.5, footprint));
+        // Under the water around a floe its ice shows lighter
+        float under = (1.0 - smoothstep(0.0, FLOE_UNDER_PX, bestUnder)) * keep;
+        vec3 near = mix(color, min(color * 1.12 + vec3(0.01, 0.04, 0.05), 1.0), 0.6 * under);
+        near = mix(near, ice * FLOE_SIDE_DARK, side);
+        near = mix(near, mix(ice, FLOE_RIM, max(FLOE_RIM_STRENGTH * rim, snow)), top);
+        // Far out the floes get too small: their mean color only (no flicker)
+        float far = smoothstep(0.12, 0.3, fwidth(p.x));
+        vec3 mean = mix(color, uFloeMean, 0.25 * FLOE_CELLS * min(floeShare / FLOE_FULL, 1.0) * keep);
         color = mix(near, mean, far);
     }
 #endif

@@ -69,7 +69,7 @@ void TerrainHook::Water::openScope(std::optional<waterSurface::DrawScope>& scope
     // (animated water; ice floes keep their floes and get the water of their landscape between them)
     if(shore && desc.get(t).kind == MapTerrainKind::Water && numFrames > 1)
         scope.emplace(frame(), *shore, getTexture(renderer_, t), period_, textureColorDivisor_,
-                      getWaterLandscape(desc, t));
+                      getWaterLandscape(desc, t), false, &map_.floeIce);
     else if(shore && waterSurface::isShown(frame())
             && (isFloeTerrain(desc, t) || (map_.swamp && isSwampTerrain(desc, t))))
     {
@@ -83,7 +83,7 @@ void TerrainHook::Water::openScope(std::optional<waterSurface::DrawScope>& scope
                && desc.get(w).landscape == desc.get(t).landscape)
             {
                 scope.emplace(frame(), *shore, getTexture(renderer_, w), period_, textureColorDivisor_,
-                              getWaterLandscape(desc, t), floes);
+                              getWaterLandscape(desc, t), floes, &map_.floeIce);
                 break;
             }
         }
@@ -104,7 +104,7 @@ void TerrainHook::Water::openEdgeScope(std::optional<waterSurface::DrawScope>& s
                && renderer.get(t).numFrames > 1)
             {
                 scope.emplace(frame(), *shore(), getTexture(renderer_, t), period_, textureColorDivisor_,
-                              getWaterLandscape(desc, t));
+                              getWaterLandscape(desc, t), false, &map_.floeIce);
                 break;
             }
         }
