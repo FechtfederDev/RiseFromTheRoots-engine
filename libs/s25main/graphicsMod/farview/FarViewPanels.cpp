@@ -22,6 +22,8 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace graphicsMod::farView::panels {
 
@@ -29,6 +31,8 @@ namespace {
     /// The text of a tooltip as the texts of the windows, with free space round it
     constexpr float TOOLTIP_TEXT_SIZE = 13.f;
     constexpr int TOOLTIP_PAD = 6;
+    /// From one line of a tooltip of several lines to the next
+    constexpr int TOOLTIP_LINE_HEIGHT = 17;
     /// The tooltip stands this far right of the tip of the mouse, as those of the game clear the cursor
     constexpr int TOOLTIP_MOUSE_GAP = 24;
     /// Half the length of a stroke of the cross, from its centre
@@ -89,22 +93,59 @@ std::optional<int> getLeftWindowRight(const Extent& screenSize)
     return std::nullopt;
 }
 
-void drawTooltip(const std::string& text)
+std::vector<std::string> getTooltipLines(const std::string& text, const int maxWidth)
+{
+    std::vector<std::string> lines;
+    std::string line;
+    size_t start = 0;
+    while(start < text.size())
+    {
+        const size_t end = std::min(text.find(' ', start), text.size());
+        const std::string word = text.substr(start, end - start);
+        start = end + 1;
+        if(word.empty())
+            continue;
+        const std::string longer = line.empty() ? word : line + " " + word;
+        if(!line.empty() && getTextWidth(longer) > maxWidth)
+        {
+            lines.push_back(line);
+            line = word;
+        } else
+            line = longer;
+    }
+    if(!line.empty())
+        lines.push_back(line);
+    return lines;
+}
+
+void drawTooltip(const std::string& text, const std::optional<int> maxWidth)
 {
     if(text.empty())
         return;
+    const std::vector<std::string> lines = maxWidth ? getTooltipLines(text, *maxWidth) : std::vector{text};
+    int width = 0;
+    for(const std::string& line : lines)
+        width = std::max(width, getTextWidth(line));
     const Position mouse = VIDEODRIVER.getMousePos();
-    const Extent size(static_cast<unsigned>(getTextWidth(text) + 2 * TOOLTIP_PAD),
-                      static_cast<unsigned>(TOOLTIP_TEXT_SIZE) + 2u * TOOLTIP_PAD);
+    const auto numLines = static_cast<int>(lines.size());
+    const auto textHeight = static_cast<int>(TOOLTIP_TEXT_SIZE);
+    const Extent size(static_cast<unsigned>(width + 2 * TOOLTIP_PAD),
+                      static_cast<unsigned>(((numLines - 1) * TOOLTIP_LINE_HEIGHT) + textHeight + (2 * TOOLTIP_PAD)));
+    const Extent screen = VIDEODRIVER.getRenderSize();
     Position pos(mouse.x + TOOLTIP_MOUSE_GAP, mouse.y);
-    // (at the left of the mouse where it would leave the screen)
-    if(pos.x + static_cast<int>(size.x) > static_cast<int>(VIDEODRIVER.getRenderSize().x))
+    // (at the left of the mouse where it would leave the screen, and higher where it would leave it at the bottom)
+    if(pos.x + static_cast<int>(size.x) > static_cast<int>(screen.x))
         pos.x = mouse.x - static_cast<int>(size.x);
+    pos.y = std::max(0, std::min(pos.y, static_cast<int>(screen.y) - static_cast<int>(size.y)));
     const Rect frame(pos, size);
     goodsPanel::drawFrame(frame);
-    goodsPanel::drawText(uiFont::Face::Text, TOOLTIP_TEXT_SIZE,
-                         DrawPoint(frame.left + TOOLTIP_PAD, goodsPanel::getCentreY(frame)), text,
-                         FontStyle::LEFT | FontStyle::VCENTER, uiTokens::TEXT);
+    const int firstCentre = frame.top + TOOLTIP_PAD + textHeight / 2;
+    for(int i = 0; i < numLines; i++)
+    {
+        goodsPanel::drawText(uiFont::Face::Text, TOOLTIP_TEXT_SIZE,
+                             DrawPoint(frame.left + TOOLTIP_PAD, firstCentre + i * TOOLTIP_LINE_HEIGHT),
+                             lines[static_cast<size_t>(i)], FontStyle::LEFT | FontStyle::VCENTER, uiTokens::TEXT);
+    }
 }
 
 void drawCloseButton(const Rect& button)

@@ -2982,3 +2982,171 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Light of enemy soldiers seen"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Defence: the weakest steps out"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Defence: a weak one steps out"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Defence: a middle rank steps out"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Defence: a strong one steps out"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Defence: the strongest steps out"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Interior: fortress %1% of %2% soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Centre: fortress %1% of %2% soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Harbours: fortress %1% of %2% soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Border: fortress %1% of %2% soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Military buildings no enemy military building can reach with an attack."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Military buildings in reach of an attack from an enemy military building, about 21 nodes and more for larger buildings, but not at the border."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Military buildings near a harbour point where enemies can land by sea, unless at the border."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Military buildings whose land touches the land of an enemy military building."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Soldiers each holds:"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "%1% %2% of %3%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Buildings there now: %1%, wanting %2% soldiers. The flag at a building shows its zone."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Recruits: none"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Recruits: %1% %% of the kits"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Recruits: %1% %% of %2% kits"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Intercept: no attacker"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Intercept: %1% of %2% attackers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Attack: up to %1% of %2% soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Each round a store makes this share of its kits into privates: a sword, a shield and a beer with a helper each. Helpers a store needs before it recruits: %1%. Kits in your stores now: %2%."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "Who of a building steps out against an attacker: at 5 the strongest rank in it, at 0 and 1 the weakest, in between a rank between them. From 2 on the stores send the strongest soldiers first; from 3 on a building with too many sends its weakest home first."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "When enemies march to attack you or an ally, a building near their way sends a soldier to meet them: for %1% of every %2% attackers. A building always keeps one soldier."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "While under attack a building calls only this share of the soldiers it misses."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewMilitaryNotes.cpp
+msgid "In an attack each military building in reach can send this share of its soldiers but one: %1% of a full fortress. From 22 nodes away one soldier fewer for each node. All your buildings: up to %2% of %3% soldiers."
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "allied for ever"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "non-aggression for ever"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "allied, %1% left"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "non-aggression, %1% left"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "alliance suggested"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "non-aggression suggested"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "offers an alliance: see the messages"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "offers non-aggression: see the messages"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "no treaty"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "Suggest a treaty of alliance: allies do not attack each other and help to defend each other"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "Suggest a non-aggression pact: neither attacks the other"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "Treaty of alliance suggested, waiting for the answer"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "Non-aggression pact suggested, waiting for the answer"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "Cancel the treaty of alliance: it ends when the other cancels it too"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewDiplomacy.cpp
+msgid "Cancel the non-aggression pact: it ends when the other cancels it too"
+msgstr ""

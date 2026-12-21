@@ -14,6 +14,8 @@
 #include "factories/GameCommandFactory.h"
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewMapTable.h"
+#include "graphicsMod/farview/FarViewMilitaryNotes.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
@@ -50,6 +52,16 @@ namespace {
     constexpr int STEP_GAP = 2;
     /// Space between the sections
     constexpr int SECTION_GAP = 6;
+    /// The note under the bar of a setting: one line of small text
+    constexpr int NOTE_HEIGHT = 14;
+    constexpr float NOTE_TEXT_SIZE = 11.f;
+    /// The text of the tabs, as that of the rows; the line under the chosen tab is thicker
+    constexpr float TAB_TEXT_SIZE = 13.f;
+    constexpr float CHOSEN_TAB_LINE_WIDTH = 2.f;
+    /// Tooltips of the settings and the treaties break into lines this wide, in pixels of the interface
+    constexpr int TOOLTIP_WIDTH = 320;
+    /// The tab chosen, until the end of the game
+    Tab chosenTab = Tab::Settings;
     /// The pictures of fewer and more of the settings in the window of the military settings (iwMilitary): numbers of
     /// "io", those from 1000 on of "io_new"
     constexpr std::array<std::array<unsigned, 2>, NUM_SETTINGS> SETTING_PICTURES = {
@@ -57,6 +69,10 @@ namespace {
     constexpr unsigned NEW_PICTURES = 1000;
     /// The settings the game hides by its options (as iwMilitary does)
     constexpr unsigned DEFENDERS_SETTING = 2;
+    /// The choices of the addon of the defenders (AddonDefenderBehavior): 1 hides their setting, 2 limits the soldiers
+    /// a building under attack calls to it
+    constexpr unsigned HIDING_DEFENDERS = 1;
+    constexpr unsigned LIMITING_REOCCUPATION = 2;
     constexpr unsigned HARBOR_SETTING = 6;
     /// The button of the coins: the coin of the window of a military building in it with free space round it
     constexpr Extent COINS_BUTTON_SIZE(44, 32);
@@ -162,12 +178,31 @@ namespace {
                         coins == Coins::Off ? STROKE_OFF : tok::WARN);
     }
 
+    /// A tab as a heading in the text of the rows, the chosen one in the colour of the choice over a thicker line
+    void drawTab(const Rect& tab, const std::string& name, const bool isChosen)
+    {
+        const bool isHovered = !isChosen && isPointInRect(VIDEODRIVER.getMousePos(), tab);
+        const tok::Rgba color = isChosen ? tok::TEXT_SELECTED : (isHovered ? tok::TEXT : tok::TEXT_QUIET);
+        goodsPanel::drawText(uiFont::Face::Text, TAB_TEXT_SIZE, getCentre(tab), name,
+                             FontStyle::CENTER | FontStyle::VCENTER, color);
+        const uiPainter::RectF r = toRect(tab);
+        const float lineWidth = isChosen ? CHOSEN_TAB_LINE_WIDTH : tok::LINE_WIDTH;
+        uiPainter::line(r.left, r.bottom - lineWidth / 2.f, r.right, r.bottom - lineWidth / 2.f, lineWidth,
+                        isChosen ? tok::ORNAMENT : tok::LINE);
+    }
+
+    void drawNote(const Rect& note, const std::string& text)
+    {
+        goodsPanel::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, DrawPoint(note.left, goodsPanel::getCentreY(note)),
+                             text, FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+    }
+
     std::array<bool, NUM_SETTINGS> getShownSettings(const GamePlayer& player)
     {
         std::array<bool, NUM_SETTINGS> shown{};
         shown.fill(true);
         const GlobalGameSettings& settings = player.getGameWorld().getGGS();
-        shown[DEFENDERS_SETTING] = settings.getSelection(AddonId::DEFENDER_BEHAVIOR) != 1;
+        shown[DEFENDERS_SETTING] = settings.getSelection(AddonId::DEFENDER_BEHAVIOR) != HIDING_DEFENDERS;
         shown[HARBOR_SETTING] = settings.isEnabled(AddonId::SEA_ATTACK);
         return shown;
     }
@@ -187,7 +222,7 @@ namespace {
     }
 } // namespace
 
-Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>& isSettingShown)
+Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>& isSettingShown, const Extras& extras)
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
@@ -213,13 +248,38 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
         layout.ranks[i] = cell(i);
     y += static_cast<int>(CELL_SIZE.y) + SECTION_GAP;
     layout.settingsHeading = heading();
+    const bool hasTabs = !extras.partners.empty();
+    const bool showsDiplomacy = hasTabs && extras.tab == Tab::Diplomacy;
+    if(hasTabs)
+    {
+        const Extent tabSize(static_cast<unsigned>(inner / 2), HEADING_HEIGHT);
+        layout.settingsTab = Rect(layout.settingsHeading.getOrigin(), tabSize);
+        layout.diplomacyTab = Rect(Position(layout.settingsTab->right, layout.settingsHeading.top), tabSize);
+    }
     y += SETTING_GAP;
+    const int contentTop = y;
     for(unsigned i = 0; i < NUM_SETTINGS; i++)
     {
         if(!isSettingShown[i])
             continue;
         layout.settings[i] = Rect(Position(PAD, y), Extent(inner, SETTING_HEIGHT));
-        y += SETTING_HEIGHT + SETTING_GAP;
+        y += SETTING_HEIGHT;
+        if(extras.hasNotes)
+        {
+            layout.notes[i] = Rect(Position(PAD, y), Extent(inner, NOTE_HEIGHT));
+            y += NOTE_HEIGHT;
+        }
+        y += SETTING_GAP;
+    }
+    if(hasTabs)
+    {
+        const auto numRows = static_cast<int>(extras.partners.size());
+        y = std::max(y, contentTop + (numRows * (diplomacy::ROW_HEIGHT + diplomacy::ROW_GAP)));
+    }
+    if(showsDiplomacy)
+    {
+        layout.settings = {};
+        layout.notes = {};
     }
     y += SECTION_GAP;
     layout.coinsButton = Rect(Position((width - static_cast<int>(COINS_BUTTON_SIZE.x)) / 2, y), COINS_BUTTON_SIZE);
@@ -234,10 +294,27 @@ Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>&
         rect.move(offset);
     for(Rect& rect : layout.ranks)
         rect.move(offset);
-    for(std::optional<Rect>& rect : layout.settings)
+    for(auto* rows : {&layout.settings, &layout.notes})
     {
-        if(rect)
-            rect->move(offset);
+        for(std::optional<Rect>& rect : *rows)
+        {
+            if(rect)
+                rect->move(offset);
+        }
+    }
+    for(std::optional<Rect>* tab : {&layout.settingsTab, &layout.diplomacyTab})
+    {
+        if(*tab)
+            (*tab)->move(offset);
+    }
+    if(showsDiplomacy)
+    {
+        Position origin = offset + Position(PAD, contentTop);
+        for(const unsigned char partner : extras.partners)
+        {
+            layout.diplomacy.push_back(diplomacy::getRow(origin, inner, partner));
+            origin.y += diplomacy::ROW_HEIGHT + diplomacy::ROW_GAP;
+        }
     }
     return layout;
 }
@@ -293,6 +370,15 @@ Hit getHit(const Layout& layout, const Position& pos, const MilitarySettings& se
     }
     hit.isCoins = isPointInRect(pos, layout.coinsButton);
     hit.isStatistics = isPointInRect(pos, layout.statisticsButton);
+    if(layout.settingsTab && isPointInRect(pos, *layout.settingsTab))
+        hit.tab = Tab::Settings;
+    else if(layout.diplomacyTab && isPointInRect(pos, *layout.diplomacyTab))
+        hit.tab = Tab::Diplomacy;
+    for(const diplomacy::Row& row : layout.diplomacy)
+    {
+        if(const auto button = diplomacy::getButton(row, pos))
+            hit.pact = button;
+    }
     return hit;
 }
 
@@ -348,6 +434,17 @@ unsigned setCoins(const std::vector<nobMilitary*>& buildings, const bool accepts
     return sent;
 }
 
+Extras getExtras(const GamePlayer& player)
+{
+    Extras extras;
+    extras.hasNotes = mapTable::getParams().isShown;
+    if(!extras.hasNotes)
+        return extras;
+    extras.partners = diplomacy::getPartners(diplomacy::getFacts(player.getGameWorld(), player.getPlayerId()));
+    extras.tab = chosenTab;
+    return extras;
+}
+
 bool isShown()
 {
     return isEnabled() && sitesShown() && showsMilitaryPlan();
@@ -357,7 +454,8 @@ void draw(const GamePlayer& player)
 {
     if(!isShown())
         return;
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player));
+    const Extras extras = getExtras(player);
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), extras);
     const Counts counts = getCounts(player);
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
     goodsPanel::drawFrame(layout.frame);
@@ -373,16 +471,44 @@ void draw(const GamePlayer& player)
     for(unsigned rank = 0; rank < NUM_RANKS; rank++)
         drawCell(layout.ranks[rank], LOADER.getMapImage(RANK_TEXTURE + rank), counts.soldiers[rank],
                  choice.hasRank(rank));
-    goodsPanel::drawHeadingLine(layout.settingsHeading, _("Military settings"), false);
+    if(layout.settingsTab && layout.diplomacyTab)
+    {
+        drawTab(*layout.settingsTab, _("Settings"), extras.tab == Tab::Settings);
+        drawTab(*layout.diplomacyTab, _("Diplomacy"), extras.tab == Tab::Diplomacy);
+    } else
+        goodsPanel::drawHeadingLine(layout.settingsHeading, _("Military settings"), false);
+    const MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
+    const Position mouse = VIDEODRIVER.getMousePos();
+    std::string tooltip;
+    const militaryNotes::Effects effects =
+      extras.hasNotes ? militaryNotes::getEffects(player, settings) : militaryNotes::Effects{};
+    const bool isLimitingReoccupation =
+      player.getGameWorld().getGGS().getSelection(AddonId::DEFENDER_BEHAVIOR) == LIMITING_REOCCUPATION;
     for(unsigned i = 0; i < NUM_SETTINGS; i++)
     {
-        if(layout.settings[i])
-            drawSetting(*layout.settings[i], i, GAMECLIENT.visual_settings.military_settings[i]);
+        if(!layout.settings[i])
+            continue;
+        drawSetting(*layout.settings[i], i, settings[i]);
+        if(!layout.notes[i])
+            continue;
+        const auto setting = militaryNotes::Setting(i);
+        drawNote(*layout.notes[i], militaryNotes::getNote(setting, settings, effects));
+        if(isPointInRect(mouse, *layout.settings[i]) || isPointInRect(mouse, *layout.notes[i]))
+            tooltip = militaryNotes::getTooltip(setting, settings, effects, isLimitingReoccupation);
+    }
+    const bool isPlayerChangeable = isChangeable(player);
+    for(const diplomacy::Row& row : layout.diplomacy)
+    {
+        diplomacy::drawRow(row, player, isPlayerChangeable);
+        if(const auto button = diplomacy::getButton(row, mouse))
+            tooltip = diplomacy::getTooltip(*button, player);
     }
     const Coins coins = getCoins(getAcceptsCoins(player));
-    drawCoins(layout.coinsButton, coins, isChangeable(player));
-    if(isPointInRect(VIDEODRIVER.getMousePos(), layout.coinsButton))
+    drawCoins(layout.coinsButton, coins, isPlayerChangeable);
+    if(isPointInRect(mouse, layout.coinsButton))
         panels::drawTooltip(getCoinsTooltip(coins));
+    else
+        panels::drawTooltip(tooltip, TOOLTIP_WIDTH);
 }
 
 bool onClick(const Position& pos, GameWorldViewer& viewer)
@@ -390,12 +516,18 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
     if(!isShown())
         return false;
     const GamePlayer& player = viewer.getPlayer();
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player));
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), getExtras(player));
     MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
     const Hit hit = getHit(layout, pos, settings);
     if(hit.isStatistics)
         statistics::setOpen(!statistics::isOpen());
-    else if(hit.type)
+    else if(hit.tab)
+        chosenTab = *hit.tab;
+    else if(hit.pact)
+    {
+        if(isChangeable(player))
+            diplomacy::press(*hit.pact, player, GAMECLIENT);
+    } else if(hit.type)
         militaryPlan::chooseType(*hit.type);
     else if(hit.rank)
         militaryPlan::chooseRank(*hit.rank);

@@ -7,6 +7,7 @@
 #include "Rect.h"
 #include <optional>
 #include <string>
+#include <vector>
 
 class GamePlayer;
 class ITexture;
@@ -33,8 +34,12 @@ Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& s
 /// windows of the distribution and of the statistics stand beside it
 std::optional<int> getLeftWindowRight(const Extent& screenSize);
 
-/// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game
-void drawTooltip(const std::string& text);
+/// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game; a text
+/// wider than maxWidth pixels of the interface breaks into lines between its words
+void drawTooltip(const std::string& text, std::optional<int> maxWidth = std::nullopt);
+/// The lines of text, broken between its words so that each is at most maxWidth wide as a tooltip draws it; a word
+/// wider than that stands alone in its line
+std::vector<std::string> getTooltipLines(const std::string& text, int maxWidth);
 
 /// The cross that closes a window: in its top left corner as in the windows of the game, as high as a heading
 constexpr int CLOSE_SIZE = 22;
