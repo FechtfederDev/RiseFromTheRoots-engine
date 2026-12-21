@@ -9,6 +9,7 @@
 #include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
@@ -30,6 +31,7 @@ namespace blueprint = graphicsMod::farView::blueprint;
 namespace goods = graphicsMod::farView::goods;
 namespace goodsPanel = graphicsMod::farView::goodsPanel;
 namespace transportOrder = graphicsMod::farView::transportOrder;
+namespace militaryPlan = graphicsMod::farView::militaryPlan;
 using graphicsMod::farView::ChainRole;
 
 BOOST_AUTO_TEST_SUITE(FarViewSuite)
@@ -200,7 +202,9 @@ BOOST_AUTO_TEST_CASE(OnlyTheGoodsViewWithItsPlanShowsTheGoodsPlan)
     {
         choose(view);
         BOOST_TEST(farView::showsGoodsPlan() == (view == farView::View::Transport));
-        BOOST_TEST(farView::showsPlanLook() == (view == farView::View::Transport || view == farView::View::Blueprint));
+        BOOST_TEST(
+          farView::showsPlanLook()
+          == (view == farView::View::Transport || view == farView::View::Blueprint || view == farView::View::Military));
     }
     // Without its switch the goods view is the light of the roads, without the views there is no plan at all
     choose(farView::View::Transport);
@@ -805,6 +809,64 @@ BOOST_AUTO_TEST_CASE(TheHighlightedBuildingsHaveNoOutlineUntilSwitchedOn)
     reg::set(reg::Key::far_view_blueprint_highlight_outline, 1);
     BOOST_TEST(blueprint::getParams().hasHighlightOutline);
     reg::set(reg::Key::far_view_blueprint_highlight_outline, 0);
+}
+
+BOOST_AUTO_TEST_CASE(OnlyTheMilitaryViewWithItsPlanShowsTheMilitaryPlan)
+{
+    reset();
+    choose(farView::View::Military);
+    BOOST_TEST(farView::showsMilitaryPlan());
+    BOOST_TEST(farView::showsPlanLook());
+    BOOST_TEST(!farView::showsGoodsPlan());
+    reg::set(reg::Key::far_view_military_plan, 0);
+    BOOST_TEST(!farView::showsMilitaryPlan());
+    BOOST_TEST(!farView::showsPlanLook());
+    reg::set(reg::Key::far_view_military_plan, 1);
+    choose(farView::View::Economy);
+    BOOST_TEST(!farView::showsMilitaryPlan());
+    reg::set(reg::Key::far_view, 0);
+    choose(farView::View::Military);
+    BOOST_TEST(!farView::showsMilitaryPlan());
+    reg::set(reg::Key::far_view_military_plan, reg::entry(reg::Key::far_view_military_plan).defaultValue);
+    reset();
+}
+
+BOOST_AUTO_TEST_CASE(OnlyTheOwnMilitaryBuildingsAreHighlightedInTheMilitaryPlan)
+{
+    constexpr unsigned viewer = 1, other = 2;
+    for(const BuildingType type : {BuildingType::Barracks, BuildingType::Guardhouse, BuildingType::Watchtower,
+                                   BuildingType::Fortress, BuildingType::Catapult, BuildingType::LookoutTower})
+    {
+        BOOST_TEST(militaryPlan::isHighlighted(viewer, viewer, type));
+        BOOST_TEST(!militaryPlan::isHighlighted(viewer, other, type));
+    }
+    for(const BuildingType type :
+        {BuildingType::Headquarters, BuildingType::Storehouse, BuildingType::Woodcutter, BuildingType::Armory})
+        BOOST_TEST(!militaryPlan::isHighlighted(viewer, viewer, type));
+}
+
+BOOST_AUTO_TEST_CASE(TheSymbolsOfTheTroopsStandInARowOverTheBuildingTheHighestRanksFirst)
+{
+    constexpr float width = 10.f, step = 11.f;
+    const PointF top(100.f, 50.f);
+    BOOST_TEST(militaryPlan::getSymbolPlaces(top, {}, width, step).empty());
+    const auto generals = militaryPlan::getSymbolPlaces(top, {0, 0, 0, 0, 9}, width, step);
+    BOOST_TEST_REQUIRE(generals.size() == 9u);
+    // Centred over the building, the middle one right over it, all at its top
+    BOOST_TEST(generals[4].centre.x == top.x);
+    BOOST_TEST(generals.front().centre.x + generals.back().centre.x == 2.f * top.x);
+    for(size_t i = 0; i < generals.size(); i++)
+    {
+        BOOST_TEST(generals[i].rank == 4u);
+        BOOST_TEST(generals[i].centre.y == top.y);
+        if(i > 0)
+            BOOST_TEST(generals[i].centre.x - generals[i - 1].centre.x == step);
+    }
+    const auto mixed = militaryPlan::getSymbolPlaces(top, {2, 0, 1, 0, 1}, width, step);
+    BOOST_TEST_REQUIRE(mixed.size() == 4u);
+    const std::array<unsigned, 4> ranks = {4, 2, 0, 0};
+    for(size_t i = 0; i < ranks.size(); i++)
+        BOOST_TEST(mixed[i].rank == ranks[i]);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
