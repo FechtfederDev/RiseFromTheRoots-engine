@@ -13,8 +13,6 @@
 #include "factories/GameCommandFactory.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
-#include "graphicsMod/farview/FarViewSidePanel.h"
-#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "mygettext/mygettext.h"
@@ -357,10 +355,7 @@ void setOpen(const bool open)
     cancelDrag();
     place_.stopDrag();
     if(open)
-    {
-        sidePanel::setOpen(false);
-        statistics::setOpen(false);
-    }
+        panels::closeOthers(switcher::SideWindow::Distribution);
 }
 
 bool isShown()

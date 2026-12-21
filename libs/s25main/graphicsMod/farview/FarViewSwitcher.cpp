@@ -7,15 +7,9 @@
 #include "Loader.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
-#include "graphicsMod/farview/FarViewEconomyPanel.h"
 #include "graphicsMod/farview/FarViewGoods.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
-#include "graphicsMod/farview/FarViewMilitaryPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
-#include "graphicsMod/farview/FarViewSidePanel.h"
-#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
@@ -77,6 +71,13 @@ namespace {
     }
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
+
+    /// Gives the mouse to the windows the topmost first, until one uses it
+    template<typename T_Pass>
+    bool passToWindows(const T_Pass& pass)
+    {
+        return std::any_of(WINDOWS.rbegin(), WINDOWS.rend(), pass);
+    }
 
     /// A chevron pointing left (direction -1) or right (1) in the rectangle, free on the map: a dark stroke under the
     /// bronze one lifts it from light ground
@@ -153,23 +154,23 @@ void draw(const GamePlayer& player)
     drawCaption(layout.label, getCaption(current()), TEXT_SIZE, getCaptionWidth(current()));
     drawArrow(layout.previous, -1);
     drawArrow(layout.next, 1);
-    goodsPanel::draw(player);
-    sidePanel::draw(player);
-    militaryPanel::draw(player);
-    economyPanel::draw(player);
-    distribution::draw(player);
-    statistics::draw(player);
-    statistics::drawButtonTooltip();
+    for(const Window& window : WINDOWS)
+    {
+        if(window.draw)
+            window.draw(player);
+    }
+    for(const Window& window : WINDOWS)
+    {
+        if(window.drawOver)
+            window.drawOver();
+    }
 }
 
 bool onClick(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
-    // (the windows of the distribution and of the statistics lie over the others)
-    if(distribution::onLeftDown(pos, viewer.getPlayer()) || statistics::onLeftDown(pos, viewer.getPlayer())
-       || sidePanel::onLeftDown(pos, viewer.getPlayer()) || goodsPanel::onClick(pos)
-       || militaryPanel::onClick(pos, viewer) || economyPanel::onClick(pos, viewer.getPlayer()))
+    if(passToWindows([&](const Window& window) { return window.onLeftDown && window.onLeftDown(pos, viewer); }))
         return true;
     switch(getHit(getLayout(VIDEODRIVER.getRenderSize().x), pos))
     {
@@ -182,16 +183,15 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
 
 bool onMouseMove(const Position& pos, const GamePlayer& player)
 {
-    return isShown()
-           && (distribution::onMouseMove(pos, player) || sidePanel::onMouseMove(pos, player)
-               || statistics::onMouseMove(pos));
+    return isShown() && passToWindows([&](const Window& window) {
+               return window.onMouseMove && window.onMouseMove(pos, player);
+           });
 }
 
 bool onLeftUp(const MouseCoords& mc, const GamePlayer& player)
 {
     return isShown()
-           && (distribution::onLeftUp(mc.pos, player) || sidePanel::onLeftUp(mc.pos, player)
-               || statistics::onLeftUp(mc.pos, mc.dbl_click, player));
+           && passToWindows([&](const Window& window) { return window.onLeftUp && window.onLeftUp(mc, player); });
 }
 
 bool onKeyDown(const KeyEvent& ke, const bool isScreenActive)

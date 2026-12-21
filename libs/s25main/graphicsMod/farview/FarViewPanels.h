@@ -6,6 +6,7 @@
 
 #include "DrawPoint.h"
 #include "Rect.h"
+#include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiTokens.h"
 #include "ogl/FontStyle.h"
@@ -59,6 +60,13 @@ void drawHeadingLine(const Rect& rect, const std::string& name, bool isChosen);
 DrawPoint getCentre(const Rect& rect);
 /// The middle of rect from top to bottom, where a row centres its picture and its text
 int getCentreY(const Rect& rect);
+
+/// The window beside is open (switcher::WINDOWS)
+bool isOpen(switcher::SideWindow window);
+/// Opens or closes the window beside
+void setOpen(switcher::SideWindow window, bool open);
+/// Closes the windows beside but this one, as this one opens
+void closeOthers(switcher::SideWindow window);
 
 /// The width of a text of the face for texts of the windows in this size, in pixels of the interface
 int getTextWidth(const std::string& text, float size);

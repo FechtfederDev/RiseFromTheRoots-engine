@@ -11,10 +11,8 @@
 #include "RTTR_Assert.h"
 #include "addons/const_addons.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewPanels.h"
-#include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
@@ -944,10 +942,7 @@ void setOpen(const bool open)
     isOpen_ = open;
     place_.stopDrag();
     if(open)
-    {
-        distribution::setOpen(false);
-        sidePanel::setOpen(false);
-    }
+        panels::closeOthers(switcher::SideWindow::Statistics);
 }
 
 bool isShown()

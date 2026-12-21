@@ -7,10 +7,6 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewEconomyPanel.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
-#include "graphicsMod/farview/FarViewMilitaryPanel.h"
-#include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -131,18 +127,38 @@ Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& s
 
 std::optional<int> getLeftWindowRight(const Extent& screenSize)
 {
-    // (the widths of these windows do not depend on what they show)
-    if(goodsPanel::isShown())
-        return goodsPanel::getLayout(screenSize).frame.right;
-    if(militaryPanel::isShown())
+    for(const switcher::Window& window : switcher::WINDOWS)
     {
-        std::array<bool, militaryPanel::NUM_SETTINGS> isSettingShown{};
-        isSettingShown.fill(true);
-        return militaryPanel::getLayout(screenSize, isSettingShown).frame.right;
+        if(!window.getLeftFrame)
+            continue;
+        if(const std::optional<Rect> frame = window.getLeftFrame(screenSize))
+            return frame->right;
     }
-    if(economyPanel::isShown())
-        return economyPanel::getLayout(screenSize, {}).frame.right;
     return std::nullopt;
+}
+
+bool isOpen(const switcher::SideWindow window)
+{
+    return std::any_of(switcher::WINDOWS.begin(), switcher::WINDOWS.end(),
+                       [window](const switcher::Window& entry) { return entry.side == window && entry.isOpen(); });
+}
+
+void setOpen(const switcher::SideWindow window, const bool open)
+{
+    for(const switcher::Window& entry : switcher::WINDOWS)
+    {
+        if(entry.side == window)
+            entry.setOpen(open);
+    }
+}
+
+void closeOthers(const switcher::SideWindow window)
+{
+    for(const switcher::Window& other : switcher::WINDOWS)
+    {
+        if(other.side && *other.side != window)
+            other.setOpen(false);
+    }
 }
 
 std::vector<std::string> getTooltipLines(const std::string& text, const int maxWidth)

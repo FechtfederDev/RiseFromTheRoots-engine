@@ -7,10 +7,8 @@
 #include "GamePlayer.h"
 #include "LeatherLoader.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
-#include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
 #include "mygettext/mygettext.h"
 #include "network/GameClient.h"
@@ -69,10 +67,7 @@ void setOpen(const bool open)
     transportOrder::cancelDrag();
     place_.stopDrag();
     if(open)
-    {
-        distribution::setOpen(false);
-        statistics::setOpen(false);
-    }
+        panels::closeOthers(switcher::SideWindow::Transport);
 }
 
 bool isShown()

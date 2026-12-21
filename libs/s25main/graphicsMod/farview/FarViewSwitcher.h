@@ -7,6 +7,8 @@
 #include "Point.h"
 #include "Rect.h"
 #include "driver/KeyEvent.h"
+#include <array>
+#include <optional>
 #include <string>
 
 class GamePlayer;
@@ -66,5 +68,39 @@ bool onKeyDown(const KeyEvent& ke, bool isScreenActive);
 /// dskGameInterface: a game starts without a view and without the goods and the workshops picked in the windows of the
 /// last game; the building sites shown or not as the aid of the game stands
 void startGame(bool sitesShown);
+
+/// The windows that open beside the window of a view, one at a time: opening one closes the others
+enum class SideWindow
+{
+    Transport,
+    Distribution,
+    Statistics
+};
+
+/// A window shown with the views. The switcher draws the windows in the order of WINDOWS, each over those before it,
+/// and passes the mouse to them the topmost first until one uses it. A function a window does not take is null.
+struct Window
+{
+    void (*draw)(const GamePlayer& player) = nullptr;
+    /// True if the window uses the press of the button (the click is used up)
+    bool (*onLeftDown)(const Position& pos, GameWorldViewer& viewer) = nullptr;
+    /// True if the window uses the move (then the map does not scroll)
+    bool (*onMouseMove)(const Position& pos, const GamePlayer& player) = nullptr;
+    /// True if the window uses the release of the button
+    bool (*onLeftUp)(const MouseCoords& mc, const GamePlayer& player) = nullptr;
+    /// Draws what lies over all windows (a tooltip)
+    void (*drawOver)() = nullptr;
+    /// A window at the left edge of the screen: its frame while it is shown, the windows beside stand at its right
+    std::optional<Rect> (*getLeftFrame)(const Extent& screenSize) = nullptr;
+    /// A window beside: which one it is, whether it is open, and opening or closing it
+    std::optional<SideWindow> side;
+    bool (*isOpen)() = nullptr;
+    void (*setOpen)(bool open) = nullptr;
+};
+
+constexpr unsigned NUM_WINDOWS = 6;
+/// The windows of the views, named in FarViewWindows.cpp: the switcher and the windows reach each other through it
+/// without knowing each other
+extern const std::array<Window, NUM_WINDOWS> WINDOWS;
 
 } // namespace graphicsMod::farView::switcher

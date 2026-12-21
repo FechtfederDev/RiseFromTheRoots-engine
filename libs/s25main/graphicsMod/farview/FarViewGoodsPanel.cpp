@@ -9,10 +9,8 @@
 #include "Loader.h"
 #include "buildings/nobMilitary.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
-#include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
 #include "graphicsMod/ui/UiFont.h"
 #include "graphicsMod/ui/UiPainter.h"
@@ -33,6 +31,7 @@ namespace graphicsMod::farView::goodsPanel {
 
 namespace {
     namespace tok = uiTokens;
+    using switcher::SideWindow;
     /// Fields of goods side by side: six keep the window narrow beside the map of a screen of 1280 pixels and the
     /// longest category (the tools) in two rows
     constexpr int COLUMNS = 6;
@@ -309,8 +308,8 @@ void draw(const GamePlayer& player)
                          return chainDepth::hasPicture(player.nation, type);
                      }));
     panels::drawHeadingLine(layout.distributionHeading, _("Goods distribution"), false);
-    drawWindowButton(layout.distributionButton, _("Distribution"), distribution::isOpen());
-    drawWindowButton(layout.transportButton, _("Transport order"), sidePanel::isOpen());
+    drawWindowButton(layout.distributionButton, _("Distribution"), panels::isOpen(SideWindow::Distribution));
+    drawWindowButton(layout.transportButton, _("Transport order"), panels::isOpen(SideWindow::Transport));
     for(const Heading& heading : layout.headings)
         drawHeading(heading);
     for(const Cell& cell : layout.cells)
@@ -332,9 +331,9 @@ bool onClick(const Position& pos)
     else if(hit.depth)
         chainDepth::choose(*hit.depth);
     else if(hit.isDistributionButton)
-        distribution::setOpen(!distribution::isOpen());
+        panels::setOpen(SideWindow::Distribution, !panels::isOpen(SideWindow::Distribution));
     else if(hit.isTransportButton)
-        sidePanel::setOpen(!sidePanel::isOpen());
+        panels::setOpen(SideWindow::Transport, !panels::isOpen(SideWindow::Transport));
     else if(hit.isStatisticsButton)
         statistics::setOpen(!statistics::isOpen());
     return hit.isInside;
