@@ -7,7 +7,6 @@
 #include "Loader.h"
 #include "RTTR_Assert.h"
 #include "drivers/VideoDriverWrapper.h"
-#include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/core/MathHelpers.h"
@@ -329,7 +328,7 @@ void drawTooltip(const Layout& layout)
 
 void choose(const Stop& stop)
 {
-    switches::setByKey(reg::entry(getKey(stop.chain, stop.isUp)).key, static_cast<int>(stop.links));
+    reg::set(getKey(stop.chain, stop.isUp), static_cast<int>(stop.links));
 }
 
 } // namespace graphicsMod::farView::chainDepth

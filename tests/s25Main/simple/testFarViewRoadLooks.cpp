@@ -13,6 +13,9 @@ namespace roads = graphicsMod::farView::roads;
 namespace wareTraffic = graphicsMod::farView::wareTraffic;
 
 namespace {
+/// The looks of the chain are mixed from that of the plain chain in floats
+constexpr float TOLERANCE = 1e-6f;
+
 struct DefaultSettings
 {
     DefaultSettings() { reg::resetToDefaults(); }
@@ -78,9 +81,9 @@ BOOST_AUTO_TEST_CASE(TheChainOfAGoodShowsItsTrafficOnceItIsKnown)
     const roads::Look busiest = roads::getChainLook(params, 1.f, 1.f);
     const roads::Look quiet = roads::getChainLook(params, 0.f, 1.f);
     BOOST_TEST(busiest.light == 1.f);
-    BOOST_TEST(busiest.width == params.busyWidth);
-    BOOST_TEST(quiet.light == params.quietLight);
-    BOOST_TEST(quiet.width == params.quietWidth);
+    BOOST_TEST(busiest.width == params.busyWidth, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(quiet.light == params.quietLight, boost::test_tools::tolerance(TOLERANCE));
+    BOOST_TEST(quiet.width == params.quietWidth, boost::test_tools::tolerance(TOLERANCE));
     const roads::Look middling = roads::getChainLook(params, 0.5f, 1.f);
     BOOST_TEST(middling.light > quiet.light);
     BOOST_TEST(middling.light < busiest.light);

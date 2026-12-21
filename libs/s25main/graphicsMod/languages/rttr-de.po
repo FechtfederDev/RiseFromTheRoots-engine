@@ -2612,6 +2612,26 @@ msgstr "Ansicht Waren und Wege mit dem ganzen Wegenetz: Breite des Lichts der ru
 msgid "Width of the busy roads"
 msgstr "Breite der befahrenen Wege"
 
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Threads (percent)"
+msgstr "Fäden (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Tint of the roles (percent)"
+msgstr "Licht der Rollen (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Light of the quiet roads (percent)"
+msgstr "Licht der ruhigen Wege (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Width of the quiet roads (percent)"
+msgstr "Breite der ruhigen Wege (Prozent)"
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Width of the busy roads (percent)"
+msgstr "Breite der befahrenen Wege (Prozent)"
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Goods and roads view with the whole network: width of the light of the busiest roads in percent of the width of the light of the roads"
 msgstr "Ansicht Waren und Wege mit dem ganzen Wegenetz: Breite des Lichts der meistbefahrenen Wege in Prozent der Breite des Wegelichts"

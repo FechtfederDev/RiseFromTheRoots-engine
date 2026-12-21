@@ -9,7 +9,6 @@
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
-#include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
 #include "helpers/EnumRange.h"
@@ -151,9 +150,8 @@ namespace {
 } // namespace
 
 namespace {
-    /// The good chosen in the window (none: the good of the register); a category chosen in the window is the register
-    /// far_view_goods_category, so scenes can choose one
-    /// The goods picked in the window, while there is a pick (else the registers choose)
+    /// The goods picked in the window, while there is a pick (else the registers choose: a category chosen in the
+    /// window is the register far_view_goods_category, so scenes can choose one)
     std::optional<std::vector<GoodType>>& picked()
     {
         static std::optional<std::vector<GoodType>> goods;
@@ -189,10 +187,7 @@ namespace {
                   [placeOf](const GoodType lhs, const GoodType rhs) { return placeOf(lhs) < placeOf(rhs); });
     }
 
-    void setCategoryValue(const int value)
-    {
-        switches::setByKey(reg::entry(reg::Key::far_view_goods_category).key, value);
-    }
+    void setCategoryValue(const int value) { reg::set(reg::Key::far_view_goods_category, value); }
 
     /// A pick of the window without goods chooses nothing, in the registers too: the whole network shows, and what a
     /// register chooses later shows again
@@ -217,7 +212,7 @@ void choose(const int step)
     setCategoryValue(0);
     const auto num = static_cast<int>(NO_GOOD) + 1;
     const int at = std::clamp(reg::value(reg::Key::far_view_goods), 0, static_cast<int>(NO_GOOD));
-    switches::setByKey(reg::entry(reg::Key::far_view_goods).key, (((at + step) % num) + num) % num);
+    reg::set(reg::Key::far_view_goods, (((at + step) % num) + num) % num);
 }
 
 ChainPlace getPlace(const GoodType good, const BuildingType type, const Depth depth)
@@ -358,7 +353,7 @@ void resetChoice()
 {
     resetPicked();
     setCategoryValue(0);
-    switches::setByKey(reg::entry(reg::Key::far_view_goods).key, static_cast<int>(NO_GOOD));
+    reg::set(reg::Key::far_view_goods, static_cast<int>(NO_GOOD));
 }
 
 std::vector<GoodType> getGoods()

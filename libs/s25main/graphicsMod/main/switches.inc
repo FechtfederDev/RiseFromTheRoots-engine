@@ -306,42 +306,42 @@ GM_SWITCH(far_view_blueprint_highlight_outline, Main, false, true, 0, 1, 0, 0, 0
           gettext_noop("Top level"), "", gettext_noop("Blueprint outline of the highlighted"), "far_view_mode",
           gettext_noop("Plan look: the highlighted buildings have a golden outline and the outline of the toned "
                        "objects (0 off, 1 on)"))
-GM_SWITCH(far_view_goods_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods_plan, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Goods and roads as a plan"), "far_view_mode",
           gettext_noop("Goods and roads view on the slate blue plan: the chain of a chosen good in the own land, the "
                        "roads between its buildings in gold with threads (0 the light of the roads only)"))
-GM_SWITCH(far_view_goods, Main, false, true, 0, 16, 0, 16, 16, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods, Main, false, true, 0, 16, 0, 16, 16, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Chosen good"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the good whose chain is shown, in the order of the chooser under the "
                        "name of the view (key W, Shift+W back; 16 none: the whole road network)"))
-GM_SWITCH(far_view_goods_category, Main, false, true, 0, 6, 0, 0, 0, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods_category, Main, false, true, 0, 6, 0, 0, 0, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Chosen category"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: the category whose goods are all shown at once, chosen in the window of "
                        "the goods (0 none, 1 building materials, 2 food, 3 metal, 4 tools, 5 weapons, 6 other)"))
-GM_SWITCH(far_view_goods_up, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods_up, Main, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Links before"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: how many links of suppliers before the producers are shown, set in the "
                        "window of the goods (0 none)"))
-GM_SWITCH(far_view_goods_down, Main, false, true, 0, 2, 0, 1, 1, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods_down, Main, false, true, 0, 2, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Links after"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: how many links of consumers after the producers are shown, set in the "
                        "window of the goods (0 none, 2 also those that need what the consumers make)"))
-GM_SWITCH(far_view_goods_threads_percent, Main, false, true, 0, 100, 0, 60, 60, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods_threads_percent, Main, false, true, 0, 100, 0, 13, 13, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Threads"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: opacity of the threads between the flags of the chain in percent"))
-GM_SWITCH(far_view_goods_tint_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Prototype, "2026-11-23",
+GM_SWITCH(far_view_goods_tint_percent, Main, false, true, 0, 200, 0, 22, 22, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Tint of the roles"), "far_view_goods_plan",
           gettext_noop("Goods and roads view: strength of the light on the ground that tells suppliers, producers, "
                        "consumers and stores apart in percent"))
-GM_SWITCH(far_view_goods_quiet_light_percent, Main, false, true, 10, 100, 0, 30, 30, Switch, Prototype, "2026-11-28",
+GM_SWITCH(far_view_goods_quiet_light_percent, Main, false, true, 10, 100, 0, 46, 46, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Light of the quiet roads"), "far_view_goods_plan",
           gettext_noop("Goods and roads view with the whole network: gold and light of the quietest roads in percent "
                        "of those of the busiest (100 all roads alike)"))
-GM_SWITCH(far_view_goods_quiet_width_percent, Main, false, true, 20, 100, 0, 50, 50, Switch, Prototype, "2026-11-28",
+GM_SWITCH(far_view_goods_quiet_width_percent, Main, false, true, 20, 100, 0, 52, 52, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Width of the quiet roads"), "far_view_goods_plan",
           gettext_noop("Goods and roads view with the whole network: width of the light of the quietest roads in "
                        "percent of the width of the light of the roads"))
-GM_SWITCH(far_view_goods_busy_width_percent, Main, false, true, 50, 200, 0, 120, 120, Switch, Prototype, "2026-11-28",
+GM_SWITCH(far_view_goods_busy_width_percent, Main, false, true, 50, 200, 0, 92, 92, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Width of the busy roads"), "far_view_goods_plan",
           gettext_noop("Goods and roads view with the whole network: width of the light of the busiest roads in "
                        "percent of the width of the light of the roads"))

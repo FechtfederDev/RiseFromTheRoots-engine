@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 68 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 69 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -94,6 +94,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Top level", "Map look style"},
                             {"Top level", "Map look smooth borders"},
                             {"Top level", "Map look smooth roads"},
+                            {"Top level", "Goods and roads as a plan"},
                             {"Top level", "Colour world"},
                             {"Sprites", "HD graphics"},
                             {"Sprites", "HD in the world"},
@@ -352,6 +353,27 @@ BOOST_AUTO_TEST_CASE(RocksInTheLavaOnTheirPageOfValues)
 }
 
 // The values a row gets from the menu (rttr/register.json "menuestufen", external tools set only these)
+// The goods and roads view: its plan an item of the menu, its values on its page, the chosen good none by default (the
+// whole network of roads)
+BOOST_AUTO_TEST_CASE(GoodsAndRoadsOnTheirPageOfValues)
+{
+    const menu::Item& item = getItem("Goods and roads as a plan");
+    BOOST_TEST((item.kind == menu::Kind::Stages));
+    BOOST_TEST((getKeys(item.keys) == std::vector<std::string>{"far_view_goods_plan"}));
+    BOOST_TEST((reg::entry(K::far_view_goods_plan).status == reg::Status::Accepted));
+    BOOST_TEST(reg::entry(K::far_view_goods_plan).defaultValue == 1);
+    checkPageOfValues("Far view goods and roads", K::far_view_goods_plan,
+                      {{K::far_view_goods, 16},
+                       {K::far_view_goods_category, 0},
+                       {K::far_view_goods_up, 1},
+                       {K::far_view_goods_down, 1},
+                       {K::far_view_goods_threads_percent, 13},
+                       {K::far_view_goods_tint_percent, 22},
+                       {K::far_view_goods_quiet_light_percent, 46},
+                       {K::far_view_goods_quiet_width_percent, 52},
+                       {K::far_view_goods_busy_width_percent, 92}});
+}
+
 BOOST_AUTO_TEST_CASE(MenuValuesOfTheRows)
 {
     BOOST_TEST((menu::getMenuValues(K::terrain) == (std::vector<int>{0, 1})));

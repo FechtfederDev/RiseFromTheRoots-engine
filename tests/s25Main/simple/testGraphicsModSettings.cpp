@@ -393,6 +393,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"map_look_style", 2, 2},
                                                                                  {"map_look_border_smooth", 1, 1},
                                                                                  {"map_look_roads_smooth", 1, 1},
+                                                                                 {"far_view_goods_plan", 1, 1},
                                                                                  {"hold_zoom", 0, 0},
                                                                                  {"hold_zoom_speed", 1, 1},
                                                                                  {"look_fade", 1, 1},

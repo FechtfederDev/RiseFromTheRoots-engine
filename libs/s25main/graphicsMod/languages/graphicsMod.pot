@@ -2607,6 +2607,26 @@ msgstr ""
 msgid "Width of the busy roads"
 msgstr ""
 
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Threads (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Tint of the roles (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Light of the quiet roads (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Width of the quiet roads (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Width of the busy roads (percent)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/main/switches.inc
 msgid "Goods and roads view with the whole network: width of the light of the busiest roads in percent of the width of the light of the roads"
 msgstr ""
