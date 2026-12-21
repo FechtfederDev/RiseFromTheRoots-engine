@@ -78,6 +78,23 @@ const float STONE_FALL = 0.5;
 const float STONE_LAND_FROM = 0.35;
 const float STONE_LAND_TO = 0.8;
 const float STONE_GRAIN_PX = 3.0;
+const float OBSTACLE_RANGE_PX = 96.0;
+// Lee of an obstacle (waterSurface::Obstacle): steps towards the sea the shader looks for it and their length in world
+// pixels of the ground, how far the lee reaches behind its footprint, how much calmer the water is there; the rim of
+// white water a lee side keeps as a share of the side of the sea
+const int OBSTACLE_LEE_STEPS = 6;
+const float OBSTACLE_LEE_STEP_PX = 15.0;
+const float OBSTACLE_LEE_PX = 90.0;
+const float OBSTACLE_LEE_CALM = 0.85;
+const float OBSTACLE_BACK_RIM = 0.15;
+// (near an obstacle the crests run into its white water and do not come out from under it: how far out they fade, in
+// world pixels of the ground, and how much)
+const float OBSTACLE_NEAR_PX = 30.0;
+const float OBSTACLE_NEAR_CALM = 0.8;
+// (white water that stays along the foot between the waves, share of the burst, and the width of its band in world
+// pixels)
+const float STONE_CHURN = 0.45;
+const float STONE_CHURN_PX = 4.0;
 // Breakers at a rocky shore (waterSurface::ROCK_LEAD, ROCK_RISE, ROCK_FALL, ROCK_OPEN): share of the cycle the burst
 // starts before the crest reaches the water line, rises and has fallen back; least strength of the surf at rock
 const float ROCK_LEAD = 0.04;
@@ -95,9 +112,10 @@ float surfHeight(float q)
 {
     return mix(pow(1.0 - q, 2.0), 1.0, smoothstep(0.7, 1.0, q));
 }
-// Stones at the shore (water_surf_stone): the alpha channel of the surf texture, a disc per stone, linear between the
-// texels (1 at the node of the stone, 0 one node spacing away)
-float surfStone(vec2 pos)
+// Stones at the shore (water_surf_stone): the alpha channel of the surf texture, the signed distance to the edge of
+// the foot of the nearest stone (waterSurface::Footprint), linear between the texels: 0.5 on the edge, 1 inside, 0
+// OBSTACLE_RANGE_PX or more outside
+float surfObstacle(vec2 pos)
 {
     vec2 t = vec2(pos.x, pos.y / SURF_ROW) * SURF_TEXELS - 0.5;
     vec2 i = floor(t);
@@ -164,34 +182,76 @@ const float SURF_LACE_WAVES = 16.0;
             rockBurst = rock * rise * fall * max(column, line) * (1.0 - 0.65 * smoothstep(ROCK_RISE, ROCK_FALL, rockHit));
         }
     }
-    // Stones at the shore (water_surf_stone): the swash ends at the foot of a stone instead of running under it, and
-    // the wave breaks there: once per cycle with the surge, dense white water along the foot and spray thrown
-    // outwards, the farther the later in the burst and thinning out, grains fixed to the world (nothing flickers)
+    // Obstacles in the water (water_surf_stone, graphicsMod/SurfaceObstacle.h; the stones at the shore): the swash, the
+    // breakers and the waves end at the footprint of an obstacle instead of running under it, the waves break on its
+    // side of the sea (white water along the foot, once per cycle with the surge dense, spray thrown back to the sea),
+    // the water in its lee is calmer, grains fixed to the world (nothing flickers). No shore needed: where the
+    // direction of the waves is not known (open water far from any shore) it breaks all around
     if(uStone.x > 0.0 && uSurf.x > 0.0)
     {
-        float disc = surfStone(vSurf.zw);
+        float disc = surfObstacle(vSurf.zw);
         if(disc > 0.0)
         {
-            float outPx = (uStone.y - disc) * NODE_PX;
-            stoneCut = uStone.x * (1.0 - smoothstep(-3.0, 1.0, outPx));
-            // (the phase of the flow alone, the spray after the sprites bursts at the same time, stonespray/StoneSpray.h)
+            float outPx = (0.5 - disc) * 2.0 * OBSTACLE_RANGE_PX;
+            obstacleCut = uStone.x * (1.0 - smoothstep(-3.0, 1.0, outPx));
+            // (where the waves come from: the sea, up the slope of the surf distance on the ground plane)
+            float seaLen = length(surfGrad);
+            vec2 seaDir = surfGrad / max(seaLen, 1e-4);
+            float known = smoothstep(0.05, 0.25, seaLen);
+            // Lee: the obstacle lies between the fragment and the sea. Looked for in steps towards the sea, softly: the
+            // waves bend around it, so the edge of the lee widens and it fades out with the distance behind it
+            float lee = 0.0;
+            if(known > 0.0 && outPx > -2.0)
+            {
+                for(int k = 1; k <= OBSTACLE_LEE_STEPS; k++)
+                {
+                    float t = float(k) * OBSTACLE_LEE_STEP_PX;
+                    float o = (0.5 - surfObstacle(vSurf.zw + seaDir * (t / NODE_PX))) * 2.0 * OBSTACLE_RANGE_PX;
+                    float hit = 1.0 - smoothstep(-2.0, 2.0 + 0.35 * t, o);
+                    float behind = t + max(outPx, 0.0);
+                    lee = max(lee, hit * (1.0 - smoothstep(0.3 * OBSTACLE_LEE_PX, OBSTACLE_LEE_PX, behind)));
+                }
+            }
+            obstacleLee = uStone.x * known * lee * (1.0 - obstacleCut);
+            // Side of the sea: the obstacle lies just behind the fragment seen from the sea (all around if unknown)
+            float oLand = (0.5 - surfObstacle(vSurf.zw - seaDir * ((max(outPx, 0.0) + 8.0) / NODE_PX))) * 2.0
+                          * OBSTACLE_RANGE_PX;
+            obstacleFace = mix(0.6, 1.0 - smoothstep(-4.0, 4.0, oLand), known);
+            float near = uStone.x * (1.0 - smoothstep(0.0, OBSTACLE_NEAR_PX, outPx));
+            obstacleCalm = max(max(obstacleCut, OBSTACLE_LEE_CALM * obstacleLee), OBSTACLE_NEAR_CALM * near);
+            // (the phase of the flow alone, the spray after the sprites bursts at the same time,
+            // stonespray/StoneSpray.h)
             float tauS = uFlowPhase;
             float hitS = fract(tauS + STONE_LEAD);
             float pulse = smoothstep(0.0, STONE_RISE, hitS) * (1.0 - smoothstep(STONE_RISE, STONE_FALL, hitS));
             // (waves reach it: on the water side always, on the land only as far as the swash runs)
             float present = surfOpen * (1.0 - smoothstep(STONE_LAND_FROM, STONE_LAND_TO, -surfD));
-            float throwPx = uStone.z * NODE_PX * (0.3 + 0.7 * smoothstep(0.0, 0.4 * STONE_FALL, hitS));
-            float contact = smoothstep(-2.0, 0.5, outPx) * (1.0 - smoothstep(1.5, 3.0 + 0.25 * throwPx, outPx));
+            // (the ground pass only draws the wet foam at the foot, a narrow rim; the veil and the spray are drawn
+            // after the sprites, a wide glow here was cut hard at the edge of the water and of the stone)
+            float throwPx = 0.3 * uStone.y * NODE_PX * (0.3 + 0.7 * smoothstep(0.0, 0.4 * STONE_FALL, hitS));
             float reachShare = clamp(outPx / max(throwPx, 1.0), 0.0, 1.0);
             // (round grains: a soft dot of a random size in each cell of the world grid, not the whole cell, so that no
             // blocks show where the spray is thin)
             vec2 cell = floor(vGround / STONE_GRAIN_PX);
             float drop = hashUnit(cell);
-            vec2 within = fract(vGround / STONE_GRAIN_PX) - 0.5 - 0.3 * (vec2(hashUnit(cell + 17.0), hashUnit(cell + 43.0)) - 0.5);
+            vec2 within = fract(vGround / STONE_GRAIN_PX) - 0.5
+                          - 0.3 * (vec2(hashUnit(cell + 17.0), hashUnit(cell + 43.0)) - 0.5);
             float dotMask = 1.0 - smoothstep(0.35, 1.0, length(within) / (0.3 + 0.2 * hashUnit(cell + 91.0)));
+            // (a band of white water just outside the foot, where the waves end: its width wanders along the foot with
+            // the still noise and grows when a wave hits, the outer side fades softly, so that it reads as churned
+            // water lapping at the stone, not as a drawn line)
+            float width = STONE_CHURN_PX * (0.55 + 0.9 * clamp(0.5 + stillB + 0.5 * stillA, 0.0, 1.0))
+                          * (1.0 + 1.2 * pulse);
+            width *= mix(1.0, 2.6, obstacleFace);
+            float band = smoothstep(-2.0, 0.5, outPx) * (1.0 - smoothstep(0.25 * width, width + 0.1 * throwPx, outPx));
+            // (the waves break on the side of the sea; the lee keeps a thin rim where the water laps)
+            float contact = 0.85 * band * mix(OBSTACLE_BACK_RIM, 1.0, obstacleFace);
             float spray = step(0.0, outPx) * (1.0 - step(1.0, reachShare))
-                          * step(drop, uStone.w * (1.0 - reachShare) * (1.0 - reachShare)) * dotMask;
-            stoneBurst = uStone.x * pulse * present * max(contact, spray);
+                          * step(drop, uStone.z * (1.0 - reachShare) * (1.0 - reachShare)) * dotMask * obstacleFace;
+            // (the water churns white along the foot also between the waves, most when one hits; on the land only
+            // while the wave runs up)
+            obstacleBurst = uStone.x * present * max(contact * mix(STONE_CHURN, 1.0, pulse), spray * pulse);
+            obstacleBurstLand = uStone.x * present * pulse * max(contact, spray);
         }
     }
 #endif
@@ -306,7 +366,7 @@ const float SURF_LACE_WAVES = 16.0;
             // (none on rock: the rock of the land at the fragment, also where the surf at rocky shores is off)
             float landRock = uSurfRock.x > 0.0 ? rock : surfRock(vSurf.zw);
             float s = clamp(swashAmount, 0.0, 1.0) * layerEnd
-                      * (1.0 - smoothstep(SWASH_ROCK_FROM, SWASH_ROCK_TO, landRock)) * (1.0 - stoneCut);
+                      * (1.0 - smoothstep(SWASH_ROCK_FROM, SWASH_ROCK_TO, landRock)) * (1.0 - obstacleCalm);
             // The sheet: thicker behind, thin at the front, thinning out while it runs back
             float depth = clamp(inFront / max(0.5 * reach, 1e-3), 0.0, 1.0);
             swashA = s * smoothstep(0.0, soft, inFront) * (0.08 + 0.2 * depth) * (1.0 - 0.6 * back);
@@ -357,10 +417,10 @@ const float SURF_LACE_WAVES = 16.0;
             }
             swashWet = s * (1.0 - pow(clamp(since / SWASH_DRY, 0.0, 1.0), 0.7)) * (1.0 - smoothstep(0.85, 1.0, hr));
             // (water_surf_stone: white water at the foot of a stone, wet ground there until it dries)
-            if(stoneBurst > 0.0)
+            if(obstacleBurstLand > 0.0)
             {
-                swashFoam = max(swashFoam, stoneBurst * layerEnd);
-                swashWet = max(swashWet, min(2.0 * stoneBurst, 1.0) * layerEnd);
+                swashFoam = max(swashFoam, obstacleBurstLand * layerEnd);
+                swashWet = max(swashWet, min(2.0 * obstacleBurstLand, 1.0) * layerEnd);
             }
             // (water_surf_rock: the burst at the foot of the rock, white, and the rock it hit stays wet until it dries)
             if(rockBurst > 0.0)
@@ -400,6 +460,9 @@ const float SURF_LACE_WAVES = 16.0;
                          * (1.0 - swamp) * (1.0 - ice);
         // (zoomed far out the lines would get thinner than a few screen pixels)
         surfAmount *= 1.0 - smoothstep(0.12, 0.3, footprint / (SURF_WAVE * NODE_PX));
+        // (water_surf_stone: the breakers end at the footprint of an obstacle, they do not run under it, and are calm
+        // in its lee)
+        surfAmount *= 1.0 - obstacleCalm;
         // (the smooth surf distance: the crests do not bend or shift at the triangle edges)
         float sd = surfD + 0.12 * stillA + 0.06 * stillB;
         // (from SURF_FROM nodes on nothing of the surf shows: no noise for the open sea)
@@ -488,6 +551,17 @@ const float SURF_LACE_WAVES = 16.0;
                 surfSpray += uSurfRock.w * rockBurst * rockOpen * (0.6 + 0.4 * smoothstep(-0.4, 0.4, lace + stillB));
         }
     }
+    // (water_surf_stone: no waves under an obstacle, calmer ones in its lee: the normal, the crests and their foam, and
+    // the pieces of the foam lines at the coast)
+    if(obstacleCalm > 0.0)
+    {
+        grad *= 1.0 - obstacleCalm;
+        lift *= 1.0 - obstacleCalm;
+        crest *= 1.0 - obstacleCalm;
+        capDens *= 1.0 - obstacleCalm;
+        swell *= 1.0 - obstacleCalm;
+        detail *= 1.0 - obstacleCalm;
+    }
 #endif
 #if WATER_AT == WATER_AT_COLOR
     if(uSurf.w > 0.0)
@@ -531,9 +605,9 @@ const float SURF_LACE_WAVES = 16.0;
                             * smoothstep(0.3, 0.48, 0.55 + 0.5 * lace + 0.3 * detail + 0.25 * grain), 1.0) * 0.9);
     }
     // (water_surf_stone: white water and spray at the foot of a stone, over the water)
-    if(stoneBurst > 0.0)
+    if(obstacleBurst > 0.0)
         color = mix(color, vec3(0.9, 0.94, 0.93) * (0.92 + 0.08 * grain),
-                    min(stoneBurst * (1.0 - swamp) * (1.0 - ice), 1.0) * 0.9);
+                    min(obstacleBurst * (1.0 - swamp) * (1.0 - ice), 1.0) * 0.9);
 #endif
 #if WATER_AT == WATER_AT_EDGE_FOAM
         // Surf: a lace of foam where the water runs up the beach (water_surf)

@@ -160,8 +160,10 @@ const std::array<SliderPage, 8> sliderPages = {{
   {gettext_noop("Stones at the shore"),
    graphicsMod::reg::Key::water_surf_stone,
    {{graphicsMod::reg::Key::water_surf_stone_percent, graphicsMod::reg::Key::water_surf_stone_reach_px,
-     graphicsMod::reg::Key::water_surf_stone_spray_px, graphicsMod::reg::Key::water_surf_stone_grain_percent}},
-   {{gettext_noop("Strength"), gettext_noop("Foot radius"), gettext_noop("Spray reach"), gettext_noop("Spray share")}}},
+     graphicsMod::reg::Key::water_surf_stone_spray_px, graphicsMod::reg::Key::water_surf_stone_grain_percent,
+     graphicsMod::reg::Key::water_surf_stone_spray_percent}},
+   {{gettext_noop("Strength"), gettext_noop("Foot radius"), gettext_noop("Spray reach"), gettext_noop("Spray share"),
+     gettext_noop("Spray opacity")}}},
 }};
 
 /// The page and the class of the colour balance shown last, kept for the next time the window opens

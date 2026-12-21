@@ -24,22 +24,22 @@ BOOST_AUTO_TEST_CASE(BurstTimeCoversTheFirstHalfOfTheCycle)
 
 BOOST_AUTO_TEST_CASE(DropsAreFixedToTheWorldAndStayNearTheStone)
 {
-    const auto a = ss::getDrops(17, 3, 0.4f, 26.f, 20.f, 0.85f);
-    const auto b = ss::getDrops(17, 3, 0.4f, 26.f, 20.f, 0.85f);
+    // (water to the right of the stone)
+    const auto a = ss::getDrops(17, 3, 0.4f, 26.f, 20.f, 0.85f, 1.f, 0.f);
+    const auto b = ss::getDrops(17, 3, 0.4f, 26.f, 20.f, 0.85f, 1.f, 0.f);
     BOOST_TEST_REQUIRE(a.size() == b.size());
     BOOST_TEST(a.size() > 6u);
     for(size_t i = 0; i < a.size(); ++i)
     {
         BOOST_TEST(a[i].x == b[i].x);
         BOOST_TEST(a[i].y == b[i].y);
-        BOOST_TEST(std::abs(a[i].x) <= 20.f + 26.f);
-        BOOST_TEST(a[i].y >= -2.f * 26.f - 5.f);
-        BOOST_TEST(a[i].y <= 4.f);
+        BOOST_TEST(std::abs(a[i].x) <= 20.f + 2.f * 26.f);
+        BOOST_TEST(std::abs(a[i].y) <= 20.f + 26.f);
         BOOST_TEST(a[i].alpha >= 0.f);
         BOOST_TEST(a[i].alpha <= 1.f);
     }
     // another wave, other drops
-    const auto c = ss::getDrops(17, 4, 0.4f, 26.f, 20.f, 0.85f);
+    const auto c = ss::getDrops(17, 4, 0.4f, 26.f, 20.f, 0.85f, 1.f, 0.f);
     bool differs = c.size() != a.size();
     for(size_t i = 0; !differs && i < a.size(); ++i)
         differs = a[i].x != c[i].x;
@@ -96,51 +96,120 @@ BOOST_AUTO_TEST_CASE(OnlyStonesCountAsStones)
         BOOST_TEST(ss::isStone(e.granite, e.file, e.id) == e.stone, e.name);
 }
 
-BOOST_AUTO_TEST_CASE(DropsAreStreaksAlongTheirFlightAndFallBack)
+BOOST_AUTO_TEST_CASE(SprayRunsOutFlatOverTheWater)
 {
-    size_t streaks = 0, longer = 0;
+    // Water to the right: everything runs out to the right over the water, nothing over the land behind the stone,
+    // and nothing stands up high (the oblique view: the water spreads over the surface)
+    const float throwPx = 26.f, footPx = 20.f;
+    size_t streaks = 0, flat = 0;
     for(unsigned seed = 0; seed < 20; ++seed)
         for(const float tt : {0.1f, 0.3f, 0.5f, 0.7f})
-            for(const auto& d : ss::getDrops(seed, 1, tt, 26.f, 20.f, 1.f))
+            for(const auto& d : ss::getDrops(seed, 1, tt, throwPx, footPx, 1.f, 1.f, 0.f))
             {
                 BOOST_TEST(std::hypot(d.dirX, d.dirY) == 1.f, boost::test_tools::tolerance(1e-3f));
                 BOOST_TEST(d.halfLength >= d.size);
                 BOOST_TEST(d.soft >= 0.f);
                 BOOST_TEST(d.soft <= 1.f);
-                if(d.soft == 0.7f)
+                BOOST_TEST(d.x >= -0.3f * footPx);
+                // (above the water: the low arc of a drop plus the half depth of the ground of the fan)
+                BOOST_TEST(-d.y <= ss::SKIM_HEIGHT * throwPx + ss::GROUND_DEPTH * (throwPx + footPx));
+                if(d.soft < 0.8f) // (a streak; mist and foam are soft)
                 {
                     ++streaks;
-                    longer += d.halfLength > 1.5f * d.size;
+                    flat += std::abs(d.dirX) > std::abs(d.dirY);
                 }
             }
-    BOOST_TEST(streaks > 100u);
-    // most streaks are clearly longer than wide (no round blobs)
-    BOOST_TEST(longer * 2 > streaks);
-    // early the drops fly up, late they come down: the mean vertical direction of the streaks turns
-    const auto meanDirY = [](float tt) {
+    BOOST_TEST(streaks > 50u);
+    // the streaks skim along the water, most of them lie flatter than steep
+    BOOST_TEST(flat * 3 > streaks * 2);
+    // the crown of foam runs out: the soft pieces are farther from the stone late in the burst than early
+    const auto meanOut = [&](float tt) {
         float sum = 0.f;
         unsigned n = 0;
         for(unsigned seed = 0; seed < 20; ++seed)
-            for(const auto& d : ss::getDrops(seed, 1, tt, 26.f, 20.f, 1.f))
-                if(d.soft == 0.7f)
+            for(const auto& d : ss::getDrops(seed, 1, tt, throwPx, footPx, 1.f, 1.f, 0.f))
+                if(d.soft == ss::BAND_SOFT)
                 {
-                    sum += d.dirY;
+                    sum += d.x;
                     ++n;
                 }
         return n ? sum / n : 0.f;
     };
-    BOOST_TEST(meanDirY(0.08f) < -0.3f);
-    BOOST_TEST(meanDirY(0.75f) > 0.f);
+    BOOST_TEST(meanOut(0.6f) > meanOut(0.1f) + 4.f);
+}
+
+BOOST_AUTO_TEST_CASE(FootFollowsTheSprite)
+{
+    // A wide rock: the foot takes most of its width to the sides, as deep as it is wide on the ground to the back, to
+    // the front only as far as the sprite reaches down
+    const auto foot = ss::getFoot({60.f, 40.f, 10.f}, 20.f);
+    BOOST_TEST(foot.left == 51);
+    BOOST_TEST(foot.right == 34);
+    BOOST_TEST(foot.back == std::lround(ss::GROUND_DEPTH * 51.f));
+    BOOST_TEST(foot.front == 10);
+    // A small stone or an unknown sprite: the least radius of the setting
+    const auto small = ss::getFoot({}, 20.f);
+    BOOST_TEST(small.left == 20);
+    BOOST_TEST(small.right == 20);
+    BOOST_TEST(small.front > 0);
+    BOOST_TEST(small.front <= small.back);
+    // The spray starts at its edge on the side of the water
+    BOOST_TEST(ss::getFootReach(foot, 1.f, 0.f) == 34.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(ss::getFootReach(foot, -1.f, 0.f) == 51.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(ss::getFootReach(foot, 0.f, 1.f) == 10.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(ss::getFootReach(foot, 0.f, 0.f) == 0.f);
 }
 
 BOOST_AUTO_TEST_CASE(StonesAreCollectedPerFrame)
 {
     ss::beginFrame();
-    ss::addStone(10.f, 20.f, 1, 5);
-    ss::addStone(30.f, 20.f, 3, 6);
-    BOOST_TEST(ss::getNumStones() == 2u);
+    ss::addObstacle({10.f, 20.f, 5});
+    ss::addObstacle({30.f, 20.f, 6, 1.f, 0.f, 0.f, ss::getFoot({40.f, 40.f, 8.f}, 20.f), 0.35f});
+    BOOST_TEST(ss::getNumObstacles() == 2u);
     ss::beginFrame();
-    BOOST_TEST(ss::getNumStones() == 0u);
+    BOOST_TEST(ss::getNumObstacles() == 0u);
+}
+
+BOOST_AUTO_TEST_CASE(SprayIsStrongAtABeachFacingOpenWaterAndSmallAtCalmWater)
+{
+    // A beach at open water is fully exposed, calm water (a pond, a lake) not at all, a grass shore at open water
+    // partly
+    BOOST_TEST(ss::getExposure(1.f, 1.f) == 1.f);
+    BOOST_TEST(ss::getExposure(1.f, 0.f) == 0.f);
+    BOOST_TEST(ss::getExposure(0.f, 0.f) == 0.f);
+    const float grass = ss::getExposure(0.f, 1.f);
+    BOOST_TEST(grass > 0.2f);
+    BOOST_TEST(grass < 0.8f);
+    BOOST_TEST(ss::getExposure(0.5f, 1.f) > grass);
+    BOOST_TEST(ss::getExposure(1.f, 0.5f) < 1.f);
+    // Out of range values are clamped
+    BOOST_TEST(ss::getExposure(2.f, 3.f) == 1.f);
+    BOOST_TEST(ss::getExposure(-1.f, -1.f) == 0.f);
+
+    // Full spray at full exposure, a small splash at calm water: lower, fewer drops, fainter, but not nothing
+    const ss::SpraySize full = ss::getSpraySize(1.f);
+    BOOST_TEST(full.throwShare == 1.f);
+    BOOST_TEST(full.densityShare == 1.f);
+    BOOST_TEST(full.alphaShare == 1.f);
+    const ss::SpraySize calm = ss::getSpraySize(0.f);
+    BOOST_TEST(calm.throwShare > 0.f);
+    BOOST_TEST(calm.throwShare < 0.5f);
+    BOOST_TEST(calm.densityShare > 0.f);
+    BOOST_TEST(calm.densityShare < 0.5f);
+    BOOST_TEST(calm.alphaShare < 1.f);
+    const ss::SpraySize half = ss::getSpraySize(0.5f);
+    BOOST_TEST(half.throwShare > calm.throwShare);
+    BOOST_TEST(half.throwShare < full.throwShare);
+    BOOST_TEST(half.densityShare > calm.densityShare);
+
+    // Fewer drops at calm water than at a beach for the same stones and time
+    const auto count = [](float density) {
+        size_t n = 0;
+        for(unsigned seed = 0; seed < 20; ++seed)
+            n += ss::getDrops(seed, 3, 0.3f, 20.f, 10.f, density).size();
+        return n;
+    };
+    BOOST_TEST(count(calm.densityShare) < count(full.densityShare));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

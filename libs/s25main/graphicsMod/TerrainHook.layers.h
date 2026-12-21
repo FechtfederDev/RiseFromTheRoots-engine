@@ -159,9 +159,9 @@ private:
     bool fish_ = false;
     /// This frame: the stones near the shore of the visible nodes are noted (water_surf_stone, see addNode)
     bool stones_ = false;
-    /// Per node: a stone stands there (as the visible nodes showed it, the fog of war keeps the last state), and
-    /// whether the shores have to take the set anew
-    std::vector<uint8_t> stoneNodes_;
+    /// Per node: the foot of a stone that stands there, all 0 if none (as the visible nodes showed it, the fog of war
+    /// keeps the last state), and whether the shores have to take the set anew
+    std::vector<waterSurface::Footprint> stoneNodes_;
     bool stonesDirty_ = false;
 };
 

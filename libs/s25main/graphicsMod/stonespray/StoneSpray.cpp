@@ -25,7 +25,18 @@ namespace {
         float x, y;
         float weight;
         unsigned seed;
+        float waterX, waterY; // unit direction to the water (0, 0 if unknown)
+        float exposure;       // 0 calm water ... 1 a beach at open water (getExposure)
+        waterSurface::Footprint foot;
     };
+    /// Share of the width of the sprite the foot of a stone takes to the sides: its outline is round, the ground at the
+    /// side of its widest point shows
+    constexpr float FOOT_SHARE = 0.85f;
+    /// Spray at calm water as shares of the full spray (getSpraySize): a splash a third as high and wide, a fifth of
+    /// the drops, a little fainter; a pond or a lake has no breaking waves, only a small splash where a ripple hits
+    constexpr float CALM_THROW = 0.35f;
+    constexpr float CALM_DENSITY = 0.2f;
+    constexpr float CALM_ALPHA = 0.6f;
     std::vector<Stone>& stones()
     {
         static std::vector<Stone> s;
@@ -112,66 +123,182 @@ namespace {
     }
 } // namespace
 
-std::vector<Drop> getDrops(unsigned seed, unsigned wave, float tt, float throwPx, float footPx, float density)
+std::vector<Drop> getDrops(unsigned seed, unsigned wave, float tt, float throwPx, float footPx, float density,
+                           float dirX, float dirY)
 {
     std::vector<Drop> drops;
     if(tt < 0.f || tt > 1.f || throwPx <= 0.f)
         return drops;
     const unsigned key = seed * 31u + wave * 7919u;
-    // The burst is short and strong at the hit and fades while the water runs off: the swell of the foam and the veil
-    const float swell = smooth(0.f, 0.08f, tt) * (1.f - smooth(0.1f, 0.7f, tt));
-    // Foam crown at the impact: flat white patches at the foot
-    for(unsigned k = 0; k < 3; ++k)
+    // (the direction to the water on the ground and across it, along the face of the stone)
+    const float len = std::hypot(dirX, dirY);
+    const float gx = len > 1e-3f ? dirX / len : 0.f, gy = len > 1e-3f ? dirY / len : 1.f;
+    // A point of the ground at the distance along and across the direction to the water, as drawn (y down)
+    const auto onGround = [gx, gy](float along, float across, float& x, float& y) {
+        x = gx * along - gy * across;
+        y = (gy * along + gx * across) * GROUND_DEPTH;
+    };
+    // A direction of the ground at an angle from the direction to the water, as drawn: unit vector, returns how long a
+    // length of the ground in that direction is drawn (1 across the screen, GROUND_DEPTH up and down)
+    const auto turned = [gx, gy](float angle, float& x, float& y) {
+        const float c = std::cos(angle), s = std::sin(angle);
+        x = gx * c - gy * s;
+        y = (gy * c + gx * s) * GROUND_DEPTH;
+        const float l = std::max(std::hypot(x, y), 1e-4f);
+        x /= l;
+        y /= l;
+        return l;
+    };
+    // Foam at the impact: two flat soft patches along the face of the stone that stay a little after the burst
+    const float stay = smooth(0.f, 0.1f, tt) * (1.f - smooth(0.45f, 0.95f, tt));
+    for(unsigned k = 0; k < 2; ++k)
     {
         const float r = hashUnit(key, 100 + k);
-        drops.push_back(makeDrop((static_cast<float>(k) - 1.f) * 0.5f * footPx + (r - 0.5f) * 0.3f * footPx,
-                                 2.f - 3.f * hashUnit(key, 110 + k), (0.2f + 0.12f * r) * footPx * swell, 0.7f * swell,
-                                 1.f, 0.f, 0.55f * footPx * (0.8f + 0.4f * swell), 0.45f));
+        float x, y, ax, ay;
+        onGround(0.15f * footPx * r, ((static_cast<float>(k) - 0.5f) * 0.8f + (r - 0.5f) * 0.3f) * footPx, x, y);
+        const float drawn = turned(1.5708f, ax, ay);
+        drops.push_back(makeDrop(x, y, (0.12f + 0.06f * r) * footPx, 0.55f * stay, ax, ay,
+                                 0.6f * footPx * (0.8f + 0.4f * r) * drawn, FOAM_SOFT));
     }
-    // Veil: a few translucent clouds of mist that rise over the stone, widen and thin out
-    for(unsigned k = 0; k < 5; ++k)
+    // Crown of foam: the water of the broken wave runs out over the surface in an arc from the face of the stone,
+    // slowing down, and thins out. The arc is a band of pieces that join (BAND_SOFT); its strength and its distance
+    // wander smoothly along it, so that it tears and is not a drawn circle, and it tapers to its ends
+    const float crownDelay = 0.04f * hashUnit(key, 160);
+    const float crownU = std::clamp((tt - crownDelay) / 0.9f, 0.f, 1.f);
+    if(crownU > 0.f && crownU < 1.f && density > 0.f)
     {
-        const float delay = 0.04f + 0.1f * hashUnit(key, 120 + k);
-        const float u = std::clamp((tt - delay) / 0.75f, 0.f, 1.f);
+        const float out = 1.f - (1.f - crownU) * (1.f - crownU);
+        const float phaseA = 6.283f * hashUnit(key, 170), phaseB = 6.283f * hashUnit(key, 171);
+        const float fade = smooth(0.f, 0.08f, crownU) * std::pow(1.f - crownU, 1.1f);
+        // (only towards the sea: a narrower arc, its ends do not run along the shore onto the beach)
+        constexpr float SPAN = 0.75f;
+        for(unsigned k = 0; k < CROWN; ++k)
+        {
+            const float t = (static_cast<float>(k) + 0.5f) / CROWN * 2.f - 1.f;
+            const float angle = t * SPAN;
+            const float wander = 0.07f * std::sin(3.f * angle + phaseA) + 0.05f * std::sin(7.f * angle + phaseB);
+            const float radius = throwPx * (0.15f + 0.85f * out) * (1.f + wander);
+            // (torn: the strength wanders along the arc, thin water lets more of it fall away)
+            const float tear = 0.5f + 0.5f * std::sin(4.f * angle + phaseB + 2.f * crownU);
+            const float strength = (1.f - t * t) * (0.35f + 0.65f * std::pow(tear, 2.f - density));
+            float x, y, tx, ty;
+            onGround(radius * std::cos(angle), radius * std::sin(angle), x, y);
+            const float drawn = turned(angle + 1.5708f, tx, ty);
+            const float arc = radius * 2.f * SPAN / CROWN * drawn;
+            const float width = (1.f + 0.4f * tear) * (1.f - 0.45f * crownU);
+            drops.push_back(
+              makeDrop(x, y, width, 0.9f * strength * fade, tx, ty, std::max(0.55f * arc, width), BAND_SOFT));
+        }
+    }
+    // Mist: two faint flat clouds over the impact that drift out a little and hardly rise
+    for(unsigned k = 0; k < 2; ++k)
+    {
+        const float delay = 0.03f + 0.08f * hashUnit(key, 120 + k);
+        const float u = std::clamp((tt - delay) / 0.6f, 0.f, 1.f);
         if(u <= 0.f || u >= 1.f)
             continue;
-        const float side = 2.f * hashUnit(key, 130 + k) - 1.f;
-        const float rise = throwPx * (0.45f + 0.5f * hashUnit(key, 140 + k)) * std::sqrt(u);
-        drops.push_back(makeDrop(side * (0.45f * footPx + 0.45f * throwPx * u), 2.f - rise, footPx * (0.4f + 0.7f * u),
-                                 0.32f * smooth(0.f, 0.1f, u) * (1.f - u), 1.f, 0.f, 0.f, 1.f));
+        const float r = footPx * (0.35f + 0.35f * u) * (0.8f + 0.4f * hashUnit(key, 140 + k));
+        float x, y, tx, ty;
+        onGround(0.3f * throwPx * u, (2.f * hashUnit(key, 130 + k) - 1.f) * 0.4f * footPx, x, y);
+        const float drawn = turned(1.5708f, tx, ty);
+        drops.push_back(makeDrop(x, y - 0.08f * throwPx * std::sqrt(u), 0.45f * r,
+                                 0.3f * smooth(0.f, 0.15f, u) * (1.f - u), tx, ty, 1.4f * r * drawn, 1.f));
     }
-    // Drops: a fan from the foot, each on a throwing parabola (gravity pulls it back), stretched along the flight
+    // Drops: tufts torn off the broken crest that skim low over the water and fall back onto it. Each bunch has its
+    // own direction, time and strength, its drops follow it with a little scatter, so the spray is uneven
+    float bunchAngle[BUNCHES], bunchReach[BUNCHES], bunchDelay[BUNCHES], bunchLife[BUNCHES], bunchShow[BUNCHES];
+    for(unsigned b = 0; b < BUNCHES; ++b)
+    {
+        bunchAngle[b] = ((static_cast<float>(b) + hashUnit(key, 800 + b)) / BUNCHES * 2.f - 1.f) * 0.65f;
+        bunchReach[b] = throwPx * (0.5f + 0.6f * hashUnit(key, 810 + b));
+        bunchDelay[b] = 0.08f * hashUnit(key, 820 + b);
+        bunchLife[b] = 0.3f + 0.25f * hashUnit(key, 830 + b);
+        bunchShow[b] = 0.35f + 0.65f * hashUnit(key, 840 + b);
+    }
     for(unsigned i = 0; i < DROPS; ++i)
     {
-        const float show = hashUnit(key, 200 + i);
-        if(show > density)
+        const unsigned b = i % BUNCHES;
+        if(hashUnit(key, 200 + i) > density * bunchShow[b])
             continue;
-        const float delay = 0.12f * hashUnit(key, 300 + i) * hashUnit(key, 301 + i);
-        const float life = 0.3f + 0.5f * hashUnit(key, 400 + i);
+        const float delay = bunchDelay[b] + 0.06f * hashUnit(key, 300 + i);
+        const float life = bunchLife[b] * (0.75f + 0.4f * hashUnit(key, 400 + i));
         const float u = (tt - delay) / life;
         if(u <= 0.f || u >= 1.f)
             continue;
-        // launch angle from the vertical, mostly up and out, a few flatter ones
-        const float angle = (2.f * hashUnit(key, 500 + i) - 1.f) * 1.05f;
-        const float peak = throwPx * (0.45f + 1.15f * hashUnit(key, 600 + i) * hashUnit(key, 601 + i) + 0.15f);
-        const float vUp = 4.f * peak;
-        const float vSide = std::sin(angle) * throwPx * (0.55f + 0.8f * hashUnit(key, 602 + i));
-        const float x = 0.3f * footPx * (2.f * hashUnit(key, 603 + i) - 1.f) + vSide * u;
-        const float up = vUp * u - 4.f * peak * u * u;
-        // velocity along the flight (up positive), the streak is as long as the drop is fast
-        const float velUp = vUp - 8.f * peak * u;
-        const float speed = std::max(std::hypot(vSide, velUp), 1e-3f);
-        // (every other drop is a fine droplet of the mist: nearly round, small, soft; the rest are streaks)
-        const bool mist = i % 2 == 1;
-        const float size = (mist ? 0.5f : 0.55f) + 0.5f * hashUnit(key, 700 + i);
-        // (towards the end the drops burst into mist: shorter, thinner)
-        const float shrink = 1.f - 0.5f * u;
-        const float alpha = std::pow(1.f - u, 0.6f) * smooth(0.f, 0.04f, u) * (mist ? 0.8f : 1.f);
-        const float length = mist ? 1.4f * size : size * shrink + std::min(0.05f * speed * shrink, 5.f);
+        const float angle = bunchAngle[b] + 0.3f * (hashUnit(key, 500 + i) - 0.5f);
+        const float reach = bunchReach[b] * (0.6f + 0.6f * hashUnit(key, 600 + i));
+        const float peak = SKIM_HEIGHT * throwPx * (0.2f + 0.8f * hashUnit(key, 601 + i) * hashUnit(key, 602 + i));
+        // (flat: out over the ground at an even pace, up and back down on a low arc)
+        const float along = reach * u;
+        const float up = 4.f * peak * u * (1.f - u);
+        const float start = 0.3f * footPx * (2.f * hashUnit(key, 603 + i) - 1.f);
+        float x, y, vx, vy;
+        onGround(along * std::cos(angle), along * std::sin(angle) + start, x, y);
+        onGround(reach * std::cos(angle), reach * std::sin(angle), vx, vy);
+        vy -= 4.f * peak * (1.f - 2.f * u);
+        const float speed = std::max(std::hypot(vx, vy), 1e-3f);
+        // (a third are fine faint droplets, the rest thin streaks along their flight)
+        const bool mist = i % 3 == 1;
+        const float size = (mist ? 0.4f : 0.7f) + (mist ? 0.25f : 0.45f) * hashUnit(key, 700 + i);
+        const float alpha = std::pow(1.f - u, 0.6f) * smooth(0.f, 0.06f, u) * (mist ? 0.35f : 0.7f);
+        const float length =
+          mist ? 1.3f * size : size + std::min(0.08f * speed * (0.4f + 1.0f * hashUnit(key, 710 + i)), 3.f);
         drops.push_back(
-          makeDrop(x, 2.f - up, size * shrink, alpha, vSide / speed, -velUp / speed, length, mist ? 0.9f : 0.7f));
+          makeDrop(x, y - up, size * (1.f - 0.4f * u), alpha, vx / speed, vy / speed, length, mist ? 1.f : 0.5f));
     }
     return drops;
+}
+
+float getExposure(const float sand, const float open)
+{
+    return std::clamp(open, 0.f, 1.f)
+           * (waterSurface::SURF_GRASS + (1.f - waterSurface::SURF_GRASS) * std::clamp(sand, 0.f, 1.f));
+}
+
+SpraySize getSpraySize(const float exposure)
+{
+    const float e = std::clamp(exposure, 0.f, 1.f);
+    const auto share = [e](const float calm) { return calm + (1.f - calm) * e; };
+    return {share(CALM_THROW), share(CALM_DENSITY), share(CALM_ALPHA)};
+}
+
+namespace {
+    uint8_t px(float v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 1.f, 255.f))); }
+    /// The extent of the stone as drawn from its foot (getFoot): its sides are a little wider than the foot
+    Sprite getSprite(const waterSurface::Footprint& foot)
+    {
+        return {static_cast<float>(foot.left) / FOOT_SHARE, static_cast<float>(foot.right) / FOOT_SHARE,
+                static_cast<float>(foot.front)};
+    }
+    /// 0 where a point (world pixels as drawn from the node, y down) lies behind the stone, 1 where it shows: beside
+    /// it or in front of its foot, soft over a pixel or two
+    float getUncovered(const Sprite& sprite, const float x, const float y)
+    {
+        const float side = std::max(x < 0.f ? sprite.left : sprite.right, 1.f);
+        const float q = std::min(std::abs(x) / side, 1.f);
+        const float frontAt = sprite.below * std::sqrt(1.f - q * q);
+        return std::max(smooth(side - 2.f, side + 1.f, std::abs(x)), smooth(frontAt - 1.f, frontAt + 2.f, y));
+    }
+} // namespace
+
+waterSurface::Footprint getFoot(const Sprite& sprite, const float reachPx)
+{
+    const float reach = std::max(reachPx, 1.f);
+    const float left = std::max(FOOT_SHARE * sprite.left, reach);
+    const float right = std::max(FOOT_SHARE * sprite.right, reach);
+    const float deep = GROUND_DEPTH * std::max(left, right);
+    const float front = std::min(std::max(sprite.below, 0.5f * GROUND_DEPTH * reach), deep);
+    return {px(left), px(right), px(front), px(deep)};
+}
+
+float getFootReach(const waterSurface::Footprint& foot, const float dirX, const float dirY)
+{
+    const float len = std::hypot(dirX, dirY);
+    if(len <= 1e-3f)
+        return 0.f;
+    const float ax = std::max(static_cast<float>(dirX < 0.f ? foot.left : foot.right), 1.f);
+    const float ay = std::max(static_cast<float>(dirY < 0.f ? foot.back : foot.front), 1.f);
+    return 1.f / std::hypot(dirX / len / ax, dirY / len / ay);
 }
 
 void beginFrame()
@@ -179,13 +306,15 @@ void beginFrame()
     stones().clear();
 }
 
-void addStone(float x, float y, unsigned steps, unsigned seed)
+void addObstacle(const Source& source)
 {
-    const float weight = steps <= 1 ? 1.f : (steps == 2 ? 0.65f : 0.35f);
-    stones().push_back({x, y, weight, seed});
+    const float len = std::hypot(source.seaX, source.seaY);
+    stones().push_back({source.x, source.y, std::clamp(source.strength, 0.f, 1.f), source.seed,
+                        len > 1e-3f ? source.seaX / len : 0.f, len > 1e-3f ? source.seaY / len : 0.f,
+                        std::clamp(source.exposure, 0.f, 1.f), source.foot});
 }
 
-unsigned getNumStones()
+unsigned getNumObstacles()
 {
     return static_cast<unsigned>(stones().size());
 }
@@ -230,17 +359,30 @@ void apply(const cloudShadow::View& view, unsigned width, unsigned height)
         if(tt < 0.f)
             continue;
         const float footPx = p.reachPx;
-        for(const Drop& d : getDrops(s.seed, wave, tt, p.sprayPx, footPx, p.density))
+        const SpraySize size = getSpraySize(s.exposure);
+        // (the origin: at the edge of the stone as drawn on the side of the water, where the wave hits it; the spray
+        // runs out from there over the water, never over the land behind the stone)
+        const waterSurface::Footprint foot = s.foot == waterSurface::Footprint{} ? getFoot({}, footPx) : s.foot;
+        const Sprite drawn = getSprite(foot);
+        const waterSurface::Footprint edge = {px(drawn.left), px(drawn.right), px(drawn.below), foot.back};
+        const float reach = getFootReach(edge, s.waterX, s.waterY);
+        const float originX = s.waterX * reach;
+        const float originY = s.waterY * reach;
+        for(const Drop& d : getDrops(s.seed, wave, tt, p.sprayPx * size.throwShare, footPx,
+                                     p.density * size.densityShare, s.waterX, s.waterY / GROUND_DEPTH))
         {
-            const float a = std::min(1.f, d.alpha * p.strength * s.weight);
+            // (the stone covers what lies behind it: nothing of the spray shows over it)
+            const float a = std::min(1.f, d.alpha * p.strength * p.spray * s.weight * size.alphaShare)
+                            * getUncovered(drawn, originX + d.x, originY + d.y);
             if(a <= 0.003f)
                 continue;
             // half width and half length in screen pixels (the width grows more slowly than the zoom, so that the
             // streaks read when zoomed out and stay fine when zoomed in)
-            const float hw = std::max(d.size * dropScale, d.soft >= 1.f ? 3.f : 1.1f);
+            // (clouds and foam grow with the zoom like the stone itself)
+            const float hw = d.soft >= BAND_SOFT ? std::max(d.size * spw, 1.5f) : std::max(d.size * dropScale, 1.f);
             const float hl = std::max(d.halfLength * spw, hw);
-            const float cx = sx + d.x * spw;
-            const float cy = sy - d.y * spw;
+            const float cx = sx + (originX + d.x) * spw;
+            const float cy = sy - (originY + d.y) * spw;
             const float ex = d.dirX, ey = -d.dirY; // (screen: y up)
             const float nx = -ey, ny = ex;
             const auto corner = [&](float u, float v) {

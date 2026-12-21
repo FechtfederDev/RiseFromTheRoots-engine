@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "CaptureMask.h"
+#include "Loader.h"
 #include "RttrForeachPt.h"
 #include "graphicsMod/TerrainHook.layers.h"
 #include "graphicsMod/WaterFish.h"
@@ -11,9 +12,11 @@
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noBase.h"
+#include "nodeObjs/noGranite.h"
 #include "nodeObjs/noStaticObject.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 
 // The water layer of the terrain hook: the distance to the shore for the water surface shader, the flow of the rivers
@@ -56,19 +59,60 @@ void TerrainHook::Water::beginFrame(const frame::FrameContext& context)
     stones_ = viewer_ && waterSurface::getStoneShore().on && context.isLookActive() && !captureMask::isActive();
     if(stones_ && stoneNodes_.size() != view_.numNodes())
     {
-        stoneNodes_.assign(view_.numNodes(), 0);
+        stoneNodes_.assign(view_.numNodes(), waterSurface::Footprint{});
         stonesDirty_ = true;
     }
     if(stones_ && stonesDirty_)
     {
+        // (the stones are the first source of obstacles in the water: one per node with a foot, at the node on the
+        // ground plane)
+        std::vector<waterSurface::Obstacle> obstacles;
+        const unsigned width = view_.size.x;
+        for(unsigned node = 0; node < stoneNodes_.size(); ++node)
+        {
+            if(stoneNodes_[node] == waterSurface::Footprint{})
+                continue;
+            const unsigned nx = node % width, ny = node / width;
+            obstacles.push_back({static_cast<float>(nx) + 0.5f * static_cast<float>(ny & 1u),
+                                 static_cast<float>(ny) * waterSurface::ShoreDistance::SURF_ROW, stoneNodes_[node],
+                                 1.f});
+        }
         for(waterSurface::ShoreDistance* shore : {waterShore_.get(), swampShore_.get(), floeShore_.get()})
         {
             if(shore)
-                shore->setStoneNodes(stoneNodes_);
+                shore->setObstacles(obstacles);
         }
         stonesDirty_ = false;
     }
 }
+
+namespace {
+    /// Extent of the sprite of a stone from its node in world pixels: to the left, to the right and below (the front of
+    /// its foot), all 0 if not loaded. Granite: the widest of its types at its size
+    stoneSpray::Sprite getStoneSprite(const noBase& object)
+    {
+        stoneSpray::Sprite sprite;
+        const auto add = [&sprite](const ITexture* bmp) {
+            if(!bmp)
+                return;
+            const Position origin = bmp->getOrigin();
+            const Extent size = bmp->getSize();
+            sprite.left = std::max(sprite.left, static_cast<float>(std::max(origin.x, 0)));
+            sprite.right = std::max(sprite.right, static_cast<float>(std::max(static_cast<int>(size.x) - origin.x, 0)));
+            sprite.below = std::max(sprite.below, static_cast<float>(std::max(static_cast<int>(size.y) - origin.y, 0)));
+        };
+        if(object.getGOT() == GO_Type::Granite)
+        {
+            const unsigned size = static_cast<const noGranite&>(object).getSize();
+            for(const auto& sizes : LOADER.granite_cache)
+                add(&sizes[size]);
+            return sprite;
+        }
+        const auto& decoration = static_cast<const noStaticObject&>(object);
+        add(noStaticObject::getTextures(decoration.getItemFile(), decoration.getItemID()).bmp);
+        return sprite;
+    }
+} // namespace
 
 void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset)
 {
@@ -82,7 +126,7 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
         const waterSurface::ShoreDistance* const shoreNear = shore();
         const GameWorldBase& world = viewer_->getWorld();
         const MapPoint mp(pt.x, pt.y);
-        uint8_t stone = 0;
+        waterSurface::Footprint stone;
         // (a real stone only: granite and the stone decorations by object type and graphic, see stoneSpray::isStone;
         // the Nature layer also holds cacti, bushes and grass, which never throw spray)
         const noBase& object = *world.getNO(mp);
@@ -95,14 +139,36 @@ void TerrainHook::Water::addNode(unsigned firstTriangle, const MapPos& posOffset
         }
         if(shoreNear && shoreNear->getNodeDistance(pt.x, pt.y) <= STONE_SHORE_STEPS && isStone)
         {
+            // (the side of the water: the mean direction to the water nodes around the stone in world pixels, x to the
+            // right and y down, the waves hit the stone from there, in the order of the Direction enumeration)
+            static constexpr std::array<std::array<float, 2>, 6> NEIGHBOUR_DIR = {
+              {{-1.f, 0.f}, {-0.5f, -0.5f}, {0.5f, -0.5f}, {1.f, 0.f}, {0.5f, 0.5f}, {-0.5f, 0.5f}}};
             bool atWater = world.isWaterPoint(mp);
+            float waterX = 0.f, waterY = 0.f;
+            unsigned i = 0;
             for(const MapPoint nb : world.getNeighbours(mp))
-                atWater = atWater || world.isWaterPoint(nb);
+            {
+                if(world.isWaterPoint(nb))
+                {
+                    atWater = true;
+                    waterX += NEIGHBOUR_DIR[i][0];
+                    waterY += NEIGHBOUR_DIR[i][1];
+                }
+                ++i;
+            }
             if(atWater)
             {
-                stone = 1;
+                // (the ground it stands on after its sprite: the swash and the breakers end there, the spray starts
+                // there)
+                stone = stoneSpray::getFoot(getStoneSprite(object), waterSurface::getStoneShore().reachPx);
+                // (strong at a beach facing open water, a small splash at a pond or a lake: after the surf in front)
                 const MapPosF foot = r.vertexPos(pt) + MapPosF(posOffset);
-                stoneSpray::addStone(foot.x, foot.y, shoreNear->getNodeDistance(pt.x, pt.y), node);
+                const std::array<float, 2> surf = shoreNear->getNodeSurf(pt.x, pt.y);
+                // (nearer to the shore: stronger)
+                const unsigned steps = shoreNear->getNodeDistance(pt.x, pt.y);
+                const float strength = steps <= 1 ? 1.f : (steps == 2 ? 0.65f : 0.35f);
+                stoneSpray::addObstacle(
+                  {foot.x, foot.y, node, waterX, waterY, stoneSpray::getExposure(surf[0], surf[1]), stone, strength});
             }
         }
         if(stoneNodes_[node] != stone)

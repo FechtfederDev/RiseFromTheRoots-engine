@@ -1857,31 +1857,65 @@ BOOST_AUTO_TEST_CASE(StonesAtTheShore)
         reg::set(keys[i], prev[i]);
     const glslTest::Interface fs = glslTest::parse(ws::getFragmentShader(ws::PART_SURF));
     BOOST_TEST_REQUIRE(fs.uniforms.count("uStone") == 1u);
-    BOOST_TEST((fs.uniforms.at("uStone") == glslTest::Variable{"vec4", 0}));
+    BOOST_TEST((fs.uniforms.at("uStone") == glslTest::Variable{"vec3", 0}));
 
-    // The disc of a stone in the texture of the surf distance: 255 at its node, 0 beyond one node spacing, nothing
-    // without stones
-    const unsigned w = 8, h = 8;
+    // The footprint of an obstacle in the texture of the surf distance: the signed distance to its edge, more than half
+    // inside, less outside, 0 beyond the range, nothing without obstacles; a wide foot covers more than a small one
+    const unsigned w = 12, h = 12;
     ws::ShoreDistance shore;
     shore.build(w, h, triangleFlags(w, h, true));
-    shore.setStoneNodes(std::vector<uint8_t>(w * h, 0));
-    BOOST_TEST(shore.getSurfStoneTexture().empty());
-    std::vector<uint8_t> stones(w * h, 0);
-    stones[3 * w + 4] = 1; // odd row: shifted by half a node spacing
-    shore.setStoneNodes(stones);
+    shore.setObstacles({});
+    BOOST_TEST(shore.getObstacleTexture().empty());
+    shore.setObstacles({ws::Obstacle{6.5f, 5.f * ws::ShoreDistance::SURF_ROW, ws::Footprint{}, 1.f}});
+    BOOST_TEST(shore.getObstacleTexture().empty());
     const auto size = shore.getSurfTextureSize();
-    const std::vector<uint8_t>& tex = shore.getSurfStoneTexture();
-    BOOST_TEST_REQUIRE(tex.size() == size_t(size[0]) * size[1]);
-    unsigned lit = 0;
-    uint8_t peak = 0;
-    for(const uint8_t v : tex)
-    {
-        lit += v ? 1u : 0u;
-        peak = std::max(peak, v);
-    }
-    BOOST_TEST(lit > 4u);
-    BOOST_TEST(lit < 40u); // a disc of one node spacing: about pi * 4 texels, not the map
-    BOOST_TEST(peak > 160);
+    const auto texel = [&](float x, float y) {
+        const std::vector<uint8_t>& tex = shore.getObstacleTexture();
+        const auto i = static_cast<unsigned>(x * ws::ShoreDistance::SURF_TEXELS);
+        const auto j = static_cast<unsigned>(y / ws::ShoreDistance::SURF_ROW * ws::ShoreDistance::SURF_TEXELS);
+        return tex[j * size[0] + i];
+    };
+    const auto inside = [&](const ws::Footprint& foot) {
+        // (the stones are one source: an obstacle at a node, odd row shifted by half a node spacing)
+        shore.setObstacles({ws::Obstacle{6.5f, 5.f * ws::ShoreDistance::SURF_ROW, foot, 1.f}});
+        const std::vector<uint8_t>& tex = shore.getObstacleTexture();
+        BOOST_TEST_REQUIRE(tex.size() == size_t(size[0]) * size[1]);
+        unsigned in = 0, lit = 0;
+        for(const uint8_t v : tex)
+        {
+            in += v > 128 ? 1u : 0u;
+            lit += v ? 1u : 0u;
+        }
+        BOOST_TEST(lit < tex.size() / 2); // around the obstacle, not the map
+        return in;
+    };
+    const unsigned small = inside({20, 20, 12, 12});
+    const unsigned wide = inside({60, 60, 20, 35});
+    BOOST_TEST(small >= 1u);
+    BOOST_TEST(wide > 2 * small);
+    // An obstacle that is no stone and stands on no node (like a ship between the nodes, long and narrow): the same
+    // field, around its own centre; two obstacles overlap to the nearer edge
+    const ws::Obstacle ship{3.3f, 7.4f * ws::ShoreDistance::SURF_ROW, ws::Footprint{50, 50, 10, 10}, 0.5f};
+    shore.setObstacles({ship});
+    BOOST_TEST(texel(3.3f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u);
+    BOOST_TEST(texel(3.3f + 0.6f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u); // along the hull: inside
+    BOOST_TEST(texel(3.3f, 8.4f * ws::ShoreDistance::SURF_ROW) < 128u);        // a row in front: outside
+    BOOST_TEST(texel(3.3f, 8.4f * ws::ShoreDistance::SURF_ROW) > 0u);          // within the range
+    BOOST_TEST(texel(9.3f, 7.4f * ws::ShoreDistance::SURF_ROW) == 0u);         // far away: nothing
+    const unsigned serial = shore.getObstacleSerial();
+    shore.setObstacles({ship, ws::Obstacle{9.3f, 7.4f * ws::ShoreDistance::SURF_ROW, ws::Footprint{20, 20, 12, 12}}});
+    BOOST_TEST(shore.getObstacleSerial() != serial);
+    BOOST_TEST(texel(9.3f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u);
+    BOOST_TEST(texel(3.3f, 7.4f * ws::ShoreDistance::SURF_ROW) > 128u);
+    // The distance of the ellipse: negative inside, 0 on its edge, positive outside, per side its own semi-axis
+    const ws::Footprint foot{56, 28, 14, 28};
+    BOOST_TEST(ws::getFootprintDistance(foot, 0.f, 0.f) < 0.f);
+    BOOST_TEST(ws::getFootprintDistance(foot, -1.f, 0.f) == 0.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(ws::getFootprintDistance(foot, 0.5f, 0.f) == 0.f, boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(ws::getFootprintDistance(foot, 0.f, 0.5f * ws::ShoreDistance::SURF_ROW) == 0.f,
+               boost::test_tools::tolerance(1e-3f));
+    BOOST_TEST(ws::getFootprintDistance(foot, 1.f, 0.f) == 0.5f * ws::SURF_NODE_PX,
+               boost::test_tools::tolerance(1e-2f));
 }
 
 BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
@@ -1896,6 +1930,7 @@ BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
       {"ICE_CALM", ICE_CALM_NODES},
       {"ICE_CALM_FADE", ICE_CALM_FADE_NODES},
       {"MUD_BRIGHTNESS", MUD_BRIGHTNESS},
+      {"OBSTACLE_RANGE_PX", OBSTACLE_RANGE_PX},
       {"SURF_GRASS", SURF_GRASS},
       {"SURF_PER_CYCLE", SURF_PER_CYCLE},
       {"SURF_WAVE", SURF_WAVE_NODES},

@@ -2541,6 +2541,12 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Spray share"
 msgstr ""
+
+
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Spray opacity"
+msgstr ""
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore"
 msgstr ""
@@ -2563,4 +2569,8 @@ msgstr ""
 
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore: share of the spray that shows in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: opacity of the spray in percent"
 msgstr ""

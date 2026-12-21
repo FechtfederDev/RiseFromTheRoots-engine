@@ -2543,6 +2543,10 @@ msgstr "Reichweite der Gischt"
 msgid "Spray share"
 msgstr "Anteil Gischt"
 
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Spray opacity"
+msgstr "Deckkraft Gischt"
+
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore"
 msgstr "Steine am Ufer"
@@ -2566,3 +2570,7 @@ msgstr "Steine am Ufer: wie weit die Gischt geworfen wird in Weltpixeln"
 #: libs/s25main/graphicsMod/water/switches.inc
 msgid "Stones at the shore: share of the spray that shows in percent"
 msgstr "Steine am Ufer: Anteil der sichtbaren Gischt in Prozent"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: opacity of the spray in percent"
+msgstr "Steine am Ufer: Deckkraft der Gischt in Prozent"
