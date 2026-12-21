@@ -414,10 +414,6 @@ msgid "Large scale variation"
 msgstr "Großflächige Variation"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Large scale variation on sand and desert (0 off)"
-msgstr "Großflächige Variation auf Sand und Wüste (0 aus)"
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Lava"
 msgstr "Lava"
 

@@ -233,27 +233,18 @@ bool isCoastShown(const graphicsMod::frame::FrameContext& context)
     return static_cast<unsigned>(reg::value(reg::Key::terrain_blend)) >= BLEND_COAST && isShown(context);
 }
 
-bool hasSandPatches()
-{
-    // The switch is looked up by its key, without it the sand has the patches of the land
-    static const reg::Entry* const entry = reg::find("beach_flecks");
-    return !entry || reg::value(reg::keyOf(*entry)) != 0;
-}
-
 MaterialParams getMaterialParams(Material material, unsigned variation)
 {
     const float level = std::min(variation, MAX_VARIATION) * 0.5f;
     switch(material)
     {
-        case Material::Sand:
-            if(!hasSandPatches())
-                break;
-            [[fallthrough]];
         case Material::Land: return {0.2f * level, 0.9f * level, 0.f};
         case Material::Mountain: return {0.16f * level, 0.3f * level, 0.f};
         case Material::Snow: return {0.08f * level, 0.f, 0.f};
         // (the ice does not depend on the variation: it matches the water surface next to it)
         case Material::Ice: return {0.06f * level, 0.f, 1.f};
+        // (the large patches of the land would lie on the sand as flecks)
+        case Material::Sand:
         case Material::Plain: break;
     }
     return {0.f, 0.f, 0.f};

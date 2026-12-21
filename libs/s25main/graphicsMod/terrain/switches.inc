@@ -13,9 +13,6 @@ GM_SWITCH(terrain, Terrain, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-1
 GM_SWITCH(terrain_variation, Terrain, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground shader"), "terrain",
           gettext_noop("Large scale variation"))
-GM_SWITCH(beach_flecks, Terrain, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-02",
-          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground shader"), "terrain",
-          gettext_noop("Large scale variation on sand and desert (0 off)"))
 GM_SWITCH(terrain_blend, Terrain, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground shader"), "terrain",
           gettext_noop("Transitions (2: with coast)"))

@@ -467,7 +467,8 @@ BOOST_AUTO_TEST_CASE(RemovedSwitchesAreIgnored)
                                               "water_figures",
                                               "deco_wasteland_style",
                                               "terrain_wasteland_ground",
-                                              "terrain_winter_ground"};
+                                              "terrain_winter_ground",
+                                              "beach_flecks"};
     libsiedler2::ArchivItem_Ini old(GraphicsModSettings::SECTION_NAME);
     for(const std::string& key : removed)
         old.setValue(key, 3);
