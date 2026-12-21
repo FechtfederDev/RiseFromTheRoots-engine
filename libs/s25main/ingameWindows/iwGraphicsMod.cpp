@@ -117,10 +117,10 @@ struct SliderPage
     std::vector<graphicsMod::reg::Key> values;
     std::vector<const char*> names;
 };
-const std::array<SliderPage, 11>& getSliderPages()
+const std::array<SliderPage, 12>& getSliderPages()
 {
     // Built on the first call, so a failing allocation does not throw during the static initialization
-    static const std::array<SliderPage, 11> pages = {{
+    static const std::array<SliderPage, 12> pages = {{
       {gettext_noop("Mud bank"),
        graphicsMod::reg::Key::water_mud_bank,
        {{graphicsMod::reg::Key::water_mud_bank_width_px, graphicsMod::reg::Key::water_mud_bank_shade_percent,
@@ -212,6 +212,10 @@ const std::array<SliderPage, 11>& getSliderPages()
        graphicsMod::reg::Key::ui_menu_chronicle_fx,
        {{graphicsMod::reg::Key::ui_menu_chronicle_light_ms, graphicsMod::reg::Key::ui_menu_chronicle_light_percent}},
        {{gettext_noop("Light of a finished building (ms)"), gettext_noop("Strength of the light (percent)")}}},
+      {gettext_noop("Overlay font"),
+       graphicsMod::reg::Key::overlay_font_shown,
+       {graphicsMod::reg::Key::overlay_font_min_zoom_percent},
+       {gettext_noop("Smallest zoom of the font (percent)")}},
     }};
     return pages;
 }

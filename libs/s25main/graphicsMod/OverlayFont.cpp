@@ -5,6 +5,7 @@
 #include "OverlayFont.h"
 #include "CaptureMask.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
 #include "s25util/Log.h"
@@ -86,6 +87,10 @@ namespace graphicsMod { namespace overlayFont {
         /// 19 px at 300 % on 800 rows). The atlas of the size really drawn is picked, so the glyphs are drawn 1:1.
         constexpr double ZOOM_EXPONENT = 0.6;
 
+        /// Render height the base size is given for, and the unit of the smallest zoom in the register
+        constexpr double BASE_ROWS = 800.0;
+        constexpr double PERCENT = 100.0;
+
         /// Zoom of the world drawing: the world view scales the projection (setWorldZoom), the modelview only moves
         double currentZoom(GLfloat* matrix = nullptr)
         {
@@ -101,8 +106,7 @@ namespace graphicsMod { namespace overlayFont {
             State& s = state();
             if(s.sizes.empty())
                 return nullptr;
-            const double want =
-              BASE_PIXELS * std::sqrt(VIDEODRIVER.getRenderSize().y / 800.0) * std::pow(currentZoom(), ZOOM_EXPONENT);
+            const double want = getTextPixels(VIDEODRIVER.getRenderSize().y, currentZoom());
             const Size* best = &s.sizes.front();
             for(const Size& sz : s.sizes)
             {
@@ -214,6 +218,12 @@ namespace graphicsMod { namespace overlayFont {
     void setEnabled(bool enabled) { state().enabled = enabled; }
 
     void setHeldBack(bool heldBack) { state().heldBack = heldBack; }
+
+    double getTextPixels(const unsigned renderHeight, const double zoom)
+    {
+        const double minZoom = reg::value(reg::Key::overlay_font_min_zoom_percent) / PERCENT;
+        return BASE_PIXELS * std::sqrt(renderHeight / BASE_ROWS) * std::pow(std::max(zoom, minZoom), ZOOM_EXPONENT);
+    }
 
     void setWorldZoom(double zoom, double diffX, double diffY)
     {

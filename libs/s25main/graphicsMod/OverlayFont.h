@@ -37,6 +37,10 @@ namespace graphicsMod { namespace overlayFont {
     /// screen pixels. Without a call (or zoom 1) the modelview is used as before.
     void setWorldZoom(double zoom, double diffX = 0, double diffY = 0);
 
+    /// Pixel size of the text at the render height and zoom of the world: it grows with the square root of the height
+    /// and less than the sprites with the zoom; zoomed out below overlay_font_min_zoom_percent it keeps its size there
+    double getTextPixels(unsigned renderHeight, double zoom);
+
     /// Draw text (one line, alignment as glFont::Draw, outline always on) in the pixel size that fits the render size.
     /// Returns false without drawing if the font is off or lacks a glyph of the text: draw with the original font then.
     bool draw(DrawPoint pos, const std::string& text, FontStyle format, unsigned color);
