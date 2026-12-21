@@ -26,10 +26,6 @@ namespace {
     }};
     // END TERRAIN LAVA GROUND PARAMS
 
-    // The map as the shader reads it: ground x = node x * frame::NODE_DX, ground y = node row * NODE_DY *
-    // GROUND_Y_SCALE
-    constexpr float NODE_DY = 28.f;
-
     struct Uniforms
     {
         unsigned program = 0;
@@ -117,13 +113,13 @@ bool isGroundTerrain(bool winter, unsigned landscapeS2Id, uint8_t s2Id)
     return !winter && landscapeS2Id == 1 && s2Id == 0x12;
 }
 
-std::vector<uint8_t> makeNearField(unsigned width, unsigned height, const std::vector<bool>& lavaNode)
+std::vector<uint8_t> makeNearField(unsigned width, unsigned height, const std::vector<bool>& lavaNode, float reachNodes)
 {
     const size_t n = static_cast<size_t>(width) * height;
     std::vector<uint8_t> field(n, 0);
     if(width == 0 || height == 0 || lavaNode.size() != n)
         return field;
-    const unsigned reach = static_cast<unsigned>(std::ceil(REACH_NODES));
+    const unsigned reach = static_cast<unsigned>(std::ceil(reachNodes));
     std::vector<int> steps(n, -1);
     std::deque<size_t> queue;
     for(size_t i = 0; i < n; i++)
@@ -166,7 +162,7 @@ std::vector<uint8_t> makeNearField(unsigned width, unsigned height, const std::v
     {
         if(steps[i] >= 0)
             field[i] = static_cast<uint8_t>(
-              std::lround(255.f * std::clamp(1.f - static_cast<float>(steps[i]) / REACH_NODES, 0.f, 1.f)));
+              std::lround(255.f * std::clamp(1.f - static_cast<float>(steps[i]) / reachNodes, 0.f, 1.f)));
     }
     return field;
 }

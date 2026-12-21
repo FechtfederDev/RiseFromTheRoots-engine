@@ -59,6 +59,21 @@ BOOST_AUTO_TEST_CASE(OnlyTheAlpinePastureOfTheWasteland)
     BOOST_TEST(!tlg::isGroundTerrain(false, 0, 0x12));
 }
 
+BOOST_AUTO_TEST_CASE(NearFieldReachIsAParameter)
+{
+    // The same lava node over a reach of 6 steps: 1 - steps / 6 (one step 213, three steps 128, 6 steps 0)
+    const unsigned w = 16, h = 16;
+    std::vector<bool> lava(w * h, false);
+    lava[8 * w + 8] = true;
+    const auto field = tlg::makeNearField(w, h, lava, 6.f);
+    BOOST_TEST(field[8 * w + 8] == 255);
+    BOOST_TEST(field[8 * w + 9] == 213);
+    BOOST_TEST(field[8 * w + 11] == 128);
+    BOOST_TEST(field[8 * w + 14] == 0);
+    // Without the parameter: the reach of the cobble ground
+    BOOST_TEST(tlg::makeNearField(w, h, lava) == tlg::makeNearField(w, h, lava, tlg::REACH_NODES));
+}
+
 BOOST_AUTO_TEST_CASE(NearFieldByStepsOverTheNeighbours)
 {
     // 8 x 8 nodes, one node next to lava: 255 there, 1 - steps / REACH further away, 0 from REACH_NODES steps

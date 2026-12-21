@@ -48,6 +48,9 @@ constexpr std::array<float, 3> SCORCH_TINT = {{1.f, 0.9f, 0.8f}};
 /// Distance from the lava in nodes over which the ground is scorched (0 at this distance, full at the lava)
 constexpr float REACH_NODES = 3.f;
 
+/// The map as the shaders read it: ground x = node x * frame::NODE_DX, ground y = node row * NODE_DY * GROUND_Y_SCALE
+constexpr float NODE_DY = 28.f;
+
 /// Tone of the cobbles of the lava with stones (same as the ground at the lava: darker and scorched), 1 at level 0
 std::array<float, 3> getStoneTone(unsigned level);
 
@@ -56,8 +59,9 @@ bool isGroundTerrain(bool winter, unsigned landscapeS2Id, uint8_t s2Id);
 
 /// Closeness to the lava per node (0 far, 255 at a node that touches a lava triangle): lavaNode per node of the map
 /// (width x height, rows of width nodes, odd rows shifted half a node to the right, the map wraps around), by the
-/// steps over the 6 neighbours: 1 - steps / REACH_NODES
-std::vector<uint8_t> makeNearField(unsigned width, unsigned height, const std::vector<bool>& lavaNode);
+/// steps over the 6 neighbours: 1 - steps / reachNodes (the closeness reaches 0 at reachNodes steps)
+std::vector<uint8_t> makeNearField(unsigned width, unsigned height, const std::vector<bool>& lavaNode,
+                                   float reachNodes = REACH_NODES);
 /// Field of the map drawn now (uploaded on first use after a change; empty: no lava, the ground is not scorched)
 void setNearField(unsigned width, unsigned height, std::vector<uint8_t> field);
 
