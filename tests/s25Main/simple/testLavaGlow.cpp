@@ -89,6 +89,33 @@ BOOST_AUTO_TEST_CASE(GlowFallsWithTheDistance)
     BOOST_TEST(lg::getGlow(1.f, 0.f) == 0.f);
 }
 
+BOOST_AUTO_TEST_CASE(LightFollowsStrengthAndReach)
+{
+    // Default strength 55 %: the peak gain at the lava is that share of the largest gain
+    BOOST_TEST(lg::getPeakGain(lg::getParams()) == 0.55f * lg::MAX_GLOW);
+    reg::set(reg::Key::lava_glow_strength_percent, 0);
+    BOOST_TEST(lg::getPeakGain(lg::getParams()) == 0.f);
+    reg::set(reg::Key::lava_glow_strength_percent, 100);
+    const lg::Params full = lg::getParams();
+    BOOST_TEST(lg::getPeakGain(full) == lg::MAX_GLOW);
+    // The light of a place is the peak gain times the closeness: half the strength halves it everywhere, and a place
+    // at the reach stays dark at any strength
+    reg::set(reg::Key::lava_glow_strength_percent, 50);
+    const lg::Params half = lg::getParams();
+    for(const float d : {0.f, 2.f, 5.f})
+    {
+        BOOST_TEST(lg::getPeakGain(half) * lg::getGlow(d, half.reachNodes)
+                     == 0.5f * lg::getPeakGain(full) * lg::getGlow(d, full.reachNodes),
+                   boost::test_tools::tolerance(1e-5f));
+    }
+    BOOST_TEST(lg::getPeakGain(full) * lg::getGlow(full.reachNodes, full.reachNodes) == 0.f);
+    // No colour channel is lifted more than the red one (the colours of the players stay readable)
+    for(const float c : lg::TINT)
+        BOOST_TEST(c <= lg::TINT[0]);
+    // The level of the flicker stays in 0 to 1
+    BOOST_TEST(lg::FIRST_SWING_WEIGHT + lg::SECOND_SWING_WEIGHT == 1., boost::test_tools::tolerance(1e-12));
+}
+
 BOOST_AUTO_TEST_CASE(FlickerIsCalmBoundedAndPeriodic)
 {
     const float depth = 0.35f, period = 6.f;
@@ -114,9 +141,10 @@ BOOST_AUTO_TEST_CASE(FlickerIsCalmBoundedAndPeriodic)
     // Depth 0: constant
     BOOST_TEST(lg::getFlicker(12.34, 0.7f, 0.f, period) == 1.f);
     // Neighbouring places differ in phase, the same place repeats when both swings have run whole turns (17 x 6 s
-    // = 10 x 10.2 s: the second swing runs 1.7 times as long)
+    // = 10 x 10.2 s: the second swing runs SECOND_SWING_PERIODS = 1.7 times as long)
     BOOST_TEST(std::abs(lg::getFlicker(3., 0.1f, depth, period) - lg::getFlicker(3., 0.6f, depth, period)) > 0.01f);
-    BOOST_TEST(lg::getFlicker(3., 0.4f, depth, period) == lg::getFlicker(3. + 10. * period * 1.7, 0.4f, depth, period),
+    BOOST_TEST(lg::getFlicker(3., 0.4f, depth, period)
+                 == lg::getFlicker(3. + 10. * period * lg::SECOND_SWING_PERIODS, 0.4f, depth, period),
                boost::test_tools::tolerance(1e-4));
 }
 
@@ -132,6 +160,12 @@ BOOST_AUTO_TEST_CASE(FieldHoldsTheDistanceOverTheLongReach)
     // (a neighbour of the odd row is one step away)
     BOOST_TEST(lg::getDistanceOfByte(field[8 * w + 9]) == 1.f, boost::test_tools::tolerance(0.01f));
     BOOST_TEST(lg::getDistanceOfByte(field[8 * w + 12]) == 4.f, boost::test_tools::tolerance(0.01f));
+    // The map wraps around: lava at the left border glows on the right border, no seam at the edge of the map
+    std::vector<bool> border(w * h, false);
+    border[8 * w] = true;
+    const auto wrapped = graphicsMod::terrainLavaGround::makeNearField(w, h, border, lg::MAX_REACH_NODES);
+    BOOST_TEST(lg::getDistanceOfByte(wrapped[8 * w + w - 1]) == 1.f, boost::test_tools::tolerance(0.01f));
+    BOOST_TEST(lg::getDistanceOfByte(wrapped[8 * w + w - 3]) == 3.f, boost::test_tools::tolerance(0.01f));
     // The cobble ground keeps its reach of three nodes
     BOOST_TEST(graphicsMod::terrainLavaGround::makeNearField(w, h, lava)[8 * w + 9] == 170);
 }
@@ -144,13 +178,19 @@ BOOST_AUTO_TEST_CASE(ShaderTakesTheValuesOfTheCode)
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
     const std::set<std::string> uniforms = {"field",    "worldCenter", "screenCenter", "worldPerScreen",
                                             "fieldMap", "mapInvSize",  "cells",        "glow",
-                                            "time",     "groundScale", "maxReach"};
+                                            "time",     "groundScale", "maxReach",     "tint"};
     BOOST_TEST(fs.getUniformNames() == uniforms, boost::test_tools::per_element());
     BOOST_TEST(fs.uniforms.at("field").type == "sampler2D");
     BOOST_TEST(fs.uniforms.at("glow").type == "vec3");
     BOOST_TEST(fs.uniforms.at("time").type == "vec2");
     BOOST_TEST(fs.uniforms.at("fieldMap").type == "vec4");
+    BOOST_TEST(fs.uniforms.at("tint").type == "vec3");
     BOOST_TEST(fs.uses("gl_FragCoord"));
+    // The swings of the flicker are those of getFlicker
+    BOOST_TEST(fs.constants.at("FIRST_SWING_WEIGHT") == lg::FIRST_SWING_WEIGHT);
+    BOOST_TEST(fs.constants.at("SECOND_SWING_WEIGHT") == lg::SECOND_SWING_WEIGHT);
+    BOOST_TEST(fs.constants.at("SECOND_SWING_PHASE_SCALE") == lg::SECOND_SWING_PHASE_SCALE);
+    BOOST_TEST(fs.constants.at("SECOND_SWING_PHASE_OFFSET") == lg::SECOND_SWING_PHASE_OFFSET);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

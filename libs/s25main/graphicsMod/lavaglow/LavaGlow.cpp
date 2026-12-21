@@ -24,14 +24,13 @@ namespace graphicsMod::lavaGlow {
 
 namespace {
     constexpr double TAU = 6.283185307179586;
-    constexpr double SECOND_SWING = 1.7;
 
     struct Gl
     {
         bool tried = false;
         gl::Program program;
         GLint field = -1, worldCenter = -1, screenCenter = -1, worldPerScreen = -1, fieldMap = -1, mapInvSize = -1,
-              cells = -1, glow = -1, time = -1, groundScale = -1, maxReach = -1;
+              cells = -1, glow = -1, time = -1, groundScale = -1, maxReach = -1, tint = -1;
     };
     struct Field
     {
@@ -97,6 +96,7 @@ namespace {
         g.time = loc("time");
         g.groundScale = loc("groundScale");
         g.maxReach = loc("maxReach");
+        g.tint = loc("tint");
         return true;
     }
 
@@ -150,9 +150,16 @@ float getGlow(float distanceNodes, float reachNodes)
 float getFlicker(double seconds, float phase, float depth, float periodSec)
 {
     const double a = 0.5 + 0.5 * std::sin(TAU * (getTurns(seconds, periodSec) + phase));
-    const double b = 0.5 + 0.5 * std::sin(TAU * (getTurns(seconds, periodSec * SECOND_SWING) + 1.9 * phase + 0.3));
-    const double level = 0.65 * a + 0.35 * b;
+    const float turnsSecond = getTurns(seconds, periodSec * SECOND_SWING_PERIODS);
+    const double b =
+      0.5 + 0.5 * std::sin(TAU * (turnsSecond + SECOND_SWING_PHASE_SCALE * phase + SECOND_SWING_PHASE_OFFSET));
+    const double level = FIRST_SWING_WEIGHT * a + SECOND_SWING_WEIGHT * b;
     return static_cast<float>(1.0 - depth * (1.0 - level));
+}
+
+float getPeakGain(const Params& params)
+{
+    return params.strength * MAX_GLOW;
 }
 
 float getDistanceOfByte(uint8_t value)
@@ -214,9 +221,10 @@ void apply(const cloudShadow::View& view, unsigned width, unsigned height)
     glUniform2f(g.mapInvSize, 1.f / view.mapSize.x, 1.f / view.mapSize.y);
     glUniform2f(g.cells, static_cast<float>(cloudShadow::getCells(view.mapSize.x, PHASE_CELL_PX)),
                 static_cast<float>(cloudShadow::getCells(view.mapSize.y * frame::GROUND_Y_SCALE, PHASE_CELL_PX)));
-    glUniform3f(g.glow, p.reachNodes, p.strength * MAX_GLOW, p.flickerDepth);
+    glUniform3f(g.glow, p.reachNodes, getPeakGain(p), p.flickerDepth);
+    glUniform3f(g.tint, TINT[0], TINT[1], TINT[2]);
     glUniform2f(g.time, getTurns(seconds, p.flickerPeriodSec),
-                getTurns(seconds, static_cast<double>(p.flickerPeriodSec) * SECOND_SWING));
+                getTurns(seconds, static_cast<double>(p.flickerPeriodSec) * SECOND_SWING_PERIODS));
     glUniform1f(g.groundScale, frame::GROUND_Y_SCALE);
     glUniform1f(g.maxReach, MAX_REACH_NODES);
     glBegin(GL_QUADS);

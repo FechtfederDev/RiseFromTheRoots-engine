@@ -13,11 +13,16 @@ uniform vec4 fieldMap;     // 1 / node width, 1 / node row height on the ground,
 uniform vec2 mapInvSize;   // 1 / size of the map in world pixels
 uniform vec2 cells;        // cells of the pattern of the phases along the map (the pattern repeats with it)
 uniform vec3 glow;         // reach in nodes, light at the lava, flicker depth
-uniform vec2 time;         // turns of the two swings: seconds / period and seconds / (1.7 period), without whole turns
+uniform vec2 time;         // turns of the two swings (periods period and SECOND_SWING_PERIODS x period), whole turns off
 uniform float groundScale; // ground y = world y * groundScale
 uniform float maxReach;
-const vec3 TINT = vec3(1.0, 0.36, 0.07);
+uniform vec3 tint;         // colour of the light
 const float TAU = 6.2831853;
+// The swings of the flicker as lavaGlow::getFlicker
+const float FIRST_SWING_WEIGHT = 0.65;
+const float SECOND_SWING_WEIGHT = 0.35;
+const float SECOND_SWING_PHASE_SCALE = 1.9;
+const float SECOND_SWING_PHASE_OFFSET = 0.3;
 
 float closeness(vec2 g)
 {
@@ -53,8 +58,8 @@ void main()
     }
     float phase = phaseNoise(world * mapInvSize * cells, cells);
     float a = 0.5 + 0.5 * sin(TAU * (time.x + phase));
-    float b = 0.5 + 0.5 * sin(TAU * (time.y + 1.9 * phase + 0.3));
-    float level = 0.65 * a + 0.35 * b;
+    float b = 0.5 + 0.5 * sin(TAU * (time.y + SECOND_SWING_PHASE_SCALE * phase + SECOND_SWING_PHASE_OFFSET));
+    float level = FIRST_SWING_WEIGHT * a + SECOND_SWING_WEIGHT * b;
     float factor = 1.0 - glow.z * (1.0 - level);
-    gl_FragColor = vec4(TINT * (glow.y * near * factor), 1.0);
+    gl_FragColor = vec4(tint * (glow.y * near * factor), 1.0);
 }

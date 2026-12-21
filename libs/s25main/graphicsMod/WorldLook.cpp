@@ -707,7 +707,7 @@ void DrawScope::finish()
         // Glow of the lava on its surroundings (before the colour balance: it is a light, not a material)
         if(graphicsMod::lavaGlow::isWanted())
         {
-            const graphicsMod::frameProfile::Scope profileLavaGlow(graphicsMod::frameProfile::ObjectShadow);
+            const graphicsMod::frameProfile::Scope profileLavaGlow(graphicsMod::frameProfile::LavaGlow);
             const auto size = s.chain->getSize();
             graphicsMod::lavaGlow::apply(getCloudView(view_, size[1]), size[0], size[1]);
         }

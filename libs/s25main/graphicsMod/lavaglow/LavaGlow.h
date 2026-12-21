@@ -38,6 +38,15 @@ constexpr float TINT[3] = {1.f, 0.36f, 0.07f};
 /// Size of a cell of the pattern of the phases on the ground (world pixels): neighbouring places differ in phase over
 /// about this length
 constexpr float PHASE_CELL_PX = 320.f;
+/// Weights of the two swings in the level of the flicker: the first swing leads, the second one breaks its regularity
+constexpr double FIRST_SWING_WEIGHT = 0.65;
+constexpr double SECOND_SWING_WEIGHT = 0.35;
+/// Length of the second swing in periods of the first: no small whole ratio, so the two drift against each other
+constexpr double SECOND_SWING_PERIODS = 1.7;
+/// Phase of the second swing in turns: the phase of the place times the scale plus the offset, so the two swings of a
+/// place rarely peak together
+constexpr double SECOND_SWING_PHASE_SCALE = 1.9;
+constexpr double SECOND_SWING_PHASE_OFFSET = 0.3;
 
 /// The values of the settings in their units
 struct Params
@@ -56,8 +65,11 @@ Params getParams();
 float getGlow(float distanceNodes, float reachNodes);
 
 /// Share of the peak the light has at a time: 1 - depth * (1 - level), level in 0 to 1 from two swings (periods
-/// periodSec and 1.7 times it) with the phase of the place (0 to 1). The shader computes the same.
+/// periodSec and SECOND_SWING_PERIODS times it) with the phase of the place (0 to 1). The shader computes the same.
 float getFlicker(double seconds, float phase, float depth, float periodSec);
+
+/// Gain of the colour at the peak of the flicker right at the lava for the settings (the light is TINT times it)
+float getPeakGain(const Params& params);
 
 /// Field of the distance to the lava of the map drawn now (width x height nodes as terrainLavaGround::makeNearField
 /// with reach MAX_REACH_NODES); empty (0 x 0): no lava. Uploaded on first use after a change.
