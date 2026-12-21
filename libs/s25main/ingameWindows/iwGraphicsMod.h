@@ -12,13 +12,18 @@
 namespace graphicsMod::reg {
 enum class Key : unsigned;
 } // namespace graphicsMod::reg
+namespace graphicsMod::menu {
+struct Item;
+} // namespace graphicsMod::menu
 
 /// Developer menu of the graphics mod (setting dev_menu, opened by the HD key): the items of graphicsMod::menu (one
-/// per building block or group of them) with their stages. One page per group is shown, the window is as high as that
-/// page needs; the first page holds the top group (new look, colour world), and the HD packages for the graphics and
-/// for the ground (hdAssets::getTexturePacks, getGroundPackages). A change acts at once in the running game (as the
-/// control channel does) and is saved in the settings file. Display only: nothing here touches game state, savegames,
-/// replays or network, and the game runs on while the window is open.
+/// per building block or group of them) with their stages. One page is shown, the window is as high as that page
+/// needs. The overview holds the few most used items (menu::getOverview), the graphics set and the ground textures
+/// (hdAssets::getTexturePacks, getGroundPackages); the prototypes to check list every prototype, the newest first
+/// (menu::getPrototypesToCheck). A button shows the groups of all settings: one page per group, the colour balance
+/// and the pages of the values in units. A change acts at once in the running game (as the control channel does) and
+/// is saved in the settings file. Display only: nothing here touches game state, savegames, replays or network, and
+/// the game runs on while the window is open.
 class ctrlOptionGroup;
 namespace graphicsMod::colourBalance {
 class SlotRows;
@@ -56,8 +61,14 @@ private:
     void relayout();
     /// Hides the window while a slider is held, so that the effect on the world can be seen; shows it again after
     void setSeeThrough(bool seeThrough);
+    /// The page of the overview and the one of the prototypes to check
+    void addOverview();
+    void addCheckList();
+    /// Shows or hides the buttons of the groups of all settings and the button of the defaults
+    void showAllSettings(bool shown);
     void addRow(Window& parent, unsigned index, const DrawPoint& pos);
     void setItem(unsigned index, unsigned value);
+    void choose(const graphicsMod::menu::Item& item, unsigned value);
     void showGroup(unsigned group);
     /// Chooses the graphics set with this index of sets_ and saves the choice in the settings
     void selectSet(unsigned index);

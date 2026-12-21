@@ -2012,7 +2012,7 @@ msgid "Colour balance"
 msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
-msgid "Prototypes"
+msgid "Fine values"
 msgstr ""
 
 #: libs/s25main/graphicsMod/colourbalance/ColourBalance.cpp
@@ -3231,4 +3231,32 @@ msgstr ""
 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Smallest zoom of the font (percent)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Overview"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Prototypes to check"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "The prototypes, the newest first"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "All settings"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Shows or hides the groups of all settings"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "General"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Values in units of the prototypes and features"
 msgstr ""

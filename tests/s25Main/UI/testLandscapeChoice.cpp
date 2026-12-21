@@ -14,6 +14,7 @@
 #include "desktops/dskModSettings.h"
 #include "driver/KeyEvent.h"
 #include "graphicsMod/ColourWorld.h"
+#include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "graphicsMod/LandscapeChoice.h"
 #include "graphicsMod/ModKeys.h"
@@ -198,6 +199,16 @@ std::vector<std::string> getLockedTexts(const ctrlGroup& landscapes)
             texts.push_back(field->getText());
     }
     return texts;
+}
+
+/// Id of the page of the overview of the developer menu, which holds the lists: after the groups of the menu, the
+/// colour balance and the pages of values
+unsigned getOverviewPage()
+{
+    constexpr unsigned idPage = 10;
+    return idPage
+           + static_cast<unsigned>(graphicsMod::menu::getGroups().size() + 1
+                                   + graphicsMod::menu::getValuePages().size());
 }
 } // namespace
 
@@ -625,8 +636,8 @@ BOOST_AUTO_TEST_CASE(MenuListsTheSetsAndSavesTheChoice)
     saved = GraphicsModSettings();
     {
         iwGraphicsMod window;
-        // (the lists lie on the page of the first group)
-        const auto lists = window.getCtrl<ctrlGroup>(10)->getCtrls<ctrlComboBox>();
+        // (the lists lie on the page of the overview)
+        const auto lists = window.getCtrl<ctrlGroup>(getOverviewPage())->getCtrls<ctrlComboBox>();
         BOOST_TEST_REQUIRE(lists.size() == 2u);
         const ctrlComboBox& sets = *lists[0];
         const ctrlComboBox& grounds = *lists[1];
@@ -649,24 +660,24 @@ BOOST_AUTO_TEST_CASE(MenuListsTheSetsAndSavesTheChoice)
             });
         };
         BOOST_TEST(!hasHint());
-        window.msgGroupComboSelectItem(10, sets.getID(), 1);
+        window.msgGroupComboSelectItem(getOverviewPage(), sets.getID(), 1);
         BOOST_TEST(hasHint());
         BOOST_TEST(saved.texturePacks[GREENLAND].empty());
         BOOST_TEST(sets.getSelection().value_or(99u) == 6u);
 
-        window.msgGroupComboSelectItem(10, sets.getID(), 2);
+        window.msgGroupComboSelectItem(getOverviewPage(), sets.getID(), 2);
         BOOST_TEST(!hasHint());
         BOOST_TEST(saved.texturePacks[GREENLAND] == "good");
         BOOST_TEST(sets.getSelection().value_or(99u) == 2u);
         // The set has no use for ground textures: the list is greyed out
         BOOST_TEST(!grounds.isVisible());
 
-        window.msgGroupComboSelectItem(10, sets.getID(), 0);
+        window.msgGroupComboSelectItem(getOverviewPage(), sets.getID(), 0);
         BOOST_TEST(saved.texturePacks[WINTER] == "original");
         BOOST_TEST(sets.getSelection().value_or(99u) == 0u);
         BOOST_TEST(!grounds.isVisible());
 
-        window.msgGroupComboSelectItem(10, sets.getID(), 7);
+        window.msgGroupComboSelectItem(getOverviewPage(), sets.getID(), 7);
         BOOST_TEST(saved.hdPackageId == "b");
         BOOST_TEST(saved.texturePacks[GREENLAND].empty());
         BOOST_TEST(sets.getSelection().value_or(99u) == 7u);
@@ -679,7 +690,7 @@ BOOST_AUTO_TEST_CASE(MenuListHidesThePacksWithoutTheLandscapeOfTheGame)
 {
     startGameOn(WINTER);
     iwGraphicsMod window;
-    const ctrlComboBox& sets = *window.getCtrl<ctrlGroup>(10)->getCtrls<ctrlComboBox>()[0];
+    const ctrlComboBox& sets = *window.getCtrl<ctrlGroup>(getOverviewPage())->getCtrls<ctrlComboBox>()[0];
     const std::vector<std::string> labels{"Original",   "greenAndWinter", "noFiles",
                                           "winterOnly", "(HD) Set A",     "(HD) Set B (experimental)"};
     BOOST_TEST_REQUIRE(sets.getNumItems() == labels.size());

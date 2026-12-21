@@ -48,12 +48,57 @@ void collectRows(const Window& wnd, std::map<unsigned, const ctrlOptionGroup*>& 
         collectRows(*grp, rows, numShownCategories);
     }
 }
+
+/// Pages of the window after the groups of the menu: the colour balance, the pages of values, the overview and the
+/// prototypes to check
+unsigned getOverviewGroup()
+{
+    return static_cast<unsigned>(menu::getGroups().size() + 1 + menu::getValuePages().size());
+}
+unsigned getCheckGroup()
+{
+    return getOverviewGroup() + 1;
+}
+
+/// Position of the item of the key in the items
+unsigned indexIn(const std::vector<menu::Item>& items, const K key)
+{
+    const auto it = std::find_if(items.begin(), items.end(), [key](const menu::Item& item) {
+        return std::find(item.keys.begin(), item.keys.end(), key) != item.keys.end();
+    });
+    BOOST_TEST_REQUIRE((it != items.end()));
+    return static_cast<unsigned>(it - items.begin());
+}
+
+/// Ids of the rows of the overview and of the prototypes to check, and of the button of all settings
+constexpr unsigned idOverviewRow = 3100, idCheckRow = 3500, idAllSettings = 5;
+
+/// The row of the item has one button per stage, checked for the value of the item in the running game
+void checkRow(const ctrlOptionGroup& row, const menu::Item& item)
+{
+    const auto stages = menu::getStages(item);
+    BOOST_TEST(row.getCtrls<ctrlButton>().size() == stages.size(), item.name);
+    for(const unsigned value : stages)
+    {
+        const auto* button = row.getCtrl<ctrlTextButton>(value);
+        BOOST_TEST_REQUIRE(button, item.name << " has no button " << value);
+        // (a switch may name its stages, e.g. by the zoom they stand for)
+        const switches::Switch* sw = switches::find(graphicsMod::reg::entry(item.stageKey).key);
+        if(item.kind != menu::Kind::OnOff && value != 0)
+            BOOST_TEST(button->getText() == (sw && sw->stageName ? sw->stageName(value, false) : std::to_string(value)),
+                       item.name);
+    }
+    const unsigned current = menu::getCurrent(item);
+    if(std::find(stages.begin(), stages.end(), current) != stages.end())
+        BOOST_TEST(row.getSelection() == current, item.name);
+}
 } // namespace
 
 BOOST_FIXTURE_TEST_SUITE(GraphicsModMenu, uiHelper::Fixture)
 
 // The menu is made from the items of graphicsMod::menu: every item has a row with one button per stage, set to the
-// value of the item in the running game
+// value of the item in the running game, on the page of its group or on the overview. Only the start of the map look
+// by the zoom has none: the views of the far map show the map by their own switch.
 BOOST_AUTO_TEST_CASE(EveryItemHasARow)
 {
     const iwGraphicsMod wnd;
@@ -62,29 +107,108 @@ BOOST_AUTO_TEST_CASE(EveryItemHasARow)
     collectRows(wnd, rows, numShownCategories);
     BOOST_TEST(numShownCategories == 1u);
     const auto& items = menu::getItems();
-    BOOST_TEST(rows.size() == items.size() + 1u); // and the buttons of the groups
+    const auto& overview = menu::getOverview();
+    const auto& prototypes = menu::getPrototypesToCheck();
+    const auto numInGroups = static_cast<unsigned>(
+      std::count_if(items.begin(), items.end(), [](const auto& i) { return menu::isShownInGroup(i); }));
+    // and the buttons of the groups
+    BOOST_TEST(rows.size() == numInGroups + overview.size() + prototypes.size() + 1u);
     for(unsigned i = 0; i < items.size(); i++)
     {
         const menu::Item& item = items[i];
+        if(!menu::isShownInGroup(item))
+        {
+            const bool isOnOverview = std::any_of(overview.begin(), overview.end(),
+                                                  [&item](const menu::Item& o) { return o.keys == item.keys; });
+            BOOST_TEST(
+              (isOnOverview || item.keys.front() == K::map_look_onset || item.keys.front() == K::map_look_exponent),
+              item.name << " has no row");
+            continue;
+        }
         const auto it = rows.find(1000 + i);
         BOOST_TEST_REQUIRE((it != rows.end()), item.name << " has no row");
-        const auto stages = menu::getStages(item);
-        BOOST_TEST(it->second->getCtrls<ctrlButton>().size() == stages.size(), item.name);
-        for(const unsigned value : stages)
-        {
-            const auto* button = it->second->getCtrl<ctrlTextButton>(value);
-            BOOST_TEST_REQUIRE(button, item.name << " has no button " << value);
-            // (a switch may name its stages, e.g. by the zoom they stand for)
-            const switches::Switch* sw = switches::find(graphicsMod::reg::entry(item.stageKey).key);
-            if(item.kind != menu::Kind::OnOff && value != 0)
-                BOOST_TEST(button->getText()
-                             == (sw && sw->stageName ? sw->stageName(value, false) : std::to_string(value)),
-                           item.name);
-        }
-        const unsigned current = menu::getCurrent(item);
-        if(std::find(stages.begin(), stages.end(), current) != stages.end())
-            BOOST_TEST(it->second->getSelection() == current, item.name);
+        checkRow(*it->second, item);
     }
+    for(unsigned i = 0; i < overview.size(); i++)
+        checkRow(*rows.at(idOverviewRow + i), overview[i]);
+    for(unsigned i = 0; i < prototypes.size(); i++)
+        checkRow(*rows.at(idCheckRow + i), prototypes[i]);
+}
+
+// The overview is short: the few settings of taste with the graphics set and the ground textures. The groups of all
+// settings are hidden until their button shows them, hiding them again goes back to the overview.
+BOOST_AUTO_TEST_CASE(OverviewIsShortAllSettingsHidden)
+{
+    constexpr unsigned maxOverviewRows = 8, idGroups = 1, idPage = 10;
+    iwGraphicsMod wnd;
+    Window& base = wnd;
+    const auto* overview = wnd.getCtrl<ctrlGroup>(idPage + getOverviewGroup());
+    BOOST_TEST_REQUIRE(overview);
+    const size_t numRows = overview->getCtrls<ctrlOptionGroup>().size() + overview->getCtrls<ctrlComboBox>().size();
+    BOOST_TEST(numRows == menu::getOverview().size() + 2u);
+    BOOST_TEST(numRows <= maxOverviewRows);
+
+    const auto countShownButtons = [&wnd] {
+        const auto buttons = wnd.getCtrl<ctrlOptionGroup>(idGroups)->getCtrls<ctrlButton>();
+        return std::count_if(buttons.begin(), buttons.end(), [](const ctrlButton* b) { return b->isVisible(); });
+    };
+    base.msgOptionGroupChange(idGroups, getOverviewGroup());
+    if(countShownButtons() > 2)
+        base.msgButtonClick(idAllSettings);
+    // The overview and the prototypes to check
+    BOOST_TEST(countShownButtons() == 2);
+    BOOST_TEST(!wnd.getCtrl<ctrlButton>(2)->isVisible()); // the defaults
+    base.msgButtonClick(idAllSettings);
+    BOOST_TEST(countShownButtons() > 4);
+    BOOST_TEST(wnd.getCtrl<ctrlButton>(2)->isVisible());
+    // A page of all settings shown, hiding them shows the overview
+    base.msgOptionGroupChange(idGroups, 0);
+    BOOST_TEST(wnd.getCtrl<ctrlGroup>(idPage)->isVisible());
+    base.msgButtonClick(idAllSettings);
+    BOOST_TEST(countShownButtons() == 2);
+    BOOST_TEST(!wnd.getCtrl<ctrlGroup>(idPage)->isVisible());
+    BOOST_TEST(overview->isVisible());
+    BOOST_TEST(wnd.getCtrl<ctrlOptionGroup>(idGroups)->getSelection() == getOverviewGroup());
+}
+
+// Every prototype of its own has a row among the prototypes to check, the newest first, so a new one shows up at the
+// top by itself; a choice there acts at once and is saved
+BOOST_AUTO_TEST_CASE(PrototypesToCheckNewestFirst)
+{
+    const auto& prototypes = menu::getPrototypesToCheck();
+    for(const K key : {K::tree_smooth, K::ui_splash_tributes})
+        indexIn(prototypes, key);
+    for(unsigned i = 1; i < prototypes.size(); i++)
+    {
+        BOOST_TEST(std::string(graphicsMod::reg::entry(prototypes[i - 1].stageKey).date)
+                   >= graphicsMod::reg::entry(prototypes[i].stageKey).date);
+    }
+    // No value of a page of values
+    for(const menu::ValuePage& page : menu::getValuePages())
+    {
+        for(const K key : page.values)
+            BOOST_TEST(std::none_of(prototypes.begin(), prototypes.end(),
+                                    [key](const menu::Item& item) { return item.stageKey == key; }),
+                       graphicsMod::reg::entry(key).key);
+    }
+
+    const GraphicsModSettings settingsBefore = SETTINGS.getGraphicsMod();
+    const switches::Switch& sw = *switches::find("tree_smooth");
+    const unsigned before = *switches::getByKey("tree_smooth");
+    iwGraphicsMod wnd;
+    Window& base = wnd;
+    constexpr unsigned idGroups = 1, idPage = 10;
+    base.msgOptionGroupChange(idGroups, getCheckGroup());
+    BOOST_TEST(wnd.getCtrl<ctrlGroup>(idPage + getCheckGroup())->isVisible());
+    const unsigned index = indexIn(prototypes, K::tree_smooth);
+    for(const unsigned value : {1u, 0u})
+    {
+        base.msgGroupOptionGroupChange(idPage + getCheckGroup(), idCheckRow + index, value);
+        BOOST_TEST(*switches::getByKey("tree_smooth") == value);
+        BOOST_TEST(SETTINGS.getGraphicsMod().get(K::tree_smooth) == static_cast<int>(value));
+    }
+    SETTINGS.getGraphicsMod() = settingsBefore;
+    switches::applyToGame(sw, before);
 }
 
 // The control channel may set a stage the menu does not show (the color of the water 1): the row has no button
@@ -93,15 +217,14 @@ BOOST_AUTO_TEST_CASE(StageNotInTheMenu)
 {
     const switches::Switch& sw = *switches::find("water_style");
     const unsigned before = switches::getCurrent(sw, GraphicsModSettings());
-    const auto& items = menu::getItems();
-    const unsigned index = static_cast<unsigned>(menu::findItem(K::water_style) - items.data());
+    const unsigned index = indexIn(menu::getOverview(), K::water_style);
     switches::applyToGame(sw, 1);
     {
         const iwGraphicsMod wnd;
         std::map<unsigned, const ctrlOptionGroup*> rows;
         unsigned numShownCategories = 0;
         collectRows(wnd, rows, numShownCategories);
-        for(const ctrlButton* button : rows.at(1000 + index)->getCtrls<ctrlButton>())
+        for(const ctrlButton* button : rows.at(idOverviewRow + index)->getCtrls<ctrlButton>())
             BOOST_TEST(!button->getCheck());
     }
     switches::applyToGame(sw, 2);
@@ -110,9 +233,9 @@ BOOST_AUTO_TEST_CASE(StageNotInTheMenu)
     std::map<unsigned, const ctrlOptionGroup*> rows;
     unsigned numShownCategories = 0;
     collectRows(wnd, rows, numShownCategories);
-    const ctrlOptionGroup* row = rows.at(1000 + index);
+    const ctrlOptionGroup* row = rows.at(idOverviewRow + index);
     BOOST_TEST(row->getCtrl<ctrlButton>(2)->getCheck());
-    base.msgOptionGroupChange(1, menu::getGroupIndex(items[index].group));
+    base.msgOptionGroupChange(1, getOverviewGroup());
     switches::applyToGame(sw, 1);
     base.msgPaintBefore();
     for(const ctrlButton* button : row->getCtrls<ctrlButton>())
@@ -152,21 +275,22 @@ BOOST_AUTO_TEST_CASE(ItemActsAtOnce)
         BOOST_TEST(rows.at(1000 + lava)->getSelection() == value);
     }
 
-    const unsigned shadows = static_cast<unsigned>(menu::findItem(K::cast_shadow) - items.data());
-    const unsigned light = menu::getGroupIndex(items[shadows].group);
+    // The shadows stand on the overview
+    const unsigned shadows = idOverviewRow + indexIn(menu::getOverview(), K::cast_shadow);
+    const unsigned light = getOverviewGroup();
     base.msgOptionGroupChange(1, light);
-    base.msgGroupOptionGroupChange(10 + light, 1000 + shadows, 0);
+    base.msgGroupOptionGroupChange(10 + light, shadows, 0);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::cast_shadow) == 0);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::object_shadow) == 0);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::terrain_shadow) == 0);
-    base.msgGroupOptionGroupChange(10 + light, 1000 + shadows, 4);
+    base.msgGroupOptionGroupChange(10 + light, shadows, 4);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::cast_shadow) == 3);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::object_shadow) == 3);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::terrain_shadow) == 2);
     BOOST_TEST(SETTINGS.getGraphicsMod().get(K::cast_shadow_strength) == 4);
     BOOST_TEST(*switches::getByKey("cast_shadow_strength") == 4u);
     base.msgPaintBefore();
-    BOOST_TEST(rows.at(1000 + shadows)->getSelection() == 4u);
+    BOOST_TEST(rows.at(shadows)->getSelection() == 4u);
 
     SETTINGS.getGraphicsMod() = settingsBefore;
     for(const auto& it : before)
@@ -223,15 +347,16 @@ BOOST_AUTO_TEST_CASE(PrototypesShareOneButton)
     const auto& groups = menu::getGroups();
     const auto& items = menu::getItems();
     const unsigned firstPrototype = static_cast<unsigned>(groups.size()) + 1;
-    unsigned groupsWithItems = 1; // the top group
-    for(unsigned g = 1; g < groups.size(); g++)
+    unsigned groupsWithItems = 0;
+    for(unsigned g = 0; g < groups.size(); g++)
     {
-        if(std::any_of(items.begin(), items.end(),
-                       [g](const menu::Item& item) { return menu::getGroupIndex(item.group) == g; }))
+        if(std::any_of(items.begin(), items.end(), [g](const menu::Item& item) {
+               return menu::getGroupIndex(item.group) == g && menu::isShownInGroup(item);
+           }))
             groupsWithItems++;
     }
-    // The groups with items, the colour balance and the prototypes
-    BOOST_TEST(wnd.getCtrl<ctrlOptionGroup>(idGroups)->getCtrls<ctrlButton>().size() == groupsWithItems + 2u);
+    // The overview, the prototypes to check, the groups with items, the colour balance and the values
+    BOOST_TEST(wnd.getCtrl<ctrlOptionGroup>(idGroups)->getCtrls<ctrlButton>().size() == groupsWithItems + 4u);
 
     base.msgOptionGroupChange(idGroups, 0);
     const unsigned firstHeight = wnd.getSize().y;

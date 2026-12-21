@@ -46,7 +46,8 @@ namespace graphicsMod { namespace menu {
         reg::Key stageKey;
     };
 
-    /// Groups of the menu in the order shown, in English: the first one ("Top level") stands above the others
+    /// Groups of the menu in the order shown, in English as in the register: the first one ("Top level") holds the
+    /// general settings
     const std::vector<std::string>& getGroups();
     /// Index of a group in getGroups()
     unsigned getGroupIndex(const std::string& group);
@@ -62,6 +63,28 @@ namespace graphicsMod { namespace menu {
     const std::vector<Item>& getGameOptions();
     /// Items of the finer settings of the zoom, for development only. One item per row (makeRowItem).
     const std::vector<Item>& getZoomSettings();
+
+    /// Items of the first page of the developer menu, in the order shown: the new look, the HD graphics and the few
+    /// settings of taste. The graphics set and the ground textures stand there too (no items of the register).
+    const std::vector<Item>& getOverview();
+    /// Prototypes to check, the newest first: one item per prototype feature (its switch or its stages), so a new
+    /// prototype shows up at the top of the menu by itself. A row of a page of values (getValuePages) and a row that
+    /// only tunes the row it depends on (same menu item) are no feature.
+    const std::vector<Item>& getPrototypesToCheck();
+    /// Whether the developer menu shows the item on the page of its group: not if it is on the overview, nor if it
+    /// acts no more (the start of the map look by the zoom, the views show the map by their switch instead)
+    bool isShownInGroup(const Item& item);
+
+    /// A page of the values in units of a prototype or a feature: its switch and a slider per value
+    struct ValuePage
+    {
+        const char* title;
+        reg::Key toggle;
+        std::vector<reg::Key> values;
+        std::vector<const char*> names;
+    };
+    /// The pages of values, shown in the developer menu below "All settings"
+    const std::vector<ValuePage>& getValuePages();
 
     /// Stages of the item: 0 and 1 for an on/off item; the stages of its stage key (and 0 for "off" if it has leads)
     std::vector<unsigned> getStages(const Item& item);
@@ -86,7 +109,8 @@ namespace graphicsMod { namespace menu {
     /// stage). The tools of the harness set only these in the settings file (rttr/register.json "menuestufen").
     std::vector<int> getMenuValues(reg::Key key);
 
-    /// Name of the item and of a group in the language of the game
+    /// Name of the item and of a group in the language of the game (the first group is "General" in the menu, its
+    /// most used items stand on the overview)
     std::string getLabel(const Item& item);
     std::string getGroupName(const std::string& group);
 

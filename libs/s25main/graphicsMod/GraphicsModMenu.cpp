@@ -101,12 +101,42 @@ namespace graphicsMod { namespace menu {
                                        Key::smooth_zoom_near, Key::smooth_zoom_ease,    Key::hold_zoom,
                                        Key::hold_zoom_speed};
 
+        /// Rows whose items stand on the overview, in the order shown
+        constexpr std::array OVERVIEW_KEYS{Key::new_look, Key::hd, Key::look_mood, Key::cast_shadow, Key::water_style};
+        /// Rows that act only without the views of the far map, which show the map by their own switch
+        constexpr std::array NO_MORE_ACTING_KEYS{Key::map_look_onset, Key::map_look_exponent};
+        /// Name of the first group of the register in the developer menu, below the overview
+        constexpr const char* GENERAL_GROUP = gettext_noop("General");
+        /// A prototype with more values than this is a value in units, no switch to check
+        constexpr int MAX_PROTOTYPE_STAGES = 10;
+        /// The rows of the colour balance (graphicsMod::colourBalance) begin with this, it has a page of its own
+        constexpr const char* COLOUR_BALANCE_PREFIX = "colour_balance_";
+
+        /// A prototype of its own: a switch or a few stages, saved, not a value of a page of values and not tuning the
+        /// row it depends on (that row has the same menu item)
+        bool isPrototypeFeature(const reg::Entry& e)
+        {
+            if(e.status != reg::Status::Prototype || !e.saved || e.art == Art::Internal
+               || e.maxValue - e.minValue >= MAX_PROTOTYPE_STAGES)
+                return false;
+            const Key key = reg::keyOf(e);
+            for(const ValuePage& page : getValuePages())
+            {
+                if(isIn(page.values, key))
+                    return false;
+            }
+            const reg::Entry* dependsOn = reg::find(e.dependsOn);
+            return !dependsOn || std::strcmp(dependsOn->menuItem, e.menuItem) != 0;
+        }
+
         std::vector<unsigned> getStagesOf(const reg::Entry& e)
         {
             std::vector<unsigned> stages;
+            // A prototype without stages of the menu shows all of them
+            const bool isEveryStage = e.menuStages == 0 && e.status == reg::Status::Prototype;
             for(int value = e.minValue; value <= e.maxValue; value++)
             {
-                if(e.isMenuStage(value))
+                if(isEveryStage || e.isMenuStage(value))
                     stages.push_back(static_cast<unsigned>(value));
             }
             return stages;
@@ -135,6 +165,61 @@ namespace graphicsMod { namespace menu {
             static const std::array<const char*, reg::NUM_TABS> names = {
               "main", "hd", "terrain", "water", "lava", "deco", "roads", "light", "smoke", "font", "diagnosis"};
             return names[static_cast<unsigned>(tab)];
+        }
+
+        /// Place of a row in the developer menu for the list of the switches (the ids of the pages as in the list:
+        /// German like its other fields): page, its group or title (none on the overview and the prototypes to check),
+        /// the name there and the position on the page
+        struct Place
+        {
+            const char* page;
+            const char* group;
+            const char* name;
+            unsigned rank;
+        };
+
+        /// Position of the item with the key in the items, items.size() if none has it
+        unsigned findIn(const std::vector<Item>& items, const Key key)
+        {
+            const auto it =
+              std::find_if(items.begin(), items.end(), [key](const Item& item) { return isIn(item.keys, key); });
+            return static_cast<unsigned>(it - items.begin());
+        }
+
+        Place getPlace(const Key key)
+        {
+            if(const unsigned i = findIn(getOverview(), key); i < getOverview().size())
+                return {"uebersicht", "", getOverview()[i].name, i};
+            if(const unsigned i = findIn(getPrototypesToCheck(), key); i < getPrototypesToCheck().size())
+                return {"pruefen", "", getPrototypesToCheck()[i].name, i};
+            if(const Item* item = findItem(key); item && isShownInGroup(*item))
+            {
+                const unsigned group = getGroupIndex(item->group);
+                unsigned rank = 0;
+                for(const Item& other : getItems())
+                {
+                    if(&other == item)
+                        break;
+                    if(getGroupIndex(other.group) == group && isShownInGroup(other))
+                        rank++;
+                }
+                return {"alle", group == 0 ? GENERAL_GROUP : item->group, item->name, rank};
+            }
+            for(const ValuePage& page : getValuePages())
+            {
+                if(page.toggle == key)
+                    return {"feinwerte", page.title, page.title, 0};
+                const auto it = std::find(page.values.begin(), page.values.end(), key);
+                if(it != page.values.end())
+                {
+                    const auto v = static_cast<unsigned>(it - page.values.begin());
+                    return {"feinwerte", page.title, page.names[v], v + 1};
+                }
+            }
+            const reg::Entry& e = reg::entry(key);
+            if(std::strncmp(e.key, COLOUR_BALANCE_PREFIX, std::strlen(COLOUR_BALANCE_PREFIX)) == 0)
+                return {"feinwerte", "Colour balance", e.menuItem, 0};
+            return {"konsole", "", e.menuItem, 0};
         }
 
         const char* toString(Kind kind)
@@ -209,11 +294,142 @@ namespace graphicsMod { namespace menu {
     {
         static const std::vector<Item> settings = [] {
             std::vector<Item> items;
+            items.reserve(ZOOM_KEYS.size());
             for(const Key key : ZOOM_KEYS)
                 items.push_back(makeRowItem(key));
             return items;
         }();
         return settings;
+    }
+
+    const std::vector<Item>& getOverview()
+    {
+        static const std::vector<Item> overview = [] {
+            std::vector<Item> items;
+            items.reserve(OVERVIEW_KEYS.size());
+            for(const Key key : OVERVIEW_KEYS)
+                items.push_back(*findItem(key));
+            return items;
+        }();
+        return overview;
+    }
+
+    const std::vector<Item>& getPrototypesToCheck()
+    {
+        static const std::vector<Item> prototypes = [] {
+            std::vector<const reg::Entry*> features;
+            for(const reg::Entry& e : reg::ENTRIES)
+            {
+                if(isPrototypeFeature(e))
+                    features.push_back(&e);
+            }
+            // The newest first (the dates are ISO dates), else in the order of the register
+            std::stable_sort(features.begin(), features.end(), [](const reg::Entry* a, const reg::Entry* b) {
+                return std::strcmp(a->date, b->date) > 0;
+            });
+            std::vector<Item> items;
+            items.reserve(features.size());
+            for(const reg::Entry* e : features)
+                items.push_back(makeRowItem(reg::keyOf(*e)));
+            return items;
+        }();
+        return prototypes;
+    }
+
+    bool isShownInGroup(const Item& item)
+    {
+        const auto isOf = [&item](const auto& keys) {
+            return std::any_of(keys.begin(), keys.end(), [&item](Key key) { return isIn(item.keys, key); });
+        };
+        return !isOf(OVERVIEW_KEYS) && !isOf(NO_MORE_ACTING_KEYS);
+    }
+
+    const std::vector<ValuePage>& getValuePages()
+    {
+        static const std::vector<ValuePage> pages = {
+          {gettext_noop("Mud bank"),
+           Key::water_mud_bank,
+           {{Key::water_mud_bank_width_px, Key::water_mud_bank_shade_percent, Key::water_mud_bank_rings,
+             Key::water_mud_bank_ring_spacing_px, Key::water_mud_bank_lip_percent, Key::water_mud_bank_soft_px,
+             Key::water_mud_bank_vary_percent}},
+           {{gettext_noop("Bank width"), gettext_noop("Shading"), gettext_noop("Former levels"),
+             gettext_noop("Level spacing"), gettext_noop("Lip"), gettext_noop("Softness"), gettext_noop("Variation")}}},
+          {gettext_noop("Lava glow"),
+           Key::lava_glow,
+           {{Key::lava_glow_reach_nodes, Key::lava_glow_strength_percent, Key::lava_glow_flicker_percent,
+             Key::lava_glow_period_s}},
+           {{gettext_noop("Reach"), gettext_noop("Strength"), gettext_noop("Flicker depth"),
+             gettext_noop("Flicker period")}}},
+          {gettext_noop("Wind in the forests"),
+           Key::wind_forest,
+           {{Key::wind_forest_tilt_deg, Key::wind_forest_speed_nodes_s, Key::wind_forest_width_nodes,
+             Key::wind_forest_recoil_percent, Key::wind_forest_brighten_percent, Key::wind_forest_gust_gap_s}},
+           {{gettext_noop("Lean"), gettext_noop("Speed of the gusts"), gettext_noop("Width of a gust"),
+             gettext_noop("Swing back"), gettext_noop("Lighter leaves"), gettext_noop("Gust gap")}}},
+          {gettext_noop("Far zoom shadows"),
+           Key::far_zoom_shadows,
+           {{Key::far_zoom_cast_shadow, Key::cast_shadow_receive_batch}},
+           {{gettext_noop("Darkness far out"), gettext_noop("Sorted at every zoom (0 off, 1 on)")}}},
+          {gettext_noop("Far view military plan"),
+           Key::far_view_military_plan,
+           {{Key::far_view_military_glow_percent, Key::far_view_military_band_percent,
+             Key::far_view_military_troops_percent, Key::far_view_military_band_rim}},
+           {{gettext_noop("Glow at full troops"), gettext_noop("Band of the catapults"),
+             gettext_noop("Size of the symbols"), gettext_noop("Catapults as a rim (0 band, 1 rim)")}}},
+          {gettext_noop("Far view map table"),
+           Key::far_view_military_table,
+           {{Key::far_view_military_rune_percent, Key::far_view_military_rune_slow_ms,
+             Key::far_view_military_rune_fast_ms, Key::far_view_military_grid_percent,
+             Key::far_view_military_grid_nodes, Key::far_view_military_grid_width_percent,
+             Key::far_view_military_borders, Key::far_view_military_enemy_percent, Key::far_view_military_enemy_mark,
+             Key::far_view_military_rune_nation, Key::far_view_military_rune_rise_px, Key::far_view_military_rune_motes,
+             Key::far_view_military_enemy_soldier_percent}},
+           {{gettext_noop("Circle"), gettext_noop("Loop of a single private"), gettext_noop("Loop at full troops"),
+             gettext_noop("Grid"), gettext_noop("Nodes across a cell"), gettext_noop("Width of the lines"),
+             gettext_noop("Own border strong, others dashed"), gettext_noop("Highlight of enemies seen"),
+             gettext_noop("Mark of enemies (0 off, 1 on)"), gettext_noop("Ornament of the nations (0 off, 1 on)"),
+             gettext_noop("Rise of the strong (px)"), gettext_noop("Motes of the strong"),
+             gettext_noop("Light of enemy soldiers seen")}}},
+          {gettext_noop("Far view blueprint"),
+           Key::far_view,
+           {{Key::far_view_blueprint_opacity_percent, Key::far_view_blueprint_outline_percent,
+             Key::far_view_blueprint_outline_px, Key::far_view_blueprint_glow_percent,
+             Key::far_view_blueprint_highlight_outline}},
+           {{gettext_noop("Opacity of objects"), gettext_noop("Outline strength"), gettext_noop("Outline width"),
+             gettext_noop("Gold"), gettext_noop("Outline of the highlighted (0 off, 1 on)")}}},
+          {gettext_noop("Far view goods and roads"),
+           Key::far_view_goods_plan,
+           {{Key::far_view_goods, Key::far_view_goods_category, Key::far_view_goods_threads_percent,
+             Key::far_view_goods_tint_percent}},
+           {{gettext_noop("Good (key W)"), gettext_noop("Category (window of the goods)"), gettext_noop("Threads"),
+             gettext_noop("Tint of the roles")}}},
+          {gettext_noop("Far view workshops"),
+           Key::far_view_economy_plan,
+           {{Key::far_view_spot_radius, Key::far_view_opacity, Key::far_view_workshop_pulse_percent,
+             Key::far_view_workshop_pulse_period_s, Key::far_view_workshop_area_percent, Key::far_view_workshop_look,
+             Key::far_view_workshop_plinth_ornament, Key::far_view_workshop_plinth_px,
+             Key::far_view_workshop_cause_below_percent, Key::far_view_workshop_cause_px,
+             Key::far_view_workshop_chain_percent, Key::far_view_workshop_chain_pulse_percent,
+             Key::far_view_workshop_chain_period_s, Key::far_view_workshop_chain_supply_links,
+             Key::far_view_workshop_chain_consumer_links}},
+           {{gettext_noop("Radius of the spots (nodes)"), gettext_noop("Opacity of the spots (tenths)"),
+             gettext_noop("Pulse (percent)"), gettext_noop("Period of the pulse (s)"),
+             gettext_noop("Work areas (percent)"), gettext_noop("Look of the productivity (0 to 3)"),
+             gettext_noop("Ornament of the plate (0 gears, 1 ears)"), gettext_noop("Width of the plate (px)"),
+             gettext_noop("Causes below (percent)"), gettext_noop("Size of the causes (px)"),
+             gettext_noop("Chain (percent)"), gettext_noop("Pulse of the chain (percent)"),
+             gettext_noop("Period of the chain (s)"), gettext_noop("Suppliers of the chain (links)"),
+             gettext_noop("Consumers of the chain (links)")}}},
+          {gettext_noop("Chronicle of the main menu"),
+           Key::ui_menu_chronicle_fx,
+           {{Key::ui_menu_chronicle_light_ms, Key::ui_menu_chronicle_light_percent}},
+           {{gettext_noop("Light of a finished building (ms)"), gettext_noop("Strength of the light (percent)")}}},
+          {gettext_noop("Overlay font"),
+           Key::overlay_font_shown,
+           {Key::overlay_font_min_zoom_percent},
+           {gettext_noop("Smallest zoom of the font (percent)")}},
+        };
+        return pages;
     }
 
     std::vector<unsigned> getStages(const Item& item)
@@ -351,7 +567,10 @@ namespace graphicsMod { namespace menu {
 
     std::string getLabel(const Item& item) { return _(item.name); }
 
-    std::string getGroupName(const std::string& group) { return _(group.c_str()); }
+    std::string getGroupName(const std::string& group)
+    {
+        return _(group == getGroups().front() ? GENERAL_GROUP : group.c_str());
+    }
 
     void writeJson(std::ostream& out, const std::vector<std::pair<std::string, std::string>>& otherKeys)
     {
@@ -395,7 +614,13 @@ namespace graphicsMod { namespace menu {
                     << (item->kind != Kind::OnOff && item->stageKey == key ? "true" : "false") << "}";
             } else
                 out << "null";
-            out << ", \"reiter\": \"" << toString(e.tab) << "\"}";
+            const Place place = getPlace(key);
+            out << ", \"reiter\": \"" << toString(e.tab) << "\", \"f6\": {\"seite\": \"" << place.page
+                << "\", \"gruppe\": ";
+            writeString(out, place.group);
+            out << ", \"name\": ";
+            writeString(out, place.name);
+            out << ", \"rang\": " << place.rank << "}}";
         }
         out << "\n ],\n \"weitere\": [";
         first = true;
