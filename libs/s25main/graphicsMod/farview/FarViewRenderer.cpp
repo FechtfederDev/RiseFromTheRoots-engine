@@ -7,6 +7,7 @@
 #include "graphicsMod/farview/FarViewEconomy.h"
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "graphicsMod/farview/FarViewMilitary.h"
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 
 namespace graphicsMod::farView {
@@ -22,9 +23,15 @@ const Renderer* getRenderer(const View view)
     static MilitaryRenderer military(0.f, 0.f);
     static EconomyRenderer economy(0.f, 0.f);
     static goods::GoodsRenderer goodsPlan(0.f);
+    static militaryPlan::PlanRenderer militaryPlan(militaryPlan::Params{});
     switch(view)
     {
         case View::Military:
+            if(showsMilitaryPlan())
+            {
+                militaryPlan = militaryPlan::PlanRenderer(militaryPlan::getParams());
+                return &militaryPlan;
+            }
             military = MilitaryRenderer(static_cast<float>(reg::value(reg::Key::far_view_heat_radius)), getOpacity(),
                                         static_cast<MilitaryLook>(reg::value(reg::Key::far_view_military_look)));
             return &military;

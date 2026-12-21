@@ -60,7 +60,10 @@ bool showsRoadLight();
 bool showsBlueprint();
 /// The goods and roads view is shown as a plan (register far_view_goods_plan): on the map of the blueprint view
 bool showsGoodsPlan();
-/// The map is the slate blue plan of the blueprint view: in that view or in the goods and roads view as a plan
+/// The military view is shown as a plan (register far_view_military_plan): on the map of the blueprint view
+bool showsMilitaryPlan();
+/// The map is the slate blue plan of the blueprint view: in that view, in the goods and roads view or in the military
+/// view as a plan
 bool showsPlanLook();
 
 /// What a view shows is shown for the own land only, never for that of others (allies count as others for now): true

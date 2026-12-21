@@ -1,0 +1,177 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "Loader.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/farview/FarViewMilitary.h"
+#include "graphicsMod/farview/FarViewMode.h"
+#include "graphicsMod/frame/FrameContext.h"
+#include "graphicsMod/maplook/MapLook.h"
+#include "ogl/glArchivItem_Bitmap.h"
+#include "gameData/BuildingProperties.h"
+#include <algorithm>
+#include <cmath>
+
+namespace graphicsMod::farView::militaryPlan {
+
+namespace {
+    /// The light under a building: its radius in nodes with a single private and how much it grows to the full power,
+    /// and its share with a single private and at the full power (a white of 1 would wash out the ground)
+    constexpr float GLOW_LEAST_NODES = 1.2f;
+    constexpr float GLOW_GROWTH_NODES = 1.8f;
+    constexpr float GLOW_LEAST_SHARE = 0.3f;
+    constexpr float GLOW_FULL_SHARE = 0.8f;
+    constexpr unsigned GLOW_COLOR = 0xFFFFFFFF;
+    /// The light rises from the ground round the foot (a little above it: the middle of the base)
+    constexpr float GLOW_UP = 6.f;
+    /// The band of a catapult: brick red, it is the reach of danger
+    constexpr unsigned BAND_COLOR = 0xFFD2643C;
+    /// A soldier walking: a light the size of a carried ware (FarViewGoods) round his body
+    constexpr float SOLDIER_RADIUS_NODES = 0.7f;
+    constexpr float SOLDIER_SHARE = 0.9f;
+    constexpr unsigned SOLDIER_COLOR = 0xFFF4F6FF;
+    constexpr float SOLDIER_UP = 10.f;
+    /// The first of the bitmaps of the ranks in the map textures (as the window of a military building draws them)
+    constexpr unsigned RANK_TEXTURE = 2321;
+    /// Pixels of the screen between two symbols of the troops and between the row of them and the building below
+    constexpr float SYMBOL_GAP_PX = 1.f;
+    constexpr float SYMBOL_LIFT_PX = 6.f;
+
+    struct Troops
+    {
+        PointF top;
+        std::array<unsigned, NUM_RANKS> soldiersByRank;
+    };
+    std::vector<Troops>& frameTroops()
+    {
+        static std::vector<Troops> troops;
+        return troops;
+    }
+} // namespace
+
+Params getParams()
+{
+    const auto share = [](const reg::Key key) { return static_cast<float>(reg::value(key)) / 100.f; };
+    return Params{share(reg::Key::far_view_military_glow_percent), share(reg::Key::far_view_military_band_percent),
+                  share(reg::Key::far_view_military_troops_percent)};
+}
+
+bool isMilitaryType(const BuildingType type)
+{
+    return BuildingProperties::isMilitary(type) || type == BuildingType::Catapult || type == BuildingType::LookoutTower;
+}
+
+bool isHighlighted(const unsigned viewerId, const unsigned ownerId, const BuildingType type)
+{
+    return isOwnLand(viewerId, ownerId + 1u) && isMilitaryType(type);
+}
+
+std::vector<Spot> PlanRenderer::getSpots(const BuildingFacts& building) const
+{
+    switch(building.kind)
+    {
+        case BuildingFacts::Kind::Military:
+        {
+            const float power = getMilitaryStrength(building.soldiersByRank);
+            if(power <= 0.f || params_.glow <= 0.f)
+                return {};
+            return {Spot{building.x, building.y - GLOW_UP, (GLOW_LEAST_NODES + GLOW_GROWTH_NODES * power) * NODE_WIDTH,
+                         params_.glow * (GLOW_LEAST_SHARE + ((GLOW_FULL_SHARE - GLOW_LEAST_SHARE) * power)),
+                         GLOW_COLOR}};
+        }
+        case BuildingFacts::Kind::Catapult:
+            return {Spot{building.x, building.y, CATAPULT_REACH_NODES, params_.band, BAND_COLOR, SpotKind::Band}};
+        case BuildingFacts::Kind::Production:
+        case BuildingFacts::Kind::Chain: break;
+    }
+    return {};
+}
+
+Spot getSoldierSpot(const float x, const float y)
+{
+    return Spot{x, y - SOLDIER_UP, SOLDIER_RADIUS_NODES * NODE_WIDTH, SOLDIER_SHARE, SOLDIER_COLOR};
+}
+
+std::vector<SymbolPlace> getSymbolPlaces(const PointF& top, const std::array<unsigned, NUM_RANKS>& soldiersByRank,
+                                         const float width, const float step)
+{
+    std::vector<SymbolPlace> places;
+    unsigned count = 0;
+    for(const unsigned soldiers : soldiersByRank)
+        count += soldiers;
+    if(count == 0)
+        return places;
+    const float rowWidth = width + step * static_cast<float>(count - 1);
+    float x = top.x - (rowWidth / 2.f) + (width / 2.f);
+    for(unsigned rank = NUM_RANKS; rank-- > 0;)
+    {
+        for(unsigned i = 0; i < soldiersByRank[rank]; i++)
+        {
+            places.push_back(SymbolPlace{rank, PointF(x, top.y)});
+            x += step;
+        }
+    }
+    return places;
+}
+
+void beginFrame()
+{
+    frameTroops().clear();
+}
+
+float getTopHeight(const BuildingQuality size)
+{
+    switch(size)
+    {
+        case BuildingQuality::Castle:
+        case BuildingQuality::Harbor: return 60.f;
+        case BuildingQuality::House: return 44.f;
+        case BuildingQuality::Nothing:
+        case BuildingQuality::Flag:
+        case BuildingQuality::Mine:
+        case BuildingQuality::Hut: return 32.f;
+    }
+    return 32.f;
+}
+
+void addTroops(const PointF& top, const std::array<unsigned, NUM_RANKS>& soldiersByRank)
+{
+    frameTroops().push_back(Troops{top, soldiersByRank});
+}
+
+void drawTroops(const frame::FrameContext& context)
+{
+    const float scale = getParams().troopsScale;
+    if(!showsMilitaryPlan() || frameTroops().empty() || scale <= 0.f || !mapLook::isGlowing(context))
+        return;
+    // The symbols keep the size of the window of a building: one pixel of a bitmap is scale pixels of the interface
+    const float perPixel = scale / context.world.zoom;
+    std::array<glArchivItem_Bitmap*, NUM_RANKS> bitmaps{};
+    for(unsigned rank = 0; rank < NUM_RANKS; rank++)
+        bitmaps[rank] = LOADER.getMapImage(RANK_TEXTURE + rank);
+    const glArchivItem_Bitmap* widest = *std::ranges::max_element(
+      bitmaps, [](const auto* a, const auto* b) { return (a ? a->getWidth() : 0) < (b ? b->getWidth() : 0); });
+    if(!widest)
+        return;
+    const float width = static_cast<float>(widest->getWidth()) * perPixel;
+    const float step = width + SYMBOL_GAP_PX * perPixel;
+    for(const Troops& troops : frameTroops())
+    {
+        for(const SymbolPlace& place : getSymbolPlaces(troops.top, troops.soldiersByRank, width, step))
+        {
+            glArchivItem_Bitmap* bmp = bitmaps[place.rank];
+            if(!bmp)
+                continue;
+            const Extent size(static_cast<unsigned>(std::lround(static_cast<float>(bmp->getWidth()) * perPixel)),
+                              static_cast<unsigned>(std::lround(static_cast<float>(bmp->getHeight()) * perPixel)));
+            const DrawPoint origin(
+              static_cast<int>(std::lround(place.centre.x - (static_cast<float>(size.x) / 2.f))),
+              static_cast<int>(std::lround(place.centre.y - (SYMBOL_LIFT_PX * perPixel) - static_cast<float>(size.y))));
+            bmp->drawFull(Rect(origin, size));
+        }
+    }
+}
+
+} // namespace graphicsMod::farView::militaryPlan

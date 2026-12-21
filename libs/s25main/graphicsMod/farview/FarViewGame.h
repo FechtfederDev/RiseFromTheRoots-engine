@@ -75,8 +75,22 @@ private:
     bool isLit_ = false;
 };
 
+/// GameWorldView draws a figure at pos: in the military view as a plan an own soldier walking (to a building, to an
+/// attack, to defend) keeps his colour and glows. While it lives, what is drawn is highlighted.
+class SoldierScope
+{
+public:
+    SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos);
+    ~SoldierScope();
+    SoldierScope(const SoldierScope&) = delete;
+    SoldierScope& operator=(const SoldierScope&) = delete;
+
+private:
+    bool isLit_ = false;
+};
+
 /// The object is one of the buildings the plan look of the far view highlights for the viewer (a player number): an
-/// own building of the goods chosen in the view
+/// own building of the goods chosen in the view, or an own military building in the military view as a plan
 bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
 
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and

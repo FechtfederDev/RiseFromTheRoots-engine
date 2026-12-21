@@ -1,0 +1,83 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include "graphicsMod/farview/FarViewRenderer.h"
+#include "gameTypes/BuildingQuality.h"
+#include "gameTypes/BuildingType.h"
+#include <array>
+#include <vector>
+
+namespace graphicsMod::frame {
+struct FrameContext;
+}
+
+/// The military view as a plan (register far_view_military_plan): on the slate blue map of the blueprint view the own
+/// military buildings are highlighted, glow white from below by the power of their troops, the catapults show their
+/// reach as a band and the troops of a building stand over it as the symbols of their ranks. Own soldiers walking glow
+/// like the wares of the goods and roads view.
+///
+/// Display only: what is shown is read of the buildings and soldiers of the viewer, nothing of other players.
+namespace graphicsMod::farView::militaryPlan {
+
+/// Reach of a catapult in nodes: it throws at buildings fewer than 14 nodes away (nofCatapultMan), so the band ends
+/// halfway between the farthest node it reaches and the first it does not
+constexpr float CATAPULT_REACH_NODES = 13.5f;
+
+/// The values of the settings in their units
+struct Params
+{
+    float glow;        ///< "far_view_military_glow_percent" as a share
+    float band;        ///< "far_view_military_band_percent" as a share
+    float troopsScale; ///< "far_view_military_troops_percent" as a share of the size of the symbols
+};
+Params getParams();
+
+/// The type of building belongs to the military view: the military buildings, the catapult and the lookout tower
+bool isMilitaryType(BuildingType type);
+/// The building is highlighted in the military view as a plan: it belongs to the viewer (owner and viewer are player
+/// numbers) and is of a military type. What others own is never highlighted.
+bool isHighlighted(unsigned viewerId, unsigned ownerId, BuildingType type);
+
+/// The spots of the military view as a plan: a white light on the ground under a military building, the stronger and
+/// wider the more power its troops have (getMilitaryStrength), and the band of the reach of a catapult
+class PlanRenderer final : public Renderer
+{
+public:
+    explicit PlanRenderer(const Params& params) : params_(params) {}
+    std::vector<Spot> getSpots(const BuildingFacts& building) const override;
+
+private:
+    Params params_;
+};
+
+/// The light of an own soldier walking at (x, y), its foot as drawn
+Spot getSoldierSpot(float x, float y);
+
+/// A symbol of a soldier over a building: the rank and the middle of its bitmap, in pixels of the world
+struct SymbolPlace
+{
+    unsigned rank;
+    PointF centre;
+};
+/// The symbols of the troops of a building in a row centred over top (the highest ranks first, as the window of the
+/// building lists them), each width wide and the next one step further
+std::vector<SymbolPlace> getSymbolPlaces(const PointF& top, const std::array<unsigned, NUM_RANKS>& soldiersByRank,
+                                         float width, float step);
+
+/// The height of the top of a building of a size above its foot, in pixels of the world: where its troops stand (a
+/// hut and a mine are some 40 pixels high, a house 55, a castle and a harbour 75)
+float getTopHeight(BuildingQuality size);
+
+/// The frame starts: no troops yet
+void beginFrame();
+/// A highlighted military building of the viewer drawn now, the top of its body at top in pixels of the world
+void addTroops(const PointF& top, const std::array<unsigned, NUM_RANKS>& soldiersByRank);
+/// Draws the symbols of the troops added this frame over their buildings, after the map look (in the coordinates of
+/// the world view; their size stays that of the window of a building whatever the zoom)
+void drawTroops(const frame::FrameContext& context);
+
+} // namespace graphicsMod::farView::militaryPlan

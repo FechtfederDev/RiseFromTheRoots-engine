@@ -309,7 +309,8 @@ Params getParams()
 
 GoldRoads::GoldRoads(const GameWorldViewer& viewer)
 {
-    if(!showsPlanLook())
+    // (the military view as a plan has no gold roads: they would join all its buildings)
+    if(!showsBlueprint() && !showsGoodsPlan())
         return;
     Cache& c = cache();
     const GameWorldBase& world = viewer.getWorld();

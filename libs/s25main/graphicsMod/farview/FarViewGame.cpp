@@ -12,11 +12,13 @@
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
+#include "figures/noFigure.h"
 #include "figures/nofCarrier.h"
 #include "figures/nofPassiveSoldier.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/farview/FarViewBlueprint.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
@@ -111,6 +113,8 @@ namespace {
         switch(current())
         {
             case View::Military:
+                if(showsMilitaryPlan())
+                    return militaryPlan::CATAPULT_REACH_NODES * NODE_WIDTH;
                 return (reg::value(reg::Key::far_view_military_look) == 0 ?
                           static_cast<float>(reg::value(reg::Key::far_view_heat_radius)) :
                           AURA_REACH_NODES)
@@ -156,9 +160,50 @@ namespace {
     }
 } // namespace
 
+namespace {
+    /// The military view as a plan: the light and the band of the own military buildings and catapults, the troops for
+    /// the symbols over them
+    void observeMilitary(const frame::FrameContext& context, const GameWorldBase& world, const noBase& object,
+                         const DrawPoint& pos)
+    {
+        if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+            return;
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        if(!militaryPlan::isHighlighted(context.world.viewer->getPlayerId(), building.getPlayer(),
+                                        building.getBuildingType()))
+            return;
+        BuildingFacts facts;
+        if(object.getGOT() == GO_Type::NobMilitary)
+        {
+            facts = getMilitaryFacts(static_cast<const nobMilitary&>(object));
+            militaryPlan::addTroops(PointF(static_cast<float>(pos.x),
+                                           static_cast<float>(pos.y) - militaryPlan::getTopHeight(building.getSize())),
+                                    facts.soldiersByRank);
+        } else if(building.getBuildingType() == BuildingType::Catapult)
+            facts.kind = BuildingFacts::Kind::Catapult;
+        else
+            return;
+        const Renderer* renderer = getRenderer(View::Military);
+        if(!renderer)
+            return;
+        facts.x = static_cast<float>(pos.x);
+        facts.y = static_cast<float>(pos.y);
+        facts.color = world.getPlayer(building.getPlayer()).color;
+        for(const Spot& spot : renderer->getSpots(facts))
+            overlay::add(spot);
+    }
+} // namespace
+
 bool isHighlightedBuilding(const unsigned viewerId, const noBase& object)
 {
     // (called for every object drawn: the cheap tests first)
+    if(showsMilitaryPlan())
+    {
+        if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)
+            return false;
+        const auto& building = static_cast<const noBaseBuilding&>(object);
+        return militaryPlan::isHighlighted(viewerId, building.getPlayer(), building.getBuildingType());
+    }
     if(showsGoodsPlan())
     {
         if(!isBuilding(object.getGOT()))
@@ -267,6 +312,33 @@ bool glowsFlags()
     return showsRoadLight();
 }
 
+SoldierScope::SoldierScope(const frame::FrameContext& context, const noBase& figure, const DrawPoint& pos)
+{
+    // (called for every figure drawn: the cheap tests first)
+    if(!showsMilitaryPlan() || !context.world.viewer || !mapLook::isGlowing(context))
+        return;
+    switch(figure.getGOT())
+    {
+        case GO_Type::NofAttacker:
+        case GO_Type::NofDefender:
+        case GO_Type::NofAggressivedefender:
+        case GO_Type::NofPassivesoldier: break;
+        default: return;
+    }
+    // Only the own soldiers: where those of others walk is no business of the viewer
+    isLit_ = isOwnLand(context.world.viewer->getPlayerId(), static_cast<const noFigure&>(figure).getPlayer() + 1u);
+    if(!isLit_)
+        return;
+    mapLook::setHighlight(true);
+    overlay::add(militaryPlan::getSoldierSpot(static_cast<float>(pos.x), static_cast<float>(pos.y)));
+}
+
+SoldierScope::~SoldierScope()
+{
+    if(isLit_)
+        mapLook::setHighlight(false);
+}
+
 bool hidesObject(const frame::FrameContext& context, const captureMask::Layer layer)
 {
     return (layer == captureMask::Layer::Tree || layer == captureMask::Layer::Nature) && showsPlanLook()
@@ -280,6 +352,11 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
     if(showsGoodsPlan() && context.world.viewer)
     {
         observeChain(context, world, object, pos);
+        return;
+    }
+    if(showsMilitaryPlan() && context.world.viewer)
+    {
+        observeMilitary(context, world, object, pos);
         return;
     }
     if(object.getGOT() != GO_Type::NobMilitary && object.getGOT() != GO_Type::NobUsual)

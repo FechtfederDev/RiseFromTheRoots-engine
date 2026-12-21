@@ -10,6 +10,7 @@
 #include "graphicsMod/ViewVisibility.h"
 #include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewMilitaryPlan.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/maplook/MapLook.h"
@@ -61,6 +62,7 @@ bool DrawScope::beginObjects()
     profile_.emplace(frameProfile::Objects);
     const bool drawObjects = objectHook::beginObjects(view_);
     farView::goods::beginFrame();
+    farView::militaryPlan::beginFrame();
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
         farView::observeSurroundings(frame::current(), view_.getWorld(), view_.getViewer().getTerrainRenderer(),
@@ -80,6 +82,8 @@ void DrawScope::endObjects()
     // The threads of the goods and roads view over the map
     farView::goods::drawThreads(frame::current(), view_.getWorld());
     mapLook::endObjects();
+    // The symbols of the troops of the military view over the map (after the sprites of the map look are collected)
+    farView::militaryPlan::drawTroops(frame::current());
     profile_.emplace(frameProfile::Gui);
 }
 

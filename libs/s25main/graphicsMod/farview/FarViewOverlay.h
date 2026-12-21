@@ -47,6 +47,10 @@ unsigned getNumLines(float power);
 /// as a rounded hexagon (a node is 56 pixels wide and 28 high, the rows stand half a node apart). The shader has the
 /// same measure.
 float getReachDistance(float dx, float dy);
+/// The distance of a map offset (dx, dy in world pixels) in nodes as the game counts it (World::calcDistance): a step
+/// along a row or to a neighbour in the next row each counts one, so the nodes at one distance form a hexagon, flat at
+/// the top and the bottom. The band of a reach (SpotKind::Band) has the same measure in the shader.
+float getNodeDistance(float dx, float dy);
 
 /// Sets the uniforms of the overlay of this frame in the colour program (bound): the spots moved by mapOffset (the
 /// objects are drawn this far before the map), the values of the settings and the time. No spots: only the count 0.

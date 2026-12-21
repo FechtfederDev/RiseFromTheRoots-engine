@@ -34,7 +34,8 @@ struct BuildingFacts
     {
         Military,   ///< a military building: soldiersByRank and coinsAccepted are valid
         Production, ///< a building that produces: productivity is valid
-        Chain       ///< a building in the chain of the chosen good: role, stage and stored are valid
+        Chain,      ///< a building in the chain of the chosen good: role, stage and stored are valid
+        Catapult    ///< a catapult: only where it stands
     };
     Kind kind = Kind::Production;
     /// Foot of the building in world pixels as the objects draw it
@@ -60,7 +61,8 @@ enum class SpotKind : unsigned
     Round, ///< a soft round light of the colour, on the ground only (radius in world pixels)
     Lines, ///< lines of the strength round the building like contour lines, on the ground only (radius in nodes)
     Aura,  ///< an aura of the reach with a bright edge, on the ground only (radius in nodes)
-    Mark   ///< a small mark that shines over the building too (radius in world pixels)
+    Mark,  ///< a small mark that shines over the building too (radius in world pixels)
+    Band   ///< an even band of a reach with a fixed edge, on the ground only (radius in nodes as the game counts them)
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius

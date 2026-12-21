@@ -126,6 +126,7 @@ private:
     captureMask::ScopedLayer maskLayer_;
     gbuffer::FigureScope gbuffer_;
     farView::CarrierScope carrier_;
+    farView::SoldierScope soldier_;
     std::optional<castShadow::OwnShadowScope> ownShadow_;
     /// The sails of the mill of a working miller turn smoothly
     std::optional<millSails::SailsScope> sails_;

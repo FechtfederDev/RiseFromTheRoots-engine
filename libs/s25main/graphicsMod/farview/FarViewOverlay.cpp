@@ -85,6 +85,12 @@ float getReachDistance(const float dx, const float dy)
     return std::sqrt(std::sqrt((v * v * v * v) + (h * h * h * h)));
 }
 
+float getNodeDistance(const float dx, const float dy)
+{
+    const float rows = std::abs(dy) / NODE_HEIGHT;
+    return std::max(rows, (std::abs(dx) / NODE_WIDTH) + (rows / 2.f));
+}
+
 void upload(const unsigned program, const DrawPoint& mapOffset)
 {
     const auto count = static_cast<GLint>(spots().size());

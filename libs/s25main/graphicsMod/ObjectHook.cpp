@@ -627,7 +627,8 @@ NodeScope::~NodeScope()
 
 FigureScope::FigureScope(const GameWorldBase& world, noBase& figure, const DrawPoint& pos, const MapPoint pt)
     : list_(objectList::Kind::Figure, &world, &figure, nullptr, pt, pos), maskLayer_(figureLayer(figure)),
-      gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos)
+      gbuffer_(frameContext(), world, figure, pos, pt), carrier_(frameContext(), figure, pos),
+      soldier_(frameContext(), figure, pos)
 {
     if(castShadow::isActive())
         ownShadow_.emplace(figure.getGOT() == GO_Type::Ship ? castShadow::Foot::Hull : castShadow::Foot::Origin);

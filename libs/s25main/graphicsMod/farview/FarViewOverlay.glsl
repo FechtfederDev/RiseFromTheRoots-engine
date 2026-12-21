@@ -7,7 +7,8 @@
 // Spots: fvA = (x, y in pixels of the map, radius, strength), fvB = (colour rgb, kind). Kinds: 0 a soft round light
 // on
 // the ground (radius in pixels), 1 lines of the strength (radius = reach in nodes), 2 an aura of the reach (nodes),
-// 3 a mark that shines over everything (pixels).
+// 3 a mark that shines over everything (pixels), 4 an even band of a reach with a fixed edge (radius in nodes as the
+// game counts them, strength the opacity inside of the edge).
 #ifndef GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 #define GRAPHICS_MOD_FAR_VIEW_OVERLAY_GLSL
 
@@ -64,6 +65,22 @@ float fvReach(vec2 d, out vec2 g)
     return r;
 }
 
+// Width of the fixed edge of a band in pixels of the screen, and its opacity
+const float FV_BAND_EDGE_PX = 2.0;
+const float FV_BAND_EDGE_ALPHA = 0.85;
+
+// Distance in nodes as the game counts it (World::CalcDistance, FarViewOverlay::getNodeDistance), a hexagon flat at the
+// top and the bottom; px the pixels of the map per node across its edge there
+float fvNodes(vec2 d, out float px)
+{
+    vec2 a = abs(d);
+    float rows = a.y / 28.0;
+    float across = a.x / 56.0 + rows * 0.5;
+    // (across the slanted sides a node is 56 pixels along the row and 28 down: 56 / sqrt(2) across the edge)
+    px = rows >= across ? 28.0 : 39.6;
+    return max(rows, across);
+}
+
 // Layer over: premultiplied top over the layers below
 vec4 fvOver(vec4 below, vec3 colour, float alpha)
 {
@@ -83,6 +100,10 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
     // Lines: the nearest building by its reach
     float nearR = 1e9, nearPower = 0.0, nearReach = 1.0;
     vec2 nearGrad = vec2(0.0);
+    // Bands: the signed distance of the union of all to their edge in pixels of the map (positive inside), the colour and
+    // opacity of the one reaching farthest
+    float bandSd = -1e9, bandFill = 0.0;
+    vec3 bandColour = vec3(0.0);
     for(int i = 0; i < FV_MAX; i++)
     {
         if(i >= fvCount)
@@ -106,6 +127,18 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
         }
         if(abs(d.x) > 80.0 * a.z || abs(d.y) > 40.0 * a.z)
             continue;
+        if(kind == 4)
+        {
+            float px;
+            float sd = (a.z - fvNodes(d, px)) * px;
+            if(sd > bandSd)
+            {
+                bandSd = sd;
+                bandFill = a.w;
+                bandColour = b.rgb;
+            }
+            continue;
+        }
         vec2 g;
         float r = fvReach(d, g) / a.z;
         if(kind == 2)
@@ -123,6 +156,14 @@ void fvOverlay(vec2 w, out vec4 ink, out vec3 add, out vec3 mark)
             nearReach = a.z;
             nearGrad = g;
         }
+    }
+    float screenPx = abs(planScale.x);
+    if(bandSd > -2.0 * screenPx)
+    {
+        float inside = smoothstep(-screenPx, screenPx, bandSd);
+        float rimA = inside * (1.0 - smoothstep(FV_BAND_EDGE_PX * screenPx, (FV_BAND_EDGE_PX + 1.0) * screenPx, bandSd));
+        ink = fvOver(ink, bandColour, bandFill * inside);
+        ink = fvOver(ink, bandColour, FV_BAND_EDGE_ALPHA * rimA);
     }
     // (the derivatives are taken for every pixel, outside of the branches)
     float merge = fvP.w;
