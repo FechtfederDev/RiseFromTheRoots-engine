@@ -39,7 +39,10 @@ protected:
 
 private:
     void addBottomTexts();
+    /// With the interface theme the line of the graphics mod below the version texts, both on the bottom edge
+    void PlaceBottomTexts();
 
     unsigned columnFirstId_ = 1, columnLastId_ = 0;
     int columnLeft_ = BUTTON_COLUMN_LEFT;
+    bool isModFooterShown_ = false;
 };

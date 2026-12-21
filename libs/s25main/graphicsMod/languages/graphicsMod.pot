@@ -1464,3 +1464,7 @@ msgstr ""
 #: libs/s25main/graphicsMod/assetViewer/PackContents.cpp
 msgid "Object %1%"
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiFooter.cpp
+msgid "Build #%1%"
+msgstr ""

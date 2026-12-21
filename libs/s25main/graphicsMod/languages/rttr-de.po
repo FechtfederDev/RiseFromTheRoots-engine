@@ -1464,3 +1464,7 @@ msgstr "Granit %1%"
 #: libs/s25main/graphicsMod/assetViewer/PackContents.cpp
 msgid "Object %1%"
 msgstr "Objekt %1%"
+
+#: libs/s25main/graphicsMod/ui/UiFooter.cpp
+msgid "Build #%1%"
+msgstr "Build #%1%"

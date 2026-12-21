@@ -6,6 +6,7 @@
 #include "Loader.h"
 #include "UiCharts.h"
 #include "UiFont.h"
+#include "UiFooter.h"
 #include "UiOrnament.h"
 #include "UiTheme.h"
 #include "drivers/VideoDriverWrapper.h"
@@ -49,7 +50,6 @@ namespace {
     constexpr float STROKE_GAP = 8.f;
     constexpr float ORIGIN_GAP = 10.f;
     constexpr float ORIGIN_LINE_HEIGHT = 17.f;
-    constexpr const char* NAME = "Return to the Future";
 
     /// Room of the plan drawing in parts of the desktop: right of the buttons of the title pages, which end at 335
     /// of 800, and between the title and the status line
@@ -211,7 +211,8 @@ void drawDesktopFrame(const RectF& desktop, bool hasStatusLine, float scale)
     // The pages of the main menu have room for the meander above their status line, the others not
     if(hasStatusLine)
     {
-        const float statusTop = desktop.bottom - (static_cast<float>(NormalFont->getHeight()) + STATUS_PADDING);
+        const float statusTop =
+          desktop.bottom - (static_cast<float>(uiFooter::getLineCount() * NormalFont->getHeight()) + STATUS_PADDING);
         uiPainter::fillRect(RectF(desktop.left, statusTop, desktop.right, desktop.bottom), tok::BAR);
         drawPlanLine(desktop.left, statusTop, desktop.right, statusTop, tok::LINE, scale);
         const RectF band(desktop.left, statusTop - FRIEZE_GAP - FRIEZE_HEIGHT, desktop.right, statusTop - FRIEZE_GAP);
@@ -233,7 +234,7 @@ bool drawTitle(const RectF& logo)
 {
     const float alpha = uiTheme::getEntranceAlpha();
     DrawPoint pos(static_cast<int>(logo.left), static_cast<int>(logo.top));
-    if(!uiTheme::drawLabel(uiFont::Face::Title, TITLE_SIZE, pos, NAME, FontStyle::LEFT | FontStyle::TOP,
+    if(!uiTheme::drawLabel(uiFont::Face::Title, TITLE_SIZE, pos, uiFooter::MOD_NAME, FontStyle::LEFT | FontStyle::TOP,
                            toColor(tok::TEXT)))
         return false;
     const float strokeTop = logo.top + TITLE_SIZE + STROKE_GAP;

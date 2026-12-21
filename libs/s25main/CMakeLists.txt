@@ -203,6 +203,25 @@ if(NOT WIN32)
     set(RTTR_BACKTRACE_HAS_FUNCTION ${Backtrace_FOUND})
 endif()
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/backtrace_config.h.cmake backtrace_config.h @ONLY)
+# Build number of the graphics mod in the footer of the menus (graphicsMod/ui/UiFooter). A packager sets a number that
+# grows with every version of the mod, by default it is the number of commits from RTTR_REVISION to the checkout.
+if(NOT DEFINED RTTR_GRAPHICS_MOD_BUILD)
+    set(RTTR_GRAPHICS_MOD_BUILD 0)
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+        execute_process(COMMAND ${GIT_EXECUTABLE} rev-list --count ${RTTR_REVISION}..HEAD
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+            OUTPUT_VARIABLE commitCount RESULT_VARIABLE gitResult
+            OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        if(gitResult EQUAL 0 AND commitCount MATCHES "^[0-9]+$")
+            set(RTTR_GRAPHICS_MOD_BUILD ${commitCount})
+        endif()
+    endif()
+endif()
+if(NOT RTTR_GRAPHICS_MOD_BUILD MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "RTTR_GRAPHICS_MOD_BUILD must be a number: '${RTTR_GRAPHICS_MOD_BUILD}'")
+endif()
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/graphicsMod/ui/UiFooterBuild.h.cmake graphicsModBuild.h @ONLY)
 target_include_directories(s25Main PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 
 # For clock_gettime etc. this is required on some platforms/compilers

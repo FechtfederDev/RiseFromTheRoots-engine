@@ -7,6 +7,7 @@
 #include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "UiFont.h"
+#include "UiFooter.h"
 #include "UiMenus.h"
 #include "UiOrnament.h"
 #include "UiPainter.h"
@@ -366,8 +367,10 @@ bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original
     uiPainter::fillRect(r, tok::GROUND);
     uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
     uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
-    // The main menu and its pages show the version texts of RttR in a status line at the bottom
-    uiMenus::drawDesktopFrame(r, &original == LOADER.getImageN("menu", 0), scale);
+    // The main menu and its pages show the version texts in a status line at the bottom of the part on the screen
+    const Extent visible = uiFooter::getVisibleSize(rect.getSize());
+    const RectF frame(r.left, r.top, r.left + static_cast<float>(visible.x), r.top + static_cast<float>(visible.y));
+    uiMenus::drawDesktopFrame(frame, &original == LOADER.getImageN("menu", 0), scale);
     return true;
 }
 

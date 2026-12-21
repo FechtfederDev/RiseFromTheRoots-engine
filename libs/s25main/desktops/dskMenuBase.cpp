@@ -5,9 +5,27 @@
 #include "dskMenuBase.h"
 #include "Loader.h"
 #include "RTTR_Version.h"
+#include "RescaleWindowProp.h"
+#include "controls/ctrlText.h"
 #include "graphicsMod/chronicle/ChronicleMenu.h"
+#include "graphicsMod/ui/UiFooter.h"
 #include "ogl/FontStyle.h"
+#include "ogl/glFont.h"
 #include "s25util/colors.h"
+#include <array>
+#include <limits>
+
+namespace {
+/// Columns of the footer (left, centred, right) and its bottom edge in the units of the layout of RttR (800 x 600)
+constexpr std::array<int, 3> FOOTER_COLUMNS{0, 400, 800};
+constexpr int FOOTER_BOTTOM = 600;
+constexpr std::array<unsigned, 3> RTTR_FOOTER_IDS{dskMenuBase::ID_txtVersion, dskMenuBase::ID_txtURL,
+                                                  dskMenuBase::ID_txtCopyright};
+/// The line of the graphics mod: ids after those of the menus, which some count from ID_FIRST_FREE on, and before the
+/// frame rate display, which is drawn last
+constexpr unsigned MOD_FOOTER_FIRST_ID = std::numeric_limits<unsigned>::max() - 3;
+constexpr std::array<unsigned, 3> MOD_FOOTER_IDS{MOD_FOOTER_FIRST_ID, MOD_FOOTER_FIRST_ID + 1, MOD_FOOTER_FIRST_ID + 2};
+} // namespace
 
 dskMenuBase::dskMenuBase() : Desktop(LOADER.getImageN("menu", 0))
 {
@@ -21,16 +39,51 @@ dskMenuBase::dskMenuBase(glArchivItem_Bitmap* background) : Desktop(background)
 
 void dskMenuBase::addBottomTexts()
 {
-    addFormattedText(ID_txtVersion, DrawPoint(0, 600), "Return To The Roots - %1%", COLOR_YELLOW,
-                     FontStyle::LEFT | FontStyle::BOTTOM, NormalFont)
+    addFormattedText(ID_txtVersion, DrawPoint(FOOTER_COLUMNS[0], FOOTER_BOTTOM), "Return To The Roots - %1%",
+                     COLOR_YELLOW, FontStyle::LEFT | FontStyle::BOTTOM, NormalFont)
       % rttr::version::getReadableVersion();
-    addText(ID_txtURL, DrawPoint(400, 600), "http://www.siedler25.org", COLOR_GREEN,
+    addText(ID_txtURL, DrawPoint(FOOTER_COLUMNS[1], FOOTER_BOTTOM), "http://www.siedler25.org", COLOR_GREEN,
             FontStyle::CENTER | FontStyle::BOTTOM, NormalFont);
-    addFormattedText(ID_txtCopyright, DrawPoint(800, 600),
+    addFormattedText(ID_txtCopyright, DrawPoint(FOOTER_COLUMNS[2], FOOTER_BOTTOM),
                      "\xC2\xA9"
                      " 2005 - %s Settlers Freaks",
                      COLOR_YELLOW, FontStyle::RIGHT | FontStyle::BOTTOM, NormalFont)
       % rttr::version::getYear();
+
+    const graphicsMod::uiFooter::Line modLine = graphicsMod::uiFooter::getModLine();
+    addText(MOD_FOOTER_IDS[0], DrawPoint(FOOTER_COLUMNS[0], FOOTER_BOTTOM), modLine.left, COLOR_YELLOW,
+            FontStyle::LEFT | FontStyle::BOTTOM, NormalFont)
+      ->setVisible(false);
+    addText(MOD_FOOTER_IDS[1], DrawPoint(FOOTER_COLUMNS[1], FOOTER_BOTTOM), modLine.center, COLOR_GREEN,
+            FontStyle::CENTER | FontStyle::BOTTOM, NormalFont)
+      ->setVisible(false);
+    addText(MOD_FOOTER_IDS[2], DrawPoint(FOOTER_COLUMNS[2], FOOTER_BOTTOM), modLine.right, COLOR_YELLOW,
+            FontStyle::RIGHT | FontStyle::BOTTOM, NormalFont)
+      ->setVisible(false);
+    PlaceBottomTexts();
+}
+
+void dskMenuBase::PlaceBottomTexts()
+{
+    const bool isShown = graphicsMod::uiFooter::isShown();
+    // Without the theme the texts of RttR stay where RttR puts them
+    if(!isShown && !isModFooterShown_)
+        return;
+    isModFooterShown_ = isShown;
+    // From the current size: with the theme the part of the desktop on the screen, else the places of RttR
+    const Extent size = isShown ? graphicsMod::uiFooter::getVisibleSize(getSize()) : getSize();
+    const graphicsMod::uiFooter::Placement placement =
+      graphicsMod::uiFooter::getPlacement(static_cast<int>(size.y), static_cast<int>(NormalFont->getHeight()));
+    const int rttrBottom =
+      isShown ? placement.rttrBottom : ScaleWindowPropUp::scale(DrawPoint(0, FOOTER_BOTTOM), size).y;
+    for(unsigned i = 0; i < FOOTER_COLUMNS.size(); ++i)
+    {
+        const int left = ScaleWindowPropUp::scale(DrawPoint(FOOTER_COLUMNS[i], 0), size).x;
+        getCtrl<Window>(RTTR_FOOTER_IDS[i])->setPos(DrawPoint(left, rttrBottom));
+        auto* modText = getCtrl<Window>(MOD_FOOTER_IDS[i]);
+        modText->setPos(DrawPoint(left, placement.modBottom));
+        modText->setVisible(isShown);
+    }
 }
 
 void dskMenuBase::SetButtonColumn(unsigned firstId, unsigned lastId)
@@ -42,6 +95,7 @@ void dskMenuBase::SetButtonColumn(unsigned firstId, unsigned lastId)
 void dskMenuBase::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
+    PlaceBottomTexts();
     // The graphics mod moves the column to the left edge while it draws the settlement chronicle beside it
     const int columnLeft = graphicsMod::chronicleMenu::getButtonColumnLeft(BUTTON_COLUMN_LEFT);
     if(columnLeft == columnLeft_)

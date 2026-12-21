@@ -1,0 +1,53 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "Point.h"
+#include <string>
+
+/// Footer of the menus in the interface theme: below the version texts of RttR a line of the graphics mod with its
+/// name and build, its project page and its copyright, in the same three columns. Both lines sit on the bottom edge of
+/// the part of the desktop on the screen at every size, the line of RttR above the one of the mod. Without the theme
+/// the menus keep the footer of RttR unchanged.
+namespace graphicsMod::uiFooter {
+
+/// Name of the graphics mod
+constexpr const char* MOD_NAME = "Return to the Future";
+/// Author, the holder of the copyright
+constexpr const char* AUTHOR = "FechtfederDev";
+/// Year of the first version, the start of the years of the copyright
+constexpr int FIRST_YEAR = 2026;
+/// Project page; a placeholder until the project is published
+constexpr const char* PROJECT_URL = "https://github.com/TBD/return-to-the-future";
+
+/// Number of the build of the mod, set when building (CMake option RTTR_GRAPHICS_MOD_BUILD)
+unsigned getBuildNumber();
+
+/// The three texts of a footer line: left, centred, right
+struct Line
+{
+    std::string left, center, right;
+};
+/// The line of the mod: name and build, project page, copyright from FIRST_YEAR to the year of the build
+Line getModLine();
+/// Years of the copyright: the first year alone, or the first and the last as RttR writes them ("2026 - 2027")
+std::string getCopyrightYears(int firstYear, int lastYear);
+
+/// The footer has the line of the mod: the interface theme is active
+bool isShown();
+/// Number of lines of the footer: the line of RttR, with the theme the line of the mod below it
+unsigned getLineCount();
+/// Part of a desktop on the screen. A desktop is at least 800 x 600 (WindowManager), with a large GUI scale the screen
+/// may be smaller (a window on a 4K screen at 250 %, the Steam Deck), its right and bottom part are then not visible.
+Extent getVisibleSize(const Extent& desktopSize);
+/// Bottom edges of the two lines on a desktop of the given height, in units of the desktop: the line of the mod on the
+/// bottom edge, the line of RttR right above it
+struct Placement
+{
+    int rttrBottom, modBottom;
+};
+Placement getPlacement(int desktopHeight, int lineHeight);
+
+} // namespace graphicsMod::uiFooter
