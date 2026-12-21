@@ -22,11 +22,15 @@ namespace {
     /// The windows at the left edge of the screen, the window of the view shown
     constexpr Window makeLeftWindow(void (*draw)(const GamePlayer&),
                                     bool (*onLeftDown)(const Position&, GameWorldViewer&),
+                                    bool (*onMouseMove)(const Position&, const GamePlayer&),
+                                    bool (*onLeftUp)(const MouseCoords&, const GamePlayer&),
                                     std::optional<Rect> (*getLeftFrame)(const Extent&))
     {
         Window window;
         window.draw = draw;
         window.onLeftDown = onLeftDown;
+        window.onMouseMove = onMouseMove;
+        window.onLeftUp = onLeftUp;
         window.getLeftFrame = getLeftFrame;
         return window;
     }
@@ -57,40 +61,44 @@ namespace {
     {
         if(!goodsPanel::isShown())
             return std::nullopt;
-        return goodsPanel::getLayout(screenSize).frame;
+        return goodsPanel::getFrame(screenSize);
     }
 
     std::optional<Rect> getMilitaryFrame(const Extent& screenSize)
     {
         if(!militaryPanel::isShown())
             return std::nullopt;
-        std::array<bool, militaryPanel::NUM_SETTINGS> isSettingShown{};
-        isSettingShown.fill(true);
-        return militaryPanel::getLayout(screenSize, isSettingShown).frame;
+        return militaryPanel::getFrame(screenSize);
     }
 
     std::optional<Rect> getEconomyFrame(const Extent& screenSize)
     {
         if(!economyPanel::isShown())
             return std::nullopt;
-        return economyPanel::getLayout(screenSize, {}).frame;
+        return economyPanel::getFrame(screenSize);
     }
 } // namespace
 
 constexpr std::array<Window, NUM_WINDOWS> WINDOWS = {
   makeLeftWindow(
-    goodsPanel::draw, [](const Position& pos, GameWorldViewer&) { return goodsPanel::onClick(pos); }, getGoodsFrame),
+    goodsPanel::draw, [](const Position& pos, GameWorldViewer&) { return goodsPanel::onLeftDown(pos); },
+    [](const Position& pos, const GamePlayer&) { return goodsPanel::onMouseMove(pos); },
+    [](const MouseCoords&, const GamePlayer&) { return goodsPanel::onLeftUp(); }, getGoodsFrame),
   makeSideWindow(
     SideWindow::Transport, sidePanel::draw,
     [](const Position& pos, GameWorldViewer& viewer) { return sidePanel::onLeftDown(pos, viewer.getPlayer()); },
     sidePanel::onMouseMove,
     [](const MouseCoords& mc, const GamePlayer& player) { return sidePanel::onLeftUp(mc.pos, player); },
     sidePanel::isOpen, sidePanel::setOpen),
-  makeLeftWindow(militaryPanel::draw, militaryPanel::onClick, getMilitaryFrame),
+  makeLeftWindow(
+    militaryPanel::draw, militaryPanel::onLeftDown,
+    [](const Position& pos, const GamePlayer&) { return militaryPanel::onMouseMove(pos); },
+    [](const MouseCoords&, const GamePlayer&) { return militaryPanel::onLeftUp(); }, getMilitaryFrame),
   makeLeftWindow(
     economyPanel::draw,
-    [](const Position& pos, GameWorldViewer& viewer) { return economyPanel::onClick(pos, viewer.getPlayer()); },
-    getEconomyFrame),
+    [](const Position& pos, GameWorldViewer& viewer) { return economyPanel::onLeftDown(pos, viewer.getPlayer()); },
+    [](const Position& pos, const GamePlayer&) { return economyPanel::onMouseMove(pos); },
+    [](const MouseCoords&, const GamePlayer&) { return economyPanel::onLeftUp(); }, getEconomyFrame),
   makeSideWindow(
     SideWindow::Distribution, distribution::draw,
     [](const Position& pos, GameWorldViewer& viewer) { return distribution::onLeftDown(pos, viewer.getPlayer()); },

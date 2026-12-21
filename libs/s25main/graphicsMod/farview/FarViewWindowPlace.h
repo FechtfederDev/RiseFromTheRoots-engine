@@ -8,10 +8,10 @@
 #include <cstdint>
 #include <optional>
 
-/// The place of a window of the views that opens on demand (statistics, distribution, transport order): the player
-/// moves it by its title bar as the windows of the game and, if it may, draws it larger at its edges and corners up to
-/// the screen less a margin all round. It keeps where he left it for the session (shown state of the interface, nothing
-/// of the game, not saved) and stays inside the screen, also when the screen gets smaller.
+/// The place of a window of the views (the windows at the left of the views, statistics, distribution, transport
+/// order): the player moves it by its title bar as the windows of the game and, if it may, draws it larger at its edges
+/// and corners up to the screen less a margin all round. It keeps where he left it for the session (shown state of the
+/// interface, nothing of the game, not saved) and stays inside the screen, also when the screen gets smaller.
 namespace graphicsMod::farView {
 
 /// What a press of the mouse on a window drags

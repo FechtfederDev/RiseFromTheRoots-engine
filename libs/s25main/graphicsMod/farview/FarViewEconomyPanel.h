@@ -7,6 +7,7 @@
 #include "Point.h"
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewChainDepth.h"
+#include "graphicsMod/farview/FarViewWindowPlace.h"
 #include "gameTypes/BuildingType.h"
 #include <optional>
 #include <vector>
@@ -43,7 +44,12 @@ struct Layout
     Rect statisticsButton;
 };
 /// The window with the types for a screen of this size, floating a little off its left edge and centred in its height
-Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types);
+/// unless the player moved it to place
+Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types,
+                 const WindowPlace& place = WindowPlace());
+/// The frame of the window without types on a screen of this size where it stands now, moved or not: as wide as with
+/// them
+Rect getFrame(const Extent& screenSize);
 
 /// What a click hits: a type, the heading, the window elsewhere or nothing of it
 struct Hit
@@ -74,7 +80,12 @@ bool isShown();
 std::optional<BuildingType> getHovered(const GamePlayer& player);
 /// Draws the window with the buildings of player, if it is shown
 void draw(const GamePlayer& player);
-/// Chooses what a click hits; true if it is inside the window (the click is used up)
-bool onClick(const Position& pos, const GamePlayer& player);
+/// Chooses what a click hits or begins to move the window by its title bar; true if it is inside the window (the click
+/// is used up). The heading of the chain in the title bar highlights all again when it is let go without a move.
+bool onLeftDown(const Position& pos, const GamePlayer& player);
+/// Moves the window dragged by its title bar; true while it is dragged
+bool onMouseMove(const Position& pos);
+/// Lets go of the window; true if it was dragged
+bool onLeftUp();
 
 } // namespace graphicsMod::farView::economyPanel

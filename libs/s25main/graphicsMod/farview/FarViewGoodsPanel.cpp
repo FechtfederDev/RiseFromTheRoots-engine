@@ -65,6 +65,8 @@ namespace {
     /// Width of the number before the name of a building of the chain
     constexpr int CHAIN_COUNT_WIDTH = 22;
 
+    WindowPlace place_;
+
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
     void drawHeading(const Heading& heading)
@@ -169,7 +171,7 @@ namespace {
     }
 } // namespace
 
-Layout getLayout(const Extent& screenSize)
+Layout getLayout(const Extent& screenSize, const WindowPlace& place)
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
@@ -254,7 +256,7 @@ Layout getLayout(const Extent& screenSize)
     layout.statisticsButton = panels::getStatisticsButton(PAD, innerWidth, y);
     y += static_cast<int>(panels::STATISTICS_BUTTON_SIZE.y);
     const int height = y + PAD;
-    layout.frame = panels::getFrame(screenSize, Extent(width, height));
+    layout.frame = place.getFrame(screenSize, panels::getFrame(screenSize, Extent(width, height)));
     const Position offset = layout.frame.getOrigin();
     for(Heading& heading : layout.headings)
         heading.rect.move(offset);
@@ -270,6 +272,11 @@ Layout getLayout(const Extent& screenSize)
     depthArea.move(offset);
     layout.depth = chainDepth::getLayout(depthArea, chainDepth::Chain::Goods);
     return layout;
+}
+
+Rect getFrame(const Extent& screenSize)
+{
+    return getLayout(screenSize, place_).frame;
 }
 
 Hit getHit(const Layout& layout, const Position& pos)
@@ -321,7 +328,7 @@ void draw(const GamePlayer& player)
 {
     if(!isShown())
         return;
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), place_);
     panels::drawFrame(layout.frame);
     panels::drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
     chainDepth::draw(layout.depth, player.nation,
@@ -341,11 +348,11 @@ void draw(const GamePlayer& player)
     chainDepth::drawTooltip(layout.depth);
 }
 
-bool onClick(const Position& pos)
+bool onLeftDown(const Position& pos)
 {
     if(!isShown())
         return false;
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), place_);
     const Hit hit = getHit(layout, pos);
     if(hit.good)
         goods::toggleGood(*hit.good);
@@ -359,7 +366,19 @@ bool onClick(const Position& pos)
         panels::setOpen(SideWindow::Transport, !panels::isOpen(SideWindow::Transport));
     else if(hit.isStatisticsButton)
         statistics::setOpen(!statistics::isOpen());
+    else if(hit.isInside)
+        place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.settingsHeading), pos);
     return hit.isInside;
+}
+
+bool onMouseMove(const Position& pos)
+{
+    return followMouse(place_, pos, isShown());
+}
+
+bool onLeftUp()
+{
+    return place_.stopDrag();
 }
 
 } // namespace graphicsMod::farView::goodsPanel

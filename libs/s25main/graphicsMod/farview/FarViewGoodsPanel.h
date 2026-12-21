@@ -8,6 +8,7 @@
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewChainDepth.h"
 #include "graphicsMod/farview/FarViewGoods.h"
+#include "graphicsMod/farview/FarViewWindowPlace.h"
 #include "gameTypes/GoodTypes.h"
 #include <optional>
 #include <vector>
@@ -59,8 +60,11 @@ struct Layout
     /// Under all the button that opens and closes the window of the statistics (FarViewStatistics)
     Rect statisticsButton;
 };
-/// The window for a screen of this size, floating a little off its left edge and centred in its height
-Layout getLayout(const Extent& screenSize);
+/// The window for a screen of this size, floating a little off its left edge and centred in its height unless the
+/// player moved it to place
+Layout getLayout(const Extent& screenSize, const WindowPlace& place = WindowPlace());
+/// The frame of the window on a screen of this size where it stands now, moved or not
+Rect getFrame(const Extent& screenSize);
 
 /// What a click hits: a good, a category, the window elsewhere or nothing of it
 struct Hit
@@ -83,8 +87,12 @@ unsigned getAmount(const GamePlayer& player, GoodType good);
 unsigned getChainCount(const GamePlayer& player, BuildingType type);
 /// Draws the window with the stock of player, if it is shown
 void draw(const GamePlayer& player);
-/// Chooses what a click hits or opens and closes the window beside it; true if it is inside the window (the click is
-/// used up)
-bool onClick(const Position& pos);
+/// Chooses what a click hits, opens and closes the window beside it or begins to move the window by its title bar;
+/// true if it is inside the window (the click is used up)
+bool onLeftDown(const Position& pos);
+/// Moves the window dragged by its title bar; true while it is dragged
+bool onMouseMove(const Position& pos);
+/// Lets go of the window; true if it was dragged
+bool onLeftUp();
 
 } // namespace graphicsMod::farView::goodsPanel

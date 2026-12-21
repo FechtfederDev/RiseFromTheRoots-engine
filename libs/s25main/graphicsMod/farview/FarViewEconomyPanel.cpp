@@ -67,6 +67,10 @@ namespace {
     constexpr int LEGEND_GAP = 5;
     constexpr int LEGEND_SPACE = 16;
 
+    WindowPlace place_;
+    /// Where the heading in the title bar was pressed, until the window moves or the button is let go
+    std::optional<Position> headingPress_;
+
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
     void drawCell(const Cell& cell, const Figures& figures, const GamePlayer& player)
@@ -129,7 +133,7 @@ namespace {
     }
 } // namespace
 
-Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types)
+Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& types, const WindowPlace& place)
 {
     Layout layout;
     const int width = 2 * PAD + COLUMNS * static_cast<int>(CELL_SIZE.x);
@@ -146,7 +150,7 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
     const bool hasHint = fullHeight + HINT_HEIGHT + SECTION_GAP <= room;
     const int height =
       fullHeight - rows * (static_cast<int>(CELL_SIZE.y) - cellHeight) + (hasHint ? HINT_HEIGHT + SECTION_GAP : 0);
-    layout.frame = panels::getFrame(screenSize, Extent(width, height));
+    layout.frame = place.getFrame(screenSize, panels::getFrame(screenSize, Extent(width, height)));
     const int left = layout.frame.left + PAD;
     int y = layout.frame.top + PAD;
     layout.chainHeading = Rect(Position(left, y), Extent(innerWidth, HEADING_HEIGHT));
@@ -172,6 +176,11 @@ Layout getLayout(const Extent& screenSize, const std::vector<BuildingType>& type
     y += rows * cellHeight + SECTION_GAP;
     layout.statisticsButton = panels::getStatisticsButton(left, innerWidth, y);
     return layout;
+}
+
+Rect getFrame(const Extent& screenSize)
+{
+    return getLayout(screenSize, {}, place_).frame;
 }
 
 Hit getHit(const Layout& layout, const Position& pos)
@@ -215,14 +224,14 @@ std::optional<BuildingType> getHovered(const GamePlayer& player)
 {
     if(!isShown())
         return std::nullopt;
-    return getHit(getLayout(VIDEODRIVER.getRenderSize(), getTypes(player)), VIDEODRIVER.getMousePos()).type;
+    return getHit(getLayout(VIDEODRIVER.getRenderSize(), getTypes(player), place_), VIDEODRIVER.getMousePos()).type;
 }
 
 void draw(const GamePlayer& player)
 {
     if(!isShown())
         return;
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player));
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player), place_);
     panels::drawFrame(layout.frame);
     // (the pictures are small: the heading names the type under the mouse)
     const Hit hovered = getHit(layout, VIDEODRIVER.getMousePos());
@@ -252,11 +261,18 @@ void draw(const GamePlayer& player)
     chainDepth::drawTooltip(layout.depth);
 }
 
-bool onClick(const Position& pos, const GamePlayer& player)
+bool onLeftDown(const Position& pos, const GamePlayer& player)
 {
     if(!isShown())
         return false;
-    const Hit hit = getHit(getLayout(VIDEODRIVER.getRenderSize(), getTypes(player)), pos);
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player), place_);
+    const Hit hit = getHit(layout, pos);
+    if(hit.isInside && place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.chainHeading), pos))
+    {
+        if(hit.isHeading)
+            headingPress_ = pos;
+        return true;
+    }
     if(hit.type)
         chooseWorkshop(*hit.type);
     else if(hit.isHeading)
@@ -266,6 +282,21 @@ bool onClick(const Position& pos, const GamePlayer& player)
     else if(hit.depth)
         chainDepth::choose(*hit.depth);
     return hit.isInside;
+}
+
+bool onMouseMove(const Position& pos)
+{
+    if(headingPress_ && pos != *headingPress_)
+        headingPress_.reset();
+    return followMouse(place_, pos, isShown());
+}
+
+bool onLeftUp()
+{
+    if(headingPress_ && place_.isDragging())
+        clearChosenWorkshops();
+    headingPress_.reset();
+    return place_.stopDrag();
 }
 
 } // namespace graphicsMod::farView::economyPanel

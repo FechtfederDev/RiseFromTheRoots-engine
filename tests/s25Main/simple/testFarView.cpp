@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "GameCommand.h"
+#include "PointOutput.h"
 #include "factories/GameCommandFactory.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
@@ -32,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -1573,6 +1575,64 @@ BOOST_AUTO_TEST_CASE(TheButtonOfTheStandardValuesSendsThemAsTheWindowsOfTheGameD
         BOOST_TEST_REQUIRE(factory.commands.size() == 1u);
         BOOST_TEST((serialize(*factory.commands.front()) == getTransportCommand(sent)));
         BOOST_TEST((current == sent));
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheWindowsAtTheLeftMoveWithAllTheirPartsByTheirTitleBars)
+{
+    using graphicsMod::farView::getTitleBar;
+    using graphicsMod::farView::WindowPlace;
+    const Extent screen(1828, 1028);
+    const Position move(400, -60);
+    std::array<bool, militaryPanel::NUM_SETTINGS> all{};
+    all.fill(true);
+    const auto& listed = iwBuildingProductivities::allIcons;
+    const std::vector<BuildingType> types(listed.begin(), listed.end());
+    // Each window: its title bar from its first heading, its frame and a part under the title bar standing where the
+    // window does, with the place given
+    struct Window
+    {
+        Rect titleBar;
+        Rect frame;
+        Rect part;
+    };
+    const auto getGoods = [&screen](const WindowPlace& place) {
+        const goodsPanel::Layout layout = goodsPanel::getLayout(screen, place);
+        return Window{getTitleBar(layout.frame, layout.settingsHeading), layout.frame, layout.cells.front().rect};
+    };
+    const auto getMilitary = [&screen, &all](const WindowPlace& place) {
+        const militaryPanel::Layout layout = militaryPanel::getLayout(screen, all, {}, place);
+        return Window{getTitleBar(layout.frame, layout.buildingsHeading), layout.frame, layout.buildings.front()};
+    };
+    const auto getEconomy = [&screen, &types](const WindowPlace& place) {
+        const economyPanel::Layout layout = economyPanel::getLayout(screen, types, place);
+        return Window{getTitleBar(layout.frame, layout.chainHeading), layout.frame, layout.cells.front().rect};
+    };
+    for(const auto& getWindow :
+        {std::function<Window(const WindowPlace&)>(getGoods), std::function<Window(const WindowPlace&)>(getMilitary),
+         std::function<Window(const WindowPlace&)>(getEconomy)})
+    {
+        WindowPlace place;
+        const Window standard = getWindow(place);
+        // Where nothing moved it the window stands at the left edge as before
+        BOOST_TEST(standard.frame.left == panels::SCREEN_MARGIN);
+        BOOST_TEST(standard.titleBar.top == standard.frame.top);
+        BOOST_TEST(standard.titleBar.bottom <= standard.part.top);
+        // A press on a part under the title bar does not move the window
+        const Position onPart = standard.part.getOrigin() + Position(standard.part.getSize() / 2u);
+        BOOST_TEST(!place.startDrag(standard.frame, standard.titleBar, onPart));
+        const Position onTitleBar(standard.frame.left + 40, standard.frame.top + 5);
+        BOOST_TEST_REQUIRE(place.startDrag(standard.frame, standard.titleBar, onTitleBar));
+        BOOST_TEST(place.drag(onTitleBar + move, screen));
+        BOOST_TEST(place.stopDrag());
+        const Window moved = getWindow(place);
+        BOOST_TEST(moved.frame.getOrigin() == standard.frame.getOrigin() + move);
+        BOOST_TEST(moved.frame.getSize() == standard.frame.getSize());
+        BOOST_TEST(moved.part.getOrigin() == standard.part.getOrigin() + move);
+        // Not off the screen
+        BOOST_TEST_REQUIRE(place.startDrag(moved.frame, moved.titleBar, onTitleBar + move));
+        BOOST_TEST(place.drag(Position(-500, -500), screen));
+        BOOST_TEST(getWindow(place).frame.getOrigin() == Position(0, 0));
     }
 }
 

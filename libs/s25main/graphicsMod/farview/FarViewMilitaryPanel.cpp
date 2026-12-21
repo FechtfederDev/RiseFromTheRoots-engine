@@ -97,6 +97,7 @@ namespace {
     constexpr int TOOLTIP_WIDTH = 320;
     /// The tab chosen, until the end of the game
     Tab chosenTab = Tab::Settings;
+    WindowPlace place_;
     /// The choices of the addon of the defenders (AddonDefenderBehavior): 1 hides their setting, 2 limits the soldiers
     /// a building under attack calls to it
     constexpr unsigned HIDING_DEFENDERS = 1;
@@ -430,10 +431,18 @@ namespace {
     }
 } // namespace
 
-Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>& isSettingShown, const Extras& extras)
+Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>& isSettingShown, const Extras& extras,
+                 const WindowPlace& place)
 {
     const Extent size = layOut(Position(0, 0), isSettingShown, extras).frame.getSize();
-    return layOut(panels::getFrame(screenSize, size).getOrigin(), isSettingShown, extras);
+    return layOut(place.getFrame(screenSize, panels::getFrame(screenSize, size)).getOrigin(), isSettingShown, extras);
+}
+
+Rect getFrame(const Extent& screenSize)
+{
+    std::array<bool, NUM_SETTINGS> isSettingShown{};
+    isSettingShown.fill(true);
+    return getLayout(screenSize, isSettingShown, {}, place_).frame;
 }
 
 unsigned getStepAt(const Rect& track, const int x, const unsigned scale)
@@ -754,7 +763,7 @@ void draw(const GamePlayer& player)
     if(!isShown())
         return;
     const Extras extras = getExtras(player);
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), extras);
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), extras, place_);
     const Counts counts = getCounts(player);
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
     panels::drawFrame(layout.frame);
@@ -812,12 +821,12 @@ void draw(const GamePlayer& player)
         panels::drawTooltip(tooltip, TOOLTIP_WIDTH);
 }
 
-bool onClick(const Position& pos, GameWorldViewer& viewer)
+bool onLeftDown(const Position& pos, GameWorldViewer& viewer)
 {
     if(!isShown())
         return false;
     const GamePlayer& player = viewer.getPlayer();
-    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), getExtras(player));
+    const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), getExtras(player), place_);
     const Hit hit = getHit(layout, pos);
     if(hit.isStatistics)
         statistics::setOpen(!statistics::isOpen());
@@ -847,8 +856,19 @@ bool onClick(const Position& pos, GameWorldViewer& viewer)
                 buildings.push_back(own);
         }
         setCoins(buildings, accepts, GAMECLIENT);
-    }
+    } else if(hit.isInside)
+        place_.startDrag(layout.frame, getTitleBar(layout.frame, layout.buildingsHeading), pos);
     return hit.isInside;
+}
+
+bool onMouseMove(const Position& pos)
+{
+    return followMouse(place_, pos, isShown());
+}
+
+bool onLeftUp()
+{
+    return place_.stopDrag();
 }
 
 } // namespace graphicsMod::farView::militaryPanel

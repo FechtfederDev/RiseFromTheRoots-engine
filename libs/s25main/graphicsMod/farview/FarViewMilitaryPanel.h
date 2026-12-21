@@ -8,6 +8,7 @@
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewDiplomacy.h"
 #include "graphicsMod/farview/FarViewMilitaryPlan.h"
+#include "graphicsMod/farview/FarViewWindowPlace.h"
 #include "gameTypes/SettingsTypes.h"
 #include <array>
 #include <optional>
@@ -99,9 +100,12 @@ struct Layout
     Rect statisticsButton;
 };
 /// The window for a screen of this size with the settings shown, floating a little off its left edge and centred in
-/// its height. It is as high as the longer of its tabs, so it does not move when the tab changes.
+/// its height unless the player moved it to place. It is as high as the longer of its tabs, so it does not move when
+/// the tab changes.
 Layout getLayout(const Extent& screenSize, const std::array<bool, NUM_SETTINGS>& isSettingShown,
-                 const Extras& extras = {});
+                 const Extras& extras = {}, const WindowPlace& place = WindowPlace());
+/// The frame of the window with all settings shown on a screen of this size where it stands now, moved or not
+Rect getFrame(const Extent& screenSize);
 
 /// The step of a slider on the track nearest to x, from 0 at its left to scale at its right
 unsigned getStepAt(const Rect& track, int x, unsigned scale);
@@ -159,8 +163,12 @@ Extras getExtras(const GamePlayer& player);
 bool isShown();
 /// Draws the window of player, if it is shown
 void draw(const GamePlayer& player);
-/// Does what a click hits; true if it is inside the window (the click is used up). The own player of viewer is the one
-/// whose settings and buildings change.
-bool onClick(const Position& pos, GameWorldViewer& viewer);
+/// Does what a click hits or begins to move the window by its title bar; true if it is inside the window (the click is
+/// used up). The own player of viewer is the one whose settings and buildings change.
+bool onLeftDown(const Position& pos, GameWorldViewer& viewer);
+/// Moves the window dragged by its title bar; true while it is dragged
+bool onMouseMove(const Position& pos);
+/// Lets go of the window; true if it was dragged
+bool onLeftUp();
 
 } // namespace graphicsMod::farView::militaryPanel
