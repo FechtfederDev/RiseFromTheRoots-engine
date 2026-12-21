@@ -30,6 +30,9 @@ struct PackImage
     std::optional<ImageId> inPack;
     /// Part of the atlas with the texture, nothing for a whole image
     std::optional<Rect> part;
+    /// The texture of the terrain is only the diamond between the middles of the edges of the part (water, lava), the
+    /// corners of the part belong to no texture
+    bool isDiamond = false;
 };
 
 /// A row of the list: a terrain, an edge, a road, a tree with its frames and shadows, a granite with its sizes, another
@@ -75,6 +78,9 @@ std::vector<PackSection> listContents(const texturePacks::Pack& pack, const Worl
 /// The textures of the terrain of the landscape in the order of the description of the world: the part of the
 /// original atlas, in the atlas of the pack if it has one for the landscape
 std::vector<PackImage> listTerrain(const texturePacks::Pack& pack, const WorldDescription& world, unsigned landscape);
+/// Draw a texture of an atlas into the bounds, of the pack if it has it: a rectangle as tiles x tiles squares
+/// (drawTiled), a diamond once on a neutral ground filling the bounds
+void drawTexture(Pictures& pictures, const PackImage& texture, const Rect& bounds, unsigned tiles);
 /// Origin, author and license from a text file of the pack (readme, info or license, lines "Author: ...",
 /// "License: ...", "Source: ..." or "Origin: ..."), the origin else from a folder name "<name>_by_<origin>"
 PackInfo readInfo(const texturePacks::Pack& pack);

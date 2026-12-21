@@ -1394,6 +1394,14 @@ msgstr ""
 msgid "other objects"
 msgstr ""
 
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "overview"
+msgstr ""
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "Folder: %1%"
+msgstr ""
+
 #. Status of a graphic in the list of a texture pack
 #: libs/s25main/desktops/dskTexturePackViewer.cpp
 msgid "in pack"

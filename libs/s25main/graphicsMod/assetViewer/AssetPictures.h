@@ -64,6 +64,12 @@ HdPicture loadHdPicture(const PackageImage& image);
 void drawOriginal(glArchivItem_BitmapBase& original, const Rect& bounds, unsigned playerColor);
 /// Draw a part of the image (a texture of an atlas) into the bounds (scaled up without filtering, centred, aspect kept)
 void drawPart(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds);
+/// Draw a part of the image (a texture of an atlas) as tiles x tiles squares side by side filling the bounds, scaled
+/// without filtering and without the outermost pixels of the part, which may show its neighbours in the atlas
+void drawTiled(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds, unsigned tiles);
+/// Draw the diamond between the middles of the edges of a part of the image (a texture of water or lava in an atlas)
+/// into the bounds (scaled, centred, aspect kept), the corners of the bounds left as they are
+void drawDiamond(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds);
 /// Draw the HD graphic into the bounds (centred, aspect kept), its player color in the given one
 void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor);
 /// Cross out the bounds in the color, the middle left free for a text

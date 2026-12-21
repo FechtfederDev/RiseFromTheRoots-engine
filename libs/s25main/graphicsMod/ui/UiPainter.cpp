@@ -245,7 +245,19 @@ void lines(const std::vector<Segment>& segments)
 
 void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color)
 {
-    if(!texture || color.a == 0 || rect.getWidth() <= 0.f || rect.getHeight() <= 0.f)
+    if(rect.getWidth() <= 0.f || rect.getHeight() <= 0.f)
+        return;
+    texturedQuad({PointF(rect.left, rect.top), PointF(rect.left, rect.bottom), PointF(rect.right, rect.bottom),
+                  PointF(rect.right, rect.top)},
+                 {PointF(texCoords.left, texCoords.top), PointF(texCoords.left, texCoords.bottom),
+                  PointF(texCoords.right, texCoords.bottom), PointF(texCoords.right, texCoords.top)},
+                 texture, color);
+}
+
+void texturedQuad(const std::array<PointF, 4>& corners, const std::array<PointF, 4>& texCoords, unsigned texture,
+                  uiTokens::Rgba color)
+{
+    if(!texture || color.a == 0)
         return;
     VIDEODRIVER.bindTexture(texture);
     const bool isCulling = glIsEnabled(GL_CULL_FACE) == GL_TRUE;
@@ -253,14 +265,11 @@ void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, u
         glDisable(GL_CULL_FACE);
     setColor(color);
     glBegin(GL_QUADS);
-    glTexCoord2f(texCoords.left, texCoords.top);
-    glVertex2f(rect.left, rect.top);
-    glTexCoord2f(texCoords.left, texCoords.bottom);
-    glVertex2f(rect.left, rect.bottom);
-    glTexCoord2f(texCoords.right, texCoords.bottom);
-    glVertex2f(rect.right, rect.bottom);
-    glTexCoord2f(texCoords.right, texCoords.top);
-    glVertex2f(rect.right, rect.top);
+    for(unsigned i = 0; i < corners.size(); ++i)
+    {
+        glTexCoord2f(texCoords[i].x, texCoords[i].y);
+        glVertex2f(corners[i].x, corners[i].y);
+    }
     glEnd();
     if(isCulling)
         glEnable(GL_CULL_FACE);

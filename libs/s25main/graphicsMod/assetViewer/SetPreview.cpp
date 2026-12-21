@@ -104,10 +104,7 @@ void SetPreview::drawTerrain(const unsigned landscape, const Rect& bounds)
     {
         if(pos.x + static_cast<int>(size) > bounds.right)
             break;
-        glArchivItem_BitmapBase* atlas =
-          image.inPack ? pictures_.getFromFile(*image.inPack) : pictures_.getOriginal(image.original);
-        if(atlas && image.part)
-            drawPart(*atlas, *image.part, Rect(pos, Extent::all(size)));
+        drawTexture(pictures_, image, Rect(pos, Extent::all(size)), 1);
         pos.x += static_cast<int>(size);
     }
 }

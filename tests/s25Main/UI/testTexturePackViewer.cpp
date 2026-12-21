@@ -6,6 +6,7 @@
 #include "RttrConfig.h"
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlTable.h"
+#include "controls/ctrlText.h"
 #include "controls/ctrlTextDeepening.h"
 #include "desktops/dskTexturePackViewer.h"
 #include "graphicsMod/assetViewer/AssetPictures.h"
@@ -170,6 +171,34 @@ BOOST_AUTO_TEST_CASE(PackListsItsTexturesAndObjectsByLandscape)
     BOOST_TEST(others.entries[0].images[0].original.second == OTHER_OBJECT);
 }
 
+BOOST_AUTO_TEST_CASE(WaterAndLavaAreDiamondsTheOtherTexturesOfTheTerrainRectangles)
+{
+    WorldDescription world;
+    BOOST_TEST_REQUIRE(GameDataLoader(world).load());
+    av::Pictures pictures;
+    const auto green = av::listContents(findPack("green_by_someone"), world, pictures);
+    const av::PackSection& terrain = findSection(green, av::PackSectionKind::Terrain);
+    const auto isDiamond = [&terrain](const std::string& name) {
+        const auto it = std::find_if(terrain.entries.begin(), terrain.entries.end(),
+                                     [&name](const av::PackEntry& entry) { return entry.name == name; });
+        BOOST_TEST_REQUIRE((it != terrain.entries.end()));
+        return it->images.front().isDiamond;
+    };
+    BOOST_TEST(isDiamond("gl_water"));
+    BOOST_TEST(isDiamond("gl_lava"));
+    BOOST_TEST(isDiamond("gl_lava2"));
+    BOOST_TEST(!isDiamond("gl_meadow1"));
+    BOOST_TEST(!isDiamond("gl_mountain1"));
+    // Edges and roads are no diamonds, the terrain of the preview is the same
+    const av::PackSection& edges = findSection(green, av::PackSectionKind::EdgesAndRoads);
+    BOOST_TEST(std::none_of(edges.entries.begin(), edges.entries.end(),
+                            [](const av::PackEntry& entry) { return entry.images.front().isDiamond; }));
+    const auto listed = av::listTerrain(findPack("green_by_someone"), world, 0);
+    BOOST_TEST_REQUIRE(listed.size() == terrain.entries.size());
+    for(unsigned i = 0; i < listed.size(); ++i)
+        BOOST_TEST(listed[i].isDiamond == terrain.entries[i].images.front().isDiamond);
+}
+
 BOOST_AUTO_TEST_CASE(PackSaysWhatItIsOrIsUnknown)
 {
     const av::PackInfo described = av::readInfo(findPack("described"));
@@ -192,8 +221,9 @@ BOOST_AUTO_TEST_CASE(PageListsThePacksAndMarksWhatAPackDoesNotHave)
     const ctrlComboBox& sectionChoice = *choices[1];
     BOOST_TEST(getItems(packChoice) == (std::vector<std::string>{"described", "green_by_someone", "objects"}),
                boost::test_tools::per_element());
-    // The first pack shows its landscape
-    BOOST_TEST(sectionChoice.getText(0) == "Winter world: terrain");
+    // The first pack shows its landscape, first as an overview
+    BOOST_TEST(sectionChoice.getText(0) == "Winter world: overview");
+    BOOST_TEST(sectionChoice.getText(1) == "Winter world: terrain");
 
     base.msgComboSelectItem(packChoice.getID(), 2);
     const auto sections = getItems(sectionChoice);
@@ -206,13 +236,58 @@ BOOST_AUTO_TEST_CASE(PageListsThePacksAndMarksWhatAPackDoesNotHave)
     BOOST_TEST(table.getItemText(0, 1) == "in pack");
     BOOST_TEST(table.getItemText(1, 1) == "not in pack");
 
+    // The frames of the original, the version and the overview
     const auto findVersionField = [&base]() -> const ctrlTextDeepening& {
-        return *base.getCtrls<ctrlTextDeepening>().back();
+        const auto frames = base.getCtrls<ctrlTextDeepening>();
+        BOOST_TEST_REQUIRE(frames.size() == 3u);
+        return *frames[1];
     };
     table.setSelection(0);
     BOOST_TEST(findVersionField().getText().empty());
     table.setSelection(1);
     BOOST_TEST(findVersionField().getText() == "not in pack");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(OverviewShowsTheTexturesOfTheLandscapeWithTheFolderOfThePack)
+{
+    dskTexturePackViewer page;
+    Window& base = page;
+    const auto choices = base.getCtrls<ctrlComboBox>();
+    BOOST_TEST_REQUIRE(choices.size() == 2u);
+    ctrlComboBox& packChoice = *choices[0];
+    const ctrlComboBox& sectionChoice = *choices[1];
+    const auto folderText = "Folder: " + (dir / "user" / "textures" / "green_by_someone").string();
+    const auto findText = [&base](const std::string& text) -> const ctrlText* {
+        for(const ctrlText* ctrl : base.getCtrls<ctrlText>())
+        {
+            if(ctrl->getText() == text)
+                return ctrl;
+        }
+        return nullptr;
+    };
+    // The overview lists each texture of the terrain, without the pictures of one
+    base.msgComboSelectItem(packChoice.getID(), 1);
+    BOOST_TEST(sectionChoice.getText(0) == "Greenland: overview");
+    const ctrlText* folder = findText(folderText);
+    BOOST_TEST_REQUIRE(folder);
+    BOOST_TEST(folder->isVisible());
+    const auto frames = base.getCtrls<ctrlTextDeepening>();
+    BOOST_TEST_REQUIRE(frames.size() == 3u);
+    BOOST_TEST(!frames[0]->isVisible());
+    BOOST_TEST(!frames[1]->isVisible());
+    BOOST_TEST(frames[2]->isVisible());
+    const auto& table = *base.getCtrls<ctrlTable>().front();
+    const unsigned numTextures = table.getNumRows();
+    BOOST_TEST(numTextures > 1u);
+
+    // The terrain shows the pictures of the same textures
+    base.msgComboSelectItem(sectionChoice.getID(), 1);
+    BOOST_TEST(sectionChoice.getText(1) == "Greenland: terrain");
+    BOOST_TEST(table.getNumRows() == numTextures);
+    BOOST_TEST(frames[0]->isVisible());
+    BOOST_TEST(!frames[2]->isVisible());
+    BOOST_TEST(!folder->isVisible());
     logAcc.clearLog();
 }
 

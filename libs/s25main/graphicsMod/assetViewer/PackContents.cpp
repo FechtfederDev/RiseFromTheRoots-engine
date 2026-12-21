@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/assetViewer/PackContents.h"
+#include "RTTR_Assert.h"
 #include "graphicsMod/assetViewer/AssetPictures.h"
+#include "graphicsMod/ui/UiPainter.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "texturePacks/TexturePacks.h"
@@ -47,6 +49,8 @@ namespace {
     constexpr const char* ORIGIN_MARK = "_by_";
     /// Names of the text files of a pack that say what it is, without extension and in lower case
     constexpr std::array<const char*, 3> INFO_FILES{{"readme", "info", "license"}};
+    /// Neutral dark grey around a texture of a diamond, so the corners of the bounds show nothing of the atlas
+    constexpr unsigned DIAMOND_GROUND = 0xFF2A2A2A;
 
     std::optional<unsigned> getAtlasLandscape(const std::string& texturePath)
     {
@@ -58,17 +62,22 @@ namespace {
 
     /// The texture of the atlas as an entry, nothing for a texture of another file
     std::optional<std::pair<unsigned, PackEntry>> makeTexture(const texturePacks::Pack& pack, const std::string& name,
-                                                              const std::string& texturePath, const Rect& part)
+                                                              const std::string& texturePath, const Rect& part,
+                                                              const bool isDiamond)
     {
         const auto landscape = getAtlasLandscape(texturePath);
         if(!landscape)
             return std::nullopt;
-        PackImage image{{texturePath, 0}, std::nullopt, part};
+        PackImage image{{texturePath, 0}, std::nullopt, part, isDiamond};
         const bfs::path& atlas = pack.atlases[*landscape];
         if(!atlas.empty())
             image.inPack = ImageId(atlas.string(), 0);
         return std::make_pair(*landscape, PackEntry{name, {image}});
     }
+
+    /// The terrain takes the triangles of a texture of this type from the diamond of its part
+    /// (TerrainDesc::getUSDTriangle), the overlapped ones cover all of it
+    bool hasDiamondTexture(const TerrainDesc& terrain) { return terrain.texType != ETexType::Overlapped; }
 
     void addTo(std::vector<PackSection>& sections, unsigned landscape, PackSectionKind kind, PackEntry entry)
     {
@@ -136,12 +145,13 @@ std::vector<PackSection> listContents(const texturePacks::Pack& pack, const Worl
     std::vector<PackSection> sections;
     for(const TerrainDesc& terrain : world.terrain)
     {
-        if(auto entry = makeTexture(pack, terrain.name, terrain.texturePath, terrain.posInTexture))
+        if(auto entry =
+             makeTexture(pack, terrain.name, terrain.texturePath, terrain.posInTexture, hasDiamondTexture(terrain)))
             addTo(sections, entry->first, PackSectionKind::Terrain, std::move(entry->second));
     }
     for(const EdgeDesc& edge : world.edges)
     {
-        if(auto entry = makeTexture(pack, edge.name, edge.texturePath, edge.posInTexture))
+        if(auto entry = makeTexture(pack, edge.name, edge.texturePath, edge.posInTexture, false))
             addTo(sections, entry->first, PackSectionKind::EdgesAndRoads, std::move(entry->second));
     }
     for(const LandscapeDesc& landscape : world.landscapes)
@@ -150,7 +160,7 @@ std::vector<PackSection> listContents(const texturePacks::Pack& pack, const Worl
         {
             const RoadTextureDesc& desc = landscape.roadTexDesc[static_cast<LandRoadType>(road)];
             if(auto entry =
-                 makeTexture(pack, landscape.name + " " + ROAD_NAMES[road], desc.texturePath, desc.posInTexture))
+                 makeTexture(pack, landscape.name + " " + ROAD_NAMES[road], desc.texturePath, desc.posInTexture, false))
                 addTo(sections, entry->first, PackSectionKind::EdgesAndRoads, std::move(entry->second));
         }
 
@@ -194,11 +204,28 @@ std::vector<PackImage> listTerrain(const texturePacks::Pack& pack, const WorldDe
     std::vector<PackImage> textures;
     for(const TerrainDesc& terrain : world.terrain)
     {
-        const auto entry = makeTexture(pack, terrain.name, terrain.texturePath, terrain.posInTexture);
+        const auto entry =
+          makeTexture(pack, terrain.name, terrain.texturePath, terrain.posInTexture, hasDiamondTexture(terrain));
         if(entry && entry->first == landscape)
             textures.push_back(entry->second.images.front());
     }
     return textures;
+}
+
+void drawTexture(Pictures& pictures, const PackImage& texture, const Rect& bounds, const unsigned tiles)
+{
+    RTTR_Assert(texture.part);
+    glArchivItem_BitmapBase* atlas =
+      texture.inPack ? pictures.getFromFile(*texture.inPack) : pictures.getOriginal(texture.original);
+    if(!atlas)
+        return;
+    if(!texture.isDiamond)
+    {
+        drawTiled(*atlas, *texture.part, bounds, tiles);
+        return;
+    }
+    uiPainter::fillRect(uiPainter::toRectF(bounds), uiTokens::fromArgb(DIAMOND_GROUND));
+    drawDiamond(*atlas, *texture.part, bounds);
 }
 
 PackInfo readInfo(const texturePacks::Pack& pack)

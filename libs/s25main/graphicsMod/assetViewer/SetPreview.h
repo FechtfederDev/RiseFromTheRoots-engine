@@ -63,7 +63,8 @@ public:
     void drawGraphic(unsigned slot, const Rect& bounds, unsigned missingColor);
     /// Number of textures of the terrain of the landscape
     unsigned getNumTextures(unsigned landscape) const;
-    /// Draw the textures of the landscape side by side into the bounds, each a square of the height of the bounds
+    /// Draw the textures of the landscape side by side into the bounds, each a square of the height of the bounds, a
+    /// diamond on a neutral ground
     void drawTerrain(unsigned landscape, const Rect& bounds);
 
 private:

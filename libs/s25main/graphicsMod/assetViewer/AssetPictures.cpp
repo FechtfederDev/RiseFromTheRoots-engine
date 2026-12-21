@@ -150,6 +150,50 @@ void drawPart(glArchivItem_BitmapBase& image, const Rect& part, const Rect& boun
     bitmap->draw(fitInto(part.getSize(), bounds), part);
 }
 
+void drawTiled(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds, const unsigned tiles)
+{
+    auto* bitmap = dynamic_cast<glArchivItem_Bitmap*>(&image);
+    if(!bitmap || tiles == 0u)
+        return;
+    const Rect inner = part.getSize().x > 2u && part.getSize().y > 2u ?
+                         Rect(part.left + 1, part.top + 1, part.getSize().x - 2u, part.getSize().y - 2u) :
+                         part;
+    const Extent size = bounds.getSize();
+    const auto getEdge = [&bounds, &size, tiles](const unsigned x, const unsigned y) {
+        return Position(bounds.left + static_cast<int>(size.x * x / tiles),
+                        bounds.top + static_cast<int>(size.y * y / tiles));
+    };
+    for(unsigned y = 0; y < tiles; ++y)
+    {
+        for(unsigned x = 0; x < tiles; ++x)
+        {
+            const Position from = getEdge(x, y);
+            const Position to = getEdge(x + 1u, y + 1u);
+            bitmap->draw(Rect(from, Extent(static_cast<unsigned>(to.x - from.x), static_cast<unsigned>(to.y - from.y))),
+                         inner);
+        }
+    }
+}
+
+void drawDiamond(glArchivItem_BitmapBase& image, const Rect& part, const Rect& bounds)
+{
+    const unsigned texture = image.getTexture();
+    if(!texture)
+        return;
+    // The middles of the outermost pixels as the terrain takes them, so no neighbour in the atlas shows
+    const PointF texSize(image.getTexSize());
+    const PointF from = (PointF(part.getOrigin()) + PointF::all(.5f)) / texSize;
+    const PointF to = (PointF(part.getEndPt()) - PointF::all(.5f)) / texSize;
+    const PointF texMiddle = (from + to) / 2.f;
+    const uiPainter::RectF rect = uiPainter::toRectF(fitInto(part.getSize(), bounds));
+    const PointF middle((rect.left + rect.right) / 2.f, (rect.top + rect.bottom) / 2.f);
+    uiPainter::texturedQuad(
+      {PointF(middle.x, rect.top), PointF(rect.left, middle.y), PointF(middle.x, rect.bottom),
+       PointF(rect.right, middle.y)},
+      {PointF(texMiddle.x, from.y), PointF(from.x, texMiddle.y), PointF(texMiddle.x, to.y), PointF(to.x, texMiddle.y)},
+      texture, uiTokens::fromArgb(COLOR_WHITE));
+}
+
 void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor)
 {
     if(!picture.image)

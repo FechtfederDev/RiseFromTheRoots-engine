@@ -20,6 +20,7 @@
 #include "gameData/WorldDescription.h"
 #include "s25util/colors.h"
 #include <boost/filesystem/path.hpp>
+#include <algorithm>
 #include <array>
 #include <mygettext/mygettext.h>
 #include <string>
@@ -44,6 +45,8 @@ enum
     ID_txtImage,
     ID_btNext,
     ID_mlInfo,
+    ID_dpOverview,
+    ID_txtFolder,
     ID_btBack
 };
 
@@ -70,6 +73,13 @@ constexpr int PICTURE_INSET = 6;
 constexpr int NAVIGATION_TOP = PICTURE_TOP + PICTURE_HEIGHT + 6;
 constexpr Extent NAVIGATION_BUTTON_SIZE(30, 20);
 constexpr int INFO_TOP = NAVIGATION_TOP + 28;
+/// The overview in place of the pictures and the information, below it the folder of the pack
+constexpr int FOLDER_TOP = CONTENT_BOTTOM - 16;
+constexpr int OVERVIEW_BOTTOM = FOLDER_TOP - 6;
+/// Each texture of a rectangle in the overview as tiles x tiles, as on the map
+constexpr unsigned OVERVIEW_TILES = 2;
+/// Color of the frame of the chosen texture of the overview
+constexpr unsigned CHOSEN_COLOR = 0xFFF0C040;
 /// Columns of the table: name, status and hidden the index of the entry in its section, as the table may sort
 enum
 {
@@ -139,7 +149,13 @@ dskTexturePackViewer::dskTexturePackViewer() : Desktop(LOADER.getImageN("setup01
                   TextureColor::Grey, ">", NormalFont);
     addMultiline(ID_mlInfo, DrawPoint(VIEW_LEFT, INFO_TOP), Extent(VIEW_RIGHT - VIEW_LEFT, CONTENT_BOTTOM - INFO_TOP),
                  TextureColor::Grey, NormalFont);
+    addTextDeepening(ID_dpOverview, DrawPoint(VIEW_LEFT, ROW_TOP),
+                     Extent(VIEW_RIGHT - VIEW_LEFT, OVERVIEW_BOTTOM - ROW_TOP), TextureColor::Grey, "", NormalFont,
+                     COLOR_YELLOW);
+    addText(ID_txtFolder, DrawPoint(VIEW_LEFT, FOLDER_TOP), "", COLOR_WHITE, FontStyle{}, NormalFont)
+      ->setMaxWidth(static_cast<unsigned short>(scaleIf(Extent(VIEW_RIGHT - VIEW_LEFT, 0)).x));
     addTextButton(ID_btBack, DrawPoint(300, 560), Extent(200, 22), TextureColor::Red1, _("Back"), NormalFont);
+    showView();
 
     // Folders with an HD package are no classic packs
     for(texturePacks::Pack& pack : texturePacks::findPacks(texturePacks::getDefaultRoots()))
@@ -181,6 +197,11 @@ Rect dskTexturePackViewer::getPictureRect(const unsigned frameId) const
 void dskTexturePackViewer::drawImpl()
 {
     Desktop::drawImpl();
+    if(isOverview_)
+    {
+        drawOverview();
+        return;
+    }
     if(!entry_ || entry_->images.empty())
         return;
     const av::PackImage& image = entry_->images[imageIdx_];
@@ -196,6 +217,47 @@ void dskTexturePackViewer::drawImpl()
     }
     if(!image.inPack)
         av::drawMissingMark(getPictureRect(ID_dpVersion), MISSING_COLOR);
+}
+
+void dskTexturePackViewer::drawOverview()
+{
+    if(!section_ || section_->entries.empty())
+        return;
+    const Rect area = getPictureRect(ID_dpOverview);
+    const Extent size = area.getSize();
+    // As many columns as make the squares the largest
+    const auto numTextures = static_cast<unsigned>(section_->entries.size());
+    unsigned numColumns = 1, cellSize = 0;
+    for(unsigned columns = 1; columns <= numTextures; ++columns)
+    {
+        const unsigned rows = (numTextures + columns - 1u) / columns;
+        const unsigned cell = std::min(size.x / columns, size.y / rows);
+        if(cell > cellSize)
+        {
+            cellSize = cell;
+            numColumns = columns;
+        }
+    }
+    const unsigned gap = std::max(1u, cellSize / 16u);
+    if(cellSize <= 2u * gap)
+        return;
+    const Extent textureSize = Extent::all(cellSize - 2u * gap);
+    for(unsigned i = 0; i < numTextures; ++i)
+    {
+        const av::PackEntry& entry = section_->entries[i];
+        const Rect cell(Position(area.left + static_cast<int>((i % numColumns) * cellSize + gap),
+                                 area.top + static_cast<int>((i / numColumns) * cellSize + gap)),
+                        textureSize);
+        if(&entry == entry_)
+        {
+            const Position frame = Position::all(static_cast<int>(gap));
+            drawRectangle(Rect(cell.getOrigin() - frame, textureSize + Extent::all(2u * gap)), CHOSEN_COLOR);
+        }
+        const av::PackImage& image = entry.images.front();
+        av::drawTexture(pictures_, image, cell, OVERVIEW_TILES);
+        if(!image.inPack)
+            av::drawMissingMark(cell, MISSING_COLOR);
+    }
 }
 
 void dskTexturePackViewer::msgButtonClick(const unsigned ctrl_id)
@@ -219,9 +281,10 @@ void dskTexturePackViewer::msgComboSelectItem(const unsigned ctrl_id, const unsi
 {
     if(ctrl_id == ID_cbPack)
         showPack(selection);
-    else if(ctrl_id == ID_cbSection && selection < sections_.size())
+    else if(ctrl_id == ID_cbSection && selection < choices_.size())
     {
-        section_ = &sections_[selection];
+        section_ = &sections_[choices_[selection].section];
+        isOverview_ = choices_[selection].isOverview;
         fillEntries();
     }
 }
@@ -251,24 +314,36 @@ void dskTexturePackViewer::showPack(const unsigned index)
       ->setText(helpers::format(_("Origin: %1% | Author: %2% | License: %3%"), orUnknown(info.origin),
                                 orUnknown(info.author), orUnknown(info.license)));
     getCtrl<ctrlText>(ID_txtVersion)->setText(pack.name);
+    getCtrl<ctrlText>(ID_txtFolder)->setText(helpers::format(_("Folder: %1%"), pack.dir.string()));
 
     section_ = nullptr;
     entry_ = nullptr;
+    isOverview_ = false;
     sections_.clear();
+    choices_.clear();
     WorldDescription world;
     if(GameDataLoader(world).load())
         sections_ = av::listContents(pack, world, pictures_);
     auto* sectionChoice = getCtrl<ctrlComboBox>(ID_cbSection);
     sectionChoice->deleteAllItems();
-    for(const av::PackSection& section : sections_)
+    for(unsigned i = 0; i < sections_.size(); i++)
     {
-        sectionChoice->addItem(helpers::format(
-          "%1%: %2%", graphicsMod::landscapeChoice::getLandscapeName(section.landscape), _(getKindName(section.kind))));
+        const av::PackSection& section = sections_[i];
+        const std::string landscape = graphicsMod::landscapeChoice::getLandscapeName(section.landscape);
+        // The overview of the landscape first
+        if(section.kind == av::PackSectionKind::Terrain)
+        {
+            choices_.push_back(ContentChoice{i, true});
+            sectionChoice->addItem(helpers::format("%1%: %2%", landscape, _("overview")));
+        }
+        choices_.push_back(ContentChoice{i, false});
+        sectionChoice->addItem(helpers::format("%1%: %2%", landscape, _(getKindName(section.kind))));
     }
-    if(!sections_.empty())
+    if(!choices_.empty())
     {
         sectionChoice->setSelection(0);
-        section_ = &sections_.front();
+        section_ = &sections_[choices_.front().section];
+        isOverview_ = choices_.front().isOverview;
     }
     fillEntries();
 }
@@ -288,7 +363,17 @@ void dskTexturePackViewer::fillEntries()
         if(!section_->entries.empty())
             table->setSelection(0);
     }
+    showView();
     showImage();
+}
+
+void dskTexturePackViewer::showView()
+{
+    for(const unsigned id :
+        {ID_txtOriginal, ID_txtVersion, ID_dpOriginal, ID_dpVersion, ID_btPrevious, ID_txtImage, ID_btNext, ID_mlInfo})
+        getCtrl<Window>(id)->setVisible(!isOverview_);
+    getCtrl<Window>(ID_dpOverview)->setVisible(isOverview_);
+    getCtrl<Window>(ID_txtFolder)->setVisible(isOverview_);
 }
 
 void dskTexturePackViewer::showImage()

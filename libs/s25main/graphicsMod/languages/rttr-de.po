@@ -1394,6 +1394,14 @@ msgstr "Granit"
 msgid "other objects"
 msgstr "andere Objekte"
 
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "overview"
+msgstr "Übersicht"
+
+#: libs/s25main/desktops/dskTexturePackViewer.cpp
+msgid "Folder: %1%"
+msgstr "Ordner: %1%"
+
 #. Status of a graphic in the list of a texture pack
 #: libs/s25main/desktops/dskTexturePackViewer.cpp
 msgid "in pack"

@@ -8,6 +8,7 @@
 #include "Point.h"
 #include "Rect.h"
 #include "UiTokens.h"
+#include <array>
 #include <vector>
 
 /// Shapes of the interface theme drawn with the fixed function of GL in units of the interface. Edges are put on whole
@@ -58,6 +59,9 @@ struct Segment
 void lines(const std::vector<Segment>& segments);
 /// The part texCoords (0..1) of the texture drawn into the rectangle, modulated by the colour (pictures in buttons)
 void texturedRect(const RectF& rect, const RectF& texCoords, unsigned texture, uiTokens::Rgba color);
+/// Any quadrilateral of the texture: the points of texCoords (0..1) drawn to the corners in the same order
+void texturedQuad(const std::array<PointF, 4>& corners, const std::array<PointF, 4>& texCoords, unsigned texture,
+                  uiTokens::Rgba color);
 
 /// For each point of a polyline the offset from the line to its left edge (seen along the line): half the width long
 /// across a straight part, mitred at a bend, at most a few times half the width at sharp bends. A point at the place
