@@ -20,10 +20,10 @@ struct Defaults
     ~Defaults() { reset(); }
     static void reset()
     {
-        for(const reg::Key key :
-            {reg::Key::wind_forest, reg::Key::wind_forest_tilt_deg, reg::Key::wind_forest_speed_nodes_s,
-             reg::Key::wind_forest_width_nodes, reg::Key::wind_forest_recoil_percent,
-             reg::Key::wind_forest_brighten_percent, reg::Key::wind_forest_gust_gap_s})
+        for(const reg::Key key : {reg::Key::wind_forest, reg::Key::wind_forest_tilt_deg,
+                                  reg::Key::wind_forest_speed_nodes_s, reg::Key::wind_forest_width_nodes,
+                                  reg::Key::wind_forest_recoil_percent, reg::Key::wind_forest_brighten_percent,
+                                  reg::Key::wind_forest_gust_gap_s, reg::Key::wind_forest_trunk_percent})
             reg::set(key, reg::entry(key).defaultValue);
     }
 };
@@ -71,6 +71,9 @@ BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
     BOOST_TEST(p.recoil == 0.3f);
     BOOST_TEST(p.brighten == 0.5f);
     BOOST_TEST(p.gapSeconds == 120.f);
+    BOOST_TEST(p.trunkShare == 0.25f);
+    reg::set(reg::Key::wind_forest_trunk_percent, 40);
+    BOOST_TEST(fw::getParams().trunkShare == 0.4f);
     reg::set(reg::Key::wind_forest_tilt_deg, 12);
     BOOST_TEST(fw::getParams().tiltDeg == 12.f);
     reg::set(reg::Key::wind_forest_gust_gap_s, 300);
@@ -198,15 +201,21 @@ BOOST_AUTO_TEST_CASE(TrunkStaysAndCrownLeansWithTheWind)
     sway.gust = 1.f;
     sway.lean = 1.f;
     BOOST_REQUIRE(fw::makeStrips(quad.arrays(), sway, params, -1.f, strips));
-    BOOST_TEST(strips.numVertices == 4u * fw::NUM_STRIPS);
+    // The trunk in one strip, the crown in NUM_CROWN_STRIPS
+    BOOST_TEST(strips.numVertices == 4u * (fw::NUM_CROWN_STRIPS + 1u));
     BOOST_TEST(strips.vertices.size() == strips.numVertices * 2u);
     BOOST_TEST(strips.texCoords.size() == strips.numVertices * 2u);
     BOOST_TEST(strips.colors.size() == strips.numVertices * 4u);
     BOOST_TEST(strips.lightColors.size() == strips.numVertices * 4u);
+    // 80 px high, the lower quarter (y 80 .. 100) is the trunk
+    const float trunkTopY = 100.f - 80.f * params.trunkShare;
     float lowestX = 0.f, topX = 0.f, topY = 1e9f, footY = -1e9f;
     for(unsigned i = 0; i < strips.numVertices; i++)
     {
         const float x = strips.vertices[i * 2], y = strips.vertices[i * 2 + 1];
+        // The trunk does not move at all
+        if(y >= trunkTopY)
+            BOOST_TEST((x == 50.f || x == 90.f));
         // The left edge of the sprite stays at 50 at the foot and moves left at the top (square of the height)
         if(x < 70.f && y >= footY)
         {
@@ -222,20 +231,113 @@ BOOST_AUTO_TEST_CASE(TrunkStaysAndCrownLeansWithTheWind)
     BOOST_TEST(footY == 100.f);
     BOOST_TEST(lowestX == 50.f);
     BOOST_TEST(topY == 20.f);
-    // 80 px high: 80 * tan(lean) px to the left
-    BOOST_TEST(topX == 50.f - 80.f * std::tan(params.tiltDeg * 3.14159265f / 180.f),
+    // The crown (60 px) leans by the lean: 60 * tan(lean) px to the left
+    BOOST_TEST(topX == 50.f - 60.f * std::tan(params.tiltDeg * 3.14159265f / 180.f),
                boost::test_tools::tolerance(1e-3));
-    // The tint of the light grows with the height: none at the foot, the brightening at the top
+    // The tint of the light grows with the height in the crown: none on the trunk, the brightening at the top
     for(unsigned i = 0; i < strips.numVertices; i++)
     {
         const float y = strips.vertices[i * 2 + 1];
         const auto alpha = static_cast<float>(strips.lightColors[i * 4 + 3]);
-        BOOST_TEST(alpha == std::lround(255.f * params.brighten * (100.f - y) / 80.f),
-                   boost::test_tools::tolerance(0.01));
+        const float crown = std::max(0.f, (trunkTopY - y) / (trunkTopY - 20.f));
+        BOOST_TEST(alpha == std::lround(255.f * params.brighten * crown), boost::test_tools::tolerance(0.01));
+        if(y >= trunkTopY)
+            BOOST_TEST(alpha == 0.f);
     }
     // Same texture area: the strips cover 0..1
     BOOST_TEST(*std::min_element(strips.texCoords.begin(), strips.texCoords.end()) == 0.f);
     BOOST_TEST(*std::max_element(strips.texCoords.begin(), strips.texCoords.end()) == 1.f);
+}
+
+BOOST_AUTO_TEST_CASE(CrownBendsAboveTheRigidTrunk)
+{
+    constexpr unsigned numSteps = 200;
+    for(const float trunk : {0.f, 0.1f, 0.25f, 0.5f, 0.8f})
+    {
+        // Below the trunk boundary nothing moves, the top moves fully, in between it rises steadily
+        BOOST_TEST(fw::getBend(0.f, trunk) == 0.f);
+        BOOST_TEST(fw::getBend(trunk, trunk) == 0.f);
+        BOOST_TEST(fw::getBend(trunk * 0.5f, trunk) == 0.f);
+        BOOST_TEST(fw::getBend(1.f, trunk) == 1.f);
+        BOOST_TEST(fw::getCrownShare(1.f, trunk) == 1.f);
+        float last = 0.f;
+        for(unsigned i = 1; i <= numSteps; i++)
+        {
+            const float h = static_cast<float>(i) / numSteps;
+            const float bend = fw::getBend(h, trunk);
+            if(h > trunk)
+                BOOST_TEST(bend > last);
+            else
+                BOOST_TEST(bend == 0.f);
+            last = bend;
+        }
+        // The crown leaves the trunk without a kink: just above the boundary it bends at less than a tenth of the
+        // mean slope of the crown (1 / (1 - trunk))
+        const float step = 0.01f;
+        BOOST_TEST(fw::getBend(trunk + step, trunk) / step < 0.1f / (1.f - trunk));
+    }
+    // Without a trunk the move grows with the square of the height
+    BOOST_TEST(fw::getBend(0.5f, 0.f) == 0.25f);
+    // More rigid than allowed: some crown is left
+    BOOST_TEST(fw::getBend(0.85f, 1.f) > 0.f);
+}
+
+BOOST_AUTO_TEST_CASE(TopMovesNoFurtherThanWithoutATrunk)
+{
+    Quad quad;
+    fw::Sway sway;
+    sway.gust = sway.lean = 1.f;
+    const auto topMove = [&](const float trunk) {
+        fw::Params params;
+        params.trunkShare = trunk;
+        fw::Strips strips;
+        BOOST_TEST_REQUIRE(fw::makeStrips(quad.arrays(), sway, params, 1.f, strips));
+        float right = 0.f;
+        for(unsigned i = 0; i < strips.numVertices; i++)
+            right = std::max(right, strips.vertices[i * 2]);
+        return right - 90.f;
+    };
+    const float whole = topMove(0.f);
+    BOOST_TEST(whole > 0.f);
+    float last = whole;
+    for(const float trunk : {0.1f, 0.25f, 0.5f})
+    {
+        const float move = topMove(trunk);
+        BOOST_TEST(move > 0.f);
+        BOOST_TEST(move < last);
+        last = move;
+    }
+}
+
+BOOST_AUTO_TEST_CASE(StripsRunAroundLikeTheQuad)
+{
+    // Twice signed area of a quad; strips turned the other way round would be culled
+    const auto turn = [](const GLfloat* v) {
+        float area = 0.f;
+        for(unsigned i = 0; i < 4; i++)
+        {
+            const unsigned j = (i + 1) % 4;
+            area += v[i * 2] * v[j * 2 + 1] - v[j * 2] * v[i * 2 + 1];
+        }
+        return area;
+    };
+    fw::Sway sway;
+    sway.gust = sway.lean = 1.f;
+    const fw::Params params;
+    // The quad from the top corner down and from the foot up, both ways round
+    for(const std::array<GLfloat, 8>& corners : {std::array<GLfloat, 8>{{50, 20, 50, 100, 90, 100, 90, 20}},
+                                                 std::array<GLfloat, 8>{{50, 100, 50, 20, 90, 20, 90, 100}},
+                                                 std::array<GLfloat, 8>{{90, 20, 90, 100, 50, 100, 50, 20}},
+                                                 std::array<GLfloat, 8>{{90, 100, 90, 20, 50, 20, 50, 100}}})
+    {
+        Quad quad;
+        quad.v = corners;
+        fw::Strips strips;
+        BOOST_TEST_REQUIRE(fw::makeStrips(quad.arrays(), sway, params, -1.f, strips));
+        const float quadTurn = turn(quad.v.data());
+        for(unsigned k = 0; k < strips.numVertices / 4; k++)
+            BOOST_TEST(turn(&strips.vertices[k * 8]) * quadTurn > 0.f);
+    }
 }
 
 BOOST_AUTO_TEST_CASE(NoGustNoLightAndSlantedQuadsStay)

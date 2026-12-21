@@ -119,6 +119,7 @@ Params getParams()
     p.recoil = static_cast<float>(reg::value(reg::Key::wind_forest_recoil_percent)) / 100.f;
     p.brighten = static_cast<float>(reg::value(reg::Key::wind_forest_brighten_percent)) / 100.f;
     p.gapSeconds = static_cast<float>(reg::value(reg::Key::wind_forest_gust_gap_s));
+    p.trunkShare = static_cast<float>(reg::value(reg::Key::wind_forest_trunk_percent)) / 100.f;
     return p;
 }
 
@@ -170,6 +171,17 @@ Sway getSway(const PointF& groundPos, const PointF& mapSize, const double second
     return sway;
 }
 
+float getCrownShare(const float heightShare, const float trunkShare)
+{
+    const float trunk = std::clamp(trunkShare, 0.f, MAX_TRUNK_SHARE);
+    return std::clamp((heightShare - trunk) / (1.f - trunk), 0.f, 1.f);
+}
+
+float getBend(const float heightShare, const float trunkShare)
+{
+    return std::pow(getCrownShare(heightShare, trunkShare), HEIGHT_EXPONENT);
+}
+
 bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& params, const float direction,
                 Strips& out)
 {
@@ -195,8 +207,10 @@ bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& p
     const float height = bottom - top;
     if(height < 1.f)
         return false;
+    const float trunk = std::clamp(params.trunkShare, 0.f, MAX_TRUNK_SHARE);
     const float tilt = std::tan(params.tiltDeg * static_cast<float>(PI) / 180.f);
-    const float reach = direction * height * tilt * sway.lean;
+    // (the crown leans by the lean: its top moves by the height of the crown times the tangent)
+    const float reach = direction * height * (1.f - trunk) * tilt * sway.lean;
     const bool light = params.brighten * sway.gust >= MIN_BRIGHT;
 
     const auto colorAt = [&in](const int idx, const int comp) {
@@ -207,11 +221,13 @@ bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& p
     out.colors.clear();
     out.lightColors.clear();
     out.numVertices = 0;
-    // The corners of the strip boundary k: on the edge a -> b and on the edge d -> c
-    const auto point = [&](const int from, const int to, const float t) {
+    // The corners of a strip boundary at the height h above the foot (share of the height): on the edge a -> b and on
+    // the edge d -> c, which run the same way
+    const bool isFromFoot = v[ia * 2 + 1] > v[ib * 2 + 1];
+    const auto point = [&](const int from, const int to, const float h) {
+        const float t = isFromFoot ? h : 1.f - h;
         const float y = lerp(v[from * 2 + 1], v[to * 2 + 1], t);
-        const float h = std::clamp((bottom - y) / height, 0.f, 1.f);
-        const float dx = reach * std::pow(h, HEIGHT_EXPONENT);
+        const float dx = reach * getBend(h, trunk);
         out.vertices.push_back(lerp(v[from * 2], v[to * 2], t) + dx);
         out.vertices.push_back(y);
         out.texCoords.push_back(lerp(in.texCoords[from * 2], in.texCoords[to * 2], t));
@@ -223,17 +239,26 @@ bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& p
             // (a sprite drawn translucent, e.g. the frame the smooth sway blends in, lets its light fade in with it)
             const float bodyAlpha = lerp(colorAt(from, 3), colorAt(to, 3), t) / 255.f;
             out.lightColors.insert(out.lightColors.end(), {TINT[0], TINT[1], TINT[2]});
-            out.lightColors.push_back(static_cast<GLubyte>(
-              std::lround(255.f * std::clamp(params.brighten * sway.gust * h, 0.f, 1.f) * bodyAlpha)));
+            out.lightColors.push_back(static_cast<GLubyte>(std::lround(
+              255.f * std::clamp(params.brighten * sway.gust * getCrownShare(h, trunk), 0.f, 1.f) * bodyAlpha)));
         }
     };
-    for(unsigned k = 0; k < NUM_STRIPS; k++)
+    // The boundaries of the strips from the foot up: the trunk in one, the crown in equal strips
+    std::array<float, NUM_CROWN_STRIPS + 2> rows{};
+    unsigned numRows = 0;
+    if(trunk > 0.f)
+        rows[numRows++] = 0.f;
+    for(unsigned k = 0; k <= NUM_CROWN_STRIPS; k++)
+        rows[numRows++] = trunk + (1.f - trunk) * static_cast<float>(k) / NUM_CROWN_STRIPS;
+    for(unsigned k = 0; k + 1 < numRows; k++)
     {
-        const float t0 = static_cast<float>(k) / NUM_STRIPS, t1 = static_cast<float>(k + 1) / NUM_STRIPS;
-        point(ia, ib, t0);
-        point(ia, ib, t1);
-        point(id, ic, t1);
-        point(id, ic, t0);
+        // (each strip runs around the same way as the quad: first its boundary nearer to the corner a)
+        const float nearA = isFromFoot ? rows[k] : rows[k + 1];
+        const float farA = isFromFoot ? rows[k + 1] : rows[k];
+        point(ia, ib, nearA);
+        point(ia, ib, farA);
+        point(id, ic, farA);
+        point(id, ic, nearA);
         out.numVertices += 4;
     }
     return true;

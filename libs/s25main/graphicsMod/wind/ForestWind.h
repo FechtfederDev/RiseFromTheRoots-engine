@@ -12,9 +12,10 @@
 
 /// Gusts running through the forests (graphics mod, prototype): a wide field of gusts moves over the map with the wind
 /// of the frame (frame::WIND_DIRECTION); the crowns of the trees lean with the wind while a gust passes, swing
-/// back a little after it, and the leaves show their lighter underside in it. The trunks stay where they are: a
-/// sprite is cut into strips across and each strip moves the more the higher it is (the move grows with the square of
-/// the height above the foot).
+/// back a little after it, and the leaves show their lighter underside in it. The trunks stay where they are: the
+/// lower share of the sprite (wind_forest_trunk_percent) is rigid, the crown above it is cut into strips across and
+/// each strip moves the more the higher it is (the move grows with the square of the height above the trunk, so the
+/// crown bends out of the trunk without a kink, and its top moves by the height of the crown times the lean).
 ///
 /// The field is a pure function of the position of the node on the ground plane (x, y * frame::GROUND_Y_SCALE) and the
 /// time, a sum of three travelling waves whose wave numbers fit the map a whole number of times, so the gusts run on
@@ -48,6 +49,8 @@ struct Params
     float brighten = 0.5f;
     /// Mean time between two fronts of gusts (seconds); 0: the gusts never rest
     float gapSeconds = 120.f;
+    /// Share of the height of the sprite from its foot that stays rigid (0 .. 1); the crown above it bends
+    float trunkShare = 0.25f;
 };
 /// The settings now; unchanged defaults without register entries are the values above
 Params getParams();
@@ -56,9 +59,12 @@ bool isOn();
 
 /// Time the swing back lags behind the gust (seconds)
 constexpr double RECOIL_LAG_S = 0.8;
-/// Strips a sprite is cut into across, and the exponent of the weight of the height of a strip
-constexpr unsigned NUM_STRIPS = 4;
+/// Strips the crown is cut into across (the trunk is one strip more), and the exponent of the weight of the height of
+/// a strip above the trunk
+constexpr unsigned NUM_CROWN_STRIPS = 4;
 constexpr float HEIGHT_EXPONENT = 2.f;
+/// Largest rigid share of the sprite: some crown is left to bend
+constexpr float MAX_TRUNK_SHARE = 0.8f;
 /// Time a front of gusts lasts including the fading in and out, and the time of each fade (seconds)
 constexpr double GUST_DURATION_S = 24.;
 constexpr double GUST_FADE_S = 6.;
@@ -86,6 +92,13 @@ struct Sway
 /// The field at a point of the ground plane at a time; mapSize in the same plane (period of the waves)
 Sway getSway(const PointF& groundPos, const PointF& mapSize, double seconds, const Params& params);
 
+/// Where a height of the sprite lies in the crown: 0 at the trunk and below it, 1 at the top, linear between
+/// (heightShare: height above the foot in units of the height of the sprite)
+float getCrownShare(float heightShare, float trunkShare);
+/// How far a height of the sprite moves in units of the move of its top: 0 on the trunk, rising with the square of
+/// the crown share, so the crown leaves the trunk without a kink
+float getBend(float heightShare, float trunkShare);
+
 /// The sprite of the body as a strip of quads leaning to the side of the wind
 struct Strips
 {
@@ -95,9 +108,10 @@ struct Strips
     std::vector<GLubyte> lightColors;
     unsigned numVertices = 0;
 };
-/// Cuts the quad (4 vertices, upright rectangle as the sprite classes draw them) into NUM_STRIPS strips and moves them
-/// by the lean; false if the quad is no upright rectangle (nothing changes). The added light rises with the height up
-/// to the brightening at the top and is as opaque as the sprite at each corner. direction: +1 right, -1 left.
+/// Cuts the quad (4 vertices, upright rectangle as the sprite classes draw them) into the strip of the trunk and
+/// NUM_CROWN_STRIPS strips of the crown and bends them by the lean (getBend); false if the quad is no upright rectangle
+/// (nothing changes). The added light rises with the crown share up to the brightening at the top (none on the trunk)
+/// and is as opaque as the sprite at each corner. direction: +1 right, -1 left.
 bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& params, float direction, Strips& out);
 
 /// While an instance exists, the quads of the bodies collected (spriteHook::collect) lean in the wind of the node. Set
