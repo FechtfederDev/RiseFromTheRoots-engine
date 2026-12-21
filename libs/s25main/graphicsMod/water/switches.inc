@@ -54,6 +54,9 @@ GM_SWITCH(water_toxic, Water, false, true, 0, 5, 0, 5, 5, Switch, Accepted, "202
 GM_SWITCH(water_wake, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water",
           gettext_noop("Wake behind ships"))
+GM_SWITCH(water_fish, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water",
+          gettext_noop("Fish in the water"))
 GM_SWITCH(water_route_alpha, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Subtle waterway line"))
