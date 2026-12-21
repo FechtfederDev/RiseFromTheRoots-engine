@@ -670,10 +670,30 @@ BOOST_AUTO_TEST_CASE(TheGoodsAndRoadsViewLeavesOutTheSignsOfTheGeologists)
     reg::set(reg::Key::far_view_goods_plan, 0);
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
     reg::set(reg::Key::far_view_goods_plan, 1);
-    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Economy));
     BOOST_TEST_REQUIRE(farView::showsPlanLook());
     BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
     BOOST_TEST(farView::hidesObject(farAway, Layer::Nature, GO_Type::Granite));
+}
+
+BOOST_AUTO_TEST_CASE(TheMilitaryViewAsAPlanLeavesOutTheSignsOfTheGeologists)
+{
+    using captureMask::Layer;
+    const frame::FrameContext farAway = contextAt(0.5f);
+    reg::set(reg::Key::far_view, 1);
+    reg::set(reg::Key::map_look, 3);
+    reg::set(reg::Key::far_view_sites, 1);
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    reg::set(reg::Key::far_view_military_plan, 1);
+    BOOST_TEST_REQUIRE(farView::showsMilitaryPlan());
+    BOOST_TEST(farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Fire));
+    // Without the plan the military view keeps them, as without the views
+    reg::set(reg::Key::far_view_military_plan, 0);
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
+    reg::set(reg::Key::far_view_military_plan, 1);
+    reg::set(reg::Key::far_view, 0);
+    BOOST_TEST(!farView::hidesObject(farAway, Layer::Other, GO_Type::Sign));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

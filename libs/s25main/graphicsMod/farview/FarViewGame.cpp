@@ -507,7 +507,7 @@ bool hidesObject(const frame::FrameContext& context, const captureMask::Layer la
 bool hidesObject(const frame::FrameContext& context, const captureMask::Layer layer, const GO_Type got)
 {
     if(got == GO_Type::Sign)
-        return showsGoodsPlan() && mapLook::isGlowing(context);
+        return (showsGoodsPlan() || showsMilitaryPlan()) && mapLook::isGlowing(context);
     return hidesObject(context, layer);
 }
 

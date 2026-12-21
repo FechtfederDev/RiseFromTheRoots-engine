@@ -106,8 +106,8 @@ bool isHighlightedBuilding(unsigned viewerId, const noBase& object);
 /// The plan look of the far view leaves out the nature of the map drawn in layer (trees, granite, static and
 /// environment objects such as ruins and grass): its slate blue map shows only what the economy built and moves
 bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer);
-/// As hidesObject for an object of the type got on a node of the map: the goods and roads view as a plan leaves out the
-/// signs of the geologists too, they stand in the way of the chains of its goods
+/// As hidesObject for an object of the type got on a node of the map: the goods and roads view and the military view as
+/// a plan leave out the signs of the geologists too, they stand in the way of the chains of goods and of the circles
 bool hidesObject(const frame::FrameContext& context, captureMask::Layer layer, GO_Type got);
 
 /// The flags glow in the colour of their player only where the far map shows the roads: in the view of the goods and
