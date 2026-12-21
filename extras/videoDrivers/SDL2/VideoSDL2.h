@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "SdlWindowWatch.h"
 #include "driver/PointerHold.h"
 #include "driver/VideoDriver.h"
 #include <SDL.h>
@@ -11,7 +12,7 @@
 class VideoDriverLoaderInterface;
 struct VideoMode;
 
-class VideoSDL2 final : public VideoDriver
+class VideoSDL2 final : public VideoDriver, public SdlWindowWatch
 {
     void cleanUp();
 

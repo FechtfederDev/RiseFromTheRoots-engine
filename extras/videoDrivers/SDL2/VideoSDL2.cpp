@@ -346,6 +346,7 @@ bool VideoSDL2::messageLoop()
     SDL_Event ev;
     while(SDL_PollEvent(&ev))
     {
+        watchEvent(ev, window);
         switch(ev.type)
         {
             default: break;

@@ -6,6 +6,7 @@
 #include "FrameCounter.h"
 #include "WindowManager.h"
 #include "driver/VideoInterface.h"
+#include "driver/WindowDriver.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/ui/UiFooter.h"
 #include "helpers/containerUtils.h"
@@ -274,6 +275,8 @@ Extent VideoDriverWrapper::calcPreferredTextureSize(const Extent& minSize) const
 
 bool VideoDriverWrapper::setHwVSync(bool enabled)
 {
+    if(windowDriver::setVSync(videodriver.get(), enabled))
+        return true;
     if(!wglSwapIntervalEXT)
         return false;
     return wglSwapIntervalEXT(enabled ? 1 : 0) != 0;
