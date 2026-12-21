@@ -112,8 +112,8 @@ namespace {
         return type == BuildingType::Headquarters ? _("Construction") : _(BUILDING_NAMES[type]);
     }
 
-    using goodsPanel::getCentreY;
-    using goodsPanel::ROW_TEXT_SIZE;
+    using panels::getCentreY;
+    using panels::ROW_TEXT_SIZE;
 
     /// A bar filled up to the value, in the colour of the choice while it is dragged or under the mouse
     void drawBar(const Rect& bar, const uint8_t value, const bool isActive)
@@ -132,22 +132,22 @@ namespace {
     void drawBlock(const Block& block, const Distributions& current, const std::optional<BarHit>& hovered)
     {
         if(ITexture* texture = getPicture(block.good))
-            goodsPanel::drawPicture(*texture, block.picture);
-        goodsPanel::drawHeadingLine(block.heading, getGroupName(block.good), false);
+            panels::drawPicture(*texture, block.picture);
+        panels::drawHeadingLine(block.heading, getGroupName(block.good), false);
         for(unsigned i = 0; i < block.rows.size(); ++i)
         {
             const unsigned index = block.entries[i];
             const bool isDragged = dragEntry_ == index;
             const Rect& row = block.rows[i];
-            goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(row.left, getCentreY(row)),
-                                 getEntryName(index), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+            panels::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(row.left, getCentreY(row)),
+                             getEntryName(index), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
             // (held to the full bar as the bars of the distribution window, ctrlProgress)
             const uint8_t value = std::min(isDragged ? dragValue_ : current[index], MAX_VALUE);
             const bool isActive = isDragged || (!dragEntry_ && hovered && hovered->entry == index);
             const Rect& percent = block.percents[i];
-            goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(percent.right, getCentreY(percent)),
-                                 std::to_string(getPercent(value)) + "%", FontStyle::RIGHT | FontStyle::VCENTER,
-                                 isActive ? tok::TEXT_SELECTED : tok::TEXT_QUIET);
+            panels::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(percent.right, getCentreY(percent)),
+                             std::to_string(getPercent(value)) + "%", FontStyle::RIGHT | FontStyle::VCENTER,
+                             isActive ? tok::TEXT_SELECTED : tok::TEXT_QUIET);
             drawBar(block.bars[i], value, isActive);
         }
     }
@@ -380,8 +380,8 @@ void draw(const GamePlayer& player)
         player.fillVisualSettings(GAMECLIENT.visual_settings);
     const Layout layout = getLayoutFor(getGroupsFor(player));
     const bool canChange = panels::canChangeSettings(player);
-    goodsPanel::drawFrame(layout.frame);
-    goodsPanel::drawHeadingLine(layout.heading, _("Distribution of goods"), true);
+    panels::drawFrame(layout.frame);
+    panels::drawHeadingLine(layout.heading, _("Distribution of goods"), true);
     panels::drawCloseButton(layout.closeButton);
     const std::optional<BarHit> hovered = canChange ? getBarAt(layout, VIDEODRIVER.getMousePos()) : std::nullopt;
     for(const Block& block : layout.blocks)

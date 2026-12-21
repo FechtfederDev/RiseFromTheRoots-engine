@@ -4,7 +4,11 @@
 
 #pragma once
 
+#include "DrawPoint.h"
 #include "Rect.h"
+#include "graphicsMod/ui/UiFont.h"
+#include "graphicsMod/ui/UiTokens.h"
+#include "ogl/FontStyle.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -34,6 +38,28 @@ Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& s
 /// windows of the distribution and of the statistics stand beside it
 std::optional<int> getLeftWindowRight(const Extent& screenSize);
 
+/// The size of the text of the amounts in the windows of the views
+constexpr float AMOUNT_TEXT_SIZE = 13.f;
+/// The size of the text of the rows in the lists of the windows beside
+constexpr float ROW_TEXT_SIZE = 13.f;
+/// The size of the text of the buttons of the windows of the views
+constexpr float BUTTON_TEXT_SIZE = 13.f;
+
+/// A text of the windows in the face of the theme, in the font of the game where the theme has no fonts
+void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,
+              uiTokens::Rgba color);
+/// The picture centred in the box, enlarged by a whole factor as far as it fits (the texture draws itself shifted by
+/// its origin)
+void drawPicture(ITexture& texture, const Rect& box);
+/// The frame of a floating window with its shadow
+void drawFrame(const Rect& frame);
+/// A heading in capitals over a line, in the colour of the choice if chosen
+void drawHeadingLine(const Rect& rect, const std::string& name, bool isChosen);
+/// The middle of rect, where a field centres its picture and its text
+DrawPoint getCentre(const Rect& rect);
+/// The middle of rect from top to bottom, where a row centres its picture and its text
+int getCentreY(const Rect& rect);
+
 /// The width of a text of the face for texts of the windows in this size, in pixels of the interface
 int getTextWidth(const std::string& text, float size);
 /// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game; a text
@@ -51,7 +77,7 @@ constexpr Extent STANDARD_BUTTON_SIZE(120, 24);
 void drawCloseButton(const Rect& button);
 /// Draws the button of the standard values, lighter under the mouse; quiet where the settings cannot change
 void drawStandardButton(const Rect& button, bool isEnabled);
-/// The picture centred in the box, made smaller to fit if it is larger (goodsPanel::drawPicture only enlarges)
+/// The picture centred in the box, made smaller to fit if it is larger (drawPicture only enlarges)
 void drawFittedPicture(ITexture& texture, const Rect& box);
 /// A button with a picture of the menu of the game in a frame like the buttons of the windows, lighter under the
 /// mouse and marked while the window it opens is open

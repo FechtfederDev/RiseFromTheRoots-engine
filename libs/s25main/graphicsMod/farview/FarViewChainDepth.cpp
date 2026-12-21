@@ -11,7 +11,6 @@
 #include "graphicsMod/Register.h"
 #include "graphicsMod/chronicle/ChronicleGhosts.h"
 #include "graphicsMod/core/MathHelpers.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -115,9 +114,9 @@ namespace {
                                     lineY + (STOP_SIZE / 2.f));
         uiPainter::fillRoundRect(disc, STOP_SIZE / 2.f, tok::TEXT);
         uiPainter::strokeRoundRect(disc, STOP_SIZE / 2.f, RING_WIDTH, isHovered ? tok::ACCENT : tok::ORNAMENT);
-        goodsPanel::drawText(uiFont::Face::Text, NUMBER_TEXT_SIZE,
-                             DrawPoint(static_cast<int>(std::lround(cx)), static_cast<int>(std::lround(lineY))),
-                             std::to_string(getNumber(stop)), FontStyle::CENTER | FontStyle::VCENTER, tok::INK);
+        panels::drawText(uiFont::Face::Text, NUMBER_TEXT_SIZE,
+                         DrawPoint(static_cast<int>(std::lround(cx)), static_cast<int>(std::lround(lineY))),
+                         std::to_string(getNumber(stop)), FontStyle::CENTER | FontStyle::VCENTER, tok::INK);
         if(!isChosen)
             return;
         const float tipY = disc.top - TRIANGLE_GAP;

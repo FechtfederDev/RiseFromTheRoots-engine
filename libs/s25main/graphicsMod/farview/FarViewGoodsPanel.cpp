@@ -45,10 +45,8 @@ namespace {
     constexpr int HEADING_HEIGHT = 22;
     /// Free space inside the frame
     constexpr int PAD = 10;
-    constexpr float HEADING_TEXT_SIZE = 14.f;
     /// Free space between the headings of two categories that share a row
     constexpr int PAIR_GAP = 6;
-    constexpr float FRAME_RADIUS = 4.f;
     /// Space between the settings of the map, the distribution and the goods, and above the buildings of the chain
     constexpr int SECTION_GAP = 4;
     /// Height of a row of the buildings of the chain, two fields side by side
@@ -69,16 +67,10 @@ namespace {
 
     uiPainter::RectF toRect(const Rect& rect) { return uiPainter::toRectF(rect); }
 
-    DrawPoint getCentre(const Rect& rect)
-    {
-        return DrawPoint(rect.left + static_cast<int>(rect.getSize().x) / 2,
-                         rect.top + static_cast<int>(rect.getSize().y) / 2);
-    }
-
     void drawHeading(const Heading& heading)
     {
-        drawHeadingLine(heading.rect, goods::getCategoryName(heading.category),
-                        goods::isCategoryChosen(heading.category));
+        panels::drawHeadingLine(heading.rect, goods::getCategoryName(heading.category),
+                                goods::isCategoryChosen(heading.category));
     }
 
     void drawCell(const Cell& cell, const GamePlayer& player)
@@ -89,14 +81,14 @@ namespace {
             uiPainter::fillRoundRect(r, tok::RADIUS, tok::ACCENT_SOFT);
             uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, tok::ORNAMENT);
         }
-        const Rect pictureBox(Position(getCentre(cell.rect).x - PICTURE_SIZE / 2, cell.rect.top + 2),
+        const Rect pictureBox(Position(panels::getCentre(cell.rect).x - PICTURE_SIZE / 2, cell.rect.top + 2),
                               Extent(PICTURE_SIZE, PICTURE_SIZE));
         if(ITexture* texture = LOADER.getWareTex(convertShieldToNation(cell.good, player.nation)))
-            drawPicture(*texture, pictureBox);
+            panels::drawPicture(*texture, pictureBox);
         const unsigned amount = getAmount(player, cell.good);
-        const DrawPoint amountPos(getCentre(cell.rect).x, cell.rect.top + 2 + PICTURE_SIZE + AMOUNT_HEIGHT / 2);
-        drawText(uiFont::Face::Text, AMOUNT_TEXT_SIZE, amountPos, std::to_string(amount),
-                 FontStyle::CENTER | FontStyle::VCENTER, amount == 0 ? tok::BAD : tok::TEXT);
+        const DrawPoint amountPos(panels::getCentre(cell.rect).x, cell.rect.top + 2 + PICTURE_SIZE + AMOUNT_HEIGHT / 2);
+        panels::drawText(uiFont::Face::Text, panels::AMOUNT_TEXT_SIZE, amountPos, std::to_string(amount),
+                         FontStyle::CENTER | FontStyle::VCENTER, amount == 0 ? tok::BAD : tok::TEXT);
     }
 
     /// The types of buildings in the chains of the goods shown, computed again only when they or the depth change
@@ -128,11 +120,11 @@ namespace {
                                  isOpen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isOpen || isHovered ? tok::ORNAMENT : tok::LINE);
         const auto room = static_cast<float>(static_cast<int>(button.getSize().x) - 2 * BUTTON_TEXT_INSET);
-        float size = BUTTON_TEXT_SIZE;
+        float size = panels::BUTTON_TEXT_SIZE;
         if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Text, size, name); width && *width > room)
             size *= room / *width;
-        drawText(uiFont::Face::Text, size, getCentre(button), name, FontStyle::CENTER | FontStyle::VCENTER,
-                 isOpen ? tok::TEXT_SELECTED : tok::TEXT);
+        panels::drawText(uiFont::Face::Text, size, panels::getCentre(button), name,
+                         FontStyle::CENTER | FontStyle::VCENTER, isOpen ? tok::TEXT_SELECTED : tok::TEXT);
     }
 
     /// The buildings of the chain, each with its number in the own land in the colour of its role; the last field
@@ -142,71 +134,30 @@ namespace {
         const std::vector<goods::ChainPlace>& types = getChainTypes();
         if(layout.chainCells.empty() || goods::getGoods().empty())
             return;
-        drawHeadingLine(layout.chainHeading, _("Buildings of the chain"), false);
+        panels::drawHeadingLine(layout.chainHeading, _("Buildings of the chain"), false);
         const size_t numCells = layout.chainCells.size();
         for(size_t i = 0; i < std::min(numCells, types.size()); ++i)
         {
             const Rect& rect = layout.chainCells[i].rect;
-            const int centreY = getCentre(rect).y;
+            const int centreY = panels::getCentreY(rect);
             if(i + 1 == numCells && types.size() > numCells)
             {
-                drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(rect.left, centreY),
-                         "+" + std::to_string(types.size() - i), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+                panels::drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(rect.left, centreY),
+                                 "+" + std::to_string(types.size() - i), FontStyle::LEFT | FontStyle::VCENTER,
+                                 tok::TEXT);
                 break;
             }
             const unsigned count = getChainCount(player, types[i].type);
-            drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(rect.left + CHAIN_COUNT_WIDTH - 4, centreY),
-                     std::to_string(count), FontStyle::RIGHT | FontStyle::VCENTER, count == 0 ? tok::BAD : tok::TEXT);
+            panels::drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(rect.left + CHAIN_COUNT_WIDTH - 4, centreY),
+                             std::to_string(count), FontStyle::RIGHT | FontStyle::VCENTER,
+                             count == 0 ? tok::BAD : tok::TEXT);
             const unsigned color = goods::getRoleColor(types[i].role);
             const tok::Rgba roleColor((color >> 16u) & 0xFFu, (color >> 8u) & 0xFFu, color & 0xFFu, 0xFF);
-            drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(rect.left + CHAIN_COUNT_WIDTH, centreY),
-                     _(BUILDING_NAMES[types[i].type]), FontStyle::LEFT | FontStyle::VCENTER, roleColor);
+            panels::drawText(uiFont::Face::Text, CHAIN_TEXT_SIZE, DrawPoint(rect.left + CHAIN_COUNT_WIDTH, centreY),
+                             _(BUILDING_NAMES[types[i].type]), FontStyle::LEFT | FontStyle::VCENTER, roleColor);
         }
     }
 } // namespace
-
-void drawText(const uiFont::Face face, const float size, const DrawPoint& pos, const std::string& text,
-              const FontStyle style, const uiTokens::Rgba color)
-{
-    if(!uiTheme::drawLabel(face, size, pos, text, style, tok::toArgb(color)))
-        SmallFont->draw(pos, text, style, tok::toArgb(color));
-}
-
-void drawPicture(ITexture& texture, const Rect& box)
-{
-    const Extent size = texture.getSize();
-    if(size.x == 0 || size.y == 0)
-        return;
-    const unsigned factor = std::max(1u, std::min(box.getSize().x / size.x, box.getSize().y / size.y));
-    const Extent drawn = size * factor;
-    const Position pos = getCentre(box) - Position(drawn / 2u) + texture.getOrigin();
-    texture.draw(Rect(pos, drawn), Rect(Position(0, 0), size));
-}
-
-void drawFrame(const Rect& frame)
-{
-    const uiPainter::RectF r = toRect(frame);
-    uiPainter::dropShadow(r, FRAME_RADIUS, tok::SHADOW_OFFSET, tok::SHADOW_BLUR, tok::SHADOW);
-    if(!uiTheme::drawWindowBackground(frame))
-        uiPainter::fillRoundRect(r, FRAME_RADIUS, tok::withAlpha(tok::SURFACE, 0.94f));
-    uiPainter::strokeRoundRect(r, FRAME_RADIUS, tok::LINE_WIDTH, tok::ORNAMENT_FAINT);
-}
-
-void drawHeadingLine(const Rect& rect, const std::string& name, const bool isChosen)
-{
-    const std::string caption = uiFont::encode(uiFont::toUpper(uiFont::decode(name)));
-    const DrawPoint pos(rect.left, getCentre(rect).y);
-    drawText(uiFont::Face::Title, HEADING_TEXT_SIZE, pos, caption, FontStyle::LEFT | FontStyle::VCENTER,
-             isChosen ? tok::TEXT_SELECTED : tok::TEXT_TITLE);
-    const uiPainter::RectF r = toRect(rect);
-    uiPainter::line(r.left, r.bottom - 1.f, r.right, r.bottom - 1.f, tok::LINE_WIDTH,
-                    isChosen ? tok::ORNAMENT : tok::LINE);
-}
-
-int getCentreY(const Rect& rect)
-{
-    return rect.top + static_cast<int>(rect.getSize().y) / 2;
-}
 
 Layout getLayout(const Extent& screenSize)
 {
@@ -350,14 +301,14 @@ void draw(const GamePlayer& player)
     if(!isShown())
         return;
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize());
-    drawFrame(layout.frame);
-    drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
+    panels::drawFrame(layout.frame);
+    panels::drawHeadingLine(layout.settingsHeading, _("Map settings"), false);
     statistics::drawButton(layout.statisticsButton);
     chainDepth::draw(layout.depth, player.nation,
                      chainDepth::getBaseBuilding(goods::getGoods(), [&player](const BuildingType type) {
                          return chainDepth::hasPicture(player.nation, type);
                      }));
-    drawHeadingLine(layout.distributionHeading, _("Goods distribution"), false);
+    panels::drawHeadingLine(layout.distributionHeading, _("Goods distribution"), false);
     drawWindowButton(layout.distributionButton, _("Distribution"), distribution::isOpen());
     drawWindowButton(layout.transportButton, _("Transport order"), sidePanel::isOpen());
     for(const Heading& heading : layout.headings)

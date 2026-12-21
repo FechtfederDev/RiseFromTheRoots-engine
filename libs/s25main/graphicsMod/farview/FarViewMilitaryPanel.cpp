@@ -13,7 +13,6 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
 #include "figures/nofPassiveSoldier.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMapTable.h"
 #include "graphicsMod/farview/FarViewMilitaryNotes.h"
 #include "graphicsMod/farview/FarViewMode.h"
@@ -116,10 +115,10 @@ namespace {
                        Extent(PICTURE_SIZE, PICTURE_SIZE));
         if(picture)
             panels::drawFittedPicture(*picture, box);
-        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::AMOUNT_TEXT_SIZE,
-                             DrawPoint(getCentre(cell).x, cell.top + 2 + PICTURE_SIZE + AMOUNT_HEIGHT / 2),
-                             std::to_string(amount), FontStyle::CENTER | FontStyle::VCENTER,
-                             amount == 0 ? tok::BAD : tok::TEXT);
+        panels::drawText(uiFont::Face::Text, panels::AMOUNT_TEXT_SIZE,
+                         DrawPoint(getCentre(cell).x, cell.top + 2 + PICTURE_SIZE + AMOUNT_HEIGHT / 2),
+                         std::to_string(amount), FontStyle::CENTER | FontStyle::VCENTER,
+                         amount == 0 ? tok::BAD : tok::TEXT);
     }
 
     void drawSetting(const Rect& row, const unsigned setting, const unsigned value)
@@ -183,8 +182,8 @@ namespace {
     {
         const bool isHovered = !isChosen && isPointInRect(VIDEODRIVER.getMousePos(), tab);
         const tok::Rgba color = isChosen ? tok::TEXT_SELECTED : (isHovered ? tok::TEXT : tok::TEXT_QUIET);
-        goodsPanel::drawText(uiFont::Face::Text, TAB_TEXT_SIZE, getCentre(tab), name,
-                             FontStyle::CENTER | FontStyle::VCENTER, color);
+        panels::drawText(uiFont::Face::Text, TAB_TEXT_SIZE, getCentre(tab), name,
+                         FontStyle::CENTER | FontStyle::VCENTER, color);
         const uiPainter::RectF r = toRect(tab);
         const float lineWidth = isChosen ? CHOSEN_TAB_LINE_WIDTH : tok::LINE_WIDTH;
         uiPainter::line(r.left, r.bottom - lineWidth / 2.f, r.right, r.bottom - lineWidth / 2.f, lineWidth,
@@ -193,8 +192,8 @@ namespace {
 
     void drawNote(const Rect& note, const std::string& text)
     {
-        goodsPanel::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, DrawPoint(note.left, goodsPanel::getCentreY(note)),
-                             text, FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+        panels::drawText(uiFont::Face::Text, NOTE_TEXT_SIZE, DrawPoint(note.left, panels::getCentreY(note)), text,
+                         FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
     }
 
     std::array<bool, NUM_SETTINGS> getShownSettings(const GamePlayer& player)
@@ -458,8 +457,8 @@ void draw(const GamePlayer& player)
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getShownSettings(player), extras);
     const Counts counts = getCounts(player);
     const militaryPlan::Choice& choice = militaryPlan::getChoice();
-    goodsPanel::drawFrame(layout.frame);
-    goodsPanel::drawHeadingLine(layout.buildingsHeading, _("Military buildings"), !choice.types.empty());
+    panels::drawFrame(layout.frame);
+    panels::drawHeadingLine(layout.buildingsHeading, _("Military buildings"), !choice.types.empty());
     statistics::drawButton(layout.statisticsButton);
     for(size_t i = 0; i < layout.buildings.size(); i++)
     {
@@ -467,7 +466,7 @@ void draw(const GamePlayer& player)
         drawCell(layout.buildings[i], LOADER.getNationIcon(player.nation, type), counts.buildings[i],
                  choice.hasType(type));
     }
-    goodsPanel::drawHeadingLine(layout.soldiersHeading, _("Soldiers"), !choice.ranks.empty());
+    panels::drawHeadingLine(layout.soldiersHeading, _("Soldiers"), !choice.ranks.empty());
     for(unsigned rank = 0; rank < NUM_RANKS; rank++)
         drawCell(layout.ranks[rank], LOADER.getMapImage(RANK_TEXTURE + rank), counts.soldiers[rank],
                  choice.hasRank(rank));
@@ -476,7 +475,7 @@ void draw(const GamePlayer& player)
         drawTab(*layout.settingsTab, _("Settings"), extras.tab == Tab::Settings);
         drawTab(*layout.diplomacyTab, _("Diplomacy"), extras.tab == Tab::Diplomacy);
     } else
-        goodsPanel::drawHeadingLine(layout.settingsHeading, _("Military settings"), false);
+        panels::drawHeadingLine(layout.settingsHeading, _("Military settings"), false);
     const MilitarySettings& settings = GAMECLIENT.visual_settings.military_settings;
     const Position mouse = VIDEODRIVER.getMousePos();
     std::string tooltip;

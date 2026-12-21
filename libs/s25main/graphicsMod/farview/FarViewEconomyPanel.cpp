@@ -9,7 +9,6 @@
 #include "GamePlayer.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewEconomy.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewStatistics.h"
@@ -72,20 +71,19 @@ namespace {
         const int pictureTop = cell.rect.top + (static_cast<int>(CELL_SIZE.y) - PICTURE_SIZE) / 2;
         const Rect pictureBox(Position(cell.rect.left + 2, pictureTop), Extent(PICTURE_SIZE, PICTURE_SIZE));
         if(ITexture* texture = uiTheme::getBuildingPicture(player.nation, cell.type))
-            goodsPanel::drawPicture(*texture, pictureBox);
+            panels::drawPicture(*texture, pictureBox);
 
         const int left = cell.rect.left + FIGURES_LEFT;
         const int right = cell.rect.left + static_cast<int>(CELL_SIZE.x) - FIGURES_RIGHT_PAD;
         const int textY = cell.rect.top + TEXT_LINE_Y;
         const bool hasAny = figures.count > 0;
-        goodsPanel::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(left, textY),
-                             std::to_string(figures.count), FontStyle::LEFT | FontStyle::VCENTER,
-                             hasAny ? tok::TEXT : tok::TEXT_QUIET);
+        panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(left, textY), std::to_string(figures.count),
+                         FontStyle::LEFT | FontStyle::VCENTER, hasAny ? tok::TEXT : tok::TEXT_QUIET);
         if(!hasAny)
             return;
         const unsigned productivity = std::min(figures.productivity, MAX_PER_CENT);
-        goodsPanel::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(right, textY),
-                             std::to_string(productivity) + " %", FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
+        panels::drawText(uiFont::Face::Text, FIGURES_TEXT_SIZE, DrawPoint(right, textY),
+                         std::to_string(productivity) + " %", FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
         const uiPainter::RectF bar(static_cast<float>(left), static_cast<float>(cell.rect.top + BAR_TOP),
                                    static_cast<float>(right), static_cast<float>(cell.rect.top + BAR_TOP + BAR_HEIGHT));
         uiPainter::fillRect(bar, tok::withAlpha(tok::INK, BAR_EMPTY_ALPHA));
@@ -187,25 +185,24 @@ void draw(const GamePlayer& player)
     if(!isShown())
         return;
     const Layout layout = getLayout(VIDEODRIVER.getRenderSize(), getTypes(player));
-    goodsPanel::drawFrame(layout.frame);
+    panels::drawFrame(layout.frame);
     // (the pictures are small: the heading names the type under the mouse)
     const Hit hovered = getHit(layout, VIDEODRIVER.getMousePos());
-    goodsPanel::drawHeadingLine(layout.heading, hovered.type ? _(BUILDING_NAMES[*hovered.type]) : _("Workshops"),
-                                !hasChosenWorkshops());
+    panels::drawHeadingLine(layout.heading, hovered.type ? _(BUILDING_NAMES[*hovered.type]) : _("Workshops"),
+                            !hasChosenWorkshops());
     statistics::drawButton(layout.statisticsButton);
     for(const Cell& cell : layout.cells)
         drawCell(cell, getFigures(player, cell.type), player);
     const std::optional<BuildingType> chosen = workshopChain::getChosen();
-    goodsPanel::drawHeadingLine(layout.chainHeading,
-                                chosen ? std::string(_("Chain")) + ": " + _(BUILDING_NAMES[*chosen]) : _("Chain"),
-                                chosen.has_value());
+    panels::drawHeadingLine(layout.chainHeading,
+                            chosen ? std::string(_("Chain")) + ": " + _(BUILDING_NAMES[*chosen]) : _("Chain"),
+                            chosen.has_value());
     if(layout.chainHint)
     {
-        goodsPanel::drawText(uiFont::Face::Text, HINT_TEXT_SIZE,
-                             DrawPoint(layout.chainHint->left, goodsPanel::getCentreY(*layout.chainHint)),
-                             chosen ? _("A click beside the workshops forgets it") :
-                                      _("A click on a workshop shows its chain"),
-                             FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+        panels::drawText(
+          uiFont::Face::Text, HINT_TEXT_SIZE, DrawPoint(layout.chainHint->left, panels::getCentreY(*layout.chainHint)),
+          chosen ? _("A click beside the workshops forgets it") : _("A click on a workshop shows its chain"),
+          FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
     }
     // (without a chosen type the headquarters, where all chains meet)
     const BuildingType base =

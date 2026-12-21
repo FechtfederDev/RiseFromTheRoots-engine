@@ -40,6 +40,8 @@ namespace {
     constexpr float CROSS_WIDTH = 2.f;
     /// Free space round the picture of a button with a picture
     constexpr int PICTURE_INSET = 3;
+    constexpr float HEADING_TEXT_SIZE = 14.f;
+    constexpr float FRAME_RADIUS = 4.f;
 
     /// The lowest point of the switch of the views at the top, where the frame reaches under it
     std::optional<int> getSwitchBottom(const Extent& screenSize, const Rect& frame)
@@ -50,6 +52,56 @@ namespace {
         return std::max({layout.previous.bottom, layout.label.bottom, layout.next.bottom});
     }
 } // namespace
+
+void drawText(const uiFont::Face face, const float size, const DrawPoint& pos, const std::string& text,
+              const FontStyle style, const uiTokens::Rgba color)
+{
+    if(!uiTheme::drawLabel(face, size, pos, text, style, uiTokens::toArgb(color)))
+        SmallFont->draw(pos, text, style, uiTokens::toArgb(color));
+}
+
+void drawPicture(ITexture& texture, const Rect& box)
+{
+    const Extent size = texture.getSize();
+    if(size.x == 0 || size.y == 0)
+        return;
+    const unsigned factor = std::max(1u, std::min(box.getSize().x / size.x, box.getSize().y / size.y));
+    const Extent drawn = size * factor;
+    const Position pos = getCentre(box) - Position(drawn / 2u) + texture.getOrigin();
+    texture.draw(Rect(pos, drawn), Rect(Position(0, 0), size));
+}
+
+void drawFrame(const Rect& frame)
+{
+    namespace tok = uiTokens;
+    const uiPainter::RectF r = uiPainter::toRectF(frame);
+    uiPainter::dropShadow(r, FRAME_RADIUS, tok::SHADOW_OFFSET, tok::SHADOW_BLUR, tok::SHADOW);
+    if(!uiTheme::drawWindowBackground(frame))
+        uiPainter::fillRoundRect(r, FRAME_RADIUS, tok::withAlpha(tok::SURFACE, 0.94f));
+    uiPainter::strokeRoundRect(r, FRAME_RADIUS, tok::LINE_WIDTH, tok::ORNAMENT_FAINT);
+}
+
+void drawHeadingLine(const Rect& rect, const std::string& name, const bool isChosen)
+{
+    namespace tok = uiTokens;
+    const std::string caption = uiFont::encode(uiFont::toUpper(uiFont::decode(name)));
+    const DrawPoint pos(rect.left, getCentreY(rect));
+    drawText(uiFont::Face::Title, HEADING_TEXT_SIZE, pos, caption, FontStyle::LEFT | FontStyle::VCENTER,
+             isChosen ? tok::TEXT_SELECTED : tok::TEXT_TITLE);
+    const uiPainter::RectF r = uiPainter::toRectF(rect);
+    uiPainter::line(r.left, r.bottom - 1.f, r.right, r.bottom - 1.f, tok::LINE_WIDTH,
+                    isChosen ? tok::ORNAMENT : tok::LINE);
+}
+
+DrawPoint getCentre(const Rect& rect)
+{
+    return DrawPoint(rect.left + static_cast<int>(rect.getSize().x) / 2, getCentreY(rect));
+}
+
+int getCentreY(const Rect& rect)
+{
+    return rect.top + static_cast<int>(rect.getSize().y) / 2;
+}
 
 int getTextWidth(const std::string& text, const float size)
 {
@@ -138,13 +190,13 @@ void drawTooltip(const std::string& text, const std::optional<int> maxWidth)
         pos.x = mouse.x - static_cast<int>(size.x);
     pos.y = std::max(0, std::min(pos.y, static_cast<int>(screen.y) - static_cast<int>(size.y)));
     const Rect frame(pos, size);
-    goodsPanel::drawFrame(frame);
+    drawFrame(frame);
     const int firstCentre = frame.top + TOOLTIP_PAD + textHeight / 2;
     for(int i = 0; i < numLines; i++)
     {
-        goodsPanel::drawText(uiFont::Face::Text, TOOLTIP_TEXT_SIZE,
-                             DrawPoint(frame.left + TOOLTIP_PAD, firstCentre + i * TOOLTIP_LINE_HEIGHT),
-                             lines[static_cast<size_t>(i)], FontStyle::LEFT | FontStyle::VCENTER, uiTokens::TEXT);
+        drawText(uiFont::Face::Text, TOOLTIP_TEXT_SIZE,
+                 DrawPoint(frame.left + TOOLTIP_PAD, firstCentre + i * TOOLTIP_LINE_HEIGHT),
+                 lines[static_cast<size_t>(i)], FontStyle::LEFT | FontStyle::VCENTER, uiTokens::TEXT);
     }
 }
 
@@ -168,9 +220,9 @@ void drawStandardButton(const Rect& button, const bool isEnabled)
     const bool isHovered = isEnabled && isPointInRect(VIDEODRIVER.getMousePos(), button);
     uiPainter::fillRoundRect(r, tok::RADIUS, isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED);
     uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isHovered ? tok::ORNAMENT : tok::LINE);
-    const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, goodsPanel::getCentreY(button));
-    goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, _("Default"),
-                         FontStyle::CENTER | FontStyle::VCENTER, isEnabled ? tok::TEXT : tok::TEXT_QUIET);
+    const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, getCentreY(button));
+    drawText(uiFont::Face::Text, BUTTON_TEXT_SIZE, centre, _("Default"), FontStyle::CENTER | FontStyle::VCENTER,
+             isEnabled ? tok::TEXT : tok::TEXT_QUIET);
 }
 
 void drawFittedPicture(ITexture& texture, const Rect& box)
@@ -180,7 +232,7 @@ void drawFittedPicture(ITexture& texture, const Rect& box)
         return;
     if(size.x <= box.getSize().x && size.y <= box.getSize().y)
     {
-        goodsPanel::drawPicture(texture, box);
+        drawPicture(texture, box);
         return;
     }
     const float scale = std::min(static_cast<float>(box.getSize().x) / static_cast<float>(size.x),

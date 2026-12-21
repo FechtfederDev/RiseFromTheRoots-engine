@@ -4,21 +4,15 @@
 
 #pragma once
 
-#include "DrawPoint.h"
 #include "Point.h"
 #include "Rect.h"
 #include "graphicsMod/farview/FarViewChainDepth.h"
 #include "graphicsMod/farview/FarViewGoods.h"
-#include "graphicsMod/ui/UiFont.h"
-#include "graphicsMod/ui/UiTokens.h"
-#include "ogl/FontStyle.h"
 #include "gameTypes/GoodTypes.h"
 #include <optional>
-#include <string>
 #include <vector>
 
 class GamePlayer;
-class ITexture;
 
 /// The window of the goods at the left of the goods and roads view as a plan: all goods of goods::GOODS by their
 /// categories with the amounts in the stock of the player, as the window of the stock shows them. A click on a good or
@@ -91,25 +85,5 @@ void draw(const GamePlayer& player);
 /// Chooses what a click hits or opens and closes the window beside it; true if it is inside the window (the click is
 /// used up)
 bool onClick(const Position& pos);
-
-/// The size of the text of the amounts in the windows of the views
-constexpr float AMOUNT_TEXT_SIZE = 13.f;
-/// The size of the text of the rows in the lists of the window at the right
-constexpr float ROW_TEXT_SIZE = 13.f;
-/// The size of the text of the buttons of the windows of the views
-constexpr float BUTTON_TEXT_SIZE = 13.f;
-
-/// Parts of the drawing the window shares with the window at the right (FarViewSidePanel)
-void drawText(uiFont::Face face, float size, const DrawPoint& pos, const std::string& text, FontStyle style,
-              uiTokens::Rgba color);
-/// The picture centred in the box, enlarged by a whole factor as far as it fits (the texture draws itself shifted by
-/// its origin)
-void drawPicture(ITexture& texture, const Rect& box);
-/// The frame of a floating window with its shadow
-void drawFrame(const Rect& frame);
-/// A heading in capitals over a line, in the colour of the choice if chosen
-void drawHeadingLine(const Rect& rect, const std::string& name, bool isChosen);
-/// The middle of rect from top to bottom, where a row centres its picture and its text
-int getCentreY(const Rect& rect);
 
 } // namespace graphicsMod::farView::goodsPanel

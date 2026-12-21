@@ -85,8 +85,8 @@ void draw(const GamePlayer& player)
     if(!isShown())
         return;
     const Layout layout = getLayoutFor(player);
-    goodsPanel::drawFrame(layout.frame);
-    goodsPanel::drawHeadingLine(layout.heading, _("Transport order"), true);
+    panels::drawFrame(layout.frame);
+    panels::drawHeadingLine(layout.heading, _("Transport order"), true);
     panels::drawCloseButton(layout.closeButton);
     panels::drawStandardButton(layout.standardButton, panels::canChangeSettings(player));
     transportOrder::draw(player, layout.content);

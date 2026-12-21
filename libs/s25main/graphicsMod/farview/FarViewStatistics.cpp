@@ -13,7 +13,6 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "graphicsMod/farview/FarViewDistribution.h"
 #include "graphicsMod/farview/FarViewGoods.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
@@ -260,9 +259,9 @@ namespace {
         uiPainter::fillRoundRect(r, tok::RADIUS,
                                  isChosen ? tok::ACCENT_SOFT : (isHovered ? tok::SURFACE_HOVER : tok::SURFACE_RAISED));
         uiPainter::strokeRoundRect(r, tok::RADIUS, tok::LINE_WIDTH, isChosen || isHovered ? tok::ORNAMENT : tok::LINE);
-        const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, goodsPanel::getCentreY(button));
-        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::BUTTON_TEXT_SIZE, centre, text,
-                             FontStyle::CENTER | FontStyle::VCENTER, isChosen ? tok::TEXT_SELECTED : tok::TEXT);
+        const DrawPoint centre(button.left + static_cast<int>(button.getSize().x) / 2, panels::getCentreY(button));
+        panels::drawText(uiFont::Face::Text, panels::BUTTON_TEXT_SIZE, centre, text,
+                         FontStyle::CENTER | FontStyle::VCENTER, isChosen ? tok::TEXT_SELECTED : tok::TEXT);
     }
 
     /// The area of the curves in the sheet: right of the values of the scale, under the row of what the axes measure,
@@ -330,8 +329,8 @@ namespace {
         const float hairline = 1.f / pixel;
         const int textRight = sheet.left + SCALE_WIDTH - SCALE_TEXT_INSET - 1;
         const int captionY = sheet.top + CAPTION_HEIGHT / 2 + SCALE_TEXT_INSET / 2;
-        goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(sheet.left + SCALE_TEXT_INSET, captionY),
-                             caption, FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+        panels::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(sheet.left + SCALE_TEXT_INSET, captionY),
+                         caption, FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
         // What the horizontal axis measures where the caption leaves room for it
         const std::string timeCaption = _("Game time (h:mm)");
         const int captionRoom = static_cast<int>(sheet.getSize().x) - 3 * SCALE_TEXT_INSET;
@@ -339,9 +338,8 @@ namespace {
              + SCALE_WIDTH
            <= captionRoom)
         {
-            goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
-                                 DrawPoint(sheet.right - SCALE_TEXT_INSET, captionY), timeCaption,
-                                 FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT_QUIET);
+            panels::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(sheet.right - SCALE_TEXT_INSET, captionY),
+                             timeCaption, FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT_QUIET);
         }
         if(axis)
         {
@@ -351,9 +349,9 @@ namespace {
                 const float y = uiPainter::snap(
                   area.bottom - (area.bottom - area.top) * static_cast<float>(value - axis->scale.low) / range, pixel);
                 uiPainter::line(area.left, y, area.right, y, hairline, tok::CHART_GRID);
-                goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
-                                     DrawPoint(textRight, static_cast<int>(std::lround(y))), std::to_string(value),
-                                     FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT_QUIET);
+                panels::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
+                                 DrawPoint(textRight, static_cast<int>(std::lround(y))), std::to_string(value),
+                                 FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT_QUIET);
             }
         } else
         {
@@ -368,9 +366,8 @@ namespace {
         {
             const float x = uiPainter::snap(getTimeX(areaRect, span, seconds), pixel);
             uiPainter::line(x, area.top, x, area.bottom, hairline, tok::CHART_GRID);
-            goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
-                                 DrawPoint(static_cast<int>(std::lround(x)), timeY), getTimeText(seconds),
-                                 FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
+            panels::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(static_cast<int>(std::lround(x)), timeY),
+                             getTimeText(seconds), FontStyle::CENTER | FontStyle::VCENTER, tok::TEXT_QUIET);
         }
         uiPainter::line(area.left, area.bottom, area.right, area.bottom, tok::LINE_WIDTH, tok::CHART_AXIS);
     }
@@ -411,7 +408,7 @@ namespace {
             pos.x = mouse.x - READOUT_MOUSE_GAP - static_cast<int>(size.x);
         pos.y = std::clamp(pos.y, sheet.top, std::max(sheet.top, sheet.bottom - static_cast<int>(size.y)));
         const Rect box(pos, size);
-        goodsPanel::drawFrame(box);
+        panels::drawFrame(box);
         int y = box.top + READOUT_PAD + READOUT_ROW_HEIGHT / 2;
         for(const ReadoutRow& row : rows)
         {
@@ -423,8 +420,8 @@ namespace {
                                 CURVE_WIDTH, *row.color);
                 textLeft += LEGEND_STROKE_LENGTH + LEGEND_SPACE;
             }
-            goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(textLeft, y), row.text,
-                                 FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+            panels::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE, DrawPoint(textLeft, y), row.text,
+                             FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
             y += READOUT_ROW_HEIGHT;
         }
     }
@@ -474,25 +471,23 @@ namespace {
     void drawLegendRow(const Rect& row, const Curve& curve, const tok::Rgba& color, const std::string& name,
                        const unsigned value, const bool withPicture)
     {
-        const auto y = static_cast<float>(goodsPanel::getCentreY(row));
+        const auto y = static_cast<float>(panels::getCentreY(row));
         const auto left = static_cast<float>(row.left);
         uiPainter::line(left, y, left + LEGEND_STROKE_LENGTH, y, CURVE_WIDTH, color);
         int textLeft = row.left + LEGEND_STROKE_LENGTH + LEGEND_SPACE;
         if(withPicture)
         {
-            const Rect picture(Position(textLeft, goodsPanel::getCentreY(row) - LEGEND_PICTURE_SIZE / 2),
+            const Rect picture(Position(textLeft, panels::getCentreY(row) - LEGEND_PICTURE_SIZE / 2),
                                Extent(LEGEND_PICTURE_SIZE, LEGEND_PICTURE_SIZE));
             if(ITexture* texture = curve.category ? getCategoryPicture(*curve.category) : getGroupPicture(curve.group))
                 panels::drawFittedPicture(*texture, picture);
             textLeft = picture.right + LEGEND_SPACE;
         }
         const bool isHovered = isPointInRect(VIDEODRIVER.getMousePos(), row) && withPicture && curve.category;
-        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::ROW_TEXT_SIZE,
-                             DrawPoint(textLeft, goodsPanel::getCentreY(row)), name,
-                             FontStyle::LEFT | FontStyle::VCENTER, isHovered ? tok::TEXT_SELECTED : tok::TEXT);
-        goodsPanel::drawText(uiFont::Face::Text, goodsPanel::ROW_TEXT_SIZE,
-                             DrawPoint(row.right, goodsPanel::getCentreY(row)), getValueText(curve, value),
-                             FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
+        panels::drawText(uiFont::Face::Text, panels::ROW_TEXT_SIZE, DrawPoint(textLeft, panels::getCentreY(row)), name,
+                         FontStyle::LEFT | FontStyle::VCENTER, isHovered ? tok::TEXT_SELECTED : tok::TEXT);
+        panels::drawText(uiFont::Face::Text, panels::ROW_TEXT_SIZE, DrawPoint(row.right, panels::getCentreY(row)),
+                         getValueText(curve, value), FontStyle::RIGHT | FontStyle::VCENTER, tok::TEXT);
     }
 
     /// The time span of the series of the time the window shows
@@ -554,10 +549,10 @@ namespace {
         }
         if(layout.note)
         {
-            goodsPanel::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
-                                 DrawPoint(layout.note->left, goodsPanel::getCentreY(*layout.note)),
-                                 _("Some goods chosen are counted by no statistics"),
-                                 FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+            panels::drawText(uiFont::Face::Text, SCALE_TEXT_SIZE,
+                             DrawPoint(layout.note->left, panels::getCentreY(*layout.note)),
+                             _("Some goods chosen are counted by no statistics"), FontStyle::LEFT | FontStyle::VCENTER,
+                             tok::TEXT_QUIET);
         }
         // The values under the mouse: a line at its step, a dot on each curve and a box with the time and the values
         const std::optional<size_t> step = getStepAtMouse(area, series.empty() ? 0u : series.front().size());
@@ -965,8 +960,8 @@ void draw(const GamePlayer& player)
     if(!isShown())
         return;
     const Layout layout = getLayoutFor(getContent(player));
-    goodsPanel::drawFrame(layout.frame);
-    goodsPanel::drawHeadingLine(layout.heading, _("Statistics"), true);
+    panels::drawFrame(layout.frame);
+    panels::drawHeadingLine(layout.heading, _("Statistics"), true);
     panels::drawCloseButton(layout.closeButton);
     drawMaximizeButton(layout.maximizeButton, place_.isMaximized());
     const Grip grip = place_.isDragging() ?

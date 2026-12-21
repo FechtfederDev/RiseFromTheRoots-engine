@@ -10,7 +10,6 @@
 #include "WindowManager.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -187,12 +186,10 @@ void drawRow(const Row& row, const GamePlayer& own, const bool isChangeable)
 {
     const GamePlayer& other = own.getGameWorld().getPlayer(row.player);
     uiPainter::fillRoundRect(uiPainter::toRectF(row.swatch), tok::RADIUS_SMALL, tok::fromArgb(other.color));
-    goodsPanel::drawText(uiFont::Face::Text, goodsPanel::ROW_TEXT_SIZE,
-                         DrawPoint(row.name.left, goodsPanel::getCentreY(row.name)), other.name,
-                         FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
-    goodsPanel::drawText(uiFont::Face::Text, STATUS_TEXT_SIZE,
-                         DrawPoint(row.status.left, goodsPanel::getCentreY(row.status)), getStatus(own, row.player),
-                         FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
+    panels::drawText(uiFont::Face::Text, panels::ROW_TEXT_SIZE, DrawPoint(row.name.left, panels::getCentreY(row.name)),
+                     other.name, FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+    panels::drawText(uiFont::Face::Text, STATUS_TEXT_SIZE, DrawPoint(row.status.left, panels::getCentreY(row.status)),
+                     getStatus(own, row.player), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT_QUIET);
     drawButton(row.alliance, PactType::TreatyOfAlliance, own.getPactState(PactType::TreatyOfAlliance, row.player),
                isChangeable);
     drawButton(row.nonAggression, PactType::NonAgressionPact, own.getPactState(PactType::NonAgressionPact, row.player),

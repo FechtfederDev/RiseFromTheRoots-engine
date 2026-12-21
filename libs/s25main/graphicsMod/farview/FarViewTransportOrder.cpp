@@ -9,7 +9,6 @@
 #include "Loader.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "factories/GameCommandFactory.h"
-#include "graphicsMod/farview/FarViewGoodsPanel.h"
 #include "graphicsMod/farview/FarViewPanels.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTokens.h"
@@ -94,15 +93,15 @@ namespace {
 
     std::string getName(const Group& group) { return group.name ? _(group.name) : _(WARE_NAMES[*group.good]); }
 
-    using goodsPanel::getCentreY;
-    using goodsPanel::ROW_TEXT_SIZE;
+    using panels::getCentreY;
+    using panels::ROW_TEXT_SIZE;
 
     /// The number of the place, counted from 1 as in the transport window
     void drawNumber(const Rect& rect, const unsigned place, const tok::Rgba color)
     {
-        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE,
-                             DrawPoint(rect.left + NUMBER_WIDTH - NUMBER_GAP, getCentreY(rect)),
-                             std::to_string(place + 1), FontStyle::RIGHT | FontStyle::VCENTER, color);
+        panels::drawText(uiFont::Face::Text, ROW_TEXT_SIZE,
+                         DrawPoint(rect.left + NUMBER_WIDTH - NUMBER_GAP, getCentreY(rect)), std::to_string(place + 1),
+                         FontStyle::RIGHT | FontStyle::VCENTER, color);
     }
 
     void drawRow(const Rect& rect, const unsigned place, const Group& group)
@@ -110,12 +109,11 @@ namespace {
         drawNumber(rect, place, tok::TEXT_QUIET);
         if(ITexture* texture = getPicture(group))
         {
-            goodsPanel::drawPicture(*texture,
-                                    Rect(Position(rect.left + NUMBER_WIDTH, getCentreY(rect) - PICTURE_SIZE / 2),
-                                         Extent(PICTURE_SIZE, PICTURE_SIZE)));
+            panels::drawPicture(*texture, Rect(Position(rect.left + NUMBER_WIDTH, getCentreY(rect) - PICTURE_SIZE / 2),
+                                               Extent(PICTURE_SIZE, PICTURE_SIZE)));
         }
-        goodsPanel::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(rect.left + NAME_OFFSET, getCentreY(rect)),
-                             getName(group), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
+        panels::drawText(uiFont::Face::Text, ROW_TEXT_SIZE, DrawPoint(rect.left + NAME_OFFSET, getCentreY(rect)),
+                         getName(group), FontStyle::LEFT | FontStyle::VCENTER, tok::TEXT);
     }
 
     /// The place the dragged entry goes to: free, framed in the colour of the choice, with its number
