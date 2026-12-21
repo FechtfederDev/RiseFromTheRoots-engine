@@ -49,14 +49,14 @@ namespace {
             return std::nullopt;
         return std::max({layout.previous.bottom, layout.label.bottom, layout.next.bottom});
     }
-
-    int getTextWidth(const std::string& text)
-    {
-        if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Text, TOOLTIP_TEXT_SIZE, text))
-            return static_cast<int>(std::ceil(*width));
-        return static_cast<int>(SmallFont->getWidth(text));
-    }
 } // namespace
+
+int getTextWidth(const std::string& text, const float size)
+{
+    if(const auto width = uiTheme::getLabelWidth(uiFont::Face::Text, size, text))
+        return static_cast<int>(std::ceil(*width));
+    return static_cast<int>(SmallFont->getWidth(text));
+}
 
 Rect getFrame(const Extent& screenSize, const Extent& size)
 {
@@ -106,7 +106,7 @@ std::vector<std::string> getTooltipLines(const std::string& text, const int maxW
         if(word.empty())
             continue;
         const std::string longer = line.empty() ? word : line + " " + word;
-        if(!line.empty() && getTextWidth(longer) > maxWidth)
+        if(!line.empty() && getTextWidth(longer, TOOLTIP_TEXT_SIZE) > maxWidth)
         {
             lines.push_back(line);
             line = word;
@@ -125,7 +125,7 @@ void drawTooltip(const std::string& text, const std::optional<int> maxWidth)
     const std::vector<std::string> lines = maxWidth ? getTooltipLines(text, *maxWidth) : std::vector{text};
     int width = 0;
     for(const std::string& line : lines)
-        width = std::max(width, getTextWidth(line));
+        width = std::max(width, getTextWidth(line, TOOLTIP_TEXT_SIZE));
     const Position mouse = VIDEODRIVER.getMousePos();
     const auto numLines = static_cast<int>(lines.size());
     const auto textHeight = static_cast<int>(TOOLTIP_TEXT_SIZE);

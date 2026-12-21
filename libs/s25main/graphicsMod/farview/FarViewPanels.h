@@ -34,6 +34,8 @@ Rect getFrameBeside(const Extent& screenSize, const Rect& frame, const Extent& s
 /// windows of the distribution and of the statistics stand beside it
 std::optional<int> getLeftWindowRight(const Extent& screenSize);
 
+/// The width of a text of the face for texts of the windows in this size, in pixels of the interface
+int getTextWidth(const std::string& text, float size);
 /// The text of a control drawn as a picture in a small window beside the mouse, as the tooltips of the game; a text
 /// wider than maxWidth pixels of the interface breaks into lines between its words
 void drawTooltip(const std::string& text, std::optional<int> maxWidth = std::nullopt);

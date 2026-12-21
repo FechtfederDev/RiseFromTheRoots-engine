@@ -3027,6 +3027,50 @@ msgstr ""
 msgid "Some goods chosen are counted by no statistics"
 msgstr ""
 
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Size of country (fields)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Buildings (number)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Inhabitants (settlers)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Merchandise (goods in stock)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Military strength (points by rank)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Gold (coins)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Productivity (%)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Vanquished enemies (soldiers)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Each curve over its own range, values in the legend"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Goods produced per %1%"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewStatistics.cpp
+msgid "Game time (h:mm)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/farview/FarViewGoodsPanel.cpp
 msgid "Goods distribution"
 msgstr ""

@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 class GamePlayer;
@@ -117,6 +118,35 @@ std::vector<DrawPoint> getCurve(const std::vector<unsigned>& values, const Rect&
 /// The time the window shows, with a button each as in the statistics window
 constexpr std::array<StatisticTime, 4> TIMES = {StatisticTime::T15Minutes, StatisticTime::T1Hour,
                                                 StatisticTime::T4Hours, StatisticTime::T16Hours};
+
+/// A scale with round marks: from its low to its high in steps of 1, 2 or 5 times a power of ten
+struct Axis
+{
+    Scale scale;
+    unsigned step;
+    bool operator==(const Axis&) const = default;
+};
+/// The scale widened to whole steps, the smallest round step that leaves at most maxSteps steps
+Axis getAxis(const Scale& scale, unsigned maxSteps);
+
+/// The game time of a step of each time of the statistics in seconds: the game takes a step every 30 seconds
+/// (Game::runGF), each longer time every fourth step of the next shorter one
+unsigned getStepSeconds(StatisticTime time);
+/// The game time of the oldest and of the newest value of a series in seconds since the start of the game (the oldest
+/// before the start in a young game)
+struct TimeSpan
+{
+    int oldest, newest;
+    bool operator==(const TimeSpan&) const = default;
+};
+/// The time span of a series of the time at the game frame currentGF; counters are those of the statistics of each
+/// time (the steps since its last value went to the next longer time)
+TimeSpan getTimeSpan(StatisticTime time, unsigned currentGF, const std::array<unsigned, TIMES.size()>& counters);
+/// The game times of the marks of the time axis in seconds: the whole multiples of the smallest round step (30 seconds
+/// to 16 hours) that keeps them at least minDistance apart on an axis width long, none before the start of the game
+std::vector<int> getTimeMarks(const TimeSpan& span, int width, int minDistance);
+/// A game time as hours and minutes, with seconds if it has any: 1:05, 0:12:30
+std::string getTimeText(int seconds);
 
 /// Where the parts of the window stand on the screen, in pixels of the interface
 struct Layout

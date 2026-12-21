@@ -15,6 +15,7 @@
 #include "graphicsMod/farview/FarViewStatistics.h"
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/SettingsTypes.h"
+#include "gameTypes/StatisticTypes.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
 #include <optional>
@@ -174,6 +175,82 @@ BOOST_AUTO_TEST_CASE(ACurveRunsFromTheOldestValueAtTheLeftToTheNewestAtTheRight)
     const std::vector<DrawPoint> flat =
       statistics::getCurve(std::vector<unsigned>(NUM_STAT_STEPS, 7), area, statistics::Scale{6, 8});
     BOOST_TEST(flat.front().y == area.bottom - 30);
+}
+
+BOOST_AUTO_TEST_CASE(TheScaleHasRoundMarksOfOneTwoOrFiveTimesAPowerOfTenAsManyAsTheSheetHasRoomFor)
+{
+    using statistics::Axis;
+    using statistics::Scale;
+    // The goods in stock of a large economy: 7148 to 7390 in steps of 50 with room for 5 marks
+    BOOST_TEST((statistics::getAxis(Scale{7148, 7390}, 5) == Axis{Scale{7100, 7400}, 100}));
+    BOOST_TEST((statistics::getAxis(Scale{7148, 7390}, 8) == Axis{Scale{7100, 7400}, 50}));
+    BOOST_TEST((statistics::getAxis(Scale{7148, 7390}, 20) == Axis{Scale{7140, 7400}, 20}));
+    // Small counts in steps of 1 and 2, nothing to one
+    BOOST_TEST((statistics::getAxis(Scale{0, 1}, 4) == Axis{Scale{0, 1}, 1}));
+    BOOST_TEST((statistics::getAxis(Scale{3, 9}, 4) == Axis{Scale{2, 10}, 2}));
+    BOOST_TEST((statistics::getAxis(Scale{0, 100}, 4) == Axis{Scale{0, 100}, 50}));
+    BOOST_TEST((statistics::getAxis(Scale{0, 100}, 5) == Axis{Scale{0, 100}, 20}));
+    // The widened scale holds the values, the step is round and the marks are at most as many as asked for
+    for(const Scale scale : {Scale{1, 2}, Scale{17, 1234}, Scale{999, 1001}, Scale{0, 4000000}})
+    {
+        for(unsigned maxSteps = 1; maxSteps <= 12; ++maxSteps)
+        {
+            const Axis axis = statistics::getAxis(scale, maxSteps);
+            BOOST_TEST(axis.scale.low <= scale.low);
+            BOOST_TEST(axis.scale.high >= scale.high);
+            BOOST_TEST(axis.scale.low % axis.step == 0u);
+            BOOST_TEST(axis.scale.high % axis.step == 0u);
+            BOOST_TEST((axis.scale.high - axis.scale.low) / axis.step <= maxSteps);
+            unsigned mantissa = axis.step;
+            while(mantissa % 10u == 0u)
+                mantissa /= 10u;
+            BOOST_TEST((mantissa == 1u || mantissa == 2u || mantissa == 5u));
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(TheTimeAxisMarksRoundGameTimesOfTheSpanTheSeriesCovers)
+{
+    using statistics::TimeSpan;
+    BOOST_TEST(statistics::getStepSeconds(StatisticTime::T15Minutes) == 30u);
+    BOOST_TEST(statistics::getStepSeconds(StatisticTime::T1Hour) == 120u);
+    BOOST_TEST(statistics::getStepSeconds(StatisticTime::T4Hours) == 480u);
+    BOOST_TEST(statistics::getStepSeconds(StatisticTime::T16Hours) == 1920u);
+    // One hour and 10 seconds into the game (the game frames of 50 ms at the reference speed): the newest step was at
+    // one hour; one step of the 15 minutes later the hour took its newest value, two steps of it later the 4 hours
+    const unsigned gf = (3600u + 10u) * 20u;
+    const std::array<unsigned, 4> counters = {1, 2, 3, 0};
+    BOOST_TEST((statistics::getTimeSpan(StatisticTime::T15Minutes, gf, counters) == TimeSpan{3600 - 29 * 30, 3600}));
+    BOOST_TEST((statistics::getTimeSpan(StatisticTime::T1Hour, gf, counters) == TimeSpan{3570 - 29 * 120, 3570}));
+    BOOST_TEST((statistics::getTimeSpan(StatisticTime::T4Hours, gf, counters) == TimeSpan{3330 - 29 * 480, 3330}));
+    BOOST_TEST((statistics::getTimeSpan(StatisticTime::T16Hours, gf, counters) == TimeSpan{1890 - 29 * 1920, 1890}));
+
+    // The marks: whole multiples of a round step, apart by at least the distance asked for, none before the start
+    const TimeSpan quarter{3600 - 29 * 30, 3600};
+    BOOST_TEST(statistics::getTimeMarks(quarter, 240, 56) == (std::vector<int>{3000, 3300, 3600}));
+    BOOST_TEST(statistics::getTimeMarks(quarter, 500, 56)
+               == (std::vector<int>{2760, 2880, 3000, 3120, 3240, 3360, 3480, 3600}));
+    BOOST_TEST(statistics::getTimeMarks(TimeSpan{-600, 330}, 240, 56) == (std::vector<int>{0, 300}));
+    for(const StatisticTime time : statistics::TIMES)
+    {
+        const TimeSpan span = statistics::getTimeSpan(time, 20u * 3600u * 20u, {0, 0, 0, 0});
+        for(const int width : {200, 600, 1700})
+        {
+            const std::vector<int> marks = statistics::getTimeMarks(span, width, 56);
+            BOOST_TEST_REQUIRE(marks.size() >= 2u);
+            for(size_t i = 0; i < marks.size(); ++i)
+            {
+                BOOST_TEST(marks[i] >= span.oldest);
+                BOOST_TEST(marks[i] <= span.newest);
+                if(i > 0)
+                    BOOST_TEST((marks[i] - marks[i - 1]) * width >= 56 * (span.newest - span.oldest));
+            }
+        }
+    }
+    BOOST_TEST(statistics::getTimeText(0) == "0:00");
+    BOOST_TEST(statistics::getTimeText(3480) == "0:58");
+    BOOST_TEST(statistics::getTimeText(3600 + 5 * 60 + 30) == "1:05:30");
+    BOOST_TEST(statistics::getTimeText(16 * 3600) == "16:00");
 }
 
 BOOST_AUTO_TEST_CASE(TheWindowFitsBesideTheWindowOfEachViewOnEveryScreen)
