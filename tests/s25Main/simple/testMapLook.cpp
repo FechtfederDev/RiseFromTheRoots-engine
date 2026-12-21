@@ -454,7 +454,8 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
       glslTest::parse(graphicsMod::glsl::Source("maplook/MapLook.colour.frag.glsl").text());
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{"colour",      "colourKept", "contrast",  "cover",          "glow",
+                 == (std::set<std::string>{"colour",      "colourKept", "contrast",  "cover",          "fvA",
+                                           "fvB",         "fvCount",    "fvP",       "fvTime",         "glow",
                                            "hue",         "image",      "invSize",   "numPlayerTints", "paper",
                                            "pivot",       "planOrigin", "planScale", "planShare",      "planStrong",
                                            "playerTints", "roadKept",   "roadLight", "saturation",     "style"}),

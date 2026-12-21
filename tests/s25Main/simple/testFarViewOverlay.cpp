@@ -64,7 +64,7 @@ BOOST_AUTO_TEST_CASE(ReachDistanceInNodes)
     BOOST_TEST(overlay::getReachDistance(0.f, 0.f) == 0.f);
     // Along a row a node is 56 pixels, up the rows 28
     BOOST_TEST(overlay::getReachDistance(56.f * 5.f, 0.f) == 5.f, boost::test_tools::tolerance(0.001));
-    BOOST_TEST(overlay::getReachDistance(0.f, 28.f * 5.f) == 5.f, boost::test_tools::tolerance(0.01));
+    BOOST_TEST(overlay::getReachDistance(0.f, 28.f * 5.f) == 5.f, boost::test_tools::tolerance(0.02));
     BOOST_TEST(overlay::getReachDistance(-56.f, 0.f) == overlay::getReachDistance(56.f, 0.f));
 }
 

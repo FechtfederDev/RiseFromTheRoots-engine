@@ -1050,7 +1050,8 @@ void addSprite(const unsigned texture, const int numVertices, const float minAlp
 
 size_t getNumSprites()
 {
-    return state().sprites.size();
+    // (the objects collected only for the cover of the ground are not kept for the colours)
+    return static_cast<size_t>(std::ranges::count_if(state().sprites, [](const Sprite& s) { return !s.onlyCover; }));
 }
 
 void drawObjectLayers()

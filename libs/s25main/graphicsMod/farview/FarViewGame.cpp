@@ -55,6 +55,9 @@ void observeObject(const frame::FrameContext& context, const GameWorldBase& worl
         {
             const auto& building = static_cast<const nobUsual&>(object);
             owner = building.getPlayer();
+            // (catapults mostly stand about: they only confuse in the view of the workshops)
+            if(building.getBuildingType() == BuildingType::Catapult)
+                return;
             facts.kind = BuildingFacts::Kind::Production;
             facts.productivity = std::min<unsigned>(building.getProductivity(), 100u);
             break;
