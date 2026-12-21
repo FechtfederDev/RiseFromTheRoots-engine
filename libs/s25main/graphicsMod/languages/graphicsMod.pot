@@ -1035,7 +1035,7 @@ msgstr ""
 msgid "Shaders read again from the GLSL files"
 msgstr ""
 
-#: libs/s25main/desktops/dskAssetViewer.cpp
+#: libs/s25main/desktops/dskMainMenu.cpp
 msgid "Return to the Future"
 msgstr ""
 

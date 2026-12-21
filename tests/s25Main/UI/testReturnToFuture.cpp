@@ -154,6 +154,45 @@ BOOST_AUTO_TEST_CASE(OfferedOnlyWithTheTheme)
     reg::set(reg::keyOf(*theme), theme->defaultValue);
 }
 
+BOOST_AUTO_TEST_CASE(MainMenuOffersTheWorkshopOnlyWithTheTheme)
+{
+    const reg::Entry* theme = reg::find("ui_theme");
+    BOOST_TEST_REQUIRE(theme);
+    graphicsMod::uiTheme::setShown(true);
+    reg::set(reg::keyOf(*theme), 0);
+    const std::vector<std::string> buttons{"Options", "Intro", "Readme", "Credits", "Quit program"};
+    std::vector<int> originalTops;
+    {
+        dskMainMenu original;
+        BOOST_TEST(!findButton(original, "Return to the Future"));
+        for(const std::string& text : buttons)
+        {
+            BOOST_TEST_REQUIRE(findButton(original, text));
+            originalTops.push_back(findButton(original, text)->getPos().y);
+        }
+    }
+
+    reg::set(reg::keyOf(*theme), 1);
+    auto themedMenu = std::make_unique<dskMainMenu>();
+    // The pages are drawn in the original look, the test has no files of the theme
+    reg::set(reg::keyOf(*theme), 0);
+    auto& menu = showDesktop(std::move(themedMenu));
+    const ctrlTextButton* workshopButton = findButton(menu, "Return to the Future");
+    BOOST_TEST_REQUIRE(workshopButton);
+    // Right below the options, the buttons after it one row further down in the same order
+    BOOST_TEST(workshopButton->getPos().x == findButton(menu, "Options")->getPos().x);
+    BOOST_TEST(findButton(menu, "Options")->getPos().y == originalTops[0]);
+    BOOST_TEST(workshopButton->getPos().y == originalTops[1]);
+    const int rowHeight = originalTops[2] - originalTops[1];
+    for(unsigned i = 1; i < buttons.size(); ++i)
+        BOOST_TEST(findButton(menu, buttons[i])->getPos().y == originalTops[i] + rowHeight);
+
+    BOOST_TEST(dynamic_cast<dskReturnToFuture*>(&clickButton("Return to the Future")));
+    BOOST_TEST(dynamic_cast<dskMainMenu*>(&clickButton("Back")));
+    reg::set(reg::keyOf(*theme), theme->defaultValue);
+    logAcc.clearLog();
+}
+
 BOOST_AUTO_TEST_CASE(MenuOpensTheViewerAndBackReturns)
 {
     const reg::Entry* theme = reg::find("ui_theme");

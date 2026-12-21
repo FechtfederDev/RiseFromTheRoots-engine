@@ -14,6 +14,7 @@
 #include "desktops/dskIntro.h"
 #include "desktops/dskMultiPlayer.h"
 #include "desktops/dskOptions.h"
+#include "desktops/dskReturnToFuture.h"
 #include "desktops/dskSinglePlayer.h"
 #include "desktops/dskTest.h"
 #include "ingameWindows/iwMsgbox.h"
@@ -28,6 +29,7 @@ enum
     ID_btReadme,
     ID_btCredits,
     ID_btQuit,
+    ID_btReturnToFuture,
     ID_logo,
     ID_tmrDebugData
 };
@@ -42,17 +44,25 @@ dskMainMenu::dskMainMenu()
                   _("Multiplayer"), NormalFont);
     addTextButton(ID_btOptions, DrawPoint(BUTTON_COLUMN_LEFT, 250), Extent(220, 22), TextureColor::Green2, _("Options"),
                   NormalFont);
-    addTextButton(ID_btIntro, DrawPoint(BUTTON_COLUMN_LEFT, 280), Extent(220, 22), TextureColor::Green2, _("Intro"),
-                  NormalFont)
+    // The graphics mod offers its workshop below the options, the buttons after it move down by one row
+    const bool hasReturnToFuture = dskReturnToFuture::isOffered();
+    const int rowShift = hasReturnToFuture ? 30 : 0;
+    if(hasReturnToFuture)
+    {
+        addTextButton(ID_btReturnToFuture, DrawPoint(BUTTON_COLUMN_LEFT, 280), Extent(220, 22), TextureColor::Green2,
+                      _("Return to the Future"), NormalFont);
+    }
+    addTextButton(ID_btIntro, DrawPoint(BUTTON_COLUMN_LEFT, 280 + rowShift), Extent(220, 22), TextureColor::Green2,
+                  _("Intro"), NormalFont)
       ->setEnabled(false);
-    addTextButton(ID_btReadme, DrawPoint(BUTTON_COLUMN_LEFT, 310), Extent(220, 22), TextureColor::Green2, _("Readme"),
-                  NormalFont);
-    addTextButton(ID_btCredits, DrawPoint(BUTTON_COLUMN_LEFT, 340), Extent(220, 22), TextureColor::Green2, _("Credits"),
-                  NormalFont);
-    addTextButton(ID_btQuit, DrawPoint(BUTTON_COLUMN_LEFT, 390), Extent(220, 22), TextureColor::Red1, _("Quit program"),
-                  NormalFont);
+    addTextButton(ID_btReadme, DrawPoint(BUTTON_COLUMN_LEFT, 310 + rowShift), Extent(220, 22), TextureColor::Green2,
+                  _("Readme"), NormalFont);
+    addTextButton(ID_btCredits, DrawPoint(BUTTON_COLUMN_LEFT, 340 + rowShift), Extent(220, 22), TextureColor::Green2,
+                  _("Credits"), NormalFont);
+    addTextButton(ID_btQuit, DrawPoint(BUTTON_COLUMN_LEFT, 390 + rowShift), Extent(220, 22), TextureColor::Red1,
+                  _("Quit program"), NormalFont);
 
-    SetButtonColumn(ID_btSingleplayer, ID_btQuit);
+    SetButtonColumn(ID_btSingleplayer, hasReturnToFuture ? ID_btReturnToFuture : ID_btQuit);
 
     addImage(ID_logo, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
 
@@ -124,5 +134,6 @@ void dskMainMenu::msgButtonClick(const unsigned ctrl_id)
         case ID_btReadme: // "Readme"
             WINDOWMANAGER.toggleWindow(std::make_unique<iwTextfile>("readme.txt", _("Readme!")));
             break;
+        case ID_btReturnToFuture: WINDOWMANAGER.switchTo(std::make_unique<dskReturnToFuture>()); break;
     }
 }
