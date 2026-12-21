@@ -45,8 +45,10 @@ bool showsOutlineUnderMouse()
     return showsOutlineUnderMouse(newLook::isOn(), reg::value(reg::Key::radius_preview));
 }
 
-bool draw(const frame::FrameContext& context, const DrawPoint& centre, const std::vector<DrawPoint>& edge)
+bool draw(const frame::FrameContext& context, const DrawPoint& centre, const std::vector<DrawPoint>& edge,
+          const float opacity)
 {
+    RTTR_Assert(opacity >= 0.f && opacity <= 1.f);
     if(!newLook::isOn() || reg::value(reg::Key::radius_preview) == 0)
         return false;
     const std::vector<DrawPoint> ring = getRing(centre, edge);
@@ -58,8 +60,9 @@ bool draw(const frame::FrameContext& context, const DrawPoint& centre, const std
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_TEXTURE_2D);
-    uiPainter::polyline(ring, HALO_PX / screenPerWorld, HALO, screenPerWorld);
-    uiPainter::polyline(ring, LINE_PX / screenPerWorld, uiTokens::ORNAMENT, screenPerWorld);
+    uiPainter::polyline(ring, HALO_PX / screenPerWorld, uiTokens::withAlpha(HALO, opacity), screenPerWorld);
+    uiPainter::polyline(ring, LINE_PX / screenPerWorld, uiTokens::withAlpha(uiTokens::ORNAMENT, opacity),
+                        screenPerWorld);
     glPopAttrib();
     return true;
 }

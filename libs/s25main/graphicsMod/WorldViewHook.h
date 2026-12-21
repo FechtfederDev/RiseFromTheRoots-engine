@@ -86,7 +86,8 @@ void drawStatus(const noBaseBuilding& building, const DrawPoint& pos, const std:
 /// The reach of a building the view shows (GameWorldView::getRadiusPreview) drawn by the interface theme round the
 /// copy of its centre nearest the middle of the view (uiRadiusPreview). False: the view draws its original outline.
 /// Without the outline under the mouse (uiRadiusPreview::showsOutlineUnderMouse) only the reach of a building to build
-/// in the action window under the mouse, else none: the workshops view shows its own (farView::reachHover).
+/// in the action window under the mouse, else none: DrawScope::endObjects draws that of the own building the mouse
+/// rests on (farView::reachHover).
 bool drawRadiusPreview(const GameWorldView& view);
 
 /// One boundary stone of node pt at its position bPos, drawn with its foot at foot (objectHook::StoneScope on the

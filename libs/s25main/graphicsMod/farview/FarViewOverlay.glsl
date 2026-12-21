@@ -687,17 +687,19 @@ void fvOverlay(vec2 w, float water, out vec4 ink, out vec3 add, out vec3 mark)
         float px;
         float nodes = fvNodes(d, px);
         float sd = (a.z - nodes) * px;
-        vec2 pulse = kind == FV_KIND_BAND_PULSE ? fvPulseOf(a.w) : vec2(0.0, -1.0);
+        bool isFront = kind == FV_KIND_PULSE_FRONT;
+        vec2 pulse = kind == FV_KIND_BAND_PULSE || isFront ? fvPulseOf(a.w) : vec2(0.0, -1.0);
         if(pulse.y >= 0.0)
         {
-            float front = pulse.x * fvPulseWave(nodes, a.z, pulse.y, px, abs(planScale.x));
+            float merge = isFront ? FV_PULSE_FRONT_MERGE : FV_PULSE_MERGE;
+            float front = pulse.x * fvPulseWave(nodes, a.z, pulse.y, px, abs(planScale.x), merge);
             if(front > frontA)
             {
                 frontA = front;
                 frontColour = fvPulseFrontColour(b.rgb);
             }
         }
-        if(sd > bandSd)
+        if(!isFront && sd > bandSd)
         {
             bandSd = sd;
             bandFill = a.w;

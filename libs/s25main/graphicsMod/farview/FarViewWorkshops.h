@@ -111,30 +111,14 @@ private:
     std::map<unsigned, Phase> phases_;
 };
 
-/// How long the mouse has rested on one thing
-class Rest
-{
-public:
-    /// The thing under the mouse now (an object id, 0 for none) at seconds: the seconds it has been under the mouse
-    /// without a break (0 for none, and when it has just come)
-    double update(unsigned objId, double seconds);
-
-private:
-    unsigned objId_ = 0;
-    double since_ = 0.;
-};
-
 /// The type of workshop under the mouse in the window of the workshops for the player, none elsewhere
 using HoveredType = std::optional<BuildingType> (*)(const GamePlayer& player);
 
-/// What the workshops view keeps from frame to frame: the clock of the pulses, the rest of the mouse and the work areas
-/// of the frame. The adapter keeps it.
+/// What the workshops view keeps from frame to frame: the clock of the pulses and the work areas of the frame. The
+/// adapter keeps it.
 class ViewState
 {
 public:
-    /// The rest of the mouse on a workshop, kept beside the clock of the pulses (farView::reachHover)
-    Rest& getMouseRest() { return mouseRest_; }
-
     /// A new frame of the objects starts in view: the work areas of the own workshops of the chosen types and of the
     /// type getHovered tells are collected, those reaching into the view laid on the overlay as bands (the band of a
     /// fisher fills the water only). Nothing in the mask pass or without the workshops view as a plan.
@@ -152,7 +136,6 @@ public:
 
 private:
     PulseClock pulses_;
-    Rest mouseRest_;
     std::vector<WorkArea> areas_;
 };
 

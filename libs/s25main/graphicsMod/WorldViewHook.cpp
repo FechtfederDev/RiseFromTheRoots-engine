@@ -7,6 +7,7 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "ReturnMapPointWithRadius.h"
 #include "WindowManager.h"
 #include "buildings/noBaseBuilding.h"
 #include "drivers/VideoDriverWrapper.h"
@@ -55,6 +56,39 @@ namespace {
     {
         const auto* action = dynamic_cast<const iwAction*>(WINDOWMANAGER.findWindowAtPos(VIDEODRIVER.getMousePos()));
         return action && action->getSelectedPt() == center;
+    }
+
+    /// The line of the reach round the copy of its centre nearest the middle of the view through the nodes at its edge
+    /// (positions on the map, GameWorldView::RadiusPreview). False: not drawn (uiRadiusPreview::draw)
+    bool drawReach(const GameWorldView& view, const MapPoint center, const std::vector<Position>& outline,
+                   const float opacity)
+    {
+        const GameWorldBase& world = view.getWorld();
+        const Extent mapPx = world.getSize() * Extent(TR_W, TR_H);
+        const DrawPoint middle = view.getOffset() + DrawPoint(view.getSize() / 2u);
+        const DrawPoint centre = GameWorldView::snapToNearestCopy(world.getNodePos(center), middle, mapPx);
+        std::vector<DrawPoint> edge;
+        edge.reserve(outline.size());
+        for(const Position& pt : outline)
+            edge.push_back(GameWorldView::snapToNearestCopy(pt, centre, mapPx) - view.getOffset());
+        return uiRadiusPreview::draw(frame::current(), centre - view.getOffset(), edge, opacity);
+    }
+
+    /// The reach of the own building the mouse rests on
+    void drawReachUnderMouse(const GameWorldView& view, const farView::reachHover::Line& line)
+    {
+        if(!line.getReach() || frame::current().isMaskPass() || captureMask::isActive()
+           || !farView::reachHover::isMainView(view))
+            return;
+        const auto [center, radius] = *line.getReach();
+        const GameWorldBase& world = view.getWorld();
+        std::vector<Position> outline;
+        for(const auto& [pt, distance] : world.getPointsInRadius(center, radius, ReturnMapPointWithRadius{}))
+        {
+            if(distance == radius)
+                outline.push_back(world.getNodePos(pt));
+        }
+        drawReach(view, center, outline, line.getOpacity());
     }
 } // namespace
 
@@ -120,7 +154,7 @@ bool DrawScope::beginObjects()
     farView::militaryPlan::beginFrame();
     views.workshops.beginFrame(frame::current(), view_, farView::economyWindow::getHovered);
     farView::workshopCauses::beginFrame();
-    farView::reachHover::beginFrame(frame::current(), view_, views.workshops.getMouseRest());
+    views.reachHover.beginFrame(frame::current(), view_);
     farView::observeGround(views.ground, view_.getViewer(), view_.getFirstPt(), view_.getLastPt());
     // The views of the far view add the spots of the buildings round the drawn nodes (their glow reaches in)
     if(drawObjects)
@@ -155,6 +189,7 @@ void DrawScope::endObjects()
     // The lights of the chain, the gauges of the productivity and its causes over the workshops of the economy view
     farView::chainFlow::draw(frame::current(), views.threads);
     farView::workshopCauses::draw(frame::current(), PointF(view_.viewPosToMap(VIDEODRIVER.getMousePos())));
+    drawReachUnderMouse(view_, views.reachHover.getLine());
     profile_.emplace(frameProfile::Gui);
 }
 
@@ -206,18 +241,10 @@ bool drawRadiusPreview(const GameWorldView& view)
     const auto& preview = view.getRadiusPreview();
     if(!preview)
         return false;
-    // (the reach under the mouse: none, the workshops view shows its own, farView::reachHover)
+    // (the reach under the mouse: none, endObjects has drawn it, farView::reachHover)
     if(!uiRadiusPreview::showsOutlineUnderMouse() && !isReachToBuild(preview->center))
         return true;
-    const GameWorldBase& world = view.getWorld();
-    const Extent mapPx = world.getSize() * Extent(TR_W, TR_H);
-    const DrawPoint middle = view.getOffset() + DrawPoint(view.getSize() / 2u);
-    const DrawPoint centre = GameWorldView::snapToNearestCopy(world.getNodePos(preview->center), middle, mapPx);
-    std::vector<DrawPoint> edge;
-    edge.reserve(preview->outline.size());
-    for(const Position& pt : preview->outline)
-        edge.push_back(GameWorldView::snapToNearestCopy(pt, centre, mapPx) - view.getOffset());
-    return uiRadiusPreview::draw(frame::current(), centre - view.getOffset(), edge);
+    return drawReach(view, preview->center, preview->outline, 1.f);
 }
 
 namespace {

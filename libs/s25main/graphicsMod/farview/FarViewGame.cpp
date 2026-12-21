@@ -27,7 +27,6 @@
 #include "graphicsMod/farview/FarViewMilitaryZones.h"
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/farview/FarViewOverlay.h"
-#include "graphicsMod/farview/FarViewReachHover.h"
 #include "graphicsMod/farview/FarViewReachPulse.h"
 #include "graphicsMod/farview/FarViewRenderer.h"
 #include "graphicsMod/farview/FarViewThreads.h"
@@ -190,7 +189,7 @@ namespace {
     }
 
     /// The economy view as a plan: the own flags for the threads, the own buildings of the chain for the light of their
-    /// roles, the gauges of the productivity over the workshops and the reach of the one under the mouse
+    /// roles and the gauges of the productivity over the workshops
     void observeChain(const frame::FrameContext& context, goods::Threads& threads, const GameWorldBase& world,
                       const noBase& object, const DrawPoint& pos)
     {
@@ -219,9 +218,6 @@ namespace {
                 workshopCauses::add(
                   world, viewerId, workshop,
                   workshopCauses::getRoof(building, PointF(static_cast<float>(pos.x), static_cast<float>(pos.y))));
-            if(const std::optional<Spot> reach =
-                 reachHover::observe(workshop, static_cast<float>(pos.x), static_cast<float>(pos.y)))
-                overlay::add(*reach);
         }
         if(facts.role == ChainRole::None)
             return;

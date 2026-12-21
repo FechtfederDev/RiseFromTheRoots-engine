@@ -6,11 +6,12 @@
 // A spot of FV_KIND_BAND_PULSE holds the reach in nodes and the strength of the pulse in whole steps of FV_PULSE_WHOLE
 // with its phase as the fraction. In the first FV_PULSE_TRAVEL of a loop a front of light runs out from the catapult
 // to the rim of its reach, the rim flares up as it arrives and dies away until the next one starts; between two pulses
-// the rim is a faint line.
+// the rim is a faint line. A spot of FV_KIND_PULSE_FRONT is the same without the rim.
 #ifndef GRAPHICS_MOD_FAR_VIEW_REACH_PULSE_GLSL
 #define GRAPHICS_MOD_FAR_VIEW_REACH_PULSE_GLSL
 
 const int FV_KIND_BAND_PULSE = 12;
+const int FV_KIND_PULSE_FRONT = 13;
 const float FV_PULSE_WHOLE = 100.0;
 
 // Share of a loop in which the front runs out to the rim, and the share before it arrives in which the rim flares up
@@ -18,7 +19,7 @@ const float FV_PULSE_TRAVEL = 0.5;
 const float FV_PULSE_RISE = 0.06;
 // The front: its crest and its soft edge outwards in pixels of the screen, its tail inwards falling to 1/e over this
 // share of the reach, their opacities at the full strength. It grows in over the first FV_PULSE_EMERGE of its way and
-// fades out over the last FV_PULSE_MERGE, where the flaring rim takes over.
+// fades out over the last FV_PULSE_MERGE, where the flaring rim takes over, without a rim only just before its end.
 const float FV_PULSE_CREST_PX = 2.5;
 const float FV_PULSE_EDGE_PX = 1.5;
 const float FV_PULSE_TAIL = 0.1;
@@ -26,6 +27,7 @@ const float FV_PULSE_CREST_ALPHA = 0.7;
 const float FV_PULSE_TAIL_ALPHA = 0.16;
 const float FV_PULSE_EMERGE = 0.08;
 const float FV_PULSE_MERGE = 0.2;
+const float FV_PULSE_FRONT_MERGE = 0.06;
 // The rim: a line this many pixels of the screen wide (wider when near, as the rim of a front line), its opacity at
 // rest and flared, a glow inwards falling to a third over FV_PULSE_GLOW_PX with its opacity and its light flared
 const float FV_PULSE_LINE_PX = 2.0;
@@ -56,9 +58,9 @@ float fvPulseFlare(float phase)
 }
 
 // Opacity of the front at nodes from the catapult (reach those of its rim) at the phase, px pixels of the map per node
-// across the edge there, screenPx those per pixel of the screen. The tail is measured in nodes: its hexagon has no seam
-// where the sides meet.
-float fvPulseWave(float nodes, float reach, float phase, float px, float screenPx)
+// across the edge there, screenPx those per pixel of the screen, fading out over the last merge of its way. The tail is
+// measured in nodes: its hexagon has no seam where the sides meet.
+float fvPulseWave(float nodes, float reach, float phase, float px, float screenPx, float merge)
 {
     if(phase >= FV_PULSE_TRAVEL)
         return 0.0;
@@ -69,7 +71,7 @@ float fvPulseWave(float nodes, float reach, float phase, float px, float screenP
     float tail = behindNodes >= 0.0 ? exp(-behindNodes / (FV_PULSE_TAIL * reach))
                                     : 1.0 - smoothstep(0.0, FV_PULSE_EDGE_PX, -behindPx);
     float within = smoothstep(-screenPx, screenPx, (reach - nodes) * px);
-    float life = smoothstep(0.0, FV_PULSE_EMERGE, way) * (1.0 - smoothstep(1.0 - FV_PULSE_MERGE, 1.0, way));
+    float life = smoothstep(0.0, FV_PULSE_EMERGE, way) * (1.0 - smoothstep(1.0 - merge, 1.0, way));
     return within * life * max(FV_PULSE_CREST_ALPHA * crest, FV_PULSE_TAIL_ALPHA * tail);
 }
 

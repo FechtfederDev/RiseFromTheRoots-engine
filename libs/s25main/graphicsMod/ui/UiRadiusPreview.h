@@ -20,13 +20,15 @@ namespace graphicsMod::uiRadiusPreview {
 /// the end. Fewer than three nodes: none.
 std::vector<DrawPoint> getRing(const DrawPoint& centre, std::vector<DrawPoint> edge);
 /// Draws the ring of the nodes at the edge round the centre (positions as the view draws, after its offset). False
-/// without the new look or with the setting radius_preview off: the view draws the original then.
-bool draw(const frame::FrameContext& context, const DrawPoint& centre, const std::vector<DrawPoint>& edge);
+/// without the new look or with the setting radius_preview off: the view draws the original then. The opacity (0 to 1)
+/// is that of the whole line, for one that fades.
+bool draw(const frame::FrameContext& context, const DrawPoint& centre, const std::vector<DrawPoint>& edge,
+          float opacity = 1.f);
 
 /// The game shows the reach of the building under the mouse in every view
 /// (GameWorldView::updateRadiusPreviewForMousePos, which the original game does not have): without the new look
 /// (newLookOn) or with the setting radius_preview off. Else only the action window shows a reach, of the building to
-/// build, and the workshops view the reach of an own workshop the mouse rests on (farView::reachHover).
+/// build, and the mod that of an own building the mouse rests on, whatever the addon (farView::reachHover).
 bool showsOutlineUnderMouse(bool newLookOn, int setting);
 /// The same for the new look and the setting now
 bool showsOutlineUnderMouse();

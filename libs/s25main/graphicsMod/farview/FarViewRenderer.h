@@ -84,7 +84,10 @@ enum class SpotKind : unsigned
     CircleRosettes,
     /// The reach as BandRim with a pulse of light running out to its rim (FarViewReachPulse, radius in nodes, strength
     /// in whole percent with the phase of the pulse as the fraction)
-    BandPulse
+    BandPulse,
+    /// The pulse of BandPulse alone, without a rim: the light runs out up to the line drawn along the reach
+    /// (FarViewReachHover)
+    PulseFront
 };
 
 /// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius

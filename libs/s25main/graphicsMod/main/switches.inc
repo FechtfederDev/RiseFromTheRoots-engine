@@ -17,9 +17,10 @@ GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-
           gettext_noop("Top level"), "", gettext_noop("New look"), "", gettext_noop("New look (F5)"))
 GM_SWITCH(radius_preview, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Reach of buildings"), "",
-          gettext_noop("Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a "
-                       "dark halo instead of the red squares of the original, the reach under the mouse only in the "
-                       "workshops view as a pulse (0 original, 1 line)"))
+          gettext_noop("Reach of a building on the map: a bronze line with a dark halo instead of the red squares of "
+                       "the original, also round an own building the mouse rests on, without the game addon \"Show "
+                       "building radius\" too, in the military view only round buildings that hold land (0 original, 1 "
+                       "line)"))
 GM_SWITCH(ui_theme, Main, true, true, 0, 1, 0x03, 0, 1, Stages, Accepted, "2026-11-07",
           gettext_noop("Top level"), "", gettext_noop("New interface"), "",
           gettext_noop("New interface (0 off, 1 Roman plan)"))
@@ -449,9 +450,9 @@ GM_SWITCH(far_view_workshop_cause_px, Main, false, true, 12, 48, 0, 19, 19, Swit
                        "interface"))
 GM_SWITCH(far_view_workshop_reach_rest_ms, Main, false, true, 0, 2000, 0, 500, 500, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Rest before the reach (ms)"), "far_view_economy_plan",
-          gettext_noop("Workshops view as a plan: milliseconds the mouse rests on an own workshop before a pulse of "
-                       "light runs out to the rim of its reach, as the pulse of the catapults (game addon \"Show "
-                       "building radius\")"))
+          gettext_noop("Milliseconds the mouse rests on an own building while the map stands still before the line of "
+                       "its reach shows, round a workshop in the economy view as a plan with a pulse of light running "
+                       "out to it as from the catapults"))
 GM_SWITCH(far_view_workshop_reach_percent, Main, false, true, 0, 200, 0, 100, 100, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Pulse of the reach (percent)"), "far_view_economy_plan",
           gettext_noop("Workshops view as a plan: brightness in percent of the pulse of light running out to the rim "

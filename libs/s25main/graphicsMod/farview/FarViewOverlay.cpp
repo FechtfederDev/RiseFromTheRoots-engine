@@ -97,6 +97,7 @@ std::array<float, 2> getExtent(const Spot& spot)
         case SpotKind::WaterBand:
         case SpotKind::BandRim:
         case SpotKind::BandPulse:
+        case SpotKind::PulseFront:
             return {REACH_EXTENT_PER_NODE[0] * spot.radius, REACH_EXTENT_PER_NODE[1] * spot.radius};
     }
     RTTR_Assert(false);

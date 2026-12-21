@@ -5,6 +5,7 @@
 #pragma once
 
 #include "graphicsMod/farview/FarViewMapTable.h"
+#include "graphicsMod/farview/FarViewReachHover.h"
 #include "graphicsMod/farview/FarViewThreads.h"
 #include "graphicsMod/farview/FarViewWorkshops.h"
 
@@ -16,8 +17,10 @@ struct ViewsState
 {
     /// The own flags drawn in the frame, from which the threads and the lights of the chain are placed
     farView::goods::Threads threads;
-    /// The clock of the pulses, the rest of the mouse and the work areas of the workshops view
+    /// The clock of the pulses and the work areas of the workshops view
     farView::workshops::ViewState workshops;
+    /// The building under the mouse and the line of its reach
+    farView::reachHover::Hover reachHover;
     /// The ground of the map table under the grid and the zones
     farView::mapTable::GroundTexture ground;
 };

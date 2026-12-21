@@ -672,7 +672,8 @@ BOOST_AUTO_TEST_CASE(ColourShaderInterface)
                                                                  {"FV_KIND_PLINTH_EARS", SpotKind::PlinthEars},
                                                                  {"FV_KIND_CIRCLE_FIRST", SpotKind::CircleMeander},
                                                                  {"FV_KIND_CIRCLE_LAST", SpotKind::CircleRosettes},
-                                                                 {"FV_KIND_BAND_PULSE", SpotKind::BandPulse}};
+                                                                 {"FV_KIND_BAND_PULSE", SpotKind::BandPulse},
+                                                                 {"FV_KIND_PULSE_FRONT", SpotKind::PulseFront}};
     for(const auto& [name, kind] : kinds)
         BOOST_TEST(fs.constants.at(name) == static_cast<double>(static_cast<unsigned>(kind)), name);
     // The pulse of a catapult reads its strength in the steps the code packs it in

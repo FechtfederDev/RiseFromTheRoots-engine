@@ -197,22 +197,6 @@ void PulseClock::forget(const double seconds)
     }
 }
 
-double Rest::update(const unsigned objId, const double seconds)
-{
-    if(objId != objId_)
-    {
-        objId_ = objId;
-        since_ = seconds;
-    }
-    // (the time of the overlay may start anew with a game: no rest from before it)
-    if(objId_ == 0 || seconds < since_)
-    {
-        since_ = seconds;
-        return 0.;
-    }
-    return seconds - since_;
-}
-
 void ViewState::beginFrame(const frame::FrameContext& context, const GameWorldView& view, const HoveredType getHovered)
 {
     pulses_.forget(overlay::getSeconds());

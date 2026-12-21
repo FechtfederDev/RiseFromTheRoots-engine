@@ -3119,7 +3119,7 @@ msgid "Size of the causes (px)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Workshops view as a plan: milliseconds the mouse rests on an own workshop before a pulse of light runs out to the rim of its reach, as the pulse of the catapults (game addon \"Show building radius\")"
+msgid "Milliseconds the mouse rests on an own building while the map stands still before the line of its reach shows, round a workshop in the economy view as a plan with a pulse of light running out to it as from the catapults"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
@@ -3688,7 +3688,7 @@ msgid "Reach of buildings"
 msgstr ""
 
 #: libs/s25main/graphicsMod/main/switches.inc
-msgid "Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a dark halo instead of the red squares of the original, the reach under the mouse only in the workshops view as a pulse (0 original, 1 line)"
+msgid "Reach of a building on the map: a bronze line with a dark halo instead of the red squares of the original, also round an own building the mouse rests on, without the game addon \"Show building radius\" too, in the military view only round buildings that hold land (0 original, 1 line)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/sprites/switches.inc
