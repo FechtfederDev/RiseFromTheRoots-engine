@@ -49,6 +49,9 @@ constexpr Rgba TEXT_TITLE(0xd9, 0xc9, 0xa8, 0xff);
 constexpr Rgba GOOD(0x9c, 0xc5, 0x8c, 0xff);
 constexpr Rgba WARN(0xe2, 0xb4, 0x5e, 0xff);
 constexpr Rgba BAD(0xe5, 0x86, 0x6c, 0xff);
+/// Text of a chosen option (a pressed or checked button): the terracotta of the accent, lightened for text on the
+/// sunken field
+constexpr Rgba TEXT_SELECTED(0xe0, 0x8a, 0x62, 0xff);
 
 // Terracotta of the main actions
 constexpr Rgba ACCENT(0xc4, 0x67, 0x3f, 0xff);

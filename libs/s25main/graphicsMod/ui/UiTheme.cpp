@@ -33,6 +33,11 @@ namespace {
     constexpr float TEXT_SHADOW_ALPHA = 0.6f;
     /// Grey of the texts of disabled buttons in RttR
     constexpr unsigned COLOR_DISABLED_TEXT = 0xFFBBBBBB;
+    /// Text colours of ctrlTextButton: a pressed or checked yellow text, a disabled text
+    constexpr unsigned COLOR_PRESSED_BUTTON_TEXT = 0xFFFFAA00;
+    constexpr unsigned COLOR_DISABLED_BUTTON_TEXT = 0xFF818993;
+    /// Text colour of the focused ctrlEdit
+    constexpr unsigned COLOR_FOCUSED_EDIT_TEXT = 0xFFFFA000;
     /// Inset of the symbols in the buttons of the title bar
     constexpr float BUTTON_INSET = 3.f;
     constexpr float SYMBOL_WIDTH = 1.2f;
@@ -264,11 +269,14 @@ unsigned mapTextColor(unsigned color)
     switch(color | 0xFF000000u)
     {
         case COLOR_YELLOW:
+        case COLOR_FOCUSED_EDIT_TEXT:
         case COLOR_WHITE: return toColor(tok::TEXT, alpha);
         case COLOR_ORANGE: return toColor(tok::TEXT_TITLE, alpha);
         case COLOR_GREEN: return toColor(tok::GOOD, alpha);
         case COLOR_RED: return toColor(tok::BAD, alpha);
+        case COLOR_PRESSED_BUTTON_TEXT: return toColor(tok::TEXT_SELECTED, alpha);
         case COLOR_GREY:
+        case COLOR_DISABLED_BUTTON_TEXT:
         case COLOR_DISABLED_TEXT: return toColor(tok::TEXT_QUIET, alpha);
         default: return color;
     }

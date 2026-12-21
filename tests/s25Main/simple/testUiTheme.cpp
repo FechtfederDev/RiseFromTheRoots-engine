@@ -101,6 +101,16 @@ BOOST_AUTO_TEST_CASE(TextColorsOfTheOriginalBecomeTokens)
     BOOST_TEST(uiTheme::mapTextColor(COLOR_PURPLE) == COLOR_PURPLE);
 }
 
+BOOST_AUTO_TEST_CASE(ChosenOptionsHaveTheirOwnTextColor)
+{
+    // Text of a pressed or checked button and of a focused edit in RttR (ctrlTextButton, ctrlEdit)
+    constexpr unsigned pressedButtonText = 0xFFFFAA00;
+    constexpr unsigned focusedEditText = 0xFFFFA000;
+    BOOST_TEST(uiTheme::mapTextColor(pressedButtonText) == toColor(tok::TEXT_SELECTED));
+    BOOST_TEST(uiTheme::mapTextColor(pressedButtonText) != uiTheme::mapTextColor(COLOR_YELLOW));
+    BOOST_TEST(uiTheme::mapTextColor(focusedEditText) == toColor(tok::TEXT));
+}
+
 BOOST_AUTO_TEST_CASE(TextSizeFollowsTheBitmapFont)
 {
     BOOST_TEST(uiTheme::getTextSize(12, false) < uiTheme::getTextSize(12, true));
