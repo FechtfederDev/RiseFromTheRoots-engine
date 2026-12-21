@@ -15,7 +15,7 @@ GM_SWITCH(look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Shaders (F7)"))
 GM_SWITCH(new_look, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Top level"), "", gettext_noop("New look"), "", gettext_noop("New look (F5)"))
-GM_SWITCH(radius_preview, Main, true, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-29",
+GM_SWITCH(radius_preview, Main, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-12-13",
           gettext_noop("Top level"), "", gettext_noop("Reach of buildings"), "",
           gettext_noop("Reach of a building on the map (game addon \"Show building radius\"): a bronze line with a "
                        "dark halo instead of the red squares of the original, the reach under the mouse only in the "

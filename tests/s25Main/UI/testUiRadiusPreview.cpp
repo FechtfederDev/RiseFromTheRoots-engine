@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/Register.h"
 #include "graphicsMod/ui/UiRadiusPreview.h"
 #include <boost/test/unit_test.hpp>
 #include <vector>
@@ -32,6 +33,18 @@ BOOST_AUTO_TEST_CASE(FewerThanThreeNodesGiveNoRing)
 {
     BOOST_TEST(rp::getRing(DrawPoint(0, 0), {}).empty());
     BOOST_TEST(rp::getRing(DrawPoint(0, 0), {DrawPoint(1, 0), DrawPoint(-1, 0)}).empty());
+}
+
+// The line is accepted and on by default: with the new look the reach under the mouse goes, without it or with the
+// setting off the view shows it as the original game does
+BOOST_AUTO_TEST_CASE(TheLineIsOnByDefaultWithTheNewLookOnly)
+{
+    namespace reg = graphicsMod::reg;
+    const reg::Entry& e = reg::entry(reg::Key::radius_preview);
+    BOOST_TEST((e.status == reg::Status::Accepted));
+    BOOST_TEST(!rp::showsOutlineUnderMouse(true, e.defaultValue));
+    BOOST_TEST(rp::showsOutlineUnderMouse(false, e.defaultValue));
+    BOOST_TEST(rp::showsOutlineUnderMouse(true, 0));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

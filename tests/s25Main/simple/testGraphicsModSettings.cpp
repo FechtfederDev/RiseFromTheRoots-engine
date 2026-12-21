@@ -393,6 +393,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"map_look_style", 2, 2},
                                                                                  {"map_look_border_smooth", 1, 1},
                                                                                  {"map_look_roads_smooth", 1, 1},
+                                                                                 {"radius_preview", 1, 1},
                                                                                  {"far_view", 1, 1},
                                                                                  {"far_view_sites", 0, 0},
                                                                                  {"far_view_mode", 0, 0},
