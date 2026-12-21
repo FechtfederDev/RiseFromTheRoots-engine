@@ -783,13 +783,17 @@ namespace {
         info["areas"] = areas;
         const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
         info["package"] = active ? json::value(active->id) : json::value(nullptr);
+        const hdAssets::PackageInfo* ground = hdAssets::getGroundPackage();
+        info["ground"] = ground ? json::value(ground->id) : json::value(nullptr);
         json::array packages;
         for(const hdAssets::PackageInfo& package : hdAssets::getPackages())
         {
             packages.push_back(json::object{{"id", package.id},
                                             {"title", package.title},
                                             {"experimental", package.isExperimental},
-                                            {"entries", package.numEntries}});
+                                            {"entries", package.numEntries},
+                                            {"ground_textures", package.numGroundTextures},
+                                            {"texture_pack", hdAssets::isTexturePack(package)}});
         }
         info["packages"] = std::move(packages);
         return info;
@@ -1204,18 +1208,33 @@ namespace {
                                        {"context", graphicsMod::glContext::getId()}};
         } else if(cmd == "hd")
         {
-            // HD packages: switch to another one of the --hd folder (display only, not saved in the settings)
-            requireOnly(req, {"package"});
-            if(const json::value* package = req.if_contains("package"))
+            // HD packages of the --hd folder: switch the texture pack and the package of the ground textures ("": the
+            // original ground). Display only, not saved in the settings.
+            requireOnly(req, {"package", "ground"});
+            const auto getId = [&req](const char* key) -> std::optional<std::string> {
+                const json::value* value = req.if_contains(key);
+                if(!value)
+                    return std::nullopt;
+                if(!value->is_string())
+                    throw CommandError(std::string("'") + key + "' must be a string");
+                return std::string(value->as_string());
+            };
+            const auto hasId = [](const std::vector<const hdAssets::PackageInfo*>& packages, const std::string& id) {
+                return helpers::containsIf(packages,
+                                           [&id](const hdAssets::PackageInfo* info) { return info->id == id; });
+            };
+            if(const auto id = getId("package"))
             {
-                if(!package->is_string())
-                    throw CommandError("'package' must be a string");
-                const std::string id(package->as_string());
-                const auto& packages = hdAssets::getPackages();
-                if(!helpers::containsIf(packages, [&id](const hdAssets::PackageInfo& info) { return info.id == id; }))
-                    throw CommandError("unknown HD package '" + id + "'");
-                if(!hdAssets::selectPackage(id))
-                    throw CommandError("cannot load the HD package '" + id + "'");
+                if(!hasId(hdAssets::getTexturePacks(), *id))
+                    throw CommandError("unknown HD texture pack '" + *id + "'");
+                if(!hdAssets::selectPackage(*id))
+                    throw CommandError("cannot load the HD package '" + *id + "'");
+            }
+            if(const auto id = getId("ground"))
+            {
+                if(!id->empty() && !hasId(hdAssets::getGroundPackages(), *id))
+                    throw CommandError("unknown HD package with ground textures '" + *id + "'");
+                hdAssets::selectGroundPackage(*id);
             }
             res["hd"] = hdInfo();
         } else if(cmd == "frame")
