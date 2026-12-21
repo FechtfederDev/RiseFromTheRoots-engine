@@ -17,17 +17,8 @@ uniform vec3 uDry;
 uniform vec3 uStone;
 uniform vec3 uCrack;
 uniform vec3 uDust;
-uniform vec3 uBare;
-// Bare patches from world noise (deco_bare): amplitude of the noise of the border (0: the sine patterns as before),
-// bases of the coarse and the fine layer of the border (xy, zw) and of the tone (worldNoise::getBase)
-uniform float uBareNoise;
-uniform vec4 uBareBase;
-uniform vec2 uBareToneBase;
-// Factor on the opacity of the bare patches (deco_bare_patch_percent, 1: all of it)
-uniform float uBareOpacity;
 #ifdef CALM
-// Wasteland, weaker: factors of the density (x) and of the opacity (y) of the stones, cracks,
-// dust and bare patches
+// Wasteland, weaker: factors of the density (x) and of the opacity (y) of the stones, cracks and dust
 uniform vec2 uCalm;
 #define CALM_DENSITY uCalm.x
 #define CALM_ALPHA uCalm.y
@@ -128,39 +119,13 @@ void main()
     float freeY = dFdy(vShadeFree.y) / fy;
     float lookX = dFdx(vLook.x) / fx;
     float lookY = dFdy(vLook.x) / fy;
-    if(max(max(vDensity.x, vDensity.y), max(vDensity.z, vDensity.w)) < 0.002 && vShadeFree.z < 0.01)
+    if(max(max(vDensity.x, vDensity.y), max(vDensity.z, vDensity.w)) < 0.002)
         discard;
     float shade = vShadeFree.x * uShadeScale;
     // Fewer and softer details where a world pixel is smaller than a screen pixel (zoomed out): calm, no shimmer
     float detail = smoothstep(2.3, 1.1, fp);
     gColor = vec3(0.0);
     gKeep = 1.0;
-
-    // Bare ground (large scale variation): earth, in the wasteland dust, the edge broken up a little
-    if(vShadeFree.z > 0.02)
-    {
-        if(uBareNoise > 0.0)
-        {
-            // (deco_bare: gradient noise on rotated lattices fixed to the world instead of the sine patterns, which
-            // repeat as a lattice of diamonds; the border meanders further and breaks the straight contours of the
-            // bare share interpolated per node)
-            vec2 q = p / uPeriod;
-            float fine = 1.8 * worldNoise(q * uBareToneBase, uBareToneBase, vec2(2.0, 3.0)).x * mix(0.4, 1.0, detail);
-            // (three octaves, the finest the tone: a ragged border as the sine patterns had, without their lattice)
-            float wobble = 1.3 * (0.5 * worldNoise(q * uBareBase.xy, uBareBase.xy, vec2(1.0, 2.0)).x
-                                  + 0.33 * worldNoise(q * uBareBase.zw, uBareBase.zw, vec2(3.0, 1.0)).x)
-                           + 0.17 * fine;
-            float bare = smoothstep(0.3, 0.7, vShadeFree.z + uBareNoise * wobble + 0.12 * fine)
-                         * smoothstep(0.15, 0.5, vShadeFree.y);
-            over(uBare * shade * (0.9 + 0.2 * fine), bare * 0.42 * uBareOpacity * CALM_ALPHA * CALM_FREE);
-        } else
-        {
-        float wobble = sin(p.x * 0.23 + 1.7 * sin(p.y * 0.31)) * sin(p.y * 0.19 - 1.3 * sin(p.x * 0.17));
-        float fine = sin(p.x * 0.9 + 2.1 * sin(p.y * 1.3)) * sin(p.y * 1.1 - 1.7 * sin(p.x * 0.7));
-        float bare = smoothstep(0.3, 0.7, vShadeFree.z + 0.3 * wobble + 0.12 * fine) * smoothstep(0.15, 0.5, vShadeFree.y);
-        over(uBare * shade * (0.9 + 0.2 * fine), bare * 0.42 * uBareOpacity * CALM_ALPHA * CALM_FREE);
-        }
-    }
 
     // Dust: fine light specks on dry ground (cells a third of the tufts)
     if(vDensity.w > 0.01 && fp <= LOD_FP)

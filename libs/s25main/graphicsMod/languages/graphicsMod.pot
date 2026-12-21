@@ -62,18 +62,6 @@ msgid "Bank of the ice"
 msgstr ""
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Bare patches without pattern"
-msgstr ""
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Bare patches of the ground details"
-msgstr ""
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Ground details: opacity of the bare patches of earth and dust in percent"
-msgstr ""
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Blades in the wind"
 msgstr ""
 

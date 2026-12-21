@@ -23,7 +23,7 @@ class DecorationLayer final : public MapLayer
 public:
     explicit DecorationLayer(const TerrainMap& map);
     ~DecorationLayer() override;
-    /// The second desert of the greenland decorated (groundDecoration::getBare)
+    /// Built again when the seam of the rock switches its stones at the foot (mountainLook::hasSeam)
     unsigned getKey() const override;
     void build() override;
     void beginFrame(const frame::FrameContext& context) override;

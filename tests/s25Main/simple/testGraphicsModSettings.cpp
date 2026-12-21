@@ -226,7 +226,6 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
       {"deco_density", "1"},
       {"deco_wind", "1"},
       {"deco_variation", "3"},
-      {"deco_bare", "2"},
       {"deco_greenland", "1"},
       {"deco_wasteland", "1"},
       {"deco_winter", "1"},
@@ -326,7 +325,6 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"deco_density", 1, 1},
                                                                                  {"deco_wind", 1, 1},
                                                                                  {"deco_variation", 3, 3},
-                                                                                 {"deco_bare", 2, 2},
                                                                                  {"deco_greenland", 1, 1},
                                                                                  {"deco_wasteland", 1, 1},
                                                                                  {"deco_winter", 1, 1},
@@ -469,7 +467,9 @@ BOOST_AUTO_TEST_CASE(RemovedSwitchesAreIgnored)
                                               "terrain_wasteland_ground",
                                               "terrain_winter_ground",
                                               "beach_flecks",
-                                              "cast_shadow_ground"};
+                                              "cast_shadow_ground",
+                                              "deco_bare",
+                                              "deco_bare_patch_percent"};
     libsiedler2::ArchivItem_Ini old(GraphicsModSettings::SECTION_NAME);
     for(const std::string& key : removed)
         old.setValue(key, 3);

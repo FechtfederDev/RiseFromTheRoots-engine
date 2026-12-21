@@ -627,7 +627,6 @@ namespace {
         res["density"] = info.density;
         res["wind"] = info.wind;
         res["variation"] = info.variation;
-        res["bare"] = graphicsMod::groundDecoration::getBare();
         res["greenland"] = info.landscapes[0];
         res["wasteland"] = info.landscapes[1];
         res["winter"] = info.landscapes[2];

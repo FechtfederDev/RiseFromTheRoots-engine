@@ -4,8 +4,6 @@
 
 #include "GlslInterface.h"
 #include "graphicsMod/GroundDecoration.h"
-#include "graphicsMod/Register.h"
-#include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include <boost/test/unit_test.hpp>
 #include <array>
@@ -204,47 +202,10 @@ BOOST_AUTO_TEST_CASE(SwitchesAndDensity)
     BOOST_TEST(!gd::getInfo().failed);
 }
 
-BOOST_AUTO_TEST_CASE(BarePatchesFromWorldNoise)
+BOOST_AUTO_TEST_CASE(SandStaysUndecorated)
 {
-    // Off: the sine patterns
-    const unsigned prevBare = gd::getBare();
-    gd::setBare(0);
-    BOOST_TEST(gd::getBareAmplitude(0) == 0.f);
-    // The amplitude grows with the level, level 1 as far as the sine patterns, clamped above the maximum
-    BOOST_TEST(gd::getBareAmplitude(1) == 0.3f);
-    BOOST_TEST(gd::getBareAmplitude(1) < gd::getBareAmplitude(2));
-    BOOST_TEST(gd::getBareAmplitude(2) < gd::getBareAmplitude(3));
-    BOOST_TEST(gd::getBareAmplitude(9) == gd::getBareAmplitude(gd::MAX_BARE));
-    gd::setBare(9);
-    BOOST_TEST(gd::getBare() == gd::MAX_BARE);
-    // The patches do not change the profiles: the sand stays undecorated
     for(const unsigned s2Id : {0x04u, 0x07u})
         BOOST_TEST(!gd::getProfile(gd::Landscape::Greenland, s2Id).has_value(), s2Id);
-    gd::setBare(prevBare);
-}
-
-BOOST_AUTO_TEST_CASE(BarePatchOpacityFromItsSetting)
-{
-    // The bare patches cover as before by default; the setting in percent as a factor on their opacity, in the
-    // programs of the greenland and of the wasteland
-    namespace reg = graphicsMod::reg;
-    using K = reg::Key;
-    BOOST_TEST(reg::entry(K::deco_bare_patch_percent).defaultValue == 100);
-    const int prev = reg::value(K::deco_bare_patch_percent);
-    reg::set(K::deco_bare_patch_percent, 100);
-    BOOST_TEST(gd::getBarePatchOpacity() == 1.f);
-    reg::set(K::deco_bare_patch_percent, 40);
-    BOOST_TEST(gd::getBarePatchOpacity() == 0.4f);
-    reg::set(K::deco_bare_patch_percent, 0);
-    BOOST_TEST(gd::getBarePatchOpacity() == 0.f);
-    reg::set(K::deco_bare_patch_percent, prev);
-    const std::array<std::string, 2> sources = {{gd::getFragmentShader(), gd::getCalmWastelandFragmentShader()}};
-    for(const std::string& source : sources)
-    {
-        const glslTest::Interface fs = glslTest::parse(source);
-        BOOST_TEST_REQUIRE(fs.uniforms.count("uBareOpacity") == 1u);
-        BOOST_TEST((fs.uniforms.at("uBareOpacity") == glslTest::Variable{"float", 0}));
-    }
 }
 
 BOOST_AUTO_TEST_CASE(MeadowAtTheBeachFadesItsGrass)
@@ -390,18 +351,15 @@ BOOST_AUTO_TEST_CASE(ShaderSourcesAreGlsl120)
     BOOST_TEST(vs.version == glslTest::MOD_VERSION);
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
-    // Random textures per kind, the wind, the noise and the opacity of the bare ground and the colors of the landscape
+    // Random textures per kind, the wind and the colors of the landscape; no earth or dust over the patches with
+    // little grass
     BOOST_TEST(fs.getUniformNames()
-                 == (std::set<std::string>{"uBare",   "uBareBase",   "uBareNoise",   "uBareOpacity",  "uBareToneBase",
-                                           "uCrack",  "uCrackCells", "uCrackRandom", "uDensityScale", "uDry",
-                                           "uDust",   "uFade",       "uGrassCells",  "uGrassRandom",  "uLush",
-                                           "uPeriod", "uShadeScale", "uStone",       "uStoneCells",   "uStoneRandom",
-                                           "uWind"}),
+                 == (std::set<std::string>{"uCrack", "uCrackCells", "uCrackRandom", "uDensityScale", "uDry", "uDust",
+                                           "uFade", "uGrassCells", "uGrassRandom", "uLush", "uPeriod", "uShadeScale",
+                                           "uStone", "uStoneCells", "uStoneRandom", "uWind"}),
                boost::test_tools::per_element());
     for(const char* name : {"uGrassRandom", "uStoneRandom", "uCrackRandom"})
         BOOST_TEST((fs.uniforms.at(name) == glslTest::Variable{"sampler2D"}), name);
-    BOOST_TEST(glslTest::getMissingFunctions(fs, glslTest::parse(graphicsMod::worldNoise::getGlsl())).empty(),
-               boost::test_tools::per_element());
 }
 
 BOOST_AUTO_TEST_CASE(SwampPlantsDenseAtTheRimSparseInTheOpenWater)

@@ -106,12 +106,6 @@ GM_SWITCH(deco_wind, Deco, true, false, 0, 1, 0, 1, 1, Internal, Accepted, "2026
 GM_SWITCH(deco_variation, Deco, false, false, 0, 3, 0, 3, 3, Internal, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details: fine values"), "deco",
           gettext_noop("Variation"))
-GM_SWITCH(deco_bare, Deco, false, false, 0, 3, 0, 2, 2, Internal, Accepted, "2026-10-24",
-          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details: fine values"), "deco",
-          gettext_noop("Bare patches without pattern"))
-GM_SWITCH(deco_bare_patch_percent, Deco, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-11-28",
-          gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Bare patches of the ground details"), "deco",
-          gettext_noop("Ground details: opacity of the bare patches of earth and dust in percent"))
 GM_SWITCH(deco_greenland, Deco, true, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground details"), "deco",
           gettext_noop("In the greenland"))

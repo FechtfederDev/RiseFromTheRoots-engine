@@ -62,18 +62,6 @@ msgid "Bank of the ice"
 msgstr "Eisufer"
 
 #: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Bare patches without pattern"
-msgstr "Kahle Flecken ohne Muster"
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Bare patches of the ground details"
-msgstr "Kahle Stellen der Bodendetails"
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
-msgid "Ground details: opacity of the bare patches of earth and dust in percent"
-msgstr "Bodendetails: Deckkraft der kahlen Stellen aus Erde und Staub in Prozent"
-
-#: libs/s25main/graphicsMod/terrain/switches.inc
 msgid "Blades in the wind"
 msgstr "Halme im Wind"
 

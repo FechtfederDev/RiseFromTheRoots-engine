@@ -12,7 +12,6 @@
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/StreamArrays.h"
-#include "graphicsMod/core/WorldNoise.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
@@ -84,10 +83,9 @@ namespace {
         gl::Program program;
         GLint period = -1, grassCells = -1, stoneCells = -1, crackCells = -1, shadeScale = -1, densityScale = -1,
               fade = -1;
-        GLint wind = -1, lush = -1, dry = -1, stone = -1, crack = -1, dust = -1, bare = -1;
+        GLint wind = -1, lush = -1, dry = -1, stone = -1, crack = -1, dust = -1;
         std::array<GLint, 3> random = {{-1, -1, -1}};
         GLint calm = -1;
-        GLint bareNoise = -1, bareBase = -1, bareToneBase = -1, bareOpacity = -1;
     };
     /// Programs: greenland (and winter), wasteland in the calm look (CALM)
     enum ProgramKind : unsigned
@@ -218,14 +216,9 @@ namespace {
             p.stone = glGetUniformLocation(program, "uStone");
             p.crack = glGetUniformLocation(program, "uCrack");
             p.dust = glGetUniformLocation(program, "uDust");
-            p.bare = glGetUniformLocation(program, "uBare");
             for(unsigned i = 0; i < p.random.size(); i++)
                 p.random[i] = glGetUniformLocation(program, RANDOM_NAMES[i]);
             p.calm = glGetUniformLocation(program, "uCalm");
-            p.bareNoise = glGetUniformLocation(program, "uBareNoise");
-            p.bareBase = glGetUniformLocation(program, "uBareBase");
-            p.bareToneBase = glGetUniformLocation(program, "uBareToneBase");
-            p.bareOpacity = glGetUniformLocation(program, "uBareOpacity");
             LOG.write(kind == PROGRAM_CALM ? "Ground decoration shader (wasteland) ready\n" :
                                              "Ground decoration shader ready\n");
         } catch(const std::exception& e)
@@ -322,29 +315,6 @@ float getVariationStrength(unsigned variation)
 {
     static constexpr std::array<float, MAX_VARIATION + 1> STRENGTH = {{0.f, 0.5f, 1.f, 1.5f}};
     return STRENGTH[std::min(variation, MAX_VARIATION)];
-}
-
-static_assert(static_cast<int>(MAX_BARE) == reg::entry(reg::Key::deco_bare).maxValue);
-void setBare(unsigned level)
-{
-    reg::set(reg::Key::deco_bare, static_cast<int>(std::min(level, MAX_BARE)));
-}
-
-unsigned getBare()
-{
-    return static_cast<unsigned>(reg::value(reg::Key::deco_bare));
-}
-
-float getBarePatchOpacity()
-{
-    return static_cast<float>(reg::value(reg::Key::deco_bare_patch_percent)) / 100.f;
-}
-
-float getBareAmplitude(unsigned level)
-{
-    // (level 1 meanders as far as the sine patterns did)
-    static constexpr std::array<float, MAX_BARE + 1> AMPLITUDE = {{0.f, 0.3f, 0.45f, 0.6f}};
-    return AMPLITUDE[std::min(level, MAX_BARE)];
 }
 
 namespace {
@@ -551,13 +521,7 @@ const char* getVertexShader()
 
 const char* getFragmentShader()
 {
-    // (the world noise right after the version line, for the bare patches)
-    static graphicsMod::glsl::Joined source([] {
-        std::string s = FRAGMENT_SHADER.text();
-        s.insert(s.find('\n') + 1, worldNoise::getGlsl());
-        return s;
-    });
-    return source.text();
+    return FRAGMENT_SHADER;
 }
 
 const char* getCalmWastelandFragmentShader()
@@ -664,17 +628,6 @@ void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Ver
         glUniform2f(prog->calm, calm[0], calm[1]);
     }
     glUniform2f(prog->period, periodPx[0], periodPx[1]);
-    {
-        // (bare patches from world noise: bases of the layers on the ground, y foreshortened as drawn)
-        const std::array<float, 2> ground = {{periodPx[0], periodPx[1] * frame::GROUND_Y_SCALE}};
-        const std::array<float, 2> b0 = worldNoise::getBase(BARE_CELL_PX[0], {{1.f, 2.f}}, ground);
-        const std::array<float, 2> b1 = worldNoise::getBase(BARE_CELL_PX[1], {{3.f, 1.f}}, ground);
-        const std::array<float, 2> b2 = worldNoise::getBase(BARE_CELL_PX[2], {{2.f, 3.f}}, ground);
-        glUniform1f(prog->bareNoise, getBareAmplitude(getBare()));
-        glUniform4f(prog->bareBase, b0[0], b0[1], b1[0], b1[1]);
-        glUniform2f(prog->bareToneBase, b2[0], b2[1]);
-        glUniform1f(prog->bareOpacity, getBarePatchOpacity());
-    }
     const auto setCells = [&](GLint location, const std::array<float, 2>& cellPx) {
         const std::array<float, 2> n = getCellCount(cellPx, periodPx);
         glUniform2f(location, n[0], n[1]);
@@ -701,7 +654,6 @@ void draw(const graphicsMod::frame::FrameContext& context, const std::vector<Ver
     setColor(prog->stone, colors.stone);
     setColor(prog->crack, colors.crack);
     setColor(prog->dust, colors.dust);
-    setColor(prog->bare, colors.bare);
 
     GLint prevBuffer = 0, prevElements = 0;
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prevBuffer);

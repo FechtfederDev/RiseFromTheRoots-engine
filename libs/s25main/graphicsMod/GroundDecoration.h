@@ -53,7 +53,7 @@ constexpr unsigned DEFAULT_WASTELAND_LOOK = 1;
 constexpr unsigned MAX_WASTELAND_LOOK = 2;
 void setWastelandLook(unsigned look);
 unsigned getWastelandLook();
-/// Look of 0043 (0 to 2): factors of the density and of the opacity of the stones, cracks, dust and bare patches
+/// Calm look (0 to 2): factors of the density and of the opacity of the stones, cracks and dust
 /// ({1, 1} for 2)
 std::array<float, 2> getWastelandCalm(unsigned look);
 /// True if built with RTTR_GROUND_DECORATION
@@ -109,30 +109,14 @@ float getNodeRandom(unsigned x, unsigned y, unsigned salt);
 /// Large scale variation (against a uniform look: some grasses longer, now and then a small patch with little
 /// grass): per node four smooth fields of noise fixed to the map (value noise on lattices a few to about
 /// ten nodes wide, several octaves, wrapping with the map): length of the grass, density, bare patches and islands of
-/// flowers. applyVariation turns them into tussocks of long grass, stretches of short lawn, small bare patches of
-/// earth (dust in the wasteland) and islands of flowers instead of evenly spread ones.
+/// flowers. applyVariation turns them into tussocks of long grass, stretches of short lawn, small patches with
+/// little grass (a few more stones, some dust in the wasteland) and islands of flowers instead of evenly spread ones.
 /// Strength (setting "deco_variation"): 0 none, 1 weak, 2 medium (default), 3 strong
 constexpr unsigned DEFAULT_VARIATION = 2;
 constexpr unsigned MAX_VARIATION = 3;
 void setVariation(unsigned variation);
 unsigned getVariation();
 float getVariationStrength(unsigned variation);
-/// Bare patches from noise fixed to the world (setting "deco_bare"; without it their pattern repeats and they end in
-/// straight lines on the triangle edges). 0: the
-/// border and the tone of the patches from periodic sine patterns (a visible lattice of diamonds), the second desert
-/// of the greenland (S2 terrain 7, the same texture) without decoration. 1 to 3: border and tone from gradient noise on
-/// rotated lattices (worldNoise), the border meanders further with each level (it breaks the straight contours of the
-/// bare share interpolated per node), and the second desert decorated like the first
-constexpr unsigned MAX_BARE = 3;
-void setBare(unsigned level);
-unsigned getBare();
-/// Factor on the opacity of the bare patches (setting "deco_bare_patch_percent" as 0..1; 1 the default, 0 none drawn;
-/// the grass stays as sparse there)
-float getBarePatchOpacity();
-/// Amplitude of the noise of the border at a level (0: the sine patterns as before)
-float getBareAmplitude(unsigned level);
-/// Cell sizes in ground pixels of the layers of the noise of the bare patches: coarse and fine border, tone
-constexpr std::array<float, 3> BARE_CELL_PX = {{38.f, 15.f, 6.f}};
 /// The fields of node (x, y) on a map of width x height nodes: length, density (about -1..1), bare, flowers (0..1)
 constexpr unsigned VARIATION_FLOATS = 4;
 std::array<float, VARIATION_FLOATS> getVariationField(unsigned x, unsigned y, unsigned width, unsigned height);
@@ -140,7 +124,7 @@ std::array<float, VARIATION_FLOATS> getVariationField(unsigned x, unsigned y, un
 /// large gaps between the patches of the tall grass with small patches (tallGrass::getPatch, setting deco_grass_fill)
 float getFineVariation(unsigned x, unsigned y, unsigned width, unsigned height);
 /// Apply the variation of a node to its profile (getNodeProfile): height, density of grass, stones, flowers and dust;
-/// returns the share of bare ground at the node (0..1, drawn as earth or dust)
+/// returns the share of the patch with little grass at the node (0..1)
 float applyVariation(std::array<float, PROFILE_FLOATS>& profile, const std::array<float, VARIATION_FLOATS>& field,
                      unsigned variation);
 
@@ -175,14 +159,19 @@ struct Colors
     std::array<float, 3> stone;
     std::array<float, 3> crack;
     std::array<float, 3> dust;
-    std::array<float, 3> bare;
 };
 // BEGIN DECO COLORS (parsed by external benchmarks)
-constexpr Colors COLORS_GREENLAND = {{{0.31f, 0.49f, 0.05f}}, {{0.62f, 0.56f, 0.22f}}, {{0.46f, 0.42f, 0.35f}},
-                                     {{0.16f, 0.13f, 0.09f}}, {{0.66f, 0.60f, 0.46f}}, {{0.44f, 0.36f, 0.21f}}};
+constexpr Colors COLORS_GREENLAND = {{{0.31f, 0.49f, 0.05f}},
+                                     {{0.62f, 0.56f, 0.22f}},
+                                     {{0.46f, 0.42f, 0.35f}},
+                                     {{0.16f, 0.13f, 0.09f}},
+                                     {{0.66f, 0.60f, 0.46f}}};
 /// Wasteland (default)
-constexpr Colors COLORS_WASTELAND = {{{0.27f, 0.30f, 0.12f}},   {{0.47f, 0.42f, 0.29f}}, {{0.30f, 0.28f, 0.26f}},
-                                     {{0.08f, 0.065f, 0.055f}}, {{0.58f, 0.54f, 0.46f}}, {{0.50f, 0.45f, 0.36f}}};
+constexpr Colors COLORS_WASTELAND = {{{0.27f, 0.30f, 0.12f}},
+                                     {{0.47f, 0.42f, 0.29f}},
+                                     {{0.30f, 0.28f, 0.26f}},
+                                     {{0.08f, 0.065f, 0.055f}},
+                                     {{0.58f, 0.54f, 0.46f}}};
 // END DECO COLORS
 const Colors& getColors(Landscape landscape);
 
@@ -194,7 +183,7 @@ float getPhase(double seconds, double period);
 /// GLSL sources (GLSL 1.20), exposed for tests and benchmarks
 const char* getVertexShader();
 const char* getFragmentShader();
-/// The same for the wasteland in the look of 0043 (CALM defined): stones, cracks, dust and bare patches fewer and
+/// The same for the wasteland in the calm look (CALM defined): stones, cracks and dust fewer and
 /// fainter by the uniform uCalm (getWastelandCalm)
 const char* getCalmWastelandFragmentShader();
 
@@ -352,9 +341,8 @@ void reportSwampFrame(unsigned clumps, double cpuMs);
 /// Vertex of the decoration (interleaved client array): position in world pixels, vertex color (red: shading and fog
 /// of war; green: share of the node left free by the game, 1 where the game shows nothing on the ground, 0 at a road,
 /// flag, building, construction site, field or boundary stone; the shader fades the decoration out over the half of
-/// the triangle next to a corner with 0; blue: bare ground, applyVariation), the profile of the node (getNodeProfile
-/// with applyVariation). One vertex per map node, shared by
-/// its triangles.
+/// the triangle next to a corner with 0; blue: patch with little grass, applyVariation), the profile of the node
+/// (getNodeProfile with applyVariation). One vertex per map node, shared by its triangles.
 struct Vertex
 {
     float x, y;
