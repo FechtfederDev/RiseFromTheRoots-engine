@@ -18,6 +18,7 @@
 #include "graphicsMod/farview/FarViewSidePanel.h"
 #include "graphicsMod/farview/FarViewSwitcher.h"
 #include "graphicsMod/farview/FarViewTransportOrder.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include "helpers/EnumRange.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "gameData/SettingTypeConv.h"
@@ -580,6 +581,40 @@ BOOST_AUTO_TEST_CASE(TabSwitchesTheViewsOnlyOnTheGameScreen)
     tab.alt = true;
     BOOST_TEST(!farView::switcher::onKeyDown(tab, true));
     BOOST_TEST((farView::current() == farView::View::Off));
+    reset();
+}
+
+BOOST_AUTO_TEST_CASE(TheAllKeyHidesTheViewsWithTheNewLookAndBringsThemBack)
+{
+    reg::set(reg::Key::far_view, 1);
+    choose(farView::View::Military);
+    militaryPlan::chooseType(BuildingType::Fortress);
+    // The all key (F5) hides the new look: no view, no switch and no window, the building sites as in the original
+    graphicsMod::uiTheme::setShown(false);
+    BOOST_TEST(!farView::isEnabled());
+    BOOST_TEST(!farView::showsView());
+    BOOST_TEST(!farView::showsPlanLook());
+    BOOST_TEST(farView::showsConstructionAid());
+    BOOST_TEST(!farView::switcher::isShown());
+    for(const farView::View view : farView::ALL_VIEWS)
+    {
+        reg::set(reg::Key::far_view_mode, static_cast<int>(view));
+        BOOST_TEST(!goodsPanel::isShown());
+        BOOST_TEST(!sidePanel::isShown());
+        BOOST_TEST(!militaryPanel::isShown());
+        BOOST_TEST(!economyPanel::isShown());
+    }
+    reg::set(reg::Key::far_view_mode, static_cast<int>(farView::View::Military));
+    KeyEvent key(KeyType::Char);
+    key.c = farView::switcher::KEY;
+    BOOST_TEST(!farView::switcher::onKeyDown(key, true));
+    BOOST_TEST(!farView::switcher::onKeyDown(KeyEvent(KeyType::Tab), true));
+    // Back with the new look: the same view with the same choice
+    graphicsMod::uiTheme::setShown(true);
+    BOOST_TEST((farView::current() == farView::View::Military));
+    BOOST_TEST(militaryPanel::isShown());
+    BOOST_TEST((militaryPlan::getChoice().type == BuildingType::Fortress));
+    militaryPlan::clearChoice();
     reset();
 }
 

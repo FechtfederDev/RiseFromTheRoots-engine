@@ -5,6 +5,7 @@
 #include "graphicsMod/farview/FarViewMode.h"
 #include "graphicsMod/GraphicsModSwitches.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/ui/UiTheme.h"
 #include <algorithm>
 
 namespace graphicsMod::farView {
@@ -41,7 +42,7 @@ const char* getKey(const View view)
 
 bool isEnabled()
 {
-    return reg::value(reg::Key::far_view) != 0;
+    return reg::value(reg::Key::far_view) != 0 && uiTheme::isShown();
 }
 
 bool sitesShown()
