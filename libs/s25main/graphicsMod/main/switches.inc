@@ -127,6 +127,11 @@ GM_SWITCH(map_look_roads_smooth, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Ac
 GM_SWITCH(far_view, Main, true, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Views of the far map"), "",
           gettext_noop("Views of the far map with the switch at the top (0 off: the far map as without views, 1 on)"))
+GM_SWITCH(far_view_sites, Main, false, false, 0, 1, 0, 0, 0, Internal, Prototype, "2026-11-23",
+          gettext_noop("Top level"), "", gettext_noop("Building sites shown"), "far_view",
+          gettext_noop("The building sites are shown (the building site button or the space key): the switcher of the "
+                       "views stands at the top, the views work from there (0 no view, nothing of the far "
+                       "view)"))
 GM_SWITCH(far_view_mode, Main, false, true, 0, 4, 0x1F, 0, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
           gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"))
