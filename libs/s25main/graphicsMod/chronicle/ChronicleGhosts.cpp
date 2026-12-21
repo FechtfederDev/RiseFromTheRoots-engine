@@ -3,11 +3,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "ChronicleGhosts.h"
-#include "graphicsMod/Register.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlHandle.h"
-#include "graphicsMod/ui/UiPainter.h"
-#include "graphicsMod/ui/UiTokens.h"
 #include "libsiedler2/ArchivItem_BitmapBase.h"
 #include "libsiedler2/ColorBGRA.h"
 #include <glad/glad.h>
@@ -16,16 +13,11 @@
 
 namespace graphicsMod::chronicleGhosts {
 
-namespace tok = uiTokens;
-
 namespace {
     /// Opacity of a shape where the picture is dark and how much more where it is bright, so the shape keeps a hint
     /// of the drawing of the building
     constexpr float BASE_ALPHA = 0.35f;
     constexpr float BRIGHT_ALPHA = 0.65f;
-    /// Opacity of the shapes of sites and of finished buildings
-    constexpr float SITE_ALPHA = 0.18f;
-    constexpr float BUILDING_ALPHA = 0.4f;
 
     /// One texture per picture, made on first use
     std::map<const Picture*, gl::Texture>& textures()
@@ -62,12 +54,6 @@ unsigned getTexture(const Picture& picture)
     return texture.get();
 }
 
-bool isOn()
-{
-    static const reg::Entry* const entry = reg::find("ui_menu_chronicle_ghost");
-    return entry && reg::value(reg::keyOf(*entry)) != 0;
-}
-
 Picture makePicture(const libsiedler2::ArchivItem_BitmapBase& bitmap)
 {
     Picture picture;
@@ -88,27 +74,6 @@ Picture makePicture(const libsiedler2::ArchivItem_BitmapBase& bitmap)
         }
     }
     return picture;
-}
-
-void draw(const chronicle::Chronicle& c, float gf, const std::function<const Picture*(BuildingType)>& pictureOf,
-          const chronicleEffects::Transform& toDesktop, float alpha)
-{
-    for(const chronicle::Building& b : c.buildings)
-    {
-        if(gf < static_cast<float>(b.siteGf) || (b.goneGf != chronicle::NEVER && gf >= static_cast<float>(b.goneGf)))
-            continue;
-        const Picture* picture = pictureOf(b.type);
-        if(!picture || picture->width == 0 || picture->height == 0)
-            continue;
-        const bool isDone = b.doneGf != chronicle::NEVER && gf >= static_cast<float>(b.doneGf);
-        const PointF topLeft = chronicle::getWorldPos(b.pos) - picture->origin;
-        const PointF a = toDesktop(topLeft);
-        const PointF z =
-          toDesktop(topLeft + PointF(static_cast<float>(picture->width), static_cast<float>(picture->height)));
-        uiPainter::texturedRect(uiPainter::RectF(a.x, a.y, z.x, z.y), uiPainter::RectF(0.f, 0.f, 1.f, 1.f),
-                                getTexture(*picture),
-                                tok::withAlpha(tok::ORNAMENT, (isDone ? BUILDING_ALPHA : SITE_ALPHA) * alpha));
-    }
 }
 
 } // namespace graphicsMod::chronicleGhosts

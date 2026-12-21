@@ -35,9 +35,6 @@ GM_SWITCH(ui_menu_chronicle_fx, Main, false, true, 0, 1, 0x03, 1, 1, Stages, Pro
           gettext_noop("Top level"), "", gettext_noop("Settlement chronicle effects"), "ui_menu_chronicle",
           gettext_noop("Main menu chronicle: borders grow out of new military buildings, finished buildings light up, "
                        "threads sway between the flags (0 off, 1 on)"))
-GM_SWITCH(ui_menu_chronicle_ghost, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-15",
-          gettext_noop("Top level"), "", gettext_noop("Settlement chronicle shapes"), "ui_menu_chronicle",
-          gettext_noop("Main menu chronicle: the buildings as faint shapes of their pictures (0 off, 1 on)"))
 GM_SWITCH(ui_menu_tree, Main, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-15",
           gettext_noop("Top level"), "", gettext_noop("Main menu as a tree"), "ui_theme",
           gettext_noop("Main menu as a tree: a bronze engraving of a tree beside the buttons, its roots along the "
