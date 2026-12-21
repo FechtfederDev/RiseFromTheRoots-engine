@@ -127,9 +127,9 @@ GM_SWITCH(map_look_roads_smooth, Main, false, true, 0, 2, 0x07, 1, 1, Stages, Ac
 GM_SWITCH(far_view, Main, true, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Views of the far map"), "",
           gettext_noop("Views of the far map with the switch at the top (0 off: the far map as without views, 1 on)"))
-GM_SWITCH(far_view_mode, Main, false, true, 0, 4, 0x1F, 1, 1, Stages, Prototype, "2026-11-22",
+GM_SWITCH(far_view_mode, Main, false, true, 0, 4, 0x1F, 0, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view"), "map_look",
-          gettext_noop("View of the map far out (0 off, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"))
+          gettext_noop("View of the map (0 building sites, 1 goods and roads, 2 military, 3 workshops, 4 blueprint)"))
 GM_SWITCH(far_view_heat_radius, Main, false, true, 2, 12, 0x1FFC, 6, 6, Stages, Prototype, "2026-11-22",
           gettext_noop("Top level"), "", gettext_noop("Far view military radius"), "far_view_mode",
           gettext_noop("Military view: reach of the strength of a building in nodes (2 to 12)"))
