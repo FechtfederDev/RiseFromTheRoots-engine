@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "nofBuildingWorker.h"
-#include "CaptureMask.h"
 #include "EventManager.h"
 #include "GamePlayer.h"
 #include "Loader.h"
@@ -13,7 +12,6 @@
 #include "Ware.h"
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobUsual.h"
-#include "figures/nofWorkman.h"
 #include "helpers/MaxEnumValue.h"
 #include "world/GameWorld.h"
 #include "nodeObjs/noFlag.h"
@@ -78,11 +76,6 @@ void nofBuildingWorker::abrogateWorkplace()
 
 void nofBuildingWorker::draw(DrawPoint drawPt)
 {
-    // Workers inside the building draw its animations (mill sails, catapult, ...): they belong to the building
-    const bool drawsBuilding = (state == State::Work && dynamic_cast<const nofWorkman*>(this))
-                               || state == State::CatapultTargetBuilding || state == State::CatapultBackoff;
-    const captureMask::ScopedLayer maskLayer(drawsBuilding ? captureMask::Layer::Building :
-                                                             captureMask::layerOf(getGOT()));
     switch(state)
     {
         case State::FigureWork:

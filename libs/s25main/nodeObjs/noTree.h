@@ -97,4 +97,6 @@ public:
     static void resetDrawCounter() { DRAW_COUNTER = 0; }
     /// Liest Draw-Counter aus
     static unsigned short queryDrawCounter() { return DRAW_COUNTER; }
+    /// Sets the counter back to a value of queryDrawCounter: trees drawn a second time in the same frame do not count
+    static void RestoreDrawCounter(unsigned short count) { DRAW_COUNTER = count; }
 };

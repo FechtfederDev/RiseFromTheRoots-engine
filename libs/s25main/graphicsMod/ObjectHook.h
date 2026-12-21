@@ -1,0 +1,157 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#include "CaptureMask.h"
+#include "DrawPoint.h"
+#include "graphicsMod/CastShadow.h"
+#include "graphicsMod/GBuffer.h"
+#include "graphicsMod/ObjectList.h"
+#include "graphicsMod/SpriteHook.h"
+#include "graphicsMod/WallLight.h"
+#include "gameTypes/MapCoordinates.h"
+#include <optional>
+
+class FOWObject;
+class GameWorldBase;
+class GameWorldView;
+class GameWorldViewer;
+class noBase;
+
+/// Object hook of the graphics mod (adapter): the one place where GameWorldView hands the objects of the world it draws
+/// to the mod. GameWorldView opens a scope around every object it draws (node objects, figures, objects in the fog of
+/// war, boundary stones, the catapult stone) and marks the begin and the end of the objects. The scopes set what the
+/// parts of the mod need while the object is drawn:
+///
+/// - the layer of the mask of the capture mode (captureMask),
+/// - the node of the object for the wall light and the G-buffer (wallLight::NodeScope, gbuffer::NodeScope and
+///   gbuffer::FigureScope),
+/// - the ships for their wake (shipWake), before the terrain,
+/// - how the object casts its shadow (castShadow): objects whose whole drawing casts with their foot (signs, static
+///   objects, building sites, ship yards, trees in the fog of war) get their Caster here, fields their Receiver, and
+///   buildings a BodyScope for their image. Figures, ships and buildings (mill sails, pigs) get an OwnShadowScope:
+///   their sprites cast where they draw a shadow bitmap of the original on their own,
+/// - the sprites of the original that an effect of the mod replaces (spriteHook::ReplaceScope): the smoke of working
+///   buildings and charcoal piles (smoke::draw), the fire sprites of a noFire (the charred heap, then fire::draw),
+/// - the object list of the mask pass (objectList): the image records its objects, the mask pass of the same frame
+///   draws the list instead of going through the objects again (beginObjects).
+///
+/// Display only: the scopes read the objects, never change them, and do nothing while the parts are switched off. The
+/// objects themselves know nothing of the mod.
+namespace graphicsMod::objectHook {
+
+/// GameWorldView::Draw, before the terrain: the ships of all players the viewer sees (Visibility::Visible at the node a
+/// ship is drawn at), in the view or not, leave their trail for the wake on the water (shipWake::observeShip) at the
+/// position they are drawn at; the part of the world drawn now (nodes firstPt to lastPt) is its view. Nothing while
+/// the wake is off. now: game seconds (default graphicsMod::gameTime)
+void observeShips(const GameWorldViewer& viewer, const Position& firstPt, const Position& lastPt);
+void observeShips(const GameWorldViewer& viewer, const Position& firstPt, const Position& lastPt, double now);
+
+/// GameWorldView::Draw: after the terrain and the roads, before the objects (cast shadows take the ground snapshot).
+/// In an image of the world the object list records the objects if a mask pass asked for it. In a mask whose image
+/// recorded them the objects are drawn from the list: returns false, GameWorldView does not draw them itself.
+bool beginObjects(const GameWorldView& view);
+/// GameWorldView::Draw: after the objects, before the world look is applied (cast shadows, bodies of the G-buffer)
+void endObjects();
+
+/// Margin pass of the G-buffer (gbuffer::MaskScope::drawMargin, after GameWorldView::Draw in the mask pass): the
+/// terrain heights and the objects of the strips left of and above the view, with the matrices of GameWorldView::Draw
+/// (the margin pass moves the projection only)
+void drawGBufferMargin(const GameWorldView& view);
+
+/// GameWorldView::drawObject: the object at node pt, drawn at pos
+class NodeScope
+{
+public:
+    NodeScope(const GameWorldBase& world, MapPoint pt, const DrawPoint& pos, noBase& obj);
+    ~NodeScope();
+    NodeScope(const NodeScope&) = delete;
+    NodeScope& operator=(const NodeScope&) = delete;
+
+private:
+    objectList::Scope list_;
+    captureMask::ScopedLayer maskLayer_;
+    wallLight::NodeScope wallLight_;
+    gbuffer::NodeScope gbuffer_;
+    std::optional<castShadow::Caster> caster_;
+    std::optional<castShadow::Receiver> receiver_;
+    std::optional<castShadow::BodyScope> body_;
+    std::optional<castShadow::OwnShadowScope> ownShadow_;
+    /// Plumes of smoke drawn before the object (objects that can smoke, while the object list records)
+    std::optional<unsigned> plumes_;
+    /// Smoke or fire of the mod instead of sprites of the object
+    std::optional<spriteHook::ReplaceScope> effects_;
+};
+
+/// GameWorldView::drawFigures and the objects drawn between the rows: the figure (settler, animal, ship, fight) drawn
+/// at pos, standing on pt (MapPoint::Invalid(): its position, see gbuffer::FigureScope)
+class FigureScope
+{
+public:
+    FigureScope(const GameWorldBase& world, noBase& figure, const DrawPoint& pos, MapPoint pt = MapPoint::invalid());
+    FigureScope(const FigureScope&) = delete;
+    FigureScope& operator=(const FigureScope&) = delete;
+
+private:
+    objectList::Scope list_;
+    captureMask::ScopedLayer maskLayer_;
+    gbuffer::FigureScope gbuffer_;
+    std::optional<castShadow::OwnShadowScope> ownShadow_;
+};
+
+/// GameWorldView::Draw: the object in the fog of war drawn at pos
+class FowScope
+{
+public:
+    FowScope(const FOWObject& obj, const DrawPoint& pos);
+    FowScope(const FowScope&) = delete;
+    FowScope& operator=(const FowScope&) = delete;
+
+private:
+    objectList::Scope list_;
+    captureMask::ScopedLayer maskLayer_;
+    std::optional<castShadow::Caster> caster_;
+};
+
+/// GameWorldView::drawBoundaryStone: the boundary stones of a node (mask layer of the borders)
+class BorderScope
+{
+public:
+    BorderScope();
+    BorderScope(const BorderScope&) = delete;
+    BorderScope& operator=(const BorderScope&) = delete;
+
+private:
+    // (not in the object list: its sprites keep their layer, a node without stones draws nothing)
+    captureMask::ScopedLayer maskLayer_;
+};
+
+/// One boundary stone of node pt, its foot at foot on the ground altitude altitude (upright in the G-buffer like a
+/// flag)
+class StoneScope
+{
+public:
+    StoneScope(const GameWorldBase& world, MapPoint pt, const DrawPoint& foot, float altitude);
+    StoneScope(const StoneScope&) = delete;
+    StoneScope& operator=(const StoneScope&) = delete;
+
+private:
+    objectList::Scope list_;
+    gbuffer::FigureScope gbuffer_;
+};
+
+/// GameWorldView::Draw: the flying stone of a catapult (mask layer of the other objects)
+class CatapultScope
+{
+public:
+    CatapultScope();
+    CatapultScope(const CatapultScope&) = delete;
+    CatapultScope& operator=(const CatapultScope&) = delete;
+
+private:
+    captureMask::ScopedLayer maskLayer_;
+};
+
+} // namespace graphicsMod::objectHook

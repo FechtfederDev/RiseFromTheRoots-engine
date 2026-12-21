@@ -52,13 +52,17 @@ noFire::noFire(SerializedGameData& sgd, const unsigned obj_id)
       next_interval(0)
 {}
 
+unsigned noFire::getAnimationDuration() const
+{
+    return FIREANIMATIONDURATION[world->getGGS().getSelection(AddonId::BURN_DURATION)];
+}
+
 void noFire::draw(DrawPoint drawPt)
 {
-    unsigned id =
-      GAMECLIENT.interpolate(FIREANIMATIONDURATION[world->getGGS().getSelection(AddonId::BURN_DURATION)], dead_event);
+    unsigned id = GAMECLIENT.interpolate(getAnimationDuration(), dead_event);
 
     // Burn for the first 2/3 of the time, leave debris for the last 1/3
-    if(id < FIREANIMATIONDURATION[world->getGGS().getSelection(AddonId::BURN_DURATION)] * 2 / 3)
+    if(id < getAnimationDuration() * 2 / 3)
     {
         // Fire animation
         LOADER.getMapTexture(2500 + (isBig ? 8 : 0) + id % 8)->drawFull(drawPt);

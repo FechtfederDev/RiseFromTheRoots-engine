@@ -97,6 +97,10 @@ public:
     /// Returns actual zoom factor used, potentially clamped
     float setZoomFactor(float zoomFactor, bool smoothTransition = true);
     float getCurrentTargetZoomFactor() const;
+    /// Zoom factor currently drawn (differs from the target while zooming smoothly)
+    float getZoomFactor() const { return zoomFactor_; }
+    /// Zoom factor of the projection of the world (getZoomFactor corrected for the DPI and the GUI scale)
+    float getEffectiveZoomFactor() const { return effectiveZoomFactor_; }
     void setNextZoomFactor();
 
     // Converts a view coordinate to map position

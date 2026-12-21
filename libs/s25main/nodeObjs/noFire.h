@@ -39,4 +39,10 @@ public:
     void draw(DrawPoint drawPt) override;
     /// Benachrichtigen, wenn neuer gf erreicht wurde
     void handleEvent(unsigned id) override;
+
+    bool IsBig() const { return isBig; }
+    /// Number of GFs the animation of the fire is interpolated over (burning, then debris)
+    unsigned getAnimationDuration() const;
+    /// The event at which the fire is gone
+    const GameEvent* getDeadEvent() const { return dead_event; }
 };
