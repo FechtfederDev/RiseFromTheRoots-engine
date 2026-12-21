@@ -23,10 +23,20 @@ std::vector<Spot> MilitaryRenderer::getSpots(const BuildingFacts& building) cons
         return spots;
     const float centreY = building.y - BUILDING_CENTRE_UP;
     const float strength = getMilitaryStrength(building.soldiersByRank);
-    if(strength > 0.f)
-        spots.push_back(Spot{building.x, centreY, heatRadiusNodes_ * NODE_WIDTH, strength * opacity_, building.color});
+    if(look_ == MilitaryLook::Tint)
+    {
+        if(strength > 0.f)
+            spots.push_back(
+              Spot{building.x, centreY, heatRadiusNodes_ * NODE_WIDTH, strength * opacity_, building.color});
+    } else
+    {
+        // The size is the reach of the land of the type, never the number of soldiers: a fortress with one soldier
+        // holds all of its land. The strength only gives the colour (Aura) or the number of lines.
+        spots.push_back(Spot{building.x, building.y, static_cast<float>(building.reachNodes), strength, 0u,
+                             look_ == MilitaryLook::Aura ? SpotKind::Aura : SpotKind::Lines});
+    }
     spots.push_back(Spot{building.x, centreY, COIN_MARK_RADIUS, building.coinsAccepted ? 1.f : 0.5f,
-                         building.coinsAccepted ? COIN_ON_COLOR : COIN_OFF_COLOR});
+                         building.coinsAccepted ? COIN_ON_COLOR : COIN_OFF_COLOR, SpotKind::Mark});
     return spots;
 }
 

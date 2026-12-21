@@ -22,7 +22,8 @@ const Renderer* getRenderer(const View view)
     switch(view)
     {
         case View::Military:
-            military = MilitaryRenderer(static_cast<float>(reg::value(reg::Key::far_view_heat_radius)), getOpacity());
+            military = MilitaryRenderer(static_cast<float>(reg::value(reg::Key::far_view_heat_radius)), getOpacity(),
+                                        static_cast<MilitaryLook>(reg::value(reg::Key::far_view_military_look)));
             return &military;
         case View::Economy:
             economy = EconomyRenderer(static_cast<float>(reg::value(reg::Key::far_view_spot_radius)), getOpacity());

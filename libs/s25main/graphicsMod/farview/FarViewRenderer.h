@@ -32,16 +32,29 @@ struct BuildingFacts
     unsigned color = 0;
     std::array<unsigned, NUM_RANKS> soldiersByRank{};
     bool coinsAccepted = false;
+    /// Reach of the land of the building in nodes as the game gives it (fixed per type, not by the soldiers)
+    unsigned reachNodes = 8;
     /// Productivity in per cent as the window of the building shows it (0 to 100)
     unsigned productivity = 0;
 };
 
-/// A round light of a view, drawn into the glow of the far view: centre and radius in world pixels, strength 0 to 1,
-/// colour 0xAARRGGBB (alpha ignored)
+/// What a Spot looks like on the map
+enum class SpotKind : unsigned
+{
+    Round, ///< a soft round light of the colour, on the ground only (radius in world pixels)
+    Lines, ///< lines of the strength round the building like contour lines, on the ground only (radius in nodes)
+    Aura,  ///< an aura of the reach with a bright edge, on the ground only (radius in nodes)
+    Mark   ///< a small mark that shines over the building too (radius in world pixels)
+};
+
+/// A mark of a view on the map, drawn by the overlay of the far view (FarViewOverlay): centre in world pixels, radius
+/// (pixels or nodes by the kind), strength 0 to 1 (the power of the building for Lines and Aura), colour 0xAARRGGBB
+/// (alpha ignored)
 struct Spot
 {
     float x, y, radius, strength;
     unsigned color;
+    SpotKind kind = SpotKind::Round;
 };
 
 /// The graphic side of a view: what it draws for a building. It knows nothing of how the view got chosen (FarViewMode,

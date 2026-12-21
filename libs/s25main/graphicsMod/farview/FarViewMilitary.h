@@ -24,17 +24,29 @@ constexpr float BUILDING_CENTRE_UP = 20.f;
 /// square root of it so a few soldiers still show (a fortress full of generals is the strongest)
 float getMilitaryStrength(const std::array<unsigned, NUM_RANKS>& soldiersByRank);
 
+/// How the military view shows the strength (register far_view_military_look)
+enum class MilitaryLook : unsigned
+{
+    Tint,  ///< a soft spot in the colour of the owner (as the first prototype, now on the ground only)
+    Lines, ///< lines of the strength like contour lines, one per step, the outermost at the reach of the land
+    Aura   ///< an aura the size of the reach of the land, its colour the glow of the strength, a bright edge
+};
+constexpr unsigned NUM_MILITARY_LOOKS = 3;
+
 /// The military view: a heat spot of the strength under every military building in the colour of its owner, a small
 /// mark for its coins
 class MilitaryRenderer final : public Renderer
 {
 public:
-    /// radius of the heat in nodes, opacity from 0 to 1
-    MilitaryRenderer(float heatRadiusNodes, float opacity) : heatRadiusNodes_(heatRadiusNodes), opacity_(opacity) {}
+    /// radius of the heat in nodes, opacity from 0 to 1, the look of the strength
+    MilitaryRenderer(float heatRadiusNodes, float opacity, MilitaryLook look = MilitaryLook::Tint)
+        : heatRadiusNodes_(heatRadiusNodes), opacity_(opacity), look_(look)
+    {}
     std::vector<Spot> getSpots(const BuildingFacts& building) const override;
 
 private:
     float heatRadiusNodes_, opacity_;
+    MilitaryLook look_;
 };
 
 } // namespace graphicsMod::farView
