@@ -5,6 +5,7 @@
 #include "ctrlImage.h"
 #include "CollisionDetection.h"
 #include "driver/MouseCoords.h"
+#include "graphicsMod/ui/UiTheme.h"
 
 ctrlImage::ctrlImage(Window* parent, unsigned id, const DrawPoint& pos, ITexture* image, const std::string& tooltip)
     : Window(parent, id, pos), ctrlBaseTooltip(tooltip), ctrlBaseImage(image)
@@ -14,7 +15,9 @@ ctrlImage::~ctrlImage() = default;
 
 void ctrlImage::drawImpl()
 {
-    drawImage(Rect(getDrawPos(), getImageRect().getSize()));
+    const Rect rect(getDrawPos(), getImageRect().getSize());
+    if(!graphicsMod::uiTheme::drawMenuImage(getImage(), rect))
+        drawImage(rect);
 }
 
 bool ctrlImage::msgMouseMove(const MouseCoords& mc)

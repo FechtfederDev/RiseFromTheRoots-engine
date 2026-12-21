@@ -6,6 +6,7 @@
 #include "Loader.h"
 #include "RttrConfig.h"
 #include "UiFont.h"
+#include "UiMenus.h"
 #include "UiPainter.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
@@ -120,7 +121,7 @@ namespace {
 
     tok::Rgba fade(tok::Rgba color, bool isDisabled)
     {
-        return isDisabled ? tok::withAlpha(color, tok::DISABLED_ALPHA) : color;
+        return tok::withAlpha(color, getEntranceAlpha() * (isDisabled ? tok::DISABLED_ALPHA : 1.f));
     }
 
     /// Size of the face in screen pixels for a size in units of the interface
@@ -193,7 +194,7 @@ namespace {
         glPushMatrix();
         glTranslatef((devX / scale) - modelview[12], (devY / scale) - modelview[13], 0.f);
         glScalef(1.f / scale, 1.f / scale, 1.f);
-        const tok::Rgba rgba = toRgba(mapTextColor(color));
+        const tok::Rgba rgba = tok::withAlpha(toRgba(mapTextColor(color)), getEntranceAlpha());
         bool isDrawn = true;
         if(!format.is(FontStyle::NO_OUTLINE))
             isDrawn = uiFont::draw(face, pixels, 1.f, 1.f, glyphs,
@@ -336,6 +337,8 @@ bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original
     uiPainter::fillRect(r, tok::GROUND);
     uiPainter::grid(r, tok::GRID_FINE_STEP, tok::GRID_FINE, scale);
     uiPainter::grid(r, tok::GRID_MAJOR_STEP, tok::GRID_MAJOR, scale);
+    // The main menu and its pages show the version texts of RttR in a status line at the bottom
+    uiMenus::drawDesktopFrame(r, &original == LOADER.getImageN("menu", 0), scale);
     return true;
 }
 
@@ -400,6 +403,14 @@ bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontSt
     const unsigned lineHeight = font.getHeight() - 1;
     return drawFaceText(isTitle ? uiFont::Face::Title : uiFont::Face::Text, lineHeight,
                         getTextSize(lineHeight, isTitle), pos, text, format, color, maxWidth, end);
+}
+
+bool drawLabel(uiFont::Face face, float size, DrawPoint pos, const std::string& text, FontStyle format, unsigned color)
+{
+    if(!isActive() || text.empty() || !ensureFonts())
+        return false;
+    return drawFaceText(face, static_cast<unsigned>(std::lround(size)), size, pos, text, format | FontStyle::NO_OUTLINE,
+                        color, 0xFFFF, "");
 }
 
 namespace {

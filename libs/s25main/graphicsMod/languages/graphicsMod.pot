@@ -798,3 +798,11 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Type key=value, also for switches without an item here. Saved in [graphics_mod]"
 msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMenus.cpp
+msgid "Return to the Roots – unofficial extension to The Settlers II"
+msgstr ""
+
+#: libs/s25main/graphicsMod/ui/UiMenus.cpp
+msgid "Return to the Future – mod for Return to the Roots"
+msgstr ""

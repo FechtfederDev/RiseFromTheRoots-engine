@@ -13,6 +13,10 @@
 enum class TextureColor;
 class glArchivItem_Bitmap;
 class glFont;
+class ITexture;
+namespace graphicsMod::uiFont {
+enum class Face;
+} // namespace graphicsMod::uiFont
 
 /// Theme of the user interface ("Roman plan"): menus, windows and controls drawn from design tokens (uiTokens) at the
 /// resolution of the screen, the texts with TrueType fonts (uiFont). Chosen with the switch ui_theme of the developer
@@ -60,6 +64,27 @@ bool drawBox(const Box& box);
 /// the loading screens, stay
 bool drawDesktopBackground(const Rect& rect, const glArchivItem_Bitmap& original);
 
+/// Entrance of a desktop of the menus: its controls fade in and rise into place. Restarted when a desktop is made.
+void restartEntrance();
+/// Opacity of what the theme draws: below 1 while the controls of a desktop fade in, 1 outside of an EntranceScope
+float getEntranceAlpha();
+/// The controls of a desktop are drawn in this scope: moved and faded while the entrance lasts
+class EntranceScope
+{
+public:
+    EntranceScope();
+    ~EntranceScope();
+    EntranceScope(const EntranceScope&) = delete;
+    EntranceScope& operator=(const EntranceScope&) = delete;
+
+private:
+    bool isMoved_;
+};
+
+/// Pictures of the menus the theme draws itself: the logo of RttR becomes the title page (inscription with the origin
+/// of the game and a plan drawing). False for any other picture and without the theme.
+bool drawMenuImage(const ITexture* image, const Rect& rect);
+
 /// Background of the client area of an ingame window that has one
 bool drawWindowBackground(const Rect& rect);
 
@@ -105,6 +130,10 @@ bool drawWindowFrame(const WindowFrame& frame);
 /// drawn into a zoomed view (the game world keeps its font).
 bool drawText(const glFont& font, DrawPoint pos, const std::string& text, FontStyle format, unsigned color,
               unsigned short maxWidth, const std::string& end);
+
+/// A text of the theme itself (title page of the menus) in the face at a size in units, aligned in a line of that
+/// height like drawText. False if the theme is off or has no fonts.
+bool drawLabel(uiFont::Face face, float size, DrawPoint pos, const std::string& text, FontStyle format, unsigned color);
 
 /// Measures of a text as drawText draws it, in units of the interface, for the layout with glFont (cursor of an
 /// edit, line breaks, shortened texts). Nothing if the bitmap font draws it: theme off, no TrueType font, a glyph

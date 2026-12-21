@@ -37,6 +37,7 @@ Desktop::Desktop(glArchivItem_Bitmap* background)
     else
         VIDEODRIVER.setTargetFramerate(SETTINGS.video.framerate);
     updateFps(VIDEODRIVER.getFPS());
+    graphicsMod::uiTheme::restartEntrance();
 }
 
 Desktop::~Desktop() = default;
@@ -50,6 +51,7 @@ void Desktop::drawImpl()
     if(background && !graphicsMod::uiTheme::drawDesktopBackground(getDrawRect(), *background))
         background->drawFull(getDrawRect());
 
+    const graphicsMod::uiTheme::EntranceScope entrance;
     Window::drawImpl();
 }
 

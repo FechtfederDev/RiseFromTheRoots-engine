@@ -91,4 +91,22 @@ BOOST_AUTO_TEST_CASE(FittingTextKeepsTheRulesOfTheBitmapFont)
     BOOST_TEST(numChars == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(OnlyTheLogoIsDrawnByTheTheme)
+{
+    const Rect rect(0, 0, 100, 50);
+    BOOST_TEST(!uiTheme::drawMenuImage(LOADER.getImageN("logo", 0), rect));
+    BOOST_TEST(!uiTheme::drawMenuImage(nullptr, rect));
+    if(!choose())
+        return;
+    BOOST_TEST(!uiTheme::drawMenuImage(nullptr, rect));
+}
+
+BOOST_AUTO_TEST_CASE(EntranceWithoutTheThemeChangesNothing)
+{
+    uiTheme::restartEntrance();
+    BOOST_TEST(uiTheme::getEntranceAlpha() == 1.f);
+    const uiTheme::EntranceScope scope;
+    BOOST_TEST(uiTheme::getEntranceAlpha() == 1.f);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
