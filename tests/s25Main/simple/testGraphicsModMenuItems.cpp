@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 65 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 67 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -103,7 +103,9 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Sprites", "Overlay font"},
                             {"Sprites", "Wind in the forests"},
                             {"Terrain", "Ground shader"},
+                            {"Terrain", "Bank of the ice"},
                             {"Terrain", "Ground detail"},
+                            {"Terrain", "HD ground textures"},
                             {"Terrain", "Ground details"},
                             {"Terrain", "Shore and swamp plants"},
                             {"Terrain", "Tall grass"},
@@ -333,6 +335,13 @@ BOOST_AUTO_TEST_CASE(ShadowsOfTheObjectsOnTheirPageOfValues)
                        {K::cast_shadow_deco_length, 100},
                        {K::cast_shadow_building_strength, 110},
                        {K::cast_shadow_building_soft, 16}});
+}
+
+// The width and the darkness of the shade along the bank of the ice are accepted values with the values of the player
+BOOST_AUTO_TEST_CASE(BankOfTheIceOnItsPageOfValues)
+{
+    checkPageOfValues("Bank of the ice", K::terrain_ice_rim,
+                      {{K::terrain_ice_rim_px, 16}, {K::terrain_ice_rim_shade, 30}});
 }
 
 // The ring of melt at the foot of rocks in the lava is an accepted value in percent with the value of the player

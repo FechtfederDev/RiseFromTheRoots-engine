@@ -4,6 +4,7 @@
 
 #include "GermanNumbers.h"
 #include "GlslInterface.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/core/ColorMatrix.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/terrain/HdGround.h"
@@ -48,6 +49,15 @@ bool isWhole(float value)
 } // namespace
 
 BOOST_AUTO_TEST_SUITE(HdGroundSuite)
+
+BOOST_AUTO_TEST_CASE(BlendOfMaterialsByDefault)
+{
+    // The HD ground blends the materials of a terrain by default; stage 0 draws one texture per terrain
+    const graphicsMod::reg::Entry& entry = graphicsMod::reg::entry(graphicsMod::reg::Key::terrain_hd_materials);
+    BOOST_TEST((entry.status == graphicsMod::reg::Status::Accepted));
+    BOOST_TEST(entry.defaultValue == 1);
+    BOOST_TEST(entry.maxValue == 1);
+}
 
 BOOST_AUTO_TEST_CASE(SpecsOfTheGroundBlock)
 {

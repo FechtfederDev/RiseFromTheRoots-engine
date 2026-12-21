@@ -427,11 +427,11 @@ namespace {
         return image;
     }
 
-    /// What the HD ground is drawn from: the switch is looked up by its key, without it the materials
+    /// What the HD ground is drawn from
     hdGround::Source getHdSource()
     {
-        static const reg::Entry* const entry = reg::find("terrain_hd_materials");
-        return entry && reg::value(reg::keyOf(*entry)) == 0 ? hdGround::Source::Texture : hdGround::Source::Materials;
+        return reg::value(reg::Key::terrain_hd_materials) == 0 ? hdGround::Source::Texture :
+                                                                 hdGround::Source::Materials;
     }
 } // namespace
 

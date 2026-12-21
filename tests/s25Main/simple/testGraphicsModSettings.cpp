@@ -335,6 +335,8 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"terrain_detail", 2, 2},
                                                                                  {"terrain_detail_style", 1, 1},
                                                                                  {"terrain_zoom_soft", 2, 2},
+                                                                                 {"terrain_ice_rim", 1, 1},
+                                                                                 {"terrain_hd_materials", 1, 1},
                                                                                  {"look_mood", 2, 2},
                                                                                  {"snow", 1, 1},
                                                                                  {"hd_player_smooth", 2, 2},

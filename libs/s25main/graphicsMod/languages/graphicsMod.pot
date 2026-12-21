@@ -191,6 +191,14 @@ msgid "Height of the sun (degrees)"
 msgstr ""
 
 #: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Width of the shade on the ice (world pixels)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
+msgid "Darkness of the ice at the border (percent)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/GraphicsModMenu.cpp
 msgid "Ring of melt at the foot (percent)"
 msgstr ""
 

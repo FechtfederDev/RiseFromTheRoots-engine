@@ -417,14 +417,19 @@ BOOST_AUTO_TEST_CASE(MaterialsAndSwitch)
 
 BOOST_AUTO_TEST_CASE(IceRimFromItsSettings)
 {
-    // The bank between land and ice is off without its switch (the default); on, its width in world pixels and the
-    // darkening in percent of the settings, as a share; the width as long as the shadows of the sun. The program takes
-    // both in one uniform
+    // The bank between land and ice is on by default with a shade 16 world pixels wide and 30 % dark, off without its
+    // switch; on, its width in world pixels and the darkening in percent of the settings, as a share; the width as long
+    // as the shadows of the sun. The program takes both in one uniform
     namespace ts = graphicsMod::terrainSurface;
     namespace reg = graphicsMod::reg;
     using K = reg::Key;
-    BOOST_TEST(reg::entry(K::terrain_ice_rim).defaultValue == 0);
     const std::array<K, 3> keys = {{K::terrain_ice_rim, K::terrain_ice_rim_px, K::terrain_ice_rim_shade}};
+    const std::array<int, 3> defaults = {{1, 16, 30}};
+    for(unsigned i = 0; i < keys.size(); i++)
+    {
+        BOOST_TEST((reg::entry(keys[i]).status == reg::Status::Accepted));
+        BOOST_TEST(reg::entry(keys[i]).defaultValue == defaults[i]);
+    }
     std::array<int, 3> prev{};
     for(unsigned i = 0; i < keys.size(); i++)
         prev[i] = reg::value(keys[i]);

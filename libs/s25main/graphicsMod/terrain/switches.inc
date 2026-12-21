@@ -19,14 +19,14 @@ GM_SWITCH(terrain_blend, Terrain, false, true, 0, 2, 0, 2, 2, Switch, Accepted, 
 GM_SWITCH(terrain_desert_edge, Terrain, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground shader"), "terrain",
           gettext_noop("Soft desert border (1 narrow)"))
-GM_SWITCH(terrain_ice_rim, Terrain, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-15",
+GM_SWITCH(terrain_ice_rim, Terrain, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Bank of the ice"), "terrain",
           gettext_noop("Bank between land and ice: a sharp border, the ice shaded along it where the land lies towards "
                        "the sun"))
-GM_SWITCH(terrain_ice_rim_px, Terrain, false, true, 1, 16, 0, 4, 4, Switch, Prototype, "2026-11-15",
+GM_SWITCH(terrain_ice_rim_px, Terrain, false, true, 1, 16, 0, 16, 16, Switch, Accepted, "2026-12-13",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Bank of the ice"), "terrain_ice_rim",
           gettext_noop("Bank between land and ice: width of the shade on the ice in world pixels"))
-GM_SWITCH(terrain_ice_rim_shade, Terrain, false, true, 0, 100, 0, 30, 30, Switch, Prototype, "2026-11-15",
+GM_SWITCH(terrain_ice_rim_shade, Terrain, false, true, 0, 100, 0, 30, 30, Switch, Accepted, "2026-12-13",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Bank of the ice"), "terrain_ice_rim",
           gettext_noop("Bank between land and ice: darkening of the ice at the border in percent"))
 GM_SWITCH(terrain_detail, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
@@ -35,7 +35,7 @@ GM_SWITCH(terrain_detail, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted,
 GM_SWITCH(terrain_detail_style, Terrain, false, false, 0, 3, 0, 1, 1, Fixed, Accepted, "2026-10-24",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("Ground detail: style"), "terrain",
           gettext_noop("Style of the detail"))
-GM_SWITCH(terrain_hd_materials, Terrain, false, true, 0, 1, 0x03, 1, 1, Stages, Prototype, "2026-10-31",
+GM_SWITCH(terrain_hd_materials, Terrain, false, true, 0, 1, 0x03, 1, 1, Stages, Accepted, "2026-12-13",
           gettext_noop("Terrain"), gettext_noop("Common"), gettext_noop("HD ground textures"), "terrain",
           gettext_noop("HD ground: blend of materials (0 one texture per terrain)"))
 GM_SWITCH(terrain_zoom_soft, Terrain, false, true, 0, 3, 0, 2, 2, Switch, Accepted, "2026-10-24",
