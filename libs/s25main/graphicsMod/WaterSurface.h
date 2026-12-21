@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -841,6 +842,24 @@ struct Info
 };
 Info getInfo();
 
+/// While it exists, the 2D texture bound on texture unit 0 does not repeat along its columns (GL_TEXTURE_WRAP_T is
+/// GL_CLAMP_TO_EDGE): the edge textures of the terrain have their row 0 along the border of the triangle, repeated the
+/// filter blends it with their last, transparent row (a light seam along the border). The wrap of that texture before
+/// is restored; the active unit and the bindings stay as they are
+class EdgeRowClamp
+{
+public:
+    EdgeRowClamp();
+    ~EdgeRowClamp();
+    EdgeRowClamp(const EdgeRowClamp&) = delete;
+    EdgeRowClamp& operator=(const EdgeRowClamp&) = delete;
+
+private:
+    /// The clamped texture (0: none was bound) and its wrap before
+    int texture_ = 0;
+    int prevWrap_ = 0;
+};
+
 /// While it exists, drawing the water terrain uses the shader (inactive when not shown, see above).
 /// Needs the vertex arrays of the terrain bound (position, texture coordinates, color) and the texture of what is drawn
 /// on unit 0 (its alpha is kept, e.g. for edges). Binds its own program and the array of texture unit 1 and restores
@@ -872,6 +891,9 @@ public:
                        bool swash = false) const;
     /// The surf is on (water_surf > 0 in this landscape): the swash needs its own pass after the roads
     bool hasSurf() const { return surfArray_ != nullptr && surfOn_; }
+    /// What is drawn are edge textures of the water over the land (bound on unit 0): clamped while the scope is open
+    /// (see EdgeRowClamp)
+    void clampEdgeTexture();
 
 private:
     /// Sets the vertex arrays of the water layer of the coast (base: the address of the first vertex, or 0 in the bound
@@ -896,6 +918,7 @@ private:
     /// The texture of the ice of the floes is bound on its unit (the texture bound there before is restored)
     bool floeBound_ = false;
     int prevFloeTexture_ = 0;
+    std::optional<EdgeRowClamp> edgeClamp_;
     /// Parts of the program in use (see Part)
     unsigned parts_ = 0;
 };

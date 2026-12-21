@@ -1096,6 +1096,41 @@ DrawScope::DrawScope(const graphicsMod::frame::FrameContext& context, const Shor
     active_ = true;
 }
 
+EdgeRowClamp::EdgeRowClamp()
+{
+    GLint unit = GL_TEXTURE0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture_);
+    if(texture_ != 0)
+    {
+        glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, &prevWrap_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    glActiveTexture(static_cast<GLenum>(unit));
+}
+
+EdgeRowClamp::~EdgeRowClamp()
+{
+    if(texture_ == 0)
+        return;
+    GLint unit = GL_TEXTURE0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    glActiveTexture(GL_TEXTURE0);
+    GLint bound = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture_));
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, prevWrap_);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+    glActiveTexture(static_cast<GLenum>(unit));
+}
+
+void DrawScope::clampEdgeTexture()
+{
+    if(active_ && !edgeClamp_)
+        edgeClamp_.emplace();
+}
+
 DrawScope::~DrawScope()
 {
     if(!active_)

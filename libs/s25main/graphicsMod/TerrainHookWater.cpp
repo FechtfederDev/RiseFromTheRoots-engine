@@ -105,6 +105,7 @@ void TerrainHook::Water::openEdgeScope(std::optional<waterSurface::DrawScope>& s
             {
                 scope.emplace(frame(), *shore(), getTexture(renderer_, t), period_, textureColorDivisor_,
                               getWaterLandscape(desc, t), false, &map_.floeIce);
+                scope->clampEdgeTexture();
                 break;
             }
         }

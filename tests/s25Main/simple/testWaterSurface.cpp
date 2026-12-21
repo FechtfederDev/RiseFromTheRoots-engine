@@ -15,6 +15,7 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "gameTypes/MapCoordinates.h"
 #include "gameData/MapConsts.h"
+#include <glad/glad.h>
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
@@ -1833,6 +1834,86 @@ BOOST_AUTO_TEST_CASE(ShaderConstantsMatchTheCode)
             BOOST_TEST(static_cast<float>(fs.constants.at(constant.first)) == constant.second);
         }
     }
+}
+
+namespace {
+/// A GL driver without a context for the wrap of the textures: the active unit, the 2D texture bound per unit and the
+/// wrap along t per texture
+struct FakeWrapGl
+{
+    static GLenum activeUnit;
+    static std::map<GLenum, GLuint> bound;
+    static std::map<GLuint, GLint> wrapT;
+
+    static void APIENTRY activeTexture(GLenum unit) { activeUnit = unit; }
+    static void APIENTRY bindTexture(GLenum, GLuint texture) { bound[activeUnit] = texture; }
+    static void APIENTRY getInteger(GLenum name, GLint* value)
+    {
+        *value = name == GL_ACTIVE_TEXTURE ? static_cast<GLint>(activeUnit) : static_cast<GLint>(bound[activeUnit]);
+    }
+    static void APIENTRY getParameter(GLenum, GLenum, GLint* value) { *value = wrapT[bound[activeUnit]]; }
+    static void APIENTRY parameter(GLenum, GLenum, GLint value) { wrapT[bound[activeUnit]] = value; }
+};
+GLenum FakeWrapGl::activeUnit = GL_TEXTURE0;
+std::map<GLenum, GLuint> FakeWrapGl::bound;
+std::map<GLuint, GLint> FakeWrapGl::wrapT;
+
+/// The fake driver in the glad pointers, the real ones back after the test
+struct FakeWrapGlFixture
+{
+    PFNGLACTIVETEXTUREPROC activeTexture = glad_glActiveTexture;
+    PFNGLBINDTEXTUREPROC bindTexture = glad_glBindTexture;
+    PFNGLGETINTEGERVPROC getIntegerv = glad_glGetIntegerv;
+    PFNGLGETTEXPARAMETERIVPROC getTexParameteriv = glad_glGetTexParameteriv;
+    PFNGLTEXPARAMETERIPROC texParameteri = glad_glTexParameteri;
+
+    FakeWrapGlFixture()
+    {
+        glad_glActiveTexture = &FakeWrapGl::activeTexture;
+        glad_glBindTexture = &FakeWrapGl::bindTexture;
+        glad_glGetIntegerv = &FakeWrapGl::getInteger;
+        glad_glGetTexParameteriv = &FakeWrapGl::getParameter;
+        glad_glTexParameteri = &FakeWrapGl::parameter;
+    }
+    ~FakeWrapGlFixture()
+    {
+        glad_glActiveTexture = activeTexture;
+        glad_glBindTexture = bindTexture;
+        glad_glGetIntegerv = getIntegerv;
+        glad_glGetTexParameteriv = getTexParameteriv;
+        glad_glTexParameteri = texParameteri;
+    }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_CASE(EdgeTextureIsClampedWhileTheClampExists, FakeWrapGlFixture)
+{
+    using namespace graphicsMod::waterSurface;
+    // The texture on unit 0 is clamped along t while the clamp exists, then repeats as before; the active unit and the
+    // bindings stay as they are, also when another texture was bound on unit 0 meanwhile
+    FakeWrapGl::activeUnit = GL_TEXTURE3;
+    FakeWrapGl::bound = {{GL_TEXTURE0, 7u}, {GL_TEXTURE3, 9u}};
+    FakeWrapGl::wrapT = {{7u, GL_REPEAT}, {8u, GL_REPEAT}, {9u, GL_REPEAT}};
+    {
+        const EdgeRowClamp clamp;
+        BOOST_TEST(FakeWrapGl::wrapT[7u] == GL_CLAMP_TO_EDGE);
+        BOOST_TEST(FakeWrapGl::wrapT[9u] == GL_REPEAT);
+        BOOST_TEST(FakeWrapGl::activeUnit == static_cast<GLenum>(GL_TEXTURE3));
+        FakeWrapGl::bound[GL_TEXTURE0] = 8u;
+    }
+    BOOST_TEST(FakeWrapGl::wrapT[7u] == GL_REPEAT);
+    BOOST_TEST(FakeWrapGl::wrapT[8u] == GL_REPEAT);
+    BOOST_TEST(FakeWrapGl::bound[GL_TEXTURE0] == 8u);
+    BOOST_TEST(FakeWrapGl::bound[GL_TEXTURE3] == 9u);
+    BOOST_TEST(FakeWrapGl::activeUnit == static_cast<GLenum>(GL_TEXTURE3));
+
+    // Nothing bound on unit 0: no texture changes
+    FakeWrapGl::bound[GL_TEXTURE0] = 0u;
+    {
+        const EdgeRowClamp clamp;
+    }
+    BOOST_TEST(FakeWrapGl::wrapT.count(0u) == 0u);
+    BOOST_TEST(FakeWrapGl::wrapT[7u] == GL_REPEAT);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
