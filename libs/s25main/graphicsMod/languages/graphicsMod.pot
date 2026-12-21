@@ -999,6 +999,10 @@ msgstr ""
 msgid "Swamp plants"
 msgstr ""
 
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Swash continues the crest of the surf onto the beach (0 off)"
+msgstr ""
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 msgid "Switch between the new and the original look (also on the F5 key)"
 msgstr ""

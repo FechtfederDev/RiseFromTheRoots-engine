@@ -999,6 +999,10 @@ msgstr "Sumpf als Wasser"
 msgid "Swamp plants"
 msgstr "Sumpfpflanzen"
 
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Swash continues the crest of the surf onto the beach (0 off)"
+msgstr "Die Welle der Brandung läuft auf dem Strand weiter (0 aus)"
+
 #: libs/s25main/graphicsMod/NewLook.cpp
 msgid "Switch between the new and the original look (also on the F5 key)"
 msgstr "Zwischen neuer und originaler Optik umschalten (auch mit F5)"

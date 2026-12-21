@@ -59,6 +59,9 @@ GM_SWITCH(water_surf_rock, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, 
 GM_SWITCH(water_swash_edge, Water, false, true, 0, 2, 0, 2, 2, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water"), "water",
           gettext_noop("Surf: water line without triangles"))
+GM_SWITCH(water_swash_follow, Water, false, true, 0, 1, 0, 1, 1, Switch, Accepted, "2026-11-16",
+          gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Surf"), "water_surf",
+          gettext_noop("Swash continues the crest of the surf onto the beach (0 off)"))
 GM_SWITCH(water_river, Water, false, true, 0, 3, 0, 3, 3, Switch, Accepted, "2026-10-24",
           gettext_noop("Water & coast"), gettext_noop("Common"), gettext_noop("Water decoration"), "water",
           gettext_noop("Rivers: flow"))

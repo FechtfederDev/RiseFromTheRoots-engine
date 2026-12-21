@@ -280,6 +280,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"water_swash", 2, 2},
                                                                                  {"water_surf_rock", 3, 3},
                                                                                  {"water_swash_edge", 2, 2},
+                                                                                 {"water_swash_follow", 1, 1},
                                                                                  {"water_river", 3, 3},
                                                                                  {"water_river_lake", 2, 2},
                                                                                  {"water_toxic", 5, 5},

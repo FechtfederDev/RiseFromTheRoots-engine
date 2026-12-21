@@ -102,7 +102,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
       {"Water",
        {"water", "water_waves", "water_depth", "water_swamp", "water_mud_shore", "water_swash_edge", "water_toxic",
         "water_route_alpha"}},
-      {"Surf", {"water_surf", "water_swash", "water_surf_rock"}},
+      {"Surf", {"water_surf", "water_swash", "water_surf_rock", "water_swash_follow"}},
       {"Water decoration", {"water_river", "water_river_lake", "water_wake", "water_fish"}},
       {"Shadows", {"terrain_shadow", "cast_shadow", "object_shadow", "cast_shadow_strength"}},
       {"Fire and smoke", {"smoke_render", "fire_render"}}};
@@ -185,6 +185,12 @@ BOOST_AUTO_TEST_CASE(ItemSetsItsRows)
       (menu::getRowValues(grass, 1, 0)
        == Rows{{K::deco_grass, 2}, {K::deco_grass_fill, 2}, {K::deco_grass_free, 1}, {K::deco_wasteland_grass, 2}}));
     BOOST_TEST((menu::getRowValues(getItem("Water color"), 0, 3) == Rows{{K::water_style, 0}}));
+    // The swash following the crest acts only with the surf: switching the surf on shows it
+    const menu::Item& surf = getItem("Surf");
+    BOOST_TEST((menu::getRowValues(surf, 0, 4)
+                == Rows{{K::water_surf, 0}, {K::water_swash, 0}, {K::water_surf_rock, 0}, {K::water_swash_follow, 1}}));
+    BOOST_TEST((menu::getRowValues(surf, 1, 4)
+                == Rows{{K::water_surf, 4}, {K::water_swash, 2}, {K::water_surf_rock, 3}, {K::water_swash_follow, 1}}));
 
     GraphicsModSettings settings;
     const auto get = [&settings](K key) { return settings.get(key); };
