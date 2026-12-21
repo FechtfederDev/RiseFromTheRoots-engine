@@ -62,11 +62,21 @@ void TerrainHook::Shadow::beginFrame(const frame::FrameContext& context)
         }
         return;
     }
+    // A new sun casts new shadows
+    if(shadowField_ && shadowSun_ != frame::getSunKey())
+    {
+        if(context.world.shadowField == shadowField_.get())
+            frame::detail::edit().world.shadowField = nullptr;
+        shadowField_.reset();
+        shadowChanged_.clear();
+    }
     if(!shadowField_)
     {
         const auto start = std::chrono::steady_clock::now();
         shadowField_ = std::make_unique<terrainShadow::Field>();
-        shadowField_->build(view_.size.x, view_.size.y, getNodeHeights(), terrainShadow::LENGTH);
+        shadowField_->build(view_.size.x, view_.size.y, getNodeHeights(),
+                            terrainShadow::LENGTH * frame::getSunLengthScale());
+        shadowSun_ = frame::getSunKey();
         shadowFactorsLevel_ = 0;
         const auto ms = static_cast<float>(msSince(start));
         terrainShadow::setBuildStats(true, countShaded(*shadowField_), ms);

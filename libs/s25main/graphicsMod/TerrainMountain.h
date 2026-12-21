@@ -24,9 +24,9 @@ namespace graphicsMod::terrainMountain {
 constexpr float NODE_DY = 48.497423f;
 constexpr float HEIGHT_PER_UNIT = 6.1237244f;
 
-/// Light from the front left, normalized: x to the right, y towards the viewer (down the screen), z up; on the ground
-/// towards the sun (frame::getSunOnGround), lower than it
-const std::array<float, 3>& getLight();
+/// Light from the sun, normalized: x to the right, y towards the viewer (down the screen), z up; on the ground towards
+/// the sun (frame::getSunOnGround), lower than it by the same factor (frame::getSunLengthScale)
+std::array<float, 3> getLight();
 
 /// Field per node, the attribute per vertex of the shader (vec4 on ATTRIBUTE_UNIT)
 struct NodeField

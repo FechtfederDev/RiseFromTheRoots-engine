@@ -48,6 +48,28 @@ namespace {
         return path.find('"') == std::string::npos ? path : "";
     }
 
+    constexpr char DEFINE[] = "#define ";
+    constexpr std::size_t DEFINE_LENGTH = sizeof(DEFINE) - 1;
+    /// Values of the defines set by the program (setDefine), by name
+    std::map<std::string, std::string> definesSet;
+
+    /// The line text[begin, end) as the program wants it: with the value set for its define, if any
+    void appendLine(std::string& result, const std::string& text, std::size_t begin, std::size_t end)
+    {
+        if(!definesSet.empty() && text.compare(begin, DEFINE_LENGTH, DEFINE) == 0)
+        {
+            const std::size_t nameBegin = begin + DEFINE_LENGTH;
+            const std::size_t nameEnd = std::min(text.find(' ', nameBegin), end);
+            const auto it = definesSet.find(text.substr(nameBegin, nameEnd - nameBegin));
+            if(it != definesSet.end())
+            {
+                result += DEFINE + it->first + " " + it->second;
+                return;
+            }
+        }
+        result.append(text, begin, end - begin);
+    }
+
     std::string resolve(const std::string& path, const std::function<std::string(const std::string&)>& lookup,
                         std::vector<std::string>& open)
     {
@@ -64,7 +86,7 @@ namespace {
             const std::size_t end = newline == std::string::npos ? text.size() : newline;
             const std::string included = includedPath(text, begin, end);
             if(included.empty())
-                result.append(text, begin, end - begin);
+                appendLine(result, text, begin, end);
             else
             {
                 std::string sub = resolve(included, lookup, open);
@@ -164,7 +186,7 @@ const char* Source::text() const
         return it->second.c_str();
     }
     // Files without an include are their embedded text (most of them)
-    if(!std::strstr(embedded, INCLUDE))
+    if(!std::strstr(embedded, INCLUDE) && definesSet.empty())
         return embedded;
     auto it = resolvedTexts.find(path_);
     if(it == resolvedTexts.end())
@@ -217,6 +239,19 @@ std::size_t reload()
             found++;
     }
     return found;
+}
+
+void setDefine(const std::string& name, const std::string& value)
+{
+    const auto it = definesSet.find(name);
+    if(value.empty() ? it == definesSet.end() : (it != definesSet.end() && it->second == value))
+        return;
+    if(value.empty())
+        definesSet.erase(it);
+    else
+        definesSet[name] = value;
+    resolvedTexts.clear();
+    reload();
 }
 
 unsigned getGeneration()

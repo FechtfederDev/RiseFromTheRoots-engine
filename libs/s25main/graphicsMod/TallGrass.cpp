@@ -44,10 +44,9 @@ namespace {
 
     // BEGIN TALL GRASS PAINT (parsed by external tools)
     // Space of a clump: x to the right, y on the ground towards the viewer (drawn shortened by CLUMP_Y_SCALE, a little
-    // more than the ground of the map), z up. The light is the sun of the frame: its shadow falls to (SUN_X, -SUN_Y) *
-    // height on the screen, i.e. (SUN_X, -CLUMP_Y_SCALE * SUN_Y) on the ground per unit of height.
+    // more than the ground of the map), z up. The light is the sun of the frame: its shadow falls to (x, -y) * height
+    // on the screen, i.e. (x, -CLUMP_Y_SCALE * y) on the ground per unit of height.
     constexpr float CLUMP_Y_SCALE = 2.f;
-    const Vec3 LIGHT = graphicsMod::frame::getSunLight(CLUMP_Y_SCALE);
     const Vec3 VIEW = normalized({{0.f, 0.87f, 0.5f}});
     // Brightness: ambient, the lit side, light through a blade seen from its back (no gloss)
     constexpr float AMBIENT = 0.72f;
@@ -230,7 +229,8 @@ namespace {
         {
             std::stable_sort(strokes.begin(), strokes.end(),
                              [](const Stroke& a, const Stroke& b) { return a.depth < b.depth; });
-            // Shadows first: each point of a stroke falls to its foot plus (SUN_X, -SUN_Y) * height on the screen
+            // Shadows first: each point of a stroke falls to its foot plus (x, -y) * height of the sun on the screen
+            const graphicsMod::frame::Sun sun = graphicsMod::frame::getSun();
             for(const Stroke& s : strokes)
             {
                 if(!s.castsShadow)
@@ -239,8 +239,7 @@ namespace {
                 for(unsigned i = 0; i < pts.size(); i++)
                 {
                     const float h = s.height[i];
-                    pts[i] = {
-                      {s.pts[i][0] + graphicsMod::frame::SUN_X * h, s.pts[i][1] + h - graphicsMod::frame::SUN_Y * h}};
+                    pts[i] = {{s.pts[i][0] + sun.x * h, s.pts[i][1] + h - sun.y * h}};
                 }
                 rasterize(s, pts,
                           [&](unsigned idx, float cov, unsigned, float) { shadow[idx] = std::max(shadow[idx], cov); });
@@ -281,7 +280,7 @@ namespace {
             Vec3 n = normal;
             if(math::dot(n, VIEW) < 0.f)
                 n = scaled(n, -1.f);
-            const float nl = math::dot(n, LIGHT);
+            const float nl = math::dot(n, graphicsMod::frame::getSunLight(CLUMP_Y_SCALE));
             const float lit = AMBIENT + DIFFUSE * std::max(nl, 0.f) + TRANSLUCENT * std::max(-nl, 0.f);
             const float occ = (OCCLUSION_ROOT + (1.f - OCCLUSION_ROOT) * math::smoothstep(0.f, 0.75f, heightShare))
                               * (behind ? OCCLUSION_BACK : 1.f);

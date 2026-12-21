@@ -424,6 +424,8 @@ DrawScope::DrawScope(GameWorldView& view)
     : view_(view), active_(false), prevViewer_(context().world.viewer), prevZoom_(context().world.zoom),
       prevScreenArea_(context().world.screenArea), prevScreenPerView_(context().world.screenPerView)
 {
+    // The shaders follow the sun of the settings before anything of the world is drawn
+    graphicsMod::frame::detail::followSun();
     // The ground decoration of the terrain leaves out what the game shows on the ground in this view
     graphicsMod::frame::FrameContext& ctx = context();
     ctx.world.viewer = &view.getViewer();

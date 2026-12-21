@@ -121,7 +121,7 @@ float Field::getTerrainHeight(float x, float y) const
 
 NodeShadow Field::computeNode(unsigned x, unsigned y) const
 {
-    const std::array<float, 2> dir = frame::getSunOnScreen();
+    const std::array<float, 2>& dir = sunDir_;
     const std::array<float, 2> p = flatPos(static_cast<int>(x), static_cast<int>(y));
     const float h0 = heights_[y * width_ + x];
     const float slope = 1.f / length_;
@@ -158,6 +158,7 @@ void Field::build(unsigned width, unsigned height, const std::vector<float>& hei
     width_ = width;
     height_ = height;
     length_ = std::max(length, 0.1f);
+    sunDir_ = frame::getSunOnScreen();
     heights_ = heights;
     heights_.resize(static_cast<size_t>(width_) * height_, 0.f);
     maxHeight_ = heights_.empty() ? 0.f : *std::max_element(heights_.begin(), heights_.end());
@@ -174,7 +175,7 @@ unsigned Field::update(const std::vector<unsigned>& changed, const std::vector<f
     heights_ = heights;
     maxHeight_ = *std::max_element(heights_.begin(), heights_.end());
     const float minHeight = *std::min_element(heights_.begin(), heights_.end());
-    const std::array<float, 2> dir = frame::getSunOnScreen();
+    const std::array<float, 2>& dir = sunDir_;
     const float flattest = (1.f / length_) * (1.f + SOFT_PER_DISTANCE * RAY_SPREAD[0]);
     // A node whose ray can reach a changed node lies behind it, against the direction of the sun, at most this far
     const float reach = (maxHeight_ - minHeight - FLOOR) / flattest + static_cast<float>(TR_W);

@@ -97,9 +97,9 @@ BOOST_AUTO_TEST_CASE(FineValuesReplaceThePreset)
 BOOST_AUTO_TEST_CASE(SunFromTheFrontLeft)
 {
     // Measured on the shadow bitmaps of the original trees: the shadow falls to the right and backwards (up)
-    BOOST_TEST(cs::SUN_X > 0.f);
-    BOOST_TEST(cs::SUN_Y > 0.f);
-    BOOST_TEST(cs::SUN_X > cs::SUN_Y);
+    BOOST_TEST(graphicsMod::frame::SUN_X > 0.f);
+    BOOST_TEST(graphicsMod::frame::SUN_Y > 0.f);
+    BOOST_TEST(graphicsMod::frame::SUN_X > graphicsMod::frame::SUN_Y);
     // The baked shadow of a glSmartBitmap (alpha 0x40) fails the alpha test of a body
     BOOST_TEST(0x40 / 255.f < cs::BODY_MIN_ALPHA);
     BOOST_TEST(cs::BODY_MIN_ALPHA < 0.5f);

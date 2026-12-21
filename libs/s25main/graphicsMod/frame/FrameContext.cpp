@@ -5,30 +5,124 @@
 #include "graphicsMod/frame/FrameContext.h"
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
+#include "graphicsMod/core/GlContext.h"
+#include "graphicsMod/core/Glsl.h"
 #include "graphicsMod/core/MathHelpers.h"
 #include "gameData/GuiConsts.h"
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 
 namespace graphicsMod::frame {
 
+namespace {
+    constexpr float RADIANS_PER_DEGREE = math::PI / 180.f;
+    /// Names of the shear in the GLSL library of the sun (core/glsl/sun.glsl)
+    constexpr const char* GLSL_SUN_X = "GRAPHICS_MOD_SUN_X";
+    constexpr const char* GLSL_SUN_Y = "GRAPHICS_MOD_SUN_Y";
+
+    // (the settings are looked up by their keys: the measured sun without them)
+    int getAzimuthSetting()
+    {
+        static const reg::Entry* const entry = reg::find("sun_azimuth");
+        return entry ? reg::value(reg::keyOf(*entry)) : SUN_AZIMUTH_DEG;
+    }
+    int getElevationSetting()
+    {
+        static const reg::Entry* const entry = reg::find("sun_elevation");
+        return entry ? reg::value(reg::keyOf(*entry)) : SUN_ELEVATION_DEG;
+    }
+    /// Number of a sun by its angles (elevations below 100 degrees)
+    constexpr unsigned toKey(const int azimuthDeg, const int elevationDeg)
+    {
+        return (static_cast<unsigned>(azimuthDeg) * 100u) + static_cast<unsigned>(elevationDeg);
+    }
+
+    /// Value of a #define of the GLSL library: a float literal with a point (GLSL 1.20 converts no int), in brackets if
+    /// negative (it follows a minus there)
+    std::string toGlsl(const float value)
+    {
+        std::ostringstream out;
+        out.imbue(std::locale::classic());
+        out << std::fixed << std::setprecision(7) << value;
+        return value < 0.f ? "(" + out.str() + ")" : out.str();
+    }
+} // namespace
+
+Sun getSun(const int azimuthDeg, const int elevationDeg)
+{
+    Sun sun;
+    if(azimuthDeg != SUN_AZIMUTH_DEG)
+    {
+        // Turned clockwise as seen from above on the ground plane (x right, y towards the back: screen y up times
+        // GROUND_Y_SCALE)
+        const float turn = static_cast<float>(azimuthDeg - SUN_AZIMUTH_DEG) * RADIANS_PER_DEGREE;
+        const float c = std::cos(turn), s = std::sin(turn);
+        const float groundY = SUN_Y * GROUND_Y_SCALE;
+        sun.x = (SUN_X * c) + (groundY * s);
+        sun.y = ((groundY * c) - (SUN_X * s)) / GROUND_Y_SCALE;
+    }
+    const float scale = getSunLengthScale(elevationDeg);
+    sun.x *= scale;
+    sun.y *= scale;
+    return sun;
+}
+
+Sun getSun()
+{
+    // (asked many times per frame: computed again only when the settings change)
+    static int azimuth = SUN_AZIMUTH_DEG, elevation = SUN_ELEVATION_DEG;
+    static Sun sun;
+    if(azimuth != getAzimuthSetting() || elevation != getElevationSetting())
+    {
+        azimuth = getAzimuthSetting();
+        elevation = getElevationSetting();
+        sun = getSun(azimuth, elevation);
+    }
+    return sun;
+}
+
+float getSunLengthScale(const int elevationDeg)
+{
+    RTTR_Assert(elevationDeg > 0 && elevationDeg < 90);
+    if(elevationDeg == SUN_ELEVATION_DEG)
+        return 1.f;
+    return std::tan(static_cast<float>(SUN_ELEVATION_DEG) * RADIANS_PER_DEGREE)
+           / std::tan(static_cast<float>(elevationDeg) * RADIANS_PER_DEGREE);
+}
+
+float getSunLengthScale()
+{
+    return getSunLengthScale(getElevationSetting());
+}
+
+unsigned getSunKey()
+{
+    return toKey(getAzimuthSetting(), getElevationSetting());
+}
+
 std::array<float, 2> getSunOnScreen()
 {
-    const float n = std::hypot(SUN_X, SUN_Y);
-    return {{-SUN_X / n, SUN_Y / n}};
+    const Sun sun = getSun();
+    const float n = std::hypot(sun.x, sun.y);
+    return {{-sun.x / n, sun.y / n}};
 }
 
 std::array<float, 2> getSunOnGround()
 {
-    const float y = GROUND_Y_SCALE * SUN_Y;
-    const float n = std::hypot(SUN_X, y);
-    return {{-SUN_X / n, y / n}};
+    const Sun sun = getSun();
+    const float y = GROUND_Y_SCALE * sun.y;
+    const float n = std::hypot(sun.x, y);
+    return {{-sun.x / n, y / n}};
 }
 
 std::array<float, 3> getSunLight(const float yScale) noexcept
 {
-    // (per unit of height the shadow lies (SUN_X, -yScale * SUN_Y) away on the ground)
-    const std::array<float, 3> v = {{-SUN_X, yScale * SUN_Y, 1.f}};
+    // (per unit of height the shadow lies (x, -yScale * y) of the sun away on the ground)
+    const Sun sun = getSun();
+    const std::array<float, 3> v = {{-sun.x, yScale * sun.y, 1.f}};
     const float k = 1.f / std::sqrt((v[0] * v[0]) + (v[1] * v[1]) + (v[2] * v[2]));
     return {{v[0] * k, v[1] * k, v[2] * k}};
 }
@@ -129,6 +223,21 @@ namespace detail {
     {
         static FrameContext context;
         return context;
+    }
+
+    void followSun()
+    {
+        static unsigned shown = toKey(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
+        const unsigned key = getSunKey();
+        if(key == shown)
+            return;
+        shown = key;
+        // (the measured sun is the text of the file)
+        const bool isMeasured = key == toKey(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
+        const Sun sun = getSun();
+        glsl::setDefine(GLSL_SUN_X, isMeasured ? "" : toGlsl(sun.x));
+        glsl::setDefine(GLSL_SUN_Y, isMeasured ? "" : toGlsl(sun.y));
+        glContext::rebuildShaders();
     }
 } // namespace detail
 

@@ -30,7 +30,7 @@ BOOST_AUTO_TEST_CASE(LevelsAndStrengths)
 
 BOOST_AUTO_TEST_CASE(RayGoesLeftAndUp)
 {
-    // Per world pixel of height (-0.55, -0.55) * zoom on the screen (castShadow::SUN_X, 1 - SUN_Y)
+    // Per world pixel of height (-0.55, -0.55) * zoom on the screen (x, 1 - y of the sun of the original)
     for(const float zoom : {0.5f, 1.f, 2.f, 3.f})
     {
         for(unsigned k = 1; k <= os::STEPS; k++)

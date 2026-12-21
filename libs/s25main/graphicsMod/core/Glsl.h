@@ -62,6 +62,12 @@ using Check = std::function<void(const std::string& path, const std::string& tex
 /// if the files were read again.
 std::string reloadChecked(const Check& check);
 
+/// Value of a constant of the GLSL files set by the program (e.g. from the settings): a line `#define <name> <value>`
+/// of a file gets this value instead of the one written there; an empty value keeps that of the file. Texts joined
+/// from the files are stale then (getGeneration changes); shaders take the new value once they are built anew
+/// (glContext::rebuildShaders).
+void setDefine(const std::string& name, const std::string& value);
+
 /// Text joined from GLSL files (e.g. a snippet inserted after the version line), built on first use and again after a
 /// reload of the files. Stands in for a static std::string of the text.
 class Joined

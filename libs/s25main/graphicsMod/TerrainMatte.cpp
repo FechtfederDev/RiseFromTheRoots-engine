@@ -4,6 +4,7 @@
 
 #include "TerrainMatte.h"
 #include "graphicsMod/core/MathHelpers.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include <algorithm>
 #include <cmath>
 
@@ -146,7 +147,8 @@ namespace {
             }
             return blades;
         };
-        // Shadows on the ground: the point s texels up a blade casts to its foot plus (SUN_X, -SUN_Y) * s
+        // Shadows on the ground: the point s texels up a blade casts to its foot plus (x, -y) * s of the sun
+        const graphicsMod::frame::Sun sun = graphicsMod::frame::getSun();
         std::vector<float> shadow(n * n, 0.f);
         for(const Clump& c : clumps)
             for(const Blade& b : bladesOf(c))
@@ -155,7 +157,7 @@ namespace {
                 for(int s = 1; s <= steps; s++)
                 {
                     const float fs = std::min(static_cast<float>(s), b.height);
-                    const float x = b.x + b.lean * fs + SUN_X * fs, y = b.y - SUN_Y * fs;
+                    const float x = b.x + b.lean * fs + sun.x * fs, y = b.y - sun.y * fs;
                     const int x0 = static_cast<int>(std::floor(x)), y0 = static_cast<int>(std::floor(y));
                     const float fx = x - static_cast<float>(x0), fy = y - static_cast<float>(y0);
                     const float v = 1.f - 0.5f * fs / b.height;

@@ -104,13 +104,10 @@ namespace {
     }
 } // namespace
 
-const std::array<float, 3>& getLight()
+std::array<float, 3> getLight()
 {
-    static const std::array<float, 3> light = [] {
-        const std::array<float, 2> sun = frame::getSunOnGround();
-        return normalized({{sun[0], sun[1], LIGHT_ELEVATION_TAN}});
-    }();
-    return light;
+    const std::array<float, 2> sun = frame::getSunOnGround();
+    return normalized({{sun[0], sun[1], LIGHT_ELEVATION_TAN / frame::getSunLengthScale()}});
 }
 
 float getOriginalShade(float shadow)
@@ -230,7 +227,7 @@ void Field::compute(int x0, int y0, int radius)
         }
         return res;
     };
-    const std::array<float, 3>& light = getLight();
+    const std::array<float, 3> light = getLight();
     const float horiz = std::sqrt(light[0] * light[0] + light[1] * light[1]);
     const std::array<float, 2> toLight = {{light[0] / horiz, light[1] / horiz}};
     const float tanLight = light[2] / horiz;

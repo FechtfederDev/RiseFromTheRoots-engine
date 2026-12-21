@@ -5,6 +5,7 @@
 #include "graphicsMod/terrain/SnowLayer.h"
 #include "graphicsMod/TerrainSnow.h"
 #include "graphicsMod/TerrainSurface.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include "graphicsMod/terrain/MountainLook.h"
 #include <algorithm>
 
@@ -15,7 +16,8 @@ namespace graphicsMod {
 
 unsigned SnowLayer::getKey() const
 {
-    return (ground_.getGeneration() * 2u) + (mountainLook::hasMaterial() ? 1u : 0u);
+    // (the light of the field follows the sun: its number in the upper bits)
+    return ((ground_.getGeneration() * 2u) + (mountainLook::hasMaterial() ? 1u : 0u)) ^ (frame::getSunKey() << 16u);
 }
 
 void SnowLayer::build()

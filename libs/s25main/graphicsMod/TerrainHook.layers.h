@@ -327,6 +327,8 @@ private:
     /// their offset (only while the ground shadow is shown), the brightness factor of the ground per node for the level
     /// shadowFactorsLevel_ (0: to be computed)
     std::unique_ptr<terrainShadow::Field> shadowField_;
+    /// The sun the field was built for (frame::getSunKey)
+    unsigned shadowSun_ = 0;
     std::vector<unsigned> shadowChanged_;
     bool shadow_ = false;
     std::vector<std::pair<unsigned, MapPos>> shadowNodes_;

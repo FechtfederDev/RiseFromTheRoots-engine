@@ -559,7 +559,8 @@ namespace {
         const float u0 = q.tc[0], u1 = q.tc[4];
         const float vTop = q.tc[1], vBottom = q.tc[3];
         const float fadeHeight = std::max(q.footY - top, MIN_FADE_HEIGHT);
-        const float shearX = SUN_X * p.length * q.lengthScale, shearY = SUN_Y * p.length * q.lengthScale;
+        const frame::Sun sun = frame::getSun();
+        const float shearX = sun.x * p.length * q.lengthScale, shearY = sun.y * p.length * q.lengthScale;
         // Corner rows: y and texture v
         const std::array<float, 2> ys = {y0, y1};
         std::array<Vertex, 4> corners;
@@ -603,7 +604,8 @@ namespace {
         const float u0 = q.tc[0], u1 = q.tc[4];
         const float vTop = q.tc[1], vBottom = q.tc[3];
         const float fadeHeight = std::max(q.footY - top, MIN_FADE_HEIGHT);
-        const float shearX = SUN_X * p.length, shearY = SUN_Y * p.length;
+        const frame::Sun sun = frame::getSun();
+        const float shearX = sun.x * p.length, shearY = sun.y * p.length;
         const auto corner = [&](size_t point, bool upper) {
             const float t = static_cast<float>(foot.columns[point]) / static_cast<float>(foot.width);
             const float footY = std::min(q.originY - foot.raises[point], bottom);

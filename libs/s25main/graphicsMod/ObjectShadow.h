@@ -11,10 +11,11 @@
 ///
 /// The cast shadows of castShadow only fall on the ground (pixels the objects left untouched). This pass reads the
 /// G-buffer of the mask pass (graphicsMod::gbuffer: absolute height and object id per pixel) and, for every pixel of an
-/// object, marches from its height towards the sun: per world pixel of height t the ray moves (-SUN_X, -(1 - SUN_Y))
-/// * zoom on the screen (left and up). If the G-buffer there holds another object that is higher than the ray and not
-/// thicker than THICKNESS below it, the pixel is in its shadow. The own object never shades itself (its own shading
-/// is in the sprite). Figures, flags, signs and player colors receive nothing, the ground keeps castShadow.
+/// object, marches from its height towards the sun: per world pixel of height t the ray moves (-x, -(1 - y)) of the
+/// sun (frame::getSun) * zoom on the screen (left and up for the sun of the original). If the G-buffer there holds
+/// another object that is higher than the ray and not thicker than THICKNESS below it, the pixel is in its shadow. The
+/// own object never shades itself (its own shading is in the sprite). Figures, flags, signs and player colors receive
+/// nothing, the ground keeps castShadow.
 ///
 /// The pass is a full screen quad multiplied onto the world (blending, no copy of the image) after the objects and
 /// before the passes of the world look: in sRGB the factor (1 - strength * shadow)^(1 / 2.2), close to darkening in

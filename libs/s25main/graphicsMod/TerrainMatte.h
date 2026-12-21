@@ -5,7 +5,6 @@
 #pragma once
 
 #include "TerrainDetailBase.h"
-#include "graphicsMod/frame/FrameContext.h"
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -27,11 +26,6 @@
 namespace graphicsMod::terrainMatte {
 
 constexpr unsigned MATTE_TEXTURE_SIZE = 512;
-
-/// Direction of the sun (graphicsMod::frame::SUN_X, SUN_Y): a point h texels above the ground casts its shadow to
-/// (SUN_X * h, -SUN_Y * h) on the screen, right and backwards; the light comes from the front left
-constexpr float SUN_X = graphicsMod::frame::SUN_X;
-constexpr float SUN_Y = graphicsMod::frame::SUN_Y;
 
 /// Weights of the terms per kind of ground (relative brightness change at +-1 of a term, before the level gain)
 struct Weights

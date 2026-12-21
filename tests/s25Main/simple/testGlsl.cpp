@@ -211,17 +211,12 @@ BOOST_AUTO_TEST_CASE(ChangedFilesAreTakenOnlyIfTheirShadersPass)
 
 BOOST_AUTO_TEST_CASE(SunOfTheFrame)
 {
-    // The light of the GLSL library is (-SUN_X, SUN_Y) of the frame, the direction of the cast shadows
+    // The shear of the GLSL library written in the file is the measured sun of the frame, the direction of the cast
+    // shadows
     const std::string text = glsl::Source("core/glsl/sun.glsl").text();
-    const std::string head = "const vec3 SUN_LIGHT = vec3(";
-    const std::size_t at = text.find(head);
-    BOOST_TEST_REQUIRE(at != std::string::npos);
-    std::size_t used = 0;
-    const float x = std::stof(text.substr(at + head.size()), &used);
-    const float y = std::stof(text.substr(at + head.size() + used + 1));
-    BOOST_TEST(x == -graphicsMod::frame::SUN_X);
-    BOOST_TEST(y == graphicsMod::frame::SUN_Y);
     const glslTest::Interface sun = glslTest::parse("#version 120\n" + text);
+    BOOST_TEST(std::stof(sun.defines.at("GRAPHICS_MOD_SUN_X")) == graphicsMod::frame::SUN_X);
+    BOOST_TEST(std::stof(sun.defines.at("GRAPHICS_MOD_SUN_Y")) == graphicsMod::frame::SUN_Y);
     BOOST_TEST(sun.constants.at("GROUND_Y_SCALE") == graphicsMod::frame::GROUND_Y_SCALE,
                boost::test_tools::tolerance(1e-6));
 }

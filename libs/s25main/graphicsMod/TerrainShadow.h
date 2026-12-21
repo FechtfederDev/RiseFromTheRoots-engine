@@ -21,10 +21,10 @@ struct FrameContext;
 /// the shadow height) is darkened after the terrain and the roads are drawn; objects can be lit per pixel by their
 /// height above their foot (graphicsMod::wallLight).
 ///
-/// The direction of the sun on the ground is that of the cast shadows of the objects (frame::SUN_X and SUN_Y: the
-/// light comes from the front left). Its elevation is lower than the one of the shadows of the original
+/// The direction of the sun on the ground is that of the cast shadows of the objects (frame::getSun: for the sun of the
+/// original the light comes from the front left). Its elevation is lower than the one of the shadows of the original
 /// sprites: with that steep sun no hill of the maps would throw a shadow at all. The length of the shadow per pixel of
-/// height is fixed (LENGTH).
+/// height is LENGTH for the sun of the original and grows with its shadows (frame::getSunLengthScale).
 ///
 /// The shadow heights are kept per node and computed again only where the game changes heights (the leveller at
 /// construction sites): for the nodes in the shadow direction behind the changed node. Display only: nothing in game
@@ -37,8 +37,7 @@ constexpr unsigned MAX_LEVEL = 3;
 constexpr std::array<float, MAX_LEVEL + 1> SHADE = {1.f, 0.7f, 0.55f, 0.43f};
 void setLevel(unsigned level);
 unsigned getLevel();
-/// Length of the shadow on the ground per pixel of height (a general length for the shadows of all objects may
-/// follow)
+/// Length of the shadow on the ground per pixel of height for the sun of the original
 constexpr float LENGTH = 2.5f;
 /// True if the ground shadow is drawn now: level > 0, the world look applies and not the mask pass of the capture mode
 bool isShown(const frame::FrameContext& context);
@@ -74,6 +73,7 @@ float getNodeShade(unsigned shadow);
 class Field
 {
 public:
+    /// Along the direction of the sun of now (frame::getSunOnScreen), kept for the updates
     void build(unsigned width, unsigned height, const std::vector<float>& heights, float length);
     /// Heights changed at these nodes (new heights of all nodes): only the nodes whose ray may cross them again
     /// (returns how many nodes were computed)
@@ -98,6 +98,8 @@ private:
     float heightAt(int x, int y) const;
     unsigned width_ = 0, height_ = 0;
     float length_ = 0.f;
+    /// Unit direction towards the sun on the screen at the build
+    std::array<float, 2> sunDir_ = {{0.f, 0.f}};
     float maxHeight_ = 0.f;
     std::vector<float> heights_;
     std::vector<NodeShadow> nodes_;

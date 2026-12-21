@@ -4,7 +4,6 @@
 
 #include "graphicsMod/ObjectShadow.h"
 #include "CaptureMask.h"
-#include "graphicsMod/CastShadow.h"
 #include "graphicsMod/GBuffer.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/Fallback.h"
@@ -12,6 +11,7 @@
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/frame/FrameContext.h"
 #include "s25util/Log.h"
 #include <glad/glad.h>
 #include <algorithm>
@@ -118,8 +118,9 @@ bool isWanted()
 Point<int> stepOffset(unsigned k, float screenPerWorld)
 {
     const float t = T_MAX * static_cast<float>(k) / static_cast<float>(STEPS);
-    const float dx = -castShadow::SUN_X * screenPerWorld * t;
-    const float dy = -(1.f - castShadow::SUN_Y) * screenPerWorld * t;
+    const frame::Sun sun = frame::getSun();
+    const float dx = -sun.x * screenPerWorld * t;
+    const float dy = -(1.f - sun.y) * screenPerWorld * t;
     return Point<int>(static_cast<int>(std::floor(dx + 0.5f)), static_cast<int>(std::floor(dy + 0.5f)));
 }
 
@@ -150,8 +151,8 @@ void apply(unsigned maskTexture, unsigned width, unsigned height, const float ke
     glUniform2f(s.gl.gbufferInvSize, 1.f / static_cast<float>(target.width), 1.f / static_cast<float>(target.height));
     glUniform2f(s.gl.maskInvSize, 1.f / static_cast<float>(width), 1.f / static_cast<float>(height));
     glUniform1f(s.gl.margin, static_cast<float>(target.margin));
-    glUniform2f(s.gl.ray, -castShadow::SUN_X * target.screenPerWorld,
-                -(1.f - castShadow::SUN_Y) * target.screenPerWorld);
+    const frame::Sun sun = frame::getSun();
+    glUniform2f(s.gl.ray, -sun.x * target.screenPerWorld, -(1.f - sun.y) * target.screenPerWorld);
     const float strength = getStrength(getLevel()) * keep;
     glUniform1f(s.gl.strength, strength);
     glActiveTexture(GL_TEXTURE1);

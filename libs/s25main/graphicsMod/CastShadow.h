@@ -46,11 +46,6 @@ unsigned getLength();
 void setSoftness(unsigned value);
 unsigned getSoftness();
 
-/// Direction of the sun (frame::SUN_X, SUN_Y): a point h pixels above the foot of a sprite casts its shadow to
-/// (SUN_X * h, -SUN_Y * h) from the foot, right and up (backwards) on the screen. The light comes from the front left.
-constexpr float SUN_X = frame::SUN_X;
-constexpr float SUN_Y = frame::SUN_Y;
-
 /// Effective parameters of the shadow
 struct Params
 {

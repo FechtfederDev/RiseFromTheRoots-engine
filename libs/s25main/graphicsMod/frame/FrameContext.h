@@ -27,11 +27,17 @@ namespace graphicsMod::frame {
 
 /// Direction of the sun, measured on the shadow bitmaps of the original (trees MAP_0_Z 200..320 against 350..470,
 /// best overlap of the sheared silhouette): a point h pixels above the ground casts its shadow to (SUN_X * h,
-/// -SUN_Y * h) on the screen, right and up (backwards). The light comes from the front left. One direction for the
-/// shadows of the objects, the terrain, the tall grass, the ground detail and the light of the mountains; fixed until
-/// the sun can move.
+/// -SUN_Y * h) on the screen, right and up (backwards). The light comes from the front left. The sun of the settings
+/// (getSun) is this one turned and tilted; at their defaults it is this one exactly.
 constexpr float SUN_X = 0.55f;
 constexpr float SUN_Y = 0.45f;
+/// The measured sun in degrees, rounded: its azimuth on the ground plane as seen from above (clockwise from the back
+/// of the map, so 90 is from the right, 180 from the front, 270 from the left) and its elevation (the shadow of
+/// SUN_X, SUN_Y lies 0.95 pixels of the ground plane away per pixel of height on the screen, a pixel of height is 1.22
+/// pixels of the ground as the map is seen from 35.3 degrees: tan 52 degrees). Defaults of the settings sun_azimuth
+/// and sun_elevation.
+constexpr int SUN_AZIMUTH_DEG = 215;
+constexpr int SUN_ELEVATION_DEG = 52;
 
 /// Ground plane: screen y of the map times this (rows 28 pixels apart for nodes 56 pixels wide: the triangles of the
 /// map are equilateral on the ground)
@@ -39,12 +45,37 @@ constexpr float GROUND_Y_SCALE = 1.7320508f;
 /// Distance of two nodes in a row of the map in world pixels (on the screen and on the ground plane)
 constexpr float NODE_DX = 56.f;
 
-/// Unit direction towards the sun along the ground as seen on the screen (x right, y down): (-SUN_X, SUN_Y)
+/// The sun as the shear of the cast shadows: a point h pixels above the ground casts its shadow to (x * h, -y * h) on
+/// the screen
+struct Sun
+{
+    float x = SUN_X;
+    float y = SUN_Y;
+
+    bool operator==(const Sun& other) const { return x == other.x && y == other.y; }
+    bool operator!=(const Sun& other) const { return !(*this == other); }
+};
+/// The sun at these angles in degrees (see SUN_AZIMUTH_DEG): the measured one turned on the ground plane by
+/// azimuthDeg - SUN_AZIMUTH_DEG and its shadows longer by getSunLengthScale(elevationDeg); the measured one exactly
+/// at the defaults
+Sun getSun(int azimuthDeg, int elevationDeg);
+/// The sun of the settings sun_azimuth and sun_elevation, one for the shadows of the objects, the terrain, the tall
+/// grass, the ground detail, the light of the mountains and the light of the shaders (core/glsl/sun.glsl)
+Sun getSun();
+/// Length of the shadows at an elevation relative to the measured sun: tan(SUN_ELEVATION_DEG) / tan(elevationDeg),
+/// exactly 1 at SUN_ELEVATION_DEG
+float getSunLengthScale(int elevationDeg);
+/// That of the settings: the shadows with a length of their own (terrain, light of the mountains) scale with it
+float getSunLengthScale();
+/// Number of the sun of the settings, changes with it (for data built from it)
+unsigned getSunKey();
+
+/// Unit direction towards the sun along the ground as seen on the screen (x right, y down): (-x, y) of getSun()
 std::array<float, 2> getSunOnScreen();
 /// Unit direction towards the sun on the ground plane (x right, y towards the front: screen y times GROUND_Y_SCALE)
 std::array<float, 2> getSunOnGround();
 /// Unit vector towards the sun in a space with x right, y on the ground towards the front and z up, whose y is drawn
-/// shortened by yScale: the sun whose shadow of a point h above the ground falls to (SUN_X * h, -SUN_Y * h) on the
+/// shortened by yScale: the sun whose shadow of a point h above the ground falls to (x * h, -y * h) of getSun() on the
 /// screen, i.e. its elevation
 std::array<float, 3> getSunLight(float yScale) noexcept;
 
@@ -183,6 +214,9 @@ const FrameContext& current();
 namespace detail {
     /// Writable context: only for the adapter (world look, terrain hook), never for the features
     FrameContext& edit();
+    /// Adapter, at the start of a frame: the sun of the GLSL library (core/glsl/sun.glsl) follows the settings; when
+    /// they changed, the shaders and the textures made from the sun are built anew (glContext::rebuildShaders)
+    void followSun();
 } // namespace detail
 
 } // namespace graphicsMod::frame
