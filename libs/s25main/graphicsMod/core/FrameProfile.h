@@ -80,6 +80,15 @@ enum Section
     TerrainLayerShadow,
     TerrainLayersBegin, ///< of these: the starts of the frame of all layers
     TerrainLayersNodes, ///< of these: the visible nodes of all layers
+    // Inside Shadow (the cast shadows after the objects), one by one
+    ShadowGround,       ///< flat objects drawn into the snapshot of the ground (castShadow::Receiver)
+    ShadowBuild,        ///< silhouettes sorted and their vertices built (CPU)
+    ShadowSharp,        ///< silhouettes drawn into the shadow buffers
+    ShadowHeights,      ///< silhouettes drawn into the height buffer (the objects take on the shadows)
+    ShadowBlur,         ///< blur of the shadow buffers and the height buffer
+    ShadowReceived,     ///< visible sprites drawn into the buffer of the shadow on the objects
+    ShadowComposite,    ///< copy of the frame and the shadows put onto it
+    ShadowReceiveBuild, ///< of ShadowReceived: the vertices of the visible sprites built (CPU)
     NumSections
 };
 

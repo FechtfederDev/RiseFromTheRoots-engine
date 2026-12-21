@@ -9,6 +9,7 @@
 #include "graphicsMod/EffectBatch.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/Fallback.h"
+#include "graphicsMod/core/FrameProfile.h"
 #include "graphicsMod/core/GlContext.h"
 #include "graphicsMod/core/GlFramebuffer.h"
 #include "graphicsMod/core/GlHandle.h"
@@ -29,6 +30,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -1409,7 +1411,10 @@ namespace {
     void drawReceived(State& s, const Params& p, const GLuint heights, const float scale)
     {
         Gl& gl = s.gl;
-        buildReceiveVertices(s, p);
+        {
+            const frameProfile::Scope profileBuild(frameProfile::ShadowReceiveBuild);
+            buildReceiveVertices(s, p);
+        }
         if(s.hasCover)
         {
             // The cover of the effects from the snapshot of the ground into the alpha, the colour cleared
@@ -1486,8 +1491,11 @@ namespace {
         glDisable(GL_CULL_FACE);
 
         // 1. Silhouettes into the shadow buffer: r = darkness, g = darkness * relative height, maximum of all
+        std::optional<frameProfile::Scope> step(std::in_place, frameProfile::ShadowBuild);
         std::vector<Run> runs;
         buildVertices(s, p, runs);
+        step.reset();
+        step.emplace(frameProfile::ShadowSharp);
         // The buildings into a buffer of their own if they have a blur of their own (their runs come last)
         const bool buildingBuffer = !runs.empty() && runs.back().ownBuffer && ensureBuildingTargets(gl);
         glDisable(GL_SCISSOR_TEST);
@@ -1563,8 +1571,12 @@ namespace {
         glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
         // The silhouettes into the height buffer as well (the objects take on the shadows of the others)
         const bool receive = s.receiving && ensureReceive(gl);
+        step.reset();
+        step.emplace(frameProfile::ShadowHeights);
         if(receive)
             drawHeights(s, runs);
+        step.reset();
+        step.emplace(frameProfile::ShadowBlur);
 
         // 2. Blur at half resolution (radius in world pixels, scaled to the screen)
         const float radius = BLUR_RADIUS * p.softness * worldScale(viewport);
@@ -1595,8 +1607,12 @@ namespace {
                 glEnable(GL_SCISSOR_TEST);
         }
         // The shadow of the others on the visible pixels of the objects
+        step.reset();
+        step.emplace(frameProfile::ShadowReceived);
         if(receive)
             drawReceived(s, p, heightSoft ? gl.heightBlurB.get() : gl.casterHeight.get(), worldScale(viewport));
+        step.reset();
+        step.emplace(frameProfile::ShadowComposite);
 
         // 3. The frame as it is now, 4. the shadows onto the pixels that are still ground
         gl.fb.bindFramebuffer(glFramebuffer::FRAMEBUFFER, static_cast<GLuint>(prevFbo));
@@ -1825,7 +1841,10 @@ void endObjects()
     glGetIntegerv(GL_VIEWPORT, viewport);
     if(viewport[2] == s.gl.width && viewport[3] == s.gl.height)
     {
-        drawReceivers(s);
+        {
+            const frameProfile::Scope profileGround(frameProfile::ShadowGround);
+            drawReceivers(s);
+        }
         renderShadows(s, viewport);
     }
     s.stats.casters = static_cast<unsigned>(s.quads.size());
