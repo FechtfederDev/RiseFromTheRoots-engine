@@ -29,8 +29,8 @@ namespace {
         gl::Program program;
         gl::Texture image;
         int imageWidth = 0, imageHeight = 0;
-        GLint gbufferInvSize = -1, imageInvSize = -1, margin = -1, screenPerWorld = -1, width = -1, calmLod = -1,
-              keep = -1;
+        GLint gbufferInvSize = -1, imageInvSize = -1, margin = -1, screenPerWorld = -1, width = -1, natureWidth = -1,
+              calmLod = -1, keep = -1;
     };
 
     void releaseGl(bool /*contextCurrent*/);
@@ -76,6 +76,7 @@ namespace {
         g.margin = glGetUniformLocation(program, "margin");
         g.screenPerWorld = glGetUniformLocation(program, "screenPerWorld");
         g.width = glGetUniformLocation(program, "width");
+        g.natureWidth = glGetUniformLocation(program, "natureWidth");
         g.calmLod = glGetUniformLocation(program, "calmLod");
         g.keep = glGetUniformLocation(program, "keep");
         glUseProgram(0);
@@ -103,6 +104,11 @@ namespace {
     }
 
     unsigned getLevel() { return static_cast<unsigned>(reg::value(reg::Key::ground_apron)); }
+    /// Prototype "ground_apron_nature": the seam at the foot of natural objects, only with the apron
+    float getNatureWidthNow()
+    {
+        return reg::value(reg::Key::ground_apron_nature) > 0 ? getNatureWidth(getLevel()) : 0.f;
+    }
 } // namespace
 
 static_assert(static_cast<int>(MAX_LEVEL) == reg::entry(reg::Key::ground_apron).maxValue);
@@ -112,6 +118,13 @@ float getWidth(unsigned level)
     // World pixels from the foot: a narrow trodden strip, the widest about two steps of a settler
     constexpr float widths[MAX_LEVEL + 1] = {0.f, 3.f, 5.f, 8.f};
     return widths[std::min(level, MAX_LEVEL)];
+}
+
+float getNatureWidth(unsigned level)
+{
+    // A stone or a bush is lower and smaller than a building: only a light seam where its foot meets the grass
+    constexpr float NATURE_SHARE = 0.6f;
+    return NATURE_SHARE * getWidth(level);
 }
 
 float getCalmLod(float screenPerWorld)
@@ -145,6 +158,7 @@ void apply(unsigned maskTexture, unsigned width, unsigned height, const float ke
     glUniform1f(g.margin, static_cast<float>(target.margin));
     glUniform1f(g.screenPerWorld, target.screenPerWorld);
     glUniform1f(g.width, getWidth(getLevel()));
+    glUniform1f(g.natureWidth, getNatureWidthNow());
     glUniform1f(g.calmLod, getCalmLod(target.screenPerWorld));
     glUniform1f(g.keep, keep);
     glActiveTexture(GL_TEXTURE1);

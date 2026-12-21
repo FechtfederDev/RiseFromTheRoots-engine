@@ -12,6 +12,8 @@ uniform float margin;
 uniform float screenPerWorld;
 // Width of the apron from the foot of a building (world pixels)
 uniform float width;
+// Narrower width from the foot of granite, static and environment objects (world pixels, at most width)
+uniform float natureWidth;
 // Mipmap level of the image that holds the calm color of the ground
 uniform float calmLod;
 // Share of the strength kept far out
@@ -43,6 +45,7 @@ const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 const float FIGURE_ID = 32768.0;
 // Layers of the mask (captureMask::Layer)
 const float BUILDING = 5.0;
+const float NATURE = 9.0;
 const float TERRAIN = 1.0;
 float idOf(vec4 g)
 {
@@ -57,10 +60,13 @@ vec4 gbufferAt(vec2 base)
     return texture2D(gbuffer, base * gbufferInvSize);
 }
 // Distance on the ground (world pixels) from the pixel to the foot of the building pixel at the screen offset at (y up)
-// or a large value if there is none
+// or a large value if there is none. The distance to the foot of a natural object is scaled up by the ratio of the
+// widths, so its narrower apron fades out over the same distances of the strength as the one of a building.
 float footDistance(vec2 frag, vec2 base, vec2 at, float h)
 {
-    if(layerAt(frag + at) != BUILDING)
+    float layer = layerAt(frag + at);
+    float scale = layer == BUILDING ? 1.0 : (layer == NATURE && natureWidth > 0.0 ? width / natureWidth : 0.0);
+    if(scale == 0.0)
         return 1e4;
     vec4 c = gbufferAt(base + at);
     float id = idOf(c);
@@ -69,18 +75,18 @@ float footDistance(vec2 frag, vec2 base, vec2 at, float h)
     // The ground drawn with the sprite (its yard) is the foot itself, a pixel of its body stands its height lower
     float above = id == 0.0 ? 0.0 : max(c.r * HEIGHT - h, 0.0);
     vec2 foot = vec2(at.x / screenPerWorld, (-at.y / screenPerWorld + above) * DEPTH);
-    return length(foot);
+    return length(foot) * scale;
 }
-// Nearest foot of a building around the pixel (world pixels on the ground)
+// Nearest foot of a building or a natural object around the pixel (world pixels on the ground, see footDistance)
 float nearestFoot(vec2 frag, vec2 base, float h)
 {
-    // Quick test on the outer ring: no building around, no apron
+    // Quick test on the outer rings: no building and no natural object around, no apron
     bool near = false;
     for(int k = 0; k < 8; k++)
     {
-        float angle = radians(45.0 * float(k));
-        vec2 at = floor(width * screenPerWorld * vec2(cos(angle), sin(angle)) + 0.5);
-        near = near || layerAt(frag + at) == BUILDING;
+        vec2 direction = vec2(cos(radians(45.0 * float(k))), sin(radians(45.0 * float(k))));
+        near = near || layerAt(frag + floor(width * screenPerWorld * direction + 0.5)) == BUILDING
+               || (natureWidth > 0.0 && layerAt(frag + floor(natureWidth * screenPerWorld * direction + 0.5)) == NATURE);
     }
     if(!near)
         return 1e4;

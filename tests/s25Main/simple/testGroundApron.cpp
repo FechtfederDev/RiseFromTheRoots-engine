@@ -9,7 +9,9 @@
 #include "graphicsMod/TallGrass.h"
 #include "graphicsMod/apron/GroundApron.h"
 #include "graphicsMod/core/Glsl.h"
+#include "gameTypes/GO_Type.h"
 #include <boost/test/unit_test.hpp>
+#include <string>
 
 namespace ga = graphicsMod::groundApron;
 namespace reg = graphicsMod::reg;
@@ -44,6 +46,20 @@ BOOST_AUTO_TEST_CASE(WidthsGrowWithTheLevel)
     BOOST_TEST(ga::getWidth(ga::MAX_LEVEL + 5) == ga::getWidth(ga::MAX_LEVEL));
 }
 
+BOOST_AUTO_TEST_CASE(NatureGetsANarrowerSeamOnlyWithTheApron)
+{
+    // Prototype: off by default, so the apron stays at the buildings only
+    BOOST_TEST(reg::entry(reg::Key::ground_apron_nature).defaultValue == 0);
+    BOOST_TEST(std::string(reg::entry(reg::Key::ground_apron_nature).dependsOn) == "ground_apron");
+    BOOST_TEST(ga::getNatureWidth(0) == 0.f);
+    for(unsigned level = 1; level <= ga::MAX_LEVEL; level++)
+    {
+        BOOST_TEST(ga::getNatureWidth(level) > 0.f);
+        BOOST_TEST(ga::getNatureWidth(level) < ga::getWidth(level));
+        BOOST_TEST(ga::getNatureWidth(level) > ga::getNatureWidth(level - 1));
+    }
+}
+
 BOOST_AUTO_TEST_CASE(CalmColorComesFromCoarserLevelsZoomedIn)
 {
     // Zoomed far out a screen pixel holds the mean already: the full image
@@ -60,10 +76,9 @@ BOOST_AUTO_TEST_CASE(ShaderReadsWhatTheCodeSets)
     BOOST_TEST(fs.version == glslTest::MOD_VERSION);
     BOOST_TEST(glslTest::getLinkErrors(vs, fs).empty(), boost::test_tools::per_element());
     const std::map<std::string, glslTest::Variable> expected = {
-      {"gbuffer", {"sampler2D", 0}},    {"mask", {"sampler2D", 0}},
-      {"image", {"sampler2D", 0}},      {"gbufferInvSize", {"vec2", 0}},
-      {"imageInvSize", {"vec2", 0}},    {"margin", {"float", 0}},
-      {"screenPerWorld", {"float", 0}}, {"width", {"float", 0}},
+      {"gbuffer", {"sampler2D", 0}},    {"mask", {"sampler2D", 0}},    {"image", {"sampler2D", 0}},
+      {"gbufferInvSize", {"vec2", 0}},  {"imageInvSize", {"vec2", 0}}, {"margin", {"float", 0}},
+      {"screenPerWorld", {"float", 0}}, {"width", {"float", 0}},       {"natureWidth", {"float", 0}},
       {"calmLod", {"float", 0}},        {"keep", {"float", 0}}};
     BOOST_TEST((fs.uniforms == expected));
 }
@@ -73,6 +88,8 @@ BOOST_AUTO_TEST_CASE(ShaderKnowsTheLayersAndIdsOfTheMasks)
     const glslTest::Interface fs = parseFragmentShader();
     BOOST_TEST(fs.constants.at("BUILDING") == static_cast<int>(captureMask::Layer::Building));
     BOOST_TEST(fs.constants.at("TERRAIN") == static_cast<int>(captureMask::Layer::Terrain));
+    BOOST_TEST(fs.constants.at("NATURE") == static_cast<int>(captureMask::Layer::Nature));
+    BOOST_TEST((captureMask::layerOf(GO_Type::Granite) == captureMask::Layer::Nature));
     BOOST_TEST(fs.constants.at("FIGURE_ID") == graphicsMod::gbuffer::FIGURE_ID);
 }
 

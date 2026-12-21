@@ -10,7 +10,9 @@
 /// floating on the grass that runs on below it. The strip fades out softly away from the foot and on bright ground
 /// without colour (snow), which has no pattern to calm. Only the terrain changes: the sprite of a building with its
 /// yard, its stone base and the plants on it stays as it is. The tall grass does not grow on the yard and the strip
-/// (tallGrass::Obstacle::Building).
+/// (tallGrass::Obstacle::Building). Granite, static and environment objects get a narrower seam of the same calm ground
+/// (getNatureWidth, prototype "ground_apron_nature"), so the grass of the ground texture does not grow into the foot of
+/// a rock either.
 ///
 /// The pass reads the G-buffer of the mask pass (graphicsMod::gbuffer: absolute height and object id per pixel) and
 /// the mask of the look (layers): the foot of a pixel of a building lies its height lower on
@@ -29,6 +31,10 @@ namespace graphicsMod::groundApron {
 constexpr unsigned MAX_LEVEL = 3;
 /// Width of the apron from the foot of a building in world pixels (0 for level 0)
 float getWidth(unsigned level);
+/// Narrower width of the apron from the foot of granite, static and environment objects (mask layer Nature) in world
+/// pixels, a light seam that keeps the grass of the ground texture from growing into their foot (0 for level 0). Drawn
+/// only while the prototype "ground_apron_nature" is on (default off: the apron stays at the buildings only).
+float getNatureWidth(unsigned level);
 /// Mipmap level of the copy of the world the calm color is taken from at a zoom (screen pixels per world pixel)
 float getCalmLod(float screenPerWorld);
 
