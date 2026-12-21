@@ -2529,3 +2529,27 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Outline of the highlighted (0 off, 1 on)"
 msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: the swash does not run under a stone, the waves break at its foot and throw spray"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: strength of the breaking in percent"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: radius of the foot of a stone in world pixels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: how far the spray is thrown in world pixels"
+msgstr ""
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: share of the spray that shows in percent"
+msgstr ""

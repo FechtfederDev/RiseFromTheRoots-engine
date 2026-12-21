@@ -2530,3 +2530,27 @@ msgstr "Bauplan-Ansicht: die hervorgehobenen Gebäude haben eine goldene Kontur 
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Outline of the highlighted (0 off, 1 on)"
 msgstr "Kontur der Hervorgehobenen (0 aus, 1 an)"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore"
+msgstr "Steine am Ufer"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: the swash does not run under a stone, the waves break at its foot and throw spray"
+msgstr "Steine am Ufer: die Brandung läuft nicht unter einem Stein durch, die Wellen brechen an seinem Fuß und werfen Gischt"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: strength of the breaking in percent"
+msgstr "Steine am Ufer: Stärke des Brechens in Prozent"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: radius of the foot of a stone in world pixels"
+msgstr "Steine am Ufer: Radius des Fußes eines Steins in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: how far the spray is thrown in world pixels"
+msgstr "Steine am Ufer: wie weit die Gischt geworfen wird in Weltpixeln"
+
+#: libs/s25main/graphicsMod/water/switches.inc
+msgid "Stones at the shore: share of the spray that shows in percent"
+msgstr "Steine am Ufer: Anteil der sichtbaren Gischt in Prozent"
