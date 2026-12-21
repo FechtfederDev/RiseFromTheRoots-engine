@@ -5,6 +5,7 @@
 #include "graphicsMod/farview/FarViewGoods.h"
 #include "BuildingRegister.h"
 #include "GamePlayer.h"
+#include "RTTR_Assert.h"
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobMilitary.h"
 #include "buildings/nobUsual.h"
@@ -24,10 +25,13 @@
 #include "gameData/BuildingProperties.h"
 #include "gameData/GoodConsts.h"
 #include "gameData/MapConsts.h"
+#include "gameData/ShieldConsts.h"
 #include <glad/glad.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
+#include <limits>
 #include <optional>
 #include <unordered_map>
 
@@ -133,6 +137,20 @@ namespace {
     unsigned getStored(const nobBaseWarehouse& store, const GoodType good) { return store.getInventory()[good]; }
 } // namespace
 
+namespace {
+    /// What the window chose: a good or a category (none: the good of the register)
+    struct WindowChoice
+    {
+        std::optional<GoodType> good;
+        std::optional<Category> category;
+    };
+    WindowChoice& windowChoice()
+    {
+        static WindowChoice choice;
+        return choice;
+    }
+} // namespace
+
 GoodType getGood()
 {
     const int value = reg::value(reg::Key::far_view_goods);
@@ -141,11 +159,15 @@ GoodType getGood()
 
 std::string getGoodName()
 {
-    return _(WARE_NAMES[getGood()]);
+    const WindowChoice& choice = windowChoice();
+    if(choice.category)
+        return getCategoryName(*choice.category);
+    return _(WARE_NAMES[choice.good.value_or(getGood())]);
 }
 
 void choose(const int step)
 {
+    windowChoice() = WindowChoice{};
     const auto num = static_cast<int>(CHOICES.size());
     const auto at = std::ranges::find(CHOICES, getGood()) - CHOICES.begin();
     switches::setByKey(reg::entry(reg::Key::far_view_goods).key, static_cast<int>((((at + step) % num) + num) % num));
@@ -168,6 +190,131 @@ ChainPlace getPlace(const GoodType good, const BuildingType type, const unsigned
 ChainPlace getStorePlace(const BuildingType type)
 {
     return ChainPlace{ChainRole::Store, type, 1};
+}
+
+Category getCategory(const GoodType good)
+{
+    switch(convertShields(good))
+    {
+        case GoodType::Wood:
+        case GoodType::Boards:
+        case GoodType::Stones: return Category::BuildingMaterials;
+        case GoodType::Grain:
+        case GoodType::Flour:
+        case GoodType::Bread:
+        case GoodType::Fish:
+        case GoodType::Meat:
+        case GoodType::Ham:
+        case GoodType::Water:
+        case GoodType::WaterEmpty:
+        case GoodType::Beer:
+        case GoodType::Grapes:
+        case GoodType::Wine: return Category::Food;
+        case GoodType::Coal:
+        case GoodType::IronOre:
+        case GoodType::Iron:
+        case GoodType::Gold:
+        case GoodType::Coins: return Category::Metal;
+        case GoodType::Tongs:
+        case GoodType::Hammer:
+        case GoodType::Axe:
+        case GoodType::Saw:
+        case GoodType::PickAxe:
+        case GoodType::Shovel:
+        case GoodType::Crucible:
+        case GoodType::RodAndLine:
+        case GoodType::Scythe:
+        case GoodType::Cleaver:
+        case GoodType::Rollingpin:
+        case GoodType::Bow: return Category::Tools;
+        case GoodType::Sword:
+        case GoodType::ShieldRomans:
+        case GoodType::ShieldVikings:
+        case GoodType::ShieldAfricans:
+        case GoodType::ShieldJapanese:
+        case GoodType::Armor: return Category::Weapons;
+        case GoodType::Boat:
+        case GoodType::Skins:
+        case GoodType::Leather:
+        case GoodType::Nothing: break;
+    }
+    return Category::Other;
+}
+
+std::vector<GoodType> getGoodsOf(const Category category)
+{
+    std::vector<GoodType> result;
+    std::ranges::copy_if(GOODS, std::back_inserter(result),
+                         [category](const GoodType good) { return getCategory(good) == category; });
+    return result;
+}
+
+std::string getCategoryName(const Category category)
+{
+    switch(category)
+    {
+        case Category::BuildingMaterials: return _("Building materials");
+        case Category::Food: return _("Food");
+        case Category::Metal: return _("Metal");
+        case Category::Tools: return _("Tools");
+        case Category::Weapons: return _("Weapons");
+        case Category::Other: break;
+    }
+    return _("Other");
+}
+
+void chooseGood(const GoodType good)
+{
+    RTTR_Assert(std::ranges::find(GOODS, convertShields(good)) != GOODS.end());
+    windowChoice() = WindowChoice{convertShields(good), std::nullopt};
+}
+
+void chooseCategory(const Category category)
+{
+    windowChoice() = WindowChoice{std::nullopt, category};
+}
+
+std::optional<Category> getChosenCategory()
+{
+    return windowChoice().category;
+}
+
+std::vector<GoodType> getGoods()
+{
+    const WindowChoice& choice = windowChoice();
+    if(choice.category)
+        return getGoodsOf(*choice.category);
+    return {choice.good.value_or(getGood())};
+}
+
+bool isChosen(const GoodType good)
+{
+    const WindowChoice& choice = windowChoice();
+    const GoodType general = convertShields(good);
+    if(choice.category)
+        return std::ranges::find(GOODS, general) != GOODS.end() && getCategory(general) == *choice.category;
+    return general == choice.good.value_or(getGood());
+}
+
+void mergePlaces(PlaceTable& into, const PlaceTable& from)
+{
+    // Producers first, then the suppliers nearest the producers, then the consumers
+    const auto rank = [](const ChainPlace& place) {
+        switch(place.role)
+        {
+            case ChainRole::Producer: return 0;
+            case ChainRole::Supplier: return -place.stage;
+            case ChainRole::Consumer:
+            case ChainRole::Store: return std::numeric_limits<int>::max() - 1;
+            case ChainRole::None: break;
+        }
+        return std::numeric_limits<int>::max();
+    };
+    for(const BuildingType type : helpers::EnumRange<BuildingType>{})
+    {
+        if(rank(from[type]) < rank(into[type]))
+            into[type] = from[type];
+    }
 }
 
 ChainRole getRole(const GoodType good, const BuildingType type, const unsigned maxLinks)

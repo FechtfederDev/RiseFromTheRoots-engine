@@ -61,15 +61,19 @@ namespace {
     {
         BuildingFacts facts;
         facts.kind = BuildingFacts::Kind::Chain;
-        const GoodType good = goods::getGood();
         switch(building.getGOT())
         {
             case GO_Type::NobHq:
             case GO_Type::NobStorehouse:
             case GO_Type::NobHarborbuilding:
-                facts.stored = static_cast<const nobBaseWarehouse&>(building).getInventory()[good];
+            {
+                const auto& store = static_cast<const nobBaseWarehouse&>(building);
+                facts.stored = 0;
+                for(const GoodType good : goods::getGoods())
+                    facts.stored += store.getInventory()[good];
                 facts.role = facts.stored > 0 ? ChainRole::Store : ChainRole::None;
                 break;
+            }
             default:
             {
                 const goods::ChainPlace& place = blueprint::getChainPlace(building.getBuildingType());

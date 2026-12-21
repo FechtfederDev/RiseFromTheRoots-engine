@@ -2462,3 +2462,27 @@ msgstr "Ware (Taste W)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Links of suppliers"
 msgstr "Glieder der Zulieferer"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Building materials"
+msgstr "Baustoffe"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Food"
+msgstr "Nahrung"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Metal"
+msgstr "Metall"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Tools"
+msgstr "Werkzeuge"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Weapons"
+msgstr "Waffen"
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Other"
+msgstr "Sonstiges"

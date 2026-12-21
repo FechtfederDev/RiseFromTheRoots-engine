@@ -38,10 +38,51 @@ constexpr std::array<GoodType, 16> CHOICES = {GoodType::Wood,  GoodType::Boards,
 
 /// The good chosen in the register, the first one for a value out of range
 GoodType getGood();
-/// Name of the chosen good in the language of the game
+/// Name of what is chosen in the language of the game: the good, or the category chosen in the window
 std::string getGoodName();
-/// Chooses the good step places after (before for a negative step) the chosen one, round
+/// Chooses the good of the register step places after (before for a negative step) the one there, round; what the
+/// window chose gives way to it
 void choose(int step);
+
+/// The categories of the goods in the window of the view
+enum class Category : uint8_t
+{
+    BuildingMaterials,
+    Food,
+    Metal,
+    Tools,
+    Weapons,
+    Other
+};
+constexpr unsigned NUM_CATEGORIES = 6;
+/// The goods of the window in the order of their categories, the shields as those of the Romans (as the stock shows
+/// them, the shield of the nation of the player stands for them)
+constexpr std::array<GoodType, 36> GOODS = {
+  GoodType::Wood,       GoodType::Boards,       GoodType::Stones,  GoodType::Grain,      GoodType::Flour,
+  GoodType::Bread,      GoodType::Fish,         GoodType::Meat,    GoodType::Ham,        GoodType::Water,
+  GoodType::Beer,       GoodType::Grapes,       GoodType::Wine,    GoodType::Coal,       GoodType::IronOre,
+  GoodType::Iron,       GoodType::Gold,         GoodType::Coins,   GoodType::Tongs,      GoodType::Hammer,
+  GoodType::Axe,        GoodType::Saw,          GoodType::PickAxe, GoodType::Shovel,     GoodType::Crucible,
+  GoodType::RodAndLine, GoodType::Scythe,       GoodType::Cleaver, GoodType::Rollingpin, GoodType::Bow,
+  GoodType::Sword,      GoodType::ShieldRomans, GoodType::Armor,   GoodType::Boat,       GoodType::Skins,
+  GoodType::Leather};
+/// The category of a good of GOODS (shields of all nations are weapons)
+Category getCategory(GoodType good);
+/// The goods of GOODS in the category, in their order
+std::vector<GoodType> getGoodsOf(Category category);
+/// Name of a category in the language of the game
+std::string getCategoryName(Category category);
+/// Chooses a good of GOODS in the window: the view shows its chain
+void chooseGood(GoodType good);
+/// Chooses a category in the window: the view shows the chains of all its goods at once
+void chooseCategory(Category category);
+/// The category chosen in the window, none while a good is chosen
+std::optional<Category> getChosenCategory();
+/// The goods the view shows: those of the chosen category, else the good chosen in the window, else the one of the
+/// register. A shield stands for the shields of all nations.
+std::vector<GoodType> getGoods();
+/// The good is one the view shows (a shield of any nation for a chosen shield)
+bool isChosen(GoodType good);
 
 /// The role of a type of building in the chain of good. A producer makes the good, a supplier makes what a producer
 /// (or a supplier nearer to it) needs, at most maxLinks links before the producers, a consumer needs the good. The
@@ -66,10 +107,13 @@ ChainPlace getStorePlace(BuildingType type);
 /// of suppliers, half for each link further off, so the heart of the chain stands out from its farther suppliers
 float getLinkShare(int stage);
 
+/// Puts the places of the chain of another good into a table of places: a type of building that is in both keeps the
+/// place that is nearer the heart of a chain, a producer before a supplier before a consumer
+using PlaceTable = helpers::EnumArray<ChainPlace, BuildingType>;
+void mergePlaces(PlaceTable& into, const PlaceTable& from);
 /// The places of all types of buildings in the chain of good with maxLinks links of suppliers, of the types the player
 /// has (has): a supplier only where the player has a building it delivers to straight on, so the chain shows what the
 /// economy of the player makes of the good
-using PlaceTable = helpers::EnumArray<ChainPlace, BuildingType>;
 PlaceTable getChainPlaces(GoodType good, unsigned maxLinks, const std::function<bool(BuildingType)>& has);
 
 /// Whether the good of the chain goes from a building at the place from straight on to one at the place to: a supplier

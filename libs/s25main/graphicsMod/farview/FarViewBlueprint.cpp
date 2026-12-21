@@ -53,7 +53,7 @@ namespace {
         Group group = Group::Wood;
         /// The goods and roads view: the chain of the good with links of suppliers instead of the group
         bool isGoods = false;
-        GoodType good = GoodType::Nothing;
+        std::vector<GoodType> goods;
         unsigned links = 0;
         bool isValid = false;
         /// The edges of the gold roads with their share of the gold
@@ -180,31 +180,36 @@ namespace {
             // The goods and roads view: the ways of the links of the chain only, not between all of its buildings
             const GamePlayer& player = world.getPlayer(c.player);
             const BuildingCount count = player.getBuildingRegister().getBuildingNums();
-            c.chainPlaces = goods::getChainPlaces(
-              c.good, c.links, [&count](const BuildingType type) { return count.buildings[type] > 0; });
-            const std::vector<goods::ChainMember> members =
-              goods::getChainMembers(player, c.good, c.chainPlaces, MAX_CHAIN_MEMBERS);
-            std::vector<goods::ChainPlace> places;
-            for(const goods::ChainMember& member : members)
-                places.push_back(member.place);
-            std::map<size_t, std::map<const noFlag*, Way>> ways;
-            const auto waysFrom = [&](const size_t i) -> const std::map<const noFlag*, Way>& {
-                auto it = ways.find(i);
+            const auto has = [&count](const BuildingType type) { return count.buildings[type] > 0; };
+            c.chainPlaces = goods::PlaceTable{};
+            // (the ways from a flag, once for all goods)
+            std::map<const noFlag*, std::map<const noFlag*, Way>> ways;
+            const auto waysFrom = [&](const noFlag* flag) -> const std::map<const noFlag*, Way>& {
+                auto it = ways.find(flag);
                 if(it == ways.end())
-                    it = ways.emplace(i, getWays(*members[i].building->getFlag())).first;
+                    it = ways.emplace(flag, getWays(*flag)).first;
                 return it->second;
             };
-            const auto distance = [&](const size_t from, const size_t to) -> std::optional<unsigned> {
-                const noFlag* flag = members[to].building->getFlag();
-                const auto& found = waysFrom(from);
-                const auto it = found.find(flag);
-                return it != found.end() ? std::optional<unsigned>(it->second.length) : std::nullopt;
-            };
-            for(const auto& [from, to] : goods::getLinks(c.good, places, distance))
+            for(const GoodType good : c.goods)
             {
-                const float share =
-                  std::min(goods::getLinkShare(places[from].stage), goods::getLinkShare(places[to].stage));
-                addWay(waysFrom(from), members[to].building->getFlag(), share);
+                const goods::PlaceTable chainPlaces = goods::getChainPlaces(good, c.links, has);
+                goods::mergePlaces(c.chainPlaces, chainPlaces);
+                const std::vector<goods::ChainMember> members =
+                  goods::getChainMembers(player, good, chainPlaces, MAX_CHAIN_MEMBERS);
+                std::vector<goods::ChainPlace> places;
+                for(const goods::ChainMember& member : members)
+                    places.push_back(member.place);
+                const auto distance = [&](const size_t from, const size_t to) -> std::optional<unsigned> {
+                    const auto& found = waysFrom(members[from].building->getFlag());
+                    const auto it = found.find(members[to].building->getFlag());
+                    return it != found.end() ? std::optional<unsigned>(it->second.length) : std::nullopt;
+                };
+                for(const auto& [from, to] : goods::getLinks(good, places, distance))
+                {
+                    const float share =
+                      std::min(goods::getLinkShare(places[from].stage), goods::getLinkShare(places[to].stage));
+                    addWay(waysFrom(members[from].building->getFlag()), members[to].building->getFlag(), share);
+                }
             }
         } else
         {
@@ -310,16 +315,16 @@ GoldRoads::GoldRoads(const GameWorldViewer& viewer)
     const unsigned period = world.getEvMgr().getCurrentGF() / SEARCH_PERIOD_GF;
     const Group group = getGroup();
     const bool isGoods = showsGoodsPlan();
-    const GoodType good = goods::getGood();
+    const std::vector<GoodType> goods = goods::getGoods();
     const unsigned links = goods::getParams().links;
     if(!c.isValid || c.world != &world || c.period != period || c.group != group || c.isGoods != isGoods
-       || (isGoods && (c.good != good || c.links != links)) || c.player != viewer.getPlayerId())
+       || (isGoods && (c.goods != goods || c.links != links)) || c.player != viewer.getPlayerId())
     {
         c.world = &world;
         c.period = period;
         c.group = group;
         c.isGoods = isGoods;
-        c.good = good;
+        c.goods = goods;
         c.links = links;
         c.player = viewer.getPlayerId();
         c.isValid = true;

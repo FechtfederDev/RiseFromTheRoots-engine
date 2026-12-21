@@ -2461,3 +2461,27 @@ msgstr ""
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Links of suppliers"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Building materials"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Food"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Metal"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Tools"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Weapons"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview/FarViewGoods.cpp
+msgid "Other"
+msgstr ""
