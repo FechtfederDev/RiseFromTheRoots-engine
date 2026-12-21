@@ -5,6 +5,7 @@
 #include "graphicsMod/assetViewer/AssetPictures.h"
 #include "Loader.h"
 #include "RttrConfig.h"
+#include "Window.h"
 #include "graphicsMod/ui/UiPainter.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdAssets.h"
@@ -16,6 +17,7 @@
 #include "libsiedler2/PixelBufferBGRA.h"
 #include "s25util/Log.h"
 #include "s25util/colors.h"
+#include <algorithm>
 #include <cmath>
 #include <exception>
 
@@ -27,6 +29,11 @@ namespace {
         bitmap->create(buffer);
         return bitmap;
     }
+
+    /// Share of the half diagonal from the middle of a crossed out field that stays free for its text
+    constexpr float MISSING_MARK_GAP = 0.45f;
+    /// Width of the lines crossing out a field in pixels
+    constexpr unsigned short MISSING_MARK_WIDTH = 2;
 
     /// The picture of this size fitted into the bounds on whole units
     Rect fitInto(const Extent& size, const Rect& bounds)
@@ -98,6 +105,19 @@ void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned player
     picture.image->drawFull(rect);
     if(picture.player)
         picture.player->drawFull(rect, playerColor);
+}
+
+void drawMissingMark(const Rect& bounds, unsigned color)
+{
+    const Position middle = bounds.getOrigin() + Position(bounds.getSize() / 2u);
+    const auto width =
+      static_cast<unsigned short>(std::max(1l, std::lround(MISSING_MARK_WIDTH * uiPainter::getScale())));
+    for(const Position& corner : {bounds.getOrigin(), Position(bounds.right, bounds.top), bounds.getEndPt(),
+                                  Position(bounds.left, bounds.bottom)})
+    {
+        const auto toCorner = PointF(corner - middle);
+        Window::drawLine(DrawPoint(middle + Position(toCorner * MISSING_MARK_GAP)), DrawPoint(corner), width, color);
+    }
 }
 
 } // namespace graphicsMod::assetViewer

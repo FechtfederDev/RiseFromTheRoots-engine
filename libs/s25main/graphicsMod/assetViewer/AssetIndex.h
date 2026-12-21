@@ -21,6 +21,8 @@ namespace graphicsMod::assetViewer {
 constexpr const char* CATALOG_FILE = "assetkatalog.json";
 /// File with the graphics of a package in the folder of the package
 constexpr const char* PACKAGE_FILE = "assetinfo.json";
+/// File listing the sets of HD graphics in the folder of the HD packages
+constexpr const char* SETS_FILE = "assetsets.json";
 
 /// An image of an archive of the game: the path of the archive (with the placeholders of RttrConfig) and the index
 using ImageId = std::pair<std::string, unsigned>;
@@ -67,8 +69,31 @@ struct PackageImage
 
 using PackageImages = std::map<ImageId, PackageImage>;
 
+/// A set of HD graphics made by one model: an HD package of the game or a set only for the viewer (samples of a model
+/// the game does not use). Its graphics are in its folder like those of a package. Empty texts are unknown.
+struct SetInfo
+{
+    /// Id of the package, else of the set
+    std::string id;
+    /// Name shown in the choice of the set, the id if none is given
+    std::string title;
+    /// Folder of a set that is no package, relative to the folder of the HD packages; empty for a package
+    std::string folder;
+    std::string model;
+    std::string license;
+    /// What it takes to make the set, like the memory of the graphics card
+    std::string performance;
+    /// How far the set is: complete, experimental, a sample
+    std::string state;
+    /// Where it comes from: the run or the folder it was made in
+    std::string source;
+};
+
 /// The catalog in the file, nullopt (and a log line) if it is missing or cannot be read
 std::optional<Catalog> readCatalog(const boost::filesystem::path& file);
+/// The sets in the file in their order, empty without it (and a log line if it cannot be read). A set with the id of an
+/// earlier one and one with a folder outside the folder of the file are left out.
+std::vector<SetInfo> readSets(const boost::filesystem::path& file);
 /// The graphics of the package in the folder with their paths in it, nullopt (and a log line) if it has no file of
 /// them or it cannot be read
 std::optional<PackageImages> readPackageImages(const boost::filesystem::path& packageDir);

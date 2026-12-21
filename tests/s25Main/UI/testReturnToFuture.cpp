@@ -6,7 +6,9 @@
 #include "controls/ctrlComboBox.h"
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
+#include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
+#include "controls/ctrlTextDeepening.h"
 #include "desktops/dskAssetViewer.h"
 #include "desktops/dskMainMenu.h"
 #include "desktops/dskReturnToFuture.h"
@@ -21,6 +23,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -63,6 +66,18 @@ struct ViewerFixture : uiHelper::Fixture
         bfs::create_directories(packageDir);
         boost::nowide::ofstream((packageDir / "hd.json").string())
           << R"({"version": 1, "name": "test", )" << head << R"(, "eintraege": []})";
+        writeImages(packageDir, indices);
+    }
+
+    /// A set only for viewing: its list of graphics without a description of a package
+    void addViewingSet(const std::string& folder, const std::vector<unsigned>& indices)
+    {
+        bfs::create_directories(dir / folder);
+        writeImages(dir / folder, indices);
+    }
+
+    void writeImages(const bfs::path& packageDir, const std::vector<unsigned>& indices)
+    {
         std::string entries;
         for(const unsigned index : indices)
         {
@@ -92,6 +107,21 @@ ctrlTextButton* findButton(Window& desktop, const std::string& text)
             return button;
     }
     return nullptr;
+}
+
+/// The texts of the controls of this type
+template<class T>
+std::vector<std::string> getTexts(Window& desktop)
+{
+    std::vector<std::string> texts;
+    for(const T* ctrl : desktop.getCtrls<T>())
+        texts.push_back(ctrl->getText());
+    return texts;
+}
+
+bool hasText(const std::vector<std::string>& texts, const std::string& text)
+{
+    return std::find(texts.begin(), texts.end(), text) != texts.end();
 }
 
 /// Show the desktop as the current one and return it
@@ -251,6 +281,42 @@ BOOST_AUTO_TEST_CASE(ListMarksWhatTheChosenPackageHas)
     static_cast<Window&>(desktop).msgComboSelectItem(packages->getID(), crafted);
     BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"partly", "missing"}));
     BOOST_TEST(info.getLine(1) == "Status: missing");
+    logAcc.clearLog();
+}
+
+BOOST_AUTO_TEST_CASE(EachSetShowsOnlyItsOwnGraphics)
+{
+    addViewingSet("sets/probe", {300});
+    boost::nowide::ofstream((dir / av::SETS_FILE).string()) << R"({"version": 1, "sets": [
+        {"id": "probe", "titel": "Model X", "ordner": "sets/probe", "modell": "Model X 1.0", "lizenz": "Apache-2.0",
+         "leistung": "16 GB VRAM", "status": "sample"},
+        {"id": "oshd", "titel": "RealVisXL", "modell": "RealVisXL V5.0"}]})";
+    BOOST_TEST_REQUIRE(isLoaded);
+    dskAssetViewer desktop;
+    // The listed sets in their order, then the package the list does not name; the package of the game is marked
+    const auto [sets, probe] = findPackage(desktop, "Model X");
+    BOOST_TEST_REQUIRE(sets->getNumItems() == 3u);
+    BOOST_TEST(probe == 0u);
+    BOOST_TEST(sets->getText(1) == "RealVisXL (in the game)");
+    BOOST_TEST(sets->getText(2) == "Crafted");
+    BOOST_TEST((sets->getSelection() == 1u));
+    BOOST_TEST(hasText(getTexts<ctrlText>(desktop), "Model: RealVisXL V5.0"));
+
+    // The set for viewing has the well but not the mill; the crafted graphics do not stand in for it
+    static_cast<Window&>(desktop).msgComboSelectItem(sets->getID(), probe);
+    const std::string details = "Model: Model X 1.0 | License: Apache-2.0 | Needs: 16 GB VRAM | State: sample";
+    BOOST_TEST(hasText(getTexts<ctrlText>(desktop), details + " | only for viewing"));
+    ctrlTable& table = *desktop.getCtrls<ctrlTable>().front();
+    BOOST_TEST((getColumn(table, 1) == std::vector<std::string>{"missing", "converted"}));
+    const ctrlMultiline& info = *desktop.getCtrls<ctrlMultiline>().front();
+    BOOST_TEST_REQUIRE(info.getNumLines() >= 2u);
+    BOOST_TEST(info.getLine(1) == "Status: missing");
+    BOOST_TEST(hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
+
+    table.setSelection(1u);
+    BOOST_TEST(info.getLine(1) == "Status: converted");
+    BOOST_TEST(info.getLine(2) == "Model: Model 300");
+    BOOST_TEST(!hasText(getTexts<ctrlTextDeepening>(desktop), "not converted"));
     logAcc.clearLog();
 }
 

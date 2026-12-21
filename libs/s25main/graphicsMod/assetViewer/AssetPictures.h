@@ -52,5 +52,7 @@ HdPicture loadHdPicture(const PackageImage& image);
 void drawOriginal(glArchivItem_BitmapBase& original, const Rect& bounds, unsigned playerColor);
 /// Draw the HD graphic into the bounds (centred, aspect kept), its player color in the given one
 void drawHdPicture(const HdPicture& picture, const Rect& bounds, unsigned playerColor);
+/// Cross out the bounds in the color, the middle left free for a text
+void drawMissingMark(const Rect& bounds, unsigned color);
 
 } // namespace graphicsMod::assetViewer

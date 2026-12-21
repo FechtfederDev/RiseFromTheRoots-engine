@@ -10,9 +10,11 @@
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
+#include "controls/ctrlTextDeepening.h"
 #include "dskReturnToFuture.h"
 #include "graphicsMod/ui/UiTheme.h"
 #include "hd/HdPackages.h"
+#include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
@@ -20,6 +22,8 @@
 #include <boost/filesystem/path.hpp>
 #include <array>
 #include <mygettext/mygettext.h>
+#include <string>
+#include <vector>
 
 namespace av = graphicsMod::assetViewer;
 
@@ -27,8 +31,9 @@ namespace {
 enum
 {
     ID_txtTitle,
-    ID_txtPackage,
-    ID_cbPackage,
+    ID_txtSet,
+    ID_cbSet,
+    ID_txtSetInfo,
     ID_txtCategory,
     ID_cbCategory,
     ID_txtPeople,
@@ -45,24 +50,27 @@ enum
     ID_btBack
 };
 
-/// Layout in the units of the menus (800 x 600): the list on the left, the two pictures and the information on the
-/// right
+/// Layout in the units of the menus (800 x 600): the choice of the set and what is known of it at the top, below the
+/// list on the left, the two pictures and the information on the right
 constexpr int LIST_LEFT = 20;
 constexpr int LIST_WIDTH = 290;
 constexpr int COMBO_LEFT = 110;
 constexpr Extent COMBO_SIZE(200, 20);
+/// The choice of the set is wider, its entries name the model
+constexpr Extent SET_COMBO_SIZE(420, 20);
 /// Height of the opened list of a combo box
 constexpr unsigned short COMBO_LIST_HEIGHT = 200;
-constexpr int ROW_TOP = 76;
+constexpr int SET_TOP = 70;
 constexpr int ROW_HEIGHT = 26;
-constexpr int TABLE_TOP = ROW_TOP + 3 * ROW_HEIGHT + 2;
+constexpr int ROW_TOP = SET_TOP + 2 * ROW_HEIGHT;
+constexpr int TABLE_TOP = ROW_TOP + 2 * ROW_HEIGHT + 2;
 constexpr int CONTENT_BOTTOM = 540;
 constexpr int VIEW_LEFT = 330;
 constexpr int VIEW_RIGHT = 780;
 constexpr int PICTURE_GAP = 20;
 constexpr int PICTURE_WIDTH = (VIEW_RIGHT - VIEW_LEFT - PICTURE_GAP) / 2;
-constexpr int PICTURE_TOP = 92;
-constexpr int PICTURE_HEIGHT = 230;
+constexpr int PICTURE_TOP = ROW_TOP + 16;
+constexpr int PICTURE_HEIGHT = 200;
 /// Free space between the frame of a picture and the picture
 constexpr int PICTURE_INSET = 6;
 constexpr int NAVIGATION_TOP = PICTURE_TOP + PICTURE_HEIGHT + 6;
@@ -83,6 +91,25 @@ const char* getStatusName(av::Status status)
     return "";
 }
 
+/// Color of the mark of a version the chosen set does not have
+constexpr unsigned MISSING_COLOR = 0xFFE05040;
+
+/// What is known of the set in one line, empty if nothing
+std::string describe(const av::SetInfo& set)
+{
+    const std::pair<const char*, const std::string*> parts[] = {{gettext_noop("Model: %1%"), &set.model},
+                                                                {gettext_noop("License: %1%"), &set.license},
+                                                                {gettext_noop("Needs: %1%"), &set.performance},
+                                                                {gettext_noop("State: %1%"), &set.state}};
+    std::string text;
+    for(const auto& [format, part] : parts)
+    {
+        if(!part->empty())
+            text += (text.empty() ? "" : " | ") + helpers::format(_(format), *part);
+    }
+    return text;
+}
+
 /// Id of the group without its category, which the list shows above it
 std::string getGroupName(const av::Group& group)
 {
@@ -101,8 +128,11 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
         unsigned labelId, comboId;
         const char* label;
     };
-    const std::array<Choice, 3> choices{{{ID_txtPackage, ID_cbPackage, gettext_noop("Package:")},
-                                         {ID_txtCategory, ID_cbCategory, gettext_noop("Category:")},
+    addText(ID_txtSet, DrawPoint(LIST_LEFT, SET_TOP + 3), _("Asset set:"), COLOR_YELLOW, FontStyle{}, NormalFont);
+    addComboBox(ID_cbSet, DrawPoint(COMBO_LEFT, SET_TOP), SET_COMBO_SIZE, TextureColor::Grey, NormalFont,
+                COMBO_LIST_HEIGHT);
+    addText(ID_txtSetInfo, DrawPoint(LIST_LEFT, SET_TOP + ROW_HEIGHT + 3), "", COLOR_WHITE, FontStyle{}, NormalFont);
+    const std::array<Choice, 2> choices{{{ID_txtCategory, ID_cbCategory, gettext_noop("Category:")},
                                          {ID_txtPeople, ID_cbPeople, gettext_noop("People:")}}};
     int top = ROW_TOP;
     for(const Choice& choice : choices)
@@ -126,7 +156,7 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
     addTextDeepening(ID_dpOriginal, DrawPoint(VIEW_LEFT, PICTURE_TOP), Extent(PICTURE_WIDTH, PICTURE_HEIGHT),
                      TextureColor::Grey, "", NormalFont, COLOR_YELLOW);
     addTextDeepening(ID_dpVersion, DrawPoint(versionLeft, PICTURE_TOP), Extent(PICTURE_WIDTH, PICTURE_HEIGHT),
-                     TextureColor::Grey, "", NormalFont, COLOR_YELLOW);
+                     TextureColor::Grey, "", NormalFont, MISSING_COLOR);
     addTextButton(ID_btPrevious, DrawPoint(VIEW_LEFT, NAVIGATION_TOP), NAVIGATION_BUTTON_SIZE, TextureColor::Grey, "<",
                   NormalFont);
     addText(ID_txtImage, DrawPoint((VIEW_LEFT + VIEW_RIGHT) / 2, NAVIGATION_TOP + 3), "", COLOR_YELLOW,
@@ -140,21 +170,7 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
     const std::string& folder = hdAssets::getFolder();
     if(!folder.empty())
         catalog_ = av::readCatalog(boost::filesystem::path(folder) / av::CATALOG_FILE);
-    auto* cbPackage = getCtrl<ctrlComboBox>(ID_cbPackage);
-    const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
-    for(const hdAssets::PackageInfo& info : hdAssets::getPackages())
-    {
-        if(!info.isCrafted && !hdAssets::isTexturePack(info))
-            continue;
-        if(info.isCrafted && !craftedIdx_)
-            craftedIdx_ = static_cast<unsigned>(packages_.size());
-        if(&info == active || !packageIdx_)
-            packageIdx_ = static_cast<unsigned>(packages_.size());
-        packages_.push_back(Package{&info, av::readPackageImages(info.dir)});
-        cbPackage->addItem(info.isExperimental ? helpers::format(_("%1% (experimental)"), info.title) : info.title);
-    }
-    if(packageIdx_)
-        cbPackage->setSelection(*packageIdx_);
+    addSets();
 
     auto* cbCategory = getCtrl<ctrlComboBox>(ID_cbCategory);
     if(catalog_)
@@ -165,9 +181,62 @@ dskAssetViewer::dskAssetViewer() : Desktop(LOADER.getImageN("setup013", 0))
             cbCategory->setSelection(0);
     }
     fillPeople();
+    showSet();
 }
 
 dskAssetViewer::~dskAssetViewer() = default;
+
+void dskAssetViewer::addSets()
+{
+    const std::string& folder = hdAssets::getFolder();
+    const std::vector<av::SetInfo> listed =
+      folder.empty() ? std::vector<av::SetInfo>{} : av::readSets(boost::filesystem::path(folder) / av::SETS_FILE);
+    std::vector<const hdAssets::PackageInfo*> packages;
+    for(const hdAssets::PackageInfo& info : hdAssets::getPackages())
+    {
+        if(info.isCrafted || hdAssets::isTexturePack(info))
+            packages.push_back(&info);
+    }
+    const auto findPackage = [&packages](const std::string& id) -> const hdAssets::PackageInfo* {
+        const auto it = helpers::findIf(packages, [&id](const hdAssets::PackageInfo* info) { return info->id == id; });
+        return it == packages.end() ? nullptr : *it;
+    };
+    for(const av::SetInfo& set : listed)
+    {
+        if(!set.folder.empty())
+        {
+            if(!findPackage(set.id))
+                sets_.push_back(Set{nullptr, set, av::readPackageImages(boost::filesystem::path(folder) / set.folder)});
+        } else if(const hdAssets::PackageInfo* package = findPackage(set.id))
+            sets_.push_back(Set{package, set, av::readPackageImages(package->dir)});
+    }
+    for(const hdAssets::PackageInfo* package : packages)
+    {
+        if(!helpers::containsIf(sets_, [package](const Set& set) { return set.package == package; }))
+        {
+            av::SetInfo info;
+            info.id = package->id;
+            info.title =
+              package->isExperimental ? helpers::format(_("%1% (experimental)"), package->title) : package->title;
+            sets_.push_back(Set{package, info, av::readPackageImages(package->dir)});
+        }
+    }
+
+    auto* cbSet = getCtrl<ctrlComboBox>(ID_cbSet);
+    const hdAssets::PackageInfo* active = hdAssets::getActivePackage();
+    for(unsigned i = 0; i < sets_.size(); ++i)
+    {
+        const Set& set = sets_[i];
+        if(set.package && set.package->isCrafted && !craftedIdx_)
+            craftedIdx_ = i;
+        const bool isActive = set.package && set.package == active;
+        if(isActive || !setIdx_)
+            setIdx_ = i;
+        cbSet->addItem(isActive ? helpers::format(_("%1% (in the game)"), set.info.title) : set.info.title);
+    }
+    if(setIdx_)
+        cbSet->setSelection(*setIdx_);
+}
 
 Rect dskAssetViewer::getPictureRect(const unsigned frameId) const
 {
@@ -190,7 +259,10 @@ void dskAssetViewer::drawImpl()
     Desktop::drawImpl();
     if(original_)
         av::drawOriginal(*original_, getPictureRect(ID_dpOriginal), PLAYER_COLORS[0]);
-    av::drawHdPicture(hdPicture_, getPictureRect(ID_dpVersion), PLAYER_COLORS[0]);
+    if(isVersionMissing_)
+        av::drawMissingMark(getPictureRect(ID_dpVersion), MISSING_COLOR);
+    else
+        av::drawHdPicture(hdPicture_, getPictureRect(ID_dpVersion), PLAYER_COLORS[0]);
 }
 
 void dskAssetViewer::msgButtonClick(const unsigned ctrl_id)
@@ -214,8 +286,9 @@ void dskAssetViewer::msgComboSelectItem(const unsigned ctrl_id, const unsigned s
 {
     switch(ctrl_id)
     {
-        case ID_cbPackage:
-            packageIdx_ = selection;
+        case ID_cbSet:
+            setIdx_ = selection;
+            showSet();
             fillGroups();
             break;
         case ID_cbCategory: fillPeople(); break;
@@ -241,12 +314,24 @@ void dskAssetViewer::msgTableSelectItem(const unsigned ctrl_id, const std::optio
 
 std::optional<av::PackageView> dskAssetViewer::getView() const
 {
-    if(!packageIdx_ || !packages_[*packageIdx_].images)
+    if(!setIdx_ || !sets_[*setIdx_].images)
         return std::nullopt;
-    const Package& package = packages_[*packageIdx_];
+    const Set& set = sets_[*setIdx_];
+    if(!set.package)
+        return av::PackageView(*set.images, false, nullptr);
     const av::PackageImages* crafted =
-      craftedIdx_ && packages_[*craftedIdx_].images ? &*packages_[*craftedIdx_].images : nullptr;
-    return av::PackageView(*package.images, package.info->isCrafted, crafted);
+      craftedIdx_ && sets_[*craftedIdx_].images ? &*sets_[*craftedIdx_].images : nullptr;
+    return av::PackageView(*set.images, set.package->isCrafted, crafted);
+}
+
+void dskAssetViewer::showSet()
+{
+    const Set* set = setIdx_ ? &sets_[*setIdx_] : nullptr;
+    std::string text = set ? describe(set->info) : "";
+    if(set && !set->package)
+        text =
+          text.empty() ? _("Only for viewing, not in the game") : helpers::format(_("%1% | only for viewing"), text);
+    getCtrl<ctrlText>(ID_txtSetInfo)->setText(text);
 }
 
 void dskAssetViewer::fillPeople()
@@ -303,20 +388,27 @@ void dskAssetViewer::fillGroups()
 
 void dskAssetViewer::showImage()
 {
-    const auto* package = packageIdx_ ? &packages_[*packageIdx_] : nullptr;
-    getCtrl<ctrlText>(ID_txtVersion)->setText(package ? package->info->title : "");
+    const Set* set = setIdx_ ? &sets_[*setIdx_] : nullptr;
+    getCtrl<ctrlText>(ID_txtVersion)->setText(set ? set->info.title : "");
+    auto* versionField = getCtrl<ctrlTextDeepening>(ID_dpVersion);
+    versionField->setText("");
     auto* info = getCtrl<ctrlMultiline>(ID_mlInfo);
     info->clear();
     original_ = nullptr;
     hdPicture_ = av::HdPicture{};
+    isVersionMissing_ = false;
     getCtrl<ctrlText>(ID_txtImage)->setText("");
     if(!catalog_)
     {
         info->addString(_("No list of the graphics: install the HD packages again."), COLOR_YELLOW);
         return;
     }
-    if(package && !package->images)
-        info->addString(_("This package has no list of its graphics: install it again."), COLOR_YELLOW);
+    if(set && !set->images)
+    {
+        info->addString(set->package ? _("This package has no list of its graphics: install it again.") :
+                                       _("This set has no list of its graphics: add it again."),
+                        COLOR_YELLOW);
+    }
     if(!group_ || group_->images.empty())
         return;
     RTTR_Assert(imageIdx_ < group_->images.size());
@@ -334,7 +426,11 @@ void dskAssetViewer::showImage()
     const av::PackageView::Shown shown = view->getImage(id);
     info->addString(helpers::format(_("Status: %1%"), _(getStatusName(shown.status))), COLOR_YELLOW);
     if(!shown.image)
+    {
+        isVersionMissing_ = true;
+        versionField->setText(_("not converted"));
         return;
+    }
     hdPicture_ = av::loadHdPicture(*shown.image);
     const av::PackageImage& image = *shown.image;
     const std::pair<const char*, const std::string*> texts[] = {{gettext_noop("Model: %1%"), &image.model},

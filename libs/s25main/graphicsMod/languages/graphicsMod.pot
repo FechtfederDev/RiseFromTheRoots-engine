@@ -1045,7 +1045,39 @@ msgid "Asset viewer"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp
-msgid "Package:"
+msgid "Asset set:"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "License: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Needs: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "State: %1%"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "%1% (in the game)"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "Only for viewing, not in the game"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "%1% | only for viewing"
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "This set has no list of its graphics: add it again."
+msgstr ""
+
+#: libs/s25main/desktops/dskAssetViewer.cpp
+msgid "not converted"
 msgstr ""
 
 #: libs/s25main/desktops/dskAssetViewer.cpp

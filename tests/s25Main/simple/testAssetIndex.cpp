@@ -129,6 +129,48 @@ BOOST_AUTO_TEST_CASE(PackageWithoutListGivesNone)
     RTTR_REQUIRE_LOG_CONTAINS("no graphics of the package", false);
 }
 
+BOOST_AUTO_TEST_CASE(SetsKeepTheirOrderAndWhatIsKnownOfThem)
+{
+    rttr::test::TmpFolder dir;
+    writeFile(dir / av::SETS_FILE, R"({"version": 1, "sets": [
+        {"id": "probe", "titel": "Model X", "ordner": "sets/probe", "modell": "Model X 1.0", "lizenz": "Apache-2.0",
+         "leistung": "16 GB VRAM", "status": "sample", "quelle": "run 7"},
+        {"id": "oshd"}]})");
+    const std::vector<av::SetInfo> sets = av::readSets(dir / av::SETS_FILE);
+    BOOST_TEST_REQUIRE(sets.size() == 2u);
+    const av::SetInfo& probe = sets[0];
+    BOOST_TEST(probe.id == "probe");
+    BOOST_TEST(probe.title == "Model X");
+    BOOST_TEST(probe.folder == "sets/probe");
+    BOOST_TEST(probe.model == "Model X 1.0");
+    BOOST_TEST(probe.license == "Apache-2.0");
+    BOOST_TEST(probe.performance == "16 GB VRAM");
+    BOOST_TEST(probe.state == "sample");
+    BOOST_TEST(probe.source == "run 7");
+    // A package with nothing more known: its id as title, no folder of its own
+    BOOST_TEST(sets[1].title == "oshd");
+    BOOST_TEST(sets[1].folder.empty());
+    BOOST_TEST(sets[1].model.empty());
+}
+
+BOOST_AUTO_TEST_CASE(SetsOutsideTheFolderOrTwiceAreLeftOut)
+{
+    rttr::test::TmpFolder dir;
+    rttr::test::LogAccessor logAcc;
+    BOOST_TEST(av::readSets(dir / av::SETS_FILE).empty());
+    BOOST_TEST(logAcc.getLog().empty());
+    writeFile(dir / av::SETS_FILE, R"({"version": 1, "sets": [
+        {"id": "a", "ordner": "../a"}, {"id": "b", "ordner": "/b"},
+        {"id": "c", "ordner": "sets/c"}, {"id": "c", "ordner": "sets/d"}]})");
+    const std::vector<av::SetInfo> sets = av::readSets(dir / av::SETS_FILE);
+    BOOST_TEST_REQUIRE(sets.size() == 1u);
+    BOOST_TEST(sets[0].folder == "sets/c");
+    RTTR_REQUIRE_LOG_CONTAINS_SOME("set c left out", false);
+    writeFile(dir / av::SETS_FILE, R"({"version": 2, "sets": []})");
+    BOOST_TEST(av::readSets(dir / av::SETS_FILE).empty());
+    RTTR_REQUIRE_LOG_CONTAINS("unknown version", false);
+}
+
 BOOST_AUTO_TEST_CASE(CraftedGraphicsComeBeforeThoseOfThePackage)
 {
     const av::ImageId onlyPackage(ARCHIVE_A, 1u), both(ARCHIVE_A, 2u), onlyCrafted(ARCHIVE_A, 3u), none(ARCHIVE_A, 4u);

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "graphicsMod/assetViewer/AssetIndex.h"
+#include "helpers/containerUtils.h"
 #include "s25util/Log.h"
 #include <boost/filesystem/operations.hpp>
 #include <boost/property_tree/json_parser.hpp>
@@ -76,6 +77,47 @@ std::optional<Catalog> readCatalog(const bfs::path& file)
     {
         LOG.write("Asset viewer: no catalog from %1%: %2%\n") % file.string() % e.what();
         return std::nullopt;
+    }
+}
+
+std::vector<SetInfo> readSets(const bfs::path& file)
+{
+    boost::system::error_code ec;
+    if(!bfs::exists(file, ec))
+        return {};
+    try
+    {
+        const ptree tree = readFile(file);
+        std::vector<SetInfo> sets;
+        for(const ptree* node : getElements(tree.get_child("sets")))
+        {
+            SetInfo set;
+            set.id = node->get<std::string>("id");
+            set.title = node->get<std::string>("titel", set.id);
+            set.folder = node->get<std::string>("ordner", "");
+            set.model = node->get<std::string>("modell", "");
+            set.license = node->get<std::string>("lizenz", "");
+            set.performance = node->get<std::string>("leistung", "");
+            set.state = node->get<std::string>("status", "");
+            set.source = node->get<std::string>("quelle", "");
+            const bfs::path folder(set.folder);
+            const bool isInside =
+              !folder.has_root_path()
+              && std::none_of(folder.begin(), folder.end(), [](const bfs::path& part) { return part == ".."; });
+            const bool isKnown = helpers::containsIf(sets, [&set](const SetInfo& other) { return other.id == set.id; });
+            if(!isInside || isKnown)
+            {
+                LOG.write("Asset viewer: set %1% left out: %2%\n") % set.id
+                  % (isKnown ? "its id is that of an earlier set" : "its folder is outside");
+                continue;
+            }
+            sets.push_back(std::move(set));
+        }
+        return sets;
+    } catch(const std::exception& e)
+    {
+        LOG.write("Asset viewer: no sets from %1%: %2%\n") % file.string() % e.what();
+        return {};
     }
 }
 
