@@ -143,6 +143,9 @@ bool isColouring(const frame::FrameContext& context);
 void addStone(const frame::FrameContext& context, float x, float y, float dx, float dy, unsigned color);
 /// A flag with its foot at (x, y) of a player with color is drawn
 void addFlag(const frame::FrameContext& context, float x, float y, unsigned color);
+/// A round light of a view of the far view (graphicsMod/farview): centre (x, y) and radius in pixels as the objects
+/// draw them, strength 0 to 1, colour 0xAARRGGBB (alpha ignored). Only while the glow of the far view is shown.
+void addSpot(const frame::FrameContext& context, float x, float y, float radius, float strength, unsigned color);
 /// Lights collected in this frame
 const std::vector<Light>& getLights();
 

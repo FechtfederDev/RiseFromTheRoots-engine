@@ -2059,3 +2059,59 @@ msgstr ""
 #: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
 msgid "slot 1 shown"
 msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "View of the map far out (0 off, 1 transport, 2 military, 3 economy)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view military radius"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Military view: reach of the strength of a building in nodes (2 to 12)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view economy radius"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Economy view: radius of the spot under a building in nodes (1 to 8)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view opacity"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Military and economy view: opacity in tens of per cent (1 to 10)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Views of the far map"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Views of the far map with the switch at the top (0 off: the far map as without views, 1 on)"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Map only"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Transport"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Military"
+msgstr ""
+
+#: libs/s25main/graphicsMod/farview
+msgid "Economy"
+msgstr ""

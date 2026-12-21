@@ -926,6 +926,13 @@ void addFlag(const frame::FrameContext& context, const float x, const float y, c
                             .color = color});
 }
 
+void addSpot(const frame::FrameContext& context, const float x, const float y, const float radius, const float strength,
+             const unsigned color)
+{
+    addLight(context,
+             Light{.x = x, .y = y, .dx = 0.f, .dy = 0.f, .radius = radius, .strength = strength, .color = color});
+}
+
 bool isGlowing(const frame::FrameContext& context)
 {
     return isMapStage(context) && context.farViewGlowShare() > 0.f;

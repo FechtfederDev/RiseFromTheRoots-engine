@@ -21,6 +21,7 @@
 #include "graphicsMod/SpriteBatch.h"
 #include "graphicsMod/SpriteHook.h"
 #include "graphicsMod/core/FrameProfile.h"
+#include "graphicsMod/farview/FarViewGame.h"
 #include "graphicsMod/maplook/MapLook.h"
 #include "hd/HdAssets.h"
 #include "network/GameClient.h"
@@ -566,6 +567,9 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
         const unsigned color = world.getPlayer(checkedCast<const noFlag*>(&obj)->getPlayer()).color;
         mapLook::addFlag(frameContext(), static_cast<float>(pos.x), static_cast<float>(pos.y), color);
     }
+    // The views of the far view add their spots for the own buildings of the viewer
+    if(mapLook::isGlowing(frameContext()))
+        farView::observeObject(frameContext(), world, obj, pos);
     if(!castShadow::isActive())
         return;
     // Cast shadows of the objects whose whole drawing casts with the foot of the node (their shadow bitmaps are left

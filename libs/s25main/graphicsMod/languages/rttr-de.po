@@ -2059,3 +2059,59 @@ msgstr "Platz 1 zeigen"
 #: libs/s25main/graphicsMod/colourbalance/ColourBalanceSlotRows.cpp
 msgid "slot 1 shown"
 msgstr "Platz 1 gezeigt"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view"
+msgstr "Weitzoom-Ansicht"
+
+#: libs/s25main/graphicsMod/farview
+msgid "View of the map far out (0 off, 1 transport, 2 military, 3 economy)"
+msgstr "Ansicht der Karte weit draußen (0 aus, 1 Transport, 2 Militär, 3 Wirtschaft)"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view military radius"
+msgstr "Weitzoom-Ansicht Militär, Reichweite"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Military view: reach of the strength of a building in nodes (2 to 12)"
+msgstr "Ansicht Militär: Reichweite der Stärke eines Gebäudes in Knoten (2 bis 12)"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view economy radius"
+msgstr "Weitzoom-Ansicht Wirtschaft, Radius"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Economy view: radius of the spot under a building in nodes (1 to 8)"
+msgstr "Ansicht Wirtschaft: Radius des Flecks unter einem Gebäude in Knoten (1 bis 8)"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Far view opacity"
+msgstr "Weitzoom-Ansicht Deckkraft"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Military and economy view: opacity in tens of per cent (1 to 10)"
+msgstr "Ansicht Militär und Wirtschaft: Deckkraft in Zehnteln (1 bis 10)"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Views of the far map"
+msgstr "Ansichten der Weitzoom-Karte"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Views of the far map with the switch at the top (0 off: the far map as without views, 1 on)"
+msgstr "Ansichten der Weitzoom-Karte mit dem Umschalter oben (0 aus: die Karte wie ohne Ansichten, 1 an)"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Map only"
+msgstr "Nur Karte"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Transport"
+msgstr "Transport"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Military"
+msgstr "Militär"
+
+#: libs/s25main/graphicsMod/farview
+msgid "Economy"
+msgstr "Wirtschaft"
