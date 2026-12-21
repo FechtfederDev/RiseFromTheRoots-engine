@@ -345,6 +345,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"terrain_lava_ground", 2, 2},
                                                                                  {"terrain_mountain_meadow", 0, 0},
                                                                                  {"terrain_mountain_meadow_size", 2, 2},
+                                                                                 {"mountain_look", 6, 6},
                                                                                  {"lava", 1, 1},
                                                                                  {"lava_style", 1, 1},
                                                                                  {"lava_bright", 1, 1},

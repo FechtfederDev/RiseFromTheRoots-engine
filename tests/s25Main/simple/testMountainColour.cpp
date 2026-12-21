@@ -27,9 +27,19 @@ constexpr std::array<std::array<Key, 4>, 3> KEYS = {{
     Key::mountain_colour_winter_brightness_percent, Key::mountain_colour_winter_contrast_percent}},
 }};
 constexpr unsigned NUM_VALUES = KEYS.size() * KEYS[0].size();
+/// The defaults per landscape, the values the player chose in the game: hue, saturation, brightness, contrast
+constexpr std::array<mc::Change, 3> DEFAULTS = {{{-3, 6, 5, -9}, {13, -10, 17, -1}, {0, 0, 17, 0}}};
 /// Bounds of L* in CIE Lab
 constexpr float MIN_LIGHTNESS = 0.f;
 constexpr float MAX_LIGHTNESS = 100.f;
+
+void checkChange(const mc::Change& change, const mc::Change& expected)
+{
+    BOOST_TEST(change.hueDeg == expected.hueDeg);
+    BOOST_TEST(change.saturationPercent == expected.saturationPercent);
+    BOOST_TEST(change.brightnessPercent == expected.brightnessPercent);
+    BOOST_TEST(change.contrastPercent == expected.contrastPercent);
+}
 
 struct DefaultsFixture
 {
@@ -48,14 +58,20 @@ struct DefaultsFixture
 
 BOOST_FIXTURE_TEST_SUITE(MountainColourSuite, DefaultsFixture)
 
-/// By default the colour is unchanged in every landscape, and the shader gets exactly the values it skips
-BOOST_AUTO_TEST_CASE(UnchangedByDefault)
+/// By default each landscape has the accepted values of the player, the game those of its landscape; all values 0
+/// give the shader exactly the values it skips
+BOOST_AUTO_TEST_CASE(ValuesOfThePlayerByDefault)
 {
     for(unsigned landscape = 0; landscape < KEYS.size(); landscape++)
     {
-        BOOST_TEST(mc::getChange(landscape).isNeutral());
-        graphicsMod::landscapeChoice::enterGame(landscape);
-        BOOST_TEST(mc::getChange().isNeutral());
+        BOOST_TEST_CONTEXT("landscape " << landscape)
+        {
+            checkChange(mc::getChange(landscape), DEFAULTS[landscape]);
+            graphicsMod::landscapeChoice::enterGame(landscape);
+            checkChange(mc::getChange(), DEFAULTS[landscape]);
+        }
+        for(const Key key : KEYS[landscape])
+            BOOST_TEST((reg::entry(key).status == reg::Status::Accepted));
     }
     const mc::Uniforms u = mc::getUniforms(mc::Change{}, mc::getContrastPivot(0));
     BOOST_TEST(u.hueCos == 1.f);
@@ -158,14 +174,18 @@ BOOST_AUTO_TEST_CASE(PageOfValues)
     });
     BOOST_TEST_REQUIRE((page != pages.end()));
     BOOST_TEST(page->values.size() == NUM_VALUES);
-    for(const auto& keys : KEYS)
+    for(unsigned landscape = 0; landscape < KEYS.size(); landscape++)
     {
-        for(const Key key : keys)
+        const mc::Change& expected = DEFAULTS[landscape];
+        const std::array<int, 4> defaults = {expected.hueDeg, expected.saturationPercent, expected.brightnessPercent,
+                                             expected.contrastPercent};
+        for(unsigned i = 0; i < KEYS[landscape].size(); i++)
         {
+            const Key key = KEYS[landscape][i];
             BOOST_TEST_INFO(reg::entry(key).key);
             BOOST_TEST(std::count(page->values.begin(), page->values.end(), key) == 1);
             BOOST_TEST(!graphicsMod::menu::findItem(key));
-            BOOST_TEST(reg::entry(key).defaultValue == 0);
+            BOOST_TEST(reg::entry(key).defaultValue == defaults[i]);
         }
     }
 }

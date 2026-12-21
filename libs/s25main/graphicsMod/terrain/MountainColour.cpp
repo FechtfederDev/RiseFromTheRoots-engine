@@ -40,7 +40,7 @@ namespace {
     }};
     /// Pivot of the contrast per landscape (greenland, wasteland, winter world): the mean L* of the rock as the terrain
     /// shader draws it (before the passes after it), measured on a mountain with its surroundings at zoom 2 with the
-    /// mountain look by landscape and all values of the colour 0
+    /// material on the green and the snowy mountains, the seam on the wasteland and all values of the colour 0
     constexpr std::array<float, 3> CONTRAST_PIVOTS = {{52.f, 33.f, 62.f}};
 
     unsigned toIndex(const unsigned landscape) { return landscape < KEYS.size() ? landscape : 0u; }

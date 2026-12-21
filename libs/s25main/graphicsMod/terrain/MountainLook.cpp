@@ -28,8 +28,9 @@ namespace {
       {3.f, 0.5f, 0.8f},
       {2.f, 1.8f, 1.f},
     }};
-    /// Stage of the automatic value per landscape (greenland, wasteland, winter), the judgement of the user
-    constexpr std::array<unsigned, 3> AUTO_STAGES = {2u, 1u, 2u};
+    /// Stage of the automatic value per landscape (greenland, wasteland, winter): the material only on the snowy
+    /// mountains, it makes the upper rock of the green ones pale and looks worse on the wasteland
+    constexpr std::array<unsigned, 3> AUTO_STAGES = {1u, 1u, 2u};
     /// Stones at the foot: density right at the rock (about one stone in every fourth cell of the pebbles there) and
     /// size (1: pebbles of 1 to 3 pixels; the stones rolled down are about twice that)
     constexpr float FOOT_STONE_DENSITY = 0.25f;

@@ -2,10 +2,13 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "graphicsMod/LandscapeChoice.h"
+#include "graphicsMod/Register.h"
 #include "graphicsMod/terrain/MapView.h"
 #include "graphicsMod/terrain/MountainLook.h"
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
+#include <array>
 
 using graphicsMod::MapIdx;
 using graphicsMod::MapLandscape;
@@ -180,16 +183,38 @@ BOOST_AUTO_TEST_CASE(StagesGrowInStrengthAndCalmTheSlopeLight)
     BOOST_TEST(mountainLook::getMaterial(mountainLook::MAX_STAGE + 1).contrast == light.contrast);
 }
 
-/// The automatic value shows the material on the green and the snowy mountains and only the seam on the wasteland;
+/// The automatic value shows the material on the snowy mountains and only the seam on the green and the wasteland ones;
 /// a landscape out of range counts as greenland
 BOOST_AUTO_TEST_CASE(AutomaticStageByLandscape)
 {
-    BOOST_TEST(mountainLook::getAutoStage(0) == 2u);
+    BOOST_TEST(mountainLook::getAutoStage(0) == 1u);
     BOOST_TEST(mountainLook::getAutoStage(1) == 1u);
     BOOST_TEST(mountainLook::getAutoStage(2) == 2u);
     BOOST_TEST(mountainLook::getAutoStage(7) == mountainLook::getAutoStage(0));
     for(unsigned landscape = 0; landscape < 3; landscape++)
         BOOST_TEST(mountainLook::getAutoStage(landscape) <= mountainLook::MAX_STAGE);
+}
+
+/// The automatic value is the accepted default: in a game the green and the wasteland mountains get the seam without
+/// the material, the snowy ones the material; outside of a game the greenland counts
+BOOST_AUTO_TEST_CASE(AcceptedDefaultByLandscape)
+{
+    namespace reg = graphicsMod::reg;
+    namespace landscapeChoice = graphicsMod::landscapeChoice;
+    reg::resetToDefaults();
+    const reg::Entry& entry = reg::entry(reg::Key::mountain_look);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
+    BOOST_TEST(entry.defaultValue == static_cast<int>(mountainLook::AUTO_VALUE));
+    landscapeChoice::leaveGame();
+    BOOST_TEST(mountainLook::getStage() == 1u);
+    const std::array<bool, 3> hasMaterial = {false, false, true};
+    for(unsigned landscape = 0; landscape < hasMaterial.size(); landscape++)
+    {
+        landscapeChoice::enterGame(landscape);
+        BOOST_TEST(mountainLook::hasSeam());
+        BOOST_TEST(mountainLook::hasMaterial() == hasMaterial[landscape]);
+    }
+    landscapeChoice::leaveGame();
 }
 
 BOOST_AUTO_TEST_SUITE_END()

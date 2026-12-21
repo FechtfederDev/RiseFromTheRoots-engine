@@ -26,7 +26,7 @@ namespace graphicsMod::mountainLook {
 constexpr unsigned MAX_STAGE = 5;
 constexpr unsigned AUTO_VALUE = 6;
 /// Stage the automatic value shows on a landscape (0 greenland, 1 wasteland, 2 winter; others as greenland): the
-/// material on the green and the snowy mountains, only the seam on the wasteland where the material looks worse
+/// material on the snowy mountains, only the seam on the green and the wasteland ones
 unsigned getAutoStage(unsigned landscape);
 /// Stage that applies (the automatic value resolved by the landscape of the game, greenland outside of a game)
 unsigned getStage();

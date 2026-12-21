@@ -62,7 +62,7 @@ void checkPageOfValues(const std::string& title, const K toggle, const std::vect
 
 BOOST_AUTO_TEST_SUITE(GraphicsModMenuItems)
 
-// The menu of the target picture: 75 items for the player in six groups, five for diagnosis
+// The menu of the target picture: 76 items for the player in six groups, five for diagnosis
 BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
 {
     using Items = std::vector<std::pair<std::string, std::string>>;
@@ -132,6 +132,7 @@ BOOST_AUTO_TEST_CASE(ItemsOfTheTargetPicture)
                             {"Water & coast", "Reflections"},
                             {"Mountains", "Snow"},
                             {"Mountains", "Cobble ground"},
+                            {"Mountains", "Mountain look"},
                             {"Mountains", "Lava"},
                             {"Mountains", "Lava look"},
                             {"Mountains", "Rocks in the lava"},
@@ -356,6 +357,25 @@ BOOST_AUTO_TEST_CASE(BankOfTheIceOnItsPageOfValues)
 BOOST_AUTO_TEST_CASE(RocksInTheLavaOnTheirPageOfValues)
 {
     checkPageOfValues("Rocks in the lava", K::lava_foot, {{K::lava_foot_ring, 80}});
+}
+
+// The colour of the mountains per landscape is accepted with the values of the player, sliders of its page under the
+// mountain look
+BOOST_AUTO_TEST_CASE(ColourOfTheMountainsOnItsPageOfValues)
+{
+    checkPageOfValues("Colour of the mountains", K::mountain_look,
+                      {{K::mountain_colour_hue_deg, -3},
+                       {K::mountain_colour_saturation_percent, 6},
+                       {K::mountain_colour_brightness_percent, 5},
+                       {K::mountain_colour_contrast_percent, -9},
+                       {K::mountain_colour_wasteland_hue_deg, 13},
+                       {K::mountain_colour_wasteland_saturation_percent, -10},
+                       {K::mountain_colour_wasteland_brightness_percent, 17},
+                       {K::mountain_colour_wasteland_contrast_percent, -1},
+                       {K::mountain_colour_winter_hue_deg, 0},
+                       {K::mountain_colour_winter_saturation_percent, 0},
+                       {K::mountain_colour_winter_brightness_percent, 17},
+                       {K::mountain_colour_winter_contrast_percent, 0}});
 }
 
 // The plan look of the views is accepted with values in units: sliders of the page of the views of the far map
