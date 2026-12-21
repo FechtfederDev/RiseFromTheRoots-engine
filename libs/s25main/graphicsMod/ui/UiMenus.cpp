@@ -11,6 +11,7 @@
 #include "UiOrnament.h"
 #include "UiSplash.h"
 #include "UiTheme.h"
+#include "UiTheme.internal.h"
 #include "WindowManager.h"
 #include "desktops/Desktop.h"
 #include "drivers/VideoDriverWrapper.h"
@@ -383,17 +384,6 @@ namespace {
     constexpr Seconds PLAN_DELAY(0.15f);
     constexpr Seconds PLAN_DURATION(2.4f);
 
-    struct Plan
-    {
-        /// The plan drawing is traced once, when it is first shown
-        std::optional<Clock::time_point> start;
-    };
-    Plan& plan()
-    {
-        static Plan p;
-        return p;
-    }
-
     /// Part of the animation from start that has passed (0..1): all of it for reproducible frames
     float getPassed(Clock::time_point start, Seconds delay, Seconds duration)
     {
@@ -459,12 +449,10 @@ bool drawMenuImage(const ITexture* image, const Rect& rect)
         return false;
     if(!uiMenus::drawTitle(uiPainter::toRectF(rect)))
         return false;
-    std::optional<Clock::time_point>& planStart = plan().start;
-    if(!planStart)
-        planStart = Clock::now();
+    const Clock::time_point planStart = detail::getPlanStart();
     const uiPainter::RectF desktop = uiPainter::toRectF(Rect(Position(0, 0), VIDEODRIVER.getRenderSize()));
     if(!chronicleMenu::draw(chronicleMenu::getRoom(desktop), getEntranceAlpha()))
-        uiMenus::drawPlan(uiMenus::getPlanRoom(desktop), easeInOut(getPassed(*planStart, PLAN_DELAY, PLAN_DURATION)),
+        uiMenus::drawPlan(uiMenus::getPlanRoom(desktop), easeInOut(getPassed(planStart, PLAN_DELAY, PLAN_DURATION)),
                           getEntranceAlpha());
     return true;
 }

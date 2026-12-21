@@ -9,6 +9,7 @@
 #include "UiFont.h"
 #include "UiOrnament.h"
 #include "UiPainter.h"
+#include "UiTheme.internal.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
 #include "graphicsMod/Register.h"
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
 
 namespace graphicsMod::uiTheme {
 
@@ -81,6 +83,8 @@ namespace {
         float entranceAlpha = 1.f;
         /// Downward shift inside an EntranceScope
         float entranceRise = 0.f;
+        /// The plan drawing of the main menu was first shown then
+        std::optional<Clock::time_point> planStart;
     };
     State& state()
     {
@@ -319,6 +323,16 @@ void restartEntrance()
 {
     state().entranceStart = Clock::now();
 }
+
+namespace detail {
+    Clock::time_point getPlanStart()
+    {
+        std::optional<Clock::time_point>& start = state().planStart;
+        if(!start)
+            start = Clock::now();
+        return *start;
+    }
+} // namespace detail
 
 float getEntranceAlpha()
 {
