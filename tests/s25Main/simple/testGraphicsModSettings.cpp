@@ -286,6 +286,7 @@ BOOST_AUTO_TEST_CASE(OldSettingsOfTheUserLoadTheSameValues)
                                                                                  {"hd_variants", 1, 1},
                                                                                  {"mill_sails_smooth", 3, 3},
                                                                                  {"flag_pace", 1, 1},
+                                                                                 {"wind_forest", 1, 1},
                                                                                  {"new_look", 1, 1},
                                                                                  {"ui_theme", 0, 0},
                                                                                  {"ui_menu_chronicle", 1, 1},

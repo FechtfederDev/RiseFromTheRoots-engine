@@ -45,7 +45,7 @@ struct Params
     /// Width of a gust across its way (nodes); the gusts follow each other at twice this distance
     float widthNodes = 9.f;
     /// Share of the lean the crown swings back beyond upright after the gust (0 .. 1)
-    float recoil = 0.3f;
+    float recoil = 0.12f;
     /// Brightening of the leaves in the middle of a gust (0 .. 1: share of their colour added at the top)
     float brighten = 0.5f;
     /// Mean time between two fronts of gusts (seconds); 0: the gusts never rest

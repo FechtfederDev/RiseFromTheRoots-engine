@@ -45,10 +45,11 @@ struct Quad
 
 BOOST_FIXTURE_TEST_SUITE(ForestWindSuite, Defaults)
 
-BOOST_AUTO_TEST_CASE(OffByDefaultAndWithHdGraphicsOnly)
+BOOST_AUTO_TEST_CASE(OnByDefaultWithHdGraphicsOnly)
 {
-    // Default 0: no tree leans, the picture is as before
-    BOOST_TEST(reg::entry(reg::Key::wind_forest).defaultValue == 0);
+    const reg::Entry& entry = reg::entry(reg::Key::wind_forest);
+    BOOST_TEST(entry.defaultValue == 1);
+    BOOST_TEST((entry.status == reg::Status::Accepted));
     // (the gusts all the time: an image is never calm)
     reg::set(reg::Key::wind_forest_gust_gap_s, 0);
     const auto isTreeInWind = [] {
@@ -56,25 +57,25 @@ BOOST_AUTO_TEST_CASE(OffByDefaultAndWithHdGraphicsOnly)
         return fw::currentSway().has_value();
     };
     fw::beginImage(true, 64, 64);
-    BOOST_TEST(!isTreeInWind());
-    reg::set(reg::Key::wind_forest, 1);
-    fw::beginImage(true, 64, 64);
     BOOST_TEST(isTreeInWind());
     // Outside of a tree nothing leans
     BOOST_TEST(!fw::currentSway().has_value());
-    // The graphics of the original
+    // The graphics of the original and the wind switched off
     fw::beginImage(false, 64, 64);
+    BOOST_TEST(!isTreeInWind());
+    reg::set(reg::Key::wind_forest, 0);
+    fw::beginImage(true, 64, 64);
     BOOST_TEST(!isTreeInWind());
 }
 
 BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
 {
-    // Defaults: lean 9 degrees, gusts 4 nodes per second, 9 nodes wide, swing back 30 %, brightening 50 %
+    // Defaults: lean 9 degrees, gusts 4 nodes per second, 9 nodes wide, swing back 12 %, brightening 50 %
     const fw::Params p = fw::getParams();
     BOOST_TEST(p.tiltDeg == 9.f);
     BOOST_TEST(p.speedNodesPerSec == 4.f);
     BOOST_TEST(p.widthNodes == 9.f);
-    BOOST_TEST(p.recoil == 0.3f);
+    BOOST_TEST(p.recoil == 0.12f);
     BOOST_TEST(p.brighten == 0.5f);
     BOOST_TEST(p.gapSeconds == 120.f);
     BOOST_TEST(p.trunkShare == 0.25f);
@@ -84,6 +85,12 @@ BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
     BOOST_TEST(fw::getParams().tiltDeg == 12.f);
     reg::set(reg::Key::wind_forest_gust_gap_s, 300);
     BOOST_TEST(fw::getParams().gapSeconds == 300.f);
+    // The values in units are accepted with the values of the player (sliders of the page of the wind)
+    for(const reg::Key key :
+        {reg::Key::wind_forest_tilt_deg, reg::Key::wind_forest_speed_nodes_s, reg::Key::wind_forest_width_nodes,
+         reg::Key::wind_forest_recoil_percent, reg::Key::wind_forest_brighten_percent, reg::Key::wind_forest_gust_gap_s,
+         reg::Key::wind_forest_trunk_percent})
+        BOOST_TEST((reg::entry(key).status == reg::Status::Accepted));
 }
 
 BOOST_AUTO_TEST_CASE(GustsComeNowAndThen)
