@@ -175,21 +175,67 @@ namespace {
     /// Stage of the far view in a view of the far view: the strongest stage of map_look
     constexpr unsigned FAR_VIEW_BLUEPRINT_STAGE = 3;
 
+    /// Stage of the far view far out while the views are on and none is chosen: the stage of map_look that leaves out
+    /// the effects only, the world keeps its colours and is drawn without the mask pass and the shadows that
+    /// are hardly seen far out
+    constexpr unsigned FAR_ZOOM_EFFECTS_STAGE = 1;
+
     /// Value of a switch looked up by its key, fallback without it (the far view has no effect then)
     int valueOf(const reg::Entry* entry, const int fallback)
     {
         return entry ? reg::value(reg::keyOf(*entry)) : fallback;
+    }
+
+    /// Stage of the setting map_look (0 without it)
+    int mapLookStage()
+    {
+        static const reg::Entry* const stage = reg::find("map_look");
+        return std::max(valueOf(stage, 0), 0);
+    }
+
+    /// Setting far_zoom_shadows (All without it)
+    FarZoomShadows getFarZoomShadows()
+    {
+        static const reg::Entry* const entry = reg::find("far_zoom_shadows");
+        constexpr int last = static_cast<int>(FarZoomShadows::GroundOnly);
+        return static_cast<FarZoomShadows>(std::clamp(valueOf(entry, 0), 0, last));
+    }
+
+    /// The views are on, none is chosen, the map look is on and far_zoom_shadows keeps less than all: far out the
+    /// effects are left out, over the zooms of the far zoom simplification
+    bool leavesOutEffectsOnly()
+    {
+        return farView::isEnabled() && !farView::showsView() && mapLookStage() > 0
+               && getFarZoomShadows() != FarZoomShadows::All;
+    }
+
+    /// Share a feature of the far zoom simplification keeps at zoom: 1 from FAR_ZOOM_FADE in, 0 from FAR_ZOOM_GONE out,
+    /// smooth in between
+    float getFarZoomKeep(const float zoom)
+    {
+        if(zoom >= FAR_ZOOM_FADE)
+            return 1.f;
+        const float t = std::clamp((zoom - FAR_ZOOM_GONE) / (FAR_ZOOM_FADE - FAR_ZOOM_GONE), 0.f, 1.f);
+        return t * t * (3.f - 2.f * t);
     }
 } // namespace
 
 unsigned FrameContext::farViewStage() const
 {
     // A view takes the whole map at every zoom, at the strongest stage; the views on, none chosen is the map as it is,
-    // the zoom starts no view
+    // the zoom starts no view, only its effects are left out far out (leavesOutEffectsOnly)
     if(farView::isEnabled())
-        return farView::showsView() ? FAR_VIEW_BLUEPRINT_STAGE : 0;
-    static const reg::Entry* const stage = reg::find("map_look");
-    return static_cast<unsigned>(std::max(valueOf(stage, 0), 0));
+    {
+        if(farView::showsView())
+            return FAR_VIEW_BLUEPRINT_STAGE;
+        return leavesOutEffectsOnly() ? FAR_ZOOM_EFFECTS_STAGE : 0;
+    }
+    return static_cast<unsigned>(mapLookStage());
+}
+
+FarZoomShadows FrameContext::farZoomShadows() const
+{
+    return leavesOutEffectsOnly() ? getFarZoomShadows() : FarZoomShadows::All;
 }
 
 FarViewRange FrameContext::farViewRange() const
@@ -204,6 +250,8 @@ FarViewRange FrameContext::farViewRange() const
 
 float FrameContext::farViewShare() const
 {
+    if(leavesOutEffectsOnly())
+        return 1.f - getFarZoomKeep(world.zoom);
     if(farView::isEnabled())
         return farView::showsView() ? 1.f : 0.f;
     return farViewStage() == 0 ? 0.f : getFarViewShare(world.zoom, farViewRange());
@@ -220,14 +268,14 @@ float FrameContext::farViewGlowShare() const
 
 float FrameContext::farZoomKeep(unsigned level) const
 {
-    if(farViewStage() > 0)
+    // (leaving out the effects only, the features follow the far zoom simplification as without the far view)
+    if(farViewStage() > 0 && !leavesOutEffectsOnly())
         return farViewKeep();
     // (the switch is looked up by its key: without it, e.g. after it was removed, nothing is simplified)
     static const reg::Entry* const entry = reg::find("far_zoom_lod");
     if(!entry || world.zoom >= FAR_ZOOM_FADE || reg::value(reg::keyOf(*entry)) < static_cast<int>(level))
         return 1.f;
-    const float t = std::clamp((world.zoom - FAR_ZOOM_GONE) / (FAR_ZOOM_FADE - FAR_ZOOM_GONE), 0.f, 1.f);
-    return t * t * (3.f - 2.f * t);
+    return getFarZoomKeep(world.zoom);
 }
 
 namespace detail {

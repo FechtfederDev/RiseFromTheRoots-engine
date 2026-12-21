@@ -210,13 +210,42 @@ BOOST_AUTO_TEST_CASE(WithTheViewsTheZoomStartsNoLookButAViewTakesTheWholeMap)
 {
     reg::set(reg::Key::far_view, 1);
     reg::set(reg::Key::map_look, 3);
-    // No view chosen: far out the map is as it is
+    // No view chosen, far_zoom_shadows at its default: the map is as it is with all effects at every zoom
     BOOST_TEST(contextAt(0.5f).farViewStage() == 0u);
     BOOST_TEST(contextAt(0.5f).farViewShare() == 0.f);
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::All));
+    // far_zoom_shadows on: far out the map keeps its colours and glows nowhere, only the effects are left out
+    // over the zooms of the far zoom simplification (stage 1): nothing changes from FAR_ZOOM_FADE in
+    reg::set(reg::Key::far_zoom_shadows, 2);
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::CastShadows));
+    reg::set(reg::Key::far_zoom_shadows, 3);
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::GroundOnly));
+    reg::set(reg::Key::far_zoom_shadows, 1);
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::None));
+    BOOST_TEST(contextAt(0.5f).farViewStage() == 1u);
+    BOOST_TEST(contextAt(0.5f).farViewShare() == 1.f);
+    BOOST_TEST(contextAt(0.5f).farViewGlowShare() == 0.f);
     BOOST_TEST(!mapLook::isGlowing(contextAt(0.5f)));
+    BOOST_TEST(!mapLook::isColouring(contextAt(0.5f)));
+    for(const float zoom : {frame::FAR_ZOOM_FADE, 1.f, 3.f})
+        BOOST_TEST(contextAt(zoom).farViewShare() == 0.f);
+    BOOST_TEST(contextAt(0.7f).farViewShare() > 0.f);
+    BOOST_TEST(contextAt(0.7f).farViewShare() < 1.f);
+    // The features follow far_zoom_lod as without the far view
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(1) == 1.f);
+    reg::set(reg::Key::far_zoom_lod, 2);
+    BOOST_TEST(contextAt(0.5f).farZoomKeep(2) == 0.f);
+    reg::set(reg::Key::far_zoom_lod, 0);
+    // The map look off: the effects stay at every zoom
+    reg::set(reg::Key::map_look, 0);
+    BOOST_TEST(contextAt(0.5f).farViewStage() == 0u);
+    BOOST_TEST(contextAt(0.5f).farViewShare() == 0.f);
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::All));
+    reg::set(reg::Key::map_look, 3);
     // A view takes the whole map at every zoom
     reg::set(reg::Key::far_view_sites, 1);
     reg::set(reg::Key::far_view_mode, 2);
+    BOOST_TEST((contextAt(0.5f).farZoomShadows() == frame::FarZoomShadows::All));
     for(const float zoom : {0.5f, 1.f, 3.f})
     {
         BOOST_TEST(contextAt(zoom).farViewShare() == 1.f);

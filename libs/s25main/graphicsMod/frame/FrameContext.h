@@ -157,6 +157,15 @@ FarViewRange getFarViewGlowRange(const FarViewRange& range);
 /// the zoom in between (each step of the wheel changes it by as much)
 float getFarViewShare(float zoom, const FarViewRange& range);
 
+/// What the shadows keep far out with the views on and none chosen (setting far_zoom_shadows, in its order)
+enum class FarZoomShadows
+{
+    All,         ///< all effects of the look as near
+    None,        ///< the effects left out: no mask pass, no cast shadows, no shadows of the objects
+    CastShadows, ///< the cast shadows stay on the ground and the objects, without the mask pass
+    GroundOnly   ///< the cast shadows stay on the ground only, without the mask pass
+};
+
 struct FrameContext
 {
     /// A look package is loaded (worldLook::load)
@@ -193,12 +202,18 @@ struct FrameContext
     /// below the level, 0 far out (zoom <= FAR_ZOOM_GONE), smooth in between. While the far view is on, its keep for
     /// every level (farViewKeep).
     float farZoomKeep(unsigned level) const;
-    /// Stage of the far view (setting map_look, looked up by its key: 0 without it)
+    /// Stage of the far view (setting map_look, looked up by its key: 0 without it). With the views on (far_view) the
+    /// strongest stage in a view, without one 1 while map_look and far_zoom_shadows are on: far out the effects are
+    /// left out, the world keeps its colours
     unsigned farViewStage() const;
+    /// What the shadows keep far out where the views are on, none is chosen and the map look is on (setting
+    /// far_zoom_shadows, looked up by its key); All everywhere else
+    FarZoomShadows farZoomShadows() const;
     /// Zooms where the far view starts and is full in the view drawn now (getFarViewRange with the settings
     /// map_look_exponent and map_look_onset, their defaults without them)
     FarViewRange farViewRange() const;
-    /// Share of the far view at the zoom of the view drawn now (getFarViewShare in farViewRange), 0 while it is off
+    /// Share of the far view at the zoom of the view drawn now (getFarViewShare in farViewRange), 0 while it is off.
+    /// With the views on: 1 in a view, without one (stage 1) 0 from FAR_ZOOM_FADE in and 1 from FAR_ZOOM_GONE out
     float farViewShare() const;
     /// Share of the glow of the far view: as farViewShare in its glow range (getFarViewGlowRange)
     float farViewGlowShare() const;
