@@ -1,0 +1,286 @@
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "iwGraphicsMod.h"
+#include "Loader.h"
+#include "Settings.h"
+#include "controls/ctrlButton.h"
+#include "controls/ctrlGroup.h"
+#include "controls/ctrlOptionGroup.h"
+#include "controls/ctrlText.h"
+#include "graphicsMod/GraphicsModMenu.h"
+#include "graphicsMod/GraphicsModSwitches.h"
+#include "helpers/toString.h"
+#include "gameData/const_gui_ids.h"
+#include "s25util/colors.h"
+#include <algorithm>
+#include <mygettext/mygettext.h>
+#include <vector>
+
+namespace menu = graphicsMod::menu;
+namespace switches = graphicsMod::switches;
+
+namespace {
+enum
+{
+    ID_grpGroups = 1,
+    ID_btDefaults,
+    ID_txtHint,
+    ID_grpCategory = 10, // + group
+    ID_txtRow = 100,     // + index of the item
+    ID_grpRow = 1000,    // + index of the item
+    ID_btRowValue0 = 0,  // + value: the buttons of a row
+    ID_btGroup0 = 0      // + group: the buttons of the groups
+};
+
+constexpr unsigned rowHeight = 25;
+constexpr unsigned ctrlHeight = 22;
+constexpr int left = 15;
+constexpr int top = 30;
+constexpr Extent groupButtonSize(125, ctrlHeight);
+constexpr int contentX = left + groupButtonSize.x + 12;
+constexpr int stagesX = contentX + 235;
+constexpr unsigned levelButtonWidth = 28;
+constexpr unsigned onOffButtonWidth = 46;
+constexpr unsigned buttonSpacing = 2;
+constexpr int right = left;
+/// Group shown above the others (Neue Optik, Farbwelt)
+constexpr unsigned topGroup = 0;
+
+unsigned getGroupOf(const menu::Item& item)
+{
+    return menu::getGroupIndex(item.group);
+}
+
+/// Rows per group
+std::vector<unsigned> countRows()
+{
+    std::vector<unsigned> rows(menu::getGroups().size(), 0u);
+    for(const menu::Item& item : menu::getItems())
+        ++rows[getGroupOf(item)];
+    return rows;
+}
+
+Extent getWindowSize()
+{
+    const auto rows = countRows();
+    unsigned maxRows = 0, numGroups = 0;
+    for(unsigned g = topGroup + 1; g < rows.size(); g++)
+    {
+        maxRows = std::max(maxRows, rows[g]);
+        if(rows[g] > 0)
+            numGroups++;
+    }
+    const unsigned contentTop = top + rows[topGroup] * rowHeight + 10;
+    const unsigned bottom = contentTop + std::max(maxRows, numGroups) * rowHeight + 8;
+    // Room for the item with the most stages (at least 5)
+    unsigned maxStages = 5;
+    for(const menu::Item& item : menu::getItems())
+        maxStages = std::max(maxStages, static_cast<unsigned>(menu::getStages(item).size()));
+    const unsigned width = stagesX + maxStages * (levelButtonWidth + buttonSpacing) + right;
+    return Extent(width, bottom + ctrlHeight + 12);
+}
+
+std::string getStageName(const menu::Item& item, unsigned value)
+{
+    if(item.kind == menu::Kind::OnOff || (value == 0 && item.kind == menu::Kind::Stages && !item.leads.empty()))
+        return value ? _("On") : _("Off");
+    return helpers::toString(value);
+}
+
+std::string getStageTooltip(const menu::Item& item, unsigned value)
+{
+    std::string tooltip = menu::getLabel(item) + ": " + getStageName(item, value);
+    // The keys of the settings file it sets (and the docs, the scenes and the control channel use)
+    const int stageKeyValue = graphicsMod::reg::entry(item.stageKey).onValue;
+    bool saved = false;
+    for(const auto& row : menu::getRowValues(item, value, stageKeyValue))
+    {
+        const graphicsMod::reg::Entry& e = graphicsMod::reg::entry(row.first);
+        tooltip += std::string("\n") + e.key + "=" + helpers::toString(row.second);
+        saved = saved || e.saved;
+    }
+    if(!saved)
+        tooltip += std::string("\n") + _("Like the key, not saved");
+    return tooltip;
+}
+
+/// Value of the item with the defaults of the register
+unsigned getDefault(const menu::Item& item)
+{
+    return menu::getValue(item, [](graphicsMod::reg::Key key) { return graphicsMod::reg::entry(key).defaultValue; });
+}
+
+ctrlOptionGroup* getRowGroup(Window& wnd, unsigned index)
+{
+    const menu::Item& item = menu::getItems()[index];
+    if(getGroupOf(item) == topGroup)
+        return wnd.getCtrl<ctrlOptionGroup>(ID_grpRow + index);
+    return wnd.getCtrl<ctrlGroup>(ID_grpCategory + getGroupOf(item))->getCtrl<ctrlOptionGroup>(ID_grpRow + index);
+}
+
+ctrlText* getRowText(Window& wnd, unsigned index)
+{
+    const menu::Item& item = menu::getItems()[index];
+    if(getGroupOf(item) == topGroup)
+        return wnd.getCtrl<ctrlText>(ID_txtRow + index);
+    return wnd.getCtrl<ctrlGroup>(ID_grpCategory + getGroupOf(item))->getCtrl<ctrlText>(ID_txtRow + index);
+}
+
+/// Checks the button of the stage
+void showStage(ctrlOptionGroup& stages, const unsigned value)
+{
+    // The control channel and the scenes may set a stage the menu does not show: then no button is checked
+    auto* button = stages.getCtrl<ctrlButton>(ID_btRowValue0 + value);
+    if(!button)
+    {
+        for(ctrlButton* other : stages.getCtrls<ctrlButton>())
+            other->setChecked(false);
+    } else if(!button->getCheck())
+        stages.setSelection(ID_btRowValue0 + value);
+}
+} // namespace
+
+iwGraphicsMod::iwGraphicsMod()
+    : IngameWindow(CGI_GRAPHICS_MOD, IngameWindow::posLastOrCenter, getWindowSize(), _("Graphics mod (development)"),
+                   LOADER.getImageN("resource", 41)),
+      shownGroup_(0)
+{
+    const auto& items = menu::getItems();
+    const auto& groupNames = menu::getGroups();
+    const auto rows = countRows();
+
+    // Items of the top group above the others
+    DrawPoint pos(left, top);
+    for(unsigned i = 0; i < items.size(); i++)
+    {
+        if(getGroupOf(items[i]) != topGroup)
+            continue;
+        addRow(*this, i, pos);
+        pos.y += rowHeight;
+    }
+    const int contentTop = pos.y + 10;
+
+    // Groups on the left, their items on the right (one group shown)
+    ctrlOptionGroup* groups = addOptionGroup(ID_grpGroups, GroupSelectType::Check);
+    std::vector<DrawPoint> rowPos(groupNames.size());
+    DrawPoint groupPos(left, contentTop);
+    for(unsigned g = topGroup + 1; g < groupNames.size(); g++)
+    {
+        rowPos[g] = DrawPoint(contentX, contentTop);
+        if(rows[g] == 0)
+            continue;
+        groups->addTextButton(ID_btGroup0 + g, groupPos, groupButtonSize, TextureColor::Green2,
+                              menu::getGroupName(groupNames[g]), NormalFont);
+        addGroup(ID_grpCategory + g)->setVisible(false);
+        if(shownGroup_ == 0)
+            shownGroup_ = g;
+        groupPos.y += rowHeight;
+    }
+    for(unsigned i = 0; i < items.size(); i++)
+    {
+        const unsigned g = getGroupOf(items[i]);
+        if(g == topGroup)
+            continue;
+        addRow(*getCtrl<ctrlGroup>(ID_grpCategory + g), i, rowPos[g]);
+        rowPos[g].y += rowHeight;
+    }
+
+    const int bottom = getSize().y - ctrlHeight - 12;
+    addTextButton(ID_btDefaults, DrawPoint(left, bottom), groupButtonSize, TextureColor::Red1, _("Defaults"),
+                  NormalFont, _("All saved switches to their default"));
+    addText(ID_txtHint, DrawPoint(contentX, bottom + 4), _("Acts at once, saved in [graphics_mod]"), COLOR_GREY,
+            FontStyle{}, NormalFont);
+
+    if(shownGroup_ != 0)
+    {
+        groups->setSelection(ID_btGroup0 + shownGroup_);
+        showGroup(shownGroup_);
+    }
+    updateRows();
+}
+
+void iwGraphicsMod::addRow(Window& parent, unsigned index, const DrawPoint& pos)
+{
+    const menu::Item& item = menu::getItems()[index];
+    parent.addText(ID_txtRow + index, pos + DrawPoint(0, 4), menu::getLabel(item),
+                   menu::isAvailable(item) ? COLOR_YELLOW : COLOR_GREY, FontStyle{}, NormalFont);
+    ctrlOptionGroup* stages = parent.addOptionGroup(ID_grpRow + index, GroupSelectType::Check);
+    const bool onOff = item.kind == menu::Kind::OnOff;
+    DrawPoint btPos(stagesX, pos.y);
+    const unsigned defaultValue = getDefault(item);
+    // The stages of the item, labelled with their value (the stage key in the settings, scenes and docs)
+    for(const unsigned value : menu::getStages(item))
+    {
+        const unsigned width = onOff || getStageName(item, value).size() > 2 ? onOffButtonWidth : levelButtonWidth;
+        // The default stage is green, so it is visible without a tooltip (touch screens)
+        stages->addTextButton(ID_btRowValue0 + value, btPos, Extent(width, ctrlHeight),
+                              value == defaultValue ? TextureColor::Green1 : TextureColor::Grey,
+                              getStageName(item, value), NormalFont, getStageTooltip(item, value));
+        btPos.x += width + buttonSpacing;
+    }
+    showStage(*stages, menu::getCurrent(item));
+}
+
+void iwGraphicsMod::msgOptionGroupChange(const unsigned ctrl_id, const unsigned selection)
+{
+    if(ctrl_id == ID_grpGroups)
+        showGroup(selection - ID_btGroup0);
+    else if(ctrl_id >= ID_grpRow && ctrl_id < ID_grpRow + menu::getItems().size())
+        setItem(ctrl_id - ID_grpRow, selection - ID_btRowValue0);
+}
+
+void iwGraphicsMod::msgGroupOptionGroupChange(unsigned /*group_id*/, const unsigned ctrl_id, const unsigned selection)
+{
+    if(ctrl_id >= ID_grpRow && ctrl_id < ID_grpRow + menu::getItems().size())
+        setItem(ctrl_id - ID_grpRow, selection - ID_btRowValue0);
+}
+
+void iwGraphicsMod::msgButtonClick(const unsigned ctrl_id)
+{
+    if(ctrl_id != ID_btDefaults)
+        return;
+    switches::restoreDefaults(SETTINGS.getGraphicsMod());
+    SETTINGS.save();
+    updateRows();
+}
+
+void iwGraphicsMod::msgPaintBefore()
+{
+    IngameWindow::msgPaintBefore();
+    updateRows();
+}
+
+void iwGraphicsMod::setItem(const unsigned index, const unsigned value)
+{
+    const menu::Item& item = menu::getItems()[index];
+    menu::set(item, SETTINGS.getGraphicsMod(), value);
+    if(std::any_of(item.keys.begin(), item.keys.end(),
+                   [](graphicsMod::reg::Key key) { return graphicsMod::reg::entry(key).saved; }))
+        SETTINGS.save();
+    updateRows();
+}
+
+void iwGraphicsMod::showGroup(const unsigned group)
+{
+    shownGroup_ = group;
+    for(unsigned g = topGroup + 1; g < menu::getGroups().size(); g++)
+    {
+        if(auto* grp = getCtrl<ctrlGroup>(ID_grpCategory + g))
+            grp->setVisible(g == group);
+    }
+}
+
+void iwGraphicsMod::updateRows()
+{
+    const auto& items = menu::getItems();
+    for(unsigned i = 0; i < items.size(); i++)
+    {
+        const unsigned g = getGroupOf(items[i]);
+        if(g != topGroup && g != shownGroup_)
+            continue;
+        showStage(*getRowGroup(*this, i), menu::getCurrent(items[i]));
+        getRowText(*this, i)->setTextColor(menu::isAvailable(items[i]) ? COLOR_YELLOW : COLOR_GREY);
+    }
+}

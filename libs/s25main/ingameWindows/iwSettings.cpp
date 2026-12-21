@@ -12,6 +12,9 @@
 #include "driver/VideoInterface.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "enum_cast.hpp"
+#include "graphicsMod/ColourWorld.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/NewLook.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "iwMsgbox.h"
@@ -34,13 +37,16 @@ enum
     ID_cbMapScrollMode,
     ID_cbSmartCursor,
     ID_cbStatisticScale,
+    ID_cbNewLook,
+    ID_txtColourWorld,
+    ID_cbColourWorld,
     ID_btApply,
     ID_btAbort,
 };
 } // namespace
 
 iwSettings::iwSettings()
-    : IngameWindow(CGI_SETTINGS, IngameWindow::posLastOrCenter, Extent(370, 254), _("Settings"),
+    : IngameWindow(CGI_SETTINGS, IngameWindow::posLastOrCenter, Extent(370, 316), _("Settings"),
                    LOADER.getImageN("resource", 41), false)
 {
     // Controls are in 2 columns, the left might be the label for the control on the right
@@ -102,6 +108,30 @@ iwSettings::iwSettings()
       _("Scroll opposite (Map moves in the opposite direction the mouse is moved when scrolling/panning.)"));
     cbMapScrollMode->addItem(_("Grab and drag (Map moves with your cursor when scrolling/panning.)"));
     cbMapScrollMode->setSelection(static_cast<int>(SETTINGS.interface.mapScrollMode));
+
+    curPos.y += ctrlSize.y + 10;
+    // Main switch of the new look (graphics mod): acts at once, without Apply, like the all key. Without
+    // anything to show (no HD package) the game is the original and the entry is read only.
+    const bool newLookAvailable = graphicsMod::newLook::isAvailable();
+    addCheckBox(ID_cbNewLook, curPos, cbSize, TextureColor::Grey, graphicsMod::newLook::getTitle(false), NormalFont,
+                !newLookAvailable)
+      ->setChecked(newLookAvailable && graphicsMod::newLook::isOn())
+      ->setTooltip(graphicsMod::newLook::getTooltip(newLookAvailable));
+    // Colour world of the new look (graphics mod): acts at once like the main switch. Read only without a look
+    // package with its moods. A mood without an entry (developer setting) selects nothing. Above the check boxes, so
+    // that its list stays inside the window.
+    curPos.y += cbSize.y + 3;
+    {
+        namespace cw = graphicsMod::colourWorld;
+        const bool available = cw::isAvailable();
+        addText(ID_txtColourWorld, curPos, cw::getTitle(true), COLOR_YELLOW, FontStyle{}, NormalFont);
+        ctrlComboBox* cbColourWorld = addComboBox(ID_cbColourWorld, curPos + rightColOffset, ctrlSize,
+                                                  TextureColor::Grey, NormalFont, 100, !available);
+        for(const cw::Value value : {cw::Value::Original, cw::Value::European, cw::Value::Autumn})
+            cbColourWorld->addItem(cw::getName(value));
+        if(const auto current = cw::getCurrent())
+            cbColourWorld->setSelection(static_cast<unsigned>(*current));
+    }
 
     curPos.y += ctrlSize.y + 10;
     addCheckBox(ID_cbSmartCursor, curPos, cbSize, TextureColor::Grey, _("Smart Cursor"), NormalFont, false)
@@ -166,16 +196,29 @@ void iwSettings::msgButtonClick(unsigned ctrl_id)
     }
 }
 
-void iwSettings::msgComboSelectItem(const unsigned ctrl_id, const unsigned /*selection*/)
+void iwSettings::msgComboSelectItem(const unsigned ctrl_id, const unsigned selection)
 {
+    if(ctrl_id == ID_cbColourWorld)
+    {
+        // Acts at once, without Apply (graphics mod)
+        graphicsMod::colourWorld::set(static_cast<graphicsMod::colourWorld::Value>(selection),
+                                      SETTINGS.getGraphicsMod());
+        return;
+    }
     // Handle on apply and just disable closing the window without the buttons (apply/discard)
     closeBehavior_ = CloseBehavior::Custom;
     if(ctrl_id == ID_cbDisplayMode)
         updateResolutionGroups();
 }
 
-void iwSettings::msgCheckboxChange(const unsigned /*ctrl_id*/, const bool /*checked*/)
+void iwSettings::msgCheckboxChange(const unsigned ctrl_id, const bool checked)
 {
+    if(ctrl_id == ID_cbNewLook)
+    {
+        graphicsMod::newLook::setOn(checked);
+        SETTINGS.getGraphicsMod().set(graphicsMod::reg::Key::new_look, checked);
+        return;
+    }
     // Handle on apply and just disable closing the window without the buttons (apply/discard)
     closeBehavior_ = CloseBehavior::Custom;
 }

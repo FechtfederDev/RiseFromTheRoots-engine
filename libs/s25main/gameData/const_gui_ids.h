@@ -25,6 +25,7 @@ enum GUI_ID : unsigned
     CGI_DISTRIBUTION,
     CGI_ECONOMICPROGRESS,
     CGI_ENDGAME,
+    CGI_GRAPHICS_MOD, /// Developer menu of the graphics mod (iwGraphicsMod)
     CGI_HELP,
     CGI_INPUTWINDOW,
     CGI_INVENTORY,

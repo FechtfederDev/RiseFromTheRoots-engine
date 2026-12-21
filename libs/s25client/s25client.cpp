@@ -16,6 +16,15 @@
 #include "drivers/AudioDriverWrapper.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "files.h"
+#include "graphicsMod/GraphicsModMenu.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/GraphicsModSwitches.h"
+#include "graphicsMod/NewLook.h"
+#include "graphicsMod/OverlayFont.h"
+#include "graphicsMod/Register.h"
+#include "graphicsMod/WallLight.h"
+#include "graphicsMod/WorldLook.h"
+#include "hd/HdAssets.h"
 #include "helpers/format.hpp"
 #include "mygettext/mygettext.h"
 #include "ogl/glAllocator.h"
@@ -455,6 +464,42 @@ int runProgram(po::variables_map& options)
         if(options.count("control") && !capture::start(options["control"].as<std::string>()))
             return 1;
 
+        // HD graphics: --hd or the package from the settings of the graphics mod. The soft player color is part of the
+        // textures made from it.
+        const std::string hdPackage =
+          options.count("hd") ? options["hd"].as<std::string>() : SETTINGS.getGraphicsMod().hdPackage;
+        hdAssets::setPlayerSmooth(
+          static_cast<unsigned>(SETTINGS.getGraphicsMod().get(graphicsMod::reg::Key::hd_player_smooth)));
+        if(!hdPackage.empty() && !hdAssets::load(hdPackage))
+            return 1;
+
+        // Font of the texts over the buildings: --overlay-font or the folder from the settings; without a usable
+        // folder the original font stays (only an explicit option that cannot be loaded is an error)
+        if(options.count("overlay-font"))
+        {
+            if(!graphicsMod::overlayFont::load(options["overlay-font"].as<std::string>()))
+                return 1;
+        } else if(!SETTINGS.getGraphicsMod().overlayFont.empty())
+            graphicsMod::overlayFont::load(SETTINGS.getGraphicsMod().overlayFont);
+
+        // World look: --look or the package from the settings of the graphics mod. Without a usable package the
+        // world is drawn as before; only an explicit --look that cannot be loaded is an error.
+        if(options.count("look"))
+        {
+            if(!graphicsMod::worldLook::load(options["look"].as<std::string>()))
+                return 1;
+        } else if(!SETTINGS.getGraphicsMod().lookPackage.empty())
+            graphicsMod::worldLook::load(SETTINGS.getGraphicsMod().lookPackage);
+
+        // Every switch of the graphics mod from the settings, each with the function of its line in the table
+        // (graphicsMod::switches), then the main switch of the new look. --shaders: the shaders of the world also
+        // without a look package.
+        graphicsMod::switches::applyAtStart(SETTINGS.getGraphicsMod());
+        graphicsMod::newLook::applyAtStart(SETTINGS.getGraphicsMod());
+        if(options.count("shaders"))
+            graphicsMod::worldLook::setShadersWithoutPackage(true);
+        graphicsMod::wallLight::setK(SETTINGS.getGraphicsMod().wallLightK);
+
         if(options.count("map"))
         {
             std::vector<std::string> aiPlayers;
@@ -515,7 +560,12 @@ int main(int argc, char** argv)
         ("ai", po::value<std::vector<std::string>>(),"AI player(s) to add")
         ("autostart", "Start the given map as single player game without lobby interaction")
         ("control", po::value<std::string>(), "Capture mode: deterministic game controlled via this Unix socket")
+        ("hd", po::value<std::string>(), "HD graphics from this package folder (hd.json), toggled with F6")
+        ("look", po::value<std::string>(), "Shade the game world with this look package (look.json)")
+        ("overlay-font", po::value<std::string>(), "Free font for the texts over the buildings (font folder)")
+        ("shaders", "Shaders of the world (water, terrain, coast, lava) also without a look package, F7 switches them")
         ("version", "Show version information and exit")
+        ("list-switches", "Print the switches of the graphics mod as JSON and exit")
         ("convert-sounds", "Convert sounds and exit")
         ;
     // clang-format on
@@ -543,6 +593,11 @@ int main(int argc, char** argv)
     if(options.count("version"))
     {
         bnw::cout << getProgramDescription() << std::endl;
+        return 0;
+    }
+    if(options.count("list-switches"))
+    {
+        graphicsMod::menu::writeJson(bnw::cout, GraphicsModSettings::getOtherDefaults());
         return 0;
     }
 

@@ -24,6 +24,9 @@
 #include "controls/ctrlText.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "graphicsMod/ModKeys.h"
+#include "graphicsMod/NewLook.h"
+#include "graphicsMod/SwitchNotice.h"
 #include "helpers/format.hpp"
 #include "helpers/strUtils.h"
 #include "helpers/toString.h"
@@ -39,6 +42,7 @@
 #include "ingameWindows/iwDistribution.h"
 #include "ingameWindows/iwEconomicProgress.h"
 #include "ingameWindows/iwEndgame.h"
+#include "ingameWindows/iwGraphicsMod.h"
 #include "ingameWindows/iwHQ.h"
 #include "ingameWindows/iwHarborBuilding.h"
 #include "ingameWindows/iwInventory.h"
@@ -200,6 +204,7 @@ dskGameInterface::~dskGameInterface()
         deletePtr(border);
     GAMECLIENT.removeInterface(this);
     LOBBYCLIENT.removeListener(this);
+    graphicsMod::switchNotice::clear();
 }
 
 void dskGameInterface::setActive(bool activate)
@@ -491,6 +496,9 @@ void dskGameInterface::msgPaintAfter()
                          COLOR_YELLOW);
         iconPos -= DrawPoint(magnifierImg->getWidth() + 4, 0);
     }
+
+    // Last, above the windows: short notice after a key of the graphics mod
+    graphicsMod::switchNotice::draw();
 }
 
 bool dskGameInterface::contextClick(const MouseCoords& mc)
@@ -802,6 +810,24 @@ bool dskGameInterface::msgRightUp(const MouseCoords& /*mc*/) //-V524
 
 bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
 {
+    // Developer menu of the graphics mod (setting dev_menu): the HD key opens and closes it instead
+    if(graphicsMod::modKeys::opensMenu(ke, SETTINGS.getGraphicsMod(), graphicsMod::newLook::isAvailable()))
+    {
+        WINDOWMANAGER.toggleWindow(std::make_unique<iwGraphicsMod>());
+        cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
+        return true;
+    }
+    // Keys of the graphics mod (graphicsMod::modKeys, keys from its settings), only while it has something to switch
+    // for the key. They are none of the keys handled below, but may be F6/F7 of the cheat mode, so they come first.
+    const std::string modNotice = graphicsMod::modKeys::onKey(ke, SETTINGS.getGraphicsMod());
+    if(!modNotice.empty())
+    {
+        graphicsMod::switchNotice::show(modNotice);
+        // Like any other special key it ends a cheat code being typed
+        cheatCommandTracker_.onKeyEvent(KeyEvent(KeyType::Invalid));
+        return true;
+    }
+
     cheatCommandTracker_.onKeyEvent(ke);
 
     switch(ke.kt)

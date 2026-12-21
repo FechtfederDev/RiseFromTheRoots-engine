@@ -19,6 +19,9 @@
 #include "drivers/AudioDriverWrapper.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "dskMainMenu.h"
+#include "graphicsMod/ColourWorld.h"
+#include "graphicsMod/GraphicsModSettings.h"
+#include "graphicsMod/NewLook.h"
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "helpers/mathFuncs.h"
@@ -88,6 +91,8 @@ enum
     ID_txtVideoDriver,
     ID_cbVideoDriver,
     ID_grpOptTextures,
+    ID_grpNewLook,
+    ID_grpColourWorld,
     ID_txtGuiScale,
     ID_cbGuiScale,
     ID_txtAudioDriver,
@@ -383,6 +388,44 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
+    // Main switch of the new look (graphics mod). Without anything to show (no HD package) the game is the
+    // original: the buttons are disabled.
+    {
+        auto& grpNewLook = addOnOffOption(*groupGraphics, curPos, ID_grpNewLook, graphicsMod::newLook::getTitle(true),
+                                          graphicsMod::newLook::isAvailable() && graphicsMod::newLook::isOn());
+        if(!graphicsMod::newLook::isAvailable())
+        {
+            grpNewLook.getCtrl<ctrlButton>(ID_btOn)->setEnabled(false);
+            grpNewLook.getCtrl<ctrlButton>(ID_btOff)->setEnabled(false);
+        }
+    }
+    curPos.y += rowHeight;
+
+    // Colour world of the new look (graphics mod), right under the main switch: one button per value (the ID is
+    // the value). Disabled without a look package with its moods.
+    {
+        namespace cw = graphicsMod::colourWorld;
+        const bool available = cw::isAvailable();
+        groupGraphics->addText(ID_txtsStart + ID_grpColourWorld, curPos, cw::getTitle(true), COLOR_YELLOW, FontStyle{},
+                               NormalFont);
+        auto* grpColourWorld = groupGraphics->addOptionGroup(ID_grpColourWorld, GroupSelectType::Check);
+        constexpr auto spacing = 10;
+        const Extent btSize((ctrlSizeLarge.x - spacing * (cw::NUM_VALUES - 1)) / cw::NUM_VALUES, ctrlSize.y);
+        DrawPoint btPos = curPos + ctrlOffset;
+        for(const cw::Value value : {cw::Value::Original, cw::Value::European, cw::Value::Autumn})
+        {
+            auto* bt = grpColourWorld->addTextButton(static_cast<unsigned>(value), btPos, btSize, TextureColor::Grey,
+                                                     cw::getName(value), NormalFont, cw::getTooltip(available));
+            bt->setEnabled(available);
+            btPos.x += static_cast<int>(btSize.x) + spacing;
+        }
+        // A mood without an entry (developer setting) selects no button
+        if(const auto current = cw::getCurrent())
+            grpColourWorld->setSelection(static_cast<unsigned>(*current));
+    }
+    curPos.y += rowHeight;
+
+    curPos.y += sectionSpacing;
     groupGraphics->addText(ID_txtGuiScale, curPos, _("GUI Scale:"), COLOR_YELLOW, FontStyle{}, NormalFont);
     groupGraphics->addComboBox(ID_cbGuiScale, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, NormalFont, 100);
     updateGuiScale();
@@ -618,6 +661,14 @@ void dskOptions::msgGroupOptionGroupChange(const unsigned /*group_id*/, const un
         break;
         case ID_grpVBO: SETTINGS.video.vbo = enabled; break;
         case ID_grpOptTextures: SETTINGS.video.sharedTextures = enabled; break;
+        case ID_grpNewLook:
+            graphicsMod::newLook::setOn(enabled);
+            SETTINGS.getGraphicsMod().set(graphicsMod::reg::Key::new_look, enabled);
+            break;
+        case ID_grpColourWorld:
+            graphicsMod::colourWorld::set(static_cast<graphicsMod::colourWorld::Value>(selection),
+                                          SETTINGS.getGraphicsMod());
+            break;
         case ID_grpEffects: SETTINGS.sound.effectsEnabled = enabled; break;
         case ID_grpBirdSounds: SETTINGS.sound.birdsEnabled = enabled; break;
         case ID_grpMusic:

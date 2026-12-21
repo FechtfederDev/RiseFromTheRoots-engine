@@ -11,6 +11,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "enum_cast.hpp"
 #include "files.h"
+#include "graphicsMod/GraphicsModMenu.h"
 #include "graphicsMod/GraphicsModSettings.h"
 #include "helpers/MaxEnumValue.h"
 #include "helpers/strUtils.h"
@@ -370,6 +371,8 @@ void Settings::load()
         // Optional section of the graphics mod
         graphicsMod_->load(
           dynamic_cast<const libsiedler2::ArchivItem_Ini*>(settings.find(GraphicsModSettings::SECTION_NAME)));
+        // Single keys of an old file get the values of their item of the menu
+        graphicsMod::menu::toItems(*graphicsMod_);
 
         loadIngame();
         // }
