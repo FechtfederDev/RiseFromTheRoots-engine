@@ -18,17 +18,8 @@
 
 namespace graphicsMod::spriteBatch {
 
-void Batch::clear()
+void appendVertices(std::vector<Vertex>& vertices, GLsizei numVertices, const frame::SpriteArrays& arrays)
 {
-    vertices_.clear();
-    draws_.clear();
-    hasColor_ = false;
-}
-
-void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend,
-                bool softEdge)
-{
-    const auto first = static_cast<GLint>(vertices_.size());
     for(GLsizei i = 0; i < numVertices; i++)
     {
         Vertex v;
@@ -37,14 +28,51 @@ void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays
         v.u = arrays.texCoords[i * 2];
         v.v = arrays.texCoords[i * 2 + 1];
         std::memcpy(v.color, arrays.colors ? arrays.colors + i * 4 : arrays.color.data(), 4);
-        vertices_.push_back(v);
+        vertices.push_back(v);
     }
+}
+
+void Batch::clear()
+{
+    vertices_.clear();
+    draws_.clear();
+    hasColor_ = false;
+}
+
+namespace {
+    /// Color of a vertex with a soft edge: the sum with the light, scaled so that SOFT_EDGE_WHITE is white
+    GLubyte toSoftEdgeColor(const GLubyte color, const GLubyte light)
+    {
+        constexpr unsigned maxColor = 255;
+        return static_cast<GLubyte>(((color + light) * SOFT_EDGE_WHITE + (maxColor / 2)) / maxColor);
+    }
+} // namespace
+
+void Batch::addSoftEdge(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays,
+                        const GLubyte* lightColors, GLfloat minAlpha)
+{
+    constexpr unsigned numColors = 3;
+    const size_t first = vertices_.size();
+    add(texture, numVertices, arrays, minAlpha);
+    draws_.back().softEdge = true;
+    for(size_t i = first; i < vertices_.size(); i++)
+    {
+        const GLubyte* const light = lightColors ? lightColors + ((i - first) * 4) : nullptr;
+        for(unsigned c = 0; c < numColors; c++)
+            vertices_[i].color[c] = toSoftEdgeColor(vertices_[i].color[c], light ? light[c] : GLubyte(0));
+    }
+}
+
+void Batch::add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend)
+{
+    const auto first = static_cast<GLint>(vertices_.size());
+    appendVertices(vertices_, numVertices, arrays);
     if(!arrays.colors && blend == Blend::Normal)
     {
         std::copy(arrays.color.begin(), arrays.color.end(), color_);
         hasColor_ = true;
     }
-    draws_.push_back(Draw{texture, minAlpha, first, numVertices, blend, softEdge});
+    draws_.push_back(Draw{texture, minAlpha, first, numVertices, blend, false});
 }
 
 size_t Batch::runEnd(size_t begin) const
@@ -113,6 +141,7 @@ namespace {
                                           "soft edge shader (fragment)", "soft edge shader (link)");
             glUseProgram(s.softEdge.get());
             glUniform1i(glGetUniformLocation(s.softEdge.get(), "uTex"), 0);
+            glUniform1f(glGetUniformLocation(s.softEdge.get(), "uColorScale"), 255.f / SOFT_EDGE_WHITE);
             s.softEdgeMinAlpha = glGetUniformLocation(s.softEdge.get(), "uMinAlpha");
             glUseProgram(0);
         } catch(const std::exception& e)
@@ -172,12 +201,24 @@ bool isCollecting()
     return state().collecting;
 }
 
-void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend,
-         bool softEdge)
+void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha, Blend blend)
 {
     State& s = state();
     if(s.collecting && numVertices > 0)
-        s.batch.add(texture, numVertices, arrays, minAlpha, blend, softEdge);
+        s.batch.add(texture, numVertices, arrays, minAlpha, blend);
+}
+
+bool hasSoftEdge()
+{
+    return ensureSoftEdge(state());
+}
+
+void addSoftEdge(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, const GLubyte* lightColors,
+                 GLfloat minAlpha)
+{
+    State& s = state();
+    if(s.collecting && numVertices > 0)
+        s.batch.addSoftEdge(texture, numVertices, arrays, lightColors, minAlpha);
 }
 
 bool bindSoftEdge(GLfloat minAlpha)
@@ -217,7 +258,7 @@ void flush()
     glVertexPointer(2, GL_FLOAT, sizeof(Vertex), offset(offsetof(Vertex, x)));
     glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), offset(offsetof(Vertex, u)));
     glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), offset(offsetof(Vertex, color)));
-    GLfloat minAlpha = 0.f;
+    GLfloat minAlpha = 0.f, softMinAlpha = 0.f;
     Blend blend = Blend::Normal;
     bool soft = false;
     unsigned numDraws = 0;
@@ -227,10 +268,13 @@ void flush()
         const Draw& d = draws[begin];
         VIDEODRIVER.bindTexture(d.texture);
         // (the soft edge does the alpha test in its program)
-        const bool softNow = d.softEdge && bindSoftEdge(d.minAlpha);
-        if(soft && !softNow)
+        if(d.softEdge && (!soft || d.minAlpha != softMinAlpha)) //-V550
+        {
+            bindSoftEdge(d.minAlpha);
+            softMinAlpha = d.minAlpha;
+        } else if(soft && !d.softEdge)
             unbindSoftEdge();
-        soft = softNow;
+        soft = d.softEdge;
         if(const GLfloat test = soft ? 0.f : d.minAlpha; test != minAlpha) //-V550
         {
             glAlphaFunc(GL_GREATER, test);

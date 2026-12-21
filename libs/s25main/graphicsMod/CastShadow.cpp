@@ -16,6 +16,7 @@
 #include "graphicsMod/core/GlHandle.h"
 #include "graphicsMod/core/GlProgram.h"
 #include "graphicsMod/core/Glsl.h"
+#include "graphicsMod/core/StreamArrays.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "ogl/glBitmapItem.h"
 #include "ogl/glSmartBitmap.h"
@@ -26,6 +27,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -33,6 +35,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -189,6 +192,8 @@ namespace {
         gl::Framebuffer receivedDepthFbo;
         gl::Renderbuffer casterDepth;
         int receiveWidth = 0, receiveHeight = 0;
+        /// The vertices of the cover pass (drawCover)
+        gl::Buffer coverBuffer;
     };
 
     struct State
@@ -223,8 +228,7 @@ namespace {
         /// The bodies of the trees leaning in the wind (addCover): their cover into the alpha of the snapshot of the
         /// ground
         std::vector<ReceiverDraw> covers;
-        std::vector<GLfloat> coverPos, coverTexCoords;
-        std::vector<GLubyte> coverColors;
+        std::vector<spriteBatch::Vertex> coverVertices, coverSorted;
         std::vector<Quad> quads;
         std::vector<Vertex> vertices;
         std::vector<unsigned> order, sorted;
@@ -273,9 +277,7 @@ namespace {
         s.receiverColors.clear();
         s.seen.clear();
         s.covers.clear();
-        s.coverPos.clear();
-        s.coverTexCoords.clear();
-        s.coverColors.clear();
+        s.coverVertices.clear();
     }
 
     void deleteTargets(Gl& gl)
@@ -872,11 +874,19 @@ namespace {
 
     /// The cover of the bodies of the trees leaning in the wind (addCover) into the alpha of the snapshot of the
     /// ground, over that of the effects: the composite lays the shadow on the ground behind their soft edges as behind
-    /// the effects. Leaves the alpha test and blending as they were.
+    /// the effects. One draw per texture: the cover of all bodies on a pixel is the same in every order. Leaves the
+    /// alpha test and blending as they were.
     void drawCover(State& s)
     {
         if(s.covers.empty())
             return;
+        std::sort(s.covers.begin(), s.covers.end(), [](const ReceiverDraw& a, const ReceiverDraw& b) {
+            return std::tie(a.texture, a.alphaMin, a.first) < std::tie(b.texture, b.alphaMin, b.first);
+        });
+        s.coverSorted.clear();
+        for(const ReceiverDraw& d : s.covers)
+            s.coverSorted.insert(s.coverSorted.end(), s.coverVertices.begin() + d.first,
+                                 s.coverVertices.begin() + d.first + d.count);
         Gl& gl = s.gl;
         GLint prevFbo = 0;
         glGetIntegerv(glFramebuffer::FRAMEBUFFER_BINDING, &prevFbo);
@@ -888,15 +898,30 @@ namespace {
         glEnable(GL_ALPHA_TEST);
         blendCover();
         glEnableClientState(GL_COLOR_ARRAY);
-        glVertexPointer(2, GL_FLOAT, 0, s.coverPos.data());
-        glTexCoordPointer(2, GL_FLOAT, 0, s.coverTexCoords.data());
-        glColorPointer(4, GL_UNSIGNED_BYTE, 0, s.coverColors.data());
-        // (with the soft edge they are drawn with, spriteBatch::bindSoftEdge)
-        for(const ReceiverDraw& d : s.covers)
+        // (the trees were collected by the sprite batch: there are buffer objects)
+        if(!gl.coverBuffer.isValid())
+            gl.coverBuffer.create();
+        glBindBuffer(GL_ARRAY_BUFFER, gl.coverBuffer.get());
+        streamArrays::bufferData(GL_ARRAY_BUFFER, s.coverSorted.size() * sizeof(spriteBatch::Vertex),
+                                 s.coverSorted.data(), GL_STREAM_DRAW);
+        const auto offset = [](const size_t bytes) { return reinterpret_cast<const GLvoid*>(bytes); };
+        constexpr GLsizei stride = sizeof(spriteBatch::Vertex);
+        glVertexPointer(2, GL_FLOAT, stride, offset(offsetof(spriteBatch::Vertex, x)));
+        glTexCoordPointer(2, GL_FLOAT, stride, offset(offsetof(spriteBatch::Vertex, u)));
+        glColorPointer(4, GL_UNSIGNED_BYTE, stride, offset(offsetof(spriteBatch::Vertex, color)));
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        GLint first = 0;
+        for(auto it = s.covers.begin(); it != s.covers.end();)
         {
+            GLsizei count = 0;
+            const ReceiverDraw& d = *it;
+            for(; it != s.covers.end() && it->texture == d.texture && it->alphaMin == d.alphaMin; ++it) //-V550
+                count += it->count;
             glBindTexture(GL_TEXTURE_2D, d.texture);
+            // (with the soft edge they are drawn with, spriteBatch::bindSoftEdge)
             glAlphaFunc(GL_GREATER, spriteBatch::bindSoftEdge(d.alphaMin) ? 0.f : d.alphaMin);
-            glDrawArrays(GL_QUADS, d.first, d.count);
+            glDrawArrays(GL_QUADS, first, count);
+            first += count;
         }
         spriteBatch::unbindSoftEdge();
         glDisableClientState(GL_COLOR_ARRAY);
@@ -1990,17 +2015,8 @@ void addCover(const unsigned texture, const GLsizei numVertices, const frame::Sp
     State& s = state();
     if(!s.active || s.silent || !s.hasCover || numVertices <= 0 || !arrays.vertices || !arrays.texCoords)
         return;
-    const auto n = static_cast<size_t>(numVertices);
-    s.covers.push_back(ReceiverDraw{texture, minAlpha, static_cast<GLint>(s.coverPos.size() / 2), numVertices});
-    s.coverPos.insert(s.coverPos.end(), arrays.vertices, arrays.vertices + 2 * n);
-    s.coverTexCoords.insert(s.coverTexCoords.end(), arrays.texCoords, arrays.texCoords + 2 * n);
-    if(arrays.colors)
-        s.coverColors.insert(s.coverColors.end(), arrays.colors, arrays.colors + 4 * n);
-    else
-    {
-        for(size_t i = 0; i < n; ++i)
-            s.coverColors.insert(s.coverColors.end(), arrays.color.begin(), arrays.color.end());
-    }
+    s.covers.push_back(ReceiverDraw{texture, minAlpha, static_cast<GLint>(s.coverVertices.size()), numVertices});
+    spriteBatch::appendVertices(s.coverVertices, numVertices, arrays);
 }
 
 Stats getStats()

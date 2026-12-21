@@ -53,10 +53,11 @@ namespace {
             if(lavaFoot::draw(texture, numVertices, arrays, minAlpha))
                 return;
         }
-        // A tree in a gust: its body in strips that lean, the lighter leaves added on top
+        // A tree in a gust: its body in strips that lean, with lighter leaves
         if(!shadow && numVertices == QUAD_VERTICES && forestWind::currentSway())
         {
-            forestWind::Strips strips;
+            // (kept: no allocations for each tree)
+            static forestWind::Strips strips;
             if(forestWind::shear(arrays, numVertices, strips))
             {
                 Arrays leaning = arrays;
@@ -65,18 +66,24 @@ namespace {
                 // (a constant color stays one, the batch leaves it as the current color)
                 if(arrays.colors)
                     leaning.colors = strips.colors.data();
+                const auto numStripVertices = static_cast<GLsizei>(strips.numVertices);
+                const bool hasLight = !strips.lightColors.empty();
                 // Under the alpha test (cast shadows) with a soft edge, its cover into the shadows: an edge that
                 // moves by a part of a pixel does not switch a pixel between leaf and the bright or shaded ground
-                const bool soft = minAlpha > 0.f;
-                spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha,
-                                 spriteBatch::Blend::Normal, soft);
-                if(soft)
-                    castShadow::addCover(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha);
-                if(!strips.lightColors.empty() && spriteBatch::canShade())
+                if(minAlpha > 0.f)
+                    castShadow::addCover(texture, numStripVertices, leaning, minAlpha);
+                if(spriteBatch::hasSoftEdge())
+                {
+                    spriteBatch::addSoftEdge(texture, numStripVertices, leaning,
+                                             hasLight ? strips.lightColors.data() : nullptr, minAlpha);
+                    return;
+                }
+                // Without the program the lighter leaves are added on top
+                spriteBatch::add(texture, numStripVertices, leaning, minAlpha);
+                if(hasLight && spriteBatch::canShade())
                 {
                     leaning.colors = strips.lightColors.data();
-                    spriteBatch::add(texture, static_cast<GLsizei>(strips.numVertices), leaning, minAlpha,
-                                     spriteBatch::Blend::add, soft);
+                    spriteBatch::add(texture, numStripVertices, leaning, minAlpha, spriteBatch::Blend::add);
                 }
                 return;
             }

@@ -7,10 +7,11 @@
 #include "Point.h"
 #include "graphicsMod/frame/SpriteDraw.h"
 #include <glad/glad.h>
+#include <array>
 #include <optional>
 #include <vector>
 
-/// Gusts running through the forests (graphics mod, prototype): a wide field of gusts moves over the map with the wind
+/// Gusts running through the forests (graphics mod): a wide field of gusts moves over the map with the wind
 /// of the frame (frame::WIND_DIRECTION); the crowns of the trees lean with the wind while a gust passes, swing
 /// back a little after it, and the leaves show their lighter underside in it. The trunks stay where they are: the
 /// lower share of the sprite (wind_forest_trunk_percent) is rigid, the crown above it is cut into strips across and
@@ -30,8 +31,8 @@
 /// the time.
 ///
 /// Display only: the sprites of the trees keep their texture, only the corners of the quads of the body move (the mask
-/// pass, shadows and the object list keep the sprite as the original draws it). Without the setting "wind_forest" (the
-/// default 0) nothing changes.
+/// pass, shadows and the object list keep the sprite as the original draws it). Only with HD graphics shown: without
+/// them, or with the setting "wind_forest" off, nothing changes.
 namespace graphicsMod::forestWind {
 
 /// The values of the settings in their units
@@ -59,10 +60,8 @@ bool isOn();
 
 /// Time the swing back lags behind the gust (seconds)
 constexpr double RECOIL_LAG_S = 0.8;
-/// Strips the crown is cut into across (the trunk is one strip more), and the exponent of the weight of the height of
-/// a strip above the trunk
+/// Strips the crown is cut into across (the trunk is one strip more)
 constexpr unsigned NUM_CROWN_STRIPS = 4;
-constexpr float HEIGHT_EXPONENT = 2.f;
 /// Largest rigid share of the sprite: some crown is left to bend
 constexpr float MAX_TRUNK_SHARE = 0.8f;
 /// Time a front of gusts lasts including the fading in and out, and the time of each fade (seconds)
@@ -73,10 +72,8 @@ float getEnvelope(double seconds, float gapSeconds, unsigned seed);
 /// The seed of this run: fixed with reproducible frames, else from the clock at the first use
 unsigned getSeed();
 
-/// Gusts weaker than this brighten nothing
-constexpr float MIN_BRIGHT = 0.04f;
 /// Tint of the added light (display colour: a little yellow, the underside of leaves)
-constexpr GLubyte TINT[3] = {255, 252, 210};
+constexpr std::array<GLubyte, 3> TINT = {255, 252, 210};
 
 /// The position of a node on the ground plane in world pixels and the size of the map the same way
 PointF getGroundPos(int nodeX, int nodeY);
@@ -89,8 +86,33 @@ struct Sway
     float gust = 0.f;
     float lean = 0.f;
 };
-/// The field at a point of the ground plane at a time; mapSize in the same plane (period of the waves)
-Sway getSway(const PointF& groundPos, const PointF& mapSize, double seconds, const Params& params);
+/// The field of the gusts at one time: what is the same for all trees of an image
+class Field
+{
+public:
+    /// mapSize: period of the waves on the ground plane
+    Field(const PointF& mapSize, double seconds, const Params& params);
+    /// The field at a point of the ground plane
+    Sway getSway(const PointF& groundPos) const;
+    /// Between two fronts: no tree sways
+    bool isCalm() const { return envelopeNow_ <= 0.f && envelopeBefore_ <= 0.f; }
+    const Params& getParams() const { return params_; }
+
+private:
+    /// Waves the field is the sum of
+    static constexpr unsigned NUM_WAVES = 3;
+    /// The phase of a wave at a point of the ground plane: (x, y) * (kx, ky) + its phase at the origin
+    struct Wave
+    {
+        float kx, ky, phaseNow, phaseBefore;
+    };
+    float getGust(const PointF& groundPos, float Wave::*phase) const;
+
+    Params params_;
+    std::array<Wave, NUM_WAVES> waves_;
+    /// Strength of the fronts now and the lag of the swing back before
+    float envelopeNow_, envelopeBefore_;
+};
 
 /// Where a height of the sprite lies in the crown: 0 at the trunk and below it, 1 at the top, linear between
 /// (heightShare: height above the foot in units of the height of the sprite)
@@ -103,8 +125,9 @@ float getBend(float heightShare, float trunkShare);
 struct Strips
 {
     std::vector<GLfloat> vertices, texCoords;
+    /// Empty if the sprite has a constant color
     std::vector<GLubyte> colors;
-    /// The same quads with the tint for the added light (alpha: brightening)
+    /// The tint of the added light (alpha: that of the sprite); empty without brightening
     std::vector<GLubyte> lightColors;
     unsigned numVertices = 0;
 };
@@ -114,12 +137,16 @@ struct Strips
 /// and is as opaque as the sprite at each corner. direction: +1 right, -1 left.
 bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& params, float direction, Strips& out);
 
-/// While an instance exists, the quads of the bodies collected (spriteHook::collect) lean in the wind of the node. Set
-/// around trees by the object hook.
+/// Start of the objects of an image of a map of this size: the wind its trees sway in (none without HD graphics or
+/// switched off)
+void beginImage(bool isHdShown, unsigned mapWidth, unsigned mapHeight);
+
+/// While an instance exists, the quads of the bodies collected (spriteHook::collect) lean in the wind of the image
+/// (beginImage) at the node. Set around trees by the object hook.
 class TreeScope
 {
 public:
-    TreeScope(int nodeX, int nodeY, unsigned mapWidth, unsigned mapHeight);
+    TreeScope(int nodeX, int nodeY);
     ~TreeScope();
     TreeScope(const TreeScope&) = delete;
     TreeScope& operator=(const TreeScope&) = delete;
@@ -127,7 +154,7 @@ public:
 private:
     std::optional<Sway> prev_;
 };
-/// The sway of the tree being drawn (nullopt: outside a tree or switched off)
+/// The sway of the tree being drawn (nullopt: outside a tree, no wind)
 const std::optional<Sway>& currentSway();
 /// Strips for the sprite of the tree being drawn if it sways in this gust: its quads and the quads of the added light
 /// (empty lightColors: no brightening). false: draw the sprite as it is.

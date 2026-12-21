@@ -32,6 +32,13 @@ struct Vertex
     GLubyte color[4];
 };
 
+/// Byte of a color of a vertex with a soft edge (Draw::softEdge) that is white: the range above holds the light added
+constexpr GLubyte SOFT_EDGE_WHITE = 127;
+
+/// Appends the vertices of a sprite (numVertices vertices from arrays: 2 floats each, colors 4 bytes each or
+/// arrays.color)
+void appendVertices(std::vector<Vertex>& vertices, GLsizei numVertices, const frame::SpriteArrays& arrays);
+
 /// How a draw of the batch blends with what is drawn under it
 enum class Blend
 {
@@ -51,7 +58,7 @@ struct Draw
     GLint first = 0;
     GLsizei count = 0;
     Blend blend = Blend::Normal;
-    /// The alpha above the alpha test rises from 0 (bindSoftEdge), the edge of a moving sprite fades in
+    /// Drawn with the program of the soft edge (bindSoftEdge)
     bool softEdge = false;
 };
 
@@ -61,10 +68,12 @@ class Batch
 public:
     void clear();
     bool empty() const { return draws_.empty(); }
-    /// Copies a sprite (numVertices vertices from arrays: 2 floats each, colors 4 bytes each or arrays.color). A draw
-    /// that shades leaves the current color after the batch as it is.
+    /// Copies a sprite (appendVertices). A draw that shades leaves the current color after the batch as it is.
     void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
-             Blend blend = Blend::Normal, bool softEdge = false);
+             Blend blend = Blend::Normal);
+    /// The same with a soft edge (spriteBatch::addSoftEdge)
+    void addSoftEdge(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays,
+                     const GLubyte* lightColors, GLfloat minAlpha);
     const std::vector<Vertex>& getVertices() const { return vertices_; }
     const std::vector<Draw>& getDraws() const { return draws_; }
     /// Index of the draw a run of consecutive draws of the same texture, alpha test, blending and edge ends before,
@@ -87,12 +96,19 @@ void begin();
 void end();
 /// True between begin and end if the batch works in this context
 bool isCollecting();
-/// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting. softEdge: see Draw.
+/// Collects a sprite instead of drawing it (spriteHook::collect); only while collecting
 void add(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, GLfloat minAlpha,
-         Blend blend = Blend::Normal, bool softEdge = false);
-/// Binds the program of the soft edge (Draw::softEdge) with the alpha test minAlpha, which it does itself: the
-/// alpha test of the fixed function is to be off (GL_GREATER 0). False if there is no such program in this context:
-/// then nothing is bound and the sprite draws with the alpha test.
+         Blend blend = Blend::Normal);
+/// True if sprites with a soft edge can be drawn: there is the program of it in this context
+bool hasSoftEdge();
+/// Collects a sprite with a soft edge (only if hasSoftEdge): its alpha rises from 0 above the alpha test, so the edge
+/// of a moving sprite fades in. lightColors (4 bytes per vertex, the alpha ignored; may be null) add to the colors of
+/// the sprite: a sum above 255 brightens the texture.
+void addSoftEdge(unsigned texture, GLsizei numVertices, const frame::SpriteArrays& arrays, const GLubyte* lightColors,
+                 GLfloat minAlpha);
+/// Binds the program of the soft edge with the alpha test minAlpha, which it does itself: the alpha test of the fixed
+/// function is to be off (GL_GREATER 0). False if there is no such program in this context (hasSoftEdge): then nothing
+/// is bound and the sprite draws with the alpha test.
 bool bindSoftEdge(GLfloat minAlpha);
 /// Unbinds it (glUseProgram(0): the sprites draw with the fixed function)
 void unbindSoftEdge();

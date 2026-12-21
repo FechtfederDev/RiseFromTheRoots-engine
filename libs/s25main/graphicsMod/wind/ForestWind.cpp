@@ -6,6 +6,7 @@
 #include "RTTR_Assert.h"
 #include "graphicsMod/Register.h"
 #include "graphicsMod/core/DevConfig.h"
+#include "graphicsMod/core/MathHelpers.h"
 #include "graphicsMod/frame/FrameContext.h"
 #include "gameData/MapConsts.h"
 #include <algorithm>
@@ -17,54 +18,16 @@
 namespace graphicsMod::forestWind {
 
 namespace {
-    constexpr double PI = 3.14159265358979323846;
-
     /// One of the travelling waves: its turn against the wind, its wavelength in units of the gust distance, its weight
-    struct Wave
+    struct WaveShape
     {
         float turnDeg, lengthFactor, weight;
     };
-    constexpr std::array<Wave, 3> WAVES = {{{0.f, 1.f, 1.f}, {18.f, 0.72f, 0.7f}, {-14.f, 1.4f, 0.8f}}};
+    constexpr std::array<WaveShape, 3> WAVES = {{{0.f, 1.f, 1.f}, {18.f, 0.72f, 0.7f}, {-14.f, 1.4f, 0.8f}}};
+    /// Sum of the waves in units of their weights from which a gust begins, and from which it blows in full
+    constexpr float GUST_FROM = -0.15f, GUST_FULL = 0.55f;
 
-    float smoothstep(float a, float b, float x)
-    {
-        const float t = std::clamp((x - a) / (b - a), 0.f, 1.f);
-        return t * t * (3.f - 2.f * t);
-    }
-
-    /// Strength of the gusts at a time (0 .. 1)
-    float getGust(const PointF& pos, const PointF& mapSize, double seconds, const Params& params)
-    {
-        // (wave numbers in whole turns over the map: no seam where the map wraps)
-        const float lengthPx = 2.f * params.widthNodes * static_cast<float>(TR_W);
-        const PointF wind = frame::WIND_DIRECTION;
-        float sum = 0.f, weights = 0.f;
-        for(const Wave& wave : WAVES)
-        {
-            const float turn = wave.turnDeg * static_cast<float>(PI) / 180.f;
-            const float dx = wind.x * std::cos(turn) - wind.y * std::sin(turn);
-            const float dy = wind.x * std::sin(turn) + wind.y * std::cos(turn);
-            const float length = lengthPx * wave.lengthFactor;
-            float nx = std::round(mapSize.x / length * dx);
-            float ny = std::round(mapSize.y / length * dy);
-            // (at least one turn over the map along the way of the wave)
-            if(nx == 0.f && ny == 0.f)
-            {
-                if(std::abs(dx) >= std::abs(dy))
-                    nx = dx < 0.f ? -1.f : 1.f;
-                else
-                    ny = dy < 0.f ? -1.f : 1.f;
-            }
-            const double kx = 2. * PI * nx / mapSize.x, ky = 2. * PI * ny / mapSize.y;
-            // (the wave travels along (kx, ky) at the speed of the gusts)
-            const double speedPx = static_cast<double>(params.speedNodesPerSec) * TR_W;
-            const double omega = std::sqrt(kx * kx + ky * ky) * speedPx;
-            const double phase = kx * pos.x + ky * pos.y - omega * seconds;
-            sum += wave.weight * static_cast<float>(std::cos(phase));
-            weights += wave.weight;
-        }
-        return smoothstep(-0.15f, 0.55f, sum / weights);
-    }
+    float toRadians(const float degrees) { return degrees * math::PI / 180.f; }
 
     /// Number 0 .. 1 of a slot (mixing of the bits, same on every machine)
     float slotRandom(const std::int64_t slot, const unsigned seed)
@@ -77,6 +40,12 @@ namespace {
     }
 
     float lerp(float a, float b, float t) { return a + (b - a) * t; }
+    GLubyte toByte(const float value) { return static_cast<GLubyte>(std::lround(value)); }
+
+    /// The wind of the image being drawn
+    std::optional<Field> imageField;
+    /// The sway of the tree being drawn
+    std::optional<Sway> current;
 } // namespace
 
 float getEnvelope(const double seconds, const float gapSeconds, const unsigned seed)
@@ -94,9 +63,9 @@ float getEnvelope(const double seconds, const float gapSeconds, const unsigned s
         const double x = seconds - start;
         if(x < 0. || x > GUST_DURATION_S)
             continue;
-        env =
-          std::max(env, smoothstep(0.f, static_cast<float>(GUST_FADE_S), static_cast<float>(x))
-                          * smoothstep(0.f, static_cast<float>(GUST_FADE_S), static_cast<float>(GUST_DURATION_S - x)));
+        constexpr auto fade = static_cast<float>(GUST_FADE_S);
+        env = std::max(env, math::smoothstep(0.f, fade, static_cast<float>(x))
+                              * math::smoothstep(0.f, fade, static_cast<float>(GUST_DURATION_S - x)));
     }
     return env;
 }
@@ -141,33 +110,62 @@ PointF getGroundSize(const unsigned width, const unsigned height)
                   static_cast<float>(height) * static_cast<float>(TR_H) * frame::GROUND_Y_SCALE);
 }
 
-Sway getSway(const PointF& groundPos, const PointF& mapSize, const double seconds, const Params& params)
+Field::Field(const PointF& mapSize, const double seconds, const Params& params)
+    : params_(params), waves_{}, envelopeNow_(getEnvelope(seconds, params.gapSeconds, getSeed())),
+      envelopeBefore_(getEnvelope(seconds - RECOIL_LAG_S, params.gapSeconds, getSeed()))
 {
+    static_assert(WAVES.size() == NUM_WAVES);
     RTTR_Assert(mapSize.x > 0.f && mapSize.y > 0.f);
-    Sway sway;
-    // (between the fronts: calm, and the field is not even computed; the envelope is the same for all trees of a frame)
-    static double lastSeconds[2] = {-1., -1.};
-    static float lastGap[2] = {-1.f, -1.f}, lastEnv[2] = {0.f, 0.f};
-    static unsigned lastSeed[2] = {0, 0};
-    const auto envelope = [&](const int i, const double t) {
-        const unsigned seed = getSeed();
-        if(lastSeconds[i] != t || lastGap[i] != params.gapSeconds || lastSeed[i] != seed)
+    const float lengthPx = 2.f * params.widthNodes * static_cast<float>(TR_W);
+    const double speedPx = static_cast<double>(params.speedNodesPerSec) * TR_W;
+    const PointF wind = frame::WIND_DIRECTION;
+    for(unsigned i = 0; i < NUM_WAVES; i++)
+    {
+        const float turn = toRadians(WAVES[i].turnDeg);
+        const float dx = wind.x * std::cos(turn) - wind.y * std::sin(turn);
+        const float dy = wind.x * std::sin(turn) + wind.y * std::cos(turn);
+        const float length = lengthPx * WAVES[i].lengthFactor;
+        // (wave numbers in whole turns over the map: no seam where the map wraps)
+        float nx = std::round(mapSize.x / length * dx);
+        float ny = std::round(mapSize.y / length * dy);
+        // (at least one turn over the map along the way of the wave)
+        if(nx == 0.f && ny == 0.f)
         {
-            lastSeconds[i] = t;
-            lastGap[i] = params.gapSeconds;
-            lastSeed[i] = seed;
-            lastEnv[i] = getEnvelope(t, params.gapSeconds, seed);
+            if(std::abs(dx) >= std::abs(dy))
+                nx = dx < 0.f ? -1.f : 1.f;
+            else
+                ny = dy < 0.f ? -1.f : 1.f;
         }
-        return lastEnv[i];
-    };
-    const float envNow = envelope(0, seconds);
-    const float envBefore = envelope(1, seconds - RECOIL_LAG_S);
-    if(envNow <= 0.f && envBefore <= 0.f)
-        return sway;
-    sway.gust = envNow > 0.f ? envNow * getGust(groundPos, mapSize, seconds, params) : 0.f;
-    const float before =
-      envBefore > 0.f ? envBefore * getGust(groundPos, mapSize, seconds - RECOIL_LAG_S, params) : 0.f;
-    sway.lean = sway.gust - params.recoil * before;
+        const double kx = math::TWO_PI * nx / mapSize.x, ky = math::TWO_PI * ny / mapSize.y;
+        // (the wave travels along (kx, ky) at the speed of the gusts)
+        const double omega = std::sqrt(kx * kx + ky * ky) * speedPx;
+        const auto phaseAt = [omega](const double t) {
+            return static_cast<float>(std::fmod(-omega * t, math::TWO_PI));
+        };
+        waves_[i] =
+          Wave{static_cast<float>(kx), static_cast<float>(ky), phaseAt(seconds), phaseAt(seconds - RECOIL_LAG_S)};
+    }
+}
+
+float Field::getGust(const PointF& groundPos, float Wave::*const phase) const
+{
+    float sum = 0.f, weights = 0.f;
+    for(unsigned i = 0; i < NUM_WAVES; i++)
+    {
+        const Wave& wave = waves_[i];
+        sum += WAVES[i].weight * std::cos(wave.kx * groundPos.x + wave.ky * groundPos.y + wave.*phase);
+        weights += WAVES[i].weight;
+    }
+    return math::smoothstep(GUST_FROM, GUST_FULL, sum / weights);
+}
+
+Sway Field::getSway(const PointF& groundPos) const
+{
+    Sway sway;
+    if(envelopeNow_ > 0.f)
+        sway.gust = envelopeNow_ * getGust(groundPos, &Wave::phaseNow);
+    const float before = envelopeBefore_ > 0.f ? envelopeBefore_ * getGust(groundPos, &Wave::phaseBefore) : 0.f;
+    sway.lean = sway.gust - params_.recoil * before;
     return sway;
 }
 
@@ -179,7 +177,8 @@ float getCrownShare(const float heightShare, const float trunkShare)
 
 float getBend(const float heightShare, const float trunkShare)
 {
-    return std::pow(getCrownShare(heightShare, trunkShare), HEIGHT_EXPONENT);
+    const float share = getCrownShare(heightShare, trunkShare);
+    return share * share;
 }
 
 bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& params, const float direction,
@@ -208,76 +207,90 @@ bool makeStrips(const frame::SpriteArrays& in, const Sway& sway, const Params& p
     if(height < 1.f)
         return false;
     const float trunk = std::clamp(params.trunkShare, 0.f, MAX_TRUNK_SHARE);
-    const float tilt = std::tan(params.tiltDeg * static_cast<float>(PI) / 180.f);
     // (the crown leans by the lean: its top moves by the height of the crown times the tangent)
-    const float reach = direction * height * (1.f - trunk) * tilt * sway.lean;
-    const bool light = params.brighten * sway.gust >= MIN_BRIGHT;
+    const float reach = direction * height * (1.f - trunk) * std::tan(toRadians(params.tiltDeg)) * sway.lean;
+    const float brightening = params.brighten * sway.gust;
+    const bool hasLight = brightening > 0.f;
 
-    const auto colorAt = [&in](const int idx, const int comp) {
-        return static_cast<float>(in.colors ? in.colors[idx * 4 + comp] : in.color[static_cast<size_t>(comp)]);
+    // The boundaries of the strips from the foot up: the trunk in one, the crown in equal strips
+    struct Row
+    {
+        /// Share of the way from the corner a to b, move to the side
+        float along, move;
+        std::array<GLubyte, 3> light;
     };
+    std::array<Row, NUM_CROWN_STRIPS + 2> rows{};
+    const bool isFromFoot = v[ia * 2 + 1] > v[ib * 2 + 1];
+    unsigned numRows = 0;
+    const auto addRow = [&](const float h) {
+        Row& row = rows[numRows++];
+        row.along = isFromFoot ? h : 1.f - h;
+        row.move = reach * getBend(h, trunk);
+        // The brightening in the color, the alpha that of the body: the light covers the pixels of the body and no
+        // others, also under the alpha test of the cast shadows (a sprite drawn translucent, e.g. the frame the
+        // smooth sway blends in, lets its light fade in with it)
+        const float light = std::clamp(brightening * getCrownShare(h, trunk), 0.f, 1.f);
+        for(unsigned c = 0; c < TINT.size(); c++)
+            row.light[c] = toByte(static_cast<float>(TINT[c]) * light);
+    };
+    if(trunk > 0.f)
+        addRow(0.f);
+    for(unsigned k = 0; k <= NUM_CROWN_STRIPS; k++)
+        addRow(trunk + (1.f - trunk) * static_cast<float>(k) / NUM_CROWN_STRIPS);
+
+    out.numVertices = 4 * (numRows - 1);
     out.vertices.clear();
     out.texCoords.clear();
     out.colors.clear();
     out.lightColors.clear();
-    out.numVertices = 0;
-    // The corners of a strip boundary at the height h above the foot (share of the height): on the edge a -> b and on
-    // the edge d -> c, which run the same way
-    const bool isFromFoot = v[ia * 2 + 1] > v[ib * 2 + 1];
-    const auto point = [&](const int from, const int to, const float h) {
-        const float t = isFromFoot ? h : 1.f - h;
-        const float y = lerp(v[from * 2 + 1], v[to * 2 + 1], t);
-        const float dx = reach * getBend(h, trunk);
-        out.vertices.push_back(lerp(v[from * 2], v[to * 2], t) + dx);
-        out.vertices.push_back(y);
+    // The corner of a strip on the edge of the quad from one of its corners to the other (a -> b and d -> c run the
+    // same way)
+    const auto point = [&](const int from, const int to, const Row& row) {
+        const float t = row.along;
+        out.vertices.push_back(lerp(v[from * 2], v[to * 2], t) + row.move);
+        out.vertices.push_back(lerp(v[from * 2 + 1], v[to * 2 + 1], t));
         out.texCoords.push_back(lerp(in.texCoords[from * 2], in.texCoords[to * 2], t));
         out.texCoords.push_back(lerp(in.texCoords[from * 2 + 1], in.texCoords[to * 2 + 1], t));
-        for(int comp = 0; comp < 4; comp++)
-            out.colors.push_back(static_cast<GLubyte>(std::lround(lerp(colorAt(from, comp), colorAt(to, comp), t))));
-        if(light)
+        if(in.colors)
         {
-            // The brightening in the colour, the alpha that of the body: the light covers the pixels of the body and
-            // no others, also under the alpha test of the cast shadows (a sprite drawn translucent, e.g. the frame the
-            // smooth sway blends in, lets its light fade in with it)
-            const float brightening = std::clamp(params.brighten * sway.gust * getCrownShare(h, trunk), 0.f, 1.f);
-            for(const GLubyte tint : TINT)
-                out.lightColors.push_back(static_cast<GLubyte>(std::lround(static_cast<float>(tint) * brightening)));
-            out.lightColors.push_back(out.colors.back());
+            for(int c = 0; c < 4; c++)
+                out.colors.push_back(toByte(lerp(in.colors[from * 4 + c], in.colors[to * 4 + c], t)));
+        }
+        if(hasLight)
+        {
+            out.lightColors.insert(out.lightColors.end(), row.light.begin(), row.light.end());
+            out.lightColors.push_back(in.colors ? out.colors.back() : in.color[3]);
         }
     };
-    // The boundaries of the strips from the foot up: the trunk in one, the crown in equal strips
-    std::array<float, NUM_CROWN_STRIPS + 2> rows{};
-    unsigned numRows = 0;
-    if(trunk > 0.f)
-        rows[numRows++] = 0.f;
-    for(unsigned k = 0; k <= NUM_CROWN_STRIPS; k++)
-        rows[numRows++] = trunk + (1.f - trunk) * static_cast<float>(k) / NUM_CROWN_STRIPS;
     for(unsigned k = 0; k + 1 < numRows; k++)
     {
         // (each strip runs around the same way as the quad: first its boundary nearer to the corner a)
-        const float nearA = isFromFoot ? rows[k] : rows[k + 1];
-        const float farA = isFromFoot ? rows[k + 1] : rows[k];
+        const Row& nearA = isFromFoot ? rows[k] : rows[k + 1];
+        const Row& farA = isFromFoot ? rows[k + 1] : rows[k];
         point(ia, ib, nearA);
         point(ia, ib, farA);
         point(id, ic, farA);
         point(id, ic, nearA);
-        out.numVertices += 4;
     }
     return true;
 }
 
-namespace {
-    std::optional<Sway> current;
+void beginImage(const bool isHdShown, const unsigned mapWidth, const unsigned mapHeight)
+{
+    imageField.reset();
+    if(!isHdShown || !isOn())
+        return;
+    RTTR_Assert(mapWidth > 0 && mapHeight > 0);
+    imageField.emplace(getGroundSize(mapWidth, mapHeight), frame::getWindSeconds(), getParams());
+    if(imageField->isCalm())
+        imageField.reset();
 }
 
-TreeScope::TreeScope(const int nodeX, const int nodeY, const unsigned mapWidth, const unsigned mapHeight)
-    : prev_(current)
+TreeScope::TreeScope(const int nodeX, const int nodeY) : prev_(current)
 {
     current.reset();
-    if(!isOn() || mapWidth == 0 || mapHeight == 0)
-        return;
-    current =
-      getSway(getGroundPos(nodeX, nodeY), getGroundSize(mapWidth, mapHeight), frame::getWindSeconds(), getParams());
+    if(imageField)
+        current = imageField->getSway(getGroundPos(nodeX, nodeY));
 }
 
 TreeScope::~TreeScope()
@@ -292,14 +305,14 @@ const std::optional<Sway>& currentSway()
 
 bool shear(const frame::SpriteArrays& in, const GLsizei numVertices, Strips& out)
 {
-    if(!current || numVertices != 4 || !in.vertices || !in.texCoords)
+    if(!current || !imageField || numVertices != 4 || !in.vertices || !in.texCoords)
         return false;
-    // (a gust and a lean that do not show: the sprite as it is)
-    const Params params = getParams();
-    if(std::abs(current->lean) * params.tiltDeg < 0.02f && params.brighten * current->gust < MIN_BRIGHT)
+    // (the sprite as it is only outside of a gust, not where the crown swings back through the upright: its edges
+    // would be hard for one image)
+    if(current->gust == 0.f && current->lean == 0.f)
         return false;
     // The wind blows towards the left on the screen (frame::WIND_DIRECTION)
-    return makeStrips(in, *current, params, std::copysign(1.f, frame::WIND_DIRECTION.x), out);
+    return makeStrips(in, *current, imageField->getParams(), std::copysign(1.f, frame::WIND_DIRECTION.x), out);
 }
 
 } // namespace graphicsMod::forestWind

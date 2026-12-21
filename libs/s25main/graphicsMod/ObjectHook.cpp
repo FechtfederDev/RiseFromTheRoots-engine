@@ -452,6 +452,8 @@ bool beginObjects(const GameWorldView& view)
     hdAssets::setVariantsShown(reg::value(reg::Key::hd_variants) != 0);
     numTreeVariants = countTreeVariants();
     decoVariants = hdAssets::isActive() && hdAssets::areVariantsShown();
+    const GameWorldBase& world = view.getWorld();
+    forestWind::beginImage(hdAssets::isActive(), world.getWidth(), world.getHeight());
     const objectList::Key key = keyOf(view);
     if(captureMask::isActive())
         treesOfImage = noTree::queryDrawCounter();
@@ -619,8 +621,8 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
             && (obj.getGOT() == GO_Type::Envobject || obj.getGOT() == GO_Type::Staticobject
                 || obj.getGOT() == GO_Type::Granite))
         decoVariant_.emplace(pt);
-    if(obj.getGOT() == GO_Type::Tree && forestWind::isOn())
-        wind_.emplace(pt.x, pt.y, world.getWidth(), world.getHeight());
+    if(obj.getGOT() == GO_Type::Tree)
+        wind_.emplace(pt.x, pt.y);
     if(obj.getGOT() == GO_Type::Tree && treePace::isOn())
         pace_.emplace(pt);
     if(captureMask::layerOf(obj) == captureMask::Layer::Nature)

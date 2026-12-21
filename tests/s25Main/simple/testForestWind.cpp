@@ -45,20 +45,26 @@ struct Quad
 
 BOOST_FIXTURE_TEST_SUITE(ForestWindSuite, Defaults)
 
-BOOST_AUTO_TEST_CASE(OffByDefault)
+BOOST_AUTO_TEST_CASE(OffByDefaultAndWithHdGraphicsOnly)
 {
     // Default 0: no tree leans, the picture is as before
     BOOST_TEST(reg::entry(reg::Key::wind_forest).defaultValue == 0);
-    BOOST_TEST(!fw::isOn());
+    // (the gusts all the time: an image is never calm)
+    reg::set(reg::Key::wind_forest_gust_gap_s, 0);
+    const auto isTreeInWind = [] {
+        const fw::TreeScope scope(3, 4);
+        return fw::currentSway().has_value();
+    };
+    fw::beginImage(true, 64, 64);
+    BOOST_TEST(!isTreeInWind());
     reg::set(reg::Key::wind_forest, 1);
-    BOOST_TEST(fw::isOn());
-    // Outside a scope of a tree, nothing leans
+    fw::beginImage(true, 64, 64);
+    BOOST_TEST(isTreeInWind());
+    // Outside of a tree nothing leans
     BOOST_TEST(!fw::currentSway().has_value());
-    {
-        const fw::TreeScope scope(3, 4, 64, 64);
-        BOOST_TEST(fw::currentSway().has_value());
-    }
-    BOOST_TEST(!fw::currentSway().has_value());
+    // The graphics of the original
+    fw::beginImage(false, 64, 64);
+    BOOST_TEST(!isTreeInWind());
 }
 
 BOOST_AUTO_TEST_CASE(ValuesInTheirUnits)
@@ -150,7 +156,7 @@ BOOST_AUTO_TEST_CASE(CalmBetweenTheFrontsHasNoSway)
         calmTime += 1.;
     for(int i = 0; i < 20; i++)
     {
-        const fw::Sway s = fw::getSway(fw::getGroundPos(i * 5, i * 3), size, calmTime, params);
+        const fw::Sway s = fw::Field(size, calmTime, params).getSway(fw::getGroundPos(i * 5, i * 3));
         BOOST_TEST(s.gust == 0.f);
         BOOST_TEST(s.lean == 0.f);
     }
@@ -167,9 +173,9 @@ BOOST_AUTO_TEST_CASE(FieldRepeatsWithTheMapAndTravels)
     {
         const PointF p = fw::getGroundPos(i * 3, i * 5 % 128);
         const double t = i * 0.37;
-        const fw::Sway a = fw::getSway(p, size, t, params);
+        const fw::Sway a = fw::Field(size, t, params).getSway(p);
         // Without a seam where the map wraps
-        const fw::Sway b = fw::getSway(PointF(p.x + size.x, p.y + size.y), size, t, params);
+        const fw::Sway b = fw::Field(size, t, params).getSway(PointF(p.x + size.x, p.y + size.y));
         BOOST_TEST(std::abs(a.gust - b.gust) < 1e-3f);
         BOOST_TEST(a.gust >= 0.f);
         BOOST_TEST(a.gust <= 1.f);
@@ -185,7 +191,7 @@ BOOST_AUTO_TEST_CASE(FieldRepeatsWithTheMapAndTravels)
     float lo = 1.f, hi = 0.f;
     for(int i = 0; i < 400; i++)
     {
-        const fw::Sway s = fw::getSway(fw::getGroundPos(10, 10), size, i * 0.25, params);
+        const fw::Sway s = fw::Field(size, i * 0.25, params).getSway(fw::getGroundPos(10, 10));
         lo = std::min(lo, s.gust);
         hi = std::max(hi, s.gust);
     }
@@ -205,7 +211,8 @@ BOOST_AUTO_TEST_CASE(TrunkStaysAndCrownLeansWithTheWind)
     BOOST_TEST(strips.numVertices == 4u * (fw::NUM_CROWN_STRIPS + 1u));
     BOOST_TEST(strips.vertices.size() == strips.numVertices * 2u);
     BOOST_TEST(strips.texCoords.size() == strips.numVertices * 2u);
-    BOOST_TEST(strips.colors.size() == strips.numVertices * 4u);
+    // (the sprite has a constant color)
+    BOOST_TEST(strips.colors.empty());
     BOOST_TEST(strips.lightColors.size() == strips.numVertices * 4u);
     // 80 px high, the lower quarter (y 80 .. 100) is the trunk
     const float trunkTopY = 100.f - 80.f * params.trunkShare;
@@ -376,11 +383,10 @@ BOOST_AUTO_TEST_CASE(LightFadesWithTheSprite)
     auto arrays = quad.arrays();
     arrays.color = {255, 255, 255, 64};
     BOOST_REQUIRE(fw::makeStrips(arrays, sway, params, -1.f, faded));
-    BOOST_REQUIRE(faded.lightColors.size() == opaque.lightColors.size());
+    BOOST_REQUIRE(faded.lightColors.size() == opaque.numVertices * 4u);
     for(unsigned i = 0; i < opaque.numVertices; i++)
     {
         // The light is as opaque as the sprite: the same tint, the alpha of the sprite
-        BOOST_TEST(faded.colors[i * 4 + 3] == 64);
         BOOST_TEST(faded.lightColors[i * 4 + 3] == 64);
         for(unsigned c = 0; c < 3; c++)
             BOOST_TEST(faded.lightColors[i * 4 + c] == opaque.lightColors[i * 4 + c]);
