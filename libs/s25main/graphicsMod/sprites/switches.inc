@@ -31,6 +31,11 @@ GM_SWITCH(hd_player_smooth, Hd, false, false, 0, 2, 0, 2, 2, Internal, Accepted,
           gettext_noop("Soft player color"))
 GM_SWITCH(overlay_font_shown, Font, true, false, 0, 1, 0, 1, 1, Switch, Accepted, "2026-10-24",
           gettext_noop("Sprites"), gettext_noop("Font"), gettext_noop("Overlay font"), "", gettext_noop("Overlay font"))
+GM_SWITCH(overlay_font_min_zoom_percent, Font, false, true, 0, 100, 0, 100, 100, Switch, Prototype, "2026-11-27",
+          gettext_noop("Sprites"), gettext_noop("Font"), gettext_noop("Smallest zoom of the font"),
+          "overlay_font_shown",
+          gettext_noop("Overlay font: zoomed out below this zoom in percent the texts over the buildings keep the size "
+                       "they have at it (0 they follow every zoom)"))
 GM_SWITCH(wind_forest, Hd, false, true, 0, 1, 0x03, 0, 1, Stages, Prototype, "2026-11-22",
           gettext_noop("Sprites"), gettext_noop("Trees"), gettext_noop("Wind in the forests"), "",
           gettext_noop("Wind in the forests: gusts run over the trees, the crowns lean and swing back, the leaves "

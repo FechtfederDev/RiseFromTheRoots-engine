@@ -711,6 +711,7 @@ msgstr "Verwilderung"
 
 #: libs/s25main/graphicsMod/ModKeys.cpp
 #: libs/s25main/graphicsMod/sprites/switches.inc
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Overlay font"
 msgstr "Overlay-Schrift"
 
@@ -3228,3 +3229,15 @@ msgstr "Licht eines fertigen Gebäudes (ms)"
 #: libs/s25main/ingameWindows/iwGraphicsMod.cpp
 msgid "Strength of the light (percent)"
 msgstr "Stärke des Lichts (Prozent)"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Smallest zoom of the font"
+msgstr "Kleinster Zoom der Schrift"
+
+#: libs/s25main/graphicsMod/sprites/switches.inc
+msgid "Overlay font: zoomed out below this zoom in percent the texts over the buildings keep the size they have at it (0 they follow every zoom)"
+msgstr "Overlay-Schrift: weiter herausgezoomt als dieser Zoom in Prozent behalten die Texte über den Gebäuden die Größe, die sie dort haben (0 sie folgen jedem Zoom)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Smallest zoom of the font (percent)"
+msgstr "Kleinster Zoom der Schrift (Prozent)"
