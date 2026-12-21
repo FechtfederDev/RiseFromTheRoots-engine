@@ -2970,3 +2970,15 @@ msgstr "Verteilung"
 #: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
 msgid "Transport order"
 msgstr "Transportreihenfolge"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of enemy soldiers"
+msgstr "Licht gegnerischer Soldaten"
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: the soldiers of enemies where they are seen now keep their colours and glow in the colour of their owner, walking and fighting, in percent of the light of the own (0 none)"
+msgstr "Militär als Kartentisch: Soldaten der Gegner, wo sie gerade zu sehen sind, behalten ihre Farben und leuchten in der Farbe ihres Besitzers, gehend und kämpfend, in Prozent des Lichts der eigenen (0 keins)"
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Light of enemy soldiers seen"
+msgstr "Licht sichtbarer gegnerischer Soldaten"

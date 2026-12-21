@@ -223,6 +223,12 @@ GM_SWITCH(far_view_military_enemy_mark, Main, false, true, 0, 1, 0, 0, 0, Switch
           gettext_noop("Military view as a map table: the military buildings and catapults of enemies where they are "
                        "seen now bear a plain mark on the ground in the colour of their owner besides their "
                        "highlight, its opacity that of the highlight (0 off, 1 on)"))
+GM_SWITCH(far_view_military_enemy_soldier_percent, Main, false, true, 0, 100, 0, 80, 80, Switch, Prototype,
+          "2026-11-25", gettext_noop("Top level"), "", gettext_noop("Light of enemy soldiers"),
+          "far_view_military_table",
+          gettext_noop("Military view as a map table: the soldiers of enemies where they are seen now keep their "
+                       "colours and glow in the colour of their owner, walking and fighting, in percent of the light "
+                       "of the own (0 none)"))
 GM_SWITCH(far_view_military_rune_nation, Main, false, true, 0, 1, 0, 1, 1, Switch, Prototype, "2026-11-24",
           gettext_noop("Top level"), "", gettext_noop("Ornament of the nations"), "far_view_military_table",
           gettext_noop("Military view as a map table: the circle under a military building bears an ornament of the "

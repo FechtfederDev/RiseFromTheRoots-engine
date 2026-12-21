@@ -2970,3 +2970,15 @@ msgstr ""
 #: libs/s25main/graphicsMod/farview/FarViewSidePanel.cpp
 msgid "Transport order"
 msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Light of enemy soldiers"
+msgstr ""
+
+#: libs/s25main/graphicsMod/main/switches.inc
+msgid "Military view as a map table: the soldiers of enemies where they are seen now keep their colours and glow in the colour of their owner, walking and fighting, in percent of the light of the own (0 none)"
+msgstr ""
+
+#: libs/s25main/ingameWindows/iwGraphicsMod.cpp
+msgid "Light of enemy soldiers seen"
+msgstr ""
