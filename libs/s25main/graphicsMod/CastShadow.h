@@ -202,9 +202,14 @@ private:
 /// to its right as the shadow of a tree does.
 float getRockLength();
 
-/// Rocks (granite, set by the object hook of the adapter around it if getRockLength is above 1): while an instance
-/// exists and cast shadows are active, the sprites drawn cast getRockLength times as long. Without cast shadows it does
-/// nothing.
+/// The rocks among the decoration of the map (map_?_z.lst, file 0xFFFF of a static object: the group of rocks 511, the
+/// rocks 504 and 552-555): low and wide like granite, they cast as long as granite (RockScope) instead of as the low
+/// decoration (DecoScope, its boost ends at DECO_TALL)
+bool isDecoRock(unsigned file, unsigned id);
+
+/// Rocks (granite and isDecoRock, set by the object hook of the adapter around it if getRockLength is above 1): while
+/// an instance exists and cast shadows are active, the sprites drawn cast getRockLength times as long. Without cast
+/// shadows it does nothing.
 class RockScope
 {
 public:

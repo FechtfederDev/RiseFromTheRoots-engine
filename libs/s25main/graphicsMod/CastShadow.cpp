@@ -1953,6 +1953,13 @@ float getRockLength()
     return static_cast<float>(reg::value(reg::Key::cast_shadow_rock_length)) / percent;
 }
 
+bool isDecoRock(const unsigned file, const unsigned id)
+{
+    constexpr unsigned mapFile = 0xFFFF;
+    constexpr std::array<unsigned, 6> rocks = {504, 511, 552, 553, 554, 555};
+    return file == mapFile && std::find(rocks.begin(), rocks.end(), id) != rocks.end();
+}
+
 float getDecoLength()
 {
     constexpr float percent = 100.f;

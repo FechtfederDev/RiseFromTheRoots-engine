@@ -229,6 +229,17 @@ BOOST_AUTO_TEST_CASE(ShadowOfLowDecorationLongerBySwitchOnlyAndNotOfTallOnes)
     reg::set(reg::Key::cast_shadow_deco_length, before);
 }
 
+BOOST_AUTO_TEST_CASE(RocksOfTheDecorationCastAsGranite)
+{
+    // The rocks of the map (file 0xFFFF): the group 511, 504 and 552-555; not other decoration, not the mis?bobs
+    constexpr unsigned mapFile = 0xFFFF;
+    for(const unsigned id : {504u, 511u, 552u, 553u, 554u, 555u})
+        BOOST_TEST(cs::isDecoRock(mapFile, id));
+    for(const unsigned id : {500u, 502u, 503u, 510u, 512u, 551u, 556u})
+        BOOST_TEST(!cs::isDecoRock(mapFile, id));
+    BOOST_TEST(!cs::isDecoRock(0, 511));
+}
+
 BOOST_AUTO_TEST_CASE(ShadowOfBuildingsInPercentOfOthersAndOwnBlurInWorldPixels)
 {
     namespace reg = graphicsMod::reg;

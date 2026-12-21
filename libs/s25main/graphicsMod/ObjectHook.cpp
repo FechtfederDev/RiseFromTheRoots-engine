@@ -35,6 +35,7 @@
 #include "nodeObjs/noFire.h"
 #include "nodeObjs/noFlag.h"
 #include "nodeObjs/noShip.h"
+#include "nodeObjs/noStaticObject.h"
 #include "nodeObjs/noTree.h"
 #include "gameTypes/GO_Type.h"
 #include "gameData/MapConsts.h"
@@ -663,10 +664,17 @@ NodeScope::NodeScope(const GameWorldBase& world, const MapPoint pt, const DrawPo
             return;
         case GO_Type::Staticobject:
         case GO_Type::Envobject:
+        {
             caster_.emplace(pos);
-            if(castShadow::getDecoLength() > 1.f)
+            const auto& deco = *checkedCast<const noStaticObject*>(&obj);
+            if(castShadow::isDecoRock(deco.getItemFile(), deco.getItemID()))
+            {
+                if(castShadow::getRockLength() > 1.f)
+                    rock_.emplace();
+            } else if(castShadow::getDecoLength() > 1.f)
                 deco_.emplace();
             return;
+        }
         case GO_Type::Sign:
         case GO_Type::Disappearingmapenvobject:
         case GO_Type::Shipbuildingsite: caster_.emplace(pos); return;
